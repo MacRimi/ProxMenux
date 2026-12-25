@@ -9724,8 +9724,22 @@
       "replaces_discovered_ids": [],
       "curated_path": "catalog/curated/listmonk.json",
       "template_id": "image-listmonk",
-      "template": null,
-      "template_status": null,
+      "template": "apps/listmonk.json",
+      "template_status": "generated-unvalidated",
+      "hidden": false,
+      "automatic_install_candidate": true,
+      "untranslated_blockers": [],
+      "requires_privileged_lxc": false,
+      "optional_privileged_lxc": false,
+      "requires_host_pid_namespace": false,
+      "requires_relaxed_confinement": false,
+      "optional_relaxed_confinement": false,
+      "requires_security_confirmation": false,
+      "multi_container": true,
+      "community_tested": {
+        "by": "jcastro",
+        "date": "2026-11-07"
+      },
       "added": "2026-11-07"
     },
     {
