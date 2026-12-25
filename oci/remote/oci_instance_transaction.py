@@ -787,7 +787,7 @@ def candidate_contract(record, operation, proposal=None):
     if operation == 'update':
         if proposal is not None:
             raise ValueError(translate('An update does not accept configuration changes'))
-        candidate = without_engine_lxc(with_usb_identity(with_default_healthcheck(with_own_address(copy.deepcopy(record), record))))
+        candidate = without_engine_lxc(with_sound_nodes(with_usb_identity(with_default_healthcheck(with_own_address(copy.deepcopy(record), record)))))
         follow_catalog_volumes(candidate, record)
         return candidate
     if not isinstance(proposal, dict) or proposal.get('operation') != 'recreate':
@@ -813,7 +813,7 @@ def candidate_contract(record, operation, proposal=None):
         else:
             result['deployment'].pop(key, None)
     with_catalog_rootfs_volumes(result, record)
-    return without_engine_lxc(with_usb_identity(with_default_healthcheck(with_own_address(result, record))))
+    return without_engine_lxc(with_sound_nodes(with_usb_identity(with_default_healthcheck(with_own_address(result, record)))))
 
 
 def with_own_address(candidate, record):
@@ -846,6 +846,17 @@ def with_usb_identity(candidate):
     deployment = candidate['deployment']
     if deployment.get('devices'):
         deployment['devices'] = usb_passthrough.migrated(deployment['devices'])
+    return candidate
+
+
+def with_sound_nodes(candidate):
+    """A /dev/snd passed as a whole from Compose is rebuilt as the ALSA nodes
+    the installer passed for it, one entry each, without the links under
+    /dev/snd; the check of the current container makes sure they are the
+    lines it has."""
+    deployment = candidate['deployment']
+    if deployment.get('devices'):
+        deployment['devices'] = gpu_devices.sound_nodes(deployment['devices'])
     return candidate
 
 

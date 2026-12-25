@@ -43,6 +43,10 @@ def verify_baseline(expected, deployment):
         raise ValueError(translate('The selected GPU changed'))
 
 
+def sound_nodes(devices):
+    return drm.sound_nodes(devices)
+
+
 def drm_plan(deployment):
     return dict(deployment, devices=[d for d in deployment.get('devices', []) if d.get('kind') != 'nvidia-runtime'])
 

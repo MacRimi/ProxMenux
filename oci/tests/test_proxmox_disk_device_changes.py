@@ -6,20 +6,28 @@ kernel, USB lines written by hand and an optional disk taken off its path."""
 import copy
 import hashlib
 from pathlib import Path
+import re
 import shutil
+import stat
 import subprocess
 import sys
+import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / 'remote'), str(ROOT / 'tests')]
 
+import lxc_hardware  # noqa: E402
 import oci_instance_reconcile as reconcile  # noqa: E402
+import oci_native_modify  # noqa: E402
+import oci_resource_modify  # noqa: E402
 import oci_instance_transaction as transaction  # noqa: E402
 import oci_runtime_settings as runtime_settings  # noqa: E402
 import oci_stack_modify as stack_modify  # noqa: E402
 import oci_stack_replay  # noqa: E402
+import oci_update_current  # noqa: E402
 import oci_usb_passthrough as usb_passthrough  # noqa: E402
 from oci_installation_state import disk_size_gb, existing_disk_size, sha  # noqa: E402
 from test_modify_review import installation  # noqa: E402
@@ -265,6 +273,255 @@ class DeviceTests(unittest.TestCase):
         device, = proposal['candidate']['deployment']['devices']
         self.assertEqual((device['host_path'], device['kind']), ('/dev/net/tun', 'character-device'))
         self.assertEqual(proposal['details'], ['dev0: /dev/net/tun'])
+
+    SOUND = ('/dev/snd/controlC0', '/dev/snd/hwC0D0', '/dev/snd/hwC0D3', '/dev/snd/pcmC0D0c',
+             '/dev/snd/pcmC0D0p', '/dev/snd/pcmC0D3p', '/dev/snd/seq', '/dev/snd/timer',
+             '/dev/snd/midiC1D0', '/dev/snd/comprC0D2', '/dev/snd/umpC2D0', '/dev/snd/controlC12')
+
+    def sound_lines(self):
+        return ''.join(f'dev{index}: path={path},mode=0660,deny-write=0,gid=29\n'
+                       for index, path in enumerate(self.SOUND[:8])).encode()
+
+    def test_alsa_nodes_are_known_and_their_directory_is_not(self):
+        for path in self.SOUND:
+            with self.subTest(path=path):
+                self.assertTrue(lxc_hardware.known_path(path))
+                self.assertTrue(reconcile.gpu_devices.known_path(path))
+        for path in ('/dev/snd', '/dev/snd/', '/dev/snd/../sda', '/dev/snd/pcmC0D0p/../../sda',
+                     '/dev/snd/by-id/usb-Audio-00', '/dev/snd/by-path', '/dev/snd/controlC',
+                     '/dev/snd/pcmC0D0', '/dev/snd/pcmC0D0x', '/dev/snd/hwC0', '/dev/snd/seq2'):
+            with self.subTest(path=path):
+                self.assertFalse(lxc_hardware.known_path(path))
+                self.assertFalse(reconcile.gpu_devices.known_path(path))
+        with patch.object(lxc_hardware, 'Path') as stat:
+            with self.assertRaisesRegex(ValueError, 'outside the supported profiles'):
+                lxc_hardware.device_snapshot('/dev/snd/../sda')
+            stat.assert_not_called()
+
+    def test_an_alsa_line_with_the_audio_group_is_adopted(self):
+        audio = {**node(gid=29), 'mode': 0o660}
+        with patch.object(reconcile.gpu_devices, 'snapshot', return_value=audio):
+            device = reconcile._device('dev0', 'path=/dev/snd/controlC0,mode=0660,deny-write=0,gid=29')
+            self.assertEqual((device['kind'], device['mode'], device['gid_strategy'], device['deny_write']),
+                             ('character-device', '0660', 'host-device-gid', False))
+            with self.assertRaisesRegex(ValueError, 'Device GID does not match the host'):
+                reconcile._device('dev0', 'path=/dev/snd/controlC0,mode=0660,gid=5')
+
+    def test_an_update_keeps_the_alsa_lines_as_they_are(self):
+        config = SAVED + self.sound_lines()
+        audio = {**node(gid=29), 'mode': 0o660}
+        with patch.object(reconcile.gpu_devices, 'snapshot', return_value=audio):
+            proposal = propose(record(), config)
+            deployment = proposal['candidate']['deployment']
+            self.assertEqual([d['host_path'] for d in deployment['devices']], list(self.SOUND[:8]))
+            # The lines the update writes are the ones the container has.
+            self.assertEqual(set(reconcile.gpu_devices.check(config, deployment)), set(self.SOUND[:8]))
+            changed = config.replace(b'path=/dev/snd/seq,mode=0660', b'path=/dev/snd/seq,mode=0666')
+            with self.assertRaisesRegex(ValueError, 'permissions were not kept'):
+                reconcile.gpu_devices.check(changed, deployment)
+
+    def test_a_stack_member_keeps_its_alsa_lines(self):
+        projection = {'native_devices': [{'key': key, 'value': value} for key, value in
+                                         (line.split(': ', 1) for line in self.sound_lines().decode().splitlines())]}
+        devices = oci_stack_replay.translated_devices(projection)
+        self.assertEqual([(d['host_path'], d['kind'], d['mode'], d['gid_strategy']) for d in devices],
+                         [(path, 'character-device', '0660', 'host-device-gid') for path in self.SOUND[:8]])
+
+    # What the converter records for `devices: - /dev/snd:/dev/snd`.
+    SOUND_TREE = {'id': 'device-snd', 'kind': 'character-device-tree', 'purpose': 'audio',
+                  'host_path': '/dev/snd', 'container_path': '/dev/snd', 'mode': 'preserve-host',
+                  'deny_write': False, 'gid_strategy': 'host-device-gid'}
+
+    def sound_tree_record(self, lines=None):
+        saved, config = installation()
+        config += self.sound_lines() if lines is None else lines
+        saved['deployment']['devices'] = [dict(self.SOUND_TREE)]
+        saved['observed'].update(config=config.decode(), config_sha256=transaction.sha(config))
+        return saved, config
+
+    def sound_host(self):
+        audio = {**node(gid=29), 'mode': 0o660}
+        return (patch.object(reconcile.gpu_devices, 'snapshot', return_value=audio),
+                patch.object(reconcile.gpu_devices, 'sound_paths', return_value=list(self.SOUND[:8])))
+
+    def test_a_compose_sound_tree_is_rebuilt_with_one_entry_per_node(self):
+        saved, config = self.sound_tree_record()
+        snapshot, paths = self.sound_host()
+        with snapshot, paths:
+            candidate = transaction.candidate_contract(saved, 'update')
+            devices = candidate['deployment']['devices']
+            self.assertEqual([(d['kind'], d['host_path'], d['container_path'], d['mode'], d['gid_strategy'],
+                               d['deny_write']) for d in devices],
+                             [('character-device', path, path, 'preserve-host', 'host-device-gid', False)
+                              for path in self.SOUND[:8]])
+            self.assertEqual(len({d['id'] for d in devices}), 8)
+            # The saved record and the rebuilt one both match the container.
+            for deployment in (saved['deployment'], candidate['deployment']):
+                self.assertEqual(set(transaction.gpu_devices.planned(deployment)), set(self.SOUND[:8]))
+                self.assertEqual(set(transaction.gpu_devices.check(config, deployment)), set(self.SOUND[:8]))
+            with (patch.object(transaction, 'external_changes', return_value={}),
+                  patch.object(transaction, 'refuse_high_availability')):
+                transaction.preflight(saved, candidate, config)
+            # Running it again changes nothing.
+            again = transaction.with_sound_nodes(copy.deepcopy(candidate))
+            self.assertEqual(again['deployment']['devices'], devices)
+            self.assertEqual(reconcile.gpu_devices.sound_nodes(devices), devices)
+
+    def test_a_modify_and_an_adoption_keep_the_sound_nodes(self):
+        saved, config = self.sound_tree_record()
+        snapshot, paths = self.sound_host()
+        with snapshot, paths:
+            proposal = {'operation': 'recreate', 'candidate': copy.deepcopy(saved)}
+            candidate = transaction.candidate_contract(saved, 'recreate', proposal)
+            self.assertEqual([d['host_path'] for d in candidate['deployment']['devices']], list(self.SOUND[:8]))
+            # A device added in Proxmox is adopted, checked against the tree.
+            changed = config + b'dev8: /dev/net/tun\n'
+            with (patch.object(reconcile.instances, 'identity', return_value=saved['installation_id']),
+                  patch.object(reconcile.instances, 'location', return_value=Path(__file__)),
+                  patch.object(reconcile.host_mounts, 'capture_sources', return_value={}),
+                  patch.object(reconcile, 'refuse_pending'),
+                  patch.object(transaction, 'external_changes', return_value={}),
+                  patch.object(transaction, 'refuse_high_availability')):
+                adopted = reconcile.propose(saved, changed)['candidate']['deployment']['devices']
+            self.assertEqual([d['host_path'] for d in adopted], ['/dev/snd', '/dev/net/tun'])
+
+    def test_only_the_alsa_nodes_of_the_host_are_taken(self):
+        def lstat(path):
+            kind = stat.S_IFLNK if path == '/dev/snd/controlC1' else stat.S_IFDIR if '/by-' in path else stat.S_IFCHR
+            return SimpleNamespace(st_mode=kind | 0o660)
+        names = ['by-id', 'by-path', 'controlC0', 'controlC1', 'pcmC0D0p', 'seq', 'timer', 'README']
+        with (patch.object(reconcile.gpu_devices.os, 'listdir', return_value=names),
+              patch.object(reconcile.gpu_devices.os, 'lstat', side_effect=lstat)):
+            self.assertEqual(reconcile.gpu_devices.sound_paths(),
+                             ['/dev/snd/controlC0', '/dev/snd/pcmC0D0p', '/dev/snd/seq', '/dev/snd/timer'])
+        with patch.object(reconcile.gpu_devices.os, 'listdir', side_effect=FileNotFoundError):
+            self.assertEqual(reconcile.gpu_devices.sound_paths(), [])
+
+    # The by-path and by-id links of the host, as earlier installs passed
+    # them beside the nodes: stat without -L gave each the mode and owner of
+    # the link itself.
+    LINKS = {'/dev/snd/by-path/pci-0000:00:1f.3': '/dev/snd/controlC0',
+             '/dev/snd/by-id/usb-Audio-00': '/dev/snd/pcmC0D0p'}
+
+    def link_lines(self, links, first=8):
+        return ''.join(f'dev{first + index}: path={path},mode=0777,deny-write=0,gid=0\n'
+                       for index, path in enumerate(links)).encode()
+
+    def sound_links(self, targets):
+        """The host resolving the given links; any other path as it is."""
+        realpath, lstat = reconcile.gpu_devices.os.path.realpath, reconcile.gpu_devices.os.stat
+
+        def resolve(path, *args, **kwargs):
+            return targets.get(path) or realpath(path, *args, **kwargs)
+
+        def node_stat(path, *args, **kwargs):
+            if isinstance(path, str) and path.startswith('/dev/snd/'):
+                return SimpleNamespace(st_mode=(stat.S_IFDIR if path.endswith('/dir') else stat.S_IFCHR) | 0o660)
+            return lstat(path, *args, **kwargs)
+        return (patch.object(reconcile.gpu_devices.os.path, 'realpath', side_effect=resolve),
+                patch.object(reconcile.gpu_devices.os, 'stat', side_effect=node_stat))
+
+    def test_sound_links_to_passed_nodes_are_left_out(self):
+        saved, config = self.sound_tree_record(self.sound_lines() + self.link_lines(self.LINKS))
+        snapshot, paths = self.sound_host()
+        realpath, node_stat = self.sound_links(self.LINKS)
+        with snapshot, paths, realpath, node_stat:
+            candidate = transaction.candidate_contract(saved, 'update')
+            self.assertEqual([d['host_path'] for d in candidate['deployment']['devices']], list(self.SOUND[:8]))
+            for deployment in (saved['deployment'], candidate['deployment']):
+                self.assertEqual(set(transaction.gpu_devices.planned(deployment)), set(self.SOUND[:8]))
+                self.assertEqual(set(transaction.gpu_devices.check(config, deployment)), set(self.SOUND[:8]))
+            with (patch.object(transaction, 'external_changes', return_value={}),
+                  patch.object(transaction, 'refuse_high_availability')):
+                transaction.preflight(saved, candidate, config)
+            # A stack member translates the nodes and leaves the links out.
+            projection = {'native_devices': [{'key': key, 'value': value} for key, value in
+                                             (line.split(': ', 1) for line in config.decode().splitlines()
+                                              if line.startswith('dev'))]}
+            self.assertEqual([d['host_path'] for d in oci_stack_replay.translated_devices(projection)],
+                             list(self.SOUND[:8]))
+
+    def test_a_sound_link_outside_the_passed_nodes_is_refused_by_name(self):
+        links = {'/dev/snd/by-path/pci-0000:01:00.1': '/dev/snd/controlC1',
+                 '/dev/snd/by-id/usb-Other-00': '/dev/sda',
+                 '/dev/snd/by-id/usb-Folder-00': '/dev/snd/dir',
+                 '/dev/snd/by-path/platform-gone': None}
+        targets = {**self.LINKS, **links}
+        snapshot, paths = self.sound_host()
+        realpath, node_stat = self.sound_links(targets)
+        with snapshot, paths, realpath, node_stat:
+            for link in links:
+                with self.subTest(link=link):
+                    saved, config = self.sound_tree_record(
+                        self.sound_lines() + self.link_lines(self.LINKS) + self.link_lines([link], first=10))
+                    with self.assertRaisesRegex(ValueError, f'do not match the saved record: {re.escape(link)}$'):
+                        transaction.gpu_devices.check(config, saved['deployment'])
+            # A link not under by-path or by-id is no alias either.
+            saved, config = self.sound_tree_record(self.sound_lines() + b'dev8: path=/dev/snd/audio,mode=0660\n')
+            with patch.dict(targets, {'/dev/snd/audio': '/dev/snd/controlC0'}):
+                with self.assertRaisesRegex(ValueError, 'do not match the saved record: /dev/snd/audio$'):
+                    transaction.gpu_devices.check(config, saved['deployment'])
+
+    def test_a_cpu_or_ram_edit_of_a_sound_tree_record_stays_in_place(self):
+        saved, config = self.sound_tree_record(self.sound_lines() + self.link_lines(self.LINKS))
+        proposal = copy.deepcopy(saved)
+        proposal['deployment']['resources']['memory_mb'] = 768
+        snapshot, paths = self.sound_host()
+        realpath, node_stat = self.sound_links(self.LINKS)
+        with snapshot, paths, realpath, node_stat:
+            desired = transaction.candidate_contract(saved, 'recreate', {'operation': 'recreate', 'candidate': proposal})
+            self.assertEqual([d['host_path'] for d in desired['deployment']['devices']], list(self.SOUND[:8]))
+            self.assertEqual(oci_resource_modify.changes(saved, desired, config), {'memory': '768'})
+            self.assertEqual(oci_native_modify.changes(saved, desired, config), {'resources'})
+            self.assertEqual(oci_update_current.in_place_changes(saved, desired, config, 'recreate'),
+                             ('resources', {'memory': '768'}))
+            with (patch.object(transaction, 'external_changes', return_value={}),
+                  patch.object(transaction, 'refuse_high_availability')):
+                operation = oci_native_modify.plan(saved, desired, config)
+                self.assertEqual((operation['values'], operation['delete'], operation['restart']),
+                                 ({'memory': '768'}, [], False))
+                # A device added as well rewrites the device lines without the links.
+                proposal['deployment']['devices'].append(
+                    {'id': 'tun', 'kind': 'character-device', 'host_path': '/dev/net/tun',
+                     'container_path': '/dev/net/tun', 'mode': '0666', 'gid_strategy': 'none'})
+                desired = transaction.candidate_contract(saved, 'recreate', {'operation': 'recreate', 'candidate': proposal})
+                operation = oci_native_modify.plan(saved, desired, config)
+                self.assertEqual(sorted(operation['delete']), ['dev8', 'dev9'])
+                self.assertEqual(sorted(operation['values']), ['dev0', 'dev1', 'dev10', 'dev2', 'dev3', 'dev4',
+                                                               'dev5', 'dev6', 'dev7', 'memory'])
+
+    def test_other_device_trees_are_not_migrated(self):
+        snapshot, paths = self.sound_host()
+        trees = [dict(self.SOUND_TREE, id='dvb', host_path='/dev/dvb', container_path='/dev/dvb'),
+                 dict(self.SOUND_TREE, container_path='/dev/snd2')]
+        with snapshot, paths:
+            for tree in trees:
+                with self.subTest(tree=tree['host_path'] + ':' + tree['container_path']):
+                    self.assertEqual(reconcile.gpu_devices.sound_nodes([tree]), [tree])
+                    with self.assertRaisesRegex(ValueError, 'outside the supported profiles'):
+                        transaction.gpu_devices.planned({'devices': [tree]})
+        # A host without ALSA nodes keeps the tree, refused as before.
+        with patch.object(reconcile.gpu_devices, 'sound_paths', return_value=[]):
+            self.assertEqual(reconcile.gpu_devices.sound_nodes([self.SOUND_TREE]), [self.SOUND_TREE])
+            with self.assertRaisesRegex(ValueError, 'outside the supported profiles'):
+                transaction.gpu_devices.planned({'devices': [self.SOUND_TREE]})
+
+    def test_the_installer_passes_the_nodes_of_a_tree_without_its_links(self):
+        text = INSTALLER.read_text()
+        tree = text[text.index('    character-device-tree)\n'):]
+        tree = tree[:tree.index('      ;;\n')]
+        self.assertIn("[[ -c $path && ! -L $path ]] && printf '%s\\n' \"$path\"", tree)
+        listing = tree[tree.index('find "$HOST_PATH"'):tree.index('done | sort') + len('done | sort')]
+        temporary = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, temporary)
+        (temporary / 'by-id').mkdir()
+        (temporary / 'by-id' / 'link').symlink_to('/dev/null')
+        (temporary / 'null-link').symlink_to('/dev/null')
+        for host_path, expected in ((str(temporary), ''), ('/dev/null', '/dev/null\n')):
+            with self.subTest(host_path=host_path):
+                result = subprocess.run(['bash', '-c', listing], env={'HOST_PATH': host_path, 'PATH': '/usr/bin:/bin'},
+                                        capture_output=True, text=True, check=True)
+                self.assertEqual(result.stdout, expected)
 
     def test_the_installer_passes_the_owner_of_a_block_device(self):
         text = INSTALLER.read_text()

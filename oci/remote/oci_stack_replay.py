@@ -269,9 +269,12 @@ def translated_devices(projection):
     and the fixed nodes of the kernel (/dev/net/tun, /dev/fuse...). Anything
     else has no translation and stops the update before it starts."""
     devices = []
-    for item in projection['native_devices']:
-        fields = oci_gpu_devices.device_fields(item['value'])
+    lines = [oci_gpu_devices.device_fields(item['value']) for item in projection['native_devices']]
+    paths = {fields.get('path') for fields in lines}
+    for fields in lines:
         path = fields.get('path')
+        if oci_gpu_devices.sound_link(path, paths):
+            continue
         if not oci_gpu_devices.known_path(path):
             raise ValueError(translate('The stack contains devices or directives without a translation'))
         devices.append(peripheral_device(fields))

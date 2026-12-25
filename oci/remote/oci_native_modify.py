@@ -82,7 +82,8 @@ def encode_environment(env):
 
 def changes(record, candidate, config):
     """Only unchanged recipes and native settings; adapters keep their installer."""
-    old = transaction.with_default_healthcheck(copy.deepcopy(record))
+    # Compared in the form the candidate takes, as the CPU and RAM edit is.
+    old = transaction.with_sound_nodes(transaction.with_default_healthcheck(copy.deepcopy(record)))
     candidate = transaction.with_default_healthcheck(copy.deepcopy(candidate))
     # A derived check follows the variables, which this path applies itself.
     if (transaction.without_derived_healthcheck(old['template'])

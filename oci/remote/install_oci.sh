@@ -3131,7 +3131,7 @@ while IFS= read -r DEVICE_ENCODED; do
         add_character_device "$TREE_DEVICE" "$MODE" "$GID_STRATEGY" "$DENY_WRITE" "" "$CONTAINER_GID"
         FOUND_TREE_DEVICE=1
       done < <(find "$HOST_PATH" -print 2>/dev/null | while IFS= read -r path; do
-        [[ -c $path ]] && printf '%s\n' "$path"
+        [[ -c $path && ! -L $path ]] && printf '%s\n' "$path"
       done | sort)
       (( FOUND_TREE_DEVICE == 1 )) \
         || die "$(translate "The directory contains no character devices:") $HOST_PATH"
