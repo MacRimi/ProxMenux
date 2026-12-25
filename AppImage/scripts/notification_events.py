@@ -843,8 +843,9 @@ class JournalWatcher:
     # (pvedaemon / proxmox-backup with user@realm, sshd 'Failed password').
     _PAM_SERVICES_REPORTED_ELSEWHERE = ('proxmox-ve-auth', 'proxmox-backup-auth', 'sshd')
 
-    def _check_auth_failure(self, msg: str, syslog_id: str, entry: Dict):
-        """Detect failed logins (SSH, PVE/PBS realms, other PAM services).
+    @classmethod
+    def parse_auth_failure(cls, msg: str, syslog_id: str = '') -> Optional[Tuple[str, str, str]]:
+        """Recognize a failed login without consuming live sign-in state.
 
         One attempt is one event, also when it is logged on two lines.
         """
@@ -863,7 +864,7 @@ class JournalWatcher:
                     or re.search(r'\[[A-Z]+\] proxmenux-auth: $', prefix)):
                 return
             pam = re.search(r'pam_\w+\(([^:)]+):auth\)', prefix)
-            if pam and pam.group(1) in self._PAM_SERVICES_REPORTED_ELSEWHERE:
+            if pam and pam.group(1) in cls._PAM_SERVICES_REPORTED_ELSEWHERE:
                 return
             user = re.search(r'\buser=(\S+)', msg[match.end():])
             if not user and not pam:
@@ -886,7 +887,14 @@ class JournalWatcher:
             # su, sudo or a console login: the terminal it was typed on.
             tty = re.search(r'\btty=(\S+)', msg)
             source_ip = f'local ({tty.group(1)})' if tty else 'local'
-        elif service in ('pve', 'pbs') and source_ip in ('127.0.0.1', '::1'):
+        return source_ip, username, service
+
+    def _check_auth_failure(self, msg: str, syslog_id: str, entry: Dict):
+        failure = self.parse_auth_failure(msg, syslog_id)
+        if failure is None:
+            return
+        source_ip, username, service = failure
+        if service in ('pve', 'pbs') and source_ip in ('127.0.0.1', '::1'):
             # A Proxmox sign-in on the Monitor goes through the local API;
             # the Monitor's own line reports it with the browser's address.
             import pve_auth

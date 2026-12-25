@@ -236,6 +236,44 @@ class JournalLines(unittest.TestCase):
         self.assertEqual((events[0].data['username'], events[0].data['source_ip']), ('root@pam', '127.0.0.1'))
 
 
+class LoginCount(unittest.TestCase):
+    def setUp(self):
+        from health_fixture_modules import load_health_modules
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.module, _, _ = load_health_modules(directory.name)
+        self.monitor = self.module.health_monitor
+
+    def check_count(self, lines, count):
+        with mock.patch.object(self.monitor, '_check_certificates', return_value=None), \
+                mock.patch.object(self.monitor, '_check_fail2ban_bans', return_value={}), \
+                mock.patch.object(self.module.subprocess, 'run') as run, \
+                mock.patch.object(pve_auth, 'take_sign_in_attempt') as consume:
+            run.return_value.returncode = 0
+            run.return_value.stdout = '\n'.join(lines)
+            for _ in range(2):  # Fresh query and cached result.
+                check = self.monitor._check_security()['checks']['login_attempts']
+                self.assertEqual(check['count'], count)
+                self.assertEqual(check['status'], 'WARNING' if count > 50 else 'OK')
+            consume.assert_not_called()
+            run.assert_called_once()
+            command = run.call_args.args[0]
+            self.assertIn('keyboard-interactive/pam', command[command.index('-g') + 1])
+
+    def test_pve_repeats_count_once_each_not_once_per_line(self):
+        self.check_count([PVE_PAM_LINE, PVE_ROOT_LINE] * 57 + [
+            'authentication failure: 401 permission denied - invalid PVE ticket'] * 2, 57)
+
+    def test_threshold_and_loopback_without_live_state(self):
+        self.check_count([PVE_PAM_LINE, PVE_ROOT_LINE] * 50, 50)
+
+    def test_ssh_and_console(self):
+        self.check_count([SSH_PAM_LINE, 'Invalid user example from 192.0.2.10',
+                          SSH_FAILED_LINE, SSH_FAILED_LINE.replace('password', 'keyboard-interactive/pam'),
+                          'PAM 2 more authentication failures; rhost=192.0.2.10 user=root',
+                          SU_LINES[0][1]], 3)
+
+
 class MonitorSignInLines(unittest.TestCase):
     """The Monitor's sign-in through the local API, without its route."""
 
