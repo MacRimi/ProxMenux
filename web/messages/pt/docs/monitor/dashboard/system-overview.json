@@ -10,7 +10,7 @@
   },
   "readOnly": {
     "title": "Um instantâneo somente de leitura",
-    "body": "Todos os painéis desta aba são informativos. As ações ficam nas abas vinculadas: Armazenamento para gerenciar discos, VMs e LXCs para iniciar ou parar sistemas convidados e Segurança para configurar a autenticação."
+    "body": "Exceto o botão Verificar agora, que apenas atualiza as listas de pacotes sem instalar nada, todos os painéis desta aba são informativos. As ações ficam nas abas vinculadas: Armazenamento para gerenciar discos, VMs e LXCs para iniciar ou parar sistemas convidados e Segurança para configurar a autenticação."
   },
   "captureAlt": "Página Visão geral do sistema — quatro placas métricas (CPU, memória, VMs ativos, temperatura), gráfico de métricas de nós e placas de resumo de armazenamento / rede",
   "captureCaption": "Visão geral do sistema, a aba inicial padrão. Os quatro cartões atualizam em tempo real, o gráfico mostra o histórico e os dois cartões inferiores resumem armazenamento e rede.",
@@ -105,7 +105,8 @@
       "<strong>Gráfico de métricas do nó</strong> — carrega ao abrir e ao mudar o período ou idioma. Se necessário, volta a tentar após 60 s.",
       "<strong>Cartão de armazenamento</strong> — atualização a cada ~60 s. Os dados SMART ficam em cache mais tempo; a aba Armazenamento pede uma nova leitura quando necessário.",
       "<strong>Cartão de rede</strong> — resumo a cada 59 s e gráfico de tráfego a cada 60 s no período ativo.",
-      "<strong>Atualização manual</strong> — o botão Atualizar no cabeçalho volta a carregar todos os painéis imediatamente."
+      "<strong>Atualização manual</strong> — o botão Atualizar no cabeçalho volta a carregar todos os painéis imediatamente.",
+      "<strong>Atualizações disponíveis</strong> — a contagem no cartão Informações do sistema segue as listas de pacotes que o Proxmox atualiza uma vez por dia; <strong>Verificar agora</strong>, ao lado da contagem e na lista de pacotes, atualiza-as sob demanda para perfis com permissão de atualização, sem instalar nada."
     ]
   },
   "dataCollected": {

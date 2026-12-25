@@ -95,6 +95,8 @@
     "twoColTipOutro": "Auf Mobilgeräten bleibt die Zeile zusammengedrückt. Das automatische HA-Layout ohne horizontal-stack passt sich schmalen Bildschirmen besser an.",
     "step6Title": "6 · Automatisierungen",
     "step6Body": "Drei Automatisierungen, die die häufigsten reaktiven Szenarien abdecken - ersetzen Sie <code>notify.mobile_app_&lt;your_phone&gt;</code> durch den von Ihnen verwendeten Benachrichtigungsdienst:",
+    "lxcUpdatesTitle": "7 · Sensoren für LXC-Aktualisierungen",
+    "lxcUpdatesBody": "<code>/api/vms</code> liefert außerdem den für jeden LXC gespeicherten Aktualisierungsstand, beschrieben in der <link>API-Referenz</link>. Der folgende Block fügt zwei Sensoren hinzu: die Anzahl der verfügbaren Aktualisierungen von Anwendungen und Docker-Images in den LXC und die Anzahl der LXC mit ausstehenden Betriebssystempaketen. Anwendungen mit der Option <strong>Vom LXC-Aktualisierungszähler ausschließen</strong> werden nicht gezählt. Der Block wird als weiteres Element der <code>rest:</code>-Liste aus Schritt 2 eingefügt, oder seine beiden Sensoren werden in Block 3 verschoben, damit <code>/api/vms</code> nur einmal abgefragt wird. Ein <code>read_only</code>-Token genügt.",
     "logoTitle": "Über das ProxMenux Logo",
     "logoBody": "Die picture-entity-Karte lädt das offizielle Logo von <a1>dashboardicons.com</a1>, einer kostenlosen Symbolsammlung für selbst gehostete Dashboards. Der Eintrag steht unter <a2>dashboardicons.com/icons/external/proxmenux</a2>. Home Assistant lädt die SVG beim ersten Anzeigen per HTTPS und speichert sie im Cache.",
     "logoBrokenTitle": "Wenn die Logokarte ein defektes Bild zeigt",

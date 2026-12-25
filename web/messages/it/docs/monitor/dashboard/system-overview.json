@@ -10,7 +10,7 @@
   },
   "readOnly": {
     "title": "Un'istantanea di sola lettura",
-    "body": "Tutti i pannelli di questa scheda sono informativi. Le azioni si trovano nelle schede collegate: Storage per gestire i dischi, VM e LXC per avviare o fermare i guest e Sicurezza per configurare l'autenticazione."
+    "body": "A parte il pulsante Controlla ora, che aggiorna solo gli elenchi dei pacchetti senza installare nulla, tutti i pannelli di questa scheda sono informativi. Le azioni si trovano nelle schede collegate: Storage per gestire i dischi, VM e LXC per avviare o fermare i guest e Sicurezza per configurare l'autenticazione."
   },
   "captureAlt": "Scheda Panoramica di sistema — quattro schede metriche (CPU, Memoria, VM attive, Temperatura), grafico metrico nodo e schede di sommario di Storage / Network",
   "captureCaption": "Panoramica del sistema, la scheda iniziale predefinita. Le quattro schede si aggiornano in tempo reale, il grafico mostra lo storico e le due schede in basso riepilogano storage e rete.",
@@ -105,7 +105,8 @@
       "<strong>Grafico delle metriche del nodo</strong> — carica all'apertura e al cambio di periodo o lingua. Se necessario, riprova dopo 60 s.",
       "<strong>Scheda Storage</strong> — aggiornamento ogni ~60 s. I dati SMART restano in cache più a lungo; la scheda Storage richiede una nuova lettura quando serve.",
       "<strong>Scheda Rete</strong> — riepilogo ogni 59 s e grafico del traffico ogni 60 s nel periodo attivo.",
-      "<strong>Aggiornamento manuale</strong> — il pulsante Aggiorna nell'intestazione ricarica subito tutti i pannelli."
+      "<strong>Aggiornamento manuale</strong> — il pulsante Aggiorna nell'intestazione ricarica subito tutti i pannelli.",
+      "<strong>Aggiornamenti disponibili</strong> — il conteggio nella scheda Informazioni sistema segue gli elenchi dei pacchetti che Proxmox aggiorna una volta al giorno; <strong>Controlla ora</strong>, accanto al conteggio e nell'elenco dei pacchetti, li aggiorna su richiesta per i profili con il permesso di aggiornamento, senza installare nulla."
     ]
   },
   "dataCollected": {

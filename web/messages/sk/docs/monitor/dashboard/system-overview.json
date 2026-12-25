@@ -10,7 +10,7 @@
   },
   "readOnly": {
     "title": "Snímka iba na čítanie",
-    "body": "Všetky panely tejto karty sú informačné. Akcie sú na prepojených kartách: Úložisko na správu diskov, VM a LXC na spustenie či zastavenie hosťovských systémov a Bezpečnosť na nastavenie overovania."
+    "body": "Okrem tlačidla Skontrolovať teraz, ktoré iba obnoví zoznamy balíkov a nič neinštaluje, sú všetky panely tejto karty informačné. Akcie sú na prepojených kartách: Úložisko na správu diskov, VM a LXC na spustenie či zastavenie hosťovských systémov a Bezpečnosť na nastavenie overovania."
   },
   "captureAlt": "Karta Prehľad systému — štyri karty metrík (CPU, pamäť, aktívne VM, teplota), graf metrík uzla a súhrnné karty úložiska a siete",
   "captureCaption": "Prehľad systému, predvolená úvodná karta. Štyri karty sa aktualizujú naživo, graf zobrazuje históriu a dve dolné karty sumarizujú úložisko a sieť.",
@@ -105,7 +105,8 @@
       "<strong>Graf metrík uzla</strong> — načíta sa pri otvorení a zmene obdobia alebo jazyka. V prípade potreby zopakuje požiadavku po 60 s.",
       "<strong>Karta úložiska</strong> — aktualizácia každých ~60 s. Dáta SMART sa uchovávajú v pamäti dlhšie; karta Úložisko na požiadanie načíta nové.",
       "<strong>Karta siete</strong> — súhrn každých 59 s a graf prevádzky každých 60 s pre aktívne obdobie.",
-      "<strong>Manuálne obnovenie</strong> — tlačidlo Obnoviť v hlavičke okamžite načíta všetky panely znova."
+      "<strong>Manuálne obnovenie</strong> — tlačidlo Obnoviť v hlavičke okamžite načíta všetky panely znova.",
+      "<strong>Dostupné aktualizácie</strong> — počet na karte Informácie o systéme vychádza zo zoznamov balíkov, ktoré Proxmox obnovuje raz denne; <strong>Skontrolovať teraz</strong> vedľa počtu a v zozname balíkov ich na požiadanie obnoví pre profily s oprávnením na aktualizácie, bez inštalácie čohokoľvek."
     ]
   },
   "dataCollected": {

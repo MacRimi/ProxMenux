@@ -929,6 +929,47 @@ cards:
         className="my-4"
       />
 
+      <h3 id="home-assistant-lxc-updates" className="text-lg font-semibold mt-6 mb-2 text-gray-900">{t("homeAssistant.lxcUpdatesTitle")}</h3>
+
+      <p className="mb-4 text-gray-800 leading-relaxed">
+        {t.rich("homeAssistant.lxcUpdatesBody", { code, strong, link: apiLink })}
+      </p>
+
+      <CopyableCode
+        code={`# configuration.yaml — another item of the rest: list from step 2
+  # ─── Block 7: LXC updates ───
+  - resource: http://<proxmenux-host>:8008/api/vms
+    headers:
+      Authorization: !secret proxmenux_token_header
+    scan_interval: 300
+    sensor:
+      - name: "ProxMenux LXC App Updates"
+        unique_id: proxmenux_lxc_app_updates
+        value_template: >
+          {% set ns = namespace(total=0) %}
+          {% for ct in value_json | selectattr('type', 'eq', 'lxc') %}
+            {% set apps = ct.app_watches | default([])
+                 | rejectattr('update_via', 'eq', 'docker')
+                 | rejectattr('exclude_from_badge')
+                 | selectattr('update_available', 'eq', true) | list %}
+            {% set docker = (ct.docker_inventory | default({})).update_count | default(0) %}
+            {% set ns.total = ns.total + (apps | length) + docker %}
+          {% endfor %}
+          {{ ns.total }}
+        state_class: measurement
+        icon: mdi:package-up
+      - name: "ProxMenux LXCs With OS Updates"
+        unique_id: proxmenux_lxc_os_updates
+        value_template: >
+          {{ value_json | selectattr('type', 'eq', 'lxc')
+             | selectattr('update_check', 'defined')
+             | map(attribute='update_check')
+             | selectattr('available', 'eq', true) | list | length }}
+        state_class: measurement
+        icon: mdi:package-variant-closed`}
+        className="my-4"
+      />
+
       <h3 className="text-lg font-semibold mt-6 mb-2 text-gray-900">{t("homeAssistant.logoTitle")}</h3>
 
       <p className="mb-4 text-gray-800 leading-relaxed">

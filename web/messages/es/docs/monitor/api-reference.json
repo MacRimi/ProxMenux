@@ -100,9 +100,30 @@
       }
     ]
   },
+  "hostUpdates": {
+    "heading": "Actualizaciones de paquetes del host",
+    "intro": "<code>GET /api/system/updates</code> lee las listas de paquetes ya guardadas en el host y no consulta los repositorios. <code>POST /api/system/updates/refresh-check</code> refresca esas listas con <code>apt-get update</code> en segundo plano, de modo que la siguiente lectura incluye los paquetes publicados desde el refresco anterior. Las rutas de refresco requieren el permiso <code>update</code>, que los tokens <code>read_only</code> no tienen.",
+    "rows": [
+      {
+        "endpoint": "/api/system/updates",
+        "method": "GET",
+        "use": "Paquetes pendientes del host. Respuesta: <code>count</code>, el número de paquetes que <code>apt-get dist-upgrade</code> actualizaría o instalaría, y <code>packages</code>, cada uno con <code>name</code>, <code>installed</code>, <code>version</code> y <code>origin</code>. No se instala nada."
+      },
+      {
+        "endpoint": "/api/system/updates/refresh-check",
+        "method": "POST",
+        "use": "Refresca las listas de paquetes del host (<code>apt-get update</code>) en segundo plano. Devuelve HTTP 202 con <code>job_id</code>, HTTP 429 si ya hay un refresco en curso y HTTP 409 si otro proceso tiene apt bloqueado."
+      },
+      {
+        "endpoint": "/api/system/updates/refresh-check/<job_id>",
+        "method": "GET",
+        "use": "Estado de un refresco. Respuesta: <code>state</code> (<code>running</code>, <code>done</code> o <code>failed</code>), <code>error</code>, <code>count</code> y <code>packages</code>, estos dos últimos con el mismo significado que en <code>GET /api/system/updates</code>."
+      }
+    ]
+  },
   "actions": {
     "heading": "Acciones del sistema",
-    "intro": "Estas acciones asíncronas se ejecutan en unidades systemd transitorias. Con autenticación activa, sus rutas de escritura exigen <code>full_admin</code>; <code>read_only</code> puede consultar <code>.../status</code>. El inicio aceptado devuelve HTTP 202 y estado; consulta <code>.../status</code> para el progreso. El control de invitados y los backups usan respuestas distintas, explicadas abajo.",
+    "intro": "Estas acciones asíncronas se ejecutan en unidades systemd transitorias. Con autenticación activa, sus rutas de escritura exigen <code>full_admin</code>; <code>read_only</code> puede consultar <code>.../status</code>. El inicio aceptado devuelve HTTP 202 y estado; consulta <code>.../status</code> para el progreso. El control de VM y LXC y los backups usan respuestas distintas, explicadas abajo.",
     "shapeTitle": "Formato de respuesta común",
     "shapeIntro": "Las acciones asíncronas del sistema comparten este objeto JSON de estado. Las respuestas del control de VM y LXC y las de los backups tienen formatos distintos:",
     "shapeCode": "{\n  \"unit\": \"proxmenux-action-pve-update.service\",\n  \"state\": \"idle | running | success | failed | cancelled\",\n  \"started_at\": \"Sat 2026-08-01 11:01:32 CEST\",\n  \"finished_at\": null,\n  \"exit_code\": null,\n  \"result\": null\n}",
@@ -157,7 +178,7 @@
       {
         "endpoint": "/api/vms/<vmid>/control",
         "method": "POST",
-        "use": "Envía una orden de control de VM o LXC. El campo <code>action</code> admite <code>start</code>, <code>stop</code>, <code>shutdown</code> o <code>reboot</code>. La respuesta correcta devuelve una tarea PVE confirmada, sin indicar que ya haya terminado. Consulta el endpoint control-task del invitado para obtener el resultado."
+        "use": "Envía una orden de control de VM o LXC. El campo <code>action</code> admite <code>start</code>, <code>stop</code>, <code>shutdown</code> o <code>reboot</code>. La respuesta correcta devuelve una tarea PVE confirmada, sin indicar que ya haya terminado. Consulta el endpoint control-task de la VM o el LXC para obtener el resultado."
       },
       {
         "endpoint": "/api/vms/<vmid>/backup",
@@ -351,7 +372,7 @@
       {
         "endpoint": "/api/vms/<vmid>/logs",
         "method": "GET",
-        "use": "Registros de tareas recientes de ese invitado."
+        "use": "Registros de tareas recientes de esa VM o ese LXC."
       },
       {
         "endpoint": "/api/vms/<vmid>/backups",
@@ -361,12 +382,12 @@
       {
         "endpoint": "/api/vms/<vmid>/control",
         "method": "POST",
-        "use": "Selecciona una acción del esquema: <code>'{'\"action\":\"start|stop|reboot|shutdown\"'}'</code>. Controla el estado de encendido del invitado."
+        "use": "Selecciona una acción del esquema: <code>'{'\"action\":\"start|stop|reboot|shutdown\"'}'</code>. Controla el estado de encendido de la VM o el LXC."
       },
       {
         "endpoint": "/api/vms/<vmid>/backup",
         "method": "POST",
-        "use": "Inicia <code>vzdump</code> para el invitado. El cuerpo indica almacenamiento y modo (<code>snapshot</code> / <code>suspend</code> / <code>stop</code>)."
+        "use": "Inicia <code>vzdump</code> para la VM o el LXC. El cuerpo indica almacenamiento y modo (<code>snapshot</code> / <code>suspend</code> / <code>stop</code>)."
       },
       {
         "endpoint": "/api/vms/<vmid>/config",
@@ -378,7 +399,16 @@
         "method": "GET",
         "use": "Métricas agregadas del nodo en series RRD."
       }
-    ]
+    ],
+    "lxcUpdatesTitle": "Campos de actualizaciones de los LXC",
+    "lxcUpdatesIntro": "Cada fila LXC de <code>GET /api/vms</code> puede incluir tres campos opcionales con el estado de actualizaciones que el Monitor ya tiene guardado. La petición solo lee ese estado: no ejecuta ninguna comprobación dentro del contenedor ni consulta ningún registro. Si falta un campo, no hay datos guardados de ese tipo para el contenedor.",
+    "lxcUpdatesItems": [
+      "<code>update_check</code>: paquetes del sistema operativo del contenedor. Claves principales: <code>available</code>, <code>count</code>, <code>security_count</code>, <code>packages</code> (hasta 30 entradas con <code>name</code>, <code>current</code>, <code>latest</code> y <code>security</code>), <code>last_check</code>, <code>stale</code>, <code>error</code> e <code>is_oci_lxc</code>.",
+      "<code>app_watches</code>: aplicaciones registradas en la pestaña App del contenedor, incluidas las que ProxMenux instala y gestiona. Claves principales de cada entrada: <code>id</code>, <code>name</code>, <code>installed_version</code>, <code>latest_version</code>, <code>update_available</code>, <code>checked_at</code>, <code>error</code>, <code>update_via</code> y <code>exclude_from_badge</code>.",
+      "<code>docker_inventory</code>: imágenes Docker del contenedor, presente cuando está registrado Docker o una aplicación que se actualiza mediante Docker. Claves principales: <code>available</code>, <code>update_count</code>, <code>checked_at</code>, <code>error</code> e <code>images</code>, cada imagen con <code>reference</code>, <code>installed_version</code>, <code>available_version</code>, <code>update_available</code>, <code>used_by</code> y <code>pinned</code>."
+    ],
+    "lxcUpdatesNote": "<code>update_available</code> vale <code>null</code> cuando la última comprobación no pudo determinar si hay una actualización, por ejemplo cuando un registro rechaza la consulta. Ejemplo abreviado de una fila LXC:",
+    "lxcUpdatesCode": "{\n  \"vmid\": 105,\n  \"type\": \"lxc\",\n  \"name\": \"media\",\n  \"status\": \"running\",\n  \"update_check\": {\n    \"available\": true,\n    \"count\": 3,\n    \"security_count\": 1,\n    \"packages\": [\n      { \"name\": \"openssl\", \"current\": \"3.0.15-1\", \"latest\": \"3.0.16-1\", \"security\": true }\n    ],\n    \"last_check\": \"2026-01-15T04:12:08Z\",\n    \"stale\": false,\n    \"error\": null,\n    \"is_oci_lxc\": false\n  },\n  \"app_watches\": [\n    {\n      \"id\": \"61c3cf15e4e3\",\n      \"name\": \"Jellyfin\",\n      \"installed_version\": \"10.10.6\",\n      \"latest_version\": \"10.10.7\",\n      \"update_available\": true,\n      \"checked_at\": \"2026-01-15T04:12:30Z\",\n      \"error\": null,\n      \"update_via\": null,\n      \"exclude_from_badge\": false\n    }\n  ],\n  \"docker_inventory\": {\n    \"available\": true,\n    \"update_count\": 1,\n    \"checked_at\": \"2026-01-15T04:13:02Z\",\n    \"error\": null,\n    \"images\": [\n      {\n        \"reference\": \"lscr.io/linuxserver/jellyfin:latest\",\n        \"installed_version\": \"10.10.6\",\n        \"available_version\": \"10.10.7\",\n        \"update_available\": true,\n        \"used_by\": [\"jellyfin\"],\n        \"pinned\": false\n      }\n    ]\n  }\n}"
   },
   "backups": {
     "heading": "Backups",
@@ -523,6 +553,16 @@
         "endpoint": "/api/security/tools",
         "method": "GET",
         "use": "Detecta qué herramientas opcionales de seguridad (Fail2Ban, Lynis) están instaladas."
+      },
+      {
+        "endpoint": "/api/oci/oci-gateway",
+        "method": "GET",
+        "use": "Puertas de enlace OCI de Secure Gateway del nodo. Respuesta: <code>available</code> (si el nodo admite OCI), <code>gateways</code>, una entrada por cada puerta de enlace OCI, y <code>gateway</code>, la primera entrada o <code>null</code>. Cada entrada lleva <code>variant</code>, <code>official</code> para la imagen oficial de Tailscale que instala el asistente de Secure Gateway o <code>catalog</code> para la app Tailscale de la pestaña Catálogo, además de <code>vmid</code>, <code>hostname</code>, <code>image</code>, <code>state</code>, <code>onboot</code>, <code>tailscale</code> y <code>update</code>. Cada entrada lleva también <code>stopped</code>, <code>true</code> si Tailscale tiene la sesión iniciada pero está detenido en el contenedor, y <code>settings_drift</code>, <code>null</code> o <code>{fields}</code> (<code>hostname</code>, <code>routes</code>, <code>exit_node</code>, <code>accept_routes</code>) con los ajustes guardados de la puerta de enlace que Tailscale ya no tiene. Cada entrada lleva además <code>saved_settings</code>, <code>null</code> o <code>{hostname, advertise_routes, exit_node, accept_routes}</code> con los ajustes de la última conexión correcta de esa instalación, que el asistente de <em>Conectar</em> rellena de antemano; nunca incluye la clave de autenticación. <code>?force=1</code> vuelve a comprobar la imagen en el registro. Las rutas <code>POST</code> <code>…/connect</code> y <code>…/update-auth-key</code> de cada puerta de enlace requieren el permiso <code>admin</code>; <code>update-auth-key</code> responde con el código <code>login_once</code> si la puerta de enlace es <code>official</code> y tiene la sesión iniciada."
+      },
+      {
+        "endpoint": "/api/oci/oci-gateway/<vmid>/apply-settings",
+        "method": "POST",
+        "use": "Devuelve una puerta de enlace OCI con sesión iniciada a sus ajustes guardados; requiere el permiso <code>admin</code> y no lleva cuerpo. Con Tailscale en marcha aplica el nombre de host, las rutas anunciadas, el exit node y la aceptación de rutas con <code>tailscale set</code>; con Tailscale detenido lo pone en marcha de nuevo con esos ajustes y sin clave de autenticación. Sin ajustes guardados mantiene los ajustes actuales de Tailscale. Respuesta: <code>{success, message, state}</code>. Se rechaza con HTTP 409 y el código <code>not_logged_in</code> (Tailscale necesita iniciar sesión: usa <code>…/connect</code>) o <code>busy</code>, o con HTTP 400 y el código <code>not_running</code>, <code>not_a_gateway</code>, <code>no_settings</code>, <code>apply_failed</code> o <code>tailscale_not_answering</code>."
       }
     ]
   },
@@ -652,11 +692,11 @@
           },
           {
             "metric": "proxmox_vms_running",
-            "desc": "Número de invitados en ejecución."
+            "desc": "Número de VM y LXC en ejecución."
           },
           {
             "metric": "proxmox_vms_stopped",
-            "desc": "Número de invitados detenidos."
+            "desc": "Número de VM y LXC detenidos."
           },
           {
             "metric": "proxmox_vm_status",

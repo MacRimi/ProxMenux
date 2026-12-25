@@ -100,6 +100,27 @@
       }
     ]
   },
+  "hostUpdates": {
+    "heading": "Host package updates",
+    "intro": "<code>GET /api/system/updates</code> reads the package lists already stored on the host and does not contact the repositories. <code>POST /api/system/updates/refresh-check</code> refreshes those lists with <code>apt-get update</code> in the background, so the next reading includes the packages published since the previous refresh. The refresh routes require the <code>update</code> permission, which <code>read_only</code> tokens do not carry.",
+    "rows": [
+      {
+        "endpoint": "/api/system/updates",
+        "method": "GET",
+        "use": "Pending host packages. Response: <code>count</code>, the number of packages that <code>apt-get dist-upgrade</code> would upgrade or install, and <code>packages</code>, each one with <code>name</code>, <code>installed</code>, <code>version</code> and <code>origin</code>. Nothing is installed."
+      },
+      {
+        "endpoint": "/api/system/updates/refresh-check",
+        "method": "POST",
+        "use": "Refresh the host package lists (<code>apt-get update</code>) in the background. Returns HTTP 202 with <code>job_id</code>, HTTP 429 when a refresh is already running and HTTP 409 when apt is locked by another process."
+      },
+      {
+        "endpoint": "/api/system/updates/refresh-check/<job_id>",
+        "method": "GET",
+        "use": "State of a refresh. Response: <code>state</code> (<code>running</code>, <code>done</code> or <code>failed</code>), <code>error</code>, <code>count</code> and <code>packages</code>, the last two with the same meaning as in <code>GET /api/system/updates</code>."
+      }
+    ]
+  },
   "actions": {
     "heading": "System actions",
     "intro": "The asynchronous system actions below start operations in transient systemd units. With authentication enabled, their write routes require <code>full_admin</code>; <code>read_only</code> tokens can poll <code>.../status</code>. Accepted starts return HTTP 202 with a state snapshot; poll the matching <code>.../status</code> for progress. Guest control and backup use different response contracts, described below.",
@@ -378,7 +399,16 @@
         "method": "GET",
         "use": "Aggregated node-level metrics (RRD)."
       }
-    ]
+    ],
+    "lxcUpdatesTitle": "LXC update fields",
+    "lxcUpdatesIntro": "Each LXC row of <code>GET /api/vms</code> can carry three optional fields with the update state the Monitor has already stored. The request only reads that state: it runs no check inside the container and contacts no registry. A missing field means there is no stored data of that kind for the container.",
+    "lxcUpdatesItems": [
+      "<code>update_check</code>: operating system packages of the container. Main keys: <code>available</code>, <code>count</code>, <code>security_count</code>, <code>packages</code> (up to 30 entries with <code>name</code>, <code>current</code>, <code>latest</code> and <code>security</code>), <code>last_check</code>, <code>stale</code>, <code>error</code> and <code>is_oci_lxc</code>.",
+      "<code>app_watches</code>: applications registered in the App tab of the container, including those installed and managed by ProxMenux. Main keys of each entry: <code>id</code>, <code>name</code>, <code>installed_version</code>, <code>latest_version</code>, <code>update_available</code>, <code>checked_at</code>, <code>error</code>, <code>update_via</code> and <code>exclude_from_badge</code>.",
+      "<code>docker_inventory</code>: Docker images of the container, present when Docker or an application that updates through Docker is registered. Main keys: <code>available</code>, <code>update_count</code>, <code>checked_at</code>, <code>error</code> and <code>images</code>, each image with <code>reference</code>, <code>installed_version</code>, <code>available_version</code>, <code>update_available</code>, <code>used_by</code> and <code>pinned</code>."
+    ],
+    "lxcUpdatesNote": "<code>update_available</code> is <code>null</code> when the last check could not determine whether an update exists, for example when a registry rejects the query. Shortened example of an LXC row:",
+    "lxcUpdatesCode": "{\n  \"vmid\": 105,\n  \"type\": \"lxc\",\n  \"name\": \"media\",\n  \"status\": \"running\",\n  \"update_check\": {\n    \"available\": true,\n    \"count\": 3,\n    \"security_count\": 1,\n    \"packages\": [\n      { \"name\": \"openssl\", \"current\": \"3.0.15-1\", \"latest\": \"3.0.16-1\", \"security\": true }\n    ],\n    \"last_check\": \"2026-01-15T04:12:08Z\",\n    \"stale\": false,\n    \"error\": null,\n    \"is_oci_lxc\": false\n  },\n  \"app_watches\": [\n    {\n      \"id\": \"61c3cf15e4e3\",\n      \"name\": \"Jellyfin\",\n      \"installed_version\": \"10.10.6\",\n      \"latest_version\": \"10.10.7\",\n      \"update_available\": true,\n      \"checked_at\": \"2026-01-15T04:12:30Z\",\n      \"error\": null,\n      \"update_via\": null,\n      \"exclude_from_badge\": false\n    }\n  ],\n  \"docker_inventory\": {\n    \"available\": true,\n    \"update_count\": 1,\n    \"checked_at\": \"2026-01-15T04:13:02Z\",\n    \"error\": null,\n    \"images\": [\n      {\n        \"reference\": \"lscr.io/linuxserver/jellyfin:latest\",\n        \"installed_version\": \"10.10.6\",\n        \"available_version\": \"10.10.7\",\n        \"update_available\": true,\n        \"used_by\": [\"jellyfin\"],\n        \"pinned\": false\n      }\n    ]\n  }\n}"
   },
   "backups": {
     "heading": "Backups",
@@ -523,6 +553,16 @@
         "endpoint": "/api/security/tools",
         "method": "GET",
         "use": "Detect which optional security tools (Fail2Ban, Lynis) are installed."
+      },
+      {
+        "endpoint": "/api/oci/oci-gateway",
+        "method": "GET",
+        "use": "OCI Secure Gateways of the node. Response: <code>available</code> (OCI support on the node), <code>gateways</code>, one entry per OCI gateway, and <code>gateway</code>, the first entry or <code>null</code>. Each entry carries <code>variant</code>, <code>official</code> for the official Tailscale image installed by the Secure Gateway wizard or <code>catalog</code> for the Tailscale app of the Catalog tab, plus <code>vmid</code>, <code>hostname</code>, <code>image</code>, <code>state</code>, <code>onboot</code>, <code>tailscale</code> and <code>update</code>. Each entry also carries <code>stopped</code>, <code>true</code> when Tailscale is logged in but stopped in the container, and <code>settings_drift</code>, <code>null</code> or <code>{fields}</code> (<code>hostname</code>, <code>routes</code>, <code>exit_node</code>, <code>accept_routes</code>) with the saved gateway settings that Tailscale no longer has. Each entry also carries <code>saved_settings</code>, <code>null</code> or <code>{hostname, advertise_routes, exit_node, accept_routes}</code> with the settings of the last successful connect of that installation, which the <em>Connect</em> wizard pre-fills; it never includes the auth key. <code>?force=1</code> checks the image against the registry again. The <code>POST</code> routes <code>…/connect</code> and <code>…/update-auth-key</code> of each gateway require the <code>admin</code> permission; <code>update-auth-key</code> answers with code <code>login_once</code> for an <code>official</code> gateway that is logged in."
+      },
+      {
+        "endpoint": "/api/oci/oci-gateway/<vmid>/apply-settings",
+        "method": "POST",
+        "use": "Brings a logged-in OCI gateway back to its saved settings; requires the <code>admin</code> permission and takes no body. While Tailscale is running it applies the hostname, advertised routes, exit node and accept routes with <code>tailscale set</code>; while Tailscale is stopped it starts it again with those settings and no auth key. Without saved settings it keeps the current Tailscale settings. Response: <code>{success, message, state}</code>. Refused with HTTP 409 and code <code>not_logged_in</code> (Tailscale needs a login: use <code>…/connect</code>) or <code>busy</code>, or with HTTP 400 and code <code>not_running</code>, <code>not_a_gateway</code>, <code>no_settings</code>, <code>apply_failed</code> or <code>tailscale_not_answering</code>."
       }
     ]
   },

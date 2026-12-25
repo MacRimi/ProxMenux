@@ -10,7 +10,7 @@
   },
   "readOnly": {
     "title": "Un vistazo de solo lectura",
-    "body": "Todos los paneles de esta pestaña son informativos. Las acciones están en las pestañas enlazadas: Almacenamiento para gestionar discos, VMs y LXCs para iniciar o detener invitados y Seguridad para configurar la autenticación."
+    "body": "Salvo el botón Comprobar ahora, que solo actualiza las listas de paquetes sin instalar nada, todos los paneles de esta pestaña son informativos. Las acciones están en las pestañas enlazadas: Almacenamiento para gestionar discos, VMs y LXCs para iniciar o detener invitados y Seguridad para configurar la autenticación."
   },
   "captureAlt": "Pestaña Resumen del sistema — cuatro tarjetas de métricas (CPU, Memoria, VMs activos, Temperatura), gráfica de métricas del nodo y tarjetas resumen de Almacenamiento / Red",
   "captureCaption": "Resumen del sistema, la pestaña inicial por defecto. Las cuatro tarjetas se actualizan en vivo, la gráfica muestra el historial y las dos tarjetas inferiores resumen almacenamiento y red.",
@@ -105,7 +105,8 @@
       "<strong>Gráfica de métricas del nodo</strong>: carga al abrir y al cambiar de intervalo o idioma. Si hay que reintentar, espera 60 s.",
       "<strong>Tarjeta de almacenamiento</strong> — refresco cada 60 s. Los datos SMART se cachean más tiempo (la pestaña Almacenamiento dispara una lectura fresca bajo demanda).",
       "<strong>Tarjeta de red</strong>: resumen cada 59 s y gráfica de tráfico cada 60 s en el intervalo activo.",
-      "<strong>Actualización manual</strong>: el botón Actualizar de la cabecera vuelve a cargar todos los paneles inmediatamente."
+      "<strong>Actualización manual</strong>: el botón Actualizar de la cabecera vuelve a cargar todos los paneles inmediatamente.",
+      "<strong>Actualizaciones disponibles</strong>: el recuento de la tarjeta Información del sistema sigue las listas de paquetes que Proxmox actualiza una vez al día; <strong>Comprobar ahora</strong>, junto al recuento y en la lista de paquetes, las actualiza al momento para los perfiles con permiso de actualización, sin instalar nada."
     ]
   },
   "dataCollected": {

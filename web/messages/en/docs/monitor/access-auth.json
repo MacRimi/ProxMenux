@@ -443,10 +443,10 @@
   },
   "gateway": {
     "heading": "Secure Gateway (Tailscale)",
-    "intro": "A reverse proxy is one way to provide remote access. <strong>Secure Gateway</strong> offers access without exposing TCP 8008: it deploys an Alpine LXC running <a>Tailscale</a> as a subnet router. Access to the host’s LAN IP depends on approved subnet routes and tailnet access rules.",
+    "intro": "A reverse proxy is one way to provide remote access. <strong>Secure Gateway</strong> offers access without exposing TCP 8008: it deploys a container running <a>Tailscale</a> as a subnet router, an Alpine LXC by default or the official Tailscale OCI app. Access to the host’s LAN IP depends on approved subnet routes and tailnet access rules.",
     "calloutTitle": "Why this is convenient",
     "calloutBody": "Use the LAN URL <code>http://&lt;proxmox-lan-ip&gt;:8008</code> through the approved subnet route. Tailscale subnet routers use SNAT by default, so the Monitor normally sees the gateway’s LAN address, not the client’s <code>100.x.y.z</code> address. Logs and Fail2Ban therefore identify the source address the host actually receives.",
-    "deployBody": "The deploy flow is one screen — pick the host LXC storage, paste a Tailscale auth-key (generated at <a>login.tailscale.com/admin/settings/keys</a>), choose which subnets to advertise, click Deploy. The LXC takes ~30 seconds to bootstrap and registers in the tailnet automatically.",
+    "deployBody": "The deploy wizard asks for a Tailscale auth key (generated at <a>login.tailscale.com/admin/settings/keys</a>), the subnets to advertise and the container type. The default Alpine LXC is created on the chosen storage, takes about 30 seconds to bootstrap and registers in the tailnet automatically. With the official Tailscale OCI app, the OCI manager installer runs in a terminal and the Monitor then connects the node with the same key and options.",
     "outro": "Step-by-step deployment, subnet-routes configuration, Tailscale ACLs and Exit Node mode are documented separately in <link>Dashboard → Security → Secure Gateway</link> — that's where the deploy wizard lives in the dashboard UI. This page only covers the access pattern."
   },
   "proxy": {

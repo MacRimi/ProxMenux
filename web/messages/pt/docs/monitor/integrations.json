@@ -95,6 +95,8 @@
     "twoColTipOutro": "No celular, a linha continua comprimida. A disposição automática do HA sem horizontal-stack adapta-se melhor a telas estreitos.",
     "step6Title": "6 · Automação",
     "step6Body": "Três automações para os cenários reativos mais comuns: substitua <code>notify.mobile_app_&lt;your_phone&gt;</code> pelo serviço de notificação que usa.",
+    "lxcUpdatesTitle": "7 · Sensores de atualizações dos LXC",
+    "lxcUpdatesBody": "<code>/api/vms</code> também devolve o estado das atualizações guardado para cada LXC, descrito na <link>Referência da API</link>. O bloco abaixo adiciona dois sensores: o número de atualizações de aplicações e de imagens Docker disponíveis nos LXC e o número de LXC com pacotes do sistema operativo pendentes. As aplicações marcadas com <strong>Excluir do contador de atualizações LXC</strong> não são contadas. O bloco acrescenta-se como mais um elemento da lista <code>rest:</code> do passo 2, ou os seus dois sensores passam para o bloco 3 para que <code>/api/vms</code> seja pedido só uma vez. Um token <code>read_only</code> é suficiente.",
     "logoTitle": "Sobre o logotipo ProxMenux",
     "logoBody": "O cartão picture-entity carrega o logotipo oficial de <a1>dashboardicons.com</a1>, uma biblioteca gratuita para painéis autoalojados. A entrada está em <a2>dashboardicons.com/icons/external/proxmenux</a2>. O Home Assistant obtém o SVG por HTTPS na primeira apresentação e armazena-o em cache.",
     "logoBrokenTitle": "Se o cartão de logotipo mostrar uma imagem quebrada",

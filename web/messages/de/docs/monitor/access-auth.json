@@ -441,10 +441,10 @@
   },
   "gateway": {
     "heading": "Sicheres Gateway (Tailscale)",
-    "intro": "Ein Reverse-Proxy ermöglicht Fernzugriff. <strong>Secure Gateway</strong> bietet Zugriff ohne Veröffentlichung von TCP 8008: Ein Alpine-LXC führt <a>Tailscale</a> als Subnetz-Router aus. Die LAN-IP des Hosts ist über genehmigte Subnetzrouten und Tailnet-Zugriffsregeln erreichbar.",
+    "intro": "Ein Reverse-Proxy ermöglicht Fernzugriff. <strong>Secure Gateway</strong> bietet Zugriff ohne Veröffentlichung von TCP 8008: Ein Container führt <a>Tailscale</a> als Subnetz-Router aus, standardmäßig ein Alpine-LXC oder die offizielle Tailscale-OCI-App. Die LAN-IP des Hosts ist über genehmigte Subnetzrouten und Tailnet-Zugriffsregeln erreichbar.",
     "calloutTitle": "Warum dies bequem ist",
     "calloutBody": "Die LAN-URL <code>http://&lt;proxmox-lan-ip&gt;:8008</code> über die genehmigte Route verwenden. Tailscale-Subnetz-Router nutzen standardmäßig SNAT. Der Monitor sieht daher üblicherweise die LAN-IP des Gateways statt der Clientadresse <code>100.x.y.z</code>. Protokoll und Fail2Ban erkennen die tatsächlich am Host ankommende Quelladresse.",
-    "deployBody": "Auf einer Seite LXC-Speicher wählen, einen unter <a>login.tailscale.com/admin/settings/keys</a> erzeugten Tailscale-Schlüssel einfügen, Subnetze wählen und bereitstellen. Der LXC wird in etwa 30 Sekunden eingerichtet und im Tailnet registriert.",
+    "deployBody": "Der Assistent fragt nach einem unter <a>login.tailscale.com/admin/settings/keys</a> erzeugten Tailscale-Schlüssel, den anzukündigenden Subnetzen und dem Containertyp. Der standardmäßige Alpine-LXC wird auf dem gewählten Speicher angelegt, in etwa 30 Sekunden eingerichtet und im Tailnet registriert. Bei der offiziellen Tailscale-OCI-App läuft das Installationsprogramm von OCI manager in einem Terminal, danach verbindet Monitor den Knoten mit demselben Schlüssel und denselben Optionen.",
     "outro": "Bereitstellung, Subnetzrouten, Tailscale-ACLs und Exit-Node-Modus stehen unter <link>Dashboard → Sicherheit → Secure Gateway</link>. Dort befindet sich auch der Assistent. Diese Seite beschreibt den Zugriff."
   },
   "proxy": {

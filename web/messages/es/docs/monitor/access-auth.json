@@ -443,10 +443,10 @@
   },
   "gateway": {
     "heading": "Secure Gateway (Tailscale)",
-    "intro": "Un proxy inverso es una opción de acceso remoto. <strong>Secure Gateway</strong> permite acceder sin exponer TCP 8008: despliega un LXC Alpine con <a>Tailscale</a> como router de subred. El acceso a la IP LAN del host depende de las rutas aprobadas y de las reglas de acceso de la tailnet.",
+    "intro": "Un proxy inverso es una opción de acceso remoto. <strong>Secure Gateway</strong> permite acceder sin exponer TCP 8008: despliega un contenedor con <a>Tailscale</a> como router de subred, un LXC Alpine de forma predeterminada o la app OCI oficial de Tailscale. El acceso a la IP LAN del host depende de las rutas aprobadas y de las reglas de acceso de la tailnet.",
     "calloutTitle": "Por qué esto es cómodo",
     "calloutBody": "Usa la URL LAN <code>http://&lt;proxmox-lan-ip&gt;:8008</code> mediante la ruta de subred aprobada. Tailscale usa SNAT por defecto, por lo que Monitor suele ver la IP LAN de la pasarela, no la dirección <code>100.x.y.z</code> del cliente. Los registros y Fail2Ban identifican la dirección de origen que recibe el host.",
-    "deployBody": "El flujo de despliegue es una sola pantalla — elige el storage LXC del host, pega un auth-key de Tailscale (generado en <a>login.tailscale.com/admin/settings/keys</a>), elige qué subnets anunciar, pulsa Deploy. El LXC tarda ~30 segundos en arrancar y se registra en el tailnet automáticamente.",
+    "deployBody": "El asistente de despliegue pide una clave de autenticación de Tailscale (generada en <a>login.tailscale.com/admin/settings/keys</a>), las subredes que se anuncian y el tipo de contenedor. El LXC Alpine predeterminado se crea en el storage elegido, tarda unos 30 segundos en arrancar y se registra en la tailnet automáticamente. Con la app OCI oficial de Tailscale, el instalador de OCI manager se ejecuta en un terminal y después Monitor conecta el nodo con la misma clave y las mismas opciones.",
     "outro": "El despliegue paso a paso, la configuración de subnet-routes, las ACLs de Tailscale y el modo Exit Node se documentan por separado en <link>Dashboard → Security → Secure Gateway</link> — ahí vive el wizard de despliegue en la UI del panel. Esta página solo cubre el patrón de acceso."
   },
   "proxy": {

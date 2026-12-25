@@ -441,10 +441,10 @@
   },
   "gateway": {
     "heading": "Säker gateway (Tailscale)",
-    "intro": "En omvänd proxy möjliggör fjärråtkomst. <strong>Secure Gateway</strong> ger åtkomst utan att exponera TCP 8008: en Alpine-LXC kör <a>Tailscale</a> som undernätsrouter. Åtkomst till värdens LAN-IP beror på godkända rutter och åtkomstregler i tailnet.",
+    "intro": "En omvänd proxy möjliggör fjärråtkomst. <strong>Secure Gateway</strong> ger åtkomst utan att exponera TCP 8008: en container kör <a>Tailscale</a> som undernätsrouter, som standard en Alpine-LXC eller den officiella OCI-appen från Tailscale. Åtkomst till värdens LAN-IP beror på godkända rutter och åtkomstregler i tailnet.",
     "calloutTitle": "Varför detta är bekvämt",
     "calloutBody": "Använd LAN-adressen <code>http://&lt;proxmox-lan-ip&gt;:8008</code> via godkänd rutt. Tailscales undernätsroutrar använder SNAT som standard. Monitor ser normalt gatewayens LAN-IP, inte klientens <code>100.x.y.z</code>. Loggar och Fail2Ban identifierar därför den källadress som faktiskt når värden.",
-    "deployBody": "Välj LXC-lagring, klistra in en Tailscale-nyckel skapad på <a>login.tailscale.com/admin/settings/keys</a>, välj undernät och distribuera. LXC:n startas på cirka 30 sekunder och registreras i tailnet.",
+    "deployBody": "Guiden frågar efter en Tailscale-nyckel skapad på <a>login.tailscale.com/admin/settings/keys</a>, undernäten som ska annonseras och containertypen. Standardcontainern Alpine-LXC skapas på vald lagring, startas på cirka 30 sekunder och registreras i tailnet. Med den officiella OCI-appen från Tailscale körs OCI managers installationsprogram i en terminal och därefter ansluter Monitor noden med samma nyckel och alternativ.",
     "outro": "Distribution, undernätsrutter, Tailscale-ACL och Exit Node beskrivs i <link>Panel → Säkerhet → Secure Gateway</link>, där även guiden finns. Här beskrivs åtkomsten."
   },
   "proxy": {

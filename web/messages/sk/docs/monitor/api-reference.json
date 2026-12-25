@@ -100,6 +100,27 @@
       }
     ]
   },
+  "hostUpdates": {
+    "heading": "Aktualizácie balíkov hostiteľa",
+    "intro": "<code>GET /api/system/updates</code> číta zoznamy balíkov už uložené na hostiteľovi a nekontaktuje repozitáre. <code>POST /api/system/updates/refresh-check</code> obnoví tieto zoznamy príkazom <code>apt-get update</code> na pozadí, takže ďalšie čítanie zahŕňa balíky zverejnené od predchádzajúceho obnovenia. Trasy obnovenia vyžadujú oprávnenie <code>update</code>, ktoré tokeny <code>read_only</code> nemajú.",
+    "rows": [
+      {
+        "endpoint": "/api/system/updates",
+        "method": "GET",
+        "use": "Čakajúce balíky hostiteľa. Odpoveď: <code>count</code>, počet balíkov, ktoré by <code>apt-get dist-upgrade</code> aktualizoval alebo nainštaloval, a <code>packages</code>, každý s <code>name</code>, <code>installed</code>, <code>version</code> a <code>origin</code>. Nič sa neinštaluje."
+      },
+      {
+        "endpoint": "/api/system/updates/refresh-check",
+        "method": "POST",
+        "use": "Obnoví zoznamy balíkov hostiteľa (<code>apt-get update</code>) na pozadí. Vráti HTTP 202 s <code>job_id</code>, HTTP 429, ak už obnovenie prebieha, a HTTP 409, ak apt uzamkol iný proces."
+      },
+      {
+        "endpoint": "/api/system/updates/refresh-check/<job_id>",
+        "method": "GET",
+        "use": "Stav obnovenia. Odpoveď: <code>state</code> (<code>running</code>, <code>done</code> alebo <code>failed</code>), <code>error</code>, <code>count</code> a <code>packages</code>, posledné dve s rovnakým významom ako v <code>GET /api/system/updates</code>."
+      }
+    ]
+  },
   "actions": {
     "heading": "Systémové akcie",
     "intro": "Tieto asynchrónne systémové akcie používajú dočasné jednotky systemd. Pri zapnutom overovaní ich zápisy vyžadujú <code>full_admin</code>; <code>read_only</code> môže čítať <code>.../status</code>. Prijatý štart vráti HTTP 202 a stav; priebeh sledujte cez <code>.../status</code>. Ovládanie hostí a zálohy majú iné odpovede, opísané nižšie.",
@@ -378,7 +399,16 @@
         "method": "GET",
         "use": "Súhrnné metriky uzla v časových radoch RRD."
       }
-    ]
+    ],
+    "lxcUpdatesTitle": "Polia aktualizácií LXC",
+    "lxcUpdatesIntro": "Každý riadok LXC v <code>GET /api/vms</code> môže obsahovať tri voliteľné polia so stavom aktualizácií, ktorý už Monitor uložil. Požiadavka tento stav iba číta: nespúšťa žiadnu kontrolu v kontajneri a nekontaktuje žiadny register. Chýbajúce pole znamená, že pre kontajner nie sú uložené žiadne údaje daného druhu.",
+    "lxcUpdatesItems": [
+      "<code>update_check</code>: balíky operačného systému kontajnera. Hlavné kľúče: <code>available</code>, <code>count</code>, <code>security_count</code>, <code>packages</code> (najviac 30 položiek s <code>name</code>, <code>current</code>, <code>latest</code> a <code>security</code>), <code>last_check</code>, <code>stale</code>, <code>error</code> a <code>is_oci_lxc</code>.",
+      "<code>app_watches</code>: aplikácie zaregistrované na karte App kontajnera vrátane tých, ktoré inštaluje a spravuje ProxMenux. Hlavné kľúče každej položky: <code>id</code>, <code>name</code>, <code>installed_version</code>, <code>latest_version</code>, <code>update_available</code>, <code>checked_at</code>, <code>error</code>, <code>update_via</code> a <code>exclude_from_badge</code>.",
+      "<code>docker_inventory</code>: obrazy Docker kontajnera, prítomné, keď je zaregistrovaný Docker alebo aplikácia aktualizovaná cez Docker. Hlavné kľúče: <code>available</code>, <code>update_count</code>, <code>checked_at</code>, <code>error</code> a <code>images</code>, každý obraz s <code>reference</code>, <code>installed_version</code>, <code>available_version</code>, <code>update_available</code>, <code>used_by</code> a <code>pinned</code>."
+    ],
+    "lxcUpdatesNote": "<code>update_available</code> má hodnotu <code>null</code>, keď posledná kontrola nedokázala určiť, či existuje aktualizácia, napríklad keď register odmietne dopyt. Skrátený príklad riadku LXC:",
+    "lxcUpdatesCode": "{\n  \"vmid\": 105,\n  \"type\": \"lxc\",\n  \"name\": \"media\",\n  \"status\": \"running\",\n  \"update_check\": {\n    \"available\": true,\n    \"count\": 3,\n    \"security_count\": 1,\n    \"packages\": [\n      { \"name\": \"openssl\", \"current\": \"3.0.15-1\", \"latest\": \"3.0.16-1\", \"security\": true }\n    ],\n    \"last_check\": \"2026-01-15T04:12:08Z\",\n    \"stale\": false,\n    \"error\": null,\n    \"is_oci_lxc\": false\n  },\n  \"app_watches\": [\n    {\n      \"id\": \"61c3cf15e4e3\",\n      \"name\": \"Jellyfin\",\n      \"installed_version\": \"10.10.6\",\n      \"latest_version\": \"10.10.7\",\n      \"update_available\": true,\n      \"checked_at\": \"2026-01-15T04:12:30Z\",\n      \"error\": null,\n      \"update_via\": null,\n      \"exclude_from_badge\": false\n    }\n  ],\n  \"docker_inventory\": {\n    \"available\": true,\n    \"update_count\": 1,\n    \"checked_at\": \"2026-01-15T04:13:02Z\",\n    \"error\": null,\n    \"images\": [\n      {\n        \"reference\": \"lscr.io/linuxserver/jellyfin:latest\",\n        \"installed_version\": \"10.10.6\",\n        \"available_version\": \"10.10.7\",\n        \"update_available\": true,\n        \"used_by\": [\"jellyfin\"],\n        \"pinned\": false\n      }\n    ]\n  }\n}"
   },
   "backups": {
     "heading": "Zálohy",
@@ -523,6 +553,16 @@
         "endpoint": "/api/security/tools",
         "method": "GET",
         "use": "Detekovať, ktoré voliteľné bezpečnostné nástroje (Fail2Ban, Lynis) sú nainštalované."
+      },
+      {
+        "endpoint": "/api/oci/oci-gateway",
+        "method": "GET",
+        "use": "Brány OCI služby Secure Gateway na uzle. Odpoveď: <code>available</code> (podpora OCI na uzle), <code>gateways</code>, jeden záznam pre každú bránu OCI, a <code>gateway</code>, prvý záznam alebo <code>null</code>. Každý záznam obsahuje <code>variant</code>, <code>official</code> pre oficiálny obraz Tailscale, ktorý inštaluje sprievodca Secure Gateway, alebo <code>catalog</code> pre aplikáciu Tailscale z karty Katalóg, a ďalej <code>vmid</code>, <code>hostname</code>, <code>image</code>, <code>state</code>, <code>onboot</code>, <code>tailscale</code> a <code>update</code>. Každý záznam obsahuje aj <code>stopped</code>, <code>true</code>, keď je Tailscale v kontajneri prihlásený, ale zastavený, a <code>settings_drift</code>, <code>null</code> alebo <code>{fields}</code> (<code>hostname</code>, <code>routes</code>, <code>exit_node</code>, <code>accept_routes</code>) s uloženými nastaveniami brány, ktoré Tailscale už nemá. Každá položka obsahuje aj <code>saved_settings</code>, <code>null</code> alebo <code>{hostname, advertise_routes, exit_node, accept_routes}</code> s nastaveniami posledného úspešného pripojenia tejto inštalácie, ktorými sprievodca <em>Pripojiť</em> vopred vyplní polia; nikdy neobsahuje overovací kľúč. <code>?force=1</code> znova overí obraz v registri. Trasy <code>POST</code> <code>…/connect</code> a <code>…/update-auth-key</code> každej brány vyžadujú oprávnenie <code>admin</code>; <code>update-auth-key</code> odpovie kódom <code>login_once</code> pre prihlásenú bránu <code>official</code>."
+      },
+      {
+        "endpoint": "/api/oci/oci-gateway/<vmid>/apply-settings",
+        "method": "POST",
+        "use": "Vráti prihlásenú bránu OCI k jej uloženým nastaveniam; vyžaduje oprávnenie <code>admin</code> a neprijíma telo. Keď Tailscale beží, použije názov hostiteľa, oznamované trasy, výstupný uzol a prijímanie trás cez <code>tailscale set</code>; keď je Tailscale zastavený, znova ho spustí s týmito nastaveniami a bez overovacieho kľúča. Bez uložených nastavení ponechá aktuálne nastavenia Tailscale. Odpoveď: <code>{success, message, state}</code>. Odmietne sa s HTTP 409 a kódom <code>not_logged_in</code> (Tailscale sa musí prihlásiť: použite <code>…/connect</code>) alebo <code>busy</code>, prípadne s HTTP 400 a kódom <code>not_running</code>, <code>not_a_gateway</code>, <code>no_settings</code>, <code>apply_failed</code> alebo <code>tailscale_not_answering</code>."
       }
     ]
   },

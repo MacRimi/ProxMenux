@@ -95,6 +95,8 @@
     "twoColTipOutro": "Na mobile zostane riadok stlačený. Automatické rozloženie HA bez horizontal-stack sa lepšie prispôsobí úzkej obrazovke.",
     "step6Title": "6 · Automatizácie",
     "step6Body": "Tri automatizácie pre najbežnejšie scenáre: nahraďte <code>notify.mobile_app_&lt;your_phone&gt;</code> vlastnou oznamovacou službou.",
+    "lxcUpdatesTitle": "7 · Senzory aktualizácií LXC",
+    "lxcUpdatesBody": "<code>/api/vms</code> vracia aj uložený stav aktualizácií každého LXC, opísaný v <link>Referenčnej príručke API</link>. Blok nižšie pridáva dva senzory: počet dostupných aktualizácií aplikácií a obrazov Docker v LXC a počet LXC s čakajúcimi balíkmi operačného systému. Aplikácie označené voľbou <strong>Vylúčiť z počítadla aktualizácií LXC</strong> sa nezapočítavajú. Blok sa pridá ako ďalšia položka zoznamu <code>rest:</code> z kroku 2, alebo sa jeho dva senzory presunú do bloku 3, aby sa <code>/api/vms</code> žiadalo iba raz. Stačí token <code>read_only</code>.",
     "logoTitle": "O logu ProxMenux",
     "logoBody": "Karta picture-entity načíta oficiálne logo z <a1>dashboardicons.com</a1>, bezplatnej knižnice pre vlastné panely. Položka je na <a2>dashboardicons.com/icons/external/proxmenux</a2>. Home Assistant načíta SVG cez HTTPS pri prvom zobrazení a uloží ho do vyrovnávacej pamäte.",
     "logoBrokenTitle": "Ak logo karta zobrazí rozbitý obrázok",

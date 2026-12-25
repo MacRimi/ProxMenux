@@ -5,7 +5,7 @@
 
 ![ProxMenux 1.3.1](https://raw.githubusercontent.com/MacRimi/ProxMenux/main/images/ProxMenux_131.png)
 
-ProxMenux 1.3.1 updates the Nextcloud, Paperless, Tandoor and Immich stacks of **OCI manager Apps** as a whole from the menu, ProxMenux Monitor and scheduled updates. Post-install keeps the repositories and the kernel defaults of each host, and ProxMenux Monitor can listen on a single address or only on the host, behind a reverse proxy. This release also hardens host backups in ProxMenux Monitor, so updating is recommended.
+ProxMenux 1.3.1 updates the Nextcloud, Paperless, Tandoor and Immich stacks of **OCI manager Apps** as a whole from the menu, ProxMenux Monitor and scheduled updates. Post-install keeps the repositories and the kernel defaults of each host. ProxMenux Monitor can listen on a single address or only on the host, behind a reverse proxy, and its Secure Gateway can also run as an OCI app with the official Tailscale image. This release also hardens host backups in ProxMenux Monitor, so updating is recommended.
 
 A special thank you goes to [@f3rs3n](https://github.com/f3rs3n) for their contribution, to Prerit Pathak and VulnCheck for reporting security issues responsibly, and to everyone who reported a problem or tested the changes.
 
@@ -13,8 +13,9 @@ A special thank you goes to [@f3rs3n](https://github.com/f3rs3n) for their contr
 
 ## 📦 OCI manager Apps
 
-- **Nextcloud, Paperless, Tandoor and Immich stacks update as a whole** (reported on Telegram): a stack where an earlier update replaced only some of its containers is offered for update in the menu, the Monitor and scheduled updates, and its remaining containers are updated together with the rest.
+- **Nextcloud, Paperless, Tandoor and Immich stacks update as a whole** (reported on Telegram and in [#843](https://github.com/MacRimi/ProxMenux/issues/843)): a stack where an earlier update replaced only some of its containers is offered for update in the menu, the Monitor and scheduled updates, and its remaining containers are updated together with the rest.
 - **The update mark of a stack follows its members** (reported on Telegram): when a member of a stack, such as the database of Overleaf, is updated, the menu and the Monitor check the application again, so its update mark matches what is installed.
+- **Tailscale starts with fewer resources**: new installs of the Tailscale app take 1 core, 512 MB of memory, a 2 GB disk and a 1 GB volume for its state.
 
 ## 🔒 Security
 
@@ -25,6 +26,11 @@ A special thank you goes to [@f3rs3n](https://github.com/f3rs3n) for their contr
 
 - **Listen address** (new): Settings → Monitor Listen Address in the ProxMenux menu sets where the Monitor accepts connections: every interface (the default), one address of the host, or the host only, behind a reverse proxy. ProxMenux scripts on the host keep reaching the Monitor on 127.0.0.1.
 - **Every failed login is notified** (reported on Telegram): each failed login to SSH, the Proxmox VE web interface or API in any realm, ProxMenux Monitor, su, sudo or a local console is its own notification, sent at once with the user and where it came from.
+- **Secure Gateway in an LXC or as an OCI app** (new, suggested in [#853](https://github.com/MacRimi/ProxMenux/issues/853)): the Security page installs the Secure Gateway as the Alpine LXC, the default, or as an OCI app with the official Tailscale image, set up as Tailscale documents it. A Tailscale app installed from the catalog is also managed as a gateway. Deploying, connecting or changing the key of a gateway needs an administrator account.
+- **Check now for host updates** (new, suggested in [#841](https://github.com/MacRimi/ProxMenux/issues/841)): the Available updates row of the dashboard and the updates list refresh the package lists of the host on demand and count the updates again.
+- **The LXC terminal shows any shell prompt** ([#844](https://github.com/MacRimi/ProxMenux/issues/844)): the terminal of a container shows its prompt whatever its format, such as the default `~ #` of Alpine.
+- **Docker updates follow republished tags** ([#852](https://github.com/MacRimi/ProxMenux/issues/852)): an image whose tag was republished with the same build is no longer reported as an update.
+- **LXC updates in the API** ([#854](https://github.com/MacRimi/ProxMenux/issues/854)): the API reference documents the update fields of `GET /api/vms`, and the Home Assistant guide adds sensors for LXC app and system updates.
 
 ## 🔧 Post-install
 

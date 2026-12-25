@@ -441,10 +441,10 @@
   },
   "gateway": {
     "heading": "Gateway sicuro (Tailscale)",
-    "intro": "Un proxy inverso consente l’accesso remoto. <strong>Secure Gateway</strong> evita di esporre TCP 8008: distribuisce un LXC Alpine con <a>Tailscale</a> come router di sottorete. L’accesso all’IP LAN dell’host dipende da rotte approvate e regole della tailnet.",
+    "intro": "Un proxy inverso consente l’accesso remoto. <strong>Secure Gateway</strong> evita di esporre TCP 8008: distribuisce un container con <a>Tailscale</a> come router di sottorete, per impostazione predefinita un LXC Alpine, oppure l’app OCI ufficiale di Tailscale. L’accesso all’IP LAN dell’host dipende da rotte approvate e regole della tailnet.",
     "calloutTitle": "Perché questo è conveniente",
     "calloutBody": "Usa l’URL LAN <code>http://&lt;proxmox-lan-ip&gt;:8008</code> tramite la rotta approvata. I router Tailscale usano SNAT per impostazione predefinita: Monitor vede normalmente l’IP LAN del gateway, non l’indirizzo <code>100.x.y.z</code> del client. Registri e Fail2Ban identificano l’origine effettivamente ricevuta dall’host.",
-    "deployBody": "In una schermata scegli lo storage LXC, incolla una chiave Tailscale creata su <a>login.tailscale.com/admin/settings/keys</a>, scegli le sottoreti e distribuisci. Il LXC si inizializza in circa 30 secondi e si registra nella tailnet.",
+    "deployBody": "La procedura guidata chiede una chiave Tailscale creata su <a>login.tailscale.com/admin/settings/keys</a>, le sottoreti da annunciare e il tipo di container. Il LXC Alpine predefinito viene creato sullo storage scelto, si inizializza in circa 30 secondi e si registra nella tailnet. Con l’app OCI ufficiale di Tailscale, il programma di installazione di OCI manager viene eseguito in un terminale e poi Monitor collega il nodo con la stessa chiave e le stesse opzioni.",
     "outro": "Distribuzione, rotte di sottorete, ACL Tailscale e modalità Exit Node sono descritte in <link>Dashboard → Sicurezza → Secure Gateway</link>, dove si trova la procedura guidata. Qui viene descritto l’accesso."
   },
   "proxy": {

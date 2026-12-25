@@ -100,6 +100,27 @@
       }
     ]
   },
+  "hostUpdates": {
+    "heading": "Paketuppdateringar för värden",
+    "intro": "<code>GET /api/system/updates</code> läser paketlistorna som redan finns sparade på värden och kontaktar inte förråden. <code>POST /api/system/updates/refresh-check</code> uppdaterar listorna med <code>apt-get update</code> i bakgrunden, så att nästa läsning tar med paket som publicerats sedan föregående uppdatering. Uppdateringsrutterna kräver behörigheten <code>update</code>, som <code>read_only</code>-token saknar.",
+    "rows": [
+      {
+        "endpoint": "/api/system/updates",
+        "method": "GET",
+        "use": "Väntande paket på värden. Svar: <code>count</code>, antalet paket som <code>apt-get dist-upgrade</code> skulle uppgradera eller installera, och <code>packages</code>, vart och ett med <code>name</code>, <code>installed</code>, <code>version</code> och <code>origin</code>. Inget installeras."
+      },
+      {
+        "endpoint": "/api/system/updates/refresh-check",
+        "method": "POST",
+        "use": "Uppdaterar värdens paketlistor (<code>apt-get update</code>) i bakgrunden. Returnerar HTTP 202 med <code>job_id</code>, HTTP 429 när en uppdatering redan pågår och HTTP 409 när apt är låst av en annan process."
+      },
+      {
+        "endpoint": "/api/system/updates/refresh-check/<job_id>",
+        "method": "GET",
+        "use": "Status för en listuppdatering. Svar: <code>state</code> (<code>running</code>, <code>done</code> eller <code>failed</code>), <code>error</code>, <code>count</code> och <code>packages</code>, de två sista med samma betydelse som i <code>GET /api/system/updates</code>."
+      }
+    ]
+  },
   "actions": {
     "heading": "Systemåtgärder",
     "intro": "Dessa asynkrona systemåtgärder körs i tillfälliga systemd-enheter. Med autentisering på kräver skrivningar <code>full_admin</code>; <code>read_only</code> kan läsa <code>.../status</code>. Godkänd start ger HTTP 202 och status; läs <code>.../status</code> för förloppet. Gäststyrning och säkerhetskopiering har andra svar som beskrivs nedan.",
@@ -378,7 +399,16 @@
         "method": "GET",
         "use": "Aggregerade nodmätvärden som RRD-tidsserier."
       }
-    ]
+    ],
+    "lxcUpdatesTitle": "Uppdateringsfält för LXC",
+    "lxcUpdatesIntro": "Varje LXC-rad i <code>GET /api/vms</code> kan innehålla tre valfria fält med det uppdateringsläge som Monitor redan har sparat. Begäran läser bara det läget: den kör ingen kontroll i containern och kontaktar inget register. Ett saknat fält betyder att det inte finns sparade data av den typen för containern.",
+    "lxcUpdatesItems": [
+      "<code>update_check</code>: containerns operativsystempaket. Viktigaste nycklar: <code>available</code>, <code>count</code>, <code>security_count</code>, <code>packages</code> (upp till 30 poster med <code>name</code>, <code>current</code>, <code>latest</code> och <code>security</code>), <code>last_check</code>, <code>stale</code>, <code>error</code> och <code>is_oci_lxc</code>.",
+      "<code>app_watches</code>: program som registrerats på containerns App-flik, inklusive de som ProxMenux installerar och hanterar. Viktigaste nycklar för varje post: <code>id</code>, <code>name</code>, <code>installed_version</code>, <code>latest_version</code>, <code>update_available</code>, <code>checked_at</code>, <code>error</code>, <code>update_via</code> och <code>exclude_from_badge</code>.",
+      "<code>docker_inventory</code>: containerns Docker-avbilder, finns när Docker eller ett program som uppdateras via Docker är registrerat. Viktigaste nycklar: <code>available</code>, <code>update_count</code>, <code>checked_at</code>, <code>error</code> och <code>images</code>, varje avbild med <code>reference</code>, <code>installed_version</code>, <code>available_version</code>, <code>update_available</code>, <code>used_by</code> och <code>pinned</code>."
+    ],
+    "lxcUpdatesNote": "<code>update_available</code> är <code>null</code> när den senaste kontrollen inte kunde avgöra om en uppdatering finns, till exempel när ett register avvisar frågan. Förkortat exempel på en LXC-rad:",
+    "lxcUpdatesCode": "{\n  \"vmid\": 105,\n  \"type\": \"lxc\",\n  \"name\": \"media\",\n  \"status\": \"running\",\n  \"update_check\": {\n    \"available\": true,\n    \"count\": 3,\n    \"security_count\": 1,\n    \"packages\": [\n      { \"name\": \"openssl\", \"current\": \"3.0.15-1\", \"latest\": \"3.0.16-1\", \"security\": true }\n    ],\n    \"last_check\": \"2026-01-15T04:12:08Z\",\n    \"stale\": false,\n    \"error\": null,\n    \"is_oci_lxc\": false\n  },\n  \"app_watches\": [\n    {\n      \"id\": \"61c3cf15e4e3\",\n      \"name\": \"Jellyfin\",\n      \"installed_version\": \"10.10.6\",\n      \"latest_version\": \"10.10.7\",\n      \"update_available\": true,\n      \"checked_at\": \"2026-01-15T04:12:30Z\",\n      \"error\": null,\n      \"update_via\": null,\n      \"exclude_from_badge\": false\n    }\n  ],\n  \"docker_inventory\": {\n    \"available\": true,\n    \"update_count\": 1,\n    \"checked_at\": \"2026-01-15T04:13:02Z\",\n    \"error\": null,\n    \"images\": [\n      {\n        \"reference\": \"lscr.io/linuxserver/jellyfin:latest\",\n        \"installed_version\": \"10.10.6\",\n        \"available_version\": \"10.10.7\",\n        \"update_available\": true,\n        \"used_by\": [\"jellyfin\"],\n        \"pinned\": false\n      }\n    ]\n  }\n}"
   },
   "backups": {
     "heading": "Säkerhetskopieringar",
@@ -523,6 +553,16 @@
         "endpoint": "/api/security/tools",
         "method": "GET",
         "use": "Upptäck vilka valfria säkerhetsverktyg (Fail2Ban, Lynis) som är installerade."
+      },
+      {
+        "endpoint": "/api/oci/oci-gateway",
+        "method": "GET",
+        "use": "Nodens OCI-gatewayer för Secure Gateway. Svar: <code>available</code> (OCI-stöd på noden), <code>gateways</code>, en post per OCI-gateway, och <code>gateway</code>, den första posten eller <code>null</code>. Varje post innehåller <code>variant</code>, <code>official</code> för Tailscales officiella avbildning som Secure Gateway-guiden installerar eller <code>catalog</code> för Tailscale-appen på fliken Katalog, samt <code>vmid</code>, <code>hostname</code>, <code>image</code>, <code>state</code>, <code>onboot</code>, <code>tailscale</code> och <code>update</code>. Varje post innehåller också <code>stopped</code>, <code>true</code> när Tailscale är inloggat men stoppat i containern, och <code>settings_drift</code>, <code>null</code> eller <code>{fields}</code> (<code>hostname</code>, <code>routes</code>, <code>exit_node</code>, <code>accept_routes</code>) med de sparade gatewayinställningar som Tailscale inte längre har. Varje post innehåller även <code>saved_settings</code>, <code>null</code> eller <code>{hostname, advertise_routes, exit_node, accept_routes}</code> med inställningarna från den senaste lyckade anslutningen av den installationen, som guiden för <em>Anslut</em> fyller i i förväg; autentiseringsnyckeln ingår aldrig. <code>?force=1</code> kontrollerar avbildningen mot registret igen. <code>POST</code>-rutterna <code>…/connect</code> och <code>…/update-auth-key</code> för varje gateway kräver behörigheten <code>admin</code>; <code>update-auth-key</code> svarar med koden <code>login_once</code> för en inloggad <code>official</code>-gateway."
+      },
+      {
+        "endpoint": "/api/oci/oci-gateway/<vmid>/apply-settings",
+        "method": "POST",
+        "use": "Återställer en inloggad OCI-gateway till dess sparade inställningar; kräver behörigheten <code>admin</code> och tar ingen body. När Tailscale körs tillämpas värdnamn, annonserade rutter, exit node och acceptera rutter med <code>tailscale set</code>; när Tailscale är stoppat startas det igen med de inställningarna och utan autentiseringsnyckel. Utan sparade inställningar behålls de aktuella Tailscale-inställningarna. Svar: <code>{success, message, state}</code>. Avvisas med HTTP 409 och koden <code>not_logged_in</code> (Tailscale behöver en inloggning: använd <code>…/connect</code>) eller <code>busy</code>, eller med HTTP 400 och koden <code>not_running</code>, <code>not_a_gateway</code>, <code>no_settings</code>, <code>apply_failed</code> eller <code>tailscale_not_answering</code>."
       }
     ]
   },

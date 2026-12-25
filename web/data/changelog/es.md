@@ -5,7 +5,7 @@
 
 ![ProxMenux 1.3.1](https://raw.githubusercontent.com/MacRimi/ProxMenux/main/images/ProxMenux_131.png)
 
-ProxMenux 1.3.1 actualiza completas las pilas de Nextcloud, Paperless, Tandoor e Immich de **OCI manager Apps** desde el menú, ProxMenux Monitor y las actualizaciones programadas. La post-instalación conserva los repositorios y los valores por defecto del kernel de cada host, y ProxMenux Monitor puede escuchar en una sola dirección o solo en el host, detrás de un proxy inverso. Esta versión también refuerza los backups del host en ProxMenux Monitor, por lo que se recomienda actualizar.
+ProxMenux 1.3.1 actualiza completas las pilas de Nextcloud, Paperless, Tandoor e Immich de **OCI manager Apps** desde el menú, ProxMenux Monitor y las actualizaciones programadas. La post-instalación conserva los repositorios y los valores por defecto del kernel de cada host. ProxMenux Monitor puede escuchar en una sola dirección o solo en el host, detrás de un proxy inverso, y su Secure Gateway también puede funcionar como app OCI con la imagen oficial de Tailscale. Esta versión también refuerza los backups del host en ProxMenux Monitor, por lo que se recomienda actualizar.
 
 Un agradecimiento especial a [@f3rs3n](https://github.com/f3rs3n) por su contribución, a Prerit Pathak y VulnCheck por reportar problemas de seguridad de forma responsable, y a todos los que han reportado un problema o probado los cambios.
 
@@ -13,8 +13,9 @@ Un agradecimiento especial a [@f3rs3n](https://github.com/f3rs3n) por su contrib
 
 ## 📦 OCI manager Apps
 
-- **Las pilas de Nextcloud, Paperless, Tandoor e Immich se actualizan completas** (reportado en Telegram): una pila en la que una actualización anterior sustituyó solo algunos de sus contenedores se ofrece para actualizar en el menú, el Monitor y las actualizaciones programadas, y sus contenedores restantes se actualizan junto con el resto.
+- **Las pilas de Nextcloud, Paperless, Tandoor e Immich se actualizan completas** (reportado en Telegram y en [#843](https://github.com/MacRimi/ProxMenux/issues/843)): una pila en la que una actualización anterior sustituyó solo algunos de sus contenedores se ofrece para actualizar en el menú, el Monitor y las actualizaciones programadas, y sus contenedores restantes se actualizan junto con el resto.
 - **La marca de actualización de una pila sigue a sus miembros** (reportado en Telegram): cuando se actualiza un miembro de una pila, como la base de datos de Overleaf, el menú y el Monitor vuelven a comprobar la aplicación, así que su marca de actualización coincide con lo instalado.
+- **Tailscale arranca con menos recursos**: las instalaciones nuevas de la app Tailscale usan 1 núcleo, 512 MB de memoria, un disco de 2 GB y un volumen de 1 GB para su estado.
 
 ## 🔒 Seguridad
 
@@ -25,6 +26,11 @@ Un agradecimiento especial a [@f3rs3n](https://github.com/f3rs3n) por su contrib
 
 - **Dirección de escucha** (nuevo): Ajustes → Dirección de escucha del Monitor, en el menú de ProxMenux, define dónde acepta conexiones el Monitor: en todas las interfaces (la opción por defecto), en una dirección del host o solo en el host, detrás de un proxy inverso. Los scripts de ProxMenux del host siguen llegando al Monitor en 127.0.0.1.
 - **Se notifica cada inicio de sesión fallido** (reportado en Telegram): cada inicio de sesión fallido por SSH, en la interfaz web o la API de Proxmox VE en cualquier realm, en ProxMenux Monitor, con su, con sudo o en una consola local es una notificación propia, que se envía al momento con el usuario y su origen.
+- **Secure Gateway en un LXC o como app OCI** (nuevo, propuesto en [#853](https://github.com/MacRimi/ProxMenux/issues/853)): la página de Seguridad instala Secure Gateway como el LXC de Alpine, la opción por defecto, o como app OCI con la imagen oficial de Tailscale, configurada como la documenta Tailscale. Una app Tailscale instalada desde el catálogo también se gestiona como puerta de enlace. Desplegar, conectar o cambiar la clave de una puerta de enlace requiere una cuenta de administrador.
+- **Comprobar ahora las actualizaciones del host** (nuevo, propuesto en [#841](https://github.com/MacRimi/ProxMenux/issues/841)): la fila de actualizaciones disponibles del panel y la lista de actualizaciones refrescan bajo demanda las listas de paquetes del host y vuelven a contar las actualizaciones.
+- **El terminal de un LXC muestra cualquier prompt** ([#844](https://github.com/MacRimi/ProxMenux/issues/844)): el terminal de un contenedor muestra su prompt sea cual sea su formato, como el `~ #` por defecto de Alpine.
+- **Las actualizaciones de Docker siguen a las etiquetas republicadas** ([#852](https://github.com/MacRimi/ProxMenux/issues/852)): una imagen cuya etiqueta se ha republicado con la misma compilación ya no se muestra como actualización.
+- **Actualizaciones de los LXC en la API** ([#854](https://github.com/MacRimi/ProxMenux/issues/854)): la referencia de la API documenta los campos de actualización de `GET /api/vms`, y la guía de Home Assistant añade sensores para las actualizaciones de apps y del sistema de los LXC.
 
 ## 🔧 Post-instalación
 

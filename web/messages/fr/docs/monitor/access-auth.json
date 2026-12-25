@@ -441,10 +441,10 @@
   },
   "gateway": {
     "heading": "Passerelle sécurisée (Tailscale)",
-    "intro": "Un proxy inverse permet l’accès distant. <strong>Secure Gateway</strong> évite d’exposer TCP 8008 : il déploie un LXC Alpine exécutant <a>Tailscale</a> comme routeur de sous-réseau. L’accès à l’IP LAN de l’hôte dépend des routes approuvées et des règles d’accès du tailnet.",
+    "intro": "Un proxy inverse permet l’accès distant. <strong>Secure Gateway</strong> évite d’exposer TCP 8008 : il déploie un conteneur exécutant <a>Tailscale</a> comme routeur de sous-réseau, par défaut un LXC Alpine, ou l’app OCI officielle de Tailscale. L’accès à l’IP LAN de l’hôte dépend des routes approuvées et des règles d’accès du tailnet.",
     "calloutTitle": "Pourquoi c'est pratique",
     "calloutBody": "Utilisez l’URL LAN <code>http://&lt;proxmox-lan-ip&gt;:8008</code> via la route approuvée. Les routeurs Tailscale utilisent SNAT par défaut : Monitor voit généralement l’IP LAN de la passerelle, et non l’IP <code>100.x.y.z</code> du client. Journaux et Fail2Ban identifient l’adresse source reçue par l’hôte.",
-    "deployBody": "Sur un écran, choisissez le stockage LXC, collez une clé Tailscale créée sur <a>login.tailscale.com/admin/settings/keys</a>, choisissez les sous-réseaux et déployez. Le LXC s’initialise en environ 30 secondes et rejoint le tailnet.",
+    "deployBody": "L’assistant demande une clé Tailscale créée sur <a>login.tailscale.com/admin/settings/keys</a>, les sous-réseaux à annoncer et le type de conteneur. Le LXC Alpine par défaut est créé sur le stockage choisi, s’initialise en environ 30 secondes et rejoint le tailnet. Avec l’app OCI officielle de Tailscale, l’installateur d’OCI manager s’exécute dans un terminal, puis Monitor connecte le nœud avec la même clé et les mêmes options.",
     "outro": "Déploiement, routes de sous-réseau, ACL Tailscale et mode Exit Node sont détaillés dans <link>Tableau de bord → Sécurité → Secure Gateway</link>, où se trouve aussi l’assistant. Cette page décrit l’accès."
   },
   "proxy": {

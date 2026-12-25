@@ -100,6 +100,27 @@
       }
     ]
   },
+  "hostUpdates": {
+    "heading": "Aggiornamenti dei pacchetti dell’host",
+    "intro": "<code>GET /api/system/updates</code> legge gli elenchi dei pacchetti già salvati sull’host e non interroga i repository. <code>POST /api/system/updates/refresh-check</code> aggiorna questi elenchi con <code>apt-get update</code> in background, così la lettura successiva include i pacchetti pubblicati dopo l’aggiornamento precedente. Le route di aggiornamento richiedono il permesso <code>update</code>, che i token <code>read_only</code> non hanno.",
+    "rows": [
+      {
+        "endpoint": "/api/system/updates",
+        "method": "GET",
+        "use": "Pacchetti in sospeso dell’host. Risposta: <code>count</code>, il numero di pacchetti che <code>apt-get dist-upgrade</code> aggiornerebbe o installerebbe, e <code>packages</code>, ciascuno con <code>name</code>, <code>installed</code>, <code>version</code> e <code>origin</code>. Non viene installato nulla."
+      },
+      {
+        "endpoint": "/api/system/updates/refresh-check",
+        "method": "POST",
+        "use": "Aggiorna gli elenchi dei pacchetti dell’host (<code>apt-get update</code>) in background. Restituisce HTTP 202 con <code>job_id</code>, HTTP 429 se un aggiornamento è già in corso e HTTP 409 se apt è bloccato da un altro processo."
+      },
+      {
+        "endpoint": "/api/system/updates/refresh-check/<job_id>",
+        "method": "GET",
+        "use": "Stato di un aggiornamento degli elenchi. Risposta: <code>state</code> (<code>running</code>, <code>done</code> o <code>failed</code>), <code>error</code>, <code>count</code> e <code>packages</code>, questi ultimi due con lo stesso significato che in <code>GET /api/system/updates</code>."
+      }
+    ]
+  },
   "actions": {
     "heading": "Azioni di sistema",
     "intro": "Queste azioni asincrone usano unità systemd temporanee. Con autenticazione attiva, le scritture richiedono <code>full_admin</code>; <code>read_only</code> può consultare <code>.../status</code>. L’avvio accettato restituisce HTTP 202 e stato; consulta <code>.../status</code> per l’avanzamento. Controllo ospiti e backup usano risposte diverse, descritte sotto.",
@@ -378,7 +399,16 @@
         "method": "GET",
         "use": "Metriche aggregate del nodo in serie RRD."
       }
-    ]
+    ],
+    "lxcUpdatesTitle": "Campi degli aggiornamenti dei LXC",
+    "lxcUpdatesIntro": "Ogni riga LXC di <code>GET /api/vms</code> può contenere tre campi facoltativi con lo stato degli aggiornamenti che il Monitor ha già salvato. La richiesta legge soltanto questo stato: non esegue alcun controllo nel container e non interroga alcun registry. Un campo assente indica che per il container non ci sono dati salvati di quel tipo.",
+    "lxcUpdatesItems": [
+      "<code>update_check</code>: pacchetti del sistema operativo del container. Chiavi principali: <code>available</code>, <code>count</code>, <code>security_count</code>, <code>packages</code> (fino a 30 voci con <code>name</code>, <code>current</code>, <code>latest</code> e <code>security</code>), <code>last_check</code>, <code>stale</code>, <code>error</code> e <code>is_oci_lxc</code>.",
+      "<code>app_watches</code>: applicazioni registrate nella scheda App del container, comprese quelle installate e gestite da ProxMenux. Chiavi principali di ogni voce: <code>id</code>, <code>name</code>, <code>installed_version</code>, <code>latest_version</code>, <code>update_available</code>, <code>checked_at</code>, <code>error</code>, <code>update_via</code> e <code>exclude_from_badge</code>.",
+      "<code>docker_inventory</code>: immagini Docker del container, presente quando è registrato Docker o un’applicazione che si aggiorna tramite Docker. Chiavi principali: <code>available</code>, <code>update_count</code>, <code>checked_at</code>, <code>error</code> e <code>images</code>, ogni immagine con <code>reference</code>, <code>installed_version</code>, <code>available_version</code>, <code>update_available</code>, <code>used_by</code> e <code>pinned</code>."
+    ],
+    "lxcUpdatesNote": "<code>update_available</code> vale <code>null</code> quando l’ultimo controllo non ha potuto stabilire se esiste un aggiornamento, per esempio quando un registry rifiuta la richiesta. Esempio abbreviato di una riga LXC:",
+    "lxcUpdatesCode": "{\n  \"vmid\": 105,\n  \"type\": \"lxc\",\n  \"name\": \"media\",\n  \"status\": \"running\",\n  \"update_check\": {\n    \"available\": true,\n    \"count\": 3,\n    \"security_count\": 1,\n    \"packages\": [\n      { \"name\": \"openssl\", \"current\": \"3.0.15-1\", \"latest\": \"3.0.16-1\", \"security\": true }\n    ],\n    \"last_check\": \"2026-01-15T04:12:08Z\",\n    \"stale\": false,\n    \"error\": null,\n    \"is_oci_lxc\": false\n  },\n  \"app_watches\": [\n    {\n      \"id\": \"61c3cf15e4e3\",\n      \"name\": \"Jellyfin\",\n      \"installed_version\": \"10.10.6\",\n      \"latest_version\": \"10.10.7\",\n      \"update_available\": true,\n      \"checked_at\": \"2026-01-15T04:12:30Z\",\n      \"error\": null,\n      \"update_via\": null,\n      \"exclude_from_badge\": false\n    }\n  ],\n  \"docker_inventory\": {\n    \"available\": true,\n    \"update_count\": 1,\n    \"checked_at\": \"2026-01-15T04:13:02Z\",\n    \"error\": null,\n    \"images\": [\n      {\n        \"reference\": \"lscr.io/linuxserver/jellyfin:latest\",\n        \"installed_version\": \"10.10.6\",\n        \"available_version\": \"10.10.7\",\n        \"update_available\": true,\n        \"used_by\": [\"jellyfin\"],\n        \"pinned\": false\n      }\n    ]\n  }\n}"
   },
   "backups": {
     "heading": "Backup",
@@ -523,6 +553,16 @@
         "endpoint": "/api/security/tools",
         "method": "GET",
         "use": "Rileva quali strumenti di sicurezza opzionali (Fail2Ban, Lynis) sono installati."
+      },
+      {
+        "endpoint": "/api/oci/oci-gateway",
+        "method": "GET",
+        "use": "Gateway OCI di Secure Gateway del nodo. Risposta: <code>available</code> (supporto OCI del nodo), <code>gateways</code>, una voce per ogni gateway OCI, e <code>gateway</code>, la prima voce o <code>null</code>. Ogni voce contiene <code>variant</code>, <code>official</code> per l’immagine ufficiale di Tailscale installata dalla procedura guidata di Secure Gateway o <code>catalog</code> per l’app Tailscale della scheda Catalogo, oltre a <code>vmid</code>, <code>hostname</code>, <code>image</code>, <code>state</code>, <code>onboot</code>, <code>tailscale</code> e <code>update</code>. Ogni voce contiene anche <code>stopped</code>, <code>true</code> quando Tailscale ha effettuato l’accesso ma è fermo nel container, e <code>settings_drift</code>, <code>null</code> o <code>{fields}</code> (<code>hostname</code>, <code>routes</code>, <code>exit_node</code>, <code>accept_routes</code>) con le impostazioni salvate del gateway che Tailscale non ha più. Ogni voce contiene inoltre <code>saved_settings</code>, <code>null</code> o <code>{hostname, advertise_routes, exit_node, accept_routes}</code> con le impostazioni dell’ultima connessione riuscita di quell’installazione, che la procedura guidata di <em>Connetti</em> precompila; non include mai la chiave di autenticazione. <code>?force=1</code> verifica di nuovo l’immagine nel registry. Le route <code>POST</code> <code>…/connect</code> e <code>…/update-auth-key</code> di ogni gateway richiedono il permesso <code>admin</code>; <code>update-auth-key</code> risponde con il codice <code>login_once</code> per un gateway <code>official</code> che ha effettuato l’accesso."
+      },
+      {
+        "endpoint": "/api/oci/oci-gateway/<vmid>/apply-settings",
+        "method": "POST",
+        "use": "Riporta un gateway OCI con accesso effettuato alle sue impostazioni salvate; richiede il permesso <code>admin</code> e non accetta un corpo. Con Tailscale in esecuzione applica il nome host, le route annunciate, l’exit node e l’accettazione delle route con <code>tailscale set</code>; con Tailscale fermo lo riavvia con queste impostazioni e senza chiave di autenticazione. Senza impostazioni salvate mantiene le impostazioni attuali di Tailscale. Risposta: <code>{success, message, state}</code>. Rifiutata con HTTP 409 e il codice <code>not_logged_in</code> (Tailscale deve effettuare l’accesso: usa <code>…/connect</code>) o <code>busy</code>, oppure con HTTP 400 e il codice <code>not_running</code>, <code>not_a_gateway</code>, <code>no_settings</code>, <code>apply_failed</code> o <code>tailscale_not_answering</code>."
       }
     ]
   },
