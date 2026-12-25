@@ -35,7 +35,7 @@
         {
           "list": {
             "items": [
-              "El resto de los datos internos de los huéspedes.",
+              "El resto de los datos internos de las VM y los LXC.",
               "El equipamiento de red fuera del host.",
               "Las dependencias remotas que el nodo no puede observar.",
               "El estado físico que el hardware no expone.",
