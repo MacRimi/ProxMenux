@@ -1424,6 +1424,17 @@
         "configuredButNotMounted": "Konfigurerad men inte monterad"
       }
     },
+    "files": {
+      "title": "Filer",
+      "hint": "Vissa systemfiler och loggar kan förhandsvisas i skrivskyddat läge.",
+      "select": "Välj en fil.",
+      "empty": "Inga filer som stöds hittades.",
+      "error": "Förhandsvisningen är inte tillgänglig. Uppdatera listan och försök igen.",
+      "filter": "Filtrera rader",
+      "noLines": "Inga rader att visa.",
+      "first": "Högst de första 200 raderna",
+      "last": "Högst de sista 200 raderna"
+    },
     "logs": {
       "header": "Loggar för {name} (VMID: {vmid})",
       "node": "Nod",
@@ -3210,7 +3221,8 @@
         "lvm_repair": "Reparation av LVM PV-huvuden",
         "repo_cleanup": "Rensning av arkiv",
         "proxmox_repos": "Proxmox APT-arkiv",
-        "entropy": "Entropigenerering (haveged)"
+        "entropy": "Entropigenerering (haveged)",
+        "intel_igpu_sriov": "Intel iGPU SR-IOV"
       },
       "legacy": "arv",
       "updateToolTitle": "Uppdatera {name} till v{version}",
@@ -3283,7 +3295,8 @@
         "lvm_repair": "Reparation av LVM PV-huvuden",
         "repo_cleanup": "Rensning av arkiv",
         "proxmox_repos": "Proxmox APT-arkiv",
-        "entropy": "Entropigenerering (haveged)"
+        "entropy": "Entropigenerering (haveged)",
+        "intel_igpu_sriov": "Intel iGPU SR-IOV"
       },
       "activeCountOne": "{count} aktiv",
       "updateCountOne": "{count} uppdatering"
@@ -4803,7 +4816,8 @@
       "hardwareMemoryCpu": "Maskinvarusida — en karta över minnesplatserna med varje modul och vad kortet accepterar, och temperaturen för varje processor på servrar med flera.",
       "monitorListenAddress": "Monitorns lyssningsadress — Monitor kan ta emot anslutningar på alla gränssnitt, på en adress på värden eller bara på själva värden, bakom en omvänd proxy. Den väljs under Inställningar → Monitorns lyssningsadress i ProxMenux-menyn.",
       "secureGatewayOci": "Secure Gateway i en LXC eller som OCI-applikation — sidan Säkerhet installerar Secure Gateway som Alpine-LXC, standardvalet, eller som OCI-applikation med den officiella Tailscale-avbildningen, konfigurerad så som Tailscale dokumenterar. En Tailscale-applikation som installerats från katalogen hanteras också som gateway.",
-      "checkHostUpdates": "Kontrollera nu efter värduppdateringar — raden Tillgängliga uppdateringar på instrumentpanelen och uppdateringslistan läser vid behov in värdens paketlistor igen och räknar om uppdateringarna."
+      "checkHostUpdates": "Kontrollera nu efter värduppdateringar — raden Tillgängliga uppdateringar på instrumentpanelen och uppdateringslistan läser vid behov in värdens paketlistor igen och räknar om uppdateringarna.",
+      "intelIgpuSriov": "SR-IOV för Intel-iGPU — en Intel-iGPU som stöds blir upp till 7 virtuella GPU:er för VM:ar med kärnans drivrutin, från GPU-menyn eller GPU-kortet i Monitor, medan iGPU:n finns kvar för värden och dess LXC-containrar."
     }
   },
   "network": {
@@ -5265,7 +5279,53 @@
       "extendedMonitoringUnavailable": "Utökad övervakning inte tillgänglig",
       "sharedMemoryGtt": "GTT: systemminne som GPU:n kan använda utöver sitt eget. På en integrerad Radeon finns det mesta av det GPU:n använder här.",
       "sharedMemorySoc": "Denna GPU har inget eget minne och använder systemminnet. Så här mycket använder den nu.",
-      "platformNoLiveData": "Drivrutinen för denna GPU rapporterar varken belastning eller frekvens."
+      "platformNoLiveData": "Drivrutinen för denna GPU rapporterar varken belastning eller frekvens.",
+      "xeMonitoringUnavailable": "Drivrutinen xe gav inga data för den här GPU:n. intel_gpu_top stöder inte xe; Monitor läser belastning, frekvens och processer från kärnan.",
+      "sriovSectionTitle": "Intel iGPU SR-IOV (virtuella GPU:er)",
+      "sriovStatusLabel": "SR-IOV",
+      "sriovStatusNotSupported": "Stöds inte",
+      "sriovStatusAvailable": "Tillgänglig",
+      "sriovStatusActive": "Aktiv · {active} av {total} VF",
+      "sriovStatusRebootPending": "Omstart väntar",
+      "sriovStatusInactive": "Inaktiv",
+      "sriovStatusVfFailed": "Fel när VF skapades",
+      "sriovReasonArch": "SR-IOV för Intels iGPU finns bara på x86_64-värdar.",
+      "sriovReasonPbs": "SR-IOV för Intels iGPU konfigureras bara på Proxmox VE-värdar.",
+      "sriovReasonPlatform": "Den här iGPU:n finns inte i listan över plattformar med SR-IOV-stöd i drivrutinen xe.",
+      "sriovReasonNoSriov": "iGPU:n erbjuder inga virtuella funktioner. Kontrollera att SR-IOV är aktiverat i firmware (BIOS/UEFI).",
+      "sriovReasonKernel": "Drivrutinen xe i den körande kärnan saknar SR-IOV-stöd. En nyare Proxmox VE-kärna behövs.",
+      "sriovReasonKernelVersion": "Kräver kärna {min} eller senare (körs nu: {kernel}). Uppdatera Proxmox VE och starta om med den nya kärnan.",
+      "sriovPlatformVerified": "Plattform: {platform} (verifierad)",
+      "sriovPlatformUnverified": "Plattform: {platform} (stöds av drivrutinen, ännu inte verifierad av ProxMenux)",
+      "sriovPendingRebootHint": "Starta om värden för att tillämpa ändringen.",
+      "sriovInactiveHint": "iGPU:n körs inte med drivrutinen xe, eller så skapades inte dess virtuella funktioner vid start. Öppna SR-IOV-alternativet i ProxMenux-menyn för att se detaljerna.",
+      "sriovVfFailedHint": "iGPU:n körs med drivrutinen xe, men starttjänsten kunde inte skapa de virtuella funktionerna. Se loggen med journalctl -b -u proxmenux-igpu-sriov.service och försök sedan igen med ”Ändra antalet virtuella GPU:er”.",
+      "sriovPartialHint": "{configured} konfigurerade, {active} skapade.",
+      "sriovManualHint": "De här virtuella funktionerna konfigurerades utanför ProxMenux. De visas här men hanteras inte.",
+      "sriovPassthroughHint": "Hela iGPU:n är tilldelad VM {vmid}. SR-IOV behöver iGPU:n på värden: ta först bort den från den VM:en.",
+      "sriovPassthroughHintNoVm": "iGPU:n är bunden till vfio-pci för passthrough. SR-IOV behöver iGPU:n på värden.",
+      "sriovEnable": "Aktivera SR-IOV",
+      "sriovChangeVfs": "Ändra antalet virtuella GPU:er",
+      "sriovDisable": "Inaktivera SR-IOV",
+      "sriovFixLxc": "Rätta GPU-mappningar för LXC",
+      "sriovAssign": "Tilldela",
+      "sriovUnassign": "Ta bort",
+      "sriovAssignTitle": "Tilldela en virtuell GPU till en VM",
+      "sriovUnassignTitle": "Ta bort en virtuell GPU",
+      "sriovVfsLabel": "Antal virtuella GPU:er",
+      "sriovVfsHelp": "Varje virtuell funktion kan ges till en VM. LXC-containrar fortsätter att använda värdens iGPU.",
+      "sriovEnableDescription": "iGPU:n byter till drivrutinen xe och dess virtuella funktioner skapas vid varje start. Värden måste startas om.",
+      "sriovSetVfsDescription": "VM:ar som använder en virtuell funktion måste vara stoppade medan antalet ändras.",
+      "sriovDisableDescription": "Tar bort de virtuella funktionerna, starttjänsten och de kärnparametrar som ProxMenux lade till. Värden måste startas om.",
+      "sriovFixLxcDescription": "Pekar GPU-posterna i de LXC-containrar som använder iGPU:n mot dess nuvarande enhetsnoder. På värdar med mer än en GPU kan nodnumren ändras med drivrutinen.",
+      "sriovAssignDescription": "Ger {vf} till en VM på den här noden. VM:en behöver en Linux-kärna med stöd för virtuella xe-funktioner, eller Intels grafikdrivrutin i Windows.",
+      "sriovUnassignDescription": "Tar bort {vf} från VM {vmid}.",
+      "sriovSelectVm": "Virtuell maskin",
+      "sriovNoVms": "Det finns inga VM:ar på den här noden.",
+      "sriovLoadingVms": "Läser in VM:ar…",
+      "sriovRun": "Fortsätt",
+      "sriovCancel": "Avbryt",
+      "sriovScriptTitle": "Intel iGPU SR-IOV (virtuella GPU:er)"
     },
     "gpuSwitch": {
       "gpu": "GPU",
@@ -5279,6 +5339,7 @@
       "readyForVm": "Redo för VM-passthrough",
       "modeUnknown": "Läge okänt",
       "virtualFunctionsExternal": "Virtuella funktioner som hanteras externt",
+      "virtualFunctionsProxMenux": "Hanteras av ProxMenux (Intel iGPU SR-IOV)",
       "nativeDriverActive": "Inbyggd drivrutin aktiv",
       "vfioDriverActive": "VFIO-PCI drivrutin aktiv",
       "noDriverDetected": "Ingen drivrutin upptäckt",

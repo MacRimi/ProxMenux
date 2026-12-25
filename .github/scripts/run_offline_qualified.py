@@ -63,6 +63,7 @@ PYTHON_FILES = (
     "AppImage/scripts/tests/test_health_persistence_recurrence.py",
     "AppImage/scripts/tests/test_monitor_plain_lxc.py",
     "AppImage/scripts/tests/test_oci_update_protection.py",
+    "AppImage/scripts/tests/test_lxc_files.py",
     "AppImage/scripts/tests/test_lxc_remove.py",
     "AppImage/scripts/tests/test_monitor_listen.py",
     "AppImage/scripts/tests/test_journal_context_no_shell.py",
@@ -72,6 +73,8 @@ PYTHON_FILES = (
     "AppImage/scripts/tests/test_host_updates_check.py",
     "AppImage/scripts/tests/test_secure_gateway_oci.py",
     "AppImage/scripts/tests/test_host_backup_log_paths.py",
+    "AppImage/scripts/tests/test_intel_gpu_xe_and_sriov.py",
+    "tests/test_intel_sriov_scripts.py",
     "tests/lxc_updates/test_docker_repo_digests.py",
 )
 NODE_FILES = (
@@ -113,6 +116,7 @@ NODE_FILES = (
     "tests/test_overview_chart_axis_gutters.cjs",
     "tests/test_lxc_terminal_prompt.cjs",
     "tests/test_secure_gateway_setup_ui.cjs",
+    "tests/test_gpu_switch_mode_sriov.cjs",
     "AppImage/tests/count-forms.cjs",
 )
 

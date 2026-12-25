@@ -1643,6 +1643,17 @@
       "tagsPlaceholder": "Pridať značku…",
       "tagsNone": "Žiadne značky"
     },
+    "files": {
+      "title": "Súbory",
+      "hint": "Vybrané systémové súbory a denníky sú dostupné len na čítanie.",
+      "select": "Vyberte súbor.",
+      "empty": "Nenašli sa žiadne podporované súbory.",
+      "error": "Náhľad nie je dostupný. Obnovte zoznam a skúste to znova.",
+      "filter": "Filtrovať riadky",
+      "noLines": "Žiadne riadky na zobrazenie.",
+      "first": "Najviac prvých 200 riadkov",
+      "last": "Najviac posledných 200 riadkov"
+    },
     "logs": {
       "header": "Logy pre {name} (VMID: {vmid})",
       "node": "Uzol",
@@ -3361,7 +3372,8 @@
         "lvm_repair": "Oprava hlavičiek fyzických zväzkov LVM",
         "repo_cleanup": "Vyčistenie repozitárov",
         "proxmox_repos": "Repozitáre APT pre Proxmox",
-        "entropy": "Generovanie entropie (haveged)"
+        "entropy": "Generovanie entropie (haveged)",
+        "intel_igpu_sriov": "Intel iGPU SR-IOV"
       },
       "legacy": "staršie",
       "updateToolTitle": "Aktualizovať {name} na v{version}",
@@ -3434,7 +3446,8 @@
         "lvm_repair": "Oprava hlavičiek fyzických zväzkov LVM",
         "repo_cleanup": "Vyčistenie repozitárov",
         "proxmox_repos": "Repozitáre APT pre Proxmox",
-        "entropy": "Generovanie entropie (haveged)"
+        "entropy": "Generovanie entropie (haveged)",
+        "intel_igpu_sriov": "Intel iGPU SR-IOV"
       },
       "activeCountOne": "Aktívne: {count}",
       "updateCountOne": "Aktualizácie: {count}"
@@ -4954,7 +4967,8 @@
       "hardwareMemoryCpu": "Hardvérová stránka — mapa pamäťových slotov s každým modulom a čo doska akceptuje a teplota každého procesora na serveroch s niekoľkými.",
       "monitorListenAddress": "Adresa počúvania Monitora — Monitor môže prijímať pripojenia na všetkých rozhraniach, na jednej adrese hostiteľa alebo iba na samotnom hostiteľovi za reverzným proxy. Nastavuje sa v menu ProxMenux v časti Nastavenia → Adresa počúvania Monitora.",
       "secureGatewayOci": "Secure Gateway v LXC alebo ako OCI aplikácia — stránka Bezpečnosť nainštaluje Secure Gateway ako Alpine LXC (predvolené) alebo ako OCI aplikáciu s oficiálnym obrazom Tailscale, nastavenú tak, ako to dokumentuje Tailscale. Aplikácia Tailscale nainštalovaná z katalógu sa tiež spravuje ako brána.",
-      "checkHostUpdates": "Skontrolovať teraz aktualizácie hostiteľa — riadok Dostupné aktualizácie na paneli a zoznam aktualizácií na požiadanie znova načítajú zoznamy balíkov hostiteľa a znova spočítajú aktualizácie."
+      "checkHostUpdates": "Skontrolovať teraz aktualizácie hostiteľa — riadok Dostupné aktualizácie na paneli a zoznam aktualizácií na požiadanie znova načítajú zoznamy balíkov hostiteľa a znova spočítajú aktualizácie.",
+      "intelIgpuSriov": "SR-IOV pre iGPU Intel — podporovaná iGPU Intel sa s ovládačom jadra zmení až na 7 virtuálnych GPU pre VM, z ponuky GPU alebo z karty GPU v Monitore, pričom iGPU zostáva k dispozícii hostiteľovi a jeho kontajnerom LXC."
     }
   },
   "network": {
@@ -5416,7 +5430,53 @@
       "extendedMonitoringUnavailable": "Rozšírené monitorovanie nie je dostupné",
       "sharedMemoryGtt": "GTT: systémová pamäť, ktorú GPU môže používať okrem svojej vlastnej. Pri integrovanom Radeone je tu väčšina toho, čo GPU využíva.",
       "sharedMemorySoc": "Táto GPU nemá vlastnú pamäť a používa systémovú pamäť. Toľko z nej práve používa.",
-      "platformNoLiveData": "Ovládač tejto GPU nehlási jej záťaž ani takt."
+      "platformNoLiveData": "Ovládač tejto GPU nehlási jej záťaž ani takt.",
+      "xeMonitoringUnavailable": "Ovládač xe neposlal pre túto GPU žiadne údaje. intel_gpu_top nepodporuje xe; Monitor číta záťaž, frekvenciu a procesy z jadra.",
+      "sriovSectionTitle": "Intel iGPU SR-IOV (virtuálne GPU)",
+      "sriovStatusLabel": "SR-IOV",
+      "sriovStatusNotSupported": "Nepodporované",
+      "sriovStatusAvailable": "Dostupné",
+      "sriovStatusActive": "Aktívne · VF: {active} z {total}",
+      "sriovStatusRebootPending": "Čaká sa na reštart",
+      "sriovStatusInactive": "Neaktívne",
+      "sriovStatusVfFailed": "Chyba pri vytváraní VF",
+      "sriovReasonArch": "SR-IOV pre iGPU Intel je dostupné iba na hostiteľoch x86_64.",
+      "sriovReasonPbs": "SR-IOV pre iGPU Intel sa nastavuje iba na hostiteľoch Proxmox VE.",
+      "sriovReasonPlatform": "Táto iGPU nie je v zozname platforiem s podporou SR-IOV v ovládači xe.",
+      "sriovReasonNoSriov": "iGPU neponúka žiadne virtuálne funkcie. Skontrolujte, či je SR-IOV zapnuté vo firmvéri (BIOS/UEFI).",
+      "sriovReasonKernel": "Ovládač xe bežiaceho jadra nepodporuje SR-IOV. Je potrebné novšie jadro Proxmox VE.",
+      "sriovReasonKernelVersion": "Vyžaduje jadro {min} alebo novšie (beží: {kernel}). Aktualizujte Proxmox VE a reštartujte do nového jadra.",
+      "sriovPlatformVerified": "Platforma: {platform} (overená)",
+      "sriovPlatformUnverified": "Platforma: {platform} (podporovaná ovládačom, zatiaľ neoverená v ProxMenux)",
+      "sriovPendingRebootHint": "Reštartujte hostiteľa, aby sa zmena použila.",
+      "sriovInactiveHint": "iGPU nebeží na ovládači xe alebo sa jej virtuálne funkcie pri štarte nevytvorili. Otvorte možnosť SR-IOV v ponuke ProxMenux a pozrite si podrobnosti.",
+      "sriovVfFailedHint": "iGPU beží na ovládači xe, ale služba pri štarte nedokázala vytvoriť virtuálne funkcie. Pozrite si záznam príkazom journalctl -b -u proxmenux-igpu-sriov.service a potom to skúste znova cez „Zmeniť počet virtuálnych GPU“.",
+      "sriovPartialHint": "Nastavené: {configured}, vytvorené: {active}.",
+      "sriovManualHint": "Tieto virtuálne funkcie boli nastavené mimo ProxMenux. Zobrazujú sa tu, ale nespravujú sa.",
+      "sriovPassthroughHint": "Celá iGPU je priradená VM {vmid}. SR-IOV potrebuje iGPU na hostiteľovi: najprv ju z tejto VM odstráňte.",
+      "sriovPassthroughHintNoVm": "iGPU je pre passthrough pripojená k vfio-pci. SR-IOV potrebuje iGPU na hostiteľovi.",
+      "sriovEnable": "Zapnúť SR-IOV",
+      "sriovChangeVfs": "Zmeniť počet virtuálnych GPU",
+      "sriovDisable": "Vypnúť SR-IOV",
+      "sriovFixLxc": "Opraviť mapovanie GPU v LXC",
+      "sriovAssign": "Priradiť",
+      "sriovUnassign": "Zrušiť priradenie",
+      "sriovAssignTitle": "Priradiť virtuálne GPU k VM",
+      "sriovUnassignTitle": "Zrušiť priradenie virtuálneho GPU",
+      "sriovVfsLabel": "Počet virtuálnych GPU",
+      "sriovVfsHelp": "Každú virtuálnu funkciu možno dať jednej VM. Kontajnery LXC naďalej používajú iGPU hostiteľa.",
+      "sriovEnableDescription": "iGPU prejde na ovládač xe a jej virtuálne funkcie sa vytvoria pri každom štarte. Hostiteľa treba reštartovať.",
+      "sriovSetVfsDescription": "VM, ktoré používajú virtuálnu funkciu, musia byť počas zmeny počtu zastavené.",
+      "sriovDisableDescription": "Odstráni virtuálne funkcie, štartovaciu službu a parametre jadra, ktoré pridal ProxMenux. Hostiteľa treba reštartovať.",
+      "sriovFixLxcDescription": "Nasmeruje položky GPU kontajnerov LXC, ktoré používajú iGPU, na jej aktuálne uzly zariadení. Na hostiteľoch s viacerými GPU sa čísla uzlov môžu meniť spolu s ovládačom.",
+      "sriovAssignDescription": "Dá {vf} jednej VM tohto uzla. VM potrebuje jadro Linuxu s podporou virtuálnych funkcií xe alebo grafický ovládač Intel vo Windows.",
+      "sriovUnassignDescription": "Odoberie {vf} z VM {vmid}.",
+      "sriovSelectVm": "Virtuálny stroj",
+      "sriovNoVms": "Na tomto uzle nie sú žiadne VM.",
+      "sriovLoadingVms": "Načítavajú sa VM…",
+      "sriovRun": "Pokračovať",
+      "sriovCancel": "Zrušiť",
+      "sriovScriptTitle": "Intel iGPU SR-IOV (virtuálne GPU)"
     },
     "gpuSwitch": {
       "gpu": "GPU",
@@ -5430,6 +5490,7 @@
       "readyForVm": "Pripravené pre VM passthrough",
       "modeUnknown": "Režim nie je známy",
       "virtualFunctionsExternal": "Virtual Functions sa spravujú externe",
+      "virtualFunctionsProxMenux": "Spravuje ProxMenux (Intel iGPU SR-IOV)",
       "nativeDriverActive": "Aktívny natívny ovládač",
       "vfioDriverActive": "Aktívny VFIO-PCI ovládač",
       "noDriverDetected": "Nenašiel sa ovládač",

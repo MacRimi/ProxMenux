@@ -54,7 +54,7 @@
       "title": "Elegir GPU y ejecutar comprobaciones previas",
       "intro": "Una vez eliges la GPU, el script ejecuta una serie de comprobaciones que pueden bloquear el progreso:",
       "items": [
-        "<strong>Protección SR-IOV.</strong> Rechaza VF y PF con VF activas porque configura dispositivos completos, no SR-IOV. Configura SR-IOV por separado con hardware compatible.",
+        "<strong>Protección SR-IOV.</strong> Rechaza VF y PF con VF activas porque configura dispositivos completos, no SR-IOV. Configura SR-IOV por separado con hardware compatible. En una iGPU Intel compatible, <sriovLink>SR-IOV en la iGPU Intel</sriovLink> crea y asigna las GPU virtuales; mientras está configurado, este asistente no ofrece esa iGPU.",
         "<strong>Una sola GPU.</strong> La consola local puede perder su salida al reservarla para VFIO. Comprueba antes el acceso SSH o web desde otro equipo.",
         "<strong>Política de reinicio AMD.</strong> Lee <code>/sys/bus/pci/devices/&lt;pci&gt;/reset_method</code>. Una APU o dedicada sin FLR queda <em>bloqueada por la política del asistente</em>; un subtipo desconocido sin FLR exige confirmación. No demuestra que sea imposible en todo entorno.",
         "<strong>Estado D3cold.</strong> El asistente bloquea tarjetas AMD que indican <code>D3cold</code> por riesgo de fallo al activarlas. Revisa alimentación y firmware antes de continuar.",
@@ -128,7 +128,7 @@
     "amdHeading": "AMD",
     "amdBody": "Algunas AMD fallan al reiniciar tras parar una VM. El asistente comprueba capacidades declaradas, no todos los ciclos reales. <vendorResetLink>vendor-reset</vendorResetLink> admite una lista limitada y exige kernel compatible y carga temprana; no lo instala. <em>RadeonResetBugFix</em> en Windows también depende del hardware, sin garantía universal.",
     "intelHeading": "iGPU Intel",
-    "intelBody": "Asignar toda la iGPU Intel y usar SR-IOV son procesos distintos. Este asistente reserva el dispositivo para una VM y omite <code>x-vga=1</code>. <sriovLink>i915-sriov-dkms</sriovLink> requiere hardware y kernel compatibles; «UHD 630+» no es una regla válida. Prevé acceso alternativo al host."
+    "intelBody": "Asignar toda la iGPU Intel y usar SR-IOV son procesos distintos. Este asistente reserva el dispositivo para una VM y omite <code>x-vga=1</code>. Para dar GPU virtuales a varias VM mientras el host conserva la iGPU, se usa <sriovLink>SR-IOV en la iGPU Intel</sriovLink>. Prevé acceso alternativo al host."
   },
   "verification": {
     "heading": "Verificación"
@@ -167,6 +167,11 @@
         "label": "Cambiar modo de GPU (VM ↔ LXC)",
         "href": "/docs/hardware/switch-gpu-mode",
         "tail": " — cambia la misma GPU entre uso compartido y asignación exclusiva."
+      },
+      {
+        "label": "SR-IOV en la iGPU Intel",
+        "href": "/docs/hardware/igpu-sriov",
+        "tail": " — GPU virtuales para varias VM a partir de una iGPU Intel, que sigue en el host."
       },
       {
         "label": "Comandos de GPU Passthrough",

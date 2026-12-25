@@ -165,6 +165,7 @@ export const sidebarItems: MenuItem[] = [
           { title: "Add GPU to LXC", i18nKey: "addGpuLxc", href: "/docs/hardware/igpu-acceleration-lxc" },
           { title: "Add Coral TPU to LXC", i18nKey: "addCoralLxc", href: "/docs/hardware/coral-tpu-lxc" },
           { title: "Add GPU to VM (Passthrough)", i18nKey: "addGpuVm", href: "/docs/hardware/gpu-vm-passthrough" },
+          { title: "Intel iGPU SR-IOV", i18nKey: "igpuSriov", href: "/docs/hardware/igpu-sriov" },
           { title: "Switch GPU Mode (VM ↔ LXC)", i18nKey: "switchGpuMode", href: "/docs/hardware/switch-gpu-mode" },
         ],
       },

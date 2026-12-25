@@ -50,6 +50,9 @@ TOOL_METADATA = {
     # legacy detector in get_installed_tools() below, so the Settings page
     # shows them an "Update available" they can apply without touching apt.
     'proxmox_repos':        {'name': 'Proxmox APT Repositories',              'function': 'setup_proxmox_repositories',   'version': '1.1'},
+    # Set up by its own menu script (gpu_tpu/intel_igpu_sriov.sh), so there is
+    # no post-install function source to show.
+    'intel_igpu_sriov':     {'name': 'Intel iGPU SR-IOV',                     'version': '1.0'},
     # ── Legacy / Deprecated entries ──
     # These optimizations were applied by previous ProxMenux versions but are
     # no longer needed or have been removed from the current scripts. We still

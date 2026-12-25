@@ -26,6 +26,7 @@ export const CHANGELOG: Record<string, ReleaseNote> = {
         "ProxMenux Monitor listens on every interface, on one address of the host or only on the host behind a reverse proxy, set in Settings → Monitor Listen Address of the ProxMenux menu.",
         "The Secure Gateway installs as the Alpine LXC or as an OCI app with the official Tailscale image, and a Tailscale app from the catalog is managed as a gateway.",
         "Check now refreshes the host's package lists from the Available updates row of the dashboard and the updates list, and counts the updates again.",
+        "A supported Intel iGPU becomes up to 7 virtual GPUs (SR-IOV) for VMs with the driver of the kernel, from the GPU menu or the GPU card of the Monitor.",
       ],
       changed: [
         "Post-install keeps the repositories of each host, with its subscription, mirrors, backports and deb-src lines, and leaves the kernel defaults of system limits, memory and the outgoing port range in place.",
@@ -436,6 +437,11 @@ const CURRENT_VERSION_FEATURES = [
     icon: <RefreshCw className="h-5 w-5" />,
     key: "releaseNotes.currentFeatures.checkHostUpdates",
     text: "Check now for host updates — the Available updates row of the dashboard and the updates list refresh the package lists of the host on demand and count the updates again.",
+  },
+  {
+    icon: <Cpu className="h-5 w-5" />,
+    key: "releaseNotes.currentFeatures.intelIgpuSriov",
+    text: "Intel iGPU SR-IOV — a supported Intel iGPU becomes up to 7 virtual GPUs for VMs with the driver of the kernel, from the GPU menu or the GPU card of the Monitor, while the iGPU stays with the host and its LXC containers.",
   },
 ]
 

@@ -830,20 +830,23 @@ Note that the dev server has no Flask backend on the same host by default: the a
 
 #### Offline script regressions (including i18n)
 
-From the repository root, run the complete script suite:
+From the repository root, install the test dependencies in a virtual environment
+and run the complete script suite:
 
 ```bash
+python3 -m pip install 'PyYAML>=6,<7' 'jsonschema==4.25.1' 'Jinja2>=3.1,<4'
 python3 -m unittest discover -s .github/scripts/tests -v
 ```
 
-Prerequisites: Python 3.11+ (Python standard library only), Node **22.14+**,
+Prerequisites: Python 3.11+, Node **22.14+**,
 `/bin/bash`, and `/usr/bin/jq` for the isolated scheduler fixtures.
 (Node 22 LTS is the CI baseline). Node 20 can still build the Monitor, but
 cannot run this suite's native TypeScript consumer test. The test passes
 `--experimental-strip-types` explicitly and executes the actual pure lookup
 functions extracted from `AppImage/lib/i18n/provider.tsx`, not a reimplementation.
-It does not launch React or require `npm install`, `pip install`, a Proxmox host,
-API keys, or a translation provider. Generator tests use isolated temporary
+The documentation tests render the Home Assistant REST sensor examples with
+PyYAML and Jinja2. The suite needs no running Home Assistant or Proxmox host,
+React, `npm install`, API keys or translation provider. Generator tests use isolated temporary
 catalogs and fake/forbidden providers; repository catalogs are not regenerated.
 
 The command-description recovery regression first completes disposable copies

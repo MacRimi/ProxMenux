@@ -91,7 +91,7 @@
       "imageAlt": "Proposition de changement de mode d’un GPU lié à vfio-pci",
       "intro": "Trois contrôles, qui peuvent vous bloquer ou vous rediriger :",
       "items": [
-        "<strong>Contrôle SR-IOV.</strong> L’assistant bloque une VF ou une PF avec VF actives. C’est une limite de sa sélection large de périphériques, pas une interdiction générale dans LXC. Configurez-les séparément.",
+        "<strong>Contrôle SR-IOV.</strong> L’assistant bloque une VF ou une PF avec VF actives. C’est une limite de sa sélection large de périphériques, pas une interdiction générale dans LXC. Configurez-les séparément. L’iGPU Intel gérée par <sriovLink>SR-IOV sur iGPU Intel</sriovLink> fait exception : le conteneur reçoit les nœuds de l’iGPU physique, jamais ceux d’une VF.",
         "<strong>Lié à vfio-pci.</strong> Le pilote natif ne peut pas créer <code>/dev/dri/*</code> ou <code>/dev/nvidia*</code>. Propose <switchLink>Changer le mode GPU</switchLink> ; suivez les indications de redémarrage avant de revenir.",
         "<strong>Déjà configuré.</strong> Si tous les périphériques sont présents, quitte sans réinstaller les bibliothèques. Continue seulement pour les familles sélectionnées manquantes."
       ]
@@ -174,6 +174,11 @@
         "label": "Changer le mode GPU (VM ↔ LXC)",
         "href": "/docs/hardware/switch-gpu-mode",
         "tail": " — basculer le GPU entre partage LXC et attribution VM."
+      },
+      {
+        "label": "SR-IOV sur iGPU Intel",
+        "href": "/docs/hardware/igpu-sriov",
+        "tail": " — GPU virtuels pour des VM pendant que les conteneurs continuent de partager l’iGPU physique."
       },
       {
         "label": "commandes GPU Passthrough",

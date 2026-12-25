@@ -1424,6 +1424,17 @@
         "configuredButNotMounted": "Konfiguriert, aber nicht gemountet"
       }
     },
+    "files": {
+      "title": "Dateien",
+      "hint": "Ausgewählte Systemdateien und Protokolle können nur gelesen werden.",
+      "select": "Datei auswählen.",
+      "empty": "Keine unterstützten Dateien gefunden.",
+      "error": "Vorschau nicht verfügbar. Liste aktualisieren und erneut versuchen.",
+      "filter": "Zeilen filtern",
+      "noLines": "Keine Zeilen zum Anzeigen.",
+      "first": "Höchstens die ersten 200 Zeilen",
+      "last": "Höchstens die letzten 200 Zeilen"
+    },
     "logs": {
       "header": "Protokolle für {name} (VMID: {vmid})",
       "node": "Knoten",
@@ -3210,7 +3221,8 @@
         "lvm_repair": "Reparatur der LVM-PV-Header",
         "repo_cleanup": "Repository-Bereinigung",
         "proxmox_repos": "Proxmox-APT-Repositorys",
-        "entropy": "Entropie-Erzeugung (haveged)"
+        "entropy": "Entropie-Erzeugung (haveged)",
+        "intel_igpu_sriov": "Intel iGPU SR-IOV"
       },
       "legacy": "Vermächtnis",
       "updateToolTitle": "Aktualisieren Sie {name} auf v{version}",
@@ -3283,7 +3295,8 @@
         "lvm_repair": "Reparatur der LVM-PV-Header",
         "repo_cleanup": "Repository-Bereinigung",
         "proxmox_repos": "Proxmox-APT-Repositorys",
-        "entropy": "Entropie-Erzeugung (haveged)"
+        "entropy": "Entropie-Erzeugung (haveged)",
+        "intel_igpu_sriov": "Intel iGPU SR-IOV"
       },
       "activeCountOne": "{count} aktiv",
       "updateCountOne": "{count} Update"
@@ -4803,7 +4816,8 @@
       "hardwareMemoryCpu": "Hardware-Seite – eine Karte der Speichersteckplätze mit jedem Modul und was das Board akzeptiert, sowie die Temperatur jedes Prozessors auf Servern mit mehreren.",
       "monitorListenAddress": "Monitor-Lauschadresse — der Monitor kann Verbindungen auf allen Schnittstellen, auf einer Adresse des Hosts oder nur auf dem Host selbst hinter einem Reverse-Proxy annehmen. Sie wird im ProxMenux-Menü unter Einstellungen → Monitor-Lauschadresse festgelegt.",
       "secureGatewayOci": "Secure Gateway in einem LXC oder als OCI-Anwendung — die Seite Sicherheit installiert das Secure Gateway als Alpine-LXC (Standard) oder als OCI-Anwendung mit dem offiziellen Tailscale-Image, eingerichtet so, wie Tailscale es dokumentiert. Eine aus dem Katalog installierte Tailscale-Anwendung wird ebenfalls als Gateway verwaltet.",
-      "checkHostUpdates": "Host-Updates jetzt prüfen — die Zeile Verfügbare Updates im Dashboard und die Update-Liste laden die Paketlisten des Hosts auf Abruf neu und zählen die Updates erneut."
+      "checkHostUpdates": "Host-Updates jetzt prüfen — die Zeile Verfügbare Updates im Dashboard und die Update-Liste laden die Paketlisten des Hosts auf Abruf neu und zählen die Updates erneut.",
+      "intelIgpuSriov": "Intel iGPU SR-IOV — eine unterstützte Intel-iGPU wird mit dem Treiber des Kernels zu bis zu 7 virtuellen GPUs für VMs, über das GPU-Menü oder die GPU-Karte des Monitors, während die iGPU dem Host und seinen LXC-Containern erhalten bleibt."
     }
   },
   "network": {
@@ -5265,7 +5279,53 @@
       "extendedMonitoringUnavailable": "Erweiterte Überwachung nicht verfügbar",
       "sharedMemoryGtt": "GTT: Systemspeicher, den die GPU zusätzlich zu ihrem eigenen nutzen kann. Bei einer integrierten Radeon liegt hier das meiste von dem, was die GPU nutzt.",
       "sharedMemorySoc": "Diese GPU hat keinen eigenen Speicher und nutzt den Systemspeicher. So viel belegt sie gerade.",
-      "platformNoLiveData": "Der Treiber dieser GPU meldet weder ihre Auslastung noch ihre Taktrate."
+      "platformNoLiveData": "Der Treiber dieser GPU meldet weder ihre Auslastung noch ihre Taktrate.",
+      "xeMonitoringUnavailable": "Der xe-Treiber hat keine Daten für diese GPU geliefert. intel_gpu_top unterstützt xe nicht; der Monitor liest Auslastung, Takt und Prozesse aus dem Kernel.",
+      "sriovSectionTitle": "Intel iGPU SR-IOV (virtuelle GPUs)",
+      "sriovStatusLabel": "SR-IOV",
+      "sriovStatusNotSupported": "Nicht unterstützt",
+      "sriovStatusAvailable": "Verfügbar",
+      "sriovStatusActive": "Aktiv · {active} von {total} VFs",
+      "sriovStatusRebootPending": "Neustart ausstehend",
+      "sriovStatusInactive": "Inaktiv",
+      "sriovStatusVfFailed": "Fehler beim Erstellen der VFs",
+      "sriovReasonArch": "SR-IOV der Intel-iGPU ist nur auf x86_64-Hosts verfügbar.",
+      "sriovReasonPbs": "SR-IOV der Intel-iGPU wird nur auf Proxmox-VE-Hosts eingerichtet.",
+      "sriovReasonPlatform": "Diese iGPU steht nicht in der Liste der Plattformen mit SR-IOV-Unterstützung im xe-Treiber.",
+      "sriovReasonNoSriov": "Die iGPU meldet keine virtuellen Funktionen. Prüfen Sie, ob SR-IOV in der Firmware (BIOS/UEFI) aktiviert ist.",
+      "sriovReasonKernel": "Der xe-Treiber des laufenden Kernels unterstützt kein SR-IOV. Ein neuerer Proxmox-VE-Kernel wird benötigt.",
+      "sriovReasonKernelVersion": "Erfordert Kernel {min} oder neuer (laufend: {kernel}). Aktualisieren Sie Proxmox VE und starten Sie mit dem neuen Kernel neu.",
+      "sriovPlatformVerified": "Plattform: {platform} (verifiziert)",
+      "sriovPlatformUnverified": "Plattform: {platform} (vom Treiber unterstützt, von ProxMenux noch nicht verifiziert)",
+      "sriovPendingRebootHint": "Starten Sie den Host neu, um die Änderung anzuwenden.",
+      "sriovInactiveHint": "Die iGPU läuft nicht mit dem xe-Treiber, oder ihre virtuellen Funktionen wurden beim Start nicht erstellt. Öffnen Sie die SR-IOV-Option im ProxMenux-Menü, um die Details zu sehen.",
+      "sriovVfFailedHint": "Die iGPU läuft mit dem xe-Treiber, aber der Startdienst konnte die virtuellen Funktionen nicht erstellen. Sehen Sie sich das Protokoll mit journalctl -b -u proxmenux-igpu-sriov.service an und versuchen Sie es dann mit „Anzahl der virtuellen GPUs ändern“ erneut.",
+      "sriovPartialHint": "{configured} konfiguriert, {active} erstellt.",
+      "sriovManualHint": "Diese virtuellen Funktionen wurden außerhalb von ProxMenux eingerichtet. Sie werden hier angezeigt, aber nicht verwaltet.",
+      "sriovPassthroughHint": "Die ganze iGPU ist der VM {vmid} zugewiesen. SR-IOV braucht die iGPU auf dem Host: Entfernen Sie sie zuerst aus dieser VM.",
+      "sriovPassthroughHintNoVm": "Die iGPU ist für Passthrough an vfio-pci gebunden. SR-IOV braucht die iGPU auf dem Host.",
+      "sriovEnable": "SR-IOV aktivieren",
+      "sriovChangeVfs": "Anzahl der virtuellen GPUs ändern",
+      "sriovDisable": "SR-IOV deaktivieren",
+      "sriovFixLxc": "LXC-GPU-Zuordnungen korrigieren",
+      "sriovAssign": "Zuweisen",
+      "sriovUnassign": "Zuweisung aufheben",
+      "sriovAssignTitle": "Einer VM eine virtuelle GPU zuweisen",
+      "sriovUnassignTitle": "Zuweisung einer virtuellen GPU aufheben",
+      "sriovVfsLabel": "Anzahl der virtuellen GPUs",
+      "sriovVfsHelp": "Jede virtuelle Funktion kann einer VM gegeben werden. LXC-Container nutzen weiter die iGPU des Hosts.",
+      "sriovEnableDescription": "Die iGPU wechselt zum xe-Treiber, und ihre virtuellen Funktionen werden bei jedem Start erstellt. Der Host muss neu gestartet werden.",
+      "sriovSetVfsDescription": "VMs, die eine virtuelle Funktion nutzen, müssen gestoppt sein, während sich die Anzahl ändert.",
+      "sriovDisableDescription": "Entfernt die virtuellen Funktionen, den Startdienst und die von ProxMenux hinzugefügten Kernel-Parameter. Der Host muss neu gestartet werden.",
+      "sriovFixLxcDescription": "Richtet die GPU-Einträge der LXC-Container, die die iGPU nutzen, auf ihre aktuellen Geräteknoten aus. Auf Hosts mit mehr als einer GPU können sich die Knotennummern mit dem Treiber ändern.",
+      "sriovAssignDescription": "Gibt {vf} einer VM dieses Knotens. Die VM braucht einen Linux-Kernel mit Unterstützung für virtuelle xe-Funktionen oder unter Windows den Intel-Grafiktreiber.",
+      "sriovUnassignDescription": "Entfernt {vf} aus der VM {vmid}.",
+      "sriovSelectVm": "Virtuelle Maschine",
+      "sriovNoVms": "Auf diesem Knoten gibt es keine VMs.",
+      "sriovLoadingVms": "VMs werden geladen…",
+      "sriovRun": "Weiter",
+      "sriovCancel": "Abbrechen",
+      "sriovScriptTitle": "Intel iGPU SR-IOV (virtuelle GPUs)"
     },
     "gpuSwitch": {
       "gpu": "GPU",
@@ -5279,6 +5339,7 @@
       "readyForVm": "Bereit für VM-Passthrough",
       "modeUnknown": "Modus unbekannt",
       "virtualFunctionsExternal": "Extern verwaltete virtuelle Funktionen",
+      "virtualFunctionsProxMenux": "Von ProxMenux verwaltet (Intel iGPU SR-IOV)",
       "nativeDriverActive": "Nativer Treiber aktiv",
       "vfioDriverActive": "VFIO-PCI-Treiber aktiv",
       "noDriverDetected": "Kein Treiber erkannt",

@@ -96,6 +96,29 @@ _config_has_dev_entry() {
   grep -qE "^dev[0-9]+:.*${dev_escaped}([,[:space:]]|$)" "$cfg" 2>/dev/null
 }
 
+# The DRI nodes given for a GPU type. Intel: the nodes of its own PCI
+# address, since their numbers change with the probe order (xe probes
+# later than i915, so with a second GPU the iGPU may be card1/renderD129).
+# Otherwise, and when they cannot be resolved, the fixed list without
+# nodes of SR-IOV Virtual Functions.
+_dri_nodes_for() {
+  local gpu_type="$1" dev
+  local -a nodes=()
+  if [[ "$gpu_type" == "intel" && -n "$INTEL_PCI" ]] \
+     && declare -F _pci_drm_nodes >/dev/null 2>&1; then
+    mapfile -t nodes < <(_pci_drm_nodes "$INTEL_PCI" 2>/dev/null)
+  fi
+  if [[ ${#nodes[@]} -eq 0 ]]; then
+    for dev in /dev/dri/card0 /dev/dri/card1 /dev/dri/renderD128 /dev/dri/renderD129; do
+      if declare -F _pci_drm_node_is_vf >/dev/null 2>&1 && _pci_drm_node_is_vf "$dev"; then
+        continue
+      fi
+      nodes+=("$dev")
+    done
+  fi
+  printf '%s\n' "${nodes[@]}"
+}
+
 _is_lxc_gpu_already_configured() {
   local cfg="$1"
   local gpu_type="$2"
@@ -104,17 +127,17 @@ _is_lxc_gpu_already_configured() {
   case "$gpu_type" in
     intel)
       local have_dri=0
-      for dev in /dev/dri/card0 /dev/dri/card1 /dev/dri/renderD128 /dev/dri/renderD129; do
+      while IFS= read -r dev; do
         [[ -c "$dev" ]] || continue
         have_dri=1
         _config_has_dev_entry "$cfg" "$dev" || return 1
-      done
+      done < <(_dri_nodes_for intel)
       [[ $have_dri -eq 1 ]] || return 1
       return 0
       ;;
     amd)
       local have_dri=0
-      for dev in /dev/dri/card0 /dev/dri/card1 /dev/dri/renderD128 /dev/dri/renderD129; do
+      for dev in $(_dri_nodes_for amd); do
         [[ -c "$dev" ]] || continue
         have_dri=1
         _config_has_dev_entry "$cfg" "$dev" || return 1
@@ -290,12 +313,11 @@ select_container() {
 # ============================================================
 # SR-IOV guard — refuse to pass an SR-IOV GPU to an LXC via ProxMenux.
 # Although the LXC flow does not rewrite vfio.conf/blacklist (so it is
-# not destructive like add_gpu_vm.sh), it blindly globs /dev/dri/card*
-# and /dev/dri/renderD* without mapping each node to its BDF. With 7
-# VFs the container may end up holding any/all of them, which is not
-# the behavior a user asking for "one VF to this LXC" expects. Until a
-# VF-aware LXC flow exists, stop and point to manual configuration —
-# matching the policy used in switch_gpu_mode.sh and add_gpu_vm.sh.
+# not destructive like add_gpu_vm.sh), VFs are not handed to containers.
+# The one exception is the Intel iGPU whose SR-IOV ProxMenux manages:
+# the container gets the PF's own nodes, resolved by PCI address, and
+# never a VF node. Any other SR-IOV setup stops here and points to
+# manual configuration — matching switch_gpu_mode.sh and add_gpu_vm.sh.
 # ============================================================
 check_sriov_and_block_if_needed() {
   declare -F _pci_sriov_role >/dev/null 2>&1 || return 0
@@ -311,6 +333,13 @@ check_sriov_and_block_if_needed() {
       *)      continue ;;
     esac
     [[ -n "$pci" ]] || continue
+
+    # The iGPU whose SR-IOV ProxMenux manages is shared through its own
+    # render node; its VFs are never mapped (see _dri_nodes_for).
+    if [[ "$gpu_type" == "intel" ]] && declare -F _pci_sriov_managed >/dev/null 2>&1 \
+       && _pci_sriov_managed "$pci"; then
+      continue
+    fi
 
     role=$(_pci_sriov_role "$pci")
     first_word="${role%% *}"
@@ -410,11 +439,60 @@ check_nvidia_ready() {
 
 
 # ============================================================
+# Intel iGPU on xe: userspace requirements inside the container
+# ============================================================
+# The iHD VA-API driver only speaks to xe from release 24 on, and libva
+# only knows the xe driver name from 2.20 on. Older userspace (Debian 12)
+# loses hardware acceleration on an xe-driven iGPU.
+_ct_userspace_ready_for_xe() {
+  local release id version major
+  [[ -n "$CONTAINER_ID" ]] || return 1
+  pct status "$CONTAINER_ID" 2>/dev/null | grep -q "running" || return 1
+  release=$(pct exec "$CONTAINER_ID" -- sh -c '. /etc/os-release 2>/dev/null; echo "${ID}|${VERSION_ID}"' 2>/dev/null)
+  id="${release%%|*}"
+  version="${release#*|}"
+  major="${version%%.*}"
+  [[ "$major" =~ ^[0-9]+$ ]] || major=0
+  case "$id" in
+    debian) [[ "$major" -ge 13 ]] ;;
+    ubuntu) [[ "$major" -ge 24 ]] ;;
+    alpine)
+      local minor="${version#*.}"
+      minor="${minor%%.*}"
+      [[ "$minor" =~ ^[0-9]+$ ]] || minor=0
+      [[ "$major" -gt 3 || ( "$major" -eq 3 && "$minor" -ge 19 ) ]]
+      ;;
+    arch|manjaro|endeavouros) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+warn_intel_xe_userspace() {
+  local gpu_type selected=false
+  for gpu_type in "${SELECTED_GPUS[@]}"; do
+    [[ "$gpu_type" == "intel" ]] && selected=true
+  done
+  $selected || return 0
+  [[ -n "$INTEL_PCI" && "$(_pci_driver_of "$INTEL_PCI")" == "xe" ]] || return 0
+  _ct_userspace_ready_for_xe && return 0
+
+  local msg
+  msg="\n$(translate 'The Intel iGPU runs on the xe driver.')\n\n"
+  msg+="$(translate 'Hardware video acceleration (VA-API) inside the container needs libva 2.20 or newer and the Intel iHD driver 24 or newer: Debian 13, Ubuntu 24.04 or newer, or an application that ships its own drivers.')\n\n"
+  msg+="\Z1$(translate 'Containers with Debian 12 packages lose hardware acceleration on this iGPU.')\Zn"
+  dialog --backtitle "ProxMenux" --colors \
+    --title "$(translate 'Intel iGPU on xe')" \
+    --msgbox "$msg" 16 78
+}
+
+
+# ============================================================
 # LXC config: DRI device passthrough (Intel / AMD shared)
 # ============================================================
 _configure_dri_devices() {
   local cfg="$1"
-  local video_gid render_gid idx gid
+  local gpu_type="${2:-amd}"
+  local video_gid render_gid idx gid dri_dev
 
   video_gid=$(getent group video  2>/dev/null | cut -d: -f3); [[ -z "$video_gid"  ]] && video_gid="44"
   render_gid=$(getent group render 2>/dev/null | cut -d: -f3); [[ -z "$render_gid" ]] && render_gid="104"
@@ -422,7 +500,7 @@ _configure_dri_devices() {
   # Remove any pre-existing lxc.mount.entry for /dev/dri — it conflicts with devN: entries
   sed -i '/lxc\.mount\.entry:.*dev\/dri.*bind/d' "$cfg" 2>/dev/null || true
 
-  for dri_dev in /dev/dri/card0 /dev/dri/card1 /dev/dri/renderD128 /dev/dri/renderD129; do
+  while IFS= read -r dri_dev; do
     [[ ! -c "$dri_dev" ]] && continue
     if ! grep -qE "dev[0-9]+:.*${dri_dev}[^0-9/]" "$cfg" 2>/dev/null; then
       idx=$(get_next_dev_index "$cfg")
@@ -432,19 +510,19 @@ _configure_dri_devices() {
       esac
       echo "dev${idx}: ${dri_dev},gid=${gid}" >> "$cfg"
     fi
-  done
+  done < <(_dri_nodes_for "$gpu_type")
 }
 
 _configure_intel() {
   local cfg="$1"
-  _configure_dri_devices "$cfg"
+  _configure_dri_devices "$cfg" intel
 }
 
 _configure_amd() {
   local cfg="$1"
   local render_gid idx
 
-  _configure_dri_devices "$cfg"
+  _configure_dri_devices "$cfg" amd
 
   # /dev/kfd for ROCm / compute workloads
   if [[ -c "/dev/kfd" ]]; then
@@ -914,6 +992,9 @@ _remove_gpu_blacklist() {
       ;;
     intel)
       sed -i '/^blacklist i915$/d'      "$blacklist_file"
+      sed -i '/^blacklist xe$/d'        "$blacklist_file"
+      [[ -f /etc/modprobe.d/vfio.conf ]] \
+        && sed -i '/^softdep xe pre: vfio-pci$/d' /etc/modprobe.d/vfio.conf
       ;;
   esac
 }
@@ -1068,6 +1149,7 @@ main() {
   check_sriov_and_block_if_needed
   check_vfio_switch_mode
   precheck_existing_lxc_gpu_config
+  warn_intel_xe_userspace
 
   # NVIDIA check runs only if NVIDIA was selected
   for gpu_type in "${SELECTED_GPUS[@]}"; do

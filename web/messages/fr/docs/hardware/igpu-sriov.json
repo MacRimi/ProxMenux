@@ -1,0 +1,257 @@
+{
+  "meta": {
+    "title": "SR-IOV sur iGPU Intel | Documentation ProxMenux",
+    "description": "Diviser une iGPU Intel en 7 GPU virtuels au maximum et attribuer chacun à une VM Proxmox, tandis que l’hôte conserve l’iGPU physique et peut toujours la partager avec LXC. ProxMenux utilise le pilote xe du noyau : il ajoute deux paramètres de démarrage, crée les GPU virtuels à chaque démarrage et les attribue aux VM."
+  },
+  "header": {
+    "title": "SR-IOV sur iGPU Intel",
+    "description": "Créer jusqu’à 7 GPU virtuels à partir d’un GPU intégré Intel et attribuer chacun à une VM. L’iGPU physique reste à l’hôte et peut donc toujours être partagée avec des conteneurs LXC. Tout repose sur le pilote xe inclus dans le noyau de Proxmox VE : aucun module DKMS ni code tiers.",
+    "section": "Matériel : GPU et Coral-TPU"
+  },
+  "intro": {
+    "title": "Ce que fait cette fonction",
+    "body": "SR-IOV permet à un périphérique PCI de présenter plusieurs <strong>fonctions virtuelles</strong> (VF) à côté de sa <strong>fonction physique</strong> (PF). Sur une iGPU Intel compatible, la PF est <code>0000:00:02.0</code> et les VF apparaissent de <code>0000:00:02.1</code> à <code>0000:00:02.7</code>. Chaque VF est un périphérique PCI distinct, dans son propre groupe IOMMU, et peut être attribuée à une VM. Une VF n’a pas de sortie vidéo : on accède à la VM qui l’utilise par bureau à distance ou SSH, pas par un écran branché sur l’hôte."
+  },
+  "compare": {
+    "heading": "SR-IOV comparé aux autres options GPU",
+    "intro": "ProxMenux propose trois façons d’utiliser une iGPU Intel. Elles répondent à des besoins différents, et le passthrough de l’iGPU entière ne peut pas être combiné avec SR-IOV.",
+    "headerFeature": "Caractéristique",
+    "headerVf": "GPU virtuel SR-IOV (cette page)",
+    "headerWhole": "Passthrough de l’iGPU entière",
+    "headerLxc": "Partage avec LXC",
+    "rows": [
+      {
+        "feature": "L’hôte continue d’utiliser l’iGPU",
+        "vf": "Oui",
+        "whole": "Non",
+        "lxc": "Oui"
+      },
+      {
+        "feature": "Plusieurs VM en même temps",
+        "vf": "Oui, jusqu’à 7 (une VF par VM)",
+        "whole": "Non, une seule VM",
+        "lxc": "Sans objet"
+      },
+      {
+        "feature": "Les conteneurs LXC peuvent utiliser l’iGPU",
+        "vf": "Oui, via l’iGPU physique",
+        "whole": "Non",
+        "lxc": "Oui"
+      },
+      {
+        "feature": "Sortie vidéo (HDMI / DisplayPort)",
+        "vf": "Non, bureau à distance uniquement",
+        "whole": "Possible, selon le matériel",
+        "lxc": "Sur l’hôte uniquement"
+      },
+      {
+        "feature": "Exigences dans la VM ou le conteneur",
+        "vf": "Pilote compatible VF",
+        "whole": "Pilote GPU standard",
+        "lxc": "Pilote multimédia récent pour le pilote noyau xe"
+      }
+    ]
+  },
+  "prereqs": {
+    "title": "Avant de commencer",
+    "host": "<strong>Un hôte Proxmox VE x86_64.</strong> Proxmox Backup Server, les hôtes ARM et les GPU AMD ou NVIDIA ne sont pas pris en charge par cette fonction.",
+    "kernel": "<strong>Noyau 7.0 ou plus récent</strong>, avec un module xe qui possède le paramètre <code>max_vfs</code>. ProxMenux vérifie le noyau en cours d’exécution et refuse les versions antérieures.",
+    "kernelCheck": "uname -r; modinfo -p xe | grep max_vfs",
+    "platform": "<strong>Une iGPU Intel d’une plateforme prise en charge</strong> (voir la liste ci-dessous), à l’adresse PCI <code>0000:00:02.0</code>.",
+    "platformCheck": "lspci -nn -s 00:02.0",
+    "iommu": "<strong>VT-d activé dans le firmware.</strong> Chaque VF a besoin de son propre groupe IOMMU pour être attribuée à une VM. Si l’IOMMU n’est pas encore actif sous Linux, ProxMenux ajoute les paramètres du noyau qui l’activent. Si le firmware propose une option SR-IOV, elle doit aussi être activée.",
+    "iommuCheck": "ls /sys/kernel/iommu_groups/ | wc -l"
+  },
+  "platforms": {
+    "heading": "Plateformes prises en charge",
+    "intro": "La liste provient des plateformes que le pilote xe de Linux 7.0 marque comme compatibles SR-IOV. ProxMenux la lit, avec les identifiants de périphérique PCI de chaque plateforme, dans <code>scripts/gpu_tpu/intel_sriov_platforms.json</code>.",
+    "headerPlatform": "Plateforme",
+    "headerIds": "Identifiants PCI (8086:…)",
+    "headerStatus": "État",
+    "verifiedLabel": "Vérifiée",
+    "listedLabel": "Prise en charge par le pilote, non vérifiée",
+    "verifiedTitle": "Matériel vérifié",
+    "verifiedBody": "Le processus complet (configuration de l’hôte, VF et VM Linux) a été vérifié sur Alder Lake-P (<code>8086:46a3</code>) avec Proxmox VE 9.2 et le noyau 7.0.14. Le pilote du noyau active SR-IOV sur les autres plateformes, mais ProxMenux ne les a pas vérifiées. Rocket Lake, Meteor Lake, Arrow Lake, Lunar Lake et les générations antérieures n’ont pas de prise en charge SR-IOV dans le pilote xe et sont signalées comme non prises en charge."
+  },
+  "howItWorks": {
+    "heading": "Fonctionnement",
+    "driver": "Proxmox VE charge par défaut le pilote i915 pour les iGPU Intel, et i915 ne peut pas créer de VF. ProxMenux ajoute deux paramètres du noyau pour que le pilote xe prenne en charge ce seul périphérique : <code>xe.force_probe=&lt;device-id&gt;</code> et <code>i915.force_probe=!&lt;device-id&gt;</code>. Les deux ne désignent que l’iGPU, si bien qu’i915 reste disponible pour tout autre périphérique Intel. Après un redémarrage, xe pilote l’iGPU en mode PF SR-IOV. Si l’IOMMU n’est pas actif, ProxMenux ajoute aussi <code>intel_iommu=on iommu=pt</code> et les retire lors de la désactivation de SR-IOV ; VT-d doit toujours être activé dans le firmware.",
+    "service": "Les VF ne survivent pas d’elles-mêmes à un redémarrage. L’unité <code>proxmenux-igpu-sriov.service</code> s’exécute à chaque démarrage avant le lancement des VM : elle attend que xe pilote l’iGPU, crée le nombre de VF configuré et réserve chacune pour <code>vfio-pci</code>. Les VF ne sont liées à aucun pilote de l’hôte, donc <code>/dev/dri</code> sur l’hôte ne gagne aucun nœud supplémentaire.",
+    "files": "Fichiers que ProxMenux écrit sur l’hôte :",
+    "fileItems": [
+      {
+        "path": "/usr/local/share/proxmenux/igpu-sriov.conf",
+        "desc": "Paramètres : adresse de la PF, identifiant du périphérique, nombre de VF, chargeur d’amorçage et paramètres du noyau ajoutés par ProxMenux."
+      },
+      {
+        "path": "/usr/local/share/proxmenux/igpu-sriov-status.json",
+        "desc": "État actuel, lu par le menu et par ProxMenux Monitor."
+      },
+      {
+        "path": "/etc/systemd/system/proxmenux-igpu-sriov.service",
+        "desc": "Service de démarrage qui crée les VF."
+      },
+      {
+        "path": "/etc/default/grub.d/proxmenux-igpu-sriov.cfg",
+        "desc": "Paramètres du noyau sur les hôtes qui démarrent avec GRUB, appliqués avec update-grub."
+      },
+      {
+        "path": "/etc/kernel/cmdline",
+        "desc": "Paramètres du noyau sur les hôtes qui démarrent avec systemd-boot, appliqués avec proxmox-boot-tool refresh."
+      }
+    ]
+  },
+  "menu": {
+    "heading": "Utilisation depuis le menu",
+    "body": "Dans ProxMenux, l’option se trouve dans <strong>Matériel : GPU et Coral-TPU → Intel iGPU SR-IOV (GPU virtuels)</strong>. Elle affiche d’abord l’état actuel, puis les actions qui s’y appliquent :",
+    "actions": [
+      "<strong>Activer SR-IOV</strong> : vérifie l’hôte, demande le nombre de VF et configure les paramètres de démarrage et le service. Un redémarrage est nécessaire.",
+      "<strong>Modifier le nombre de GPU virtuels</strong> : définit un nouveau nombre entre 1 et le maximum indiqué par l’iGPU (généralement 7). Les VF qui disparaîtraient doivent d’abord être retirées de leurs VM ; tant qu’une VM en cours d’exécution utilise une VF, le nouveau nombre s’applique au prochain démarrage.",
+      "<strong>Attribuer un GPU virtuel à une VM</strong> et <strong>Retirer un GPU virtuel</strong>. Le retrait d’une VM en cours d’exécution s’applique à l’arrêt de la VM.",
+      "<strong>Corriger les mappages GPU des LXC</strong> : fait pointer les conteneurs qui utilisent l’iGPU vers ses nœuds de périphérique actuels.",
+      "<strong>Désactiver SR-IOV</strong> : annule toutes les modifications faites par ProxMenux."
+    ]
+  },
+  "enable": {
+    "heading": "Activer SR-IOV",
+    "checks": {
+      "title": "Vérifications de l’hôte",
+      "body": "ProxMenux vérifie l’architecture, la version du noyau, le module xe, l’identifiant de l’iGPU par rapport à la liste des plateformes et l’état de l’IOMMU. Il refuse aussi de continuer tant que l’iGPU est préparée pour le passthrough du périphérique entier (liée à <code>vfio-pci</code>, i915 sur liste noire ou attribuée à une VM en tant que <code>0000:00:02.0</code>)."
+    },
+    "count": {
+      "title": "Choisir le nombre de VF",
+      "body": "L’iGPU répartit ses ressources entre les VF existantes : moins de VF laisse plus de ressources à chacune. Le nombre peut être modifié plus tard."
+    },
+    "apply": {
+      "title": "Appliquer la configuration",
+      "body": "ProxMenux enregistre les paramètres, ajoute les deux paramètres du noyau au chargeur d’amorçage et installe le service de démarrage. Si l’IOMMU n’est pas actif, il ajoute aussi intel_iommu=on iommu=pt. Les paramètres du noyau déjà présents sont notés et conservés lors de la désactivation de SR-IOV."
+    },
+    "reboot": {
+      "title": "Redémarrer l’hôte",
+      "body": "Tant que l’hôte n’a pas redémarré, l’état indique un redémarrage en attente. Après le redémarrage, xe pilote l’iGPU et le service crée les VF avant le lancement des VM."
+    }
+  },
+  "status": {
+    "heading": "États",
+    "intro": "Le menu et ProxMenux Monitor affichent l’un de ces états :",
+    "headerState": "État",
+    "headerMeaning": "Signification",
+    "rows": [
+      {
+        "state": "Actif",
+        "meaning": "xe pilote l’iGPU et les VF existent. Le Monitor indique aussi combien des VF configurées ont été créées."
+      },
+      {
+        "state": "Redémarrage en attente",
+        "meaning": "La configuration est enregistrée, mais le noyau en cours n’a pas encore démarré avec ses paramètres. Si l’état persiste après un redémarrage, voir Dépannage."
+      },
+      {
+        "state": "Inactif",
+        "meaning": "Les paramètres du noyau sont actifs, mais l’iGPU ne fonctionne pas avec le pilote xe, donc aucune VF n’a été créée. Voir Dépannage."
+      },
+      {
+        "state": "Erreur lors de la création des VF",
+        "meaning": "xe pilote l’iGPU, mais les VF n’ont pas pu être créées. Voir Dépannage."
+      },
+      {
+        "state": "Disponible",
+        "meaning": "L’iGPU prend en charge SR-IOV et ProxMenux ne l’a pas activé."
+      },
+      {
+        "state": "Non pris en charge",
+        "meaning": "L’hôte, le noyau ou l’iGPU ne remplit pas les conditions ; la raison est affichée à côté de l’état."
+      }
+    ]
+  },
+  "monitor": {
+    "heading": "Utilisation depuis ProxMenux Monitor",
+    "body": "Dans l’<monitorLink>onglet Matériel</monitorLink> de ProxMenux Monitor, la carte de l’iGPU Intel affiche l’état SR-IOV, les VF et la VM qui utilise chacune. Ses actions exécutent le même script que le menu dans une fenêtre de terminal.",
+    "adminTitle": "Comptes administrateur uniquement",
+    "adminBody": "Activer, désactiver, modifier le nombre de VF, attribuer des VF et corriger les mappages LXC modifient l’hôte ou donnent à une VM un accès PCI direct ; le Monitor ne propose donc ces actions qu’aux comptes ayant le profil administrateur."
+  },
+  "assign": {
+    "heading": "Attribuer une VF à une VM",
+    "body1": "Choisir une VF libre et une VM. ProxMenux ajoute la VF à la VM comme périphérique PCIe ; la modification s’applique au prochain démarrage de la VM. Le type de machine <strong>q35</strong> est recommandé, car le périphérique est ajouté en PCI Express ; les VM Linux ont été vérifiées avec q35 et un firmware UEFI (OVMF).",
+    "body2": "Une VF ne peut être utilisée que par une seule VM en cours d’exécution à la fois. La configuration obtenue ressemble à ceci :",
+    "pfTitle": "Ne jamais attribuer l’iGPU physique",
+    "pfBody": "Ne pas ajouter <code>0000:00:02.0</code> à une VM tant que SR-IOV est actif. Retirer la PF à l’hôte supprime toutes les VF jusqu’au redémarrage de l’hôte. ProxMenux ne propose que des VF."
+  },
+  "linux": {
+    "heading": "VM Linux",
+    "body1": "La VM a besoin d’un noyau dont le pilote xe sait fonctionner en tant que VF. Linux 7.0 a été vérifié, par exemple le noyau d’Ubuntu 26.04. La VF présente le même identifiant PCI que l’iGPU de l’hôte ; la VM a donc besoin du même type de paramètres que l’hôte : sans eux, i915 prend la VF et échoue avec <code>Device is non-operational</code>.",
+    "body2": "Dans la VM, créer un fichier modprobe avec l’identifiant que <code>lspci -nn</code> affiche pour la VF (<code>46a3</code> dans cet exemple), mettre à jour l’initramfs et redémarrer la VM. Sous Debian et Ubuntu :",
+    "body3": "Après le redémarrage, le journal du noyau affiche <code>Running in SR-IOV VF mode</code> et <code>/dev/dri/renderD128</code> existe. L’encodage et le décodage vidéo matériels fonctionnent alors via VA-API avec le pilote multimédia Intel (<code>intel-media-va-driver</code>) de la distribution."
+  },
+  "windows": {
+    "heading": "VM Windows",
+    "body": "Installer le pilote graphique Intel dans la VM. Une VF n’a pas de sortie vidéo : la VM s’utilise par Bureau à distance ou un autre outil de bureau à distance ; la console Proxmox continue d’utiliser l’affichage virtuel de la VM. Les VM Windows n’ont pas été vérifiées par ProxMenux."
+  },
+  "lxc": {
+    "heading": "Conteneurs LXC",
+    "body": "Les conteneurs continuent d’utiliser l’iGPU physique via <code>/dev/dri</code>, comme décrit dans <lxcLink>Ajouter un GPU à LXC</lxcLink>. Le passage d’i915 à xe entraîne deux changements :",
+    "renumberTitle": "Les numéros des nœuds de périphérique peuvent changer",
+    "renumberBody": "Lorsque l’hôte a un second GPU, les numéros des nœuds <code>/dev/dri</code> dépendent de l’ordre de chargement des pilotes, si bien que le passage d’i915 à xe pourrait les inverser : l’iGPU pourrait passer de <code>card0</code> / <code>renderD128</code> à <code>card1</code> / <code>renderD129</code>. Pour l’éviter, ProxMenux charge xe tôt, depuis l’initramfs, et l’iGPU conserve ses numéros de nœud. S’ils changent malgré tout, les conteneurs dont la configuration nomme les anciens nœuds pointent vers l’autre GPU. <strong>Corriger les mappages GPU des LXC</strong> trouve les nœuds actuels de l’iGPU via <code>/dev/dri/by-path/</code> et met à jour les entrées <code>dev</code>, d’accès aux périphériques et de montage de ces conteneurs. Les entrées de montage ne modifient que leur côté hôte, si bien que le nœud garde son nom dans le conteneur et que les applications configurées avec un nœud fixe comme <code>renderD128</code> continuent de fonctionner. Les lignes <code>devN</code> de Proxmox n’ont qu’un seul chemin pour les deux côtés, donc dans ces conteneurs le nœud apparaît sous son nouveau nom ; ProxMenux liste ces conteneurs afin que les applications configurées avec l’ancien nom puissent être mises à jour. Un conteneur prend en compte la modification à son redémarrage. Les conteneurs en cours d’exécution peuvent être redémarrés depuis la même étape. Les conteneurs créés à partir d’une image OCI ne sont pas modifiés : leur GPU se change dans OCI manager Apps.",
+    "driversTitle": "Pilotes multimédia dans le conteneur",
+    "driversBody": "Avec xe, VA-API dans un conteneur nécessite libva 2.20 ou plus récent et le pilote multimédia Intel iHD 24 ou plus récent : Debian 13, Ubuntu 24.04 ou plus récent, ou une application qui embarque son propre pilote multimédia. Les conteneurs basés sur Debian 12 avec les paquets de la distribution perdent l’accélération matérielle tant que SR-IOV est activé."
+  },
+  "exclusive": {
+    "title": "Le passthrough de l’iGPU entière et SR-IOV s’excluent",
+    "body": "Passer l’iGPU entière à une VM la lie à <code>vfio-pci</code>, ce qui retire le pilote qui crée les VF. ProxMenux n’active pas SR-IOV tant que l’iGPU est préparée pour le passthrough du périphérique entier, et <vmLink>Attribuer un GPU à une VM</vmLink> et <switchLink>Changer le mode du GPU</switchLink> ne proposent pas l’iGPU tant que SR-IOV est configuré."
+  },
+  "disable": {
+    "heading": "Désactiver SR-IOV",
+    "body1": "Si des VM utilisent encore des VF, <strong>Désactiver SR-IOV</strong> propose de les leur retirer d’abord. Il supprime ensuite les paramètres du noyau ajoutés par ProxMenux, la ligne xe que ProxMenux a ajoutée à l’initramfs, les VF, le service de démarrage et le fichier de paramètres ; les paramètres du noyau et les entrées de l’initramfs présents auparavant sont conservés. La configuration de démarrage est mise à jour en premier : si sa régénération échoue, le processus s’arrête sans risque et laisse tout en l’état, SR-IOV restant activé. La cause figure dans le journal de ProxMenux ; une fois corrigée, relancer <strong>Désactiver SR-IOV</strong>. Après un redémarrage, i915 pilote de nouveau l’iGPU.",
+    "body2": "Si les numéros de nœud de l’iGPU ont changé sous xe, <strong>Désactiver SR-IOV</strong> propose de remettre les conteneurs sur les numéros que l’iGPU retrouve sous i915 : ceux mis à jour avec <strong>Corriger les mappages GPU des LXC</strong> et ceux qui ont reçu l’iGPU pendant que SR-IOV était actif. La modification s’applique au redémarrage de l’hôte, ces conteneurs ne doivent donc pas être redémarrés avant. Les conteneurs qui utilisaient un autre GPU avant SR-IOV ne sont pas modifiés : ils sont listés, pour être vérifiés après le redémarrage."
+  },
+  "verification": {
+    "heading": "Vérification sur l’hôte",
+    "body": "Ces commandes affichent les paramètres du noyau, le pilote de l’iGPU et de ses VF, le nombre de VF, le service de démarrage et les nœuds de périphérique de chaque GPU :"
+  },
+  "troubleshoot": {
+    "heading": "Dépannage",
+    "noDeviceTitle": "La VM ne démarre pas : \"No such device\"",
+    "noDeviceBody": "L’erreur <code>error writing '0000:00:02.1' to '/sys/bus/pci/drivers/vfio-pci/bind': No such device</code> apparaît lorsqu’une VF a été créée sans être réservée pour <code>vfio-pci</code>. Le service de démarrage réserve chaque VF qu’il crée ; cela se produit donc avec des VF créées à la main. Modifier le nombre de VF depuis le menu, ou redémarrer l’hôte pour que le service les recrée.",
+    "pendingTitle": "État \"Redémarrage en attente\" après un redémarrage",
+    "pendingBody": "L’hôte a démarré sans les paramètres du noyau. Comparer <code>cat /proc/cmdline</code> avec les paramètres du fichier de configuration. ProxMenux les applique avec <code>update-grub</code> (GRUB) ou <code>proxmox-boot-tool refresh</code> (systemd-boot) ; si l’hôte démarre depuis une entrée ou un disque qui n’a pas été mis à jour, relancer cette commande puis redémarrer.",
+    "driverTitle": "État \"Inactif\" après un redémarrage",
+    "driverBody": "Les paramètres du noyau sont actifs, mais l’iGPU ne fonctionne pas avec le pilote xe, donc le service de démarrage n’a créé aucune VF. <code>lspci -nnk -s 00:02.0</code> indique quel pilote tient l’iGPU, et <code>dmesg | grep -i xe</code> et <code>journalctl -b -u proxmenux-igpu-sriov.service</code> indiquent pourquoi xe ne l’a pas prise en charge. Causes fréquentes : xe n’a pas pu démarrer l’iGPU, l’ID de périphérique de <code>xe.force_probe</code> ne correspond plus à l’iGPU (par exemple après un changement de processeur ou de carte mère), ou un autre pilote comme i915 ou vfio-pci tient le périphérique.",
+    "noVfsTitle": "État \"Erreur lors de la création des VF\"",
+    "noVfsBody": "xe pilote l’iGPU, mais les VF n’ont pas pu être créées. Le service de démarrage écrit la cause dans son journal, <code>journalctl -b -u proxmenux-igpu-sriov.service</code> ; si le nombre de VF a été modifié depuis le menu, la cause figure dans le journal de ProxMenux, <code>/tmp/proxmenux_igpu_sriov.log</code>. Le pilote xe des noyaux antérieurs à 7.0 ne peut pas créer de VF, et ProxMenux Monitor et le menu refusent ces noyaux : vérifier avec <code>uname -r</code> que l’hôte a démarré sur un noyau 7.0 ou plus récent. xe a aussi besoin du firmware GuC de l’iGPU, inclus dans le paquet de firmware de Proxmox VE.",
+    "guestTitle": "La VM voit la VF mais n’a pas de /dev/dri",
+    "guestBody": "Les paramètres modprobe manquent dans la VM, ou son noyau ne prend pas en charge les VF xe. Le journal du noyau de la VM indique si i915 a pris le périphérique ou si xe l’a signalé comme non pris en charge.",
+    "lxcTitle": "Un conteneur a perdu le transcodage matériel",
+    "lxcBody": "<strong>Corriger les mappages GPU des LXC</strong> fait pointer le conteneur vers les nœuds actuels de l’iGPU ; vérifier ensuite la version de son pilote multimédia avec <code>vainfo</code>.",
+    "bootTitle": "L’hôte ne démarre pas correctement après l’activation",
+    "bootBody": "Démarrer une fois sans les paramètres : dans le menu de démarrage, sélectionner l’entrée Proxmox VE, appuyer sur <kbd>e</kbd>, supprimer <code>xe.force_probe=&lt;device-id&gt;</code> et <code>i915.force_probe=!&lt;device-id&gt;</code> de la ligne du noyau et démarrer avec <kbd>Ctrl</kbd>+<kbd>X</kbd> (GRUB) ou <kbd>Enter</kbd> (systemd-boot). Cette modification ne vaut que pour un démarrage. Une fois l’hôte démarré, lancer <strong>Désactiver SR-IOV</strong> depuis le menu."
+  },
+  "related": {
+    "heading": "Voir aussi",
+    "items": [
+      {
+        "label": "Attribuer un GPU à une VM (passthrough)",
+        "href": "/docs/hardware/gpu-vm-passthrough",
+        "tail": " — passthrough du périphérique entier, l’alternative quand une VM a besoin de toute l’iGPU."
+      },
+      {
+        "label": "Ajouter un GPU à LXC",
+        "href": "/docs/hardware/igpu-acceleration-lxc",
+        "tail": " — partager l’iGPU physique avec des conteneurs, ce qui fonctionne toujours avec SR-IOV."
+      },
+      {
+        "label": "Changer le mode du GPU (VM ↔ LXC)",
+        "href": "/docs/hardware/switch-gpu-mode",
+        "tail": " — basculer un GPU entier entre passthrough vers une VM et partage avec LXC."
+      },
+      {
+        "label": "ProxMenux Monitor — onglet Matériel",
+        "href": "/docs/monitor/dashboard/hardware",
+        "tail": " — la carte GPU qui affiche l’état SR-IOV et ses actions."
+      },
+      {
+        "label": "Commandes de GPU passthrough",
+        "href": "/docs/help-info/gpu-commands",
+        "tail": " — référence lspci, groupes IOMMU et hostpci."
+      }
+    ]
+  }
+}

@@ -256,6 +256,31 @@ export interface GPU {
   // hardware snapshot path).
   sriov_vfs?: SriovVfDetail[]        // filled when role === "pf-active"
   sriov_consumer?: SriovConsumer | null  // filled when role === "vf"
+  // ProxMenux SR-IOV state of the Intel iGPU PF (00:02.0), absent elsewhere.
+  sriov_intel?: IntelSriovStatus
+}
+
+export type IntelSriovHealth = "active" | "pending_reboot" | "inactive_driver" | "vf_failed" | "not_configured"
+
+export interface IntelSriovStatus {
+  managed: boolean                   // enabled by ProxMenux (state file for this PF)
+  supported: boolean
+  reason: "" | "arch" | "pbs" | "platform" | "no_sriov" | "kernel"
+  platform: string                   // e.g. "Alder Lake-P", "" when not listed
+  verified: boolean                  // platform verified by ProxMenux
+  device_id: string
+  pf_driver: string                  // "i915", "xe", "vfio-pci" or ""
+  total_vfs: number
+  configured_vfs: number
+  active_vfs: number
+  health: IntelSriovHealth
+  kernel?: string                    // running kernel release
+  min_kernel?: string                // e.g. "7.0", from intel_igpu_sriov.sh
+  kernel_too_old?: boolean           // running kernel below min_kernel
+  // Realtime endpoint only: a VM takes the whole iGPU.
+  pf_passthrough?: boolean
+  pf_passthrough_vmid?: string | null
+  template_vmids?: string[]          // VM templates, left out of the VF picker
 }
 
 export interface SriovVfDetail {

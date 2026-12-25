@@ -1598,6 +1598,17 @@
       "tagsPlaceholder": "Добавить метку…",
       "tagsNone": "Нет тегов"
     },
+    "files": {
+      "title": "Файлы",
+      "hint": "Просмотр некоторых системных файлов и журналов без возможности редактирования.",
+      "select": "Выберите файл.",
+      "empty": "Поддерживаемые файлы не найдены.",
+      "error": "Просмотр недоступен. Обновите список и повторите попытку.",
+      "filter": "Фильтр строк",
+      "noLines": "Нет строк для отображения.",
+      "first": "Не более 200 первых строк",
+      "last": "Не более 200 последних строк"
+    },
     "logs": {
       "header": "Журналы для {name} (VMID: {vmid})",
       "node": "Узел",
@@ -3367,7 +3378,8 @@
         "lvm_repair": "Восстановление заголовков физических томов LVM",
         "repo_cleanup": "Очистка репозиториев",
         "proxmox_repos": "Репозитории APT для Proxmox",
-        "entropy": "Генерация энтропии (haveged)"
+        "entropy": "Генерация энтропии (haveged)",
+        "intel_igpu_sriov": "Intel iGPU SR-IOV"
       },
       "legacy": "устаревшее",
       "updateToolTitle": "Обновить {name} до v{version}",
@@ -3440,7 +3452,8 @@
         "lvm_repair": "Восстановление заголовков физических томов LVM",
         "repo_cleanup": "Очистка репозиториев",
         "proxmox_repos": "Репозитории APT для Proxmox",
-        "entropy": "Генерация энтропии (haveged)"
+        "entropy": "Генерация энтропии (haveged)",
+        "intel_igpu_sriov": "Intel iGPU SR-IOV"
       },
       "activeCountOne": "Активно: {count}",
       "updateCountOne": "Обновления: {count}"
@@ -4955,7 +4968,8 @@
       "hardwareMemoryCpu": "Страница оборудования — карта слотов памяти с каждым модулем и что принимает плата, а также температура каждого процессора на серверах с несколькими.",
       "monitorListenAddress": "Адрес прослушивания Monitor — Monitor может принимать подключения на всех интерфейсах, на одном адресе хоста или только на самом хосте, за обратным прокси. Адрес выбирается в меню ProxMenux: Настройки → Адрес прослушивания Monitor.",
       "secureGatewayOci": "Secure Gateway в LXC или как приложение OCI — на странице «Безопасность» Secure Gateway устанавливается как LXC на Alpine (по умолчанию) или как приложение OCI с официальным образом Tailscale, настроенным так, как описано в документации Tailscale. Приложение Tailscale, установленное из каталога, также управляется как шлюз.",
-      "checkHostUpdates": "Проверить сейчас обновления хоста — строка «Доступные обновления» на панели и список обновлений по запросу перечитывают списки пакетов хоста и заново подсчитывают обновления."
+      "checkHostUpdates": "Проверить сейчас обновления хоста — строка «Доступные обновления» на панели и список обновлений по запросу перечитывают списки пакетов хоста и заново подсчитывают обновления.",
+      "intelIgpuSriov": "SR-IOV для iGPU Intel — поддерживаемая iGPU Intel превращается в до 7 виртуальных GPU для ВМ на драйвере ядра, из меню GPU или карточки GPU в Monitor, а сама iGPU остаётся доступной хосту и его LXC-контейнерам."
     }
   },
   "network": {
@@ -5417,7 +5431,53 @@
       "extendedMonitoringUnavailable": "Расширенный мониторинг недоступен",
       "sharedMemoryGtt": "GTT: системная память, которую GPU может использовать помимо своей. У встроенной Radeon здесь находится большая часть того, что использует GPU.",
       "sharedMemorySoc": "У этого GPU нет собственной памяти, он использует системную память. Здесь показано, сколько он использует сейчас.",
-      "platformNoLiveData": "Драйвер этого GPU не сообщает ни о своей загрузке, ни о своей тактовой частоте."
+      "platformNoLiveData": "Драйвер этого GPU не сообщает ни о своей загрузке, ни о своей тактовой частоте.",
+      "xeMonitoringUnavailable": "Драйвер xe не передал данные для этого GPU. intel_gpu_top не поддерживает xe; Monitor читает нагрузку, частоту и процессы из ядра.",
+      "sriovSectionTitle": "Intel iGPU SR-IOV (виртуальные GPU)",
+      "sriovStatusLabel": "SR-IOV",
+      "sriovStatusNotSupported": "Не поддерживается",
+      "sriovStatusAvailable": "Доступно",
+      "sriovStatusActive": "Активно · VF: {active} из {total}",
+      "sriovStatusRebootPending": "Требуется перезагрузка",
+      "sriovStatusInactive": "Неактивно",
+      "sriovStatusVfFailed": "Ошибка создания VF",
+      "sriovReasonArch": "SR-IOV для iGPU Intel доступен только на хостах x86_64.",
+      "sriovReasonPbs": "SR-IOV для iGPU Intel настраивается только на хостах Proxmox VE.",
+      "sriovReasonPlatform": "Этой iGPU нет в списке платформ с поддержкой SR-IOV в драйвере xe.",
+      "sriovReasonNoSriov": "iGPU не предоставляет виртуальных функций. Проверьте, что SR-IOV включён в прошивке (BIOS/UEFI).",
+      "sriovReasonKernel": "Драйвер xe текущего ядра не поддерживает SR-IOV. Нужно более новое ядро Proxmox VE.",
+      "sriovReasonKernelVersion": "Требуется ядро {min} или новее (сейчас: {kernel}). Обновите Proxmox VE и перезагрузитесь в новое ядро.",
+      "sriovPlatformVerified": "Платформа: {platform} (проверена)",
+      "sriovPlatformUnverified": "Платформа: {platform} (поддерживается драйвером, ещё не проверена ProxMenux)",
+      "sriovPendingRebootHint": "Перезагрузите хост, чтобы применить изменение.",
+      "sriovInactiveHint": "iGPU не работает на драйвере xe, или её виртуальные функции не были созданы при загрузке. Откройте пункт SR-IOV в меню ProxMenux, чтобы увидеть подробности.",
+      "sriovVfFailedHint": "iGPU работает на драйвере xe, но служба загрузки не смогла создать виртуальные функции. Посмотрите журнал командой journalctl -b -u proxmenux-igpu-sriov.service, затем попробуйте снова через «Изменить число виртуальных GPU».",
+      "sriovPartialHint": "Настроено: {configured}, создано: {active}.",
+      "sriovManualHint": "Эти виртуальные функции настроены вне ProxMenux. Они показаны здесь, но не управляются.",
+      "sriovPassthroughHint": "Вся iGPU назначена VM {vmid}. Для SR-IOV iGPU должна оставаться на хосте: сначала уберите её из этой VM.",
+      "sriovPassthroughHintNoVm": "iGPU привязана к vfio-pci для проброса. Для SR-IOV iGPU должна оставаться на хосте.",
+      "sriovEnable": "Включить SR-IOV",
+      "sriovChangeVfs": "Изменить число виртуальных GPU",
+      "sriovDisable": "Отключить SR-IOV",
+      "sriovFixLxc": "Исправить привязки GPU в LXC",
+      "sriovAssign": "Назначить",
+      "sriovUnassign": "Снять",
+      "sriovAssignTitle": "Назначить виртуальный GPU для ВМ",
+      "sriovUnassignTitle": "Снять виртуальный GPU",
+      "sriovVfsLabel": "Число виртуальных GPU",
+      "sriovVfsHelp": "Каждую виртуальную функцию можно отдать одной VM. Контейнеры LXC продолжают использовать iGPU хоста.",
+      "sriovEnableDescription": "iGPU переходит на драйвер xe, а её виртуальные функции создаются при каждой загрузке. Хост нужно перезагрузить.",
+      "sriovSetVfsDescription": "VM, использующие виртуальную функцию, должны быть остановлены, пока меняется их число.",
+      "sriovDisableDescription": "Удаляет виртуальные функции, службу загрузки и параметры ядра, добавленные ProxMenux. Хост нужно перезагрузить.",
+      "sriovFixLxcDescription": "Направляет записи GPU контейнеров LXC, использующих iGPU, на её текущие узлы устройств. На хостах с несколькими GPU номера узлов могут меняться вместе с драйвером.",
+      "sriovAssignDescription": "Отдаёт {vf} одной VM этого узла. VM нужно ядро Linux с поддержкой виртуальных функций xe или графический драйвер Intel в Windows.",
+      "sriovUnassignDescription": "Убирает {vf} из VM {vmid}.",
+      "sriovSelectVm": "Виртуальная машина",
+      "sriovNoVms": "На этом узле нет VM.",
+      "sriovLoadingVms": "Загрузка VM…",
+      "sriovRun": "Продолжить",
+      "sriovCancel": "Отмена",
+      "sriovScriptTitle": "Intel iGPU SR-IOV (виртуальные GPU)"
     },
     "gpuSwitch": {
       "gpu": "GPU",
@@ -5431,6 +5491,7 @@
       "readyForVm": "Готово для проброса в ВМ",
       "modeUnknown": "Режим неизвестен",
       "virtualFunctionsExternal": "Виртуальные функции управляются внешними средствами",
+      "virtualFunctionsProxMenux": "Управляется ProxMenux (Intel iGPU SR-IOV)",
       "nativeDriverActive": "Штатный драйвер активен",
       "vfioDriverActive": "Драйвер VFIO-PCI активен",
       "noDriverDetected": "Драйвер не обнаружен",

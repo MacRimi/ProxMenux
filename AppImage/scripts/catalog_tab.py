@@ -137,7 +137,14 @@ def _publisher(item: dict) -> dict:
     return {"kind": "other", "name": provider}
 
 
+def _oci_architectures(declared) -> list:
+    if not isinstance(declared, list):
+        return []
+    return [a for a in ("amd64", "arm64") if a in declared]
+
+
 def _oci_item(item: dict, table: dict | None = None) -> dict:
+    containers, architectures = _catalog_recipes()[2].get(item["id"], (1, item.get("architectures") or []))
     tested = (item.get("template_status") == "laboratory-validated"
               or bool((item.get("community_tested") or {}).get("by")))
     return {
@@ -148,11 +155,11 @@ def _oci_item(item: dict, table: dict | None = None) -> dict:
         "summary": _tr(table or {}, item.get("description")),
         "icon": item.get("icon") or "",
         "category": _category(item.get("category_label")),
-        "architectures": item.get("architectures") or [],
+        "architectures": architectures,
         "group": "app",
         # An application of several services installs one LXC for each.
-        "containers": _catalog_recipes()[2].get(item["id"], 1),
-        "multi": bool(item.get("multi_container")) or _catalog_recipes()[2].get(item["id"], 1) > 1,
+        "containers": containers,
+        "multi": bool(item.get("multi_container")) or containers > 1,
         "publisher": _publisher(item),
         "shot": _shot(f"oci:{item['id']}"),
         "tested": tested,
@@ -217,8 +224,8 @@ def _app_key(name: str) -> str:
 def _catalog_recipes() -> tuple[dict, dict, dict]:
     """What the cards need from the recipes, read once for each version of
     the catalog: the screenshots of every application that has them, the
-    applications by their compared name, and how many containers each one
-    installs."""
+    applications by their compared name, and the number of containers and
+    supported architectures of each recipe."""
     global _shots_cache
     root = lxc_apps.oci_catalog_dir()
     with _shots_lock:
@@ -226,14 +233,17 @@ def _catalog_recipes() -> tuple[dict, dict, dict]:
             return _shots_cache[1], _shots_cache[2], _shots_cache[3]
     shots: dict = {}
     by_name: dict = {}
-    containers: dict = {}
+    recipes: dict = {}
     for item in _oci_index():
         if not item.get("id") or item.get("hidden") or not item.get("automatic_install_candidate"):
             continue
         template = _oci_template(item)
         ui = template.get("catalog_ui") or {}
         services = [x for x in (template.get("compose_stack") or {}).get("services") or [] if isinstance(x, dict)]
-        containers[item["id"]] = max(len(services), 1)
+        # As in the OCI menu, the recipe with its overlay takes precedence
+        # over the imported index, even when it removes ARM support.
+        declared = ui.get("architectures", item.get("architectures"))
+        recipes[item["id"]] = (max(len(services), 1), _oci_architectures(declared))
         listed = [u for u in ui.get("screenshots") or [] if isinstance(u, str) and u.startswith("https://")]
         if listed:
             shots[item["id"]] = listed
@@ -243,8 +253,8 @@ def _catalog_recipes() -> tuple[dict, dict, dict]:
     for items in by_name.values():
         items.sort(key=lambda i: rank[_publisher(i)["kind"]])
     with _shots_lock:
-        _shots_cache = (root, shots, {key: [i["id"] for i in items] for key, items in by_name.items()}, containers)
-    return shots, _shots_cache[2], containers
+        _shots_cache = (root, shots, {key: [i["id"] for i in items] for key, items in by_name.items()}, recipes)
+        return shots, _shots_cache[2], recipes
 
 
 @lru_cache(maxsize=2048)
@@ -292,6 +302,35 @@ def installed_oci() -> dict:
         if (_file_key(override) or _file_key(source)) in installed:
             found.add(item["id"])
     return {"installed": sorted(found)}
+
+
+def valid_oci_selection(keys: list[str]) -> bool:
+    return 1 <= len(keys) <= 50 and all(key.startswith("oci:") and _SAFE_ID.fullmatch(key[4:]) for key in keys)
+
+
+def _pve_supports_oci() -> bool:
+    # Same gate as scripts/oci/oci_manager_apps.sh. The menu can install
+    # skopeo on first use and a preview must not install dependencies.
+    version = subprocess.check_output(["dpkg-query", "-W", "-f=${Version}", "pve-manager"],
+                                      text=True, timeout=3, stderr=subprocess.DEVNULL)
+    match = re.match(r"^(\d+)\.(\d+)", version)
+    return bool(match and (int(match[1]), int(match[2])) >= (9, 1))
+
+
+def oci_install_plan(keys: list[str]) -> dict:
+    """Preview only. The wizard still checks the installation under its lock."""
+    if _product() != "pve" or not _pve_supports_oci():
+        raise RuntimeError("OCI inventory unavailable")
+    # Keep the host engine and its registry configuration out of the Monitor.
+    helper = os.path.join(os.path.dirname(__file__), "catalog_oci_plan.py")
+    result = subprocess.run([sys.executable, "-B", helper, lxc_apps._OCI_ENGINE_DIR, *(key[4:] for key in keys)],
+                            capture_output=True, timeout=15, check=True)
+    states = json.loads(result.stdout)
+    if (not isinstance(states, list) or len(states) != len(keys)
+            or any(state not in ("installed", "unavailable", "duplicate", "needs_input") for state in states)):
+        raise ValueError("Invalid OCI installation plan")
+    items = [{"key": key, "status": state} for key, state in zip(keys, states)]
+    return {"items": items, "interactive": [row["key"] for row in items if row["status"] == "needs_input"]}
 
 
 _same_lock = threading.Lock()
@@ -503,8 +542,12 @@ def _oci_detail(app_id: str, language: str = "en") -> dict | None:
             "players": [titles.get(a) or a.capitalize() for a in players if isinstance(a, str) and a != "none"],
         }
         contract, defaults, volumes = {}, {}, []
+    # An amd64 host lists even ARM-only recipes. Installing, unlike listing,
+    # requires explicit support in the recipe itself on both architectures.
+    architectures = _oci_architectures(ui.get("architectures"))
     detail = {
         **_oci_item(item, table),
+        "architectures": architectures,
         "suite": suite,
         "tagline": _tr(table, _text(ui.get("tagline"))),
         "about": _tr(table, _text(ui.get("description")) or item.get("description")),
@@ -532,7 +575,7 @@ def _oci_detail(app_id: str, language: str = "en") -> dict | None:
                      for s in sorted(services, key=lambda x: (not x.get("is_main"), x.get("vmid_offset") or 0))],
         "credentials": [c.get("label") for c in (template.get("first_run") or {}).get("credentials") or []
                         if isinstance(c, dict) and c.get("label")],
-        "installable": bool(item.get("automatic_install_candidate")),
+        "installable": bool(item.get("automatic_install_candidate")) and _host_architecture() in architectures,
         "gpu": _gpu_need(template),
     }
     return detail
@@ -1001,8 +1044,8 @@ def list_items(language: str = "en", known: str | None = None) -> dict:
         return {"items": [i for i in scripts if i["group"] == "tool"], "sections": cs}
     table = _translations(language)
     oci = [_oci_item(i, table) for i in _oci_index()
-           if i.get("id") and not i.get("hidden") and i.get("automatic_install_candidate")
-           and _for_this_architecture(i.get("architectures"), architecture)]
+           if i.get("id") and not i.get("hidden") and i.get("automatic_install_candidate")]
+    oci = [i for i in oci if _for_this_architecture(i["architectures"], architecture)]
     news = _news()
     for item in oci:
         if news["dates"].get(item["id"]):

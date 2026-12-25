@@ -22,6 +22,7 @@ on:
       - 'AppImage/scripts/tests/test_secure_gateway_oci.py'
       - 'AppImage/scripts/tests/test_guest_probe_cost.py'
       - 'AppImage/scripts/tests/test_pbs_i18n.py'
+      - 'AppImage/scripts/tests/test_lxc_files.py'
       - 'AppImage/scripts/tests/test_lxc_remove.py'
       - 'AppImage/scripts/tests/lxc_removal_worker_fixture.pl'
       - 'scripts/lxc/plain_lxc_pve.pl'
@@ -58,6 +59,7 @@ on:
       - 'AppImage/scripts/tests/test_secure_gateway_oci.py'
       - 'AppImage/scripts/tests/test_guest_probe_cost.py'
       - 'AppImage/scripts/tests/test_pbs_i18n.py'
+      - 'AppImage/scripts/tests/test_lxc_files.py'
       - 'AppImage/scripts/tests/test_lxc_remove.py'
       - 'AppImage/scripts/tests/lxc_removal_worker_fixture.pl'
       - 'scripts/lxc/plain_lxc_pve.pl'
@@ -94,7 +96,7 @@ jobs:
         with:
           python-version: '3.11'
       - name: Install native discovery route fixture dependency
-        run: python3 -m pip install 'Flask>=3,<4' 'Pillow==12.3.0' 'defusedxml==0.7.1' 'PyJWT>=2,<3' 'gevent>=25,<27' 'flask-sock==0.7.0' requests
+        run: python3 -m pip install 'Flask>=3,<4' 'Pillow==12.3.0' 'defusedxml==0.7.1' 'PyJWT>=2,<3' 'gevent>=25,<27' 'flask-sock==0.7.0' 'PyYAML>=6,<7' requests
       - name: Run qualified Python files
         env:
           PYTHONDONTWRITEBYTECODE: '1'

@@ -125,6 +125,7 @@
       "addGpuLxc": "Pridať GPU do LXC",
       "addCoralLxc": "Pridať Coral TPU do LXC",
       "addGpuVm": "Pridať GPU do VM (passthrough)",
+      "igpuSriov": "SR-IOV pre Intel iGPU",
       "switchGpuMode": "Prepnúť režim GPU (VM ↔ LXC)",
       "createVm": "Vytvoriť VM a LXC",
       "createVmOverview": "Prehľad",

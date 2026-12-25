@@ -203,6 +203,11 @@
         "tail": " — какие изменения вносит на хосте переключатель режима, расположенный на каждой карточке GPU."
       },
       {
+        "label": "SR-IOV для iGPU Intel",
+        "href": "/docs/hardware/igpu-sriov",
+        "tail": " — какие изменения на хосте вносят действия SR-IOV в карточке iGPU Intel."
+      },
+      {
         "label": "Установка TPU Coral на хосте",
         "href": "/docs/hardware/install-coral-tpu-host",
         "tail": " — установка модуля ядра и среды выполнения Coral."

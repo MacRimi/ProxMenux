@@ -5,8 +5,6 @@ import re
 from datetime import date, datetime, timezone
 from typing import Any
 
-import yaml
-
 from .converter import (
     SENSITIVE_NAME,
     SUPPORTED_SERVICE_KEYS,
@@ -209,6 +207,8 @@ def image_documentation_url(image: str) -> str | None:
 
 
 def parse_casaos_compose(compose_text: str) -> tuple[dict[str, Any], dict[str, Any], str, dict[str, Any]]:
+    import yaml
+
     try:
         compose = yaml.safe_load(compose_text)
     except yaml.YAMLError as exc:
@@ -485,6 +485,8 @@ def _generated_environment(
 
 
 def _normalized_compose(compose: dict[str, Any], project_name: str) -> tuple[dict[str, Any], str]:
+    import yaml
+
     normalized = _json_safe(compose)
     normalized.pop("x-casaos", None)
     secret_ids = _secret_binding_ids(compose.get("services") or {})

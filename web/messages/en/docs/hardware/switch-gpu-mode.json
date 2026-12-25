@@ -163,6 +163,11 @@
         "tail": " — the Graphics Cards section where each GPU shows its current mode and exposes the inline switch control."
       },
       {
+        "label": "Intel iGPU SR-IOV",
+        "href": "/docs/hardware/igpu-sriov",
+        "tail": " — virtual GPUs for VMs from an Intel iGPU, an alternative to moving the whole GPU."
+      },
+      {
         "label": "GPU Passthrough commands",
         "href": "/docs/help-info/gpu-commands",
         "tail": " — quick command reference."

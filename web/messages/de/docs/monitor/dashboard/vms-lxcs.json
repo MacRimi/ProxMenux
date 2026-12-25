@@ -167,6 +167,11 @@
         "source": "PVE RRD-Daten (<code>pvesh get /nodes/&lt;node&gt;/qemu/&lt;id&gt;/rrddata</code>) werden zu einer chartfreundlichen Form verdichtet."
       },
       {
+        "section": "Dateien",
+        "endpoint": "/api/lxc/<vmid>/files",
+        "source": "Angemeldete Administratoren können ausgewählte Systemdateien und Protokolle laufender lokaler Container einsehen. Der Container benötigt eine Shell und head oder tail. Nur reguläre Dateien werden aufgelistet. Die Vorschau zeigt bis zu 200 Zeilen und lehnt Antworten über 64 KiB ab. Eine Bearbeitung ist nicht möglich."
+      },
+      {
         "section": "OCI-Konsolenprotokoll (Registerkarte Logs)",
         "endpoint": "/api/lxc/<vmid>/console-log",
         "source": "Konsolenausgabe des Hauptprozesses des Images, gelesen aus <code>/var/log/proxmenux/oci/&lt;vmid&gt;.console.log</code> auf dem Host. Nur für OCI-Container angezeigt."
