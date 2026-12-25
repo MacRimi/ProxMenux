@@ -5261,7 +5261,9 @@
       "storageBootDisks": "Storage — Disk Manager replaces and mirrors the ZFS boot disks of Proxmox, and the Monitor shows what takes up space on the host, an LXC or a VM and frees it after a preview (contributed by @jcastro).",
       "ociUpdateProtection": "OCI manager Apps — the image updates of an application can be blocked while they are still announced (contributed by @jcastro), updates keep what you change in Proxmox, and 27 applications join the catalog.",
       "hardwareMemoryCpu": "Hardware page — a map of the memory slots with each module and what the board accepts, and the temperature of every processor on servers with several.",
-      "monitorListenAddress": "Monitor listen address — the Monitor can accept connections on every interface, on one address of the host or only on the host itself, behind a reverse proxy. Choose it in Settings → Monitor Listen Address of the ProxMenux menu."
+      "monitorListenAddress": "Monitor listen address — the Monitor can accept connections on every interface, on one address of the host or only on the host itself, behind a reverse proxy. Choose it in Settings → Monitor Listen Address of the ProxMenux menu.",
+      "secureGatewayOci": "Secure Gateway in an LXC or as an OCI app — the Security page installs the Secure Gateway as the Alpine LXC, the default, or as an OCI app with the official Tailscale image, set up as Tailscale documents it. A Tailscale app installed from the catalog is also managed as a gateway.",
+      "checkHostUpdates": "Check now for host updates — the Available updates row of the dashboard and the updates list refresh the package lists of the host on demand and count the updates again."
     }
   },
   "network": {

@@ -4799,7 +4799,9 @@
       "storageBootDisks": "Stockage – Le Gestionnaire de disques remplace et reflète les disques de démarrage ZFS du Proxmox, et le moniteur affiche ce qui occupe de l'espace sur l'hôte, un LXC ou un VM et le libère après un aperçu (contribution de @jcastro).",
       "ociUpdateProtection": "OCI manager Apps — les mises à jour d'images d'une application peuvent être bloquées alors qu'elles sont encore annoncées (contribution de @jcastro), les mises à jour conservent ce que vous modifiez dans Proxmox et 27 applications rejoignent le catalogue.",
       "hardwareMemoryCpu": "Page Matériel – une carte des emplacements mémoire avec chaque module et ce que la carte accepte, ainsi que la température de chaque processeur sur les serveurs avec plusieurs.",
-      "monitorListenAddress": "Adresse d'écoute du Monitor — le Monitor peut accepter les connexions sur toutes les interfaces, sur une adresse de l'hôte ou uniquement sur l'hôte lui-même, derrière un proxy inverse. Elle se choisit dans Paramètres → Adresse d'écoute du Monitor du menu ProxMenux."
+      "monitorListenAddress": "Adresse d'écoute du Monitor — le Monitor peut accepter les connexions sur toutes les interfaces, sur une adresse de l'hôte ou uniquement sur l'hôte lui-même, derrière un proxy inverse. Elle se choisit dans Paramètres → Adresse d'écoute du Monitor du menu ProxMenux.",
+      "secureGatewayOci": "Secure Gateway dans un LXC ou comme application OCI — la page Sécurité installe le Secure Gateway comme LXC Alpine, par défaut, ou comme application OCI avec l'image officielle de Tailscale, configurée comme Tailscale le documente. Une application Tailscale installée depuis le catalogue est aussi gérée comme passerelle.",
+      "checkHostUpdates": "Vérifier maintenant les mises à jour de l'hôte — la ligne Mises à jour disponibles du tableau de bord et la liste des mises à jour rechargent à la demande les listes de paquets de l'hôte et recomptent les mises à jour."
     }
   },
   "network": {

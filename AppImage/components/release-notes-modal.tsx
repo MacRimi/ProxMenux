@@ -24,6 +24,8 @@ export const CHANGELOG: Record<string, ReleaseNote> = {
     changes: {
       added: [
         "ProxMenux Monitor listens on every interface, on one address of the host or only on the host behind a reverse proxy, set in Settings → Monitor Listen Address of the ProxMenux menu.",
+        "The Secure Gateway installs as the Alpine LXC or as an OCI app with the official Tailscale image, and a Tailscale app from the catalog is managed as a gateway.",
+        "Check now refreshes the host's package lists from the Available updates row of the dashboard and the updates list, and counts the updates again.",
       ],
       changed: [
         "Post-install keeps the repositories of each host, with its subscription, mirrors, backports and deb-src lines, and leaves the kernel defaults of system limits, memory and the outgoing port range in place.",
@@ -424,6 +426,16 @@ const CURRENT_VERSION_FEATURES = [
     icon: <Globe className="h-5 w-5" />,
     key: "releaseNotes.currentFeatures.monitorListenAddress",
     text: "Monitor listen address — the Monitor can accept connections on every interface, on one address of the host or only on the host itself, behind a reverse proxy. Choose it in Settings → Monitor Listen Address of the ProxMenux menu.",
+  },
+  {
+    icon: <Shield className="h-5 w-5" />,
+    key: "releaseNotes.currentFeatures.secureGatewayOci",
+    text: "Secure Gateway in an LXC or as an OCI app — the Security page installs the Secure Gateway as the Alpine LXC, the default, or as an OCI app with the official Tailscale image, set up as Tailscale documents it. A Tailscale app installed from the catalog is also managed as a gateway.",
+  },
+  {
+    icon: <RefreshCw className="h-5 w-5" />,
+    key: "releaseNotes.currentFeatures.checkHostUpdates",
+    text: "Check now for host updates — the Available updates row of the dashboard and the updates list refresh the package lists of the host on demand and count the updates again.",
   },
 ]
 

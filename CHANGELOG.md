@@ -16,6 +16,7 @@ A special thank you goes to [@f3rs3n](https://github.com/f3rs3n) for their contr
 - **Nextcloud, Paperless, Tandoor and Immich stacks update as a whole** (reported on Telegram and in [#843](https://github.com/MacRimi/ProxMenux/issues/843)): a stack where an earlier update replaced only some of its containers is offered for update in the menu, the Monitor and scheduled updates, and its remaining containers are updated together with the rest.
 - **The update mark of a stack follows its members** (reported on Telegram): when a member of a stack, such as the database of Overleaf, is updated, the menu and the Monitor check the application again, so its update mark matches what is installed.
 - **Tailscale starts with fewer resources**: new installs of the Tailscale app take 1 core, 512 MB of memory, a 2 GB disk and a 1 GB volume for its state.
+- **Sound devices in OCI apps** ([#857](https://github.com/MacRimi/ProxMenux/issues/857)): updates and Modify keep the ALSA sound nodes of a container, whether they were added one by one or `/dev/snd` came as a whole from a Compose file.
 
 ## 🔒 Security
 

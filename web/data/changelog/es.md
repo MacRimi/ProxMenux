@@ -16,6 +16,7 @@ Un agradecimiento especial a [@f3rs3n](https://github.com/f3rs3n) por su contrib
 - **Las pilas de Nextcloud, Paperless, Tandoor e Immich se actualizan completas** (reportado en Telegram y en [#843](https://github.com/MacRimi/ProxMenux/issues/843)): una pila en la que una actualización anterior sustituyó solo algunos de sus contenedores se ofrece para actualizar en el menú, el Monitor y las actualizaciones programadas, y sus contenedores restantes se actualizan junto con el resto.
 - **La marca de actualización de una pila sigue a sus miembros** (reportado en Telegram): cuando se actualiza un miembro de una pila, como la base de datos de Overleaf, el menú y el Monitor vuelven a comprobar la aplicación, así que su marca de actualización coincide con lo instalado.
 - **Tailscale arranca con menos recursos**: las instalaciones nuevas de la app Tailscale usan 1 núcleo, 512 MB de memoria, un disco de 2 GB y un volumen de 1 GB para su estado.
+- **Dispositivos de sonido en apps OCI** ([#857](https://github.com/MacRimi/ProxMenux/issues/857)): las actualizaciones y Modificar conservan los nodos de sonido ALSA de un contenedor, tanto si se añadieron uno a uno como si `/dev/snd` llegó entero desde un archivo Compose.
 
 ## 🔒 Seguridad
 
