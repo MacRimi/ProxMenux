@@ -16,6 +16,8 @@ const fixed = new Map<string, string>([
   ["invalid file name", "backup.apiErrors.invalidFile"],
   ["not found", "backup.apiErrors.notFound"],
   ["log path outside allowed directory", "backup.apiErrors.logOutside"],
+  ["not a restore log", "backup.apiErrors.logNotRestore"],
+  ["not a log of this job", "backup.apiErrors.logNotJob"],
   ["targets must be a list", "backup.apiErrors.targetsList"],
   ["empty expression", "backup.apiErrors.emptyExpression"],
   ["invalid id (use letters, digits, _ or -)", "backup.apiErrors.invalidId"],

@@ -38,6 +38,7 @@ import "xterm/css/xterm.css"
 import { API_PORT, fetchApi } from "@/lib/api-config"
 import { getTicketedWsUrl } from "@/lib/terminal-ws"
 import { useT } from "@/lib/i18n/provider"
+import { classifyLxcEnter, lastOutputLine, outputAfterPctEnter } from "@/lib/lxc-terminal-prompt"
 
 interface LxcTerminalModalProps {
   open: boolean
@@ -82,6 +83,8 @@ const LXC_COMMANDS = [
 
 type LocalCommand = { cmd: string; desc: string }
 
+const LXC_ENTER_FALLBACK_MS = 2000
+
 function getWebSocketUrl(): string {
   if (typeof window === "undefined") {
     return "ws://localhost:8008/ws/terminal"
@@ -116,6 +119,13 @@ export function LxcTerminalModal({
   const [isTablet, setIsTablet] = useState(false)
   const isInsideLxcRef = useRef(false)
   const outputBufferRef = useRef<string>("")
+  const enterFallbackRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const clearEnterFallback = useCallback(() => {
+    if (enterFallbackRef.current) {
+      clearTimeout(enterFallbackRef.current)
+      enterFallbackRef.current = null
+    }
+  }, [])
 
   const [modalHeight, setModalHeight] = useState(500)
   const [isResizing, setIsResizing] = useState(false)
@@ -165,11 +175,12 @@ export function LxcTerminalModal({
         termRef.current.dispose()
         termRef.current = null
       }
+      clearEnterFallback()
       setConnectionStatus("connecting")
       isInsideLxcRef.current = false
       outputBufferRef.current = ""
     }
-  }, [isOpen])
+  }, [isOpen, clearEnterFallback])
 
   // Initialize terminal
   useEffect(() => {
@@ -249,9 +260,10 @@ export function LxcTerminalModal({
       const ws = new WebSocket(await getTicketedWsUrl(wsUrl))
       wsRef.current = ws
       
-// Reset state for new connection
-  isInsideLxcRef.current = false
-  outputBufferRef.current = ""
+      // Reset state for new connection
+      clearEnterFallback()
+      isInsideLxcRef.current = false
+      outputBufferRef.current = ""
 
       ws.onopen = () => {
         setConnectionStatus("online")
@@ -300,6 +312,7 @@ export function LxcTerminalModal({
       }
 
       ws.onclose = () => {
+        clearEnterFallback()
         setConnectionStatus("offline")
         if (pingIntervalRef.current) {
           clearInterval(pingIntervalRef.current)
@@ -318,95 +331,70 @@ export function LxcTerminalModal({
         if (event.data === '{"type": "pong"}' || event.data === '{"type":"pong"}') {
           return
         }
-        
-        // Helper to strip ANSI escape codes for pattern matching
-        const stripAnsi = (str: string) => str.replace(/\x1b\[[0-9;]*[a-zA-Z]/g, '')
-        
-        // Buffer output until we detect we're inside the LXC
-        // pct enter always enters directly without login prompt when run as root
-        if (!isInsideLxcRef.current) {
-          outputBufferRef.current += event.data
-          
-          const buffer = outputBufferRef.current
-          const cleanBuffer = stripAnsi(buffer)
-          
-          // Look for pct enter command followed by a new prompt
-          const pctEnterMatch = cleanBuffer.match(/pct enter (\d+)\r?\n/)
-          
-          if (pctEnterMatch) {
-            const afterPctEnter = cleanBuffer.substring(cleanBuffer.indexOf(pctEnterMatch[0]) + pctEnterMatch[0].length)
-            
-            // Extract the host name from the prompt BEFORE pct enter (e.g., "root@amd").
-            // Charset widened to accept dotted FQDNs (`proxmox.lan`) and unicode
-            // letters/numbers (host names like `próxmox` or non-Latin scripts).
-            // The previous `[a-zA-Z0-9_-]` truncated the hostname and the
-            // "are we inside the LXC?" comparison then misfired.
-            const hostPromptMatch = cleanBuffer.match(/@([\p{L}\p{N}._-]+).*pct enter/u)
-            const hostName = hostPromptMatch ? hostPromptMatch[1] : null
 
-            // Look for a new prompt after pct enter that ends with # or $
-            // This works for both bash (user@host:~#) and ash/Alpine ([user@host /]#)
-            const promptMatch = afterPctEnter.match(/[@\[]([\p{L}\p{N}._-]+)[^\r\n]*[#$]\s*$/u)
-            
-            if (promptMatch) {
-              const lxcHostname = promptMatch[1]
-              
-              // If we found a prompt with a DIFFERENT hostname than the Proxmox host,
-              // we're inside the LXC container
-              if (!hostName || lxcHostname !== hostName) {
-                isInsideLxcRef.current = true
-                
-                // Find the original prompt with ANSI codes to display it properly
-                const afterPctEnterWithAnsi = buffer.substring(buffer.indexOf('pct enter') + pctEnterMatch[0].length)
-                
-                // Write the LXC prompt (last line with # or $)
-                const lastPromptMatch = afterPctEnterWithAnsi.match(/[^\r\n]*[#$]\s*$/)
-                if (lastPromptMatch) {
-                  term.write(lastPromptMatch[0])
-                }
-                
-                // Detect if this is Alpine/ash shell by checking prompt format
-                // Alpine uses: [root@hostname ~]# or [root@hostname /]#
-                // Other distros use: root@hostname:/# or root@hostname:~#
-                const isAlpine = afterPctEnter.match(/\[[^\]]+@[^\]]+\s+[^\]]*\][#$]/)
-                
-                if (isAlpine) {
-                  // Send an extra Enter ONLY for Alpine containers (ash shell)
-                  // This forces the prompt to refresh properly
-                  setTimeout(() => {
-                    if (ws.readyState === WebSocket.OPEN) {
-                      ws.send('\r')
-                    }
-                  }, 100)
-                }
-                
-                return
-              }
-
-              // The host prompt came back: pct enter could not enter the
-              // container. Show why and close, so the session is never left
-              // on the host shell under the container's name.
-              const reason = afterPctEnter.split(/\r?\n/).slice(0, -1)
-                .map((line) => line.trim()).filter(Boolean).join("\r\n")
-              if (reason) term.writeln(`\x1b[31m${reason}\x1b[0m`)
-              term.writeln(`\r\n\x1b[33m${/Failed to exec/.test(reason)
-                ? t("lxcTerminal.errors.noShell")
-                : t("lxcTerminal.errors.enterFailed")}\x1b[0m`)
-              isInsideLxcRef.current = true
-              ws.close()
-              return
-            }
-          }
-        } else {
-          // Already inside LXC, write directly
+        if (isInsideLxcRef.current) {
           term.write(event.data)
+          return
         }
+
+        // Buffer the host output until the container shell answers after
+        // `pct enter`, so the host prompt is never shown as the container's.
+        outputBufferRef.current += event.data
+        const buffer = outputBufferRef.current
+        const state = classifyLxcEnter(buffer)
+
+        if (state.kind === "pending") return
+
+        if (state.kind === "entering") {
+          // Unknown prompt styles: show the output anyway once it has been
+          // quiet for a short wait, instead of leaving the terminal blank.
+          // With no output yet pct is still starting, so keep waiting.
+          if (!state.hasOutput) return
+          clearEnterFallback()
+          enterFallbackRef.current = setTimeout(() => {
+            enterFallbackRef.current = null
+            if (cancelled || isInsideLxcRef.current || ws.readyState !== WebSocket.OPEN) return
+            isInsideLxcRef.current = true
+            const pending = outputAfterPctEnter(outputBufferRef.current)
+            if (pending) term.write(pending)
+          }, LXC_ENTER_FALLBACK_MS)
+          return
+        }
+
+        clearEnterFallback()
+        isInsideLxcRef.current = true
+
+        if (state.kind === "inside") {
+          const prompt = lastOutputLine(outputAfterPctEnter(buffer))
+          if (prompt) term.write(prompt)
+
+          if (state.bracketPrompt) {
+            // The bracketed ash prompt needs one Enter to redraw properly.
+            setTimeout(() => {
+              if (ws.readyState === WebSocket.OPEN) {
+                ws.send('\r')
+              }
+            }, 100)
+          }
+          return
+        }
+
+        // The host prompt came back: pct enter could not enter the
+        // container. Show why and close, so the session is never left
+        // on the host shell under the container's name.
+        const reason = state.reason
+        if (reason) term.writeln(`\x1b[31m${reason}\x1b[0m`)
+        term.writeln(`\r\n\x1b[33m${/Failed to exec/.test(reason)
+          ? t("lxcTerminal.errors.noShell")
+          : t("lxcTerminal.errors.enterFailed")}\x1b[0m`)
+        ws.close()
       }
     }
 
     return () => {
       cancelled = true
       clearTimeout(initTimeout)
+      clearEnterFallback()
       if (pingIntervalRef.current) {
         clearInterval(pingIntervalRef.current)
       }
@@ -417,7 +405,7 @@ export function LxcTerminalModal({
         termRef.current.dispose()
       }
     }
-  }, [isOpen, vmid, t])
+  }, [isOpen, vmid, t, clearEnterFallback])
 
   // Resize handling
   useEffect(() => {

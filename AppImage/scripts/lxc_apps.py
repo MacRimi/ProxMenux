@@ -2259,6 +2259,34 @@ def _docker_reference_identity(reference: str) -> Optional[tuple]:
     return (parsed['registry'], parsed['repository'], parsed['tag']) if parsed else None
 
 
+def _docker_local_repo_digests(parsed: dict, image_id: str, image_obj: dict,
+                               rows: list, primary: str = "") -> list[str]:
+    """Every manifest digest of one repository that resolved to ``image_id``.
+
+    Docker keeps old and new index digests in RepoDigests when a moving tag is
+    republished with the same platform image, so any of them may be the one
+    the registry serves now.
+    """
+    wanted = (parsed["registry"], parsed["repository"])
+    normalised_id = str(image_id or "").removeprefix("sha256:")
+    candidates = [primary]
+    for repo_digest in image_obj.get("RepoDigests") or []:
+        name, _, candidate_digest = str(repo_digest).partition("@")
+        candidate = _parse_docker_reference(name, parsed["tag"] or "latest")
+        if candidate and (candidate["registry"], candidate["repository"]) == wanted:
+            candidates.append(candidate_digest)
+    for repository, _tag, row_digest, row_id in rows:
+        if not normalised_id or str(row_id or "").removeprefix("sha256:") != normalised_id:
+            continue
+        candidate = _parse_docker_reference(repository, parsed["tag"] or "latest")
+        if candidate and (candidate["registry"], candidate["repository"]) == wanted:
+            candidates.append(row_digest)
+    return list(dict.fromkeys(
+        value for value in candidates
+        if isinstance(value, str) and re.fullmatch(r"sha256:[0-9a-f]{64}", value)
+    ))
+
+
 def _parse_bearer_challenge(value: str) -> Optional[dict]:
     if not isinstance(value, str) or not value.lower().startswith("bearer "):
         return None
@@ -3092,13 +3120,11 @@ def _docker_inventory_from_ct(vmid) -> dict:
         if actual_id:
             image_id = actual_id
             digest = ''
-            actual_image = inspected_images.get(actual_id) or {}
-            for repo_digest in actual_image.get('RepoDigests') or []:
-                repository_name, _, candidate_digest = repo_digest.partition('@')
-                candidate = _parse_docker_reference(repository_name, tag)
-                if candidate and (candidate['registry'], candidate['repository']) == (parsed['registry'], parsed['repository']):
-                    digest = candidate_digest
-                    break
+        local_digests = _docker_local_repo_digests(
+            parsed, image_id,
+            inspected_images.get(image_id) or inspected_images.get(image_id.removeprefix("sha256:")) or {},
+            raw_image_rows, digest,
+        )
         compose_targets: dict[str, dict] = {}
         standalone_containers: list[str] = []
         for container in used_containers:
@@ -3140,7 +3166,8 @@ def _docker_inventory_from_ct(vmid) -> dict:
         )
         images.append({
             **parsed,
-            "local_digest": digest if digest.startswith("sha256:") else None,
+            "local_digest": local_digests[0] if local_digests else None,
+            "local_digests": local_digests,
             "remote_digest": None,
             "image_id": image_id,
             "used_by": used_by,
@@ -3208,6 +3235,7 @@ def _docker_inventory_from_ct(vmid) -> dict:
         images.append({
             **parsed,
             "local_digest": pinned_digest,
+            "local_digests": [pinned_digest],
             "remote_digest": None,
             "image_id": image_id,
             "used_by": sorted({item["name"] for item in group}),
@@ -3244,8 +3272,13 @@ def _docker_inventory_from_ct(vmid) -> dict:
             remote, remote_error = by_ref.get(item["reference"], (None, None))
             item["remote_digest"] = remote
             item["error"] = remote_error
-            if item["local_digest"] and remote:
-                item["update_available"] = item["local_digest"] != remote
+            local_digests = item.get("local_digests") or (
+                [item["local_digest"]] if item.get("local_digest") else []
+            )
+            if local_digests and remote:
+                item["update_available"] = remote not in local_digests
+                if remote in local_digests:
+                    item["local_digest"] = remote
 
         # Docker Hub exposes the digest for each tag. Resolve versions only
         # when an explicit version tag has the exact local/remote digest;
@@ -3268,7 +3301,11 @@ def _docker_inventory_from_ct(vmid) -> dict:
             if not records:
                 continue
             if not item.get("installed_version"):
-                local_version = _docker_hub_version_for_digest(records, item.get("local_digest"))
+                local_version = None
+                for local_digest in dict.fromkeys([item.get("local_digest"), *(item.get("local_digests") or [])]):
+                    local_version = _docker_hub_version_for_digest(records, local_digest)
+                    if local_version:
+                        break
                 if local_version:
                     item["installed_version"] = local_version
                     item["installed_version_source"] = "docker_hub_digest_tag"

@@ -54,6 +54,12 @@ def dry_run() -> subprocess.CompletedProcess:
         return result
 
 
+def invalidate() -> None:
+    """Forget the cached plan, so the next reading takes it again at once."""
+    with _lock:
+        _cache.update(stamp=None, time=0.0, result=None)
+
+
 def parse(output: str) -> list[dict]:
     """The packages of a plan: name, the version installed (empty for a new
     package), the new version and the repository it comes from."""

@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "./ui/dialog"
 import { Input } from "./ui/input"
 import { ScrollArea } from "./ui/scroll-area"
@@ -8,32 +8,51 @@ import { Badge } from "./ui/badge"
 import { PackageOpen, Search } from "lucide-react"
 import { fetchApi } from "@/lib/api-config"
 import { useT } from "@/lib/i18n/provider"
+import type { HostUpdatesCheckResult } from "@/lib/host-updates-check"
+import {
+  CheckHostUpdatesButton,
+  HostUpdatesCheckMessage,
+  useHostUpdatesCheck,
+  type HostUpdatesCheck,
+} from "./check-host-updates"
 
-interface UpgradablePackage {
-  name: string
-  installed: string
-  version: string
-  origin: string
-}
-
-interface UpdatesResponse {
-  count: number
-  packages: UpgradablePackage[]
-}
+type UpdatesResponse = HostUpdatesCheckResult
 
 interface AvailableUpdatesModalProps {
   open: boolean
   onOpenChange: (open: boolean) => void
+  // The check of the page that opens the modal, so both show the same run.
+  updatesCheck?: HostUpdatesCheck
 }
 
 // The packages the update of the host would upgrade or install, the same
 // plan the overview and the health monitor count. It only shows them.
-export function AvailableUpdatesModal({ open, onOpenChange }: AvailableUpdatesModalProps) {
+export function AvailableUpdatesModal({ updatesCheck, ...props }: AvailableUpdatesModalProps) {
+  return updatesCheck
+    ? <UpdatesList {...props} updatesCheck={updatesCheck} />
+    : <StandaloneUpdatesList {...props} />
+}
+
+function StandaloneUpdatesList(props: Omit<AvailableUpdatesModalProps, "updatesCheck">) {
+  const updatesCheck = useHostUpdatesCheck()
+  return <UpdatesList {...props} updatesCheck={updatesCheck} />
+}
+
+function UpdatesList({ open, onOpenChange, updatesCheck }: Required<AvailableUpdatesModalProps>) {
   const t = useT()
   const [data, setData] = useState<UpdatesResponse | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [filter, setFilter] = useState("")
+
+  const checked = useRef(updatesCheck.result)
+
+  useEffect(() => {
+    checked.current = updatesCheck.result
+    if (!updatesCheck.result) return
+    setData(updatesCheck.result)
+    setError(null)
+  }, [updatesCheck.result])
 
   useEffect(() => {
     if (!open) {
@@ -41,10 +60,12 @@ export function AvailableUpdatesModal({ open, onOpenChange }: AvailableUpdatesMo
       return
     }
     let cancelled = false
+    const before = checked.current
     setLoading(true)
     setError(null)
     fetchApi<UpdatesResponse>("/api/system/updates")
-      .then((res) => { if (!cancelled) setData(res) })
+      // A check that finished meanwhile already brought a newer list.
+      .then((res) => { if (!cancelled && checked.current === before) setData(res) })
       .catch(() => { if (!cancelled) setError(t("overview.updates.loadFailed")) })
       .finally(() => { if (!cancelled) setLoading(false) })
     return () => { cancelled = true }
@@ -67,15 +88,25 @@ export function AvailableUpdatesModal({ open, onOpenChange }: AvailableUpdatesMo
           <DialogDescription className="text-xs">{t("overview.updates.description")}</DialogDescription>
         </DialogHeader>
 
-        <div className="relative mb-2">
-          <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input
-            placeholder={t("overview.updates.filterPlaceholder")}
-            value={filter}
-            onChange={(e) => setFilter(e.target.value)}
-            className="pl-8 h-8 text-sm"
-          />
+        <div className="flex items-center gap-2 mb-2">
+          <div className="relative flex-1 min-w-0">
+            <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input
+              placeholder={t("overview.updates.filterPlaceholder")}
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+              className="pl-8 h-8 text-sm"
+            />
+          </div>
+          {updatesCheck.canCheck && (
+            <CheckHostUpdatesButton
+              checking={updatesCheck.checking}
+              onClick={updatesCheck.check}
+              className="h-8 shrink-0"
+            />
+          )}
         </div>
+        <HostUpdatesCheckMessage error={updatesCheck.error} className="mb-2" />
 
         {error ? (
           <div className="text-sm text-red-500 py-4">{error}</div>

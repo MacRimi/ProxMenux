@@ -174,7 +174,12 @@ def _format_lxc_update_details(data: Dict[str, Any], language: str) -> str:
                 continue
             reference = str(old_image.get('reference') or '')
             new_image = _mapping(after_by_ref.get(reference))
-            if reference and old_image.get('local_digest') != new_image.get('local_digest'):
+            # local_digest follows the registry match and can move for the same image.
+            if old_image.get('image_id') and new_image.get('image_id'):
+                changed = old_image.get('image_id') != new_image.get('image_id')
+            else:
+                changed = old_image.get('local_digest') != new_image.get('local_digest')
+            if reference and changed:
                 changed_images.append(reference)
         if changed_images:
             lines.append(runtime_message(

@@ -10281,6 +10281,50 @@ def api_system_updates():
     return jsonify({'count': count, 'packages': _system_info_cache.get('available_updates_list', [])})
 
 
+def _publish_refreshed_updates(packages):
+    """Every holder of the update count sees the plan of the refreshed lists."""
+    _system_info_cache['available_updates'] = len(packages)
+    _system_info_cache['available_updates_list'] = packages
+    try:
+        from health_monitor import health_monitor
+        health_monitor.last_check_times.pop('updates_check', None)
+        health_monitor.cached_results.pop('updates_check', None)
+        updates = health_monitor._check_updates()
+        snapshot = health_monitor.cached_results.get('_bg_detailed')
+        # The Health snapshot keeps its own date; only its updates block changes.
+        if isinstance(updates, dict) and isinstance(snapshot, dict) and isinstance(snapshot.get('details'), dict):
+            snapshot['details']['updates'] = updates
+    except Exception:
+        pass
+
+
+@app.route('/api/system/updates/refresh-check', methods=['POST'])
+@require_auth
+def api_system_updates_refresh_check():
+    """Refresh the package lists of the host now and count its updates again.
+    Runs in the background; nothing is installed."""
+    import host_updates_check
+    try:
+        job_id = host_updates_check.start(on_refresh=_publish_refreshed_updates)
+    except host_updates_check.Running:
+        retry = str(host_updates_check.RETRY_AFTER)
+        return jsonify({'error': 'A check is already running', 'retry_after': host_updates_check.RETRY_AFTER}), \
+            429, {'Retry-After': retry}
+    except host_updates_check.Busy:
+        return jsonify({'error': 'Another package operation is running on the host'}), 409
+    return jsonify({'job_id': job_id}), 202
+
+
+@app.route('/api/system/updates/refresh-check/<job_id>', methods=['GET'])
+@require_auth
+def api_system_updates_refresh_check_status(job_id):
+    import host_updates_check
+    result = host_updates_check.get(job_id)
+    if result is None:
+        return jsonify({'error': 'Check not found; check again'}), 404
+    return jsonify(result)
+
+
 @app.route('/api/system', methods=['GET'])
 @require_auth
 def api_system():
@@ -15278,7 +15322,12 @@ def _lxc_update_details(
         for old_image in before_docker.get('images') or []:
             reference = str(old_image.get('reference') or '')
             new_image = after_by_ref.get(reference) or {}
-            if reference and old_image.get('local_digest') != new_image.get('local_digest'):
+            # local_digest follows the registry match and can move for the same image.
+            if old_image.get('image_id') and new_image.get('image_id'):
+                changed = old_image.get('image_id') != new_image.get('image_id')
+            else:
+                changed = old_image.get('local_digest') != new_image.get('local_digest')
+            if reference and changed:
                 changed_images.append(reference)
         if changed_images:
             lines.append('Docker images changed: ' + ', '.join(changed_images[:8]))
@@ -20015,6 +20064,9 @@ def api_pbs_recovery_status():
 _RESTORE_STATE_FILE = '/var/lib/proxmenux/restore-state.json'
 _RESTORE_HISTORY_DIR = '/var/lib/proxmenux/restore-history'
 _RESTORE_LOG_DIR = '/var/log/proxmenux'
+# Names the restore and postboot scripts give their logs.
+_RESTORE_LOG_NAME_RE = re.compile(
+    r'^(proxmenux-cluster-postboot|proxmenux-restore-onboot|restore-datapools)-\d{8}_\d{6}\.log$')
 
 
 def _read_restore_state(path):
@@ -20105,8 +20157,8 @@ def api_host_backups_restore_history():
 def api_host_backups_restore_log():
     """Return a tail of the postboot log — optionally filtered to just
     error/warning lines. Path is taken from the state file's log_path
-    (or from ?path=… for a history entry) and validated to live under
-    /var/log/proxmenux so an operator can't read arbitrary files."""
+    (or from ?path=… for a history entry). A ?path= must name a restore
+    or postboot log directly inside the restore log directory."""
     path = request.args.get('path')
     filter_mode = request.args.get('filter', 'all')  # all | issues
     try:
@@ -20114,7 +20166,14 @@ def api_host_backups_restore_log():
     except ValueError:
         tail_lines = 400
 
-    if not path:
+    if path:
+        if '\x00' in path:
+            return jsonify({'error': 'not a restore log'}), 400
+        real_override = os.path.realpath(path)
+        if (os.path.dirname(real_override) != _RESTORE_LOG_DIR
+                or not _RESTORE_LOG_NAME_RE.match(os.path.basename(real_override))):
+            return jsonify({'error': 'not a restore log'}), 400
+    else:
         state = _read_restore_state(_RESTORE_STATE_FILE) or {}
         path = state.get('log_path')
     if not path:
@@ -21515,8 +21574,8 @@ def api_host_backups_job_log(job_id):
     """Return the full log of the most recent run for this job. The
     detail endpoint already ships an 80-line tail; this one is for the
     operator who needs the whole thing (debugging a fail). Accepts
-    ?path=<override> to read a non-default log path so the same handler
-    can serve the running-task log polled by the Run flow."""
+    ?path=<override> naming one of this job's run logs
+    (<job_id>-<YYYYmmdd_HHMMSS>.log in the backup log directory)."""
     if not _JOB_ID_RE.match(job_id):
         return jsonify({'error': 'invalid job id'}), 400
     env_file = f'{_BACKUP_JOBS_DIR}/{job_id}.env'
@@ -21526,11 +21585,15 @@ def api_host_backups_job_log(job_id):
     override = (request.args.get('path') or '').strip()
     log_path: str | None = None
     if override:
-        # Constrain to /var/log/proxmenux to keep this from being an
-        # arbitrary-file-read primitive.
-        abs_o = os.path.abspath(override)
-        if abs_o.startswith('/var/log/proxmenux/') and os.path.isfile(abs_o):
-            log_path = abs_o
+        if '\x00' in override:
+            return jsonify({'error': 'not a log of this job'}), 400
+        real_o = os.path.realpath(override)
+        if (os.path.dirname(real_o) != _BACKUP_LOG_DIR
+                or not re.fullmatch(re.escape(job_id) + r'-\d{8}_\d{6}\.log',
+                                    os.path.basename(real_o))):
+            return jsonify({'error': 'not a log of this job'}), 400
+        if os.path.isfile(real_o):
+            log_path = real_o
     if not log_path:
         import glob as _glob
         cands = sorted(
@@ -24503,6 +24566,9 @@ def api_system_pve_update_run():
     if not os.path.exists(_PVE_UPDATE_SCRIPT):
         return jsonify({'error': 'PVE update script not installed',
                         'path': _PVE_UPDATE_SCRIPT}), 500
+    import host_update_jobs
+    if host_update_jobs.package_check_running():
+        return jsonify({'error': host_update_jobs.CHECK_RUNNING}), 409
     ok, err = _action_run(
         'proxmenux-action-pve-update',
         ['/bin/bash', _PVE_UPDATE_SCRIPT],
