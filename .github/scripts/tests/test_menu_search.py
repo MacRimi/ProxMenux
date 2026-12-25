@@ -11,6 +11,7 @@ import re
 import runpy
 import shlex
 import subprocess
+import sys
 import tempfile
 import unittest
 import unittest.mock
@@ -290,24 +291,103 @@ class CatalogTests(unittest.TestCase):
 class ArchitectureTests(unittest.TestCase):
     """On an ARM host the search finds only what declares ARM support."""
 
-    def found(self, arm):
+    def test_oci_search_matches_the_manager_on_both_architectures(self):
+        with unittest.mock.patch.object(sys, "path", [str(ROOT / "oci/src"), *sys.path]):
+            from proxmenux_oci import cli
+            from proxmenux_oci.catalog import Catalog
         search = load()
-        search.ARM = arm
-        return search.oci_entries(), search.helper_entries(refresh=False)
+        index = Catalog(ROOT / "oci").load_index()["applications"]
+        for arch in ("amd64", "arm64"):
+            with self.subTest(arch=arch), unittest.mock.patch.object(cli, "_host_architecture", return_value=arch):
+                expected = [item["id"] for item in cli._installable(index)]
+                search.ARM = arch == "arm64"
+                self.assertEqual([item["action"][-1] for item in search.oci_entries()], expected)
 
-    def test_an_arm_host_finds_only_arm_applications_and_scripts(self):
-        index = json.loads((ROOT / "oci/catalog/index.json").read_text(encoding="utf-8"))["applications"]
-        arm_oci = {item.get("title") or item["id"] for item in index
-                   if not item.get("hidden") and item.get("automatic_install_candidate")
-                   and "arm64" in (item.get("architectures") or [])}
+    def test_an_arm_host_finds_only_arm_scripts(self):
         cache = json.loads((ROOT / "json/helpers_cache.json").read_text(encoding="utf-8"))
         arm_cs = {item["name"] for item in cache if item.get("has_arm")}
-        oci, helpers = self.found(arm=True)
-        self.assertEqual({item["title"] for item in oci}, arm_oci)
+        search = load()
+        search.ARM = True
+        helpers = search.helper_entries(refresh=False)
         self.assertTrue({item["title"] for item in helpers} <= arm_cs)
-        everything_oci, everything_cs = self.found(arm=False)
-        self.assertGreater(len(everything_oci), len(oci))
+        search.ARM = False
+        everything_cs = search.helper_entries(refresh=False)
         self.assertGreater(len(everything_cs), len(helpers))
+
+
+class ActiveOciCatalogTests(unittest.TestCase):
+    def setUp(self):
+        self.search = load()
+        self.engine = Path(self.enterContext(tempfile.TemporaryDirectory())) / "oci/engine"
+        self.search.OCI_INDEX = self.engine / "catalog/index.json"
+        self.search.OCI_INDEX.parent.mkdir(parents=True)
+        self.index(self.engine / "catalog", ["bundled", "local"])
+
+    def index(self, folder, ids):
+        folder.mkdir(parents=True, exist_ok=True)
+        items = [dict(id=key, automatic_install_candidate=True, architectures=["amd64", "arm64"])
+                 for key in ids]
+        (folder / "index.json").write_text(json.dumps({"kind": "proxmenux.oci-catalog-index",
+                                                       "applications": items}))
+
+    def ids(self):
+        return [row["action"][-1] for row in self.search.oci_entries()]
+
+    def test_active_snapshot_local_additions_and_invalidated_snapshot(self):
+        with unittest.mock.patch.object(sys, "path", [str(ROOT / "oci/src"), *sys.path]):
+            from proxmenux_oci import catalog_refresh as refresh
+            from proxmenux_oci.catalog import Catalog
+        (self.engine / "src").symlink_to(ROOT / "oci/src")
+        (self.engine / "schemas").symlink_to(ROOT / "oci/schemas")
+        (self.engine.parent / "catalog-source.json").write_text('{"channel":"develop","local_apps":["local"]}')
+        cache = refresh.cache_root(self.engine)
+        revision = "a" * 40
+        self.index(cache / "snapshots" / revision, ["fresh"])
+        pointer = cache / "develop-current.json"
+        pointer.write_text(json.dumps(dict(revision=revision, schema_hash=refresh.schema_hash(self.engine),
+                                           engine_api=refresh.CATALOG_API, bundle_hash=refresh.bundle_hash(self.engine))))
+        self.assertEqual(self.ids(), ["fresh", "local"])
+        self.assertEqual(self.ids(), ["fresh", "local"])
+        # A partial engine update can remove the bundle after the snapshot is pinned.
+        catalog = Catalog(self.engine)
+        self.search.OCI_INDEX.unlink()
+        with unittest.mock.patch.object(Catalog, "sync_index", side_effect=AssertionError("network")):
+            items = catalog.load_index(local_only=True)["applications"]
+            self.assertEqual([item["id"] for item in items], ["fresh"])
+        self.index(self.engine / "catalog", ["replacement"])
+        self.assertEqual(self.ids(), ["replacement"])
+
+    def test_overlays_can_add_or_remove_arm_support_without_oci_dependencies(self):
+        (self.engine / "src").symlink_to(ROOT / "oci/src")
+        catalog = self.engine / "catalog"
+        (catalog / "apps").mkdir()
+        (catalog / "overlays").mkdir()
+        self.index(catalog, ["bundled", "local", "hidden", "blocked"])
+        for key in ["bundled", "local", "hidden", "blocked"]:
+            template = dict(status="generated-unvalidated", catalog_ui={"architectures": ["amd64"]},
+                            compatibility=dict(automatic_install_candidate=key != "blocked", untranslated_blockers=[]))
+            (catalog / "apps" / f"{key}.json").write_text(json.dumps(template))
+        (catalog / "overlays/local.json").write_text('{"catalog_ui":{"architectures":["arm64"]}}')
+        (catalog / "overlays/hidden.json").write_text('{"catalog_ui":{"hidden":true}}')
+        # Before OCI Manager installs PyYAML the search has just the standard library.
+        self.assertEqual(self.ids(), ["bundled", "local"])
+        self.search.ARM = True
+        self.assertEqual(self.ids(), ["local"])
+
+    def test_bad_rows_do_not_break_a_search_or_create_unusable_actions(self):
+        apps = [{"id": name, "automatic_install_candidate": True, "title": {"en_US": "Test"}}
+                for name in ("healthy", "--help", "", " ", "broken\0name", 123)]
+        apps.extend([None, {"id": "manual", "automatic_install_candidate": "false"}])
+        self.search.OCI_INDEX.write_text(json.dumps({"applications": apps}))
+        rows = self.search.oci_entries()
+        self.assertEqual(self.ids(), ["healthy"])
+        self.assertEqual(self.search.search(rows, "healthy")[0]["title"], "healthy")
+
+    def test_index_only_installation_and_missing_index(self):
+        self.assertEqual(self.ids(), ["bundled", "local"])
+        self.search.OCI_INDEX.unlink()
+        self.assertEqual(self.ids(), [])
+        self.assertFalse(self.search.OCI_INDEX.exists())
 
 
 class ArmOptionsTests(unittest.TestCase):
@@ -738,6 +818,12 @@ class CatalogTabTests(unittest.TestCase):
         self.assertEqual(sorted(tokens - set(self.search.POST_INSTALL_SECTIONS)), ["REPOS"])
         self.assertEqual(sorted(set(self.search.POST_INSTALL_SECTIONS) - tokens), [])
         self.assertEqual([s for s in self.search.POST_INSTALL_SECTIONS.values() if "en" not in docs.get(s, {})], [])
+
+    def test_unrelated_options_do_not_parse_the_post_install_script(self):
+        with unittest.mock.patch.object(self.search, "post_install_settings") as settings:
+            self.assertEqual(self.search.post_install_includes(""), [])
+            self.assertEqual(self.search.post_install_includes("storage/disks"), [])
+            settings.assert_not_called()
 
     def test_the_automated_post_install_lists_every_setting_it_applies(self):
         auto = (SCRIPTS / "post_install/auto_post_install.sh").read_text()

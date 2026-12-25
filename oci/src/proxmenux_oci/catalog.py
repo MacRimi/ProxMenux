@@ -405,8 +405,11 @@ class Catalog:
             for item in payload.get("imported_applications", [])
         }
 
-    def load_index(self) -> dict[str, Any]:
+    def load_index(self, *, local_only: bool = False) -> dict[str, Any]:
+        """A local-only reader never rebuilds a missing index from upstream."""
         if not self.index_path.exists():
+            if local_only:
+                return {"applications": []}
             return self.sync_index()
         payload = json.loads(self.index_path.read_text(encoding="utf-8"))
         self._enrich_index_from_templates(payload)
@@ -419,7 +422,7 @@ class Catalog:
                 present = {item["id"] for item in payload["applications"]}
                 missing = {app_id for app_id in requested if isinstance(app_id, str)} - present
                 if missing:
-                    bundled = Catalog(self.root, catalog_dir=self.root / "catalog").load_index()
+                    bundled = Catalog(self.root, catalog_dir=self.root / "catalog").load_index(local_only=local_only)
                     local = [item for item in bundled["applications"] if item["id"] in missing]
                     self.local_app_ids = {item["id"] for item in local}
                     payload["applications"].extend(local)
