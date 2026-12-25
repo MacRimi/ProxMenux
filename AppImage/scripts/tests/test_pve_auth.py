@@ -160,6 +160,31 @@ class PVEAccounts(unittest.TestCase):
                                                                "challenge": first["challenge"], "code": "000000"})
         self.assertEqual(wrong.status_code, 401)
 
+    def test_renewal_distinguishes_refusal_from_an_unavailable_api(self):
+        self.proxmox_mode()
+        valid, fresh = (200, {"/": {"Sys.Modify": 1}}), ADMIN.replace("6AF78F9D", "6AF7A5BD")
+        for replies, expected in [([(401, None)], 401), ([(403, None)], 401),
+                                  ([(0, None)], 503), ([(502, None)], 503),
+                                  ([valid, (401, None)], 401), ([valid, (0, None)], 503), ([valid, (200, {})], 503),
+                                  ([valid, (200, {"ticket": fresh}), (503, None)], 503),
+                                  ([valid, (200, {"ticket": fresh}), (200, {"/": None})], 503),
+                                  ([valid, (200, {"ticket": fresh}), (200, {"/": "invalid"})], 503),
+                                  ([valid, (200, {"ticket": fresh}), (200, {"/": ["Sys.Audit"]})], 503),
+                                  ([valid, (200, {"ticket": fresh}), (200, {"/": {}})], 401)]:
+            with self.subTest(replies=replies), mock.patch.object(pve_auth, "_request", side_effect=replies):
+                pve_auth._cache.clear()
+                response = self.client.post("/api/auth/pve/renew", headers=self.as_ticket(ADMIN))
+                self.assertEqual(response.status_code, expected)
+                self.assertNotIn("ticket", response.json)
+
+    def test_an_expired_ticket_is_refused_without_a_sign_in_on_proxmox(self):
+        self.proxmox_mode()
+        pve_auth._cache.clear()
+        with mock.patch.object(pve_auth, "_request", return_value=(401, None)) as request:
+            response = self.client.post("/api/auth/pve/renew", headers=self.as_ticket(ADMIN))
+        self.assertEqual(response.status_code, 401)
+        self.assertNotIn("/access/ticket", [call.args[1] for call in request.call_args_list])
+
     def test_the_web_interface_session_is_shared_and_renewed(self):
         self.proxmox_mode()
         self.client.set_cookie("PVEAuthCookie", AUDITOR)
