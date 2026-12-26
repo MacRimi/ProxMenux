@@ -448,6 +448,14 @@
         "scenario": "Advanced configuration · Volume on Proxmox storage · DHCP · No GPU · Proxmox VE 9.3.1 amd64 · ghcr.io/opentodoapp/opentodo:stable · Registered with the generated setup token. Login and a saved task survived a restart and an update from 1.28.0 to 1.29.0."
       }
     },
+    "paperless-gpt": {
+      "community_tested": {
+        "by": "jcastro",
+        "date": "2026-12-26",
+        "digest": "e87a91b709083ee5bbb22f757c42f269f8755d3751b5b252cfc9c3d9d6b4079b",
+        "scenario": "Default and advanced · Proxmox VE 9.3.1 amd64 · DHCP · Three managed volumes · No GPU · ghcr.io/icereed/paperless-gpt:latest · Verified in Chrome. Read a synthetic document and tag via Paperless-ngx, generated a title with local Ollama and saved settings and a prompt."
+      }
+    },
     "paperless-ngx": {
       "status": "laboratory-validated"
     },

@@ -2,7 +2,7 @@
 
 <!-- Generated from oci/catalog/verification.json by .github/scripts/oci_validation.py. Do not edit by hand. -->
 
-130 applications of the OCI catalog have been tested for real: 71 in the ProxMenux lab and 63 by the community. The OCI installer shows them as verified, with a ✓ in the lists.
+131 applications of the OCI catalog have been tested for real: 71 in the ProxMenux lab and 64 by the community. The OCI installer shows them as verified, with a ✓ in the lists.
 
 Each test describes the scenario that was run and names the image it ran on. It does not cover every possible configuration of the application, and a newer image has not been tested until someone reports it.
 
@@ -62,6 +62,7 @@ Questions and ideas about OCI testing go in [discussion #440](https://github.com
 | openNutrition | [@aly-06](https://github.com/aly-06) | 2026-12-15 | — | Checked by the requester on Proxmox VE 9. | [Report](https://github.com/MacRimi/ProxMenux/discussions/440#discussioncomment-20429607) |
 | OpenProject | [@jcastro](https://github.com/jcastro) | 2026-11-21 | `2d9a77fd8b77` | PVE 9.2.32 amd64/ZFS; default/advanced, admin reset, project/task and host-bind attachment, loopback-only internal ports. Restart, CPU/RAM Modify, stock same-digest Update and cold restore/Manage preserved project/attachment and restarted PostgreSQL with corrected permissions. | — |
 | OpenTodo | [@jcastro](https://github.com/jcastro) | 2026-12-25 | `98cea7764c9f` | Advanced configuration · Volume on Proxmox storage · DHCP · No GPU · Proxmox VE 9.3.1 amd64 · ghcr.io/opentodoapp/opentodo:stable · Registered with the generated setup token. Login and a saved task survived a restart and an update from 1.28.0 to 1.29.0. | — |
+| Paperless-GPT | [@jcastro](https://github.com/jcastro) | 2026-12-26 | `e87a91b70908` | Default and advanced · Proxmox VE 9.3.1 amd64 · DHCP · Three managed volumes · No GPU · ghcr.io/icereed/paperless-gpt:latest · Verified in Chrome. Read a synthetic document and tag via Paperless-ngx, generated a title with local Ollama and saved settings and a prompt. | — |
 | Papyra | [@WRCAs](https://github.com/WRCAs) | 2026-12-06 | `789b81f1` | Advanced configuration · Volume on Proxmox storage · Static address · No GPU · Proxmox VE 9.3.1 · image OCI · docker.io/lyfie/papyra:v1.2.0 | [Report](https://github.com/MacRimi/ProxMenux/issues/776) |
 | PeerTube | [@jcastro](https://github.com/jcastro) | 2026-11-20 | `8baefef245da` | PVE 9.2.32 amd64/ZFS; advanced install, 32 GiB data, Redis 8 auth and rejected invalid hostnames; HTTPS via Caddy with verified local CA and default proxy trust; admin login, private upload/HLS; cold backup and Manage restore to new IDs, same HTTPS origin, login, media and Redis auth. | — |
 | Plex | [@WRCAs](https://github.com/WRCAs) | 2026-12-23 | `e7066a01f80f` | Advanced configuration · Volume on Proxmox storage · Static address · AMD · Proxmox VE 9.3.1 · image plexinc/pms-docker:latest (1.43.6.11212-fa660d0cd) | [Report](https://github.com/MacRimi/ProxMenux/issues/851) |
