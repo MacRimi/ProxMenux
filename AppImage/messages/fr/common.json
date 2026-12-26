@@ -1431,6 +1431,12 @@
       "empty": "Aucun fichier compatible trouvé.",
       "error": "Aperçu indisponible. Actualisez la liste et réessayez.",
       "filter": "Filtrer les lignes",
+      "find": "Rechercher dans l’aperçu",
+      "context": "Afficher le contexte",
+      "match": "{current} sur {total}",
+      "noMatches": "Aucun résultat",
+      "previous": "Résultat précédent",
+      "next": "Résultat suivant",
       "noLines": "Aucune ligne à afficher.",
       "first": "Les 200 premières lignes au maximum",
       "last": "Les 200 dernières lignes au maximum"

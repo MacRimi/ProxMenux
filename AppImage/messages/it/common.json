@@ -1431,6 +1431,12 @@
       "empty": "Nessun file supportato trovato.",
       "error": "Anteprima non disponibile. Aggiorna l’elenco e riprova.",
       "filter": "Filtra righe",
+      "find": "Cerca nell’anteprima",
+      "context": "Mostra contesto",
+      "match": "{current} di {total}",
+      "noMatches": "Nessun risultato",
+      "previous": "Risultato precedente",
+      "next": "Risultato successivo",
       "noLines": "Nessuna riga da mostrare.",
       "first": "Al massimo le prime 200 righe",
       "last": "Al massimo le ultime 200 righe"

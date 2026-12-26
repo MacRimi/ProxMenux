@@ -1431,6 +1431,12 @@
       "empty": "Keine unterstützten Dateien gefunden.",
       "error": "Vorschau nicht verfügbar. Liste aktualisieren und erneut versuchen.",
       "filter": "Zeilen filtern",
+      "find": "In der Vorschau suchen",
+      "context": "Kontext anzeigen",
+      "match": "{current} von {total}",
+      "noMatches": "Keine Treffer",
+      "previous": "Vorheriger Treffer",
+      "next": "Nächster Treffer",
       "noLines": "Keine Zeilen zum Anzeigen.",
       "first": "Höchstens die ersten 200 Zeilen",
       "last": "Höchstens die letzten 200 Zeilen"

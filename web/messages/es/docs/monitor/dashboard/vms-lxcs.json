@@ -192,7 +192,7 @@
       {
         "section": "Archivos",
         "endpoint": "/api/lxc/<vmid>/files",
-        "source": "Los administradores con sesión iniciada pueden consultar algunos archivos y registros del sistema de los contenedores locales en ejecución. El contenedor necesita un intérprete de comandos y head o tail. Solo se muestran archivos normales. La vista previa muestra hasta 200 líneas y rechaza respuestas de más de 64 KiB. No permite editar."
+        "source": "Los administradores con sesión iniciada pueden consultar algunos archivos y registros del sistema de los contenedores locales en ejecución. El contenedor necesita un intérprete de comandos y head o tail. Solo se muestran archivos normales. La vista previa muestra hasta 200 líneas y rechaza respuestas de más de 64 KiB. No permite editar. La búsqueda se limita a la vista previa actual. Pulsa Intro o Mayús+Intro para pasar de una coincidencia a otra y activa Mostrar contexto para ver las líneas de alrededor. La numeración empieza en 1 en la vista previa."
       },
       {
         "section": "Log de consola OCI (pestaña Logs)",

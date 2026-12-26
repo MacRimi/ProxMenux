@@ -1650,6 +1650,12 @@
       "empty": "Nenašli sa žiadne podporované súbory.",
       "error": "Náhľad nie je dostupný. Obnovte zoznam a skúste to znova.",
       "filter": "Filtrovať riadky",
+      "find": "Hľadať v náhľade",
+      "context": "Zobraziť kontext",
+      "match": "{current} z {total}",
+      "noMatches": "Žiadne zhody",
+      "previous": "Predchádzajúca zhoda",
+      "next": "Nasledujúca zhoda",
       "noLines": "Žiadne riadky na zobrazenie.",
       "first": "Najviac prvých 200 riadkov",
       "last": "Najviac posledných 200 riadkov"
