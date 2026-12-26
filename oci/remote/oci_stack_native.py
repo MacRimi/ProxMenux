@@ -8,6 +8,7 @@ import os
 import re
 from pathlib import Path
 import socket
+import signal
 import stat
 import subprocess
 import sys
@@ -991,6 +992,26 @@ class NativeAdapter:
                 raise
             self.service_ready(vmid)
 
+    @staticmethod
+    def exec_ready(vmid, argv, deadline):
+        """Bound pct and the attached command together. Killing just pct
+        can leave the probe running inside the member after rollback starts."""
+        with subprocess.Popen(['pct', 'exec', str(vmid), '--', *argv],
+                              start_new_session=True, stdin=subprocess.DEVNULL,
+                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) as process:
+            try:
+                status = process.wait(timeout=max(0, deadline - time.monotonic()))
+                if status:
+                    member_tx.log(f'CT {vmid}: exec probe exited with status {status}')
+                return status == 0
+            except subprocess.TimeoutExpired:
+                try:
+                    os.killpg(process.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+                member_tx.log(f'CT {vmid}: exec probe timed out')
+                return False
+
     def service_ready(self, vmid):
         if self.is_job(vmid):
             self._ensure_job(vmid)
@@ -1014,11 +1035,18 @@ class NativeAdapter:
                 raise stopped()
             try:
                 if check['type'] == 'exec':
-                    member_tx.run('pct', 'exec', str(vmid), '--', *check['argv'])
+                    if time.monotonic() >= deadline:
+                        break
+                    if not self.exec_ready(vmid, check['argv'], deadline):
+                        raise RuntimeError('exec check did not succeed')
+                    if time.monotonic() >= deadline:
+                        break
                     # Main/custom web services retain both contracts: an exec
                     # check never replaces the advertised HTTP readiness probe.
                     if check.get('url') and (self.services[vmid].get('frontend') or check.get('endpoint')):
                         self.web_answers(vmid, check, deadline - time.monotonic())
+                        if time.monotonic() >= deadline:
+                            break
                 elif check['type'] == 'http':
                     self.web_answers(vmid, check, deadline - time.monotonic())
                 elif check['type'] == 'tcp':
@@ -1044,7 +1072,10 @@ class NativeAdapter:
             except (RuntimeError, OSError):
                 if member_tx.init_ended(vmid):
                     raise stopped() from None
-                time.sleep(2)
+                delay = 2
+                if check['type'] == 'exec':
+                    delay = min(delay, max(0, deadline - time.monotonic()))
+                time.sleep(delay)
         uncaught_log.report(vmid, member_tx.log)
         raise NotReady(f"{translate('A member did not pass its service check:')} {self.describe(vmid)}"
                        + member_tx.space_note(list(self.records), self.describe))
