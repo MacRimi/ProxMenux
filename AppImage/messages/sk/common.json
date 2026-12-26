@@ -1781,6 +1781,12 @@
     "backups": {
       "title": "Zálohy",
       "create": "Vytvoriť zálohu",
+      "compare": "Porovnať nastavenia",
+      "compareHint": "Zmeny v aktuálnej konfigurácii od vytvorenia tejto zálohy. Porovnávajú sa vybrané nastavenia Proxmoxu. Súbory ani obsah diskov sa nekontrolujú.",
+      "compareSame": "Porovnané nastavenia sa nelíšia.",
+      "compareChanged": "Záloha alebo aktuálna konfigurácia sa zmenila, prípadne záloha patrí inému stroju. Obnovte zoznam a skúste to znova.",
+      "compareIdentity": "Chýbajú údaje na potvrdenie, že záloha patrí tomuto virtuálnemu stroju alebo kontajneru LXC.",
+      "compareFailed": "Zálohu alebo aktuálnu konfiguráciu sa nepodarilo načítať. Skontrolujte úložisko a skúste to znova.",
       "available": "Dostupné zálohy",
       "loading": "Načítavam zálohy...",
       "empty": "Nenašli sa žiadne zálohy",

@@ -1494,6 +1494,12 @@
     "backups": {
       "title": "Sauvegardes",
       "create": "Créer une sauvegarde",
+      "compare": "Comparer les paramètres",
+      "compareHint": "Modifications de la configuration actuelle depuis cette sauvegarde. La comparaison porte sur certains paramètres de Proxmox. Les fichiers et le contenu des disques ne sont pas examinés.",
+      "compareSame": "Aucune différence entre les paramètres comparés.",
+      "compareChanged": "La sauvegarde ou la configuration actuelle a changé, ou la sauvegarde appartient à une autre machine. Actualisez la liste et réessayez.",
+      "compareIdentity": "Les informations disponibles ne permettent pas de confirmer que la sauvegarde appartient à cette VM ou à ce LXC.",
+      "compareFailed": "Impossible de lire la sauvegarde ou la configuration actuelle. Vérifiez le stockage et réessayez.",
       "available": "Sauvegardes disponibles",
       "loading": "Chargement des sauvegardes…",
       "empty": "Aucune sauvegarde trouvée",

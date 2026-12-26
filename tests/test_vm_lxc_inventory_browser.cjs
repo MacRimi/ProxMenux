@@ -105,6 +105,7 @@ function send(method, params = {}, targetSession = sessionId) {
 
 let protectedLxc = true
 let pendingProtectedLxc = true
+const backupComparisons = []
 
 async function respond({ requestId, request }) {
   const url = new URL(request.url)
@@ -117,6 +118,22 @@ async function respond({ requestId, request }) {
       assert.ok(!Object.keys(request.headers).some(key => key.toLowerCase() === "authorization"))
     }
     if (accessMode === "read_only") assert.equal(request.method, "GET")
+  }
+  const archive = /^\/api\/vms\/(100|202)\/backups(\/compare)?$/.exec(url.pathname)
+  if (url.origin === origin && archive) {
+    assert.equal(request.method, "GET")
+    const type = archive[1] === "100" ? "lxc" : "qemu"
+    const snapshots = ["foreign", "recent", "older"].map((id, i) => ({
+      volid: "store:backup/" + id, storage: "store", date: id, size_human: "1 GB", protected: i === 1,
+      type: i ? type : type === "qemu" ? "lxc" : "qemu",
+    }))
+    if (!archive[2]) return reply(200, JSON.stringify({ backups: snapshots }), "application/json")
+    const volid = url.searchParams.get("volid")
+    assert.deepEqual(Object.fromEntries(url.searchParams), { kind: type, storage: "store", volid })
+    assert.ok(volid === snapshots[1].volid || volid === snapshots[2].volid)
+    backupComparisons.push(volid)
+    if (volid === snapshots[2].volid) return reply(409, '{"error":"private detail"}', "application/json")
+    return reply(200, JSON.stringify({ added: [], modified: type === "lxc" ? ["memory"] : [], removed: [] }), "application/json")
   }
   if (url.origin === origin && url.pathname === "/api/vms/202/firewall/objects") {
     let selected = url.searchParams.get("selected") || ""
@@ -545,6 +562,35 @@ async function openFirewallSection(label) {
   await evaluate(`(${tab}).dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}))`)
   await waitFor(`(${tab}).getAttribute('aria-selected') === 'true' &&
     (${tab}).parentElement.getAnimations({ subtree: true }).length === 0`)
+}
+
+async function verifyBackupComparison() {
+  const action = `[...${firewallDialog}.querySelectorAll('button')].find(el => el.textContent.trim() === 'Compare settings')`
+  const dialog = `document.querySelectorAll('[role=dialog]')[1]`
+  const escape = () => send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 })
+  for (const [name, expected] of [["demo-container-with-a-long-name", "Settings modified"], ["demo-running-vm", "No differences in the settings compared."]]) {
+    const previous = backupComparisons.length
+    await click(labelled("View details for " + name))
+    await waitFor(`Boolean(${firewallDialog})`)
+    await openGuestDetailTab("Backups")
+    await waitFor(`Boolean(${action})`)
+    assert.equal(backupComparisons.length, previous)
+    await click(action)
+    await waitFor(`${dialog}?.textContent.includes(${JSON.stringify(expected)})`)
+    await evaluate(`${dialog}.querySelector('[role=combobox]').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}))`)
+    const older = `[...document.querySelectorAll('[role=option]')].find(item => item.textContent.includes("older"))`
+    await waitFor(`Boolean(${older})`)
+    assert.equal(await evaluate("document.querySelectorAll('[role=option]').length"), 2)
+    await click(older)
+    await waitFor(`${dialog}.querySelector('[role=alert]')?.textContent.includes("Refresh the list")`)
+    assert.equal(await evaluate(`${dialog}.textContent.includes("private detail") || ${dialog}.textContent.includes(${JSON.stringify(expected)})`), false)
+    await escape()
+    await waitFor(`!${dialog}`)
+    assert.deepEqual(backupComparisons.slice(previous), ["store:backup/recent", "store:backup/older"])
+    await escape()
+    await waitFor(`!${firewallDialog}`)
+  }
+  console.log("Backups: VM and LXC, newest matching protected backup, changes, no changes, stale selection and Escape")
 }
 
 async function verifyFilePreview() {
@@ -1666,6 +1712,7 @@ async function run() {
   ` })
   await send("Page.navigate", { url: origin + "/" })
   await openInventory()
+  await verifyBackupComparison()
   await verifyFilePreview()
   await verifyPlainLxcWizard()
   await setFirewallAccessMode("open")

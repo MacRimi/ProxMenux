@@ -107,7 +107,7 @@
       "<strong>Destination</strong> — stockage (PBS-Cloud, PBS-Local, NFS-Backup, …), coloré selon son état.",
       "<strong>Taille</strong> — taille finale sur disque de la sauvegarde."
     ],
-    "backupsOutro": "Le bouton <strong>+ Créer une sauvegarde</strong> en haut à droite ouvre une fenêtre pour choisir le stockage, le mode (snapshot / suspend / stop), la protection et les notes avant de lancer un vzdump. La restauration se fait dans l’interface web Proxmox ; Monitor montre les sauvegardes récentes de l’invité, pas le processus de récupération.",
+    "backupsOutro": "Avec le droit de sauvegarde, cliquez sur <strong>Comparer les paramètres</strong> pour voir quels paramètres de Proxmox ont été ajoutés, supprimés ou modifiés depuis la sauvegarde. La sauvegarde la plus récente du même type est présélectionnée. Vous pouvez aussi choisir une sauvegarde protégée. Seuls les noms des paramètres sont affichés. Les fichiers et le contenu des disques sont exclus de la comparaison. Le bouton <strong>+ Créer une sauvegarde</strong> en haut à droite ouvre une fenêtre pour choisir le stockage, le mode (snapshot / suspend / stop), la protection et les notes avant de lancer un vzdump. La restauration se fait dans l’interface web Proxmox ; Monitor montre les sauvegardes récentes de l’invité, pas le processus de récupération.",
     "firewallTitle": "Onglet 7 — Pare-feu",
     "actionBarTitle": "Barre d'action inférieure",
     "actionBarIntro": "Toujours visible au pied du modal quel que soit l'onglet actif:",

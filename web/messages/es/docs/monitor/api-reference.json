@@ -380,6 +380,11 @@
         "use": "Backups conservados de esta VM o este LXC."
       },
       {
+        "endpoint": "/api/vms/<vmid>/backups/compare",
+        "method": "GET",
+        "use": "Compara la configuración actual con un backup. Requiere permiso de backup y los parámetros kind (lxc o qemu), storage y volid. Devuelve únicamente los nombres de las opciones añadidas, modificadas y eliminadas. Se comprueba la identidad mediante meta.uid o, en sistemas antiguos, la fecha de creación (meta.ctime), que es menos fiable. Sin ninguno de estos datos no se puede comparar."
+      },
+      {
         "endpoint": "/api/vms/<vmid>/control",
         "method": "POST",
         "use": "Selecciona una acción del esquema: <code>'{'\"action\":\"start|stop|reboot|shutdown\"'}'</code>. Controla el estado de encendido de la VM o el LXC."

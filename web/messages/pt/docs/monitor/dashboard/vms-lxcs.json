@@ -107,7 +107,7 @@
       "<strong>Destino</strong> — armazenamento (PBS-Cloud, PBS-Local, NFS-Backup, …), colorido conforme o estado.",
       "<strong>Tamanho</strong> — tamanho final em disco da cópia."
     ],
-    "backupsOutro": "O botão <strong>+ Criar backup</strong>, no canto superior direito, abre uma janela para escolher o armazenamento, o modo (snapshot / suspend / stop), a proteção e as notas antes de iniciar um vzdump. A restauração faz-se na interface web Proxmox; o Monitor mostra se o sistema tem cópias recentes, mas não o fluxo de recuperação.",
+    "backupsOutro": "Com permissão de backup, clique em <strong>Comparar configurações</strong> para ver quais opções do Proxmox foram adicionadas, removidas ou alteradas desde o backup. O backup mais recente do mesmo tipo vem selecionado. Você também pode escolher um backup protegido. Apenas os nomes das opções são exibidos. Os arquivos e o conteúdo dos discos ficam fora da comparação. O botão <strong>+ Criar backup</strong>, no canto superior direito, abre uma janela para escolher o armazenamento, o modo (snapshot / suspend / stop), a proteção e as notas antes de iniciar um vzdump. A restauração faz-se na interface web Proxmox; o Monitor mostra se o sistema tem cópias recentes, mas não o fluxo de recuperação.",
     "firewallTitle": "Página 7 — Firewall",
     "actionBarTitle": "Barra de ação inferior",
     "actionBarIntro": "Sempre visível no pé do modal, independentemente da aba ativa:",

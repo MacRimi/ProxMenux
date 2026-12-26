@@ -107,7 +107,7 @@
       "<strong>Destinazione</strong> — storage (PBS-Cloud, PBS-Local, NFS-Backup, …), colorato secondo lo stato.",
       "<strong>Dimensione</strong> — dimensione finale del backup su disco."
     ],
-    "backupsOutro": "Il pulsante <strong>+ Crea backup</strong> in alto a destra apre una finestra per scegliere storage, modalità (snapshot / suspend / stop), protezione e note prima di avviare un vzdump. Il ripristino si esegue nell'interfaccia web Proxmox; Monitor mostra la vista “questo guest ha un backup recente?”, non il flusso di recupero.",
+    "backupsOutro": "Se hai il permesso di eseguire backup, scegli <strong>Confronta impostazioni</strong> per vedere quali impostazioni di Proxmox sono state aggiunte, rimosse o modificate rispetto al backup. Viene preselezionato il backup più recente dello stesso tipo. Puoi scegliere anche un backup protetto. Vengono mostrati solo i nomi delle impostazioni. I file e il contenuto dei dischi sono esclusi dal confronto. Il pulsante <strong>+ Crea backup</strong> in alto a destra apre una finestra per scegliere storage, modalità (snapshot / suspend / stop), protezione e note prima di avviare un vzdump. Il ripristino si esegue nell'interfaccia web Proxmox; Monitor mostra la vista “questo guest ha un backup recente?”, non il flusso di recupero.",
     "firewallTitle": "Scheda 7 — Firewall",
     "actionBarTitle": "Barra di azione inferiore",
     "actionBarIntro": "Sempre visibile ai piedi del modale indipendentemente da quale scheda è attiva:",

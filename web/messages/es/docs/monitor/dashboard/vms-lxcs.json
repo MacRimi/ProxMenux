@@ -119,7 +119,7 @@
       "<strong>Etiqueta de destino</strong> — el almacenamiento donde vive (PBS-Cloud, PBS-Local, NFS-Backup, …) coloreada por estado.",
       "<strong>Tamaño</strong>: tamaño final en disco del backup."
     ],
-    "backupsOutro": "<strong>+ Crear backup</strong> abre un diálogo para elegir el almacenamiento, el modo (snapshot / suspend / stop), la protección y las notas antes de iniciar un vzdump. Para restaurar usa la interfaz web de Proxmox; Monitor muestra los backups recientes del invitado y permite crearlos.",
+    "backupsOutro": "Si tienes permiso de backup, pulsa <strong>Comparar configuración</strong> para ver qué opciones de Proxmox se han añadido, eliminado o modificado desde el backup. Se selecciona el más reciente del mismo tipo. También puedes elegir un backup protegido. Solo se muestran los nombres de las opciones. No se comparan archivos ni el contenido de los discos. <strong>+ Crear backup</strong> abre un diálogo para elegir el almacenamiento, el modo (snapshot / suspend / stop), la protección y las notas antes de iniciar un vzdump. Para restaurar un backup, usa la interfaz web de Proxmox. El Monitor permite crear backups y consultar los más recientes de la VM o del LXC.",
     "firewallTitle": "Pestaña 7 — Cortafuegos",
     "fwIntro": "El firewall de Proxmox de la VM o LXC: su estado, sus reglas y su registro. El Monitor lo lee y lo escribe a través de la API de Proxmox, así que la interfaz web de Proxmox muestra siempre las mismas reglas. Tres secciones:",
     "fwSections": [

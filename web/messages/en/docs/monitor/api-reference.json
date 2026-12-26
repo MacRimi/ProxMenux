@@ -380,6 +380,11 @@
         "use": "List backups currently held for this guest."
       },
       {
+        "endpoint": "/api/vms/<vmid>/backups/compare",
+        "method": "GET",
+        "use": "Compare current settings with a backup. Requires backup permission, kind (lxc or qemu), storage and volid. Returns only the names of added, modified and removed settings. Identity is checked using meta.uid or, on older systems, the less reliable creation time (meta.ctime). Without either, comparison is unavailable."
+      },
+      {
         "endpoint": "/api/vms/<vmid>/control",
         "method": "POST",
         "use": "Choose one action from the body schema: <code>'{'\"action\":\"start|stop|reboot|shutdown\"'}'</code>. Controls guest power state."

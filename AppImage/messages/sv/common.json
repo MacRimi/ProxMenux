@@ -1494,6 +1494,12 @@
     "backups": {
       "title": "Säkerhetskopieringar",
       "create": "Skapa säkerhetskopia",
+      "compare": "Jämför inställningar",
+      "compareHint": "Ändringar i den aktuella konfigurationen sedan säkerhetskopian skapades. Jämförelsen gäller utvalda Proxmox-inställningar. Filer och diskinnehåll kontrolleras inte.",
+      "compareSame": "Inga skillnader i de jämförda inställningarna.",
+      "compareChanged": "Säkerhetskopian eller den aktuella konfigurationen har ändrats, eller så tillhör säkerhetskopian en annan maskin. Uppdatera listan och försök igen.",
+      "compareIdentity": "Det saknas uppgifter för att bekräfta att säkerhetskopian tillhör den här virtuella maskinen eller LXC-containern.",
+      "compareFailed": "Det gick inte att läsa säkerhetskopian eller den aktuella konfigurationen. Kontrollera lagringen och försök igen.",
       "available": "Tillgängliga säkerhetskopior",
       "loading": "Laddar säkerhetskopior...",
       "empty": "Inga säkerhetskopior hittades",
