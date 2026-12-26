@@ -1,11 +1,13 @@
 """On-demand previews of selected files and the journal in a local running LXC."""
+from datetime import datetime, timezone
 import hashlib
+import json
 from pathlib import Path
 import re
 import time
 
 import guest_exec
-from native_app_discovery import ProbeError, bounded_run
+from native_app_discovery import OUTPUT_BYTES, ProbeError, bounded_run
 
 _CONFIG = Path("/etc/pve/local/lxc")
 _FILES = {
@@ -46,7 +48,8 @@ if [ -x /usr/bin/journalctl ] && { [ -d /run/log/journal ] || [ -d /var/log/jour
     echo journalctl
 fi
 """
-_JOURNAL = ["/usr/bin/journalctl", "--no-pager", "--quiet", "--output=short-iso", "--lines=200"]
+_JOURNAL = ["/usr/bin/journalctl", "--no-pager", "--quiet", "--output=json", "--lines=200",
+            "--output-fields=MESSAGE,PRIORITY,_SYSTEMD_UNIT,UNIT,SYSLOG_IDENTIFIER"]
 _READ = _CHECK + """
 readable "$1" || exit 1
 case "$1" in
@@ -58,6 +61,45 @@ esac
 
 class Unavailable(Exception):
     """No guest output or host paths in the error response."""
+
+
+def _plain(text):
+    return re.sub(r"[\x00-\x08\x0b-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]", "�", text)
+
+
+def _journal_preview(output):
+    """Keep one visible line per record. Never expose raw journal metadata."""
+    lines, journal = [], []
+    try:
+        for record in output.removesuffix("\n").split("\n") if output else ():
+            if len(lines) >= 200:
+                raise Unavailable
+            entry = json.loads(record)
+            if not isinstance(entry, dict) or not entry:
+                raise Unavailable
+            # systemd itself logs changes to other units from init.scope.
+            unit = entry.get("_SYSTEMD_UNIT")
+            service = next((name for name in (unit, entry.get("UNIT"), entry.get("SYSLOG_IDENTIFIER"))
+                            if isinstance(name, str) and name != "init.scope"
+                            and re.fullmatch(r"[a-zA-Z0-9_.:@+\\-]{1,255}", name)), "")
+            priority = entry.get("PRIORITY")
+            if not isinstance(priority, str) or not re.fullmatch("[0-7]", priority):
+                priority = ""
+            stamp = entry.get("__REALTIME_TIMESTAMP")
+            prefix = ""
+            if isinstance(stamp, str) and re.fullmatch("[0-9]{1,18}", stamp):
+                prefix = datetime.fromtimestamp(int(stamp) // 1000000, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ ")
+            # journalctl may return arrays or null for binary or oversized fields.
+            message = entry.get("MESSAGE")
+            body = _plain(message).replace("\n", r"\n") if isinstance(message, str) and message else "…"
+            lines.append(prefix + (service + ": " if service else "") + body)
+            journal.append({"service": service, "priority": priority})
+        text = "\n".join(lines)
+        if len(text.encode("utf-8")) > OUTPUT_BYTES:
+            raise Unavailable
+    except (ValueError, OSError, OverflowError, RecursionError):
+        raise Unavailable from None
+    return {"text": text, "journal": journal}
 
 
 def _instance(vmid):
@@ -91,7 +133,10 @@ def preview(vmid, key=None, instance=None):
         else:
             command = ["/bin/sh", "-c", _READ, "read", _FILES[key]]
         output = bounded_run([guest_exec.LXC_ATTACH, "-n", str(vmid), "--clear-env",
-                              "--", *command], time.monotonic() + 3)
+                              "--", *command], time.monotonic() + 3,
+                             # JSON includes mandatory cursor, boot and sequence fields
+                             # even with --output-fields. Keep the preview at 64 KiB.
+                             output_bytes=192 * 1024 if key == "journal" else OUTPUT_BYTES)
         if _instance(vmid) != current or "\x00" in output:
             raise Unavailable
     except (OSError, ProbeError, IndexError):
@@ -105,6 +150,6 @@ def preview(vmid, key=None, instance=None):
         if "journalctl" in present:
             sources.append({"key": "journal", "path": "journalctl"})
         return {"instance": current, "files": sources}
-    # Return plain text only. Keep tabs and line breaks, never terminal controls.
-    text = re.sub(r"[\x00-\x08\x0b-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]", "�", output)
-    return {"text": text.rstrip("\n")}
+    if key == "journal":
+        return _journal_preview(output)
+    return {"text": _plain(output).rstrip("\n")}
