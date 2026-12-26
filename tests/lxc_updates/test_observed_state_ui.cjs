@@ -42,7 +42,7 @@ for (const lang of ['en', 'sk']) {
 const source = fs.readFileSync(path.join(root, "components/virtual-machines.tsx"), "utf8")
 const tree = ts.createSourceFile("vm.tsx", source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
 assert.equal(tree.parseDiagnostics.length, 0)
-const wanted = new Set(["checkOsUpdates", "getAggregateUpdateCheck", "renderLxcUpdateBadge", "openApplyTerminal", "handleVMControl"])
+const wanted = new Set(["checkOsUpdates", "getAggregateUpdateCheck", "renderLxcUpdateBadge", "openApplyTerminal", "handleVMControl", "vmModalCacheRef"])
 const definitions = []
 const preferenceDefinitions = []
 const status = []
@@ -86,7 +86,7 @@ function walk(node) {
   ts.forEachChild(node, walk)
 }
 walk(tree)
-assert.equal(definitions.length, 5)
+assert.equal(definitions.length, wanted.size)
 assert.equal(status.length, 3)
 assert.ok(detailEffect)
 let checking = null
@@ -116,7 +116,8 @@ const context = {
   selectedVM: { vmid: 100 },
   setInterval: (callback, delay) => { context.detailTimer = { callback, delay }; return 1 },
   clearInterval: id => { context.clearedTimer = id },
-  vmModalCacheRef: { current: { details: new Map(), backups: new Map(), mountPoints: new Map(), schedule: new Map(), firewall: new Map() } },
+  // Use the component's cache initializer so lifecycle invalidation sees every map.
+  useRef: current => ({ current }),
   setVMDetails: value => { details = value },
   setOsCheckingVmid: value => { checking = value },
   setOsCheckError: value => { displayedError = value },
