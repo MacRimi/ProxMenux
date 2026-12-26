@@ -7284,6 +7284,8 @@
         "lxcFail2banFailed": "Il servizio Fail2ban è in errore",
         "lxcFail2banCountsUnknown": "Il servizio è in esecuzione, ma non è stato possibile verificare il numero di jail e blocchi",
         "lxcFail2banUnknown": "Impossibile verificare lo stato del pacchetto o del servizio",
+        "lxcSshUnknown": "Impossibile verificare il pacchetto o la regola del server OpenSSH",
+        "lxcSshRootYes": "Il valore globale di PermitRootLogin è yes",
         "lxcKernelImage": "È installato un pacchetto con un’immagine del kernel",
         "lxcPrivilegedDocker": "Pacchetto Docker Engine installato in un container privilegiato",
         "lxcPartialPackages": "Installazione o configurazione di un pacchetto incompleta",
@@ -7602,6 +7604,14 @@
           "summary": {
             "result": "LXC {selected} · In esecuzione {running} · Pacchetto assente {absent} · Inattivo o in errore {found} · Non verificato {unread}",
             "counts": "LXC {selected} · In esecuzione (jail/blocchi) {running} · Pacchetto assente {absent} · Inattivo o in errore {found} · Non verificato {unread}",
+            "evaluationFailed": "Non è stato possibile valutare il controllo"
+          }
+        },
+        "lxc_ssh_root": {
+          "title": "Accesso SSH come root nei LXC",
+          "rationale": "Legge PermitRootLogin con sshd -T se è installato il server OpenSSH. L’accesso dipende anche dai blocchi Match, dai metodi di autenticazione e dallo stato del servizio.",
+          "summary": {
+            "result": "LXC {selected} · Sì (totale) {found} · Limitato {restricted} · No {disabled} · Pacchetto assente {absent} · Non verificato (totale) {unread}",
             "evaluationFailed": "Non è stato possibile valutare il controllo"
           }
         },
@@ -8294,6 +8304,7 @@
       "run": "Valuta con i controlli LXC",
       "title": "Verifica dei pacchetti nei container LXC",
       "description": "Solo per questa valutazione, il controllo cerca immagini del kernel e pacchetti installati solo in parte nei container Debian e Ubuntu selezionati. Nei container privilegiati cerca anche i pacchetti di Docker Engine. Il controllo è in sola lettura. I container arrestati restano fermi.",
+      "sshRoot": "Viene letta anche la regola globale di OpenSSH per root.",
       "select": "Seleziona fino a {limit} container",
       "fail2ban": "Se Fail2ban è installato, verifica il servizio e conta le jail e i blocchi attivi.",
       "empty": "Nessun container Debian o Ubuntu idoneo su questo nodo.",

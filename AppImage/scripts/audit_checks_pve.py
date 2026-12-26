@@ -431,6 +431,11 @@ def _lxc_kernel_images(ctx):
     return audit_lxc.packages(ctx, audit_lxc.CHECK)
 
 
+@register(audit_lxc.SSH, AREA_GUESTS, "INFO")
+def _lxc_ssh_root(ctx):
+    return audit_lxc.ssh_root(ctx)
+
+
 @register(audit_lxc.DOCKER, AREA_GUESTS, "INFO")
 def _lxc_privileged_docker(ctx):
     return audit_lxc.packages(ctx, audit_lxc.DOCKER)

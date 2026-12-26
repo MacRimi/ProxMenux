@@ -36,7 +36,7 @@ export function AuditLxc({ onClose, onRun }: { onClose: () => void; onRun: (targ
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{t("audit.lxc.title")}</DialogTitle>
-          <DialogDescription>{t("audit.lxc.description")} {t("audit.lxc.fail2ban")}</DialogDescription>
+          <DialogDescription>{t("audit.lxc.description")} {t("audit.lxc.sshRoot")} {t("audit.lxc.fail2ban")}</DialogDescription>
         </DialogHeader>
         {failed ? <p role="alert" className="text-sm text-destructive">{t("audit.lxc.unavailable")}</p>
           : !inventory ? <Loader2 className="h-5 w-5 animate-spin" />

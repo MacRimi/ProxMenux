@@ -87,6 +87,12 @@ for (const locale of ['en', 'es', 'de', 'fr', 'it', 'pt', 'ru', 'sk', 'sv']) {
     assert(guest.html.includes(esc(t('audit.presentation.reasons.' + item.affected[0].reason_key))));
     assert(guest.html.includes(esc(t('audit.checks.' + item.check_id + '.summary.result', item.summary_params))));
   }
+  const ssh = {...finding('guests.lxc_ssh_root', 'observation', 'INFO'),
+    summary_key: 'result', summary_params: {selected: '101, 102, 103', found: 1, unread: 0, restricted: '102', disabled: '103', absent: '—'},
+    affected: [{type: 'lxc', vmid: 101, classification: 'observation', reason_key: 'lxcSshRootYes'}]};
+  const sshPanel = render(locale, [ssh], 'complete', 'diagnostic').html;
+  assert(sshPanel.includes(esc(t('audit.presentation.reasons.lxcSshRootYes'))));
+  assert(sshPanel.includes(esc(t('audit.checks.guests.lxc_ssh_root.summary.result', ssh.summary_params))));
   const service = {...finding('guests.lxc_fail2ban', 'observation', 'INFO'),
     summary_key: 'result', summary_params: {selected: '101, 102, 103', found: 1, unread: 0, running: '102', absent: '103'},
     affected: [{type: 'lxc', vmid: 101, classification: 'observation', reason_key: 'lxcFail2banInactive'}]};

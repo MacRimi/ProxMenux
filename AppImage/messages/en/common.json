@@ -7747,6 +7747,8 @@
         "lxcFail2banFailed": "The Fail2ban service has failed",
         "lxcFail2banCountsUnknown": "The service is running but jail and ban counts could not be verified",
         "lxcFail2banUnknown": "Could not verify the package or service state",
+        "lxcSshUnknown": "Could not verify the OpenSSH server package or policy",
+        "lxcSshRootYes": "Global PermitRootLogin is set to yes",
         "lxcKernelImage": "Kernel image package installed",
         "lxcPrivilegedDocker": "Docker Engine package installed in a privileged container",
         "lxcPartialPackages": "Package installation or configuration incomplete",
@@ -7778,6 +7780,7 @@
       "run": "Assess with LXC checks",
       "title": "LXC package checks",
       "description": "For this assessment only, check the selected Debian and Ubuntu containers for kernel images, incomplete package installations and Docker Engine packages in privileged containers. Checks are read-only. Stopped containers stay stopped.",
+      "sshRoot": "Also read the global OpenSSH policy for root.",
       "select": "Select up to {limit} containers",
       "fail2ban": "Check the Fail2ban service and count jails and active bans where installed.",
       "empty": "No eligible Debian or Ubuntu containers on this node.",
@@ -8079,6 +8082,14 @@
           "summary": {
             "result": "LXC {selected} · Running {running} · Package absent {absent} · Inactive or failed {found} · Unverified {unread}",
             "counts": "LXC {selected} · Running (jails/bans) {running} · Package absent {absent} · Inactive or failed {found} · Unverified {unread}",
+            "evaluationFailed": "The check could not be evaluated"
+          }
+        },
+        "lxc_ssh_root": {
+          "title": "SSH root login in LXC",
+          "rationale": "Reads PermitRootLogin with sshd -T for installed OpenSSH servers. Match blocks, authentication methods and service state can change whether login is possible.",
+          "summary": {
+            "result": "LXC {selected} · Yes (count) {found} · Restricted {restricted} · No {disabled} · Package absent {absent} · Unverified (count) {unread}",
             "evaluationFailed": "The check could not be evaluated"
           }
         },

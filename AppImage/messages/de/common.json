@@ -7284,6 +7284,8 @@
         "lxcFail2banFailed": "Der Fail2ban-Dienst ist fehlgeschlagen",
         "lxcFail2banCountsUnknown": "Der Dienst läuft, aber die Anzahl der Jails und Sperren konnte nicht geprüft werden",
         "lxcFail2banUnknown": "Der Paket- oder Dienststatus konnte nicht geprüft werden",
+        "lxcSshUnknown": "Paket oder Richtlinie des OpenSSH-Servers konnte nicht geprüft werden",
+        "lxcSshRootYes": "PermitRootLogin ist global auf yes gesetzt",
         "lxcKernelImage": "Ein Kernel-Image-Paket ist installiert",
         "lxcPrivilegedDocker": "Docker-Engine-Paket in einem privilegierten Container installiert",
         "lxcPartialPackages": "Paketinstallation oder -konfiguration unvollständig",
@@ -7602,6 +7604,14 @@
           "summary": {
             "result": "LXC {selected} · Läuft {running} · Paket fehlt {absent} · Inaktiv oder fehlgeschlagen {found} · Nicht geprüft {unread}",
             "counts": "LXC {selected} · Läuft (Jails/Sperren) {running} · Paket fehlt {absent} · Inaktiv oder fehlgeschlagen {found} · Nicht geprüft {unread}",
+            "evaluationFailed": "Die Überprüfung konnte nicht ausgewertet werden"
+          }
+        },
+        "lxc_ssh_root": {
+          "title": "SSH-Anmeldung als root in LXC",
+          "rationale": "Liest bei installiertem OpenSSH-Server PermitRootLogin mit sshd -T. Ob die Anmeldung möglich ist, hängt auch von Match-Blöcken, Anmeldeverfahren und Dienststatus ab.",
+          "summary": {
+            "result": "LXC {selected} · Ja (Anzahl) {found} · Eingeschränkt {restricted} · Nein {disabled} · Paket fehlt {absent} · Ungeprüft (Anzahl) {unread}",
             "evaluationFailed": "Die Überprüfung konnte nicht ausgewertet werden"
           }
         },
@@ -8294,6 +8304,7 @@
       "run": "Mit LXC-Prüfung auswerten",
       "title": "Paketprüfung in LXC",
       "description": "Nur für diese Auswertung werden die ausgewählten Debian- und Ubuntu-Container auf Kernel-Images, unvollständig installierte Pakete und bei privilegierten Containern auf Docker-Engine-Pakete geprüft. Die Prüfung liest nur Daten. Gestoppte Container bleiben gestoppt.",
+      "sshRoot": "Auch die globale OpenSSH-Richtlinie für root wird gelesen.",
       "select": "Bis zu {limit} Container auswählen",
       "fail2ban": "Falls Fail2ban installiert ist, den Dienst prüfen und Jails sowie aktive Sperren zählen.",
       "empty": "Auf diesem Knoten gibt es keine geeigneten Debian- oder Ubuntu-Container.",

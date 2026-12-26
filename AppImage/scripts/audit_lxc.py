@@ -14,6 +14,9 @@ CHECK = "guests.lxc_kernel_images"
 DOCKER = "guests.lxc_privileged_docker"
 PARTIAL = "guests.lxc_partial_packages"
 CHECKS = frozenset((CHECK, DOCKER, PARTIAL))
+SSH = "guests.lxc_ssh_root"
+CHECKS |= {SSH}
+_SSHD = ("/usr/sbin/sshd", "-T")
 LIMIT = 8
 _RELEASE = ("/bin/cat", "/etc/os-release")
 _PACKAGES = ("/usr/bin/dpkg-query", "-W", r"-f=${db:Status-Status} ${Package}\n")
@@ -106,6 +109,8 @@ def _packages(text, config):
             found[PARTIAL] = "lxcPartialPackages"
         if package == "fail2ban" and status not in ("not-installed", "config-files"):
             found[FAIL2BAN] = "installed" if status == "installed" else "lxcUnreadable"
+        if package == "openssh-server" and status not in ("not-installed", "config-files"):
+            found[SSH] = "installed" if status == "installed" else "lxcUnreadable"
         if package.startswith("linux-image-") and not package.endswith(("-dbg", "-dbgsym")):
             if status == "installed":
                 found.setdefault(CHECK, "lxcKernelImage")
@@ -217,6 +222,66 @@ def _jail_counts(text):
                 seen.add(network)
                 bans += 1
     return (len(names), bans)
+
+
+def _policy_state(ctx, vmid, identity, argv, parse):
+    # Revalidate the target on both sides of the additional fixed probe.
+    # Neither the raw output nor diagnostic messages enter the audit cache.
+    try:
+        deadline = min(ctx._check_deadline, time.monotonic() + 8)
+        _verify(ctx.node, vmid, identity)
+        with native._scan_reservation(vmid):
+            native._guard(vmid, deadline, native.bounded_run)
+            _verify(ctx.node, vmid, identity)
+            data = _read(vmid, argv, deadline)
+            native._guard(vmid, deadline, native.bounded_run)
+            _verify(ctx.node, vmid, identity)
+        return parse(data)
+    except (native.ProbeError, OSError, UnicodeError) as exc:
+        return "lxcStopped" if isinstance(exc, native.ProbeError) and str(exc) == "guest_stopped" else "lxcUnreadable"
+
+
+def _ssh_root(data):
+    # -T expands Include and defaults, without simulating a client for Match.
+    lines = [line for line in data.split("\n") if line.lstrip().lower().startswith("permitrootlogin")]
+    if len(lines) != 1 or not data.endswith("\n"):
+        return "lxcUnreadable"
+    return {"permitrootlogin no": "disabled", "permitrootlogin yes": "lxcSshRootYes",
+            "permitrootlogin without-password": "restricted", "permitrootlogin prohibit-password": "restricted",
+            "permitrootlogin forced-commands-only": "restricted"}.get(lines[0], "lxcUnreadable")
+
+
+def ssh_root(ctx):
+    targets = getattr(ctx, "lxc_targets", {})
+    if not targets:
+        return None
+    groups = {"absent": [], "disabled": [], "restricted": []}
+    affected = []
+    found = unread = 0
+    for vmid, identity in sorted(targets.items()):
+        results = ctx._once(f"lxc:{vmid}:packages", lambda: _findings(ctx, vmid, identity))
+        state = results.get(SSH, "absent") if results is not None else "lxcUnreadable"
+        if state == "installed":
+            state = ctx._once(f"lxc:{vmid}:ssh", lambda: _policy_state(ctx, vmid, identity, _SSHD, _ssh_root))
+        if state in groups:
+            groups[state].append(str(vmid))
+            continue
+        if state == "lxcSshRootYes":
+            found += 1
+            level = audit_store.CLASS_OBSERVATION
+        else:
+            unread += 1
+            level = audit_store.CLASS_UNVERIFIED
+            if state != "lxcStopped":
+                state = "lxcSshUnknown"
+        affected.append({"type": "lxc", "vmid": vmid, "guest_identity": identity,
+                         "classification": level, "reason_key": state})
+    return {"classification": audit_store.CLASS_OBSERVATION if found else
+            audit_store.CLASS_UNVERIFIED if unread else audit_store.CLASS_CONFORMANT,
+            "summary_key": "result", "incomplete": bool(unread), "affected": affected,
+            "summary_params": {"selected": ", ".join(map(str, sorted(targets))),
+                               **{k: ", ".join(v) or "—" for k, v in groups.items()},
+                               "found": found, "unread": unread}}
 
 
 def _fail2ban_state(ctx, vmid, identity):

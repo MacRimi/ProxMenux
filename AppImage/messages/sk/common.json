@@ -7436,6 +7436,8 @@
         "lxcFail2banFailed": "Služba Fail2ban zlyhala",
         "lxcFail2banCountsUnknown": "Služba je spustená, ale počet pravidiel jail a blokovaní sa nepodarilo overiť",
         "lxcFail2banUnknown": "Stav balíka alebo služby sa nepodarilo overiť",
+        "lxcSshUnknown": "Balík alebo politiku servera OpenSSH sa nepodarilo overiť",
+        "lxcSshRootYes": "Globálna hodnota PermitRootLogin je yes",
         "lxcKernelImage": "Je nainštalovaný balík s obrazom jadra",
         "lxcPrivilegedDocker": "Balík Docker Engine je nainštalovaný v privilegovanom kontajneri",
         "lxcPartialPackages": "Nedokončená inštalácia alebo konfigurácia balíka",
@@ -7467,6 +7469,7 @@
       "run": "Vyhodnotiť aj s kontrolou LXC",
       "title": "Kontrola balíkov v LXC",
       "description": "Len pri tomto hodnotení sa vo vybraných kontajneroch Debian a Ubuntu skontrolujú obrazy jadra, nedokončené inštalácie balíkov a v privilegovaných kontajneroch aj balíky Docker Engine. Kontrola iba číta údaje. Zastavené kontajnery zostanú zastavené.",
+      "sshRoot": "Overí sa aj globálna politika OpenSSH pre root.",
       "select": "Vyberte najviac {limit} kontajnerov",
       "fail2ban": "Ak je Fail2ban nainštalovaný, overí službu a spočíta pravidlá jail a aktívne blokovania.",
       "empty": "Na tomto uzle nie sú žiadne vhodné kontajnery Debian ani Ubuntu.",
@@ -7766,6 +7769,14 @@
           "summary": {
             "result": "LXC {selected} · Spustená {running} · Bez balíka {absent} · Neaktívna alebo zlyhala {found} · Neoverené {unread}",
             "counts": "LXC {selected} · Spustená (pravidlá jail/blokovania) {running} · Bez balíka {absent} · Neaktívna alebo zlyhala {found} · Neoverené {unread}",
+            "evaluationFailed": "Kontrolu sa nepodarilo vyhodnotiť"
+          }
+        },
+        "lxc_ssh_root": {
+          "title": "Prihlásenie ako root cez SSH v LXC",
+          "rationale": "Ak je nainštalovaný server OpenSSH, príkaz sshd -T zistí hodnotu PermitRootLogin. Prihlásenie závisí aj od blokov Match, spôsobov overenia a stavu služby.",
+          "summary": {
+            "result": "LXC {selected} · Áno (spolu) {found} · Obmedzené {restricted} · Nie {disabled} · Balík chýba {absent} · Neoverené (spolu) {unread}",
             "evaluationFailed": "Kontrolu sa nepodarilo vyhodnotiť"
           }
         },

@@ -7284,6 +7284,8 @@
         "lxcFail2banFailed": "Fail2ban-tjänsten har misslyckats",
         "lxcFail2banCountsUnknown": "Tjänsten körs men antalet jails och blockeringar kunde inte verifieras",
         "lxcFail2banUnknown": "Det gick inte att verifiera paketets eller tjänstens status",
+        "lxcSshUnknown": "Kunde inte verifiera OpenSSH-serverns paket eller policy",
+        "lxcSshRootYes": "PermitRootLogin är globalt satt till yes",
         "lxcKernelImage": "Ett paket med en kärnavbild är installerat",
         "lxcPrivilegedDocker": "Docker Engine-paket installerat i en privilegierad container",
         "lxcPartialPackages": "Ett paket har inte installerats eller konfigurerats klart",
@@ -7602,6 +7604,14 @@
           "summary": {
             "result": "LXC {selected} · Körs {running} · Paket saknas {absent} · Inaktiv eller misslyckad {found} · Ej verifierad {unread}",
             "counts": "LXC {selected} · Körs (jails/blockeringar) {running} · Paket saknas {absent} · Inaktiv eller misslyckad {found} · Ej verifierad {unread}",
+            "evaluationFailed": "Kontrollen kunde inte utvärderas"
+          }
+        },
+        "lxc_ssh_root": {
+          "title": "SSH-inloggning som root i LXC",
+          "rationale": "Läser PermitRootLogin med sshd -T när OpenSSH-servern är installerad. Inloggning beror också på Match-block, autentiseringsmetoder och tjänstens status.",
+          "summary": {
+            "result": "LXC {selected} · Ja (antal) {found} · Begränsad {restricted} · Nej {disabled} · Paket saknas {absent} · Ej verifierat (antal) {unread}",
             "evaluationFailed": "Kontrollen kunde inte utvärderas"
           }
         },
@@ -8294,6 +8304,7 @@
       "run": "Utvärdera med LXC-kontroll",
       "title": "Paketkontroll i LXC",
       "description": "Endast vid denna granskning kontrolleras de valda Debian- och Ubuntu-containrarna för kärnavbilder, ofullständiga paketinstallationer och, i privilegierade containrar, Docker Engine-paket. Kontrollen läser bara data. Stoppade containrar startas inte.",
+      "sshRoot": "Läser även den globala OpenSSH-policyn för root.",
       "select": "Välj högst {limit} containrar",
       "fail2ban": "Om Fail2ban är installerat kontrolleras tjänsten och antalet jails och aktiva blockeringar.",
       "empty": "Inga lämpliga Debian- eller Ubuntu-containrar på den här noden.",

@@ -7284,6 +7284,8 @@
         "lxcFail2banFailed": "O serviço Fail2ban falhou",
         "lxcFail2banCountsUnknown": "O serviço está em execução, mas não foi possível verificar o número de jails e bloqueios",
         "lxcFail2banUnknown": "Não foi possível verificar o estado do pacote ou do serviço",
+        "lxcSshUnknown": "Não foi possível verificar o pacote ou a política do servidor OpenSSH",
+        "lxcSshRootYes": "O valor global de PermitRootLogin é yes",
         "lxcKernelImage": "Há um pacote de imagem do kernel instalado",
         "lxcPrivilegedDocker": "Pacote do Docker Engine instalado em um contêiner privilegiado",
         "lxcPartialPackages": "Instalação ou configuração de pacote incompleta",
@@ -7602,6 +7604,14 @@
           "summary": {
             "result": "LXC {selected} · Em execução {running} · Sem pacote {absent} · Inativo ou com falha {found} · Não verificado {unread}",
             "counts": "LXC {selected} · Em execução (jails/bloqueios) {running} · Sem pacote {absent} · Inativo ou com falha {found} · Não verificado {unread}",
+            "evaluationFailed": "A verificação não pôde ser avaliada"
+          }
+        },
+        "lxc_ssh_root": {
+          "title": "Acesso SSH como root nos LXC",
+          "rationale": "Consulta PermitRootLogin com sshd -T quando o servidor OpenSSH está instalado. O acesso depende também dos blocos Match, dos métodos de autenticação e do estado do serviço.",
+          "summary": {
+            "result": "LXC {selected} · Sim (total) {found} · Restrito {restricted} · Não {disabled} · Sem pacote {absent} · Não verificado (total) {unread}",
             "evaluationFailed": "A verificação não pôde ser avaliada"
           }
         },
@@ -8294,6 +8304,7 @@
       "run": "Avaliar com verificações LXC",
       "title": "Verificação de pacotes nos LXC",
       "description": "Somente nesta avaliação, os contêineres Debian e Ubuntu selecionados serão verificados quanto a imagens do kernel, instalações incompletas de pacotes e, nos contêineres privilegiados, pacotes do Docker Engine. A verificação é somente leitura. Contêineres parados permanecem parados.",
+      "sshRoot": "Também verifica a política global do OpenSSH para root.",
       "select": "Selecione até {limit} contêineres",
       "fail2ban": "Se o Fail2ban estiver instalado, verifica o serviço e conta as jails e os bloqueios ativos.",
       "empty": "Não há contêineres Debian ou Ubuntu compatíveis neste nó.",

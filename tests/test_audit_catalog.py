@@ -43,6 +43,7 @@ EXPECTED = {
     "system.swap_configured": "conformant", "system.filesystem_capacity": "conformant",
     "system.update_chain": "conformant", "system.notification_delivery": "conformant",
     "guests.lxc_fail2ban": "conformant",
+    "guests.lxc_ssh_root": "conformant",
     "guests.lxc_kernel_images": "conformant",
     "guests.lxc_privileged_docker": "conformant", "guests.lxc_partial_packages": "conformant",
     "guests.privileged_containers": "conformant", "guests.qemu_without_agent": "conformant",
@@ -696,6 +697,10 @@ class LxcKernelTests(unittest.TestCase):
         self.assertEqual(argv[:2], ["/usr/bin/env", "-i"])
         self.assertTrue(audit_lxc.guest_exec.is_command(argv[2:]))
         args = argv[argv.index("--") + 1:]
+        if args == ["/usr/sbin/sshd", "-T"]:
+            if isinstance(self.ssh, Exception):
+                raise self.ssh
+            return self.ssh
         if args == ["/bin/cat", "/etc/os-release"]:
             return self.release
         if args == ["/usr/bin/systemctl", "show", "--no-pager",
@@ -799,6 +804,42 @@ class LxcKernelTests(unittest.TestCase):
         self.file.write_text("ostype: debian\nhostname: another\n")
         self.assertEqual(checks._lxc_fail2ban(self.ctx)["classification"], "unverified")
         self.assertFalse(any("/usr/bin/systemctl" in command for command in self.argv))
+
+    def test_global_root_policy_only_for_installed_server(self):
+        check = checks._lxc_ssh_root
+        self.packages += "installed openssh-client\nconfig-files openssh-server\n"
+        self.assertEqual(self.result(check)["summary_params"]["absent"], "101")
+        self.packages = "installed dpkg\nhalf-installed openssh-server\n"
+        self.assertEqual(self.result(check)["classification"], "unverified")
+        self.packages = "installed dpkg\ninstalled openssh-server\n"
+        for value in ("no", "forced-commands-only", "without-password", "prohibit-password"):
+            self.ssh = f"port 22\npermitrootlogin {value}\n"
+            summary = self.result(check)["summary_params"]
+            self.assertEqual(summary["disabled" if value == "no" else "restricted"], "101")
+        self.ssh = "port 22\npermitrootlogin yes\n"
+        self.argv.clear()
+        checks._lxc_kernel_images(self.ctx)
+        self.assertEqual(check(self.ctx)["affected"][0]["reason_key"], "lxcSshRootYes")
+        self.assertEqual(check(self.ctx)["classification"], "observation")
+        self.assertEqual(len(self.argv), 7)
+
+    def test_invalid_ssh_policy_does_not_leak_or_pass(self):
+        self.packages += "installed openssh-server\n"
+        for self.ssh in ("", "permitrootlogin yes", "permitrootlogin no\npermitrootlogin yes\n",
+                         "permitrootlogin <script>\n", audit_lxc.native.ProbeError("timeout"),
+                         audit_lxc.native.ProbeError("output_limit")):
+            result = self.result(checks._lxc_ssh_root)
+            self.assertTrue(result["incomplete"])
+            self.assertEqual(result["classification"], "unverified")
+            self.assertNotIn("<script>", json.dumps(result))
+        self.status = "status: stopped"
+        self.assertEqual(self.result(checks._lxc_ssh_root)["affected"][0]["reason_key"], "lxcStopped")
+        self.status = "status: running"
+        checks._lxc_kernel_images(self.ctx)
+        self.file.write_text("ostype: debian\nhostname: replaced\n")
+        self.argv.clear()
+        self.assertEqual(checks._lxc_ssh_root(self.ctx)["classification"], "unverified")
+        self.assertEqual(self.argv, [])
 
     def test_engine_package_in_privileged_configuration_only(self):
         for extra, expected in (("", "observation"), ("unprivileged: 0\n", "observation"),
