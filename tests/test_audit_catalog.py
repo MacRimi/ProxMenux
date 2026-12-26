@@ -267,10 +267,21 @@ class CatalogTests(unittest.TestCase):
         self.ctx.responses[("pvesm", "list", "backups")] = (0, HEADER)
         self.assertEqual(self.result(checks._unmatched_archives)["classification"], "conformant")
 
+    def test_archive_review_accepts_renamed_and_legacy_archives(self):
+        self.ctx.responses[("pvesm", "list", "backups")] = (0, HEADER + "".join(
+            f"backups:backup/{name} {fmt} backup 1024 {vmid}\n" for name, fmt, vmid in (
+                ("vzdump-qemu-200-before-upgrade.vma.zst", "vma.zst", 200),
+                ("vzdump-lxc-101-2020_01_01-00_00_00.tar.bz2", "tar.bz2", 101),
+                ("vzdump-openvz-300-2015_01_01-00_00_00.tgz", "tgz", 300))))
+        result = self.result(checks._unmatched_archives)
+        self.assertEqual(result["classification"], "observation")
+        self.assertEqual([(o["vmid"], o["type"]) for o in result["affected"]], [(300, "lxc")])
+
     def test_archive_review_never_guesses_with_incomplete_input(self):
         cmd = ('pvesm', 'list', 'backups')
         for key, value in ((cmd, (1, "offline")), (cmd, (0, "bad header")),
                            (cmd, (0, HEADER + "backups:backup/vzdump-lxc-101-2026_01_01-00_00_00.tar tar backup 44 777\n")),
+                           (cmd, (0, HEADER + "backups:backup/vzdump-qemu-200-2026_01_01-00_00_00.tgz tgz backup 44 200\n")),
                            (VM_CMD, (0, '[]')), (VM_CMD, (1, "timeout")),
                            (DUMP_FS_CMD, (1, ""))):
             with patch.dict(self.ctx.responses, {key:value}):

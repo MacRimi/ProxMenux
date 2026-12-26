@@ -1547,14 +1547,16 @@ def _unmatched_archives(ctx):
                 continue
             if missing_dump:
                 return _unverified(f"{sid}: cannot locate listed backups")
+            # Same archive grammar as PVE, which also lists renamed and
+            # legacy (.tgz, bz2, openvz) archives under the guest's VMID.
             match = re.fullmatch(
-                r"vzdump-(lxc|qemu)-(\d+)-\d{4}_\d\d_\d\d-\d\d_\d\d_\d\d"
-                r"\.(tar|vma)(?:\.(?:zst|gz|lzo))?", volume.removeprefix(f"{sid}:backup/"))
-            if (not match or _volid_timestamp(volume) is None
-                    or (match[1] == "lxc") != (match[3] == "tar")
+                r"vzdump-(lxc|openvz|qemu)-(\d+)-.+"
+                r"\.(?:tgz|(tar|vma)(?:\.(?:gz|lzo|zst|bz2))?)",
+                volume.removeprefix(f"{sid}:backup/"))
+            if (not match or (match[1] == "qemu") != (match[3] == "vma")
                     or fields[4:] not in ([], [match[2]])):
                 return _unverified(f"{sid}: inconsistent backup identity")
-            archives[volume] = (int(match[2]), match[1])
+            archives[volume] = (int(match[2]), "qemu" if match[1] == "qemu" else "lxc")
 
     if not inspected:
         return None
