@@ -224,18 +224,29 @@ class ObservedStateRoutesTests(unittest.TestCase):
         self.assertEqual(self.row()["modal_cache_revision"], revision + 2)
         self.assertEqual(self.commands, [])
 
-    def test_list_hides_old_count_only_while_this_guests_marker_exists(self):
-        before = managed.get_registry()
+    def test_list_hides_package_results_only_while_this_guests_marker_exists(self):
+        baseline = managed.get_registry()
         self.marker.with_name('proxmenux-lxc-check-invalid-200').touch()
-        self.assertEqual(self.row()['update_check']['count'], 51)
-        self.marker.touch()
-        check = self.row()['update_check']
-        self.assertTrue(check['error'])
-        self.assertFalse(check['available'])
-        self.assertEqual((check['count'], check['packages']), (0, []))
-        self.marker.unlink()
-        self.assertEqual(self.row()['update_check']['count'], 51)
-        self.assertEqual(managed.get_registry(), before)
+        for stamp, stale in (('2020-01-01T00:00:00Z', True), ('2025-12-31T23:59:00Z', False)):
+            with self.subTest(stamp=stamp):
+                baseline['items'][0]['update_check'].update(last_check=stamp, latest='51:24:old')
+                self.assertTrue(managed._write_registry(baseline))
+                initial = self.row()['update_check']
+                self.assertEqual(initial['stale'], stale)
+                self.assertTrue(initial['available'])
+                self.assertEqual((initial['count'], initial['security_count']), (51, 24))
+                self.assertEqual(initial['latest'], '51:24:old')
+                self.marker.touch()
+                check = self.row()['update_check']
+                self.marker.unlink()
+                self.assertTrue(check['error'])
+                self.assertFalse(check['available'])
+                self.assertEqual((check['count'], check['security_count'], check['packages']), (0, 0, []))
+                self.assertIsNone(check['latest'])
+                self.assertEqual(check['last_check'], stamp)
+                self.assertEqual(check['stale'], stale)
+                self.assertEqual(self.row()['update_check'], initial)
+                self.assertEqual(managed.get_registry(), baseline)
         self.assertEqual(self.commands, [])
 
     def test_concurrent_expired_ip_reads_share_one_probe(self):

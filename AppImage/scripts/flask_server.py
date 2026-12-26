@@ -7208,9 +7208,9 @@ def _get_lxc_update_status_map() -> dict:
             'os_family': it.get('_os_family'),
         }
         if os.path.exists(f'/run/lock/proxmenux-lxc-check-invalid-{int(vmid)}'):
-            # Read-only projection: a failed/pending explicit check must not
-            # re-expose a former positive count after a persistence failure.
-            out[str(vmid)].update(available=False, count=0, packages=[],
+            # The combined app/Docker badge can still be visible. Hide the old
+            # OS counts and their fingerprint without changing the registry.
+            out[str(vmid)].update(available=False, count=0, security_count=0, packages=[], latest=None,
                 error='Latest explicit package check is running or failed; check again')
     return out
 

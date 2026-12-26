@@ -86,6 +86,7 @@ NODE_FILES = (
     "tests/test_proxmenux_version_row.cjs",
     "tests/test_lxc_update_jobs.cjs",
     "tests/lxc_updates/test_lxc_remove_ui.cjs",
+    "tests/lxc_updates/test_observed_state_ui.cjs",
     "tests/test_api_import_boundaries.cjs",
     "tests/test_api_errors.cjs",
     "tests/test_optimization_labels.cjs",
