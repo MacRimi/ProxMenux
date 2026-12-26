@@ -7296,6 +7296,10 @@
         "lxcFail2banUnknown": "Não foi possível verificar o estado do pacote ou do serviço",
         "lxcSshUnknown": "Não foi possível verificar o pacote ou a política do servidor OpenSSH",
         "lxcSshRootYes": "O valor global de PermitRootLogin é yes",
+        "lxcSshFailures": "Entradas identificadas como OpenSSH contêm mensagens de falha de autenticação",
+        "lxcSshLimited": "Somente as 200 entradas mais recentes identificadas como OpenSSH foram verificadas",
+        "lxcSshNoEntries": "Nenhuma entrada identificada como OpenSSH no período",
+        "lxcSshJournalUnknown": "Não foi possível ler ou verificar as entradas identificadas como OpenSSH",
         "lxcTcpWildcard": "Um serviço TCP está à escuta em todas as interfaces IPv4 ou IPv6",
         "lxcTcpWildcardUnknown": "Não foi possível verificar os serviços TCP à escuta",
         "lxcEmptyPassword": "Há pelo menos uma conta sem palavra-passe",
@@ -7649,6 +7653,14 @@
           "rationale": "Consulta PermitRootLogin com sshd -T quando o servidor OpenSSH está instalado. O acesso depende também dos blocos Match, dos métodos de autenticação e do estado do serviço. No Ubuntu com ativação por socket, o sshd -T falha até que a primeira conexão inicie o serviço, pelo que o resultado fica não verificado.",
           "summary": {
             "result": "LXC {selected} · Sim (total) {found} · Restrito {restricted} · Não {disabled} · Sem pacote {absent} · Não verificado (total) {unread}",
+            "evaluationFailed": "A verificação não pôde ser avaliada"
+          }
+        },
+        "lxc_ssh_failures": {
+          "title": "Mensagens de falha de autenticação SSH nos LXC",
+          "rationale": "Verifica até 200 das entradas mais recentes identificadas como OpenSSH desde a última inicialização, considerando apenas as últimas 24 horas. A identificação não confirma a origem. Uma mensagem de falha por si só não comprova um ataque.",
+          "summary": {
+            "result": "LXC {selected} · LXC com mensagens de falha {found} · VMID (mensagens/entradas verificadas) {counts} · LXC com resultado parcial ou sem verificação {unread}",
             "evaluationFailed": "A verificação não pôde ser avaliada"
           }
         },
@@ -8439,6 +8451,7 @@
       "lynisReport": "Consulta os relatórios existentes sem executar o Lynis.",
       "nftInput": "Verifica também as cadeias de entrada do nftables.",
       "sshRoot": "Também verifica a política global do OpenSSH para root.",
+      "sshFailures": "Conta as mensagens de falha nas entradas do registro identificadas como OpenSSH.",
       "select": "Selecione até {limit} contêineres",
       "fail2ban": "Se o Fail2ban estiver instalado, verifica o serviço e conta as jails e os bloqueios ativos.",
       "empty": "Não há contêineres Debian ou Ubuntu compatíveis neste nó.",

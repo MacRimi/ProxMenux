@@ -7448,6 +7448,10 @@
         "lxcFail2banUnknown": "Stav balíka alebo služby sa nepodarilo overiť",
         "lxcSshUnknown": "Balík alebo politiku servera OpenSSH sa nepodarilo overiť",
         "lxcSshRootYes": "Globálna hodnota PermitRootLogin je yes",
+        "lxcSshFailures": "Záznamy označené ako OpenSSH obsahujú správy o zlyhaní overenia",
+        "lxcSshLimited": "Skontrolovalo sa iba 200 najnovších záznamov označených ako OpenSSH",
+        "lxcSshNoEntries": "Za toto obdobie sa nenašli žiadne záznamy označené ako OpenSSH",
+        "lxcSshJournalUnknown": "Záznamy denníka označené ako OpenSSH sa nepodarilo prečítať alebo overiť",
         "lxcTcpWildcard": "Služba TCP počúva na všetkých rozhraniach IPv4 alebo IPv6",
         "lxcTcpWildcardUnknown": "Nepodarilo sa overiť počúvajúce služby TCP",
         "lxcEmptyPassword": "Aspoň jeden účet nemá nastavené heslo",
@@ -7502,6 +7506,7 @@
       "lynisReport": "Prečítať existujúce správy bez spustenia Lynis.",
       "nftInput": "Overia sa aj vstupné reťazce nftables.",
       "sshRoot": "Overí sa aj globálna politika OpenSSH pre root.",
+      "sshFailures": "Spočítajú sa správy o zlyhaní v záznamoch denníka označených ako OpenSSH.",
       "select": "Vyberte najviac {limit} kontajnerov",
       "fail2ban": "Ak je Fail2ban nainštalovaný, overí službu a spočíta pravidlá jail a aktívne blokovania.",
       "empty": "Na tomto uzle nie sú žiadne vhodné kontajnery Debian ani Ubuntu.",
@@ -7818,6 +7823,14 @@
           "rationale": "Ak je nainštalovaný server OpenSSH, príkaz sshd -T zistí hodnotu PermitRootLogin. Prihlásenie závisí aj od blokov Match, spôsobov overenia a stavu služby. V Ubuntu s aktiváciou cez socket príkaz sshd -T zlyhá, kým prvé pripojenie nespustí službu, preto výsledok zostane neoverený.",
           "summary": {
             "result": "LXC {selected} · Áno (spolu) {found} · Obmedzené {restricted} · Nie {disabled} · Balík chýba {absent} · Neoverené (spolu) {unread}",
+            "evaluationFailed": "Kontrolu sa nepodarilo vyhodnotiť"
+          }
+        },
+        "lxc_ssh_failures": {
+          "title": "Správy o zlyhaní overenia cez SSH v LXC",
+          "rationale": "Kontroluje sa najviac 200 najnovších záznamov označených ako OpenSSH od spustenia kontajnera za posledných 24 hodín. Označenie nepotvrdzuje pôvod správy. Samotná správa o zlyhaní nedokazuje útok.",
+          "summary": {
+            "result": "LXC {selected} · LXC so správami o zlyhaní {found} · VMID (správy/skontrolované záznamy) {counts} · LXC s čiastočným alebo neovereným výsledkom {unread}",
             "evaluationFailed": "Kontrolu sa nepodarilo vyhodnotiť"
           }
         },

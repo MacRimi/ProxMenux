@@ -7296,6 +7296,10 @@
         "lxcFail2banUnknown": "Der Paket- oder Dienststatus konnte nicht geprüft werden",
         "lxcSshUnknown": "Paket oder Richtlinie des OpenSSH-Servers konnte nicht geprüft werden",
         "lxcSshRootYes": "PermitRootLogin ist global auf yes gesetzt",
+        "lxcSshFailures": "Als OpenSSH gekennzeichnete Einträge melden fehlgeschlagene Anmeldungen",
+        "lxcSshLimited": "Nur die neuesten 200 als OpenSSH gekennzeichneten Einträge wurden geprüft",
+        "lxcSshNoEntries": "Für diesen Zeitraum wurden keine als OpenSSH gekennzeichneten Einträge gefunden",
+        "lxcSshJournalUnknown": "Als OpenSSH gekennzeichnete Journaleinträge konnten nicht gelesen oder geprüft werden",
         "lxcTcpWildcard": "Ein TCP-Dienst lauscht an allen IPv4- oder IPv6-Schnittstellen",
         "lxcTcpWildcardUnknown": "Lauschende TCP-Dienste konnten nicht geprüft werden",
         "lxcEmptyPassword": "Mindestens ein Konto hat kein Passwort",
@@ -7649,6 +7653,14 @@
           "rationale": "Liest bei installiertem OpenSSH-Server PermitRootLogin mit sshd -T. Ob die Anmeldung möglich ist, hängt auch von Match-Blöcken, Anmeldeverfahren und Dienststatus ab. Unter Ubuntu mit Socket-Aktivierung schlägt sshd -T fehl, bis die erste Verbindung den Dienst startet; das Ergebnis bleibt dann ungeprüft.",
           "summary": {
             "result": "LXC {selected} · Ja (Anzahl) {found} · Eingeschränkt {restricted} · Nein {disabled} · Paket fehlt {absent} · Ungeprüft (Anzahl) {unread}",
+            "evaluationFailed": "Die Überprüfung konnte nicht ausgewertet werden"
+          }
+        },
+        "lxc_ssh_failures": {
+          "title": "Meldungen über fehlgeschlagene SSH-Anmeldungen in LXC",
+          "rationale": "Prüft bis zu 200 der neuesten als OpenSSH gekennzeichneten Journaleinträge seit dem letzten Start, höchstens für die letzten 24 Stunden. Die Kennzeichnung bestätigt die Herkunft nicht. Eine Fehlermeldung allein belegt keinen Angriff.",
+          "summary": {
+            "result": "LXC {selected} · LXC mit Fehlermeldungen {found} · VMID (Meldungen/geprüfte Einträge) {counts} · LXC mit unvollständigem oder ungeprüftem Ergebnis {unread}",
             "evaluationFailed": "Die Überprüfung konnte nicht ausgewertet werden"
           }
         },
@@ -8439,6 +8451,7 @@
       "lynisReport": "Vorhandene Berichte lesen, ohne Lynis auszuführen.",
       "nftInput": "Prüft auch die Eingangsketten von nftables.",
       "sshRoot": "Auch die globale OpenSSH-Richtlinie für root wird gelesen.",
+      "sshFailures": "Zählt Fehlermeldungen in den als OpenSSH gekennzeichneten Journaleinträgen.",
       "select": "Bis zu {limit} Container auswählen",
       "fail2ban": "Falls Fail2ban installiert ist, den Dienst prüfen und Jails sowie aktive Sperren zählen.",
       "empty": "Auf diesem Knoten gibt es keine geeigneten Debian- oder Ubuntu-Container.",

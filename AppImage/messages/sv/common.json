@@ -7296,6 +7296,10 @@
         "lxcFail2banUnknown": "Det gick inte att verifiera paketets eller tjänstens status",
         "lxcSshUnknown": "Kunde inte verifiera OpenSSH-serverns paket eller policy",
         "lxcSshRootYes": "PermitRootLogin är globalt satt till yes",
+        "lxcSshFailures": "Poster märkta med OpenSSH innehåller meddelanden om misslyckade inloggningar",
+        "lxcSshLimited": "Endast de senaste 200 posterna märkta med OpenSSH granskades",
+        "lxcSshNoEntries": "Inga poster märkta med OpenSSH hittades för perioden",
+        "lxcSshJournalUnknown": "Det gick inte att läsa eller verifiera journalposter märkta med OpenSSH",
         "lxcTcpWildcard": "En TCP-tjänst lyssnar på alla IPv4- eller IPv6-gränssnitt",
         "lxcTcpWildcardUnknown": "Kunde inte kontrollera lyssnande TCP-tjänster",
         "lxcEmptyPassword": "Minst ett konto saknar lösenord",
@@ -7649,6 +7653,14 @@
           "rationale": "Läser PermitRootLogin med sshd -T när OpenSSH-servern är installerad. Inloggning beror också på Match-block, autentiseringsmetoder och tjänstens status. På Ubuntu med socketaktivering misslyckas sshd -T tills den första anslutningen startar tjänsten, så resultatet förblir ej verifierat.",
           "summary": {
             "result": "LXC {selected} · Ja (antal) {found} · Begränsad {restricted} · Nej {disabled} · Paket saknas {absent} · Ej verifierat (antal) {unread}",
+            "evaluationFailed": "Kontrollen kunde inte utvärderas"
+          }
+        },
+        "lxc_ssh_failures": {
+          "title": "Meddelanden om misslyckade SSH-inloggningar i LXC",
+          "rationale": "Granskar upp till 200 av de senaste journalposterna märkta med OpenSSH sedan senaste start, högst 24 timmar bakåt. Märkningen bekräftar inte ursprunget. Ett enstaka felmeddelande är inget bevis för en attack.",
+          "summary": {
+            "result": "LXC {selected} · LXC med felmeddelanden {found} · VMID (meddelanden/granskade poster) {counts} · LXC med ofullständigt eller ej verifierat resultat {unread}",
             "evaluationFailed": "Kontrollen kunde inte utvärderas"
           }
         },
@@ -8439,6 +8451,7 @@
       "lynisReport": "Läs befintliga rapporter utan att köra Lynis.",
       "nftInput": "Kontrollerar även indatakedjor i nftables.",
       "sshRoot": "Läser även den globala OpenSSH-policyn för root.",
+      "sshFailures": "Räknar felmeddelanden i journalposter märkta med OpenSSH.",
       "select": "Välj högst {limit} containrar",
       "fail2ban": "Om Fail2ban är installerat kontrolleras tjänsten och antalet jails och aktiva blockeringar.",
       "empty": "Inga lämpliga Debian- eller Ubuntu-containrar på den här noden.",

@@ -48,6 +48,7 @@ EXPECTED = {
     "system.update_chain": "conformant", "system.notification_delivery": "conformant",
     "guests.lxc_fail2ban": "conformant",
     "guests.lxc_ssh_root": "conformant",
+    "guests.lxc_ssh_failures": "conformant",
     "guests.lxc_wildcard_tcp": "unverified",
     "guests.lxc_empty_passwords": "unverified",
     "guests.lxc_nft_input": "unverified",
@@ -236,7 +237,8 @@ class CatalogTests(unittest.TestCase):
 
     def result(self, fn): return evaluate(fn, self.ctx)
 
-    @patch.object(audit_lxc, "_inspect", return_value={audit_lxc.FAIL2BAN: "absent", audit_lxc.LYNIS: (NOW, 80, 0)})
+    @patch.object(audit_lxc, "_inspect", return_value={audit_lxc.FAIL2BAN: "absent", audit_lxc.LYNIS: (NOW, 80, 0),
+                                                       audit_lxc.SSH_FAILURES: (0, 3)})
     def test_every_check_has_a_real_fixture(self, inspect):
         self.ctx.lxc_targets = {101: "a" * 64}
         self.ctx.lxc_activity = {}
@@ -753,6 +755,7 @@ class LxcKernelTests(unittest.TestCase):
         self.status = "status: running"
         self.packages = "installed dpkg\n"
         self.lynis = "absent\n"
+        self.ssh_counts = "0 1\n"
         self.argv = []
         run = patch.object(audit_lxc.native, "bounded_run", side_effect=self.probe)
         run.start()
@@ -783,6 +786,10 @@ class LxcKernelTests(unittest.TestCase):
             if isinstance(self.lynis, Exception):
                 raise self.lynis
             return self.lynis
+        if args == list(audit_lxc._SSH_FAILURES):
+            if isinstance(self.ssh_counts, Exception):
+                raise self.ssh_counts
+            return self.ssh_counts
         if args == ["/usr/sbin/sshd", "-T"]:
             if isinstance(self.ssh, Exception):
                 raise self.ssh
@@ -1021,7 +1028,7 @@ class LxcKernelTests(unittest.TestCase):
             if check.check_id in audit_lxc.CHECKS:
                 check.evaluate(self.ctx)
         self.assertEqual(self.argv.count(["pct", "status", "101"]), 2)
-        self.assertEqual(len(self.argv), 11)
+        self.assertEqual(len(self.argv), 12)
         self.status = "status: stopped"
         self.assertEqual(self.result(checks._lxc_nft_input)["affected"][0]["reason_key"], "lxcStopped")
 
@@ -1041,7 +1048,7 @@ class LxcKernelTests(unittest.TestCase):
         checks._lxc_kernel_images(self.ctx)
         self.assertEqual(check(self.ctx)["affected"][0]["reason_key"], "lxcSshRootYes")
         self.assertEqual(check(self.ctx)["classification"], "observation")
-        self.assertEqual(len(self.argv), 6)
+        self.assertEqual(len(self.argv), 7)
 
     def test_invalid_ssh_policy_does_not_leak_or_pass(self):
         self.packages += "installed openssh-server\n"
@@ -1060,6 +1067,61 @@ class LxcKernelTests(unittest.TestCase):
         self.argv.clear()
         self.assertEqual(checks._lxc_ssh_root(self.ctx)["classification"], "unverified")
         self.assertEqual(self.argv, [])
+
+    def test_ssh_failure_observations_require_opt_in_and_share_the_guarded_inventory(self):
+        check = checks._lxc_ssh_failures
+        self.assertIsNone(self.result(check))
+        self.assertFalse(any(args[-1] == audit_lxc._SSH_FAILURES[-1] for args in self.argv))
+        self.packages += "installed openssh-server\n"
+        self.ssh = "permitrootlogin no\n"
+        self.ssh_counts = "2 4\n"
+        checks._lxc_ssh_root(self.ctx)
+        result = check(self.ctx)
+        self.assertEqual(result["summary_params"]["counts"], "101 (2/4)")
+        self.assertEqual(result["classification"], "observation")
+        self.assertEqual(result["affected"][0]["reason_key"], "lxcSshFailures")
+        self.assertEqual(sum(cmd[-1] == audit_lxc._SSH_FAILURES[-1] for cmd in self.argv), 1)
+        self.ssh_counts = "0 200\n"
+        self.assertEqual(self.result(check)["classification"], "conformant")
+        self.status = "status: stopped"
+        self.assertEqual(self.result(check)["affected"][0]["reason_key"], "lxcStopped")
+        self.ctx.lxc_targets = {}
+        self.argv.clear()
+        self.assertIsNone(self.result(check))
+        self.assertEqual(self.argv, [])
+
+    def test_ssh_failure_empty_limited_and_unreadable_samples_cannot_pass(self):
+        self.packages += "installed openssh-server\n"
+        self.ssh = "permitrootlogin no\n"
+        for self.ssh_counts, reason in (("0 0\n", "lxcSshNoEntries"), ("0 201\n", "lxcSshLimited"),
+                                        ("1 201\n", "lxcSshLimited")):
+            result = self.result(checks._lxc_ssh_failures)
+            self.assertEqual(result["affected"][0]["reason_key"], reason)
+            self.assertTrue(result["incomplete"])
+            self.assertNotEqual(result["classification"], "conformant")
+        self.assertEqual(result["summary_params"]["counts"], "101 (1/200)")
+        for self.ssh_counts in ("", "1 0\n", "201 201\n", "1 202\n", "0 1", "0 1\nprivate\n",
+                                audit_lxc.native.ProbeError("timeout"), audit_lxc.native.ProbeError("private")):
+            result = self.result(checks._lxc_ssh_failures)
+            self.assertEqual(result["classification"], "unverified")
+            self.assertEqual(result["affected"][0]["reason_key"], "lxcSshJournalUnknown")
+            self.assertNotIn("private", str(result))
+        self.file.write_text("ostype: debian\nhostname: replaced\n")
+        self.argv.clear()
+        self.assertEqual(self.result(checks._lxc_ssh_failures)["classification"], "unverified")
+        self.assertEqual(self.argv, [])
+
+    def test_ssh_failure_summary_reports_partial_guests_separately(self):
+        samples = ((3, 201), (0, 9), (0, 0), "absent", "lxcStopped")
+        for vmid, sample in enumerate(samples, 101):
+            self.ctx.lxc_targets[vmid] = "a" * 64
+            self.ctx._cache[f"lxc:{vmid}:packages"] = {audit_lxc.SSH_FAILURES: sample}
+        result = checks._lxc_ssh_failures(self.ctx)
+        self.assertEqual(result["summary_params"], {"selected": "101, 102, 103, 105",
+                         "counts": "101 (3/200), 102 (0/9)", "found": 1, "unread": 3})
+        self.assertEqual(result["classification"], "unverified")
+        self.assertEqual([row["vmid"] for row in result["affected"]], [101, 103, 105])
+        self.assertTrue(result["incomplete"])
 
     def test_tcp_listener_local_endpoints_only(self):
         check = checks._lxc_wildcard_tcp
