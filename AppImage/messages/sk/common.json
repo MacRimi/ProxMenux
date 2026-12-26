@@ -7516,6 +7516,15 @@
     },
     "checks": {
       "backup": {
+        "unmatched_archives": {
+          "title": "Lokálne zálohy bez zodpovedajúceho VMID",
+          "rationale": "Porovnáva VMID lokálnych archívov vzdump s identifikátormi všetkých VM a kontajnerov LXC v klastri. Vynecháva PBS a zdieľané úložiská. Archív mohol byť importovaný alebo zámerne ponechaný. Najprv overte jeho pôvod a pravidlá uchovávania.",
+          "summary": {
+            "none": "Všetky VMID v skontrolovaných archívoch sú stále registrované.",
+            "found": "Lokálne zálohy bez zodpovedajúceho VMID: {count}",
+            "evaluationFailed": "Nepodarilo sa overiť zoznam archívov alebo inventár klastra."
+          }
+        },
         "guest_coverage": {
           "title": "Pokrytie zálohami",
           "rationale": "Povolené zálohovacie úlohy na tomto uzle, VM a LXC, ktoré vyberajú, a údaje z nich vylúčené. Nastavené pokrytie ešte nedokazuje, že záloha je použiteľná. Pravidlá určujú, či má byť nezahrnutý VM alebo LXC chránený.",

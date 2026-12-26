@@ -7829,6 +7829,15 @@
     },
     "checks": {
       "backup": {
+        "unmatched_archives": {
+          "title": "Local backups without a matching VMID",
+          "rationale": "Compares VMIDs in local vzdump archives with all VM and LXC IDs in the cluster. Excludes PBS and shared storage. An archive may have been imported or kept intentionally. Check its origin and retention policy before taking any action.",
+          "summary": {
+            "none": "All VMIDs in the archives checked are still registered.",
+            "found": "Local backups without a matching VMID: {count}",
+            "evaluationFailed": "Could not verify the archive or cluster inventory."
+          }
+        },
         "guest_coverage": {
           "title": "Backup coverage",
           "explanation": "A backup protects only what a job actually selects. This check pairs the guests on this node with the jobs that run here, so a guest nobody backs up appears as such instead of being assumed to be covered by something else.",
