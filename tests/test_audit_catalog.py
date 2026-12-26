@@ -43,6 +43,7 @@ EXPECTED = {
     "system.swap_configured": "conformant", "system.filesystem_capacity": "conformant",
     "system.update_chain": "conformant", "system.notification_delivery": "conformant",
     "guests.lxc_kernel_images": "conformant",
+    "guests.lxc_privileged_docker": "conformant", "guests.lxc_partial_packages": "conformant",
     "guests.privileged_containers": "conformant", "guests.qemu_without_agent": "conformant",
     "guests.autostart": "conformant", "guests.stuck_snapshots": "conformant",
     "guests.cpu_host_type": "conformant", "guests.replication_state": "conformant",
@@ -216,10 +217,10 @@ class CatalogTests(unittest.TestCase):
 
     def result(self, fn): return evaluate(fn, self.ctx)
 
-    @patch.object(audit_lxc, "_inspect", return_value=False)
+    @patch.object(audit_lxc, "_inspect", return_value={})
     def test_every_check_has_a_real_fixture(self, inspect):
         self.ctx.lxc_targets = {101: "a" * 64}
-        self.ctx.source = lambda key: None
+        self.ctx._once = engine.AuditContext()._once
         self.assertEqual({c.check_id for c in engine.registered_checks()}, set(EXPECTED))
         for c in engine.registered_checks():
             with self.subTest(check=c.check_id):
@@ -678,8 +679,8 @@ class LxcKernelTests(unittest.TestCase):
         run.start()
         self.addCleanup(run.stop)
 
-    def configure(self, system):
-        config = f"ostype: {system}\nhostname: test\n[old]\nostype: alpine\n"
+    def configure(self, system, extra=""):
+        config = f"ostype: {system}\nhostname: test\n{extra}[old]\nostype: alpine\nunprivileged: 1\n"
         self.file.write_text(config)
         self.ctx._cache["lxc_configs"] = {101: config}
         item, = audit_lxc.choices(self.ctx)
@@ -701,8 +702,56 @@ class LxcKernelTests(unittest.TestCase):
             raise self.packages
         return self.packages
 
-    def result(self):
-        return checks._lxc_kernel_images(self.ctx)
+    def result(self, check=checks._lxc_kernel_images):
+        # Each call represents a fresh assessment with the same selection.
+        ctx = engine.AuditContext()
+        ctx._check_deadline = self.ctx._check_deadline
+        ctx.lxc_targets = self.ctx.lxc_targets
+        return check(ctx)
+
+    def test_selected_checks_share_one_read_and_keep_findings_independent(self):
+        self.packages += "installed docker-ce\nhalf-configured test-pkg\ninstalled linux-image-amd64\n"
+        docker = checks._lxc_privileged_docker(self.ctx)
+        partial = checks._lxc_partial_packages(self.ctx)
+        kernel = checks._lxc_kernel_images(self.ctx)
+        self.assertEqual(len(self.argv), 4)
+        self.assertEqual(docker["classification"], "observation")
+        self.assertEqual(docker["affected"][0]["reason_key"], "lxcPrivilegedDocker")
+        self.assertEqual(partial["classification"], "warning")
+        self.assertEqual(partial["affected"][0]["reason_key"], "lxcPartialPackages")
+        self.assertEqual(kernel["classification"], "warning")
+        self.assertNotIn("test-pkg", json.dumps([docker, kernel, partial]))
+
+    def test_engine_package_in_privileged_configuration_only(self):
+        for extra, expected in (("", "observation"), ("unprivileged: 0\n", "observation"),
+                                ("unprivileged: 1\n", "conformant"), ("unprivileged: yes\n", "conformant"),
+                                ("unprivileged: 1\nunprivileged: 0\n", "unverified"), ("unprivileged: ?\n", "unverified")):
+            with self.subTest(extra=extra):
+                self.configure("ubuntu", extra)
+                self.packages = "installed dpkg\ninstalled docker.io\n"
+                self.assertEqual(self.result(checks._lxc_privileged_docker)["classification"], expected)
+                if expected != "unverified":
+                    self.assertEqual(evaluate(checks._privileged_containers, self.ctx)["classification"], expected)
+        self.configure("debian")
+        self.packages = ("installed dpkg\ninstalled docker-ce-cli\ninstalled docker-compose\n"
+                         "installed docker\ninstalled containerd.io\nconfig-files docker-ce\n")
+        self.assertEqual(self.result(checks._lxc_privileged_docker)["classification"], "conformant")
+
+    def test_partial_packages_do_not_mask_unrelated_results(self):
+        self.packages += "unpacked normal\ntriggers-pending trigger\nconfig-files removed\n"
+        self.assertEqual(self.result(checks._lxc_partial_packages)["classification"], "conformant")
+        self.packages += "half-installed linux-image-generic\n"
+        self.assertEqual(self.result()["classification"], "unverified")
+        self.assertEqual(self.result(checks._lxc_partial_packages)["classification"], "warning")
+        self.assertEqual(self.result(checks._lxc_privileged_docker)["classification"], "conformant")
+
+    def test_a_failed_probe_is_shared_without_retrying_or_copying_output(self):
+        self.packages += "installed docker-ce\ninstalled <script>\n"
+        for check in (checks._lxc_partial_packages, checks._lxc_kernel_images, checks._lxc_privileged_docker):
+            result = check(self.ctx)
+            self.assertEqual(result["classification"], "unverified")
+            self.assertNotIn("<script>", json.dumps(result))
+        self.assertEqual(len(self.argv), 3)
 
     def test_inventory_and_normal_runs_never_probe_guests(self):
         self.ctx.lxc_targets = {}

@@ -442,23 +442,28 @@ class StoreTests(unittest.TestCase):
 
     def test_guest_selection_is_persisted_and_different_targets_are_not_a_fix(self):
         audit = engine.audit_lxc
-        selected = [c for c in engine.registered_checks() if c.check_id == audit.CHECK]
+        selected = [c for c in engine.registered_checks() if c.check_id in audit.CHECKS]
+        affected = {audit.CHECK: "lxcKernelImage", audit.PARTIAL: "lxcPartialPackages"}
         def run(*ids):
             targets = [{"vmid": i, "identity": "a" * 64} for i in ids]
             return engine.run_assessment("full", lxc_targets=targets or None)
         with patch.object(engine, "registered_checks", return_value=selected), patch.object(
                 engine.AuditContext, "run", return_value=(0, "")), patch.object(
                 engine.AuditContext, "monitor_snapshot", {}), patch.object(
-                audit, "_inspect", side_effect=[True, False, False, True, False, False, False]) as probe:
+                audit, "_inspect", side_effect=[affected, {}, {}, affected, {}, {}, {}]) as probe:
             self.assertEqual(store.get_findings(run()), [])
             probe.assert_not_called()
             warning, swapped, different, fixed = run(101, 102), run(101, 102), run(102), run(101, 102)
             self.assertEqual(store.get_run(warning)["metadata"]["lxc_kernel_targets"],
                              {"101": "a" * 64, "102": "a" * 64})
-            self.assertTrue(engine.compare_runs(warning, swapped)["new"])
+            self.assertEqual(probe.call_count, 7)
+            self.assertEqual({f["check_id"] for f in engine.compare_runs(warning, swapped)["new"]},
+                             {audit.CHECK, audit.PARTIAL})
             self.assertFalse(engine.compare_runs(warning, different)["resolved"])
-            self.assertTrue(engine.compare_runs(warning, different)["unverified"])
-            self.assertTrue(engine.compare_runs(warning, fixed)["resolved"])
+            self.assertEqual({f["check_id"] for f in engine.compare_runs(warning, different)["unverified"]},
+                             audit.CHECKS)
+            self.assertEqual({f["check_id"] for f in engine.compare_runs(warning, fixed)["resolved"]},
+                             {audit.CHECK, audit.PARTIAL})
 
     def test_malformed_result_does_not_abort_remaining_checks(self):
         for bad in (False, [], {'affected': [None]}, {'affected': 'invalid'}):
@@ -622,17 +627,22 @@ class EngineTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             engine.run_assessment(only_areas={"invented"})
 
-    def test_catalog_has_44_distinct_checks(self):
+    def test_catalog_has_46_distinct_checks(self):
         registered = engine.registered_checks()
-        self.assertEqual(len(registered), 44)
-        self.assertEqual(len({c.check_id for c in registered}), 44)
+        self.assertEqual(len(registered), 46)
+        self.assertEqual(len({c.check_id for c in registered}), 46)
         for c in registered:
             self.assertTrue(c.check_id.startswith(c.area + "."))
 
     def test_locales_have_new_states_and_matching_placeholders(self):
         root = Path(__file__).resolve().parents[1] / "AppImage/messages"
-        for locale in ("en", "es", "de", "fr", "it", "pt", "sk", "sv"):
+        for locale in ("en", "es", "de", "fr", "it", "pt", "ru", "sk", "sv"):
             audit = json.loads((root / locale / "common.json").read_text())["audit"]
+            self.assertTrue(audit["lxc"]["title"])
+            for check in engine.audit_lxc.CHECKS:
+                message = audit["checks"]["guests"][check.split(".")[1]]["summary"]["result"]
+                for field in ("{selected}", "{found}", "{unread}"):
+                    self.assertIn(field, message)
             self.assertEqual({area+'.'+name for area, names in audit['checks'].items() for name in names},
                              {check.check_id for check in engine.registered_checks()})
             self.assertIn("unknown", audit["states"])

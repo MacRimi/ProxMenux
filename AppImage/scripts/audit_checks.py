@@ -527,7 +527,7 @@ class AuditContext:
                 "boot_id": local("/proc/sys/kernel/random/boot_id"),
                 "proxmenux_version": version, "pve_version": pve.strip() if rc == 0 else None,
                 "catalog_version": CATALOG_VERSION,
-                "scope": ("local node; selected LXC kernel image packages" if self.lxc_targets
+                "scope": ("local node; selected LXC packages" if self.lxc_targets
                           else "local node; no guest interior probes"),
                 **({"lxc_kernel_targets": {str(k): v for k, v in self.lxc_targets.items()}}
                    if self.lxc_targets else {}),
@@ -596,7 +596,7 @@ def run_assessment(profile: str = "full",
     if lxc_targets:
         ctx.lxc_targets = audit_lxc.selection(lxc_targets, profile, only_areas)
     else:
-        checks = [c for c in checks if c.check_id != audit_lxc.CHECK]
+        checks = [c for c in checks if c.check_id not in audit_lxc.CHECKS]
     exceptions = audit_store.active_exceptions()
     metadata = ctx.metadata(checks)
     if run_id is None:
@@ -762,7 +762,7 @@ def compare_runs(base_run: str, other_run: str) -> dict[str, list[dict]]:
     worse, better = [], []
     for check_id, current in other.items():
         previous = base.get(check_id)
-        if check_id == audit_lxc.CHECK and previous:
+        if check_id in audit_lxc.CHECKS and previous:
             # A different selection (including a reused VMID) cannot prove
             # that the previously observed guest is now clean.
             def targets(run):
@@ -783,7 +783,7 @@ def compare_runs(base_run: str, other_run: str) -> dict[str, list[dict]]:
             new.append(current)
         elif now and was:
             moved = _movement(previous, current)
-            if (check_id == audit_lxc.CHECK and moved == 0
+            if (check_id in audit_lxc.CHECKS and moved == 0
                     and previous.get("scope") != current.get("scope")):
                 # Same warning count, different affected containers.
                 new.append(current)

@@ -22,7 +22,7 @@
           "p": "<strong>Esegui valutazione</strong> avvia un'esecuzione con il profilo selezionato in <strong>Rapporto</strong>. La vista mostra la data dell'ultima esecuzione e il tempo trascorso."
         },
         {
-          "p": "In Audit completo o Diagnosi rapida, scegli <strong>Valuta con i controlli LXC</strong> per cercare le immagini del kernel installate in un massimo di otto container Debian o Ubuntu. Solo gli amministratori possono scegliere i container, per la sola valutazione corrente. I container arrestati o inaccessibili risultano non verificati."
+          "p": "In Audit completo o Diagnosi rapida, scegli <strong>Valuta con i controlli LXC</strong> per cercare immagini del kernel, installazioni di pacchetti incomplete e, nei container privilegiati, pacchetti Docker Engine. Solo gli amministratori possono scegliere fino a otto container Debian o Ubuntu per ogni valutazione. I container arrestati o inaccessibili risultano non verificati."
         }
       ]
     },

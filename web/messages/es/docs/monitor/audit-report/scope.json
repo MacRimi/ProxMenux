@@ -18,7 +18,7 @@
             "items": [
               "La configuración y el estado del nodo local.",
               "La configuración declarada de las VM y los LXC.",
-              "En los perfiles completo y de diagnóstico, los administradores pueden seleccionar hasta ocho contenedores Debian o Ubuntu para comprobar, solo en esa evaluación y en modo de solo lectura, si hay imágenes de kernel instaladas. Los contenedores apagados siguen apagados.",
+              "En los perfiles completo y de diagnóstico, los administradores pueden seleccionar hasta ocho LXC Debian o Ubuntu para esa evaluación. Una consulta de solo lectura busca imágenes del kernel, paquetes a medio instalar o configurar y paquetes de Docker Engine en contenedores privilegiados. No comprueba si Docker está en ejecución ni arranca los contenedores apagados.",
               "El estado del almacenamiento tal como lo conoce Proxmox VE.",
               "El historial disponible de backups y verificaciones.",
               "Los datos SMART y los eventos que ha recogido el Monitor.",

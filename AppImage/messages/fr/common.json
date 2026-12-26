@@ -7276,6 +7276,8 @@
         "retentionNotDeclared": "Aucune rétention déclarée ; toutes les copies sont conservées",
         "retentionOnServer": "Élagage effectué sur le serveur de sauvegarde, par des tâches que ce nœud ne peut pas lire",
         "lxcKernelImage": "Un paquet d’image du noyau est installé",
+        "lxcPrivilegedDocker": "Paquet Docker Engine installé dans un conteneur privilégié",
+        "lxcPartialPackages": "Installation ou configuration d’un paquet inachevée",
         "lxcStopped": "Conteneur arrêté. Non évalué.",
         "lxcUnreadable": "Le conteneur a changé ou la liste des paquets est indisponible",
         "runsPrivileged": "S'exécute en mode privilégié, partageant l'espace de noms utilisateur de l'hôte",
@@ -7590,6 +7592,22 @@
           "rationale": "Les conteneurs utilisent le noyau de l’hôte. Les paquets linux-image installés dans un conteneur peuvent en perturber les mises à niveau.",
           "summary": {
             "result": "LXC {selected} · Avec des paquets du noyau {found} · Non vérifiés {unread}",
+            "evaluationFailed": "La vérification n'a pas pu être évaluée"
+          }
+        },
+        "lxc_privileged_docker": {
+          "title": "Paquets Docker Engine dans les LXC privilégiés",
+          "rationale": "Vérifie si le paquet docker.io ou docker-ce est installé dans les conteneurs privilégiés sélectionnés. Ce contrôle ne vérifie pas si Docker est en cours d’exécution.",
+          "summary": {
+            "result": "LXC {selected} · Privilégiés avec des paquets Docker {found} · Non vérifiés {unread}",
+            "evaluationFailed": "La vérification n'a pas pu être évaluée"
+          }
+        },
+        "lxc_partial_packages": {
+          "title": "Installations de paquets incomplètes dans les LXC",
+          "rationale": "Vérifie si dpkg signale un paquet partiellement installé ou configuré dans les conteneurs sélectionnés. Si une opération est en cours, refaites le contrôle une fois celle-ci terminée.",
+          "summary": {
+            "result": "LXC {selected} · Avec des paquets incomplets {found} · Non vérifiés {unread}",
             "evaluationFailed": "La vérification n'a pas pu être évaluée"
           }
         },
@@ -8256,7 +8274,8 @@
     },
     "lxc": {
       "run": "Évaluer avec les contrôles LXC",
-      "description": "Recherchez les images du noyau installées dans les conteneurs Debian et Ubuntu sélectionnés pour cette évaluation uniquement. Le contrôle se fait en lecture seule. Les conteneurs arrêtés le restent.",
+      "title": "Vérification des paquets dans les LXC",
+      "description": "Pour cette évaluation uniquement, la vérification recherche les images du noyau, les installations de paquets incomplètes et, dans les conteneurs privilégiés, les paquets Docker Engine. Elle se limite à la lecture des conteneurs Debian et Ubuntu sélectionnés. Les conteneurs arrêtés le restent.",
       "select": "Sélectionnez jusqu’à {limit} conteneurs",
       "empty": "Aucun conteneur Debian ou Ubuntu compatible sur ce nœud.",
       "unavailable": "Impossible de charger la liste des conteneurs."

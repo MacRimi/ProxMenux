@@ -7276,6 +7276,8 @@
         "retentionNotDeclared": "Sem retenção declarada; todas as cópias são salvas",
         "retentionOnServer": "Podada no servidor de backup, sob tarefas que este nó não consegue ler",
         "lxcKernelImage": "Há um pacote de imagem do kernel instalado",
+        "lxcPrivilegedDocker": "Pacote do Docker Engine instalado em um contêiner privilegiado",
+        "lxcPartialPackages": "Instalação ou configuração de pacote incompleta",
         "lxcStopped": "Contêiner parado. Não avaliado.",
         "lxcUnreadable": "O contêiner mudou ou os dados dos pacotes estão indisponíveis",
         "runsPrivileged": "Executa com privilégios, compartilhando o espaço de nomes de usuário do host",
@@ -7590,6 +7592,22 @@
           "rationale": "Os contêineres usam o kernel do host. Pacotes linux-image instalados em um contêiner podem dificultar as atualizações.",
           "summary": {
             "result": "LXC {selected} · Com pacotes do kernel {found} · Sem verificação {unread}",
+            "evaluationFailed": "A verificação não pôde ser avaliada"
+          }
+        },
+        "lxc_privileged_docker": {
+          "title": "Pacotes do Docker Engine em LXC privilegiados",
+          "rationale": "Verifica se o pacote docker.io ou docker-ce está instalado nos contêineres privilegiados selecionados. A verificação não indica se o Docker está em execução.",
+          "summary": {
+            "result": "LXC {selected} · Privilegiados com pacotes do Docker {found} · Sem verificação {unread}",
+            "evaluationFailed": "A verificação não pôde ser avaliada"
+          }
+        },
+        "lxc_partial_packages": {
+          "title": "Instalações incompletas de pacotes nos LXC",
+          "rationale": "Verifica se o dpkg indica algum pacote instalado ou configurado apenas parcialmente nos contêineres selecionados. Se houver uma operação em andamento, verifique novamente quando ela terminar.",
+          "summary": {
+            "result": "LXC {selected} · Com pacotes incompletos {found} · Sem verificação {unread}",
             "evaluationFailed": "A verificação não pôde ser avaliada"
           }
         },
@@ -8256,7 +8274,8 @@
     },
     "lxc": {
       "run": "Avaliar com verificações LXC",
-      "description": "Verifique se há imagens do kernel instaladas nos contêineres Debian e Ubuntu selecionados apenas para esta avaliação. A verificação é somente leitura e os contêineres parados permanecem parados.",
+      "title": "Verificação de pacotes nos LXC",
+      "description": "Somente nesta avaliação, os contêineres Debian e Ubuntu selecionados serão verificados quanto a imagens do kernel, instalações incompletas de pacotes e, nos contêineres privilegiados, pacotes do Docker Engine. A verificação é somente leitura. Contêineres parados permanecem parados.",
       "select": "Selecione até {limit} contêineres",
       "empty": "Não há contêineres Debian ou Ubuntu compatíveis neste nó.",
       "unavailable": "Não foi possível carregar a lista de contêineres."

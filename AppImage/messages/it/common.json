@@ -7276,6 +7276,8 @@
         "retentionNotDeclared": "Nessuna conservazione dichiarata; tutte le copie sono mantenute",
         "retentionOnServer": "Ripulita sul server di backup da attività che questo nodo non può leggere",
         "lxcKernelImage": "È installato un pacchetto con un’immagine del kernel",
+        "lxcPrivilegedDocker": "Pacchetto Docker Engine installato in un container privilegiato",
+        "lxcPartialPackages": "Installazione o configurazione di un pacchetto incompleta",
         "lxcStopped": "Container arrestato. Non valutato.",
         "lxcUnreadable": "Il container è cambiato o i dati dei pacchetti non sono disponibili",
         "runsPrivileged": "Viene eseguito con privilegi, condividendo lo spazio dei nomi utente dell'host",
@@ -7590,6 +7592,22 @@
           "rationale": "I container usano il kernel dell’host. I pacchetti linux-image installati in un container possono ostacolarne gli aggiornamenti.",
           "summary": {
             "result": "LXC {selected} · Con pacchetti del kernel {found} · Non verificati {unread}",
+            "evaluationFailed": "Non è stato possibile valutare il controllo"
+          }
+        },
+        "lxc_privileged_docker": {
+          "title": "Pacchetti Docker Engine nei container LXC privilegiati",
+          "rationale": "Verifica se il pacchetto docker.io o docker-ce è installato nei container privilegiati selezionati. La verifica non indica se Docker è in esecuzione.",
+          "summary": {
+            "result": "LXC {selected} · Privilegiati con pacchetti Docker {found} · Non verificati {unread}",
+            "evaluationFailed": "Non è stato possibile valutare il controllo"
+          }
+        },
+        "lxc_partial_packages": {
+          "title": "Installazioni di pacchetti incomplete nei container LXC",
+          "rationale": "Verifica se dpkg segnala pacchetti installati o configurati solo in parte nei container selezionati. Se è in corso un’operazione, ripeti la verifica al termine.",
+          "summary": {
+            "result": "LXC {selected} · Con pacchetti incompleti {found} · Non verificati {unread}",
             "evaluationFailed": "Non è stato possibile valutare il controllo"
           }
         },
@@ -8256,7 +8274,8 @@
     },
     "lxc": {
       "run": "Valuta con i controlli LXC",
-      "description": "Cerca le immagini del kernel installate nei container Debian e Ubuntu scelti solo per questa valutazione. Il controllo è in sola lettura. I container arrestati restano fermi.",
+      "title": "Verifica dei pacchetti nei container LXC",
+      "description": "Solo per questa valutazione, il controllo cerca immagini del kernel e pacchetti installati solo in parte nei container Debian e Ubuntu selezionati. Nei container privilegiati cerca anche i pacchetti di Docker Engine. Il controllo è in sola lettura. I container arrestati restano fermi.",
       "select": "Seleziona fino a {limit} container",
       "empty": "Nessun container Debian o Ubuntu idoneo su questo nodo.",
       "unavailable": "Impossibile caricare l’elenco dei container."

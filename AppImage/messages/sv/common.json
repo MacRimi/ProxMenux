@@ -7276,6 +7276,8 @@
         "retentionNotDeclared": "Ingen lagringstid deklarerad; varje kopia behålls",
         "retentionOnServer": "Gallras på säkerhetskopieringsservern, av jobb noden inte kan läsa",
         "lxcKernelImage": "Ett paket med en kärnavbild är installerat",
+        "lxcPrivilegedDocker": "Docker Engine-paket installerat i en privilegierad container",
+        "lxcPartialPackages": "Ett paket har inte installerats eller konfigurerats klart",
         "lxcStopped": "Containern är stoppad. Ingen kontroll gjordes.",
         "lxcUnreadable": "Containern har ändrats eller paketuppgifterna är inte tillgängliga",
         "runsPrivileged": "Körs privilegierat och delar värdens användarnamnrymd",
@@ -7590,6 +7592,22 @@
           "rationale": "Containrar använder värdens kärna. Paket av typen linux-image som installerats i en container kan störa uppgraderingar.",
           "summary": {
             "result": "LXC {selected} · Med kärnpaket {found} · Ej verifierade {unread}",
+            "evaluationFailed": "Kontrollen kunde inte utvärderas"
+          }
+        },
+        "lxc_privileged_docker": {
+          "title": "Docker Engine-paket i privilegierade LXC-containrar",
+          "rationale": "Kontrollerar om paketet docker.io eller docker-ce är installerat i de valda privilegierade containrarna. Kontrollen visar inte om Docker körs.",
+          "summary": {
+            "result": "LXC {selected} · Privilegierade med Docker-paket {found} · Ej verifierade {unread}",
+            "evaluationFailed": "Kontrollen kunde inte utvärderas"
+          }
+        },
+        "lxc_partial_packages": {
+          "title": "Ofullständiga paketinstallationer i LXC",
+          "rationale": "Kontrollerar om dpkg rapporterar något paket som bara delvis installerat eller konfigurerat i de valda containrarna. Om en åtgärd pågår kan du kontrollera igen när den är klar.",
+          "summary": {
+            "result": "LXC {selected} · Med ofullständiga paket {found} · Ej verifierade {unread}",
             "evaluationFailed": "Kontrollen kunde inte utvärderas"
           }
         },
@@ -8256,7 +8274,8 @@
     },
     "lxc": {
       "run": "Utvärdera med LXC-kontroll",
-      "description": "Sök efter installerade kärnavbilder i de Debian- och Ubuntu-containrar du väljer för just den här utvärderingen. Kontrollen läser bara data. Stoppade containrar startas inte.",
+      "title": "Paketkontroll i LXC",
+      "description": "Endast vid denna granskning kontrolleras de valda Debian- och Ubuntu-containrarna för kärnavbilder, ofullständiga paketinstallationer och, i privilegierade containrar, Docker Engine-paket. Kontrollen läser bara data. Stoppade containrar startas inte.",
       "select": "Välj högst {limit} containrar",
       "empty": "Inga lämpliga Debian- eller Ubuntu-containrar på den här noden.",
       "unavailable": "Det gick inte att läsa in listan över containrar."

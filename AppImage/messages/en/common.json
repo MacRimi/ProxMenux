@@ -7739,6 +7739,8 @@
         "retentionNotDeclared": "No retention declared; every copy is kept",
         "retentionOnServer": "Pruned on the backup server, under jobs this node cannot read",
         "lxcKernelImage": "Kernel image package installed",
+        "lxcPrivilegedDocker": "Docker Engine package installed in a privileged container",
+        "lxcPartialPackages": "Package installation or configuration incomplete",
         "lxcStopped": "Container stopped. Not assessed.",
         "lxcUnreadable": "Container changed or package data unavailable",
         "runsPrivileged": "Runs privileged, sharing the host user namespace",
@@ -7765,7 +7767,8 @@
     "stale": "{days} days ago",
     "lxc": {
       "run": "Assess with LXC checks",
-      "description": "Check for installed kernel images in the selected Debian and Ubuntu containers for this assessment only. The check is read-only. Stopped containers stay stopped.",
+      "title": "LXC package checks",
+      "description": "For this assessment only, check the selected Debian and Ubuntu containers for kernel images, incomplete package installations and Docker Engine packages in privileged containers. Checks are read-only. Stopped containers stay stopped.",
       "select": "Select up to {limit} containers",
       "empty": "No eligible Debian or Ubuntu containers on this node.",
       "unavailable": "Could not load the container list."
@@ -8065,6 +8068,22 @@
           "rationale": "Containers use the host kernel. Installed linux-image packages can interfere with upgrades inside a container.",
           "summary": {
             "result": "LXC {selected} · With kernel packages {found} · Unverified {unread}",
+            "evaluationFailed": "The check could not be evaluated"
+          }
+        },
+        "lxc_privileged_docker": {
+          "title": "Docker Engine packages in privileged LXC",
+          "rationale": "Checks whether docker.io or docker-ce is installed in the selected containers configured as privileged. This check does not determine whether Docker is running.",
+          "summary": {
+            "result": "LXC {selected} · Privileged with Docker packages {found} · Unverified {unread}",
+            "evaluationFailed": "The check could not be evaluated"
+          }
+        },
+        "lxc_partial_packages": {
+          "title": "Incomplete package installations in LXC",
+          "rationale": "Checks whether dpkg lists any package as half-installed or half-configured in the selected containers. Check again after any package operation finishes.",
+          "summary": {
+            "result": "LXC {selected} · With incomplete packages {found} · Unverified {unread}",
             "evaluationFailed": "The check could not be evaluated"
           }
         },
