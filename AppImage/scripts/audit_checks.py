@@ -523,7 +523,7 @@ class AuditContext:
         except ValueError:
             version = None
         rc, pve = self.run(["pveversion"], timeout=5)
-        return {"host": self.node, "kernel": os.uname().release,
+        result = {"host": self.node, "kernel": os.uname().release,
                 "boot_id": local("/proc/sys/kernel/random/boot_id"),
                 "proxmenux_version": version, "pve_version": pve.strip() if rc == 0 else None,
                 "catalog_version": CATALOG_VERSION,
@@ -535,6 +535,9 @@ class AuditContext:
                 "policy": self.policy.describe(),
                 "health_snapshot": self.monitor_snapshot.get("health"),
                 "health_collected_at": self.monitor_snapshot.get("health_collected_at")}
+        if self.lxc_targets:
+            result["scope"] += ", Fail2ban service state"
+        return result
 
 
 # ---------------------------------------------------------------------------

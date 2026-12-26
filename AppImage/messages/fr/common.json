@@ -7280,6 +7280,9 @@
         "replicationOverdue": "Plus ancienne que ne l'autorise la planification de la tâche",
         "retentionNotDeclared": "Aucune rétention déclarée ; toutes les copies sont conservées",
         "retentionOnServer": "Élagage effectué sur le serveur de sauvegarde, par des tâches que ce nœud ne peut pas lire",
+        "lxcFail2banInactive": "Fail2ban est installé mais son service est inactif",
+        "lxcFail2banFailed": "Le service Fail2ban est en échec",
+        "lxcFail2banUnknown": "Impossible de vérifier l’état du paquet ou du service",
         "lxcKernelImage": "Un paquet d’image du noyau est installé",
         "lxcPrivilegedDocker": "Paquet Docker Engine installé dans un conteneur privilégié",
         "lxcPartialPackages": "Installation ou configuration d’un paquet inachevée",
@@ -7592,6 +7595,14 @@
         }
       },
       "guests": {
+        "lxc_fail2ban": {
+          "title": "Fail2ban dans les LXC",
+          "rationale": "Vérifie le paquet facultatif fail2ban et son service systemd. Les protections et les blocages ne sont pas contrôlés.",
+          "summary": {
+            "result": "LXC {selected} · En cours {running} · Paquet absent {absent} · Inactif ou en échec {found} · Non vérifié {unread}",
+            "evaluationFailed": "La vérification n'a pas pu être évaluée"
+          }
+        },
         "lxc_kernel_images": {
           "title": "Images du noyau dans les LXC",
           "rationale": "Les conteneurs utilisent le noyau de l’hôte. Les paquets linux-image installés dans un conteneur peuvent en perturber les mises à niveau.",
@@ -8282,6 +8293,7 @@
       "title": "Vérification des paquets dans les LXC",
       "description": "Pour cette évaluation uniquement, la vérification recherche les images du noyau, les installations de paquets incomplètes et, dans les conteneurs privilégiés, les paquets Docker Engine. Elle se limite à la lecture des conteneurs Debian et Ubuntu sélectionnés. Les conteneurs arrêtés le restent.",
       "select": "Sélectionnez jusqu’à {limit} conteneurs",
+      "fail2ban": "Si le paquet Fail2ban est installé, l’état du service systemd est également vérifié.",
       "empty": "Aucun conteneur Debian ou Ubuntu compatible sur ce nœud.",
       "unavailable": "Impossible de charger la liste des conteneurs."
     },

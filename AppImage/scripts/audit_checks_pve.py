@@ -436,6 +436,11 @@ def _lxc_privileged_docker(ctx):
     return audit_lxc.packages(ctx, audit_lxc.DOCKER)
 
 
+@register(audit_lxc.FAIL2BAN, AREA_GUESTS, "INFO")
+def _lxc_fail2ban(ctx):
+    return audit_lxc.fail2ban(ctx)
+
+
 @register(audit_lxc.PARTIAL, AREA_GUESTS, "WARNING")
 def _lxc_partial_packages(ctx):
     return audit_lxc.packages(ctx, audit_lxc.PARTIAL)

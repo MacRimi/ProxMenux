@@ -16,6 +16,10 @@ CHECKS = frozenset((CHECK, DOCKER, PARTIAL))
 LIMIT = 8
 _RELEASE = ("/bin/cat", "/etc/os-release")
 _PACKAGES = ("/usr/bin/dpkg-query", "-W", r"-f=${db:Status-Status} ${Package}\n")
+FAIL2BAN = "guests.lxc_fail2ban"
+CHECKS |= {FAIL2BAN}
+_SERVICE = ("/usr/bin/systemctl", "show", "--no-pager",
+            "--property=LoadState,ActiveState,SubState", "fail2ban.service")
 _ROW = re.compile(r"(installed|not-installed|config-files|half-installed|unpacked|"
                   r"half-configured|triggers-awaited|triggers-pending) ([a-z0-9][a-z0-9+.-]{0,254})")
 
@@ -87,7 +91,7 @@ def privileged(config):
 def _packages(text, config):
     # A missing dpkg entry, partial line or unexpected output cannot count
     # as a clean CT. Leave all guest-provided text out of the report.
-    found = {}
+    found = {FAIL2BAN: "absent"}
     dpkg = False
     if not text.endswith("\n"):
         raise native.ProbeError("invalid_data")
@@ -99,6 +103,8 @@ def _packages(text, config):
         dpkg |= status == "installed" and package == "dpkg"
         if status in ("half-installed", "half-configured"):
             found[PARTIAL] = "lxcPartialPackages"
+        if package == "fail2ban" and status not in ("not-installed", "config-files"):
+            found[FAIL2BAN] = "installed" if status == "installed" else "lxcUnreadable"
         if package.startswith("linux-image-") and not package.endswith(("-dbg", "-dbgsym")):
             if status == "installed":
                 found.setdefault(CHECK, "lxcKernelImage")
@@ -178,4 +184,66 @@ def packages(ctx, check):
             audit_store.CLASS_UNVERIFIED if unread else audit_store.CLASS_CONFORMANT,
             "summary_key": "result", "incomplete": bool(unread), "affected": affected,
             "summary_params": {"selected": ", ".join(map(str, sorted(targets))),
+                               "found": found, "unread": unread}}
+
+
+def _fail2ban_state(ctx, vmid, identity):
+    # systemctl show returns the same machine-readable fields even for an
+    # inactive unit. Reject missing units, transitions and unexpected output.
+    try:
+        deadline = min(ctx._check_deadline, time.monotonic() + 8)
+        _verify(ctx.node, vmid, identity)
+        with native._scan_reservation(vmid):
+            native._guard(vmid, deadline, native.bounded_run)
+            _verify(ctx.node, vmid, identity)
+            data = _read(vmid, _SERVICE, deadline)
+            native._guard(vmid, deadline, native.bounded_run)
+            _verify(ctx.node, vmid, identity)
+    except (native.ProbeError, OSError, UnicodeError):
+        return "lxcUnreadable"
+    lines = data.split("\n")
+    if len(lines) == 4 and lines[-1] == "" and "LoadState=loaded" in lines:
+        for active, sub, code in (("active", "running", "running"),
+                                  ("inactive", "dead", "lxcFail2banInactive"),
+                                  ("failed", "failed", "lxcFail2banFailed")):
+            if f"ActiveState={active}" in lines and f"SubState={sub}" in lines:
+                return code
+    return "lxcUnreadable"
+
+
+def fail2ban(ctx):
+    targets = getattr(ctx, "lxc_targets", {})
+    if not targets:
+        return None
+    # Reuse the package inventory. Only installed packages need the
+    # additional systemd read, under a fresh reservation and time budget.
+    affected = []
+    running, absent = [], []
+    found = unread = 0
+    for vmid, identity in sorted(targets.items()):
+        results = ctx._once(f"lxc:{vmid}:packages", lambda: _findings(ctx, vmid, identity))
+        state = (results or {}).get(FAIL2BAN)
+        if state == "absent":
+            absent.append(str(vmid))
+            continue
+        if state == "installed":
+            state = ctx._once(f"lxc:{vmid}:fail2ban", lambda: _fail2ban_state(ctx, vmid, identity))
+        if state == "running":
+            running.append(str(vmid))
+            continue
+        if state in ("lxcFail2banInactive", "lxcFail2banFailed"):
+            found += 1
+            level = audit_store.CLASS_OBSERVATION
+        else:
+            unread += 1
+            level = audit_store.CLASS_UNVERIFIED
+            if state != "lxcStopped":
+                state = "lxcFail2banUnknown"
+        affected.append({"type": "lxc", "vmid": vmid, "guest_identity": identity,
+                         "classification": level, "reason_key": state})
+    return {"classification": audit_store.CLASS_OBSERVATION if found else
+            audit_store.CLASS_UNVERIFIED if unread else audit_store.CLASS_CONFORMANT,
+            "summary_key": "result", "incomplete": bool(unread), "affected": affected,
+            "summary_params": {"selected": ", ".join(map(str, sorted(targets))),
+                               "running": ", ".join(running) or "—", "absent": ", ".join(absent) or "—",
                                "found": found, "unread": unread}}

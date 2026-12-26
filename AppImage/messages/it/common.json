@@ -7280,6 +7280,9 @@
         "replicationOverdue": "Più vecchia di quanto consenta la pianificazione dell’attività",
         "retentionNotDeclared": "Nessuna conservazione dichiarata; tutte le copie sono mantenute",
         "retentionOnServer": "Ripulita sul server di backup da attività che questo nodo non può leggere",
+        "lxcFail2banInactive": "Fail2ban è installato ma il servizio è inattivo",
+        "lxcFail2banFailed": "Il servizio Fail2ban è in errore",
+        "lxcFail2banUnknown": "Impossibile verificare lo stato del pacchetto o del servizio",
         "lxcKernelImage": "È installato un pacchetto con un’immagine del kernel",
         "lxcPrivilegedDocker": "Pacchetto Docker Engine installato in un container privilegiato",
         "lxcPartialPackages": "Installazione o configurazione di un pacchetto incompleta",
@@ -7592,6 +7595,14 @@
         }
       },
       "guests": {
+        "lxc_fail2ban": {
+          "title": "Fail2ban nei container LXC",
+          "rationale": "Verifica il pacchetto facoltativo fail2ban e il relativo servizio systemd. Le jail e i blocchi non vengono controllati.",
+          "summary": {
+            "result": "LXC {selected} · In esecuzione {running} · Pacchetto assente {absent} · Inattivo o in errore {found} · Non verificato {unread}",
+            "evaluationFailed": "Non è stato possibile valutare il controllo"
+          }
+        },
         "lxc_kernel_images": {
           "title": "Immagini del kernel nei container LXC",
           "rationale": "I container usano il kernel dell’host. I pacchetti linux-image installati in un container possono ostacolarne gli aggiornamenti.",
@@ -8282,6 +8293,7 @@
       "title": "Verifica dei pacchetti nei container LXC",
       "description": "Solo per questa valutazione, il controllo cerca immagini del kernel e pacchetti installati solo in parte nei container Debian e Ubuntu selezionati. Nei container privilegiati cerca anche i pacchetti di Docker Engine. Il controllo è in sola lettura. I container arrestati restano fermi.",
       "select": "Seleziona fino a {limit} container",
+      "fail2ban": "Se il pacchetto Fail2ban è installato, viene verificato anche lo stato del servizio systemd.",
       "empty": "Nessun container Debian o Ubuntu idoneo su questo nodo.",
       "unavailable": "Impossibile caricare l’elenco dei container."
     },

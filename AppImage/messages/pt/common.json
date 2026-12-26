@@ -7280,6 +7280,9 @@
         "replicationOverdue": "Mais antiga do que o calendário da própria tarefa permite",
         "retentionNotDeclared": "Sem retenção declarada; todas as cópias são salvas",
         "retentionOnServer": "Podada no servidor de backup, sob tarefas que este nó não consegue ler",
+        "lxcFail2banInactive": "O Fail2ban está instalado, mas o serviço está inativo",
+        "lxcFail2banFailed": "O serviço Fail2ban falhou",
+        "lxcFail2banUnknown": "Não foi possível verificar o estado do pacote ou do serviço",
         "lxcKernelImage": "Há um pacote de imagem do kernel instalado",
         "lxcPrivilegedDocker": "Pacote do Docker Engine instalado em um contêiner privilegiado",
         "lxcPartialPackages": "Instalação ou configuração de pacote incompleta",
@@ -7592,6 +7595,14 @@
         }
       },
       "guests": {
+        "lxc_fail2ban": {
+          "title": "Fail2ban nos LXC",
+          "rationale": "Verifica o pacote opcional fail2ban e seu serviço no systemd. As jails e os bloqueios não são verificados.",
+          "summary": {
+            "result": "LXC {selected} · Em execução {running} · Sem pacote {absent} · Inativo ou com falha {found} · Não verificado {unread}",
+            "evaluationFailed": "A verificação não pôde ser avaliada"
+          }
+        },
         "lxc_kernel_images": {
           "title": "Imagens do kernel em LXC",
           "rationale": "Os contêineres usam o kernel do host. Pacotes linux-image instalados em um contêiner podem dificultar as atualizações.",
@@ -8282,6 +8293,7 @@
       "title": "Verificação de pacotes nos LXC",
       "description": "Somente nesta avaliação, os contêineres Debian e Ubuntu selecionados serão verificados quanto a imagens do kernel, instalações incompletas de pacotes e, nos contêineres privilegiados, pacotes do Docker Engine. A verificação é somente leitura. Contêineres parados permanecem parados.",
       "select": "Selecione até {limit} contêineres",
+      "fail2ban": "Se o pacote Fail2ban estiver instalado, o estado do serviço no systemd também será verificado.",
       "empty": "Não há contêineres Debian ou Ubuntu compatíveis neste nó.",
       "unavailable": "Não foi possível carregar a lista de contêineres."
     },

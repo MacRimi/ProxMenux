@@ -87,6 +87,12 @@ for (const locale of ['en', 'es', 'de', 'fr', 'it', 'pt', 'ru', 'sk', 'sv']) {
     assert(guest.html.includes(esc(t('audit.presentation.reasons.' + item.affected[0].reason_key))));
     assert(guest.html.includes(esc(t('audit.checks.' + item.check_id + '.summary.result', item.summary_params))));
   }
+  const service = {...finding('guests.lxc_fail2ban', 'observation', 'INFO'),
+    summary_key: 'result', summary_params: {selected: '101, 102, 103', found: 1, unread: 0, running: '102', absent: '103'},
+    affected: [{type: 'lxc', vmid: 101, classification: 'observation', reason_key: 'lxcFail2banInactive'}]};
+  const panel = render(locale, [service], 'complete', 'diagnostic').html;
+  assert(panel.includes(esc(t('audit.presentation.reasons.lxcFail2banInactive'))));
+  assert(panel.includes(esc(t('audit.checks.guests.lxc_fail2ban.summary.result', service.summary_params))));
   assert(html.includes(`aria-label="${t('audit.results')}"`));
   assert(html.includes(esc(t('audit.unverifiedChecks', {checks: [
     t('audit.checks.hardware.disk_service_life.title'), t('audit.checks.security.lynis_warnings.title'),

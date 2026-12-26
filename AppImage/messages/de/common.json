@@ -7280,6 +7280,9 @@
         "replicationOverdue": "Älter, als der eigene Kalender des Auftrags zulässt",
         "retentionNotDeclared": "Keine Aufbewahrung erklärt; jede Kopie bleibt erhalten",
         "retentionOnServer": "Wird auf dem Sicherungsserver bereinigt, unter Aufträgen, die dieser Knoten nicht lesen kann",
+        "lxcFail2banInactive": "Fail2ban ist installiert, aber der Dienst ist inaktiv",
+        "lxcFail2banFailed": "Der Fail2ban-Dienst ist fehlgeschlagen",
+        "lxcFail2banUnknown": "Der Paket- oder Dienststatus konnte nicht geprüft werden",
         "lxcKernelImage": "Ein Kernel-Image-Paket ist installiert",
         "lxcPrivilegedDocker": "Docker-Engine-Paket in einem privilegierten Container installiert",
         "lxcPartialPackages": "Paketinstallation oder -konfiguration unvollständig",
@@ -7592,6 +7595,14 @@
         }
       },
       "guests": {
+        "lxc_fail2ban": {
+          "title": "Fail2ban in LXC",
+          "rationale": "Prüft das optionale Paket fail2ban und seinen systemd-Dienst. Jails und Sperren werden nicht geprüft.",
+          "summary": {
+            "result": "LXC {selected} · Läuft {running} · Paket fehlt {absent} · Inaktiv oder fehlgeschlagen {found} · Nicht geprüft {unread}",
+            "evaluationFailed": "Die Überprüfung konnte nicht ausgewertet werden"
+          }
+        },
         "lxc_kernel_images": {
           "title": "Kernel-Images in LXC",
           "rationale": "Container nutzen den Kernel des Hosts. Im Container installierte linux-image-Pakete können Upgrades beeinträchtigen.",
@@ -8282,6 +8293,7 @@
       "title": "Paketprüfung in LXC",
       "description": "Nur für diese Auswertung werden die ausgewählten Debian- und Ubuntu-Container auf Kernel-Images, unvollständig installierte Pakete und bei privilegierten Containern auf Docker-Engine-Pakete geprüft. Die Prüfung liest nur Daten. Gestoppte Container bleiben gestoppt.",
       "select": "Bis zu {limit} Container auswählen",
+      "fail2ban": "Ist das Fail2ban-Paket installiert, wird auch der Zustand des systemd-Dienstes geprüft.",
       "empty": "Auf diesem Knoten gibt es keine geeigneten Debian- oder Ubuntu-Container.",
       "unavailable": "Die Containerliste konnte nicht geladen werden."
     },

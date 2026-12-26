@@ -42,6 +42,7 @@ EXPECTED = {
     "system.time_synchronisation": "conformant", "system.journal_size": "conformant",
     "system.swap_configured": "conformant", "system.filesystem_capacity": "conformant",
     "system.update_chain": "conformant", "system.notification_delivery": "conformant",
+    "guests.lxc_fail2ban": "conformant",
     "guests.lxc_kernel_images": "conformant",
     "guests.lxc_privileged_docker": "conformant", "guests.lxc_partial_packages": "conformant",
     "guests.privileged_containers": "conformant", "guests.qemu_without_agent": "conformant",
@@ -217,7 +218,7 @@ class CatalogTests(unittest.TestCase):
 
     def result(self, fn): return evaluate(fn, self.ctx)
 
-    @patch.object(audit_lxc, "_inspect", return_value={})
+    @patch.object(audit_lxc, "_inspect", return_value={audit_lxc.FAIL2BAN: "absent"})
     def test_every_check_has_a_real_fixture(self, inspect):
         self.ctx.lxc_targets = {101: "a" * 64}
         self.ctx._once = engine.AuditContext()._once
@@ -697,6 +698,11 @@ class LxcKernelTests(unittest.TestCase):
         args = argv[argv.index("--") + 1:]
         if args == ["/bin/cat", "/etc/os-release"]:
             return self.release
+        if args == ["/usr/bin/systemctl", "show", "--no-pager",
+                    "--property=LoadState,ActiveState,SubState", "fail2ban.service"]:
+            if isinstance(self.unit, Exception):
+                raise self.unit
+            return self.unit
         self.assertEqual(args, ["/usr/bin/dpkg-query", "-W", r"-f=${db:Status-Status} ${Package}\n"])
         if isinstance(self.packages, Exception):
             raise self.packages
@@ -721,6 +727,53 @@ class LxcKernelTests(unittest.TestCase):
         self.assertEqual(partial["affected"][0]["reason_key"], "lxcPartialPackages")
         self.assertEqual(kernel["classification"], "warning")
         self.assertNotIn("test-pkg", json.dumps([docker, kernel, partial]))
+
+    def test_fail2ban_only_reads_the_service_for_an_installed_package(self):
+        for status in ("", "config-files fail2ban\n", "installed fail2ban-extra\n"):
+            self.packages = "installed dpkg\n" + status
+            result = self.result(checks._lxc_fail2ban)
+            self.assertEqual(result["summary_params"]["absent"], "101")
+            self.assertFalse(result["affected"])
+        self.packages += "half-configured fail2ban\n"
+        self.assertEqual(self.result(checks._lxc_fail2ban)["classification"], "unverified")
+        self.status = "status: stopped"
+        self.assertEqual(self.result(checks._lxc_fail2ban)["affected"][0]["reason_key"], "lxcStopped")
+        self.assertFalse(any("/usr/bin/systemctl" in command for command in self.argv))
+
+    def test_fail2ban_reads_once_and_does_not_conflate_package_and_service(self):
+        self.packages += "installed fail2ban\n"
+        self.unit = "LoadState=loaded\nActiveState=active\nSubState=running\n"
+        checks._lxc_kernel_images(self.ctx)
+        self.assertEqual(checks._lxc_fail2ban(self.ctx)["summary_params"]["running"], "101")
+        self.assertEqual(checks._lxc_fail2ban(self.ctx)["classification"], "conformant")
+        for binary in ("/usr/bin/dpkg-query", "/usr/bin/systemctl"):
+            self.assertEqual(sum(binary in command for command in self.argv), 1)
+        for active, sub, code in (("inactive", "dead", "lxcFail2banInactive"),
+                                  ("failed", "failed", "lxcFail2banFailed")):
+            self.unit = f"SubState={sub}\nLoadState=loaded\nActiveState={active}\n"
+            result = self.result(checks._lxc_fail2ban)
+            self.assertEqual(result["classification"], "observation")
+            self.assertEqual(result["affected"][0]["reason_key"], code)
+
+    def test_fail2ban_invalid_service_read_never_leaks_output_or_masks_package_findings(self):
+        self.packages += "installed fail2ban\ninstalled linux-image-amd64\n"
+        for self.unit in ("", "ActiveState=active\n", "LoadState=loaded\nActiveState=active\nSubState=exited\n",
+                          "LoadState=loaded\nActiveState=active\nSubState=running\n<script>\n",
+                          "LoadState=not-found\nActiveState=inactive\nSubState=dead\n",
+                          audit_lxc.native.ProbeError("timeout")):
+            result = self.result(checks._lxc_fail2ban)
+            self.assertEqual(result["classification"], "unverified")
+            self.assertEqual(result["affected"][0]["reason_key"], "lxcFail2banUnknown")
+            self.assertNotIn("<script>", json.dumps(result))
+        self.assertEqual(checks._lxc_fail2ban(self.ctx)["classification"], "unverified")
+        self.assertEqual(checks._lxc_kernel_images(self.ctx)["classification"], "warning")
+
+    def test_fail2ban_rejects_replaced_guest_between_reads(self):
+        self.packages += "installed fail2ban\n"
+        checks._lxc_kernel_images(self.ctx)
+        self.file.write_text("ostype: debian\nhostname: another\n")
+        self.assertEqual(checks._lxc_fail2ban(self.ctx)["classification"], "unverified")
+        self.assertFalse(any("/usr/bin/systemctl" in command for command in self.argv))
 
     def test_engine_package_in_privileged_configuration_only(self):
         for extra, expected in (("", "observation"), ("unprivileged: 0\n", "observation"),

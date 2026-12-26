@@ -7743,6 +7743,9 @@
         "replicationOverdue": "Older than the job's own schedule allows",
         "retentionNotDeclared": "No retention declared; every copy is kept",
         "retentionOnServer": "Pruned on the backup server, under jobs this node cannot read",
+        "lxcFail2banInactive": "Fail2ban is installed but its service is inactive",
+        "lxcFail2banFailed": "The Fail2ban service has failed",
+        "lxcFail2banUnknown": "Could not verify the package or service state",
         "lxcKernelImage": "Kernel image package installed",
         "lxcPrivilegedDocker": "Docker Engine package installed in a privileged container",
         "lxcPartialPackages": "Package installation or configuration incomplete",
@@ -7775,6 +7778,7 @@
       "title": "LXC package checks",
       "description": "For this assessment only, check the selected Debian and Ubuntu containers for kernel images, incomplete package installations and Docker Engine packages in privileged containers. Checks are read-only. Stopped containers stay stopped.",
       "select": "Select up to {limit} containers",
+      "fail2ban": "For installed Fail2ban packages, also check the systemd service state.",
       "empty": "No eligible Debian or Ubuntu containers on this node.",
       "unavailable": "Could not load the container list."
     },
@@ -8068,6 +8072,14 @@
         }
       },
       "guests": {
+        "lxc_fail2ban": {
+          "title": "Fail2ban in LXC",
+          "rationale": "Checks the fail2ban package and its systemd service. This does not verify jails or bans. The package is optional.",
+          "summary": {
+            "result": "LXC {selected} · Running {running} · Package absent {absent} · Inactive or failed {found} · Unverified {unread}",
+            "evaluationFailed": "The check could not be evaluated"
+          }
+        },
         "lxc_kernel_images": {
           "title": "Kernel images in LXC",
           "rationale": "Containers use the host kernel. Installed linux-image packages can interfere with upgrades inside a container.",

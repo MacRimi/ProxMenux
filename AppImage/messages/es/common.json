@@ -7433,6 +7433,9 @@
         "replicationOverdue": "Más antigua de lo que permite el calendario del propio trabajo",
         "retentionNotDeclared": "Sin retención declarada; se conservan todas las copias",
         "retentionOnServer": "Se poda en el servidor de backup, con trabajos que este nodo no puede leer",
+        "lxcFail2banInactive": "Fail2ban está instalado, pero el servicio está inactivo",
+        "lxcFail2banFailed": "El servicio de Fail2ban ha fallado",
+        "lxcFail2banUnknown": "No se ha podido comprobar el estado del paquete o del servicio",
         "lxcKernelImage": "Hay un paquete de imagen de kernel instalado",
         "lxcPrivilegedDocker": "Paquete de Docker Engine instalado en un contenedor privilegiado",
         "lxcPartialPackages": "Hay paquetes a medio instalar o configurar",
@@ -7750,6 +7753,14 @@
         }
       },
       "guests": {
+        "lxc_fail2ban": {
+          "title": "Fail2ban en los LXC",
+          "rationale": "Se comprueba el paquete fail2ban y su servicio en systemd. El paquete es opcional. No se comprueban las reglas ni los bloqueos.",
+          "summary": {
+            "result": "LXC {selected} · En ejecución {running} · Sin paquete {absent} · Inactivo o con fallo {found} · Sin verificar {unread}",
+            "evaluationFailed": "No se pudo evaluar la comprobación"
+          }
+        },
         "lxc_kernel_images": {
           "title": "Imágenes de kernel en LXC",
           "rationale": "Los contenedores usan el kernel del host. Los paquetes linux-image instalados en el contenedor pueden dificultar las actualizaciones.",
@@ -8441,6 +8452,7 @@
       "title": "Comprobación de paquetes en LXC",
       "description": "Solo para esta evaluación, se buscan imágenes del kernel, paquetes a medio instalar o configurar y paquetes de Docker Engine en contenedores privilegiados. La consulta en los LXC Debian y Ubuntu seleccionados es de solo lectura. Los contenedores apagados siguen apagados.",
       "select": "Elige hasta {limit} contenedores",
+      "fail2ban": "Si el paquete Fail2ban está instalado, también se consulta el estado del servicio en systemd.",
       "empty": "No hay contenedores Debian o Ubuntu compatibles en este nodo.",
       "unavailable": "No se pudo cargar la lista de contenedores."
     },
