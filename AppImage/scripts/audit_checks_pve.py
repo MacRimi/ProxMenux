@@ -426,62 +426,62 @@ def _enterprise_repo(ctx):
 # Guests
 # ---------------------------------------------------------------------------
 
-@register(audit_lxc.CHECK, AREA_GUESTS, "WARNING")
+@register(audit_lxc.CHECK, AREA_GUESTS, "WARNING", budget=audit_lxc.BUDGET)
 def _lxc_kernel_images(ctx):
     return audit_lxc.packages(ctx, audit_lxc.CHECK)
 
 
-@register(audit_lxc.SSH, AREA_GUESTS, "INFO")
+@register(audit_lxc.SSH, AREA_GUESTS, "INFO", budget=audit_lxc.BUDGET)
 def _lxc_ssh_root(ctx):
     return audit_lxc.ssh_root(ctx)
 
 
-@register(audit_lxc.TCP, AREA_GUESTS, "INFO")
+@register(audit_lxc.TCP, AREA_GUESTS, "INFO", budget=audit_lxc.BUDGET)
 def _lxc_wildcard_tcp(ctx):
     return audit_lxc.wildcard_tcp(ctx)
 
 
-@register(audit_lxc.EMPTY, AREA_GUESTS, "INFO")
+@register(audit_lxc.EMPTY, AREA_GUESTS, "INFO", budget=audit_lxc.BUDGET)
 def _lxc_empty_passwords(ctx):
     return audit_lxc.empty_passwords(ctx)
 
 
-@register(audit_lxc.NFT, AREA_GUESTS, "INFO")
+@register(audit_lxc.NFT, AREA_GUESTS, "INFO", budget=audit_lxc.BUDGET)
 def _lxc_nft_input(ctx):
     return audit_lxc.nft_input(ctx)
 
 
-@register(audit_lxc.LYNIS, AREA_GUESTS, "WARNING")
+@register(audit_lxc.LYNIS, AREA_GUESTS, "WARNING", budget=audit_lxc.BUDGET)
 def _lxc_lynis_report(ctx):
     return audit_lxc.lynis(ctx)
 
 
-@register(audit_lxc.DOCKER, AREA_GUESTS, "INFO")
+@register(audit_lxc.DOCKER, AREA_GUESTS, "INFO", budget=audit_lxc.BUDGET)
 def _lxc_privileged_docker(ctx):
     return audit_lxc.packages(ctx, audit_lxc.DOCKER)
 
 
-@register(audit_lxc.FAIL2BAN, AREA_GUESTS, "INFO")
+@register(audit_lxc.FAIL2BAN, AREA_GUESTS, "INFO", budget=audit_lxc.BUDGET)
 def _lxc_fail2ban(ctx):
     return audit_lxc.fail2ban(ctx)
 
 
-@register(audit_lxc.PARTIAL, AREA_GUESTS, "WARNING")
+@register(audit_lxc.PARTIAL, AREA_GUESTS, "WARNING", budget=audit_lxc.BUDGET)
 def _lxc_partial_packages(ctx):
     return audit_lxc.packages(ctx, audit_lxc.PARTIAL)
 
 
-@register(audit_lxc.FAILED, AREA_GUESTS, "WARNING")
+@register(audit_lxc.FAILED, AREA_GUESTS, "WARNING", budget=audit_lxc.BUDGET)
 def _lxc_failed_services(ctx):
     return audit_lxc.packages(ctx, audit_lxc.FAILED)
 
 
-@register(audit_lxc.RESTART, AREA_GUESTS, "WARNING")
+@register(audit_lxc.RESTART, AREA_GUESTS, "WARNING", budget=audit_lxc.BUDGET)
 def _lxc_restart_attempts(ctx):
     return audit_lxc.packages(ctx, audit_lxc.RESTART)
 
 
-@register(audit_lxc.OOM, AREA_GUESTS, "WARNING")
+@register(audit_lxc.OOM, AREA_GUESTS, "WARNING", budget=audit_lxc.BUDGET)
 def _lxc_oom_kills(ctx):
     return audit_lxc.packages(ctx, audit_lxc.OOM)
 

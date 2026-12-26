@@ -688,6 +688,7 @@ class LxcKernelTests(unittest.TestCase):
         self.configure("debian")
         self.status = "status: running"
         self.packages = "installed dpkg\n"
+        self.lynis = "absent\n"
         self.argv = []
         run = patch.object(audit_lxc.native, "bounded_run", side_effect=self.probe)
         run.start()
@@ -860,7 +861,7 @@ class LxcKernelTests(unittest.TestCase):
         docker = checks._lxc_privileged_docker(self.ctx)
         partial = checks._lxc_partial_packages(self.ctx)
         kernel = checks._lxc_kernel_images(self.ctx)
-        self.assertEqual(len(self.argv), 4)
+        self.assertEqual(len(self.argv), 5)
         self.assertEqual(docker["classification"], "observation")
         self.assertEqual(docker["affected"][0]["reason_key"], "lxcPrivilegedDocker")
         self.assertEqual(partial["classification"], "warning")
@@ -883,8 +884,8 @@ class LxcKernelTests(unittest.TestCase):
     def test_fail2ban_reads_once_and_does_not_conflate_package_and_service(self):
         self.packages += "installed fail2ban\n"
         self.unit = "LoadState=loaded\nActiveState=active\nSubState=running\n"
-        checks._lxc_kernel_images(self.ctx)
         self.bans = "[{'ssh': ['192.0.2.1', '2001:db8::1']}, {'other': ['192.0.2.1']}]\n"
+        checks._lxc_kernel_images(self.ctx)
         report = checks._lxc_fail2ban(self.ctx)
         self.assertEqual(report["summary_params"]["running"], "101 (2/3)")
         self.assertNotIn("192.0.2.1", json.dumps(report))
@@ -930,11 +931,35 @@ class LxcKernelTests(unittest.TestCase):
         self.assertEqual(checks._lxc_kernel_images(self.ctx)["classification"], "warning")
 
     def test_fail2ban_rejects_replaced_guest_between_reads(self):
-        self.packages += "installed fail2ban\n"
-        checks._lxc_kernel_images(self.ctx)
-        self.file.write_text("ostype: debian\nhostname: another\n")
-        self.assertEqual(checks._lxc_fail2ban(self.ctx)["classification"], "unverified")
-        self.assertFalse(any("/usr/bin/systemctl" in command for command in self.argv))
+        self.packages += "installed fail2ban\ninstalled linux-image-amd64\n"
+        self.unit = "LoadState=loaded\nActiveState=active\nSubState=running\n"
+        probe = self.probe
+        def replace(argv, deadline):
+            data = probe(argv, deadline)
+            if argv[-1] == "fail2ban.service":
+                self.file.write_text("ostype: debian\nhostname: another\n")
+            return data
+        with patch.object(audit_lxc.native, "bounded_run", side_effect=replace):
+            self.assertEqual(checks._lxc_fail2ban(self.ctx)["classification"], "unverified")
+            self.assertEqual(checks._lxc_kernel_images(self.ctx)["classification"], "unverified")
+        self.assertFalse(any("/usr/bin/fail2ban-client" in command for command in self.argv))
+
+    def test_extra_probes_share_the_inventory_guards(self):
+        self.packages += ("installed systemd\ninstalled fail2ban\ninstalled openssh-server\n"
+                          "installed iproute2\ninstalled passwd\ninstalled nftables\n")
+        self.services = "ActiveState=active\n"
+        self.unit = "LoadState=loaded\nActiveState=inactive\nSubState=dead\n"
+        self.ssh = "permitrootlogin no\n"
+        self.ss = "State Recv-Q Send-Q Local Address:Port Peer Address:Port\n"
+        self.count = "0\n"
+        self.nft = json.dumps({"nftables": [{"metainfo": {"json_schema_version": 1}}]})
+        for check in engine.registered_checks():
+            if check.check_id in audit_lxc.CHECKS:
+                check.evaluate(self.ctx)
+        self.assertEqual(self.argv.count(["pct", "status", "101"]), 2)
+        self.assertEqual(len(self.argv), 11)
+        self.status = "status: stopped"
+        self.assertEqual(self.result(checks._lxc_nft_input)["affected"][0]["reason_key"], "lxcStopped")
 
     def test_global_root_policy_only_for_installed_server(self):
         check = checks._lxc_ssh_root
@@ -952,7 +977,7 @@ class LxcKernelTests(unittest.TestCase):
         checks._lxc_kernel_images(self.ctx)
         self.assertEqual(check(self.ctx)["affected"][0]["reason_key"], "lxcSshRootYes")
         self.assertEqual(check(self.ctx)["classification"], "observation")
-        self.assertEqual(len(self.argv), 7)
+        self.assertEqual(len(self.argv), 6)
 
     def test_invalid_ssh_policy_does_not_leak_or_pass(self):
         self.packages += "installed openssh-server\n"
@@ -1075,7 +1100,7 @@ class LxcKernelTests(unittest.TestCase):
         self.argv.clear()
         self.assertEqual(check(self.ctx)["classification"], "conformant")
         self.assertNotIn("<script>", json.dumps(check(self.ctx)))
-        self.assertEqual(len(self.argv), 7)
+        self.assertEqual(len(self.argv), 6)
 
     def test_nft_input_read_failures_are_not_empty_firewalls(self):
         self.packages += "installed nftables\n"
@@ -1176,7 +1201,7 @@ class LxcKernelTests(unittest.TestCase):
         self.assertEqual(warning["affected"][0]["reason_key"], "lxcKernelImage")
         self.assertNotIn("linux-image-generic", json.dumps(warning))
         self.assertEqual(self.result(), warning)
-        self.assertEqual(len(self.argv), 12)
+        self.assertEqual(len(self.argv), 15)
 
     def test_stopped_or_unknown_status_never_attaches(self):
         for state, reason in (("stopped", "lxcStopped"), ("unknown", "lxcUnreadable")):

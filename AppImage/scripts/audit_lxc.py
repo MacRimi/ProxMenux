@@ -49,6 +49,8 @@ OOM = "guests.lxc_oom_kills"
 CHECKS |= {OOM}
 _CGROUP = Path("/sys/fs/cgroup/lxc")
 LIMIT = 8
+# Whichever selected check runs first pays the shared inventory of every target.
+BUDGET = 60
 _RELEASE = ("/bin/cat", "/etc/os-release")
 _PACKAGES = ("/usr/bin/dpkg-query", "-W", r"-f=${db:Status-Status} ${Package}\n")
 FAIL2BAN = "guests.lxc_fail2ban"
@@ -205,10 +207,35 @@ def _inspect(ctx, vmid, identity):
         _verify(ctx.node, vmid, identity)
         found = _packages(_read(vmid, _PACKAGES, deadline), config)
         found[OOM] = _oom_kills(vmid)
-        found[LYNIS] = "probe"
-        native._guard(vmid, deadline, run)
+        _probes(ctx, vmid, identity, found, min(ctx._check_deadline, time.monotonic() + 12))
+        native._guard(vmid, min(ctx._check_deadline, time.monotonic() + 8), run)
         _verify(ctx.node, vmid, identity)
         return found
+
+
+def _probe(ctx, vmid, identity, argv, parse, deadline, failure="lxcUnreadable"):
+    # Neither the raw output nor diagnostic messages enter the audit cache.
+    try:
+        _verify(ctx.node, vmid, identity)
+        return parse(_read(vmid, argv, deadline))
+    except (native.ProbeError, OSError, UnicodeError):
+        return failure
+
+
+def _probes(ctx, vmid, identity, found, deadline):
+    # Fixed reads inside the inventory's reservation and guards, so each one
+    # costs a single attach. A failed probe leaves only its own check unverified.
+    for check, argv, parse in ((SSH, _SSHD, _ssh_root), (TCP, _SS, _tcp_listeners),
+                               (EMPTY, _EMPTY, _password_count), (NFT, _NFT, _nft_input)):
+        if found.get(check) == "installed":
+            found[check] = _probe(ctx, vmid, identity, argv, parse, deadline)
+    if found.get(FAILED) == "installed":
+        found[FAILED] = found[RESTART] = _probe(ctx, vmid, identity, _SERVICES, _service_states,
+                                                deadline, "lxcServiceUnknown")
+    if found[FAIL2BAN] == "installed":
+        found[FAIL2BAN] = _probe(ctx, vmid, identity, _SERVICE,
+                                 lambda data: _fail2ban_unit(ctx, vmid, identity, data, deadline), deadline)
+    found[LYNIS] = _probe(ctx, vmid, identity, _LYNIS, _report_counts, deadline)
 
 
 def _findings(ctx, vmid, identity):
@@ -272,10 +299,7 @@ def packages(ctx, check):
         results = ctx._once(f"lxc:{vmid}:packages", lambda: _findings(ctx, vmid, identity))
         reason = results.get(check) if results is not None else "lxcUnreadable"
         if check in (FAILED, RESTART) and reason not in ("lxcStopped", "lxcUnreadable"):
-            state = ctx._once(f"lxc:{vmid}:services", lambda: _policy_state(
-                ctx, vmid, identity, _SERVICES, _service_states)) if reason == "installed" else None
-            reason = state[check] if isinstance(state, dict) else (
-                "lxcStopped" if state == "lxcStopped" else "lxcServiceUnknown")
+            reason = reason[check] if isinstance(reason, dict) else "lxcServiceUnknown"
         if not reason:
             continue
         row = {"type": "lxc", "vmid": vmid, "guest_identity": identity}
@@ -351,8 +375,6 @@ def lynis(ctx):
     for vmid, identity in sorted(targets.items()):
         results = ctx._once(f"lxc:{vmid}:packages", lambda: _findings(ctx, vmid, identity))
         state = results.get(LYNIS, "lxcUnreadable") if results is not None else "lxcUnreadable"
-        if state == "probe":
-            state = ctx._once(f"lxc:{vmid}:lynis", lambda: _policy_state(ctx, vmid, identity, _LYNIS, _report_counts))
         reason = "lxcStopped" if state == "lxcStopped" else "lxcLynisUnknown"
         level = audit_store.CLASS_UNVERIFIED
         if isinstance(state, tuple):
@@ -414,23 +436,6 @@ def _jail_counts(text):
     return (len(names), bans)
 
 
-def _policy_state(ctx, vmid, identity, argv, parse):
-    # Revalidate the target on both sides of the additional fixed probe.
-    # Neither the raw output nor diagnostic messages enter the audit cache.
-    try:
-        deadline = min(ctx._check_deadline, time.monotonic() + 8)
-        _verify(ctx.node, vmid, identity)
-        with native._scan_reservation(vmid):
-            native._guard(vmid, deadline, native.bounded_run)
-            _verify(ctx.node, vmid, identity)
-            data = _read(vmid, argv, deadline)
-            native._guard(vmid, deadline, native.bounded_run)
-            _verify(ctx.node, vmid, identity)
-        return parse(data)
-    except (native.ProbeError, OSError, UnicodeError) as exc:
-        return "lxcStopped" if isinstance(exc, native.ProbeError) and str(exc) == "guest_stopped" else "lxcUnreadable"
-
-
 def _ssh_root(data):
     # -T expands Include and defaults, without simulating a client for Match.
     lines = [line for line in data.split("\n") if line.lstrip().lower().startswith("permitrootlogin")]
@@ -478,7 +483,7 @@ def _tcp_listeners(data):
 
 
 def wildcard_tcp(ctx):
-    return _policy(ctx, TCP, _SS, _tcp_listeners, ("none",), "lxcTcpWildcard", "lxcTcpWildcardUnknown")
+    return _policy(ctx, TCP, ("none",), "lxcTcpWildcard", "lxcTcpWildcardUnknown")
 
 
 def _password_count(data):
@@ -488,7 +493,7 @@ def _password_count(data):
 
 
 def empty_passwords(ctx):
-    return _policy(ctx, EMPTY, _EMPTY, _password_count, ("none",), "lxcEmptyPassword", "lxcEmptyPasswordUnknown")
+    return _policy(ctx, EMPTY, ("none",), "lxcEmptyPassword", "lxcEmptyPasswordUnknown")
 
 
 def _nft_input(data):
@@ -533,15 +538,15 @@ def _nft_input(data):
 
 
 def ssh_root(ctx):
-    return _policy(ctx, SSH, _SSHD, _ssh_root, ("absent", "disabled", "restricted"),
+    return _policy(ctx, SSH, ("absent", "disabled", "restricted"),
                    "lxcSshRootYes", "lxcSshUnknown")
 
 
 def nft_input(ctx):
-    return _policy(ctx, NFT, _NFT, _nft_input, ("present",), "lxcNftEmpty", "lxcNftUnknown")
+    return _policy(ctx, NFT, ("present",), "lxcNftEmpty", "lxcNftUnknown")
 
 
-def _policy(ctx, check, argv, parse, normal, observation, unknown):
+def _policy(ctx, check, normal, observation, unknown):
     targets = getattr(ctx, "lxc_targets", {})
     if not targets:
         return None
@@ -551,8 +556,6 @@ def _policy(ctx, check, argv, parse, normal, observation, unknown):
     for vmid, identity in sorted(targets.items()):
         results = ctx._once(f"lxc:{vmid}:packages", lambda: _findings(ctx, vmid, identity))
         state = results.get(check, "absent") if results is not None else "lxcUnreadable"
-        if state == "installed":
-            state = ctx._once(f"lxc:{vmid}:{check}", lambda: _policy_state(ctx, vmid, identity, argv, parse))
         if state in groups:
             groups[state].append(str(vmid))
             continue
@@ -574,31 +577,15 @@ def _policy(ctx, check, argv, parse, normal, observation, unknown):
                                "found": found, "unread": unread}}
 
 
-def _fail2ban_state(ctx, vmid, identity):
+def _fail2ban_unit(ctx, vmid, identity, data, deadline):
     # systemctl show returns the same machine-readable fields even for an
     # inactive unit. Reject missing units, transitions and unexpected output.
-    try:
-        deadline = min(ctx._check_deadline, time.monotonic() + 8)
-        _verify(ctx.node, vmid, identity)
-        with native._scan_reservation(vmid):
-            native._guard(vmid, deadline, native.bounded_run)
-            _verify(ctx.node, vmid, identity)
-            data = _read(vmid, _SERVICE, deadline)
-            if (data.endswith("\n") and sorted(data[:-1].split("\n")) ==
-                    ["ActiveState=active", "LoadState=loaded", "SubState=running"]):
-                _verify(ctx.node, vmid, identity)
-                try:
-                    counts = _jail_counts(_read(vmid, ("/usr/bin/fail2ban-client", "banned"), deadline))
-                except (native.ProbeError, OSError, UnicodeError):
-                    counts = None
-                native._guard(vmid, deadline, native.bounded_run)
-                _verify(ctx.node, vmid, identity)
-                return counts if counts is not None else "lxcFail2banCountsUnknown"
-            native._guard(vmid, deadline, native.bounded_run)
-            _verify(ctx.node, vmid, identity)
-    except (native.ProbeError, OSError, UnicodeError):
-        return "lxcUnreadable"
     lines = data.split("\n")
+    if data.endswith("\n") and sorted(lines[:-1]) == [
+            "ActiveState=active", "LoadState=loaded", "SubState=running"]:
+        counts = _probe(ctx, vmid, identity, ("/usr/bin/fail2ban-client", "banned"),
+                        _jail_counts, deadline, None)
+        return counts if counts is not None else "lxcFail2banCountsUnknown"
     if len(lines) == 4 and lines[-1] == "" and "LoadState=loaded" in lines:
         for active, sub, code in (("inactive", "dead", "lxcFail2banInactive"),
                                   ("failed", "failed", "lxcFail2banFailed")):
@@ -612,7 +599,7 @@ def fail2ban(ctx):
     if not targets:
         return None
     # Reuse the package inventory. Only installed packages need the
-    # additional systemd read, under a fresh reservation and time budget.
+    # additional systemd read, taken in the same guarded window.
     affected = []
     running, absent = [], []
     found = unread = 0
@@ -622,8 +609,6 @@ def fail2ban(ctx):
         if state == "absent":
             absent.append(str(vmid))
             continue
-        if state == "installed":
-            state = ctx._once(f"lxc:{vmid}:fail2ban", lambda: _fail2ban_state(ctx, vmid, identity))
         if isinstance(state, tuple):
             running.append(f"{vmid} ({state[0]}/{state[1]})")
             continue
