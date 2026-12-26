@@ -1437,6 +1437,7 @@
       "noMatches": "Keine Treffer",
       "previous": "Vorheriger Treffer",
       "next": "Nächster Treffer",
+      "download": "Sichtbare Zeilen herunterladen",
       "noLines": "Keine Zeilen zum Anzeigen.",
       "first": "Höchstens die ersten 200 Zeilen",
       "last": "Höchstens die letzten 200 Zeilen"

@@ -1656,6 +1656,7 @@
       "noMatches": "Žiadne zhody",
       "previous": "Predchádzajúca zhoda",
       "next": "Nasledujúca zhoda",
+      "download": "Stiahnuť viditeľné riadky",
       "noLines": "Žiadne riadky na zobrazenie.",
       "first": "Najviac prvých 200 riadkov",
       "last": "Najviac posledných 200 riadkov"

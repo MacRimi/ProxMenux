@@ -1437,6 +1437,7 @@
       "noMatches": "Aucun résultat",
       "previous": "Résultat précédent",
       "next": "Résultat suivant",
+      "download": "Télécharger les lignes visibles",
       "noLines": "Aucune ligne à afficher.",
       "first": "Les 200 premières lignes au maximum",
       "last": "Les 200 dernières lignes au maximum"

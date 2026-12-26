@@ -1967,6 +1967,7 @@
       "noMatches": "No matches",
       "previous": "Previous match",
       "next": "Next match",
+      "download": "Download visible lines",
       "noLines": "No lines to show.",
       "first": "First 200 lines at most",
       "last": "Last 200 lines at most"

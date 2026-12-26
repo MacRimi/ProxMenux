@@ -192,7 +192,7 @@
       {
         "section": "Files",
         "endpoint": "/api/lxc/<vmid>/files",
-        "source": "Signed-in administrators can preview selected system files and logs in running local containers. The guest needs a shell and head or tail. Only regular files are listed. The preview shows up to 200 lines and rejects responses over 64 KiB. No edits are possible. Search stays in the current preview. Press Enter or Shift+Enter to move between matches and turn on Show context to see the surrounding lines. Line numbers start at 1 in the preview."
+        "source": "Signed-in administrators can preview selected system files and logs in running local containers. The guest needs a shell and head or tail. Only regular files are listed. The preview shows up to 200 lines and rejects responses over 64 KiB. No edits are possible. Search stays in the current preview. Press Enter or Shift+Enter to move between matches and turn on Show context to see the surrounding lines. Line numbers start at 1 in the preview. Colors highlight settings and common log levels. Follow refreshes the log every five seconds until you pause, hide the browser tab, leave the preview or encounter an error. Download visible lines saves only the lines shown as plain text."
       },
       {
         "section": "OCI console log (Logs tab)",

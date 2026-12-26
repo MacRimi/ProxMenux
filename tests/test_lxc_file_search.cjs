@@ -29,3 +29,17 @@ assert.equal(kept.active, 'syslog')
 assert.equal(keepTabs(tabs, key => key !== 'hostname').active, 'hosts')
 assert.equal(keepTabs(kept, () => true).active, 'syslog')
 assert.equal(keepTabs(kept, () => false).active, '')
+
+const { previewTone, previewPrefix } = loadTypeScript('lib/lxc-file-search.ts')
+for (const [line, tone] of [['app: [WARN] backlog', 'warning'], ['DEBUG: no error', 'muted'],
+  ['critical: stopped', 'error'], ['[info] ready', 'info'], ['uncritical', 'plain']]) {
+  assert.equal(previewTone(line, true), tone)
+  assert.equal(previewTone(line, false), 'plain')
+}
+assert.equal(previewTone(' # error', false), 'muted')
+assert.equal(previewPrefix('os', 'ID_LIKE="example"'), 'ID_LIKE')
+assert.equal(previewPrefix('os', '<b>example</b>'), undefined)
+assert.equal(previewPrefix('os', 'a'.repeat(65536)), undefined)
+assert.equal(previewPrefix('hosts', '::1 localhost'), '::1')
+assert.equal(previewPrefix('resolvers', 'nameserver 192.0.2.1'), 'nameserver')
+assert.equal(previewPrefix('apt', 'Start-Date: today'), 'Start-Date:')

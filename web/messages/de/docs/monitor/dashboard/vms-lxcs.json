@@ -169,7 +169,7 @@
       {
         "section": "Dateien",
         "endpoint": "/api/lxc/<vmid>/files",
-        "source": "Angemeldete Administratoren können ausgewählte Systemdateien und Protokolle laufender lokaler Container einsehen. Der Container benötigt eine Shell und head oder tail. Nur reguläre Dateien werden aufgelistet. Die Vorschau zeigt bis zu 200 Zeilen und lehnt Antworten über 64 KiB ab. Eine Bearbeitung ist nicht möglich. Die Suche ist auf die aktuelle Vorschau beschränkt. Mit der Eingabetaste oder Umschalt+Eingabetaste wechseln Sie zwischen Treffern. Aktivieren Sie „Kontext anzeigen“, um die umliegenden Zeilen zu sehen. Die Zeilennummerierung beginnt in der Vorschau bei 1."
+        "source": "Angemeldete Administratoren können ausgewählte Systemdateien und Protokolle laufender lokaler Container einsehen. Der Container benötigt eine Shell und head oder tail. Nur reguläre Dateien werden aufgelistet. Die Vorschau zeigt bis zu 200 Zeilen und lehnt Antworten über 64 KiB ab. Eine Bearbeitung ist nicht möglich. Die Suche ist auf die aktuelle Vorschau beschränkt. Mit der Eingabetaste oder Umschalt+Eingabetaste wechseln Sie zwischen Treffern. Aktivieren Sie „Kontext anzeigen“, um die umliegenden Zeilen zu sehen. Die Zeilennummerierung beginnt in der Vorschau bei 1. Farben heben Einstellungen und gängige Protokollstufen hervor. Mit Folgen wird das Protokoll alle fünf Sekunden aktualisiert, bis du pausierst, den Browser-Tab ausblendest, die Vorschau verlässt oder ein Fehler auftritt. Sichtbare Zeilen herunterladen speichert nur die angezeigten Zeilen als reinen Text."
       },
       {
         "section": "OCI-Konsolenprotokoll (Registerkarte Logs)",

@@ -24,6 +24,7 @@ const errors = []
 const failedInterceptions = []
 const canceledRequests = new Set()
 const lxcRequests = []
+const fileReads = []
 const firewallRequests = []
 const firewallWrites = []
 const firewallSettingsRequests = []
@@ -141,6 +142,20 @@ async function respond({ requestId, request }) {
   if (url.origin === origin && url.pathname === "/api/security/firewall/rules" && request.method === "POST") {
     hostFirewallWrites.push(JSON.parse(request.postData))
     return reply(200, JSON.stringify({ success: true }), "application/json")
+  }
+  if (url.origin === origin && url.pathname === "/api/lxc/100/files") {
+    assert.equal(request.method, "GET")
+    const key = url.searchParams.get("key")
+    fileReads.push(key)
+    if (!key) return reply(200, JSON.stringify({ instance: "fixture", files: [
+      { key: "os", path: "/usr/lib/os-release" }, { key: "syslog", path: "/var/log/syslog" },
+    ] }), "application/json")
+    assert.equal(url.searchParams.get("instance"), "fixture")
+    if (key === "os") return reply(200, JSON.stringify({ text: "NAME=Example" }), "application/json")
+    assert.equal(key, "syslog")
+    if (fileReads.length > 6) return reply(409, "{}", "application/json")
+    const text = "WARNING sample\nERROR literal <b>text</b>\nINFO sample " + fileReads.length
+    return reply(200, JSON.stringify({ text }), "application/json")
   }
   const removal = url.origin === origin && /^\/api\/vms\/(100|300|301|302)\/(remove-preview|remove-operation|remove|disable-removal-protection)$/.exec(url.pathname)
   if (removal) {
@@ -528,6 +543,64 @@ async function openFirewallSection(label) {
   await evaluate(`(${tab}).dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}))`)
   await waitFor(`(${tab}).getAttribute('aria-selected') === 'true' &&
     (${tab}).parentElement.getAnimations({ subtree: true }).length === 0`)
+}
+
+async function verifyFilePreview() {
+  const button = label => `[...${firewallDialog}.querySelectorAll('button')].find(el=>el.textContent.trim()===${JSON.stringify(label)})`
+  await click(labelled("View details for demo-container-with-a-long-name"))
+  await waitFor(`Boolean(${labelled("Files")})`)
+  assert.deepEqual(fileReads, [])
+  await openGuestDetailTab("Files")
+  await waitFor(`Boolean(${button("/usr/lib/os-release")})`)
+  await click(button("/usr/lib/os-release"))
+  await waitFor(`Boolean(${labelled("Download visible lines")})`)
+  assert.equal(await evaluate(`Boolean(${button("Follow")})`), false)
+  assert.equal(await evaluate(`${labelled("/usr/lib/os-release")}.querySelector("span span").textContent`), "NAME")
+  await click(button("/var/log/syslog"))
+  const region = labelled("/var/log/syslog")
+  await waitFor(`${region}?.textContent.includes("INFO sample 3")`)
+  assert.equal(await evaluate(`${region}.querySelector("b")`), null)
+  assert.equal(await evaluate(`new Set([...${region}.querySelectorAll(".whitespace-pre")].map(el => getComputedStyle(el).color)).size`), 3)
+  // Download only the filtered text. Neither markup nor hidden rows are added.
+  const filter = value => evaluate(`(() => {
+    const field = ${labelled("Filter lines")}
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), "value").set.call(field, ${JSON.stringify(value)})
+    field.dispatchEvent(new Event("input", { bubbles: true }))
+  })()`)
+  await filter("literal")
+  await waitFor(`${region}.children.length === 1`)
+  await evaluate(`(() => {
+    const click = HTMLAnchorElement.prototype.click
+    HTMLAnchorElement.prototype.click = function() {
+      HTMLAnchorElement.prototype.click = click
+      window.previewFile = this.download
+      fetch(this.href).then(r => r.text()).then(text => window.previewText = text)
+    }
+  })()`)
+  await click(labelled("Download visible lines"))
+  await waitFor('typeof window.previewText === "string"')
+  assert.equal(await evaluate("window.previewFile"), "ct-100-syslog-preview.txt")
+  assert.equal(await evaluate("window.previewText"), "ERROR literal <b>text</b>")
+  await filter("")
+  // Follow replaces the bounded snapshot immediately, then again after the poll delay.
+  await click(button("Follow"))
+  await waitFor(`${region}?.textContent.includes("INFO sample 5")`)
+  assert.equal(await evaluate(`${region}.children.length`), 3)
+  await click(button("Pause"))
+  await waitFor(`Boolean(${button("Follow")})`)
+  await click(button("Follow"))
+  await waitFor(`${region}?.textContent.includes("INFO sample 6")`)
+  await evaluate(`Object.defineProperty(document, 'hidden', { value: true, configurable: true })
+    document.dispatchEvent(new Event("visibilitychange"))`)
+  await waitFor(`Boolean(${button("Follow")})`)
+  await evaluate(`delete document.hidden
+    document.dispatchEvent(new Event("visibilitychange"))`)
+  await click(button("Follow"))
+  await waitFor(`!document.querySelector('[aria-label="Download visible lines"]') && ${firewallDialog}.textContent.includes("Preview unavailable")`)
+  assert.deepEqual(fileReads, [null, "os", "syslog", "syslog", "syslog", "syslog", "syslog"])
+  await send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 })
+  await waitFor(`!${firewallDialog}`)
+  console.log("LXC files: read-only syntax, severity, optional bounded follow, pause and identity change")
 }
 
 async function verifyGuestFirewall() {
@@ -1550,6 +1623,7 @@ async function run() {
   ` })
   await send("Page.navigate", { url: origin + "/" })
   await openInventory()
+  await verifyFilePreview()
   await verifyPlainLxcWizard()
   await setFirewallAccessMode("open")
   await verifyGuestFirewall()

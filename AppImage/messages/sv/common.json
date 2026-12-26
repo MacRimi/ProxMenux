@@ -1437,6 +1437,7 @@
       "noMatches": "Inga träffar",
       "previous": "Föregående träff",
       "next": "Nästa träff",
+      "download": "Hämta synliga rader",
       "noLines": "Inga rader att visa.",
       "first": "Högst de första 200 raderna",
       "last": "Högst de sista 200 raderna"
