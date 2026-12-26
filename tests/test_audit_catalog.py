@@ -590,8 +590,9 @@ class CatalogTests(unittest.TestCase):
         stamp = time.strftime("%Y_%m_%d-%H_%M_%S", time.localtime(NOW - 60))
         iso = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(NOW - 60))
         for vmid, other, ext, pbs in ((101, "qemu", "vma", "vm"), (200, "lxc", "tar", "ct")):
-            for archive in (f"vzdump-{other}-{vmid}-{stamp}.{ext}.zst {ext}.zst",
-                            f"{pbs}/{vmid}/{iso} pbs-{pbs}"):
+            for storage_type, archive in (("dir", f"vzdump-{other}-{vmid}-{stamp}.{ext}.zst {ext}.zst"),
+                                          ("pbs", f"{pbs}/{vmid}/{iso} pbs-{pbs}")):
+                self.ctx.storages[0]["type"] = storage_type
                 for column in ("", f" {vmid}"):
                     with self.subTest(archive=archive, column=column):
                         inventory = HEADER + f"backups:backup/{archive} backup 1024{column}\n"
@@ -602,6 +603,7 @@ class CatalogTests(unittest.TestCase):
 
     def test_backup_age_rejects_disagreement_and_keeps_the_older_matching_copy(self):
         cmd = ("pvesm", "list", "backups")
+        self.ctx.storages[0]["type"] = "pbs"
         self.ctx.qemu_configs = {}
         def line(group, vmid, age):
             stamp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(NOW - age))
@@ -614,6 +616,32 @@ class CatalogTests(unittest.TestCase):
         self.assertEqual(row["reason_key"], "olderThanSchedule")
         self.ctx.responses[cmd] = (0, HEADER + line("ct", 101, 60))
         self.assertEqual(self.result(checks._last_backup_age)["classification"], "conformant")
+
+    def test_backup_age_rejects_other_storage_or_incompatible_volume_type(self):
+        self.ctx.qemu_configs = {}
+        iso = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(NOW - 60))
+        stamp = time.strftime("%Y_%m_%d-%H_%M_%S", time.localtime(NOW - 60))
+        local = f"vzdump-lxc-101-{stamp}.tar.zst tar.zst"
+        snapshot = f"ct/101/{iso} pbs-ct"
+        for kind, other, wrong_type in (("dir", local, snapshot), ("pbs", snapshot, local)):
+            self.ctx.storages[0]["type"] = kind
+            for row in (f"other:backup/{other}", f"backups:backup/{wrong_type}"):
+                for column in ("", " 101"):
+                    with self.subTest(row=row, column=column):
+                        inventory = HEADER + f"{row} backup 1024{column}\n"
+                        self.ctx.responses[("pvesm", "list", "backups")] = (0, inventory)
+                        self.assertEqual(self.result(checks._last_backup_age)["classification"], "unverified")
+
+    def test_pbs_verification_rejects_other_storage_and_local_archives(self):
+        for volid in ("other:backup/ct/101/date", "pbs:backup/vzdump-lxc-101-date.tar.zst"):
+            with self.subTest(volid=volid):
+                other = self.snapshot(volid=volid)
+                self.ctx.responses[PBS_CMD] = (0, json.dumps([other]))
+                self.assertEqual(self.result(checks._backup_verification)["classification"], "unverified")
+                self.ctx.responses[PBS_CMD] = (0, json.dumps([other, self.snapshot("failed", ctime=NOW-10)]))
+                result = self.result(checks._backup_verification)
+                self.assertTrue(result["incomplete"])
+                self.assertEqual(result["affected"][0]["reason_key"], "verificationFailedOnly")
 
     def test_pbs_verification_and_fallback_stay_with_the_same_guest_kind(self):
         def grade(*entries):

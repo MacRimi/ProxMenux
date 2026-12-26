@@ -1266,18 +1266,22 @@ def _backup_storages(ctx) -> list[dict]:
             and _local_enabled(s, ctx)]
 
 
-def _backup_guest(volid):
-    """Return (guest type, VMID) from a vzdump archive or a PBS snapshot."""
-    if not isinstance(volid, str):
+def _backup_guest(volid, sid, *, pbs=False):
+    """Match a guest only in the queried storage and its expected archive format."""
+    prefix = f"{sid}:backup/"
+    if not isinstance(volid, str) or not volid.startswith(prefix):
+        return None
+    name = volid[len(prefix):]
+    if pbs:
+        snapshot = re.fullmatch(r"(ct|vm)/(\d{1,9})/[^/]+", name)
+        if snapshot:
+            return ("qemu" if snapshot[1] == "vm" else "lxc", int(snapshot[2]))
         return None
     archive = re.fullmatch(
-        r"[^:]+:backup/vzdump-(lxc|openvz|qemu)-(\d{1,9})-.+"
-        r"\.(?:tgz|(tar|vma)(?:\.(?:gz|lzo|zst|bz2))?)", volid)
+        r"vzdump-(lxc|openvz|qemu)-(\d{1,9})-.+"
+        r"\.(?:tgz|(tar|vma)(?:\.(?:gz|lzo|zst|bz2))?)", name)
     if archive and (archive[1] == "qemu") == (archive[3] == "vma"):
         return ("qemu" if archive[1] == "qemu" else "lxc", int(archive[2]))
-    snapshot = re.fullmatch(r"[^:]+:backup/(ct|vm)/(\d{1,9})/[^/]+", volid)
-    if snapshot:
-        return ("qemu" if snapshot[1] == "vm" else "lxc", int(snapshot[2]))
     return None
 
 
@@ -1450,8 +1454,10 @@ def _last_backup_age(ctx):
             # Mixed storage may also list ISOs/templates without a VMID.
             if len(fields) >= 4 and fields[2] != "backup":
                 continue
-            identity = _backup_guest(fields[0]) if len(fields) in (4, 5) else None
-            if len(fields) == 4 and not identity:
+            identity = (_backup_guest(fields[0], storage["id"], pbs=storage.get("type") == "pbs")
+                        if len(fields) in (4, 5) else None)
+            if (len(fields) == 4 and not identity and
+                    not fields[0].partition(":backup/")[2].startswith(("vzdump-", "ct/", "vm/"))):
                 # e.g. host configuration archives: never count as a guest copy.
                 unattributed.append({"storage": storage["id"], "volume": fields[0]})
                 continue
@@ -1612,7 +1618,7 @@ def _unmatched_archives(ctx):
                 return _unverified(f"{sid}: cannot locate listed backups")
             # Same archive grammar as PVE, which also lists renamed and
             # legacy (.tgz, bz2, openvz) archives under the guest's VMID.
-            identity = _backup_guest(volume)
+            identity = _backup_guest(volume, sid)
             if not identity or fields[4:] not in ([], [str(identity[1])]):
                 return _unverified(f"{sid}: inconsistent backup identity")
             kind, vmid = identity
@@ -2594,7 +2600,7 @@ def _backup_verification(ctx):
             else:
                 unreadable.append(sid + " (snapshot identity/date not verified)")
                 continue
-            identity = _backup_guest(entry.get("volid"))
+            identity = _backup_guest(entry.get("volid"), sid, pbs=True)
             if (not identity or identity[1] != vmid or
                     entry.get("subtype", identity[0]) != identity[0]):
                 unreadable.append(sid + " (snapshot identity not verified)")
