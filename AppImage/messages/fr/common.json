@@ -7291,6 +7291,8 @@
         "lxcKernelImage": "Un paquet d’image du noyau est installé",
         "lxcPrivilegedDocker": "Paquet Docker Engine installé dans un conteneur privilégié",
         "lxcPartialPackages": "Installation ou configuration d’un paquet inachevée",
+        "lxcServiceFailed": "Au moins un service systemd est en échec",
+        "lxcServiceUnknown": "Impossible de vérifier l’état des services systemd",
         "lxcOomKilled": "Un processus a été arrêté par manque de mémoire",
         "lxcOomUnknown": "Impossible de lire le compteur des arrêts par manque de mémoire",
         "lxcStopped": "Conteneur arrêté. Non évalué.",
@@ -7648,6 +7650,14 @@
           "rationale": "Vérifie si dpkg signale un paquet partiellement installé ou configuré dans les conteneurs sélectionnés. Si une opération est en cours, refaites le contrôle une fois celle-ci terminée.",
           "summary": {
             "result": "LXC {selected} · Avec des paquets incomplets {found} · Non vérifiés {unread}",
+            "evaluationFailed": "La vérification n'a pas pu être évaluée"
+          }
+        },
+        "lxc_failed_services": {
+          "title": "Services systemd en échec dans les LXC",
+          "rationale": "Vérifie si un service système chargé est actuellement en échec. Les noms des services ne sont pas conservés.",
+          "summary": {
+            "result": "LXC {selected} · Conteneurs avec des services en échec {found} · Non vérifiés {unread}",
             "evaluationFailed": "La vérification n'a pas pu être évaluée"
           }
         },
@@ -8323,7 +8333,7 @@
     "lxc": {
       "run": "Évaluer avec les contrôles LXC",
       "title": "Vérifications des LXC",
-      "description": "Pour cette évaluation uniquement, la vérification recherche les images du noyau, les installations de paquets incomplètes et, dans les conteneurs privilégiés, les paquets Docker Engine. Elle se limite à la lecture des conteneurs Debian et Ubuntu sélectionnés. Les conteneurs arrêtés le restent. Vérifie aussi si des processus ont été arrêtés par manque de mémoire.",
+      "description": "Pour cette évaluation uniquement, la vérification recherche les images du noyau, les installations de paquets incomplètes et, dans les conteneurs privilégiés, les paquets Docker Engine. Elle se limite à la lecture des conteneurs Debian et Ubuntu sélectionnés. Les conteneurs arrêtés le restent. La vérification porte aussi sur les services systemd en échec et les processus arrêtés par manque de mémoire.",
       "nftInput": "Vérifie aussi les chaînes d’entrée nftables.",
       "sshRoot": "La règle globale OpenSSH pour root est également vérifiée.",
       "select": "Sélectionnez jusqu’à {limit} conteneurs",

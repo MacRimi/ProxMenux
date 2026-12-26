@@ -7443,6 +7443,8 @@
         "lxcKernelImage": "Je nainštalovaný balík s obrazom jadra",
         "lxcPrivilegedDocker": "Balík Docker Engine je nainštalovaný v privilegovanom kontajneri",
         "lxcPartialPackages": "Nedokončená inštalácia alebo konfigurácia balíka",
+        "lxcServiceFailed": "Aspoň jedna služba systemd je v stave zlyhania",
+        "lxcServiceUnknown": "Stav služieb systemd sa nepodarilo overiť",
         "lxcOomKilled": "Proces bol ukončený pre nedostatok pamäte",
         "lxcOomUnknown": "Počítadlo procesov ukončených pre nedostatok pamäte sa nepodarilo načítať",
         "lxcStopped": "Kontajner je zastavený. Kontrola sa nevykonala.",
@@ -7472,7 +7474,7 @@
     "lxc": {
       "run": "Vyhodnotiť aj s kontrolou LXC",
       "title": "Kontroly LXC",
-      "description": "Len pri tomto hodnotení sa vo vybraných kontajneroch Debian a Ubuntu skontrolujú obrazy jadra, nedokončené inštalácie balíkov a v privilegovaných kontajneroch aj balíky Docker Engine. Kontrola iba číta údaje. Zastavené kontajnery zostanú zastavené. Skontroluje aj to, či sa niektoré procesy ukončili pre nedostatok pamäte.",
+      "description": "Len pri tomto hodnotení sa vo vybraných kontajneroch Debian a Ubuntu skontrolujú obrazy jadra, nedokončené inštalácie balíkov a v privilegovaných kontajneroch aj balíky Docker Engine. Kontrola iba číta údaje. Zastavené kontajnery zostanú zastavené. Kontrolujú sa aj zlyhané služby systemd a procesy ukončené pre nedostatok pamäte.",
       "nftInput": "Overia sa aj vstupné reťazce nftables.",
       "sshRoot": "Overí sa aj globálna politika OpenSSH pre root.",
       "select": "Vyberte najviac {limit} kontajnerov",
@@ -7814,6 +7816,14 @@
           "rationale": "Kontroluje, či dpkg vo vybraných kontajneroch hlási balík nainštalovaný alebo nakonfigurovaný iba čiastočne. Ak práve prebieha operácia, zopakujte kontrolu po jej skončení.",
           "summary": {
             "result": "LXC {selected} · S neúplnými balíkmi {found} · Neoverené {unread}",
+            "evaluationFailed": "Kontrolu sa nepodarilo vyhodnotiť"
+          }
+        },
+        "lxc_failed_services": {
+          "title": "Zlyhané služby systemd v LXC",
+          "rationale": "Kontroluje, či je niektorá načítaná systémová služba v stave zlyhania. Názvy služieb sa neukladajú.",
+          "summary": {
+            "result": "LXC {selected} · Kontajnery so zlyhanými službami {found} · Neoverené {unread}",
             "evaluationFailed": "Kontrolu sa nepodarilo vyhodnotiť"
           }
         },

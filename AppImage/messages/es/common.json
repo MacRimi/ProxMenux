@@ -7444,6 +7444,8 @@
         "lxcKernelImage": "Hay un paquete de imagen de kernel instalado",
         "lxcPrivilegedDocker": "Paquete de Docker Engine instalado en un contenedor privilegiado",
         "lxcPartialPackages": "Hay paquetes a medio instalar o configurar",
+        "lxcServiceFailed": "Al menos un servicio de systemd está en estado de fallo",
+        "lxcServiceUnknown": "No se pudo verificar el estado de los servicios de systemd",
         "lxcOomKilled": "Se ha terminado un proceso por falta de memoria",
         "lxcOomUnknown": "No se pudo leer el contador de procesos terminados por falta de memoria",
         "lxcStopped": "Contenedor apagado. Sin evaluar.",
@@ -7806,6 +7808,14 @@
           "rationale": "Comprueba si dpkg indica algún paquete a medio instalar o configurar en los contenedores seleccionados. Si hay una operación en curso, vuelve a comprobarlo cuando termine.",
           "summary": {
             "result": "LXC {selected} · Con paquetes incompletos {found} · Sin verificar {unread}",
+            "evaluationFailed": "No se pudo evaluar la comprobación"
+          }
+        },
+        "lxc_failed_services": {
+          "title": "Servicios de systemd con fallos en los LXC",
+          "rationale": "Comprueba si algún servicio del sistema cargado está en estado de fallo. No se guardan nombres de servicios.",
+          "summary": {
+            "result": "LXC {selected} · Contenedores con servicios en estado de fallo {found} · Sin verificar {unread}",
             "evaluationFailed": "No se pudo evaluar la comprobación"
           }
         },
@@ -8482,7 +8492,7 @@
     "lxc": {
       "run": "Evaluar con comprobaciones en LXC",
       "title": "Comprobaciones de los LXC",
-      "description": "Solo para esta evaluación, se buscan imágenes del kernel, paquetes a medio instalar o configurar y paquetes de Docker Engine en contenedores privilegiados. La consulta en los LXC Debian y Ubuntu seleccionados es de solo lectura. Los contenedores apagados siguen apagados. También se comprueba si se han cerrado procesos por falta de memoria.",
+      "description": "Solo para esta evaluación, se buscan imágenes del kernel, paquetes a medio instalar o configurar y paquetes de Docker Engine en contenedores privilegiados. La consulta en los LXC Debian y Ubuntu seleccionados es de solo lectura. Los contenedores apagados siguen apagados. También se buscan servicios de systemd en estado de fallo y procesos terminados por falta de memoria.",
       "nftInput": "También se consultan las cadenas de entrada de nftables.",
       "sshRoot": "También se consulta la política global de OpenSSH para root.",
       "select": "Elige hasta {limit} contenedores",

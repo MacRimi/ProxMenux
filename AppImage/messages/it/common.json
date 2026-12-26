@@ -7291,6 +7291,8 @@
         "lxcKernelImage": "È installato un pacchetto con un’immagine del kernel",
         "lxcPrivilegedDocker": "Pacchetto Docker Engine installato in un container privilegiato",
         "lxcPartialPackages": "Installazione o configurazione di un pacchetto incompleta",
+        "lxcServiceFailed": "Almeno un servizio systemd è in errore",
+        "lxcServiceUnknown": "Impossibile verificare lo stato dei servizi systemd",
         "lxcOomKilled": "Un processo è stato terminato per memoria insufficiente",
         "lxcOomUnknown": "Impossibile leggere il contatore dei processi terminati per memoria insufficiente",
         "lxcStopped": "Container arrestato. Non valutato.",
@@ -7648,6 +7650,14 @@
           "rationale": "Verifica se dpkg segnala pacchetti installati o configurati solo in parte nei container selezionati. Se è in corso un’operazione, ripeti la verifica al termine.",
           "summary": {
             "result": "LXC {selected} · Con pacchetti incompleti {found} · Non verificati {unread}",
+            "evaluationFailed": "Non è stato possibile valutare il controllo"
+          }
+        },
+        "lxc_failed_services": {
+          "title": "Servizi systemd in errore nei container LXC",
+          "rationale": "Verifica se un servizio di sistema caricato è attualmente in errore. I nomi dei servizi non vengono salvati.",
+          "summary": {
+            "result": "LXC {selected} · Container con servizi in errore {found} · Non verificati {unread}",
             "evaluationFailed": "Non è stato possibile valutare il controllo"
           }
         },
@@ -8323,7 +8333,7 @@
     "lxc": {
       "run": "Valuta con i controlli LXC",
       "title": "Controlli LXC",
-      "description": "Solo per questa valutazione, il controllo cerca immagini del kernel e pacchetti installati solo in parte nei container Debian e Ubuntu selezionati. Nei container privilegiati cerca anche i pacchetti di Docker Engine. Il controllo è in sola lettura. I container arrestati restano fermi. Verifica anche se sono stati terminati processi per memoria insufficiente.",
+      "description": "Solo per questa valutazione, il controllo cerca immagini del kernel e pacchetti installati solo in parte nei container Debian e Ubuntu selezionati. Nei container privilegiati cerca anche i pacchetti di Docker Engine. Il controllo è in sola lettura. I container arrestati restano fermi. Verifica anche i servizi systemd in errore e i processi terminati per memoria insufficiente.",
       "nftInput": "Controlla anche le catene di ingresso di nftables.",
       "sshRoot": "Viene letta anche la regola globale di OpenSSH per root.",
       "select": "Seleziona fino a {limit} container",

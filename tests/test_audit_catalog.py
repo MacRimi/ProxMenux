@@ -45,6 +45,7 @@ EXPECTED = {
     "guests.lxc_fail2ban": "conformant",
     "guests.lxc_ssh_root": "conformant",
     "guests.lxc_nft_input": "unverified",
+    "guests.lxc_failed_services": "unverified",
     "guests.lxc_oom_kills": "conformant",
     "guests.lxc_kernel_images": "conformant",
     "guests.lxc_privileged_docker": "conformant", "guests.lxc_partial_packages": "conformant",
@@ -704,6 +705,10 @@ class LxcKernelTests(unittest.TestCase):
         self.assertEqual(argv[:2], ["/usr/bin/env", "-i"])
         self.assertTrue(audit_lxc.guest_exec.is_command(argv[2:]))
         args = argv[argv.index("--") + 1:]
+        if args == ["/usr/bin/systemctl", "show", "--no-pager", "--property=ActiveState", "*.service"]:
+            if isinstance(self.services, Exception):
+                raise self.services
+            return self.services
         if args == ["/usr/sbin/sshd", "-T"]:
             if isinstance(self.ssh, Exception):
                 raise self.ssh
@@ -734,6 +739,35 @@ class LxcKernelTests(unittest.TestCase):
         ctx._check_deadline = self.ctx._check_deadline
         ctx.lxc_targets = self.ctx.lxc_targets
         return check(ctx)
+
+    def test_systemd_failed_is_current_and_read_once_per_assessment(self):
+        check = checks._lxc_failed_services
+        self.assertEqual(self.result(check)["classification"], "unverified")
+        self.packages += "installed systemd\n"
+        self.services = "ActiveState=active\n\nActiveState=failed\n"
+        result = check(self.ctx)
+        self.assertEqual(result["classification"], "warning")
+        self.assertEqual(result["affected"][0]["reason_key"], "lxcServiceFailed")
+        self.services = "ActiveState=inactive\n"
+        self.assertEqual(check(self.ctx), result)
+        self.assertEqual(sum(cmd[-1] == "*.service" for cmd in self.argv), 1)
+        self.assertEqual(self.result(check)["classification"], "conformant")
+        self.status = "status: stopped"
+        self.assertEqual(self.result(check)["affected"][0]["reason_key"], "lxcStopped")
+        self.ctx.lxc_targets = {}
+        self.assertIsNone(self.result(check))
+
+    def test_empty_truncated_and_untrusted_service_output_is_not_a_pass(self):
+        self.packages += "installed systemd\n"
+        for self.services in ("", "ActiveState=active", "ActiveState=failed\n\n<script>\n",
+                              audit_lxc.native.ProbeError("output_limit"), audit_lxc.native.ProbeError("timeout")):
+            result = self.result(checks._lxc_failed_services)
+            self.assertEqual(result["classification"], "unverified")
+            self.assertNotIn("<script>", str(result))
+            self.assertTrue(result["incomplete"])
+        checks._lxc_kernel_images(self.ctx)
+        self.file.write_text("ostype: debian\nhostname: replaced\n")
+        self.assertEqual(checks._lxc_failed_services(self.ctx)["classification"], "unverified")
 
     def test_selected_checks_share_one_read_and_keep_findings_independent(self):
         self.packages += "installed docker-ce\nhalf-configured test-pkg\ninstalled linux-image-amd64\n"

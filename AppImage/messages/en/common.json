@@ -7754,6 +7754,8 @@
         "lxcKernelImage": "Kernel image package installed",
         "lxcPrivilegedDocker": "Docker Engine package installed in a privileged container",
         "lxcPartialPackages": "Package installation or configuration incomplete",
+        "lxcServiceFailed": "At least one systemd service is in the failed state",
+        "lxcServiceUnknown": "Could not verify the systemd service states",
         "lxcOomKilled": "A process was killed due to a lack of memory",
         "lxcOomUnknown": "Could not read the OOM kill counter",
         "lxcStopped": "Container stopped. Not assessed.",
@@ -7783,7 +7785,7 @@
     "lxc": {
       "run": "Assess with LXC checks",
       "title": "LXC checks",
-      "description": "For this assessment only, check the selected Debian and Ubuntu containers for kernel images, incomplete package installations and Docker Engine packages in privileged containers. Checks are read-only. Stopped containers stay stopped. Also check for processes killed due to memory pressure.",
+      "description": "For this assessment only, check the selected Debian and Ubuntu containers for kernel images, incomplete package installations and Docker Engine packages in privileged containers. Checks are read-only. Stopped containers stay stopped. Also check for failed systemd services and processes killed under memory pressure.",
       "nftInput": "Also check nftables input chains.",
       "sshRoot": "Also read the global OpenSSH policy for root.",
       "select": "Select up to {limit} containers",
@@ -8127,6 +8129,14 @@
           "rationale": "Checks whether dpkg lists any package as half-installed or half-configured in the selected containers. Check again after any package operation finishes.",
           "summary": {
             "result": "LXC {selected} · With incomplete packages {found} · Unverified {unread}",
+            "evaluationFailed": "The check could not be evaluated"
+          }
+        },
+        "lxc_failed_services": {
+          "title": "Failed systemd services in LXC",
+          "rationale": "Checks whether any loaded system service is currently in the failed state. Service names are not stored.",
+          "summary": {
+            "result": "LXC {selected} · Containers with failed services {found} · Unverified {unread}",
             "evaluationFailed": "The check could not be evaluated"
           }
         },

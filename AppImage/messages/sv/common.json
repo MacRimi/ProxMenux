@@ -7291,6 +7291,8 @@
         "lxcKernelImage": "Ett paket med en kärnavbild är installerat",
         "lxcPrivilegedDocker": "Docker Engine-paket installerat i en privilegierad container",
         "lxcPartialPackages": "Ett paket har inte installerats eller konfigurerats klart",
+        "lxcServiceFailed": "Minst en systemd-tjänst har statusen failed",
+        "lxcServiceUnknown": "Det gick inte att kontrollera statusen för systemd-tjänsterna",
         "lxcOomKilled": "En process avslutades på grund av minnesbrist",
         "lxcOomUnknown": "Det gick inte att läsa räknaren för processer som avslutats på grund av minnesbrist",
         "lxcStopped": "Containern är stoppad. Ingen kontroll gjordes.",
@@ -7648,6 +7650,14 @@
           "rationale": "Kontrollerar om dpkg rapporterar något paket som bara delvis installerat eller konfigurerat i de valda containrarna. Om en åtgärd pågår kan du kontrollera igen när den är klar.",
           "summary": {
             "result": "LXC {selected} · Med ofullständiga paket {found} · Ej verifierade {unread}",
+            "evaluationFailed": "Kontrollen kunde inte utvärderas"
+          }
+        },
+        "lxc_failed_services": {
+          "title": "Systemd-tjänster som har misslyckats i LXC",
+          "rationale": "Kontrollerar om någon inläst systemtjänst har statusen failed. Tjänsternas namn sparas inte.",
+          "summary": {
+            "result": "LXC {selected} · Behållare med misslyckade tjänster {found} · Ej verifierade {unread}",
             "evaluationFailed": "Kontrollen kunde inte utvärderas"
           }
         },
@@ -8323,7 +8333,7 @@
     "lxc": {
       "run": "Utvärdera med LXC-kontroll",
       "title": "LXC-kontroller",
-      "description": "Endast vid denna granskning kontrolleras de valda Debian- och Ubuntu-containrarna för kärnavbilder, ofullständiga paketinstallationer och, i privilegierade containrar, Docker Engine-paket. Kontrollen läser bara data. Stoppade containrar startas inte. Kontrollerar även om processer har avslutats på grund av minnesbrist.",
+      "description": "Endast vid denna granskning kontrolleras de valda Debian- och Ubuntu-containrarna för kärnavbilder, ofullständiga paketinstallationer och, i privilegierade containrar, Docker Engine-paket. Kontrollen läser bara data. Stoppade containrar startas inte. Kontrollen omfattar även systemd-tjänster som har misslyckats och processer som avslutats på grund av minnesbrist.",
       "nftInput": "Kontrollerar även indatakedjor i nftables.",
       "sshRoot": "Läser även den globala OpenSSH-policyn för root.",
       "select": "Välj högst {limit} containrar",

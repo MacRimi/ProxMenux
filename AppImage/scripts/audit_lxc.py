@@ -22,6 +22,9 @@ _SSHD = ("/usr/sbin/sshd", "-T")
 NFT = "guests.lxc_nft_input"
 CHECKS |= {NFT}
 _NFT = ("/usr/sbin/nft", "-j", "list", "ruleset")
+FAILED = "guests.lxc_failed_services"
+CHECKS |= {FAILED}
+_SERVICES = ("/usr/bin/systemctl", "show", "--no-pager", "--property=ActiveState", "*.service")
 OOM = "guests.lxc_oom_kills"
 CHECKS |= {OOM}
 _CGROUP = Path("/sys/fs/cgroup/lxc")
@@ -115,6 +118,8 @@ def _packages(text, config):
         dpkg |= status == "installed" and package == "dpkg"
         if status in ("half-installed", "half-configured"):
             found[PARTIAL] = "lxcPartialPackages"
+        if package == "systemd" and status == "installed":
+            found[FAILED] = "installed"
         if package == "fail2ban" and status not in ("not-installed", "config-files"):
             found[FAIL2BAN] = "installed" if status == "installed" else "lxcUnreadable"
         if package == "openssh-server" and status not in ("not-installed", "config-files"):
@@ -190,6 +195,19 @@ def _findings(ctx, vmid, identity):
         return dict.fromkeys(CHECKS, "lxcStopped" if stopped else "lxcUnreadable")
 
 
+def _service_states(text):
+    # A fixed unit glob, no shell and no guest-provided names in the report.
+    # An empty or partial reply must not be interpreted as a healthy system.
+    if not text.endswith("\n"):
+        return "lxcServiceUnknown"
+    failed = False
+    for row in text[:-1].split("\n\n"):
+        if not re.fullmatch(r"ActiveState=(active|failed|inactive|activating|deactivating|reloading|refreshing|maintenance)", row):
+            return "lxcServiceUnknown"
+        failed |= row == "ActiveState=failed"
+    return {FAILED: "lxcServiceFailed" if failed else None}
+
+
 def packages(ctx, check):
     targets = getattr(ctx, "lxc_targets", {})
     if not targets:
@@ -202,10 +220,15 @@ def packages(ctx, check):
         # fixed reason keys are kept, never a package list or guest output.
         results = ctx._once(f"lxc:{vmid}:packages", lambda: _findings(ctx, vmid, identity))
         reason = results.get(check) if results is not None else "lxcUnreadable"
+        if check == FAILED and reason not in ("lxcStopped", "lxcUnreadable"):
+            state = ctx._once(f"lxc:{vmid}:services", lambda: _policy_state(
+                ctx, vmid, identity, _SERVICES, _service_states)) if reason == "installed" else None
+            reason = state[check] if isinstance(state, dict) else (
+                "lxcStopped" if state == "lxcStopped" else "lxcServiceUnknown")
         if not reason:
             continue
         row = {"type": "lxc", "vmid": vmid, "guest_identity": identity}
-        if reason in ("lxcStopped", "lxcUnreadable", "lxcOomUnknown"):
+        if reason in ("lxcStopped", "lxcUnreadable", "lxcOomUnknown", "lxcServiceUnknown"):
             unread += 1
             row.update(classification=audit_store.CLASS_UNVERIFIED, reason_key=reason)
         else:
