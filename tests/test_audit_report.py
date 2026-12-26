@@ -440,6 +440,20 @@ class StoreTests(unittest.TestCase):
         self.assertEqual(resolved['new'], [])
         self.assertEqual(resolved['unverified'], [])
 
+    def test_new_cgroup_without_kills_is_not_proof_of_recovery(self):
+        audit = engine.audit_lxc
+        selected = [c for c in engine.registered_checks() if c.check_id == audit.OOM]
+        targets = [{"vmid": 101, "identity": "a" * 64}]
+        with patch.object(engine, "registered_checks", return_value=selected), patch.object(
+                engine.AuditContext, "run", return_value=(0, "")), patch.object(
+                engine.AuditContext, "monitor_snapshot", {}), patch.object(
+                audit, "_inspect", side_effect=[{}, {audit.OOM: "lxcOomKilled"}, {}]):
+            clean, killed, restarted = [engine.run_assessment("full", lxc_targets=targets) for _ in range(3)]
+        self.assertEqual(len(engine.compare_runs(clean, killed)["new"]), 1)
+        comparison = engine.compare_runs(killed, restarted)
+        self.assertFalse(comparison["resolved"])
+        self.assertEqual(len(comparison["unverified"]), 1)
+
     def test_guest_selection_is_persisted_and_different_targets_are_not_a_fix(self):
         audit = engine.audit_lxc
         selected = [c for c in engine.registered_checks() if c.check_id in audit.CHECKS]

@@ -75,6 +75,7 @@ for (const locale of ['en', 'es', 'de', 'fr', 'it', 'pt', 'ru', 'sk', 'sv']) {
   const lxc = [
     ['lxc_kernel_images', 'lxcKernelImage', 'warning'],
     ['lxc_privileged_docker', 'lxcPrivilegedDocker', 'observation'],
+    ['lxc_oom_kills', 'lxcOomKilled', 'warning'],
     ['lxc_partial_packages', 'lxcPartialPackages', 'warning'],
   ].map(([check, reason, classification]) => ({
     ...finding('guests.' + check, 'warn', classification === 'observation' ? 'INFO' : 'WARNING'),

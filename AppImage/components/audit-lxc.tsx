@@ -33,7 +33,7 @@ export function AuditLxc({ onClose, onRun }: { onClose: () => void; onRun: (targ
 
   return (
     <Dialog open onOpenChange={open => { if (!open) onClose() }}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{t("audit.lxc.title")}</DialogTitle>
           <DialogDescription>{t("audit.lxc.description")} {t("audit.lxc.sshRoot")} {t("audit.lxc.nftInput")} {t("audit.lxc.fail2ban")}</DialogDescription>
@@ -41,7 +41,7 @@ export function AuditLxc({ onClose, onRun }: { onClose: () => void; onRun: (targ
         {failed ? <p role="alert" className="text-sm text-destructive">{t("audit.lxc.unavailable")}</p>
           : !inventory ? <Loader2 className="h-5 w-5 animate-spin" />
           : !inventory.targets.length ? <p className="text-sm text-muted-foreground">{t("audit.lxc.empty")}</p>
-          : <fieldset className="space-y-2">
+          : <fieldset className="min-w-0 space-y-2">
               <legend className="text-sm font-medium">{t("audit.lxc.select", { limit: String(inventory.limit) })}</legend>
               <div className="max-h-[42vh] space-y-1 overflow-y-auto">
                 {inventory.targets.map(item => {
@@ -52,7 +52,7 @@ export function AuditLxc({ onClose, onRun }: { onClose: () => void; onRun: (targ
                       <Checkbox checked={checked} disabled={disabled}
                         onCheckedChange={value => setSelected(value === true
                           ? [...selected, item] : selected.filter(c => c !== item))} />
-                      <span className="min-w-0 break-words">LXC {item.vmid} · {item.name || item.os}</span>
+                      <span className="min-w-0 [overflow-wrap:anywhere]">LXC {item.vmid} · {item.name || item.os}</span>
                     </label>
                   )
                 })}

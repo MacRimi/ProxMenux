@@ -7291,6 +7291,8 @@
         "lxcKernelImage": "Ett paket med en kärnavbild är installerat",
         "lxcPrivilegedDocker": "Docker Engine-paket installerat i en privilegierad container",
         "lxcPartialPackages": "Ett paket har inte installerats eller konfigurerats klart",
+        "lxcOomKilled": "En process avslutades på grund av minnesbrist",
+        "lxcOomUnknown": "Det gick inte att läsa räknaren för processer som avslutats på grund av minnesbrist",
         "lxcStopped": "Containern är stoppad. Ingen kontroll gjordes.",
         "lxcUnreadable": "Containern har ändrats eller paketuppgifterna är inte tillgängliga",
         "runsPrivileged": "Körs privilegierat och delar värdens användarnamnrymd",
@@ -7646,6 +7648,14 @@
           "rationale": "Kontrollerar om dpkg rapporterar något paket som bara delvis installerat eller konfigurerat i de valda containrarna. Om en åtgärd pågår kan du kontrollera igen när den är klar.",
           "summary": {
             "result": "LXC {selected} · Med ofullständiga paket {found} · Ej verifierade {unread}",
+            "evaluationFailed": "Kontrollen kunde inte utvärderas"
+          }
+        },
+        "lxc_oom_kills": {
+          "title": "Processer avslutade på grund av minnesbrist i LXC",
+          "rationale": "Läser värdens cgroup v2-räknare sedan containerns aktuella kontrollgrupp skapades. Den visar inte om en omstart har skett eller vad som orsakade den.",
+          "summary": {
+            "result": "LXC {selected} · Med avslutade processer på grund av minnesbrist {found} · Ej verifierade {unread}",
             "evaluationFailed": "Kontrollen kunde inte utvärderas"
           }
         },
@@ -8312,8 +8322,8 @@
     },
     "lxc": {
       "run": "Utvärdera med LXC-kontroll",
-      "title": "Paketkontroll i LXC",
-      "description": "Endast vid denna granskning kontrolleras de valda Debian- och Ubuntu-containrarna för kärnavbilder, ofullständiga paketinstallationer och, i privilegierade containrar, Docker Engine-paket. Kontrollen läser bara data. Stoppade containrar startas inte.",
+      "title": "LXC-kontroller",
+      "description": "Endast vid denna granskning kontrolleras de valda Debian- och Ubuntu-containrarna för kärnavbilder, ofullständiga paketinstallationer och, i privilegierade containrar, Docker Engine-paket. Kontrollen läser bara data. Stoppade containrar startas inte. Kontrollerar även om processer har avslutats på grund av minnesbrist.",
       "nftInput": "Kontrollerar även indatakedjor i nftables.",
       "sshRoot": "Läser även den globala OpenSSH-policyn för root.",
       "select": "Välj högst {limit} containrar",

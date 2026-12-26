@@ -7291,6 +7291,8 @@
         "lxcKernelImage": "È installato un pacchetto con un’immagine del kernel",
         "lxcPrivilegedDocker": "Pacchetto Docker Engine installato in un container privilegiato",
         "lxcPartialPackages": "Installazione o configurazione di un pacchetto incompleta",
+        "lxcOomKilled": "Un processo è stato terminato per memoria insufficiente",
+        "lxcOomUnknown": "Impossibile leggere il contatore dei processi terminati per memoria insufficiente",
         "lxcStopped": "Container arrestato. Non valutato.",
         "lxcUnreadable": "Il container è cambiato o i dati dei pacchetti non sono disponibili",
         "runsPrivileged": "Viene eseguito con privilegi, condividendo lo spazio dei nomi utente dell'host",
@@ -7646,6 +7648,14 @@
           "rationale": "Verifica se dpkg segnala pacchetti installati o configurati solo in parte nei container selezionati. Se è in corso un’operazione, ripeti la verifica al termine.",
           "summary": {
             "result": "LXC {selected} · Con pacchetti incompleti {found} · Non verificati {unread}",
+            "evaluationFailed": "Non è stato possibile valutare il controllo"
+          }
+        },
+        "lxc_oom_kills": {
+          "title": "Processi terminati per memoria insufficiente negli LXC",
+          "rationale": "Legge il contatore cgroup v2 dell’host dalla creazione del gruppo di controllo corrente del container. Non identifica i riavvii né le loro cause.",
+          "summary": {
+            "result": "LXC {selected} · Con processi terminati per memoria insufficiente {found} · Non verificati {unread}",
             "evaluationFailed": "Non è stato possibile valutare il controllo"
           }
         },
@@ -8312,8 +8322,8 @@
     },
     "lxc": {
       "run": "Valuta con i controlli LXC",
-      "title": "Verifica dei pacchetti nei container LXC",
-      "description": "Solo per questa valutazione, il controllo cerca immagini del kernel e pacchetti installati solo in parte nei container Debian e Ubuntu selezionati. Nei container privilegiati cerca anche i pacchetti di Docker Engine. Il controllo è in sola lettura. I container arrestati restano fermi.",
+      "title": "Controlli LXC",
+      "description": "Solo per questa valutazione, il controllo cerca immagini del kernel e pacchetti installati solo in parte nei container Debian e Ubuntu selezionati. Nei container privilegiati cerca anche i pacchetti di Docker Engine. Il controllo è in sola lettura. I container arrestati restano fermi. Verifica anche se sono stati terminati processi per memoria insufficiente.",
       "nftInput": "Controlla anche le catene di ingresso di nftables.",
       "sshRoot": "Viene letta anche la regola globale di OpenSSH per root.",
       "select": "Seleziona fino a {limit} container",

@@ -7443,6 +7443,8 @@
         "lxcKernelImage": "Je nainštalovaný balík s obrazom jadra",
         "lxcPrivilegedDocker": "Balík Docker Engine je nainštalovaný v privilegovanom kontajneri",
         "lxcPartialPackages": "Nedokončená inštalácia alebo konfigurácia balíka",
+        "lxcOomKilled": "Proces bol ukončený pre nedostatok pamäte",
+        "lxcOomUnknown": "Počítadlo procesov ukončených pre nedostatok pamäte sa nepodarilo načítať",
         "lxcStopped": "Kontajner je zastavený. Kontrola sa nevykonala.",
         "lxcUnreadable": "Kontajner sa zmenil alebo údaje o balíkoch nie sú dostupné",
         "runsPrivileged": "Beží privilegovane a zdieľa používateľský priestor servera",
@@ -7469,8 +7471,8 @@
     "stale": "pred {days} dňami",
     "lxc": {
       "run": "Vyhodnotiť aj s kontrolou LXC",
-      "title": "Kontrola balíkov v LXC",
-      "description": "Len pri tomto hodnotení sa vo vybraných kontajneroch Debian a Ubuntu skontrolujú obrazy jadra, nedokončené inštalácie balíkov a v privilegovaných kontajneroch aj balíky Docker Engine. Kontrola iba číta údaje. Zastavené kontajnery zostanú zastavené.",
+      "title": "Kontroly LXC",
+      "description": "Len pri tomto hodnotení sa vo vybraných kontajneroch Debian a Ubuntu skontrolujú obrazy jadra, nedokončené inštalácie balíkov a v privilegovaných kontajneroch aj balíky Docker Engine. Kontrola iba číta údaje. Zastavené kontajnery zostanú zastavené. Skontroluje aj to, či sa niektoré procesy ukončili pre nedostatok pamäte.",
       "nftInput": "Overia sa aj vstupné reťazce nftables.",
       "sshRoot": "Overí sa aj globálna politika OpenSSH pre root.",
       "select": "Vyberte najviac {limit} kontajnerov",
@@ -7812,6 +7814,14 @@
           "rationale": "Kontroluje, či dpkg vo vybraných kontajneroch hlási balík nainštalovaný alebo nakonfigurovaný iba čiastočne. Ak práve prebieha operácia, zopakujte kontrolu po jej skončení.",
           "summary": {
             "result": "LXC {selected} · S neúplnými balíkmi {found} · Neoverené {unread}",
+            "evaluationFailed": "Kontrolu sa nepodarilo vyhodnotiť"
+          }
+        },
+        "lxc_oom_kills": {
+          "title": "Procesy ukončené pre nedostatok pamäte v LXC",
+          "rationale": "Na hostiteľovi kontroluje počítadlo cgroup v2 od vytvorenia aktuálnej riadiacej skupiny kontajnera. Neurčuje, či nastal reštart ani čo ho spôsobilo.",
+          "summary": {
+            "result": "LXC {selected} · S procesmi ukončenými pre nedostatok pamäte {found} · Neoverené {unread}",
             "evaluationFailed": "Kontrolu sa nepodarilo vyhodnotiť"
           }
         },

@@ -7291,6 +7291,8 @@
         "lxcKernelImage": "Há um pacote de imagem do kernel instalado",
         "lxcPrivilegedDocker": "Pacote do Docker Engine instalado em um contêiner privilegiado",
         "lxcPartialPackages": "Instalação ou configuração de pacote incompleta",
+        "lxcOomKilled": "Um processo foi terminado por falta de memória",
+        "lxcOomUnknown": "Não foi possível ler o contador de processos terminados por falta de memória",
         "lxcStopped": "Contêiner parado. Não avaliado.",
         "lxcUnreadable": "O contêiner mudou ou os dados dos pacotes estão indisponíveis",
         "runsPrivileged": "Executa com privilégios, compartilhando o espaço de nomes de usuário do host",
@@ -7646,6 +7648,14 @@
           "rationale": "Verifica se o dpkg indica algum pacote instalado ou configurado apenas parcialmente nos contêineres selecionados. Se houver uma operação em andamento, verifique novamente quando ela terminar.",
           "summary": {
             "result": "LXC {selected} · Com pacotes incompletos {found} · Sem verificação {unread}",
+            "evaluationFailed": "A verificação não pôde ser avaliada"
+          }
+        },
+        "lxc_oom_kills": {
+          "title": "Processos terminados por falta de memória nos LXC",
+          "rationale": "Consulta o contador de cgroup v2 do anfitrião desde a criação do grupo de controlo atual do contentor. Não identifica reinícios nem as respetivas causas.",
+          "summary": {
+            "result": "LXC {selected} · Com processos terminados por falta de memória {found} · Sem verificação {unread}",
             "evaluationFailed": "A verificação não pôde ser avaliada"
           }
         },
@@ -8312,8 +8322,8 @@
     },
     "lxc": {
       "run": "Avaliar com verificações LXC",
-      "title": "Verificação de pacotes nos LXC",
-      "description": "Somente nesta avaliação, os contêineres Debian e Ubuntu selecionados serão verificados quanto a imagens do kernel, instalações incompletas de pacotes e, nos contêineres privilegiados, pacotes do Docker Engine. A verificação é somente leitura. Contêineres parados permanecem parados.",
+      "title": "Verificações dos LXC",
+      "description": "Somente nesta avaliação, os contêineres Debian e Ubuntu selecionados serão verificados quanto a imagens do kernel, instalações incompletas de pacotes e, nos contêineres privilegiados, pacotes do Docker Engine. A verificação é somente leitura. Contêineres parados permanecem parados. Verifica também se algum processo foi terminado por falta de memória.",
       "nftInput": "Verifica também as cadeias de entrada do nftables.",
       "sshRoot": "Também verifica a política global do OpenSSH para root.",
       "select": "Selecione até {limit} contêineres",

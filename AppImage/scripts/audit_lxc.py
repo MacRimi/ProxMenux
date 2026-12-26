@@ -6,6 +6,7 @@ import ipaddress
 import json
 import re
 import time
+from pathlib import Path
 
 import guest_exec
 import native_app_discovery as native
@@ -21,6 +22,9 @@ _SSHD = ("/usr/sbin/sshd", "-T")
 NFT = "guests.lxc_nft_input"
 CHECKS |= {NFT}
 _NFT = ("/usr/sbin/nft", "-j", "list", "ruleset")
+OOM = "guests.lxc_oom_kills"
+CHECKS |= {OOM}
+_CGROUP = Path("/sys/fs/cgroup/lxc")
 LIMIT = 8
 _RELEASE = ("/bin/cat", "/etc/os-release")
 _PACKAGES = ("/usr/bin/dpkg-query", "-W", r"-f=${db:Status-Status} ${Package}\n")
@@ -141,6 +145,21 @@ def _read(vmid, argv, deadline):
     return native.bounded_run(command, deadline)
 
 
+def _oom_kills(vmid):
+    # The host's hierarchical cgroup v2 counter includes child services.
+    # An allocation failure ("oom") alone is not evidence of a killed task.
+    try:
+        with (_CGROUP / str(vmid) / "memory.events").open("rb") as source:
+            data = source.read(4097)
+    except OSError:
+        return "lxcOomUnknown"
+    rows = [line for line in data.splitlines() if line.startswith(b"oom_kill ")]
+    if (len(data) > 4096 or not data.endswith(b"\n") or len(rows) != 1
+            or not re.fullmatch(rb"oom_kill [0-9]{1,20}", rows[0])):
+        return "lxcOomUnknown"
+    return "lxcOomKilled" if int(rows[0].split()[1]) else None
+
+
 def _inspect(ctx, vmid, identity):
     # Share the Monitor's local-CT, OCI, state and update-lock guards. Each
     # read has a 3 s / 64 KiB cap and shares the check's overall deadline.
@@ -156,6 +175,7 @@ def _inspect(ctx, vmid, identity):
             raise native.ProbeError("unsupported_guest")
         _verify(ctx.node, vmid, identity)
         found = _packages(_read(vmid, _PACKAGES, deadline), config)
+        found[OOM] = _oom_kills(vmid)
         native._guard(vmid, deadline, run)
         _verify(ctx.node, vmid, identity)
         return found
@@ -185,7 +205,7 @@ def packages(ctx, check):
         if not reason:
             continue
         row = {"type": "lxc", "vmid": vmid, "guest_identity": identity}
-        if reason in ("lxcStopped", "lxcUnreadable"):
+        if reason in ("lxcStopped", "lxcUnreadable", "lxcOomUnknown"):
             unread += 1
             row.update(classification=audit_store.CLASS_UNVERIFIED, reason_key=reason)
         else:

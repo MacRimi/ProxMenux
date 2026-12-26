@@ -456,6 +456,11 @@ def _lxc_partial_packages(ctx):
     return audit_lxc.packages(ctx, audit_lxc.PARTIAL)
 
 
+@register(audit_lxc.OOM, AREA_GUESTS, "WARNING")
+def _lxc_oom_kills(ctx):
+    return audit_lxc.packages(ctx, audit_lxc.OOM)
+
+
 @register("guests.privileged_containers", AREA_GUESTS, "WARNING")
 def _privileged_containers(ctx):
     """Containers running privileged.

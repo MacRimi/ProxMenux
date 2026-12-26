@@ -45,6 +45,7 @@ EXPECTED = {
     "guests.lxc_fail2ban": "conformant",
     "guests.lxc_ssh_root": "conformant",
     "guests.lxc_nft_input": "unverified",
+    "guests.lxc_oom_kills": "conformant",
     "guests.lxc_kernel_images": "conformant",
     "guests.lxc_privileged_docker": "conformant", "guests.lxc_partial_packages": "conformant",
     "guests.privileged_containers": "conformant", "guests.qemu_without_agent": "conformant",
@@ -667,6 +668,11 @@ class LxcKernelTests(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         root = Path(tmp.name)
+        cgroup = patch.object(audit_lxc, "_CGROUP", root / "cgroups")
+        cgroup.start()
+        self.addCleanup(cgroup.stop)
+        self.events = audit_lxc._CGROUP / "101" / "memory.events"
+        self.events.parent.mkdir(parents=True)
         paths = patch.multiple(audit_lxc.native, LOCAL_CONFIG=root, UPDATE_LOCK_ROOT=root,
                                OCI_ROOT=root / "oci")
         paths.start()
@@ -912,6 +918,35 @@ class LxcKernelTests(unittest.TestCase):
             self.assertEqual(result["classification"], "unverified")
             self.assertNotIn("<script>", json.dumps(result))
         self.assertEqual(len(self.argv), 3)
+
+    def test_memory_events_need_a_kill_not_just_an_allocation_failure(self):
+        self.events.write_text("max 90\noom 3\noom_kill 0\noom_group_kill 0\n")
+        self.assertEqual(self.result(checks._lxc_oom_kills)["classification"], "conformant")
+        self.events.write_text("oom 4\noom_kill 3\noom_group_kill 0\n")
+        checks._lxc_kernel_images(self.ctx)
+        previous = len(self.argv)
+        result = checks._lxc_oom_kills(self.ctx)
+        self.assertEqual(result["classification"], "warning")
+        self.assertEqual(result["summary_params"]["found"], 1)
+        self.assertEqual(result["affected"][0]["reason_key"], "lxcOomKilled")
+        self.assertEqual(previous, len(self.argv))
+        self.events.write_text("oom_kill 0\n")
+        self.assertEqual(checks._lxc_oom_kills(self.ctx), result)
+        self.assertEqual(self.result(checks._lxc_oom_kills)["classification"], "conformant")
+
+    def test_unknown_oom_state_is_not_a_clean_guest_or_a_package_failure(self):
+        for text in (None, "", "oom 1\n", "oom_kill -1\n", "oom_kill 0", "oom_kill 0\noom_kill 1\n",
+                     "oom_kill 1\n" + "x" * 4096 + "\n"):
+            if text is not None:
+                self.events.write_text(text)
+            result = self.result(checks._lxc_oom_kills)
+            self.assertEqual(result["classification"], "unverified")
+            self.assertEqual(result["affected"][0]["reason_key"], "lxcOomUnknown")
+        self.assertEqual(self.result()["classification"], "conformant")
+        self.status = "status: stopped"
+        self.assertEqual(self.result(checks._lxc_oom_kills)["affected"][0]["reason_key"], "lxcStopped")
+        self.ctx.lxc_targets = {}
+        self.assertIsNone(self.result(checks._lxc_oom_kills))
 
     def test_inventory_and_normal_runs_never_probe_guests(self):
         self.ctx.lxc_targets = {}

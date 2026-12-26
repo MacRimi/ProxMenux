@@ -7444,6 +7444,8 @@
         "lxcKernelImage": "Hay un paquete de imagen de kernel instalado",
         "lxcPrivilegedDocker": "Paquete de Docker Engine instalado en un contenedor privilegiado",
         "lxcPartialPackages": "Hay paquetes a medio instalar o configurar",
+        "lxcOomKilled": "Se ha terminado un proceso por falta de memoria",
+        "lxcOomUnknown": "No se pudo leer el contador de procesos terminados por falta de memoria",
         "lxcStopped": "Contenedor apagado. Sin evaluar.",
         "lxcUnreadable": "El contenedor ha cambiado o no se han podido consultar los paquetes",
         "runsPrivileged": "Se ejecuta con privilegios, compartiendo el espacio de nombres de usuario del host",
@@ -7804,6 +7806,14 @@
           "rationale": "Comprueba si dpkg indica algún paquete a medio instalar o configurar en los contenedores seleccionados. Si hay una operación en curso, vuelve a comprobarlo cuando termine.",
           "summary": {
             "result": "LXC {selected} · Con paquetes incompletos {found} · Sin verificar {unread}",
+            "evaluationFailed": "No se pudo evaluar la comprobación"
+          }
+        },
+        "lxc_oom_kills": {
+          "title": "Procesos terminados por falta de memoria en los LXC",
+          "rationale": "Consulta el contador de cgroup v2 del host desde la creación del grupo de control actual del contenedor. No permite identificar reinicios ni su causa.",
+          "summary": {
+            "result": "LXC {selected} · Con procesos terminados por falta de memoria {found} · Sin verificar {unread}",
             "evaluationFailed": "No se pudo evaluar la comprobación"
           }
         },
@@ -8471,8 +8481,8 @@
     },
     "lxc": {
       "run": "Evaluar con comprobaciones en LXC",
-      "title": "Comprobación de paquetes en LXC",
-      "description": "Solo para esta evaluación, se buscan imágenes del kernel, paquetes a medio instalar o configurar y paquetes de Docker Engine en contenedores privilegiados. La consulta en los LXC Debian y Ubuntu seleccionados es de solo lectura. Los contenedores apagados siguen apagados.",
+      "title": "Comprobaciones de los LXC",
+      "description": "Solo para esta evaluación, se buscan imágenes del kernel, paquetes a medio instalar o configurar y paquetes de Docker Engine en contenedores privilegiados. La consulta en los LXC Debian y Ubuntu seleccionados es de solo lectura. Los contenedores apagados siguen apagados. También se comprueba si se han cerrado procesos por falta de memoria.",
       "nftInput": "También se consultan las cadenas de entrada de nftables.",
       "sshRoot": "También se consulta la política global de OpenSSH para root.",
       "select": "Elige hasta {limit} contenedores",

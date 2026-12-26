@@ -7754,6 +7754,8 @@
         "lxcKernelImage": "Kernel image package installed",
         "lxcPrivilegedDocker": "Docker Engine package installed in a privileged container",
         "lxcPartialPackages": "Package installation or configuration incomplete",
+        "lxcOomKilled": "A process was killed due to a lack of memory",
+        "lxcOomUnknown": "Could not read the OOM kill counter",
         "lxcStopped": "Container stopped. Not assessed.",
         "lxcUnreadable": "Container changed or package data unavailable",
         "runsPrivileged": "Runs privileged, sharing the host user namespace",
@@ -7780,8 +7782,8 @@
     "stale": "{days} days ago",
     "lxc": {
       "run": "Assess with LXC checks",
-      "title": "LXC package checks",
-      "description": "For this assessment only, check the selected Debian and Ubuntu containers for kernel images, incomplete package installations and Docker Engine packages in privileged containers. Checks are read-only. Stopped containers stay stopped.",
+      "title": "LXC checks",
+      "description": "For this assessment only, check the selected Debian and Ubuntu containers for kernel images, incomplete package installations and Docker Engine packages in privileged containers. Checks are read-only. Stopped containers stay stopped. Also check for processes killed due to memory pressure.",
       "nftInput": "Also check nftables input chains.",
       "sshRoot": "Also read the global OpenSSH policy for root.",
       "select": "Select up to {limit} containers",
@@ -8125,6 +8127,14 @@
           "rationale": "Checks whether dpkg lists any package as half-installed or half-configured in the selected containers. Check again after any package operation finishes.",
           "summary": {
             "result": "LXC {selected} · With incomplete packages {found} · Unverified {unread}",
+            "evaluationFailed": "The check could not be evaluated"
+          }
+        },
+        "lxc_oom_kills": {
+          "title": "Out-of-memory kills in LXC",
+          "rationale": "Checks the host’s cgroup v2 counter since the current container cgroup was created. It does not identify a restart or its cause.",
+          "summary": {
+            "result": "LXC {selected} · With OOM kills {found} · Unverified {unread}",
             "evaluationFailed": "The check could not be evaluated"
           }
         },
