@@ -14060,7 +14060,8 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "hidden": false,
-      "template_id": "image-paperless-gpt"
+      "template_id": "image-paperless-gpt",
+      "added": "2026-12-26"
     },
     {
       "id": "paperless-ngx",
