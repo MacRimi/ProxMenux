@@ -10939,7 +10939,7 @@
   "Use the Guided Repair option to fix issues safely": "Use a opção de reparo guiado para corrigir problemas com segurança",
   "Use the Zabbix server LXC address and TCP port 10051 for active agents and senders.": "Para agentes ativos e emissores de dados, use o endereço do LXC do servidor Zabbix e a porta TCP 10051.",
   "Use the access token shown when installation finishes to sign in.": "Use o token de acesso exibido ao final da instalação para iniciar a sessão.",
-  "Use the address and API token of your existing Paperless-ngx server. This recipe does not deploy Paperless-ngx or a model server.": "Utilize o endereço e o token de API do seu servidor Paperless-ngx. Esta receita não instala o Paperless-ngx nem um servidor de modelos.",
+  "Use the address and API token of your existing Paperless-ngx server. This installation does not deploy Paperless-ngx or a model server.": "Utilize o endereço e o token de API do seu servidor Paperless-ngx. Esta instalação não inclui o Paperless-ngx nem um servidor de modelos.",
   "Use the base URL entered during setup. Webhooks and app triggers need it to be reachable by third parties.": "Use a URL base informada durante a configuração. Os webhooks e gatilhos de aplicativos precisam que ela esteja acessível por terceiros.",
   "Use the container IP and port 8080 for WebDAV. Docker's published port 5050 is not used by native OCI LXC.": "Use o IP do contêiner e a porta 8080 para o WebDAV. A porta 5050 publicada pelo Docker não é usada por LXCs OCI nativos.",
   "Use the exact HTTPS address in OC_URL when you put OpenCloud behind a reverse proxy. Sign in with your username.": "Se você usar o OpenCloud atrás de um proxy reverso, informe o endereço HTTPS exato em OC_URL. Entre com seu nome de usuário.",

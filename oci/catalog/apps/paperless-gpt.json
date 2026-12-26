@@ -34,7 +34,7 @@
     "repository": "https://github.com/icereed/paperless-gpt",
     "tips": [
       "Anyone with access to this interface can read or change documents. Restrict access before connecting a library.",
-      "Use the address and API token of your existing Paperless-ngx server. This recipe does not deploy Paperless-ngx or a model server.",
+      "Use the address and API token of your existing Paperless-ngx server. This installation does not deploy Paperless-ngx or a model server.",
       "Enter an installed text model. For OCR, configure a vision provider and model in advanced settings. A cloud provider receives the document content sent for processing."
     ],
     "mini_changelog": [],
