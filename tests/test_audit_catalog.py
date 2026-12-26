@@ -46,6 +46,7 @@ EXPECTED = {
     "guests.lxc_ssh_root": "conformant",
     "guests.lxc_nft_input": "unverified",
     "guests.lxc_failed_services": "unverified",
+    "guests.lxc_restart_attempts": "unverified",
     "guests.lxc_oom_kills": "conformant",
     "guests.lxc_kernel_images": "conformant",
     "guests.lxc_privileged_docker": "conformant", "guests.lxc_partial_packages": "conformant",
@@ -705,7 +706,8 @@ class LxcKernelTests(unittest.TestCase):
         self.assertEqual(argv[:2], ["/usr/bin/env", "-i"])
         self.assertTrue(audit_lxc.guest_exec.is_command(argv[2:]))
         args = argv[argv.index("--") + 1:]
-        if args == ["/usr/bin/systemctl", "show", "--no-pager", "--property=ActiveState", "*.service"]:
+        if args == ["/usr/bin/systemctl", "show", "--no-pager",
+                    "--property=ActiveState,SubState,Result,NRestarts", "*.service"]:
             if isinstance(self.services, Exception):
                 raise self.services
             return self.services
@@ -768,6 +770,28 @@ class LxcKernelTests(unittest.TestCase):
         checks._lxc_kernel_images(self.ctx)
         self.file.write_text("ostype: debian\nhostname: replaced\n")
         self.assertEqual(checks._lxc_failed_services(self.ctx)["classification"], "unverified")
+
+    def test_restart_requires_current_failure_and_retries_for_the_same_service(self):
+        check = checks._lxc_restart_attempts
+        self.packages += "installed systemd\n"
+        pending = "Result=exit-code\nNRestarts=3\nActiveState=activating\nSubState=auto-restart\n"
+        healthy = "SubState=running\nActiveState=active\nNRestarts=900\nResult=success\n"
+        self.services = pending + "\n" + healthy
+        self.assertEqual(checks._lxc_failed_services(self.ctx)["classification"], "conformant")
+        self.assertEqual(check(self.ctx)["affected"][0]["reason_key"], "lxcRestartAttempts")
+        self.assertEqual(sum(cmd[-1] == "*.service" for cmd in self.argv), 1)
+        for self.services in (pending + "\nActiveState=active\n", "ActiveState=active\n\n" + pending):
+            self.assertEqual(self.result(check)["classification"], "warning")
+        for self.services in (healthy, pending.replace("exit-code", "success"),
+                              pending.replace("=3", "=2") + "\n" + healthy,
+                              pending.replace("auto-restart", "start")):
+            self.assertEqual(self.result(check)["classification"], "conformant")
+        for self.services in ("ActiveState=failed\n", pending.replace("=3", "=-1"),
+                              pending + "Result=signal\n", pending.replace("exit-code", "unknown"),
+                              pending.replace("=3", "=" + "9" * 100)):
+            self.assertEqual(self.result(check)["classification"], "unverified")
+        self.status = "status: stopped"
+        self.assertEqual(self.result(check)["affected"][0]["reason_key"], "lxcStopped")
 
     def test_selected_checks_share_one_read_and_keep_findings_independent(self):
         self.packages += "installed docker-ce\nhalf-configured test-pkg\ninstalled linux-image-amd64\n"

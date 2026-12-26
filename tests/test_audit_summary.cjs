@@ -76,6 +76,7 @@ for (const locale of ['en', 'es', 'de', 'fr', 'it', 'pt', 'ru', 'sk', 'sv']) {
     ['lxc_kernel_images', 'lxcKernelImage', 'warning'],
     ['lxc_privileged_docker', 'lxcPrivilegedDocker', 'observation'],
     ['lxc_failed_services', 'lxcServiceFailed', 'warning'],
+    ['lxc_restart_attempts', 'lxcRestartAttempts', 'warning'],
     ['lxc_oom_kills', 'lxcOomKilled', 'warning'],
     ['lxc_partial_packages', 'lxcPartialPackages', 'warning'],
   ].map(([check, reason, classification]) => ({

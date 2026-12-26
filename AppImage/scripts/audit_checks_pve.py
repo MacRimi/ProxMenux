@@ -461,6 +461,11 @@ def _lxc_failed_services(ctx):
     return audit_lxc.packages(ctx, audit_lxc.FAILED)
 
 
+@register(audit_lxc.RESTART, AREA_GUESTS, "WARNING")
+def _lxc_restart_attempts(ctx):
+    return audit_lxc.packages(ctx, audit_lxc.RESTART)
+
+
 @register(audit_lxc.OOM, AREA_GUESTS, "WARNING")
 def _lxc_oom_kills(ctx):
     return audit_lxc.packages(ctx, audit_lxc.OOM)

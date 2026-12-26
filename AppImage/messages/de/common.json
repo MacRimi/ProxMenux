@@ -7293,6 +7293,7 @@
         "lxcPartialPackages": "Paketinstallation oder -konfiguration unvollständig",
         "lxcServiceFailed": "Mindestens ein systemd-Dienst ist fehlgeschlagen",
         "lxcServiceUnknown": "Der Status der systemd-Dienste konnte nicht geprüft werden",
+        "lxcRestartAttempts": "Ein Dienst wartet nach mehreren Neustarts auf einen weiteren Versuch",
         "lxcOomKilled": "Ein Prozess wurde wegen Speichermangels beendet",
         "lxcOomUnknown": "Der OOM-Zähler konnte nicht gelesen werden",
         "lxcStopped": "Container gestoppt. Nicht geprüft.",
@@ -7658,6 +7659,14 @@
           "rationale": "Prüft, ob ein geladener Systemdienst aktuell den Status „failed“ hat. Dienstnamen werden nicht gespeichert.",
           "summary": {
             "result": "LXC {selected} · Container mit fehlgeschlagenen Diensten {found} · Ungeprüft {unread}",
+            "evaluationFailed": "Die Überprüfung konnte nicht ausgewertet werden"
+          }
+        },
+        "lxc_restart_attempts": {
+          "title": "Wiederholte Dienstneustarts durch systemd in LXC",
+          "rationale": "Erfasst Dienste mit mindestens drei automatischen Neustarts, die nach einem Fehler auf den nächsten automatischen Neustart warten. Eine Momentaufnahme belegt keine Endlosschleife.",
+          "summary": {
+            "result": "LXC {selected} · Container mit erneuten Versuchen {found} · Ungeprüft {unread}",
             "evaluationFailed": "Die Überprüfung konnte nicht ausgewertet werden"
           }
         },
@@ -8333,7 +8342,7 @@
     "lxc": {
       "run": "Mit LXC-Prüfung auswerten",
       "title": "LXC-Prüfungen",
-      "description": "Nur für diese Auswertung werden die ausgewählten Debian- und Ubuntu-Container auf Kernel-Images, unvollständig installierte Pakete und bei privilegierten Containern auf Docker-Engine-Pakete geprüft. Die Prüfung liest nur Daten. Gestoppte Container bleiben gestoppt. Die Prüfung erfasst auch fehlgeschlagene systemd-Dienste und wegen Speichermangels beendete Prozesse.",
+      "description": "Nur für diese Auswertung werden die ausgewählten Debian- und Ubuntu-Container auf Kernel-Images, unvollständig installierte Pakete und bei privilegierten Containern auf Docker-Engine-Pakete geprüft. Die Prüfung liest nur Daten. Gestoppte Container bleiben gestoppt. Die Prüfung erfasst auch fehlgeschlagene Dienste, wiederholte automatische Neustarts und wegen Speichermangels beendete Prozesse.",
       "nftInput": "Prüft auch die Eingangsketten von nftables.",
       "sshRoot": "Auch die globale OpenSSH-Richtlinie für root wird gelesen.",
       "select": "Bis zu {limit} Container auswählen",

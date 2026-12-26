@@ -7293,6 +7293,7 @@
         "lxcPartialPackages": "Instalação ou configuração de pacote incompleta",
         "lxcServiceFailed": "Pelo menos um serviço do systemd está em estado de falha",
         "lxcServiceUnknown": "Não foi possível verificar o estado dos serviços do systemd",
+        "lxcRestartAttempts": "Um serviço aguarda outra tentativa após várias reinicializações",
         "lxcOomKilled": "Um processo foi terminado por falta de memória",
         "lxcOomUnknown": "Não foi possível ler o contador de processos terminados por falta de memória",
         "lxcStopped": "Contêiner parado. Não avaliado.",
@@ -7658,6 +7659,14 @@
           "rationale": "Verifica se algum serviço do sistema carregado está em estado de falha. Os nomes dos serviços não são salvos.",
           "summary": {
             "result": "LXC {selected} · Contêineres com serviços em estado de falha {found} · Sem verificação {unread}",
+            "evaluationFailed": "A verificação não pôde ser avaliada"
+          }
+        },
+        "lxc_restart_attempts": {
+          "title": "Reinicializações repetidas de serviços do systemd nos LXC",
+          "rationale": "Busca serviços que aguardam outra reinicialização automática após uma falha e já registram pelo menos três reinicializações automáticas. Uma única leitura não comprova um ciclo contínuo.",
+          "summary": {
+            "result": "LXC {selected} · Contêineres com novas tentativas {found} · Sem verificação {unread}",
             "evaluationFailed": "A verificação não pôde ser avaliada"
           }
         },
@@ -8333,7 +8342,7 @@
     "lxc": {
       "run": "Avaliar com verificações LXC",
       "title": "Verificações dos LXC",
-      "description": "Somente nesta avaliação, os contêineres Debian e Ubuntu selecionados serão verificados quanto a imagens do kernel, instalações incompletas de pacotes e, nos contêineres privilegiados, pacotes do Docker Engine. A verificação é somente leitura. Contêineres parados permanecem parados. Também verifica os serviços do systemd com falha e os processos encerrados por falta de memória.",
+      "description": "Somente nesta avaliação, os contêineres Debian e Ubuntu selecionados serão verificados quanto a imagens do kernel, instalações incompletas de pacotes e, nos contêineres privilegiados, pacotes do Docker Engine. A verificação é somente leitura. Contêineres parados permanecem parados. Também verifica falhas de serviços, reinicializações automáticas repetidas e processos encerrados por falta de memória.",
       "nftInput": "Verifica também as cadeias de entrada do nftables.",
       "sshRoot": "Também verifica a política global do OpenSSH para root.",
       "select": "Selecione até {limit} contêineres",

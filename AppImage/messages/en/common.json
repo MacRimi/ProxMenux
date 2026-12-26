@@ -7756,6 +7756,7 @@
         "lxcPartialPackages": "Package installation or configuration incomplete",
         "lxcServiceFailed": "At least one systemd service is in the failed state",
         "lxcServiceUnknown": "Could not verify the systemd service states",
+        "lxcRestartAttempts": "A service is retrying after repeated restarts",
         "lxcOomKilled": "A process was killed due to a lack of memory",
         "lxcOomUnknown": "Could not read the OOM kill counter",
         "lxcStopped": "Container stopped. Not assessed.",
@@ -7785,7 +7786,7 @@
     "lxc": {
       "run": "Assess with LXC checks",
       "title": "LXC checks",
-      "description": "For this assessment only, check the selected Debian and Ubuntu containers for kernel images, incomplete package installations and Docker Engine packages in privileged containers. Checks are read-only. Stopped containers stay stopped. Also check for failed systemd services and processes killed under memory pressure.",
+      "description": "For this assessment only, check the selected Debian and Ubuntu containers for kernel images, incomplete package installations and Docker Engine packages in privileged containers. Checks are read-only. Stopped containers stay stopped. Also check for failed services, repeated automatic restarts and processes killed under memory pressure.",
       "nftInput": "Also check nftables input chains.",
       "sshRoot": "Also read the global OpenSSH policy for root.",
       "select": "Select up to {limit} containers",
@@ -8137,6 +8138,14 @@
           "rationale": "Checks whether any loaded system service is currently in the failed state. Service names are not stored.",
           "summary": {
             "result": "LXC {selected} · Containers with failed services {found} · Unverified {unread}",
+            "evaluationFailed": "The check could not be evaluated"
+          }
+        },
+        "lxc_restart_attempts": {
+          "title": "Repeated systemd restarts in LXC",
+          "rationale": "Looks for services awaiting another automatic restart after a failure with at least three automatic restarts recorded. This snapshot cannot prove a continuous loop.",
+          "summary": {
+            "result": "LXC {selected} · Containers retrying {found} · Unverified {unread}",
             "evaluationFailed": "The check could not be evaluated"
           }
         },

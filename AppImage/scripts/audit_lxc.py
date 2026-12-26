@@ -23,8 +23,10 @@ NFT = "guests.lxc_nft_input"
 CHECKS |= {NFT}
 _NFT = ("/usr/sbin/nft", "-j", "list", "ruleset")
 FAILED = "guests.lxc_failed_services"
-CHECKS |= {FAILED}
-_SERVICES = ("/usr/bin/systemctl", "show", "--no-pager", "--property=ActiveState", "*.service")
+RESTART = "guests.lxc_restart_attempts"
+CHECKS |= {FAILED, RESTART}
+_SERVICES = ("/usr/bin/systemctl", "show", "--no-pager",
+             "--property=ActiveState,SubState,Result,NRestarts", "*.service")
 OOM = "guests.lxc_oom_kills"
 CHECKS |= {OOM}
 _CGROUP = Path("/sys/fs/cgroup/lxc")
@@ -119,7 +121,7 @@ def _packages(text, config):
         if status in ("half-installed", "half-configured"):
             found[PARTIAL] = "lxcPartialPackages"
         if package == "systemd" and status == "installed":
-            found[FAILED] = "installed"
+            found[FAILED] = found[RESTART] = "installed"
         if package == "fail2ban" and status not in ("not-installed", "config-files"):
             found[FAIL2BAN] = "installed" if status == "installed" else "lxcUnreadable"
         if package == "openssh-server" and status not in ("not-installed", "config-files"):
@@ -200,12 +202,38 @@ def _service_states(text):
     # An empty or partial reply must not be interpreted as a healthy system.
     if not text.endswith("\n"):
         return "lxcServiceUnknown"
-    failed = False
-    for row in text[:-1].split("\n\n"):
-        if not re.fullmatch(r"ActiveState=(active|failed|inactive|activating|deactivating|reloading|refreshing|maintenance)", row):
+    failed = restarting = incomplete = False
+    for block in text[:-1].split("\n\n"):
+        fields = {}
+        for row in block.split("\n"):
+            key, _, value = row.partition("=")
+            if (key in fields or key not in ("ActiveState", "SubState", "Result", "NRestarts")
+                    or not re.fullmatch(r"[a-z0-9-]{1,64}", value)):
+                return "lxcServiceUnknown"
+            fields[key] = value
+        active = fields.get("ActiveState")
+        if active not in ("active", "failed", "inactive", "activating", "deactivating",
+                          "reloading", "refreshing", "maintenance"):
             return "lxcServiceUnknown"
-        failed |= row == "ActiveState=failed"
-    return {FAILED: "lxcServiceFailed" if failed else None}
+        failed |= active == "failed"
+        # Older systemd versions may omit restart properties. A missing
+        # counter does not invalidate independent ActiveState evidence.
+        if len(fields) != 4 or not re.fullmatch(r"[0-9]{1,10}", fields["NRestarts"]):
+            incomplete = True
+            continue
+        # A long-running service can retain a large historical restart count.
+        # Require a current retry AND a failure in the very same record.
+        if active == "activating" and fields["SubState"] == "auto-restart":
+            if fields["Result"] in ("exit-code", "signal", "core-dump", "timeout",
+                                    "watchdog", "oom-kill", "resources", "protocol"):
+                restarting |= int(fields["NRestarts"]) >= 3
+            elif fields["Result"] != "success":
+                incomplete = True
+    # One verified hit suffices for presence, even if a different unit
+    # did not expose a counter. Absence needs complete evidence.
+    retry = "lxcServiceUnknown" if incomplete else None
+    return {FAILED: "lxcServiceFailed" if failed else None,
+            RESTART: "lxcRestartAttempts" if restarting else retry}
 
 
 def packages(ctx, check):
@@ -220,7 +248,7 @@ def packages(ctx, check):
         # fixed reason keys are kept, never a package list or guest output.
         results = ctx._once(f"lxc:{vmid}:packages", lambda: _findings(ctx, vmid, identity))
         reason = results.get(check) if results is not None else "lxcUnreadable"
-        if check == FAILED and reason not in ("lxcStopped", "lxcUnreadable"):
+        if check in (FAILED, RESTART) and reason not in ("lxcStopped", "lxcUnreadable"):
             state = ctx._once(f"lxc:{vmid}:services", lambda: _policy_state(
                 ctx, vmid, identity, _SERVICES, _service_states)) if reason == "installed" else None
             reason = state[check] if isinstance(state, dict) else (
