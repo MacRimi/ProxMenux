@@ -525,11 +525,11 @@ class AuditContext:
         except ValueError:
             version = None
         rc, pve = self.run(["pveversion"], timeout=5)
-        return {"host": self.node, "kernel": os.uname().release,
+        result = {"host": self.node, "kernel": os.uname().release,
                 "boot_id": local("/proc/sys/kernel/random/boot_id"),
                 "proxmenux_version": version, "pve_version": pve.strip() if rc == 0 else None,
                 "catalog_version": CATALOG_VERSION,
-                "scope": ("local node; selected LXC packages and release support" if self.lxc_targets
+                "scope": ("local node; selected LXC packages, release support, systemd services, OOM kills, wildcard TCP listeners, empty password statuses, nftables input and global SSH root policy" if self.lxc_targets
                           else "local node; no guest interior probes"),
                 **({"lxc_kernel_targets": {str(k): v for k, v in self.lxc_targets.items()}}
                    if self.lxc_targets else {}),
@@ -537,6 +537,9 @@ class AuditContext:
                 "policy": self.policy.describe(),
                 "health_snapshot": self.monitor_snapshot.get("health"),
                 "health_collected_at": self.monitor_snapshot.get("health_collected_at")}
+        if self.lxc_targets:
+            result["scope"] += ", Fail2ban service state and jail/ban counts, existing Lynis report summaries"
+        return result
 
 
 # ---------------------------------------------------------------------------
@@ -822,6 +825,15 @@ def compare_runs(base_run: str, other_run: str) -> dict[str, list[dict]]:
             if not before or before != after:
                 unverified.append(current)
                 continue
+            if check_id == audit_lxc.OOM:
+                # The kernel counter is monotonic for one cgroup. Losing
+                # evidence after a restart is not proof of a recovery.
+                def killed(finding):
+                    return {row.get("vmid") for row in finding.get("affected", [])
+                            if row.get("reason_key") == "lxcOomKilled"}
+                if killed(previous) - killed(current):
+                    unverified.append(current)
+                    continue
         was = previous["classification"] in problems if previous else False
         now = current["classification"] in problems
         if current["classification"] in (audit_store.CLASS_UNVERIFIED,

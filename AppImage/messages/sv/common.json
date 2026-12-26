@@ -7289,12 +7289,33 @@
         "replicationOverdue": "Äldre än jobbets eget schema tillåter",
         "retentionNotDeclared": "Ingen lagringstid deklarerad; varje kopia behålls",
         "retentionOnServer": "Gallras på säkerhetskopieringsservern, av jobb noden inte kan läsa",
+        "lxcFail2banInactive": "Fail2ban är installerat men tjänsten är inaktiv",
+        "lxcFail2banFailed": "Fail2ban-tjänsten har misslyckats",
+        "lxcFail2banCountsUnknown": "Tjänsten körs men antalet jails och blockeringar kunde inte verifieras",
+        "lxcFail2banUnknown": "Det gick inte att verifiera paketets eller tjänstens status",
+        "lxcSshUnknown": "Kunde inte verifiera OpenSSH-serverns paket eller policy",
+        "lxcSshRootYes": "PermitRootLogin är globalt satt till yes",
+        "lxcTcpWildcard": "En TCP-tjänst lyssnar på alla IPv4- eller IPv6-gränssnitt",
+        "lxcTcpWildcardUnknown": "Kunde inte kontrollera lyssnande TCP-tjänster",
+        "lxcEmptyPassword": "Minst ett konto saknar lösenord",
+        "lxcEmptyPasswordUnknown": "Kunde inte kontrollera status för lokala lösenord",
+        "lxcNftUnknown": "Kunde inte verifiera nftables-paketet eller dess regler",
+        "lxcNftEmpty": "Inga inkommande regler eller förvald drop-policy hittades i nftables",
         "lxcKernelImage": "Ett paket med en kärnavbild är installerat",
         "lxcPrivilegedDocker": "Docker Engine-paket installerat i en privilegierad container",
         "lxcPartialPackages": "Ett paket har inte installerats eller konfigurerats klart",
         "lxcSupportSoon": "Standardsupporten för {release} upphör {date}.",
         "lxcSupportEnded": "Standardsupporten för {release} upphörde {date}.",
         "lxcSupportUnknown": "Det gick inte att verifiera versionen eller supportperioden.",
+        "lxcServiceFailed": "Minst en systemd-tjänst har statusen failed",
+        "lxcServiceUnknown": "Det gick inte att kontrollera statusen för systemd-tjänsterna",
+        "lxcRestartAttempts": "En tjänst väntar på ett nytt försök efter flera omstarter",
+        "lxcLynisWarnings": "Rapporten innehåller varningar",
+        "lxcLynisMissing": "Ingen Lynis-rapport hittades",
+        "lxcLynisOld": "Lynis-rapporten är för gammal",
+        "lxcLynisUnknown": "Det gick inte att verifiera Lynis-rapporten",
+        "lxcOomKilled": "En process avslutades på grund av minnesbrist",
+        "lxcOomUnknown": "Det gick inte att läsa räknaren för processer som avslutats på grund av minnesbrist",
         "lxcStopped": "Containern är stoppad. Ingen kontroll gjordes.",
         "lxcUnreadable": "Containern har ändrats eller paketuppgifterna är inte tillgängliga",
         "runsPrivileged": "Körs privilegierat och delar värdens användarnamnrymd",
@@ -7613,6 +7634,47 @@
         }
       },
       "guests": {
+        "lxc_fail2ban": {
+          "title": "Fail2ban i LXC",
+          "rationale": "Kontrollerar det valfria paketet Fail2ban och dess tjänst. När tjänsten körs räknas varje blockering en gång per jail. Inga IP-adresser sparas.",
+          "summary": {
+            "result": "LXC {selected} · Körs {running} · Paket saknas {absent} · Inaktiv eller misslyckad {found} · Ej verifierad {unread}",
+            "counts": "LXC {selected} · Körs (jails/blockeringar) {running} · Paket saknas {absent} · Inaktiv eller misslyckad {found} · Ej verifierad {unread}",
+            "evaluationFailed": "Kontrollen kunde inte utvärderas"
+          }
+        },
+        "lxc_ssh_root": {
+          "title": "SSH-inloggning som root i LXC",
+          "rationale": "Läser PermitRootLogin med sshd -T när OpenSSH-servern är installerad. Inloggning beror också på Match-block, autentiseringsmetoder och tjänstens status. På Ubuntu med socketaktivering misslyckas sshd -T tills den första anslutningen startar tjänsten, så resultatet förblir ej verifierat.",
+          "summary": {
+            "result": "LXC {selected} · Ja (antal) {found} · Begränsad {restricted} · Nej {disabled} · Paket saknas {absent} · Ej verifierat (antal) {unread}",
+            "evaluationFailed": "Kontrollen kunde inte utvärderas"
+          }
+        },
+        "lxc_wildcard_tcp": {
+          "title": "TCP-tjänster på alla LXC-gränssnitt",
+          "rationale": "Kontrollerar lokala TCP-uttag med ss. Att en tjänst lyssnar på alla gränssnitt innebär inte att den kan nås utifrån. Adresser och portar sparas inte.",
+          "summary": {
+            "result": "LXC {selected} · Antal som lyssnar på alla gränssnitt {found} · Inga träffar i LXC {none} · Ej verifierade {unread}",
+            "evaluationFailed": "Kontrollen kunde inte utvärderas"
+          }
+        },
+        "lxc_empty_passwords": {
+          "title": "Tomma lösenord i LXC",
+          "rationale": "Räknar konton som passwd markerar med NP i behållaren. Låsta lösenord räknas inte. Inga kontonamn visas och inga inloggningsförsök görs.",
+          "summary": {
+            "result": "LXC {selected} · Antal med tomma lösenord {found} · Inga träffar i LXC {none} · Ej verifierade {unread}",
+            "evaluationFailed": "Kontrollen kunde inte utvärderas"
+          }
+        },
+        "lxc_nft_input": {
+          "title": "Indatakedjor i nftables för LXC",
+          "rationale": "Söker efter regler eller en drop-policy i indatakedjor för IPv4 eller IPv6. Bedömer inte det faktiska skyddet, andra brandväggar eller Proxmox-regler.",
+          "summary": {
+            "result": "LXC {selected} · Med regler eller drop {present} · Antal utan båda {found} · Ej verifierat {unread}",
+            "evaluationFailed": "Kontrollen kunde inte utvärderas"
+          }
+        },
         "lxc_kernel_images": {
           "title": "Kärnavbilder i LXC",
           "rationale": "Containrar använder värdens kärna. Paket av typen linux-image som installerats i en container kan störa uppgraderingar.",
@@ -7642,6 +7704,38 @@
           "rationale": "Kontrollerar om dpkg rapporterar något paket som bara delvis installerat eller konfigurerat i de valda containrarna. Om en åtgärd pågår kan du kontrollera igen när den är klar.",
           "summary": {
             "result": "LXC {selected} · Med ofullständiga paket {found} · Ej verifierade {unread}",
+            "evaluationFailed": "Kontrollen kunde inte utvärderas"
+          }
+        },
+        "lxc_failed_services": {
+          "title": "Systemd-tjänster som har misslyckats i LXC",
+          "rationale": "Kontrollerar om någon inläst systemtjänst har statusen failed. Tjänsternas namn sparas inte.",
+          "summary": {
+            "result": "LXC {selected} · Behållare med misslyckade tjänster {found} · Ej verifierade {unread}",
+            "evaluationFailed": "Kontrollen kunde inte utvärderas"
+          }
+        },
+        "lxc_restart_attempts": {
+          "title": "Upprepade omstarter av systemd-tjänster i LXC",
+          "rationale": "Söker efter tjänster som redan har startats om automatiskt minst tre gånger och väntar på en ny automatisk omstart efter ett fel. En ögonblicksbild bevisar inte en ständig omstartsloop.",
+          "summary": {
+            "result": "LXC {selected} · Behållare med nya försök {found} · Ej verifierade {unread}",
+            "evaluationFailed": "Kontrollen kunde inte utvärderas"
+          }
+        },
+        "lxc_lynis_report": {
+          "title": "Lynis-rapporter i LXC",
+          "rationale": "Visar härdningsindex, antal varningar och rapportens ålder. Samma åldersgräns gäller som på värden. Kontrollen gäller inte om rapporter saknas.",
+          "summary": {
+            "result": "LXC {selected} · Index/varningar/ålder i dagar per LXC {reports} · LXC med aktuella varningar {found} · Ej verifierade {unread}",
+            "evaluationFailed": "Kontrollen kunde inte utvärderas"
+          }
+        },
+        "lxc_oom_kills": {
+          "title": "Processer avslutade på grund av minnesbrist i LXC",
+          "rationale": "Läser värdens cgroup v2-räknare sedan containerns aktuella kontrollgrupp skapades. Den visar inte om en omstart har skett eller vad som orsakade den.",
+          "summary": {
+            "result": "LXC {selected} · Med avslutade processer på grund av minnesbrist {found} · Ej verifierade {unread}",
             "evaluationFailed": "Kontrollen kunde inte utvärderas"
           }
         },
@@ -8334,9 +8428,15 @@
     },
     "lxc": {
       "run": "Utvärdera med LXC-kontroll",
-      "title": "Paket och systemstöd i LXC",
-      "description": "Endast vid denna granskning kontrolleras de valda Debian- och Ubuntu-containrarna för kärnavbilder, ofullständiga paketinstallationer och, i privilegierade containrar, Docker Engine-paket. Kontrollen läser bara data. Stoppade containrar startas inte. Kontrollen omfattar även operativsystemets standardsupport.",
+      "title": "LXC-kontroller",
+      "description": "Endast vid denna granskning kontrolleras de valda Debian- och Ubuntu-containrarna för kärnavbilder, ofullständiga paketinstallationer och, i privilegierade containrar, Docker Engine-paket. Kontrollen läser bara data. Stoppade containrar startas inte. Kontrollen omfattar även misslyckade tjänster, upprepade automatiska omstarter och processer som avslutats på grund av minnesbrist. Kontrollen omfattar även operativsystemets standardsupport.",
+      "wildcardTcp": "Kontrollerar om TCP-tjänster lyssnar på alla gränssnitt.",
+      "emptyPasswords": "Söker efter lokala konton med tomma lösenord.",
+      "lynisReport": "Läs befintliga rapporter utan att köra Lynis.",
+      "nftInput": "Kontrollerar även indatakedjor i nftables.",
+      "sshRoot": "Läser även den globala OpenSSH-policyn för root.",
       "select": "Välj högst {limit} containrar",
+      "fail2ban": "Om Fail2ban är installerat kontrolleras tjänsten och antalet jails och aktiva blockeringar.",
       "empty": "Inga lämpliga Debian- eller Ubuntu-containrar på den här noden.",
       "unavailable": "Det gick inte att läsa in listan över containrar."
     },

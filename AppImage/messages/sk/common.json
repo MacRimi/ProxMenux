@@ -7441,12 +7441,33 @@
         "replicationOverdue": "Staršia, než pripúšťa vlastný kalendár úlohy",
         "retentionNotDeclared": "Bez deklarovanej retencie; uchovávajú sa všetky kópie",
         "retentionOnServer": "Čistí sa na zálohovacom serveri, úlohami, ktoré tento uzol nevidí",
+        "lxcFail2banInactive": "Fail2ban je nainštalovaný, ale služba je neaktívna",
+        "lxcFail2banFailed": "Služba Fail2ban zlyhala",
+        "lxcFail2banCountsUnknown": "Služba je spustená, ale počet pravidiel jail a blokovaní sa nepodarilo overiť",
+        "lxcFail2banUnknown": "Stav balíka alebo služby sa nepodarilo overiť",
+        "lxcSshUnknown": "Balík alebo politiku servera OpenSSH sa nepodarilo overiť",
+        "lxcSshRootYes": "Globálna hodnota PermitRootLogin je yes",
+        "lxcTcpWildcard": "Služba TCP počúva na všetkých rozhraniach IPv4 alebo IPv6",
+        "lxcTcpWildcardUnknown": "Nepodarilo sa overiť počúvajúce služby TCP",
+        "lxcEmptyPassword": "Aspoň jeden účet nemá nastavené heslo",
+        "lxcEmptyPasswordUnknown": "Nepodarilo sa overiť stav lokálnych hesiel",
+        "lxcNftUnknown": "Balík nftables alebo jeho pravidlá sa nepodarilo overiť",
+        "lxcNftEmpty": "V nftables sa nenašli vstupné pravidlá ani predvolená politika zahadzovania",
         "lxcKernelImage": "Je nainštalovaný balík s obrazom jadra",
         "lxcPrivilegedDocker": "Balík Docker Engine je nainštalovaný v privilegovanom kontajneri",
         "lxcPartialPackages": "Nedokončená inštalácia alebo konfigurácia balíka",
         "lxcSupportSoon": "Štandardná podpora pre {release} sa skončí {date}.",
         "lxcSupportEnded": "Štandardná podpora pre {release} sa skončila {date}.",
         "lxcSupportUnknown": "Verziu alebo dátumy podpory sa nepodarilo overiť.",
+        "lxcServiceFailed": "Aspoň jedna služba systemd je v stave zlyhania",
+        "lxcServiceUnknown": "Stav služieb systemd sa nepodarilo overiť",
+        "lxcRestartAttempts": "Služba po viacerých reštartoch čaká na ďalší pokus",
+        "lxcLynisWarnings": "Správa obsahuje upozornenia",
+        "lxcLynisMissing": "Správa Lynis sa nenašla",
+        "lxcLynisOld": "Správa Lynis je zastaraná",
+        "lxcLynisUnknown": "Správu Lynis sa nepodarilo overiť",
+        "lxcOomKilled": "Proces bol ukončený pre nedostatok pamäte",
+        "lxcOomUnknown": "Počítadlo procesov ukončených pre nedostatok pamäte sa nepodarilo načítať",
         "lxcStopped": "Kontajner je zastavený. Kontrola sa nevykonala.",
         "lxcUnreadable": "Kontajner sa zmenil alebo údaje o balíkoch nie sú dostupné",
         "runsPrivileged": "Beží privilegovane a zdieľa používateľský priestor servera",
@@ -7473,9 +7494,15 @@
     "stale": "pred {days} dňami",
     "lxc": {
       "run": "Vyhodnotiť aj s kontrolou LXC",
-      "title": "Balíky a podpora systému v LXC",
-      "description": "Len pri tomto hodnotení sa vo vybraných kontajneroch Debian a Ubuntu skontrolujú obrazy jadra, nedokončené inštalácie balíkov a v privilegovaných kontajneroch aj balíky Docker Engine. Kontrola iba číta údaje. Zastavené kontajnery zostanú zastavené. Kontroluje sa aj štandardná podpora operačného systému.",
+      "title": "Kontroly LXC",
+      "description": "Len pri tomto hodnotení sa vo vybraných kontajneroch Debian a Ubuntu skontrolujú obrazy jadra, nedokončené inštalácie balíkov a v privilegovaných kontajneroch aj balíky Docker Engine. Kontrola iba číta údaje. Zastavené kontajnery zostanú zastavené. Kontrolujú sa aj zlyhané služby, opakované automatické reštarty a procesy ukončené pre nedostatok pamäte. Kontroluje sa aj štandardná podpora operačného systému.",
+      "wildcardTcp": "Overí sa, či služby TCP počúvajú na všetkých rozhraniach.",
+      "emptyPasswords": "Vyhľadajú sa lokálne účty s prázdnym heslom.",
+      "lynisReport": "Prečítať existujúce správy bez spustenia Lynis.",
+      "nftInput": "Overia sa aj vstupné reťazce nftables.",
+      "sshRoot": "Overí sa aj globálna politika OpenSSH pre root.",
       "select": "Vyberte najviac {limit} kontajnerov",
+      "fail2ban": "Ak je Fail2ban nainštalovaný, overí službu a spočíta pravidlá jail a aktívne blokovania.",
       "empty": "Na tomto uzle nie sú žiadne vhodné kontajnery Debian ani Ubuntu.",
       "unavailable": "Zoznam kontajnerov sa nepodarilo načítať."
     },
@@ -7776,6 +7803,47 @@
         }
       },
       "guests": {
+        "lxc_fail2ban": {
+          "title": "Fail2ban v LXC",
+          "rationale": "Kontroluje voliteľný balík Fail2ban a jeho službu. Keď je služba spustená, každé blokovanie sa započíta raz pre každé pravidlo jail. IP adresy sa neukladajú.",
+          "summary": {
+            "result": "LXC {selected} · Spustená {running} · Bez balíka {absent} · Neaktívna alebo zlyhala {found} · Neoverené {unread}",
+            "counts": "LXC {selected} · Spustená (pravidlá jail/blokovania) {running} · Bez balíka {absent} · Neaktívna alebo zlyhala {found} · Neoverené {unread}",
+            "evaluationFailed": "Kontrolu sa nepodarilo vyhodnotiť"
+          }
+        },
+        "lxc_ssh_root": {
+          "title": "Prihlásenie ako root cez SSH v LXC",
+          "rationale": "Ak je nainštalovaný server OpenSSH, príkaz sshd -T zistí hodnotu PermitRootLogin. Prihlásenie závisí aj od blokov Match, spôsobov overenia a stavu služby. V Ubuntu s aktiváciou cez socket príkaz sshd -T zlyhá, kým prvé pripojenie nespustí službu, preto výsledok zostane neoverený.",
+          "summary": {
+            "result": "LXC {selected} · Áno (spolu) {found} · Obmedzené {restricted} · Nie {disabled} · Balík chýba {absent} · Neoverené (spolu) {unread}",
+            "evaluationFailed": "Kontrolu sa nepodarilo vyhodnotiť"
+          }
+        },
+        "lxc_wildcard_tcp": {
+          "title": "Služby TCP na všetkých rozhraniach LXC",
+          "rationale": "Overuje lokálne sokety TCP pomocou ss. Počúvanie na všetkých rozhraniach neznamená dostupnosť zvonku. Adresy a porty sa neukladajú.",
+          "summary": {
+            "result": "LXC {selected} · Počet s počúvaním na všetkých rozhraniach {found} · Bez zhody v LXC {none} · Neoverené {unread}",
+            "evaluationFailed": "Kontrolu sa nepodarilo vyhodnotiť"
+          }
+        },
+        "lxc_empty_passwords": {
+          "title": "Prázdne heslá v LXC",
+          "rationale": "Spočíta účty, ktoré príkaz passwd v kontajneri označí ako NP. Zamknuté heslá sa nezapočítajú. Názvy účtov sa nezobrazujú a prihlásenie sa neskúša.",
+          "summary": {
+            "result": "LXC {selected} · Počet s prázdnymi heslami {found} · Bez zhody v LXC {none} · Neoverené {unread}",
+            "evaluationFailed": "Kontrolu sa nepodarilo vyhodnotiť"
+          }
+        },
+        "lxc_nft_input": {
+          "title": "Vstupné reťazce nftables v LXC",
+          "rationale": "Hľadá pravidlá alebo politiku zahadzovania vo vstupných reťazcoch IPv4 alebo IPv6. Nehodnotí skutočnú ochranu, iné firewally ani pravidlá Proxmoxu.",
+          "summary": {
+            "result": "LXC {selected} · S pravidlami alebo zahadzovaním {present} · Celkom bez oboch {found} · Neoverené {unread}",
+            "evaluationFailed": "Kontrolu sa nepodarilo vyhodnotiť"
+          }
+        },
         "lxc_kernel_images": {
           "title": "Obrazy jadra v LXC",
           "rationale": "Kontajnery používajú jadro hostiteľa. Balíky linux-image nainštalované v kontajneri môžu narušiť jeho aktualizáciu.",
@@ -7805,6 +7873,38 @@
           "rationale": "Kontroluje, či dpkg vo vybraných kontajneroch hlási balík nainštalovaný alebo nakonfigurovaný iba čiastočne. Ak práve prebieha operácia, zopakujte kontrolu po jej skončení.",
           "summary": {
             "result": "LXC {selected} · S neúplnými balíkmi {found} · Neoverené {unread}",
+            "evaluationFailed": "Kontrolu sa nepodarilo vyhodnotiť"
+          }
+        },
+        "lxc_failed_services": {
+          "title": "Zlyhané služby systemd v LXC",
+          "rationale": "Kontroluje, či je niektorá načítaná systémová služba v stave zlyhania. Názvy služieb sa neukladajú.",
+          "summary": {
+            "result": "LXC {selected} · Kontajnery so zlyhanými službami {found} · Neoverené {unread}",
+            "evaluationFailed": "Kontrolu sa nepodarilo vyhodnotiť"
+          }
+        },
+        "lxc_restart_attempts": {
+          "title": "Opakované reštarty služieb systemd v LXC",
+          "rationale": "Hľadá služby, ktoré po zlyhaní čakajú na ďalší automatický reštart a už majú zaznamenané aspoň tri automatické reštarty. Jedna kontrola nepotvrdzuje nepretržitú slučku.",
+          "summary": {
+            "result": "LXC {selected} · Kontajnery s opakovanými pokusmi {found} · Neoverené {unread}",
+            "evaluationFailed": "Kontrolu sa nepodarilo vyhodnotiť"
+          }
+        },
+        "lxc_lynis_report": {
+          "title": "Správy Lynis v LXC",
+          "rationale": "Zobrazuje index zabezpečenia, počet upozornení a vek správy. Platí rovnaký vekový limit ako na hostiteľovi. Ak správy chýbajú, kontrola sa neuplatní.",
+          "summary": {
+            "result": "LXC {selected} · Index/upozornenia/vek v dňoch podľa LXC {reports} · LXC s aktuálnymi upozorneniami {found} · Neoverené {unread}",
+            "evaluationFailed": "Kontrolu sa nepodarilo vyhodnotiť"
+          }
+        },
+        "lxc_oom_kills": {
+          "title": "Procesy ukončené pre nedostatok pamäte v LXC",
+          "rationale": "Na hostiteľovi kontroluje počítadlo cgroup v2 od vytvorenia aktuálnej riadiacej skupiny kontajnera. Neurčuje, či nastal reštart ani čo ho spôsobilo.",
+          "summary": {
+            "result": "LXC {selected} · S procesmi ukončenými pre nedostatok pamäte {found} · Neoverené {unread}",
             "evaluationFailed": "Kontrolu sa nepodarilo vyhodnotiť"
           }
         },

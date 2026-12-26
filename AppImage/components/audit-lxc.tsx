@@ -37,12 +37,12 @@ export function AuditLxc({ onClose, onRun }: { onClose: () => void; onRun: (targ
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{t("audit.lxc.title")}</DialogTitle>
-          <DialogDescription>{t("audit.lxc.description")}</DialogDescription>
+          <DialogDescription>{t("audit.lxc.description")} {t("audit.lxc.sshRoot")} {t("audit.lxc.wildcardTcp")} {t("audit.lxc.emptyPasswords")} {t("audit.lxc.nftInput")} {t("audit.lxc.fail2ban")} {t("audit.lxc.lynisReport")}</DialogDescription>
         </DialogHeader>
         {failed ? <p role="alert" className="text-sm text-destructive">{t("audit.lxc.unavailable")}</p>
           : !inventory ? <Loader2 className="h-5 w-5 animate-spin" />
           : !inventory.targets.length ? <p className="text-sm text-muted-foreground">{t("audit.lxc.empty")}</p>
-          : <fieldset className="space-y-2">
+          : <fieldset className="min-w-0 space-y-2">
               <legend className="text-sm font-medium">{t("audit.lxc.select", { limit: String(inventory.limit) })}</legend>
               <p className="text-xs text-muted-foreground">{t("audit.activity.notice")}</p>
               <div className="max-h-[42vh] space-y-1 overflow-y-auto">
@@ -57,7 +57,7 @@ export function AuditLxc({ onClose, onRun }: { onClose: () => void; onRun: (targ
                             setSelected(value === true ? [...selected, item] : selected.filter(c => c !== item))
                             setTls(old => old.filter(id => id !== item.vmid))
                           }} />
-                        <span className="min-w-0 break-words">LXC {item.vmid} · {item.name || item.os}</span>
+                        <span className="min-w-0 [overflow-wrap:anywhere]">LXC {item.vmid} · {item.name || item.os}</span>
                       </label>
                       {checked && (
                         <label className="flex items-center gap-2 px-3 pb-3 pl-10 text-xs cursor-pointer">

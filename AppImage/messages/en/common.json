@@ -7752,12 +7752,33 @@
         "replicationOverdue": "Older than the job's own schedule allows",
         "retentionNotDeclared": "No retention declared; every copy is kept",
         "retentionOnServer": "Pruned on the backup server, under jobs this node cannot read",
+        "lxcFail2banInactive": "Fail2ban is installed but its service is inactive",
+        "lxcFail2banFailed": "The Fail2ban service has failed",
+        "lxcFail2banCountsUnknown": "The service is running but jail and ban counts could not be verified",
+        "lxcFail2banUnknown": "Could not verify the package or service state",
+        "lxcSshUnknown": "Could not verify the OpenSSH server package or policy",
+        "lxcSshRootYes": "Global PermitRootLogin is set to yes",
+        "lxcTcpWildcard": "A TCP socket listens on all interfaces for IPv4 or IPv6",
+        "lxcTcpWildcardUnknown": "Could not verify TCP listeners",
+        "lxcEmptyPassword": "At least one account has no password set",
+        "lxcEmptyPasswordUnknown": "Could not verify local password status",
+        "lxcNftUnknown": "Could not verify the nftables package or its rules",
+        "lxcNftEmpty": "No input rules or default drop policy detected in nftables",
         "lxcKernelImage": "Kernel image package installed",
         "lxcPrivilegedDocker": "Docker Engine package installed in a privileged container",
         "lxcPartialPackages": "Package installation or configuration incomplete",
         "lxcSupportSoon": "Standard support for {release} ends on {date}.",
         "lxcSupportEnded": "Standard support for {release} ended on {date}.",
         "lxcSupportUnknown": "Could not verify the release or its support dates.",
+        "lxcServiceFailed": "At least one systemd service is in the failed state",
+        "lxcServiceUnknown": "Could not verify the systemd service states",
+        "lxcRestartAttempts": "A service is retrying after repeated restarts",
+        "lxcLynisWarnings": "The report contains warnings",
+        "lxcLynisMissing": "No Lynis report found",
+        "lxcLynisOld": "The Lynis report is stale",
+        "lxcLynisUnknown": "Could not verify the Lynis report",
+        "lxcOomKilled": "A process was killed due to a lack of memory",
+        "lxcOomUnknown": "Could not read the OOM kill counter",
         "lxcStopped": "Container stopped. Not assessed.",
         "lxcUnreadable": "Container changed or package data unavailable",
         "runsPrivileged": "Runs privileged, sharing the host user namespace",
@@ -7784,9 +7805,15 @@
     "stale": "{days} days ago",
     "lxc": {
       "run": "Assess with LXC checks",
-      "title": "LXC package and release checks",
-      "description": "For this assessment only, check the selected Debian and Ubuntu containers for kernel images, incomplete package installations and Docker Engine packages in privileged containers. Checks are read-only. Stopped containers stay stopped. Also check standard OS support.",
+      "title": "LXC checks",
+      "description": "For this assessment only, check the selected Debian and Ubuntu containers for kernel images, incomplete package installations and Docker Engine packages in privileged containers. Checks are read-only. Stopped containers stay stopped. Also check for failed services, repeated automatic restarts and processes killed under memory pressure. Also check standard OS support.",
+      "wildcardTcp": "Check for TCP listeners on all interfaces.",
+      "emptyPasswords": "Check for local accounts with empty passwords.",
+      "lynisReport": "Read existing Lynis reports without running Lynis.",
+      "nftInput": "Also check nftables input chains.",
+      "sshRoot": "Also read the global OpenSSH policy for root.",
       "select": "Select up to {limit} containers",
+      "fail2ban": "Check the Fail2ban service and count jails and active bans where installed.",
       "empty": "No eligible Debian or Ubuntu containers on this node.",
       "unavailable": "Could not load the container list."
     },
@@ -8089,6 +8116,47 @@
         }
       },
       "guests": {
+        "lxc_fail2ban": {
+          "title": "Fail2ban in LXC",
+          "rationale": "Checks the optional Fail2ban package and service. For running instances, each ban counts once per jail. No IP addresses are stored.",
+          "summary": {
+            "result": "LXC {selected} · Running {running} · Package absent {absent} · Inactive or failed {found} · Unverified {unread}",
+            "counts": "LXC {selected} · Running (jails/bans) {running} · Package absent {absent} · Inactive or failed {found} · Unverified {unread}",
+            "evaluationFailed": "The check could not be evaluated"
+          }
+        },
+        "lxc_ssh_root": {
+          "title": "SSH root login in LXC",
+          "rationale": "Reads PermitRootLogin with sshd -T for installed OpenSSH servers. Match blocks, authentication methods and service state can change whether login is possible. On Ubuntu with socket activation, sshd -T fails until the first connection starts the service, so the result stays unverified.",
+          "summary": {
+            "result": "LXC {selected} · Yes (count) {found} · Restricted {restricted} · No {disabled} · Package absent {absent} · Unverified (count) {unread}",
+            "evaluationFailed": "The check could not be evaluated"
+          }
+        },
+        "lxc_wildcard_tcp": {
+          "title": "TCP listeners on all LXC interfaces",
+          "rationale": "Checks local TCP sockets with ss. A wildcard address does not establish external reachability. Addresses and ports are not stored.",
+          "summary": {
+            "result": "LXC {selected} · Total with wildcard listeners {found} · None detected on LXC {none} · Unverified {unread}",
+            "evaluationFailed": "The check could not be evaluated"
+          }
+        },
+        "lxc_empty_passwords": {
+          "title": "Empty passwords in LXC",
+          "rationale": "Counts accounts marked NP by passwd inside the container. Locked passwords are excluded. No account names are reported and no sign-in is attempted.",
+          "summary": {
+            "result": "LXC {selected} · Containers with empty passwords {found} · None detected on LXC {none} · Unverified {unread}",
+            "evaluationFailed": "The check could not be evaluated"
+          }
+        },
+        "lxc_nft_input": {
+          "title": "LXC input chains in nftables",
+          "rationale": "Looks for rules or a drop policy on IPv4 or IPv6 input chains. This does not evaluate protection, other firewalls or Proxmox rules.",
+          "summary": {
+            "result": "LXC {selected} · With rules or drop policy {present} · Empty (count) {found} · Unverified {unread}",
+            "evaluationFailed": "The check could not be evaluated"
+          }
+        },
         "lxc_kernel_images": {
           "title": "Kernel images in LXC",
           "rationale": "Containers use the host kernel. Installed linux-image packages can interfere with upgrades inside a container.",
@@ -8118,6 +8186,38 @@
           "rationale": "Checks whether dpkg lists any package as half-installed or half-configured in the selected containers. Check again after any package operation finishes.",
           "summary": {
             "result": "LXC {selected} · With incomplete packages {found} · Unverified {unread}",
+            "evaluationFailed": "The check could not be evaluated"
+          }
+        },
+        "lxc_failed_services": {
+          "title": "Failed systemd services in LXC",
+          "rationale": "Checks whether any loaded system service is currently in the failed state. Service names are not stored.",
+          "summary": {
+            "result": "LXC {selected} · Containers with failed services {found} · Unverified {unread}",
+            "evaluationFailed": "The check could not be evaluated"
+          }
+        },
+        "lxc_restart_attempts": {
+          "title": "Repeated systemd restarts in LXC",
+          "rationale": "Looks for services awaiting another automatic restart after a failure with at least three automatic restarts recorded. This snapshot cannot prove a continuous loop.",
+          "summary": {
+            "result": "LXC {selected} · Containers retrying {found} · Unverified {unread}",
+            "evaluationFailed": "The check could not be evaluated"
+          }
+        },
+        "lxc_lynis_report": {
+          "title": "Lynis reports in LXC",
+          "rationale": "Reports the hardening index, warning count and report age. Stale reports use the same age limit as the host. If no reports exist, this check does not apply.",
+          "summary": {
+            "result": "LXC {selected} · Index/warnings/age in days by LXC {reports} · LXC with current warnings {found} · Unverified {unread}",
+            "evaluationFailed": "The check could not be evaluated"
+          }
+        },
+        "lxc_oom_kills": {
+          "title": "Out-of-memory kills in LXC",
+          "rationale": "Checks the host’s cgroup v2 counter since the current container cgroup was created. It does not identify a restart or its cause.",
+          "summary": {
+            "result": "LXC {selected} · With OOM kills {found} · Unverified {unread}",
             "evaluationFailed": "The check could not be evaluated"
           }
         },

@@ -22,7 +22,7 @@
           "p": "<strong>Kör bedömning</strong> startar en körning med profilen som valts i <strong>Rapport</strong>. Vyn visar datumet för den senaste körningen och hur lång tid som gått."
         },
         {
-          "p": "Välj <strong>Utvärdera med LXC-kontroll</strong> i Fullständig granskning eller Snabbdiagnos för att hitta kärnavbilder, ofullständiga paketinstallationer och, i privilegierade containrar, Docker Engine-paket. Bara administratörer kan välja upp till åtta Debian- eller Ubuntu-containrar per granskning. Stoppade eller otillgängliga containrar markeras som ej verifierade. Rapporten varnar när standardsupporten har upphört eller upphör inom 90 dagar. Om datumet är okänt, kontrollera paketet distro-info-data på värden."
+          "p": "Välj <strong>Utvärdera med LXC-kontroll</strong> i Fullständig granskning eller Snabbdiagnos för att hitta kärnavbilder, ofullständiga paketinstallationer, Docker Engine-paket i privilegierade containrar, misslyckade eller upprepat omstartade systemd-tjänster, processer som avslutats på grund av minnesbrist, TCP-lyssnare på alla gränssnitt, tomma lösenord, nftables-kedjor för inkommande trafik, den globala SSH-policyn för root, Fail2ban och befintliga Lynis-rapporter. Bara administratörer kan välja upp till åtta Debian- eller Ubuntu-containrar per granskning. Stoppade eller otillgängliga containrar markeras som ej verifierade. Rapporten varnar när standardsupporten har upphört eller upphör inom 90 dagar. Om datumet är okänt, kontrollera paketet distro-info-data på värden."
         }
       ]
     },

@@ -46,6 +46,15 @@ EXPECTED = {
     "system.time_synchronisation": "conformant", "system.journal_size": "conformant",
     "system.swap_configured": "conformant", "system.filesystem_capacity": "conformant",
     "system.update_chain": "conformant", "system.notification_delivery": "conformant",
+    "guests.lxc_fail2ban": "conformant",
+    "guests.lxc_ssh_root": "conformant",
+    "guests.lxc_wildcard_tcp": "unverified",
+    "guests.lxc_empty_passwords": "unverified",
+    "guests.lxc_nft_input": "unverified",
+    "guests.lxc_failed_services": "unverified",
+    "guests.lxc_restart_attempts": "unverified",
+    "guests.lxc_lynis_report": "conformant",
+    "guests.lxc_oom_kills": "conformant",
     "guests.lxc_kernel_images": "conformant",
     "guests.lxc_privileged_docker": "conformant", "guests.lxc_partial_packages": "conformant",
     "guests.lxc_release_support": "conformant",
@@ -227,7 +236,7 @@ class CatalogTests(unittest.TestCase):
 
     def result(self, fn): return evaluate(fn, self.ctx)
 
-    @patch.object(audit_lxc, "_inspect", return_value={})
+    @patch.object(audit_lxc, "_inspect", return_value={audit_lxc.FAIL2BAN: "absent", audit_lxc.LYNIS: (NOW, 80, 0)})
     def test_every_check_has_a_real_fixture(self, inspect):
         self.ctx.lxc_targets = {101: "a" * 64}
         self.ctx.lxc_activity = {}
@@ -728,6 +737,11 @@ class LxcKernelTests(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         root = Path(tmp.name)
+        cgroup = patch.object(audit_lxc, "_CGROUP", root / "cgroups")
+        cgroup.start()
+        self.addCleanup(cgroup.stop)
+        self.events = audit_lxc._CGROUP / "101" / "memory.events"
+        self.events.parent.mkdir(parents=True)
         paths = patch.multiple(audit_lxc.native, LOCAL_CONFIG=root, UPDATE_LOCK_ROOT=root,
                                OCI_ROOT=root / "oci")
         paths.start()
@@ -738,6 +752,7 @@ class LxcKernelTests(unittest.TestCase):
         self.configure("debian")
         self.status = "status: running"
         self.packages = "installed dpkg\n"
+        self.lynis = "absent\n"
         self.argv = []
         run = patch.object(audit_lxc.native, "bounded_run", side_effect=self.probe)
         run.start()
@@ -759,8 +774,43 @@ class LxcKernelTests(unittest.TestCase):
         self.assertEqual(argv[:2], ["/usr/bin/env", "-i"])
         self.assertTrue(audit_lxc.guest_exec.is_command(argv[2:]))
         args = argv[argv.index("--") + 1:]
+        if args == ["/usr/bin/systemctl", "show", "--no-pager",
+                    "--property=ActiveState,SubState,Result,NRestarts", "*.service"]:
+            if isinstance(self.services, Exception):
+                raise self.services
+            return self.services
+        if args == list(audit_lxc._LYNIS):
+            if isinstance(self.lynis, Exception):
+                raise self.lynis
+            return self.lynis
+        if args == ["/usr/sbin/sshd", "-T"]:
+            if isinstance(self.ssh, Exception):
+                raise self.ssh
+            return self.ssh
+        if args == ["/usr/bin/ss", "-ltnO"]:
+            if isinstance(self.ss, Exception):
+                raise self.ss
+            return self.ss
+        if args == list(audit_lxc._EMPTY):
+            self.assertIn("/usr/bin/passwd -Sa", args[1])
+            if isinstance(self.count, Exception):
+                raise self.count
+            return self.count
+        if args == ["/usr/sbin/nft", "-j", "list", "ruleset"]:
+            if isinstance(self.nft, Exception):
+                raise self.nft
+            return self.nft
         if args == ["/bin/cat", "/etc/os-release"]:
             return self.release
+        if args == ["/usr/bin/systemctl", "show", "--no-pager",
+                    "--property=LoadState,ActiveState,SubState", "fail2ban.service"]:
+            if isinstance(self.unit, Exception):
+                raise self.unit
+            return self.unit
+        if args == ["/usr/bin/fail2ban-client", "banned"]:
+            if isinstance(self.bans, Exception):
+                raise self.bans
+            return self.bans
         self.assertEqual(args, ["/usr/bin/dpkg-query", "-W", r"-f=${db:Status-Status} ${Package}\n"])
         if isinstance(self.packages, Exception):
             raise self.packages
@@ -773,18 +823,360 @@ class LxcKernelTests(unittest.TestCase):
         ctx.lxc_targets = self.ctx.lxc_targets
         return check(ctx)
 
+    def test_systemd_failed_is_current_and_read_once_per_assessment(self):
+        check = checks._lxc_failed_services
+        self.assertEqual(self.result(check)["classification"], "unverified")
+        self.packages += "installed systemd\n"
+        self.services = "ActiveState=active\n\nActiveState=failed\n"
+        result = check(self.ctx)
+        self.assertEqual(result["classification"], "warning")
+        self.assertEqual(result["affected"][0]["reason_key"], "lxcServiceFailed")
+        self.services = "ActiveState=inactive\n"
+        self.assertEqual(check(self.ctx), result)
+        self.assertEqual(sum(cmd[-1] == "*.service" for cmd in self.argv), 1)
+        self.assertEqual(self.result(check)["classification"], "conformant")
+        self.status = "status: stopped"
+        self.assertEqual(self.result(check)["affected"][0]["reason_key"], "lxcStopped")
+        self.ctx.lxc_targets = {}
+        self.assertIsNone(self.result(check))
+
+    def test_empty_truncated_and_untrusted_service_output_is_not_a_pass(self):
+        self.packages += "installed systemd\n"
+        for self.services in ("", "ActiveState=active", "ActiveState=failed\n\n<script>\n",
+                              audit_lxc.native.ProbeError("output_limit"), audit_lxc.native.ProbeError("timeout")):
+            result = self.result(checks._lxc_failed_services)
+            self.assertEqual(result["classification"], "unverified")
+            self.assertNotIn("<script>", str(result))
+            self.assertTrue(result["incomplete"])
+        checks._lxc_kernel_images(self.ctx)
+        self.file.write_text("ostype: debian\nhostname: replaced\n")
+        self.assertEqual(checks._lxc_failed_services(self.ctx)["classification"], "unverified")
+
+    def test_restart_requires_current_failure_and_retries_for_the_same_service(self):
+        check = checks._lxc_restart_attempts
+        self.packages += "installed systemd\n"
+        pending = "Result=exit-code\nNRestarts=3\nActiveState=activating\nSubState=auto-restart\n"
+        healthy = "SubState=running\nActiveState=active\nNRestarts=900\nResult=success\n"
+        self.services = pending + "\n" + healthy
+        self.assertEqual(checks._lxc_failed_services(self.ctx)["classification"], "conformant")
+        self.assertEqual(check(self.ctx)["affected"][0]["reason_key"], "lxcRestartAttempts")
+        self.assertEqual(sum(cmd[-1] == "*.service" for cmd in self.argv), 1)
+        for self.services in (pending + "\nActiveState=active\n", "ActiveState=active\n\n" + pending,
+                              pending.replace("auto-restart", "auto-restart-queued")):
+            self.assertEqual(self.result(check)["classification"], "warning")
+        for self.services in (healthy, pending.replace("exit-code", "success"),
+                              pending.replace("=3", "=2") + "\n" + healthy,
+                              pending.replace("auto-restart", "start")):
+            self.assertEqual(self.result(check)["classification"], "conformant")
+        for self.services in ("ActiveState=failed\n", pending.replace("=3", "=-1"),
+                              pending + "Result=signal\n", pending.replace("exit-code", "unknown"),
+                              pending.replace("=3", "=" + "9" * 100)):
+            self.assertEqual(self.result(check)["classification"], "unverified")
+        self.status = "status: stopped"
+        self.assertEqual(self.result(check)["affected"][0]["reason_key"], "lxcStopped")
+
+    def test_existing_lynis_report_only_returns_bounded_numeric_results(self):
+        self.ctx._cache["policy"] = audit_policy.Policy()
+        now = int(time.time())
+        self.lynis = f"{now} 64 3\n"
+        report = checks._lxc_lynis_report(self.ctx)
+        self.assertEqual(report["classification"], "warning")
+        self.assertEqual(report["summary_params"]["reports"], "101 (64/3/0)")
+        self.assertEqual(report["affected"][0]["reason_key"], "lxcLynisWarnings")
+        self.assertEqual(checks._lxc_lynis_report(self.ctx), report)
+        self.assertEqual(sum(a[-1] == audit_lxc._LYNIS[-1] for a in self.argv), 1)
+        self.lynis = f"{now} 90 0\n"
+        with patch.object(engine.AuditContext, "policy", audit_policy.Policy()):
+            self.assertEqual(self.result(checks._lxc_lynis_report)["classification"], "conformant")
+            self.lynis = f"{now - 29 * 86400} 95 0\n"
+            self.assertEqual(self.result(checks._lxc_lynis_report)["classification"], "conformant")
+            self.lynis = f"{now - 30 * 86400} 95 0\n"
+            stale = self.result(checks._lxc_lynis_report)
+            self.assertTrue(stale["incomplete"])
+            self.assertEqual(stale["affected"][0]["reason_key"], "lxcLynisOld")
+
+    def test_no_report_does_not_hide_another_guests_warnings(self):
+        self.ctx._cache["policy"] = audit_policy.Policy()
+        self.ctx.lxc_targets[102] = "b" * 64
+        self.lynis = f"{int(time.time())} 78 1\n"
+        self.ctx._cache["lxc:102:packages"] = {audit_lxc.LYNIS: "absent"}
+        result = checks._lxc_lynis_report(self.ctx)
+        self.assertEqual(result["classification"], "warning")
+        self.assertTrue(result["incomplete"])
+        self.assertEqual(result["summary_params"]["unread"], 1)
+        self.assertEqual(result["affected"][1]["reason_key"], "lxcLynisMissing")
+
+    def test_lynis_no_report_incomplete_stopped_and_hostile_output(self):
+        self.lynis = "absent\n"
+        self.assertIsNone(self.result(checks._lxc_lynis_report))
+        for value in ("", "absent\nsecret", "1 101 0\n", "1 55 -1\n", "1 85 1",
+                      "99999999999 90 0\n", "1 95 0\n1 95 0\n", audit_lxc.native.ProbeError("secret")):
+            self.lynis = value
+            result = self.result(checks._lxc_lynis_report)
+            self.assertEqual(result["classification"], "unverified")
+            self.assertNotIn("secret", json.dumps(result))
+        self.argv.clear()
+        self.status = "status: stopped"
+        self.assertEqual(self.result(checks._lxc_lynis_report)["affected"][0]["reason_key"], "lxcStopped")
+        self.assertFalse(any(a[-1] == audit_lxc._LYNIS[-1] for a in self.argv))
+
     def test_selected_checks_share_one_read_and_keep_findings_independent(self):
         self.packages += "installed docker-ce\nhalf-configured test-pkg\ninstalled linux-image-amd64\n"
         docker = checks._lxc_privileged_docker(self.ctx)
         partial = checks._lxc_partial_packages(self.ctx)
         kernel = checks._lxc_kernel_images(self.ctx)
-        self.assertEqual(len(self.argv), 4)
+        self.assertEqual(len(self.argv), 5)
         self.assertEqual(docker["classification"], "observation")
         self.assertEqual(docker["affected"][0]["reason_key"], "lxcPrivilegedDocker")
         self.assertEqual(partial["classification"], "warning")
         self.assertEqual(partial["affected"][0]["reason_key"], "lxcPartialPackages")
         self.assertEqual(kernel["classification"], "warning")
         self.assertNotIn("test-pkg", json.dumps([docker, kernel, partial]))
+
+    def test_fail2ban_only_reads_the_service_for_an_installed_package(self):
+        for status in ("", "config-files fail2ban\n", "installed fail2ban-extra\n"):
+            self.packages = "installed dpkg\n" + status
+            result = self.result(checks._lxc_fail2ban)
+            self.assertEqual(result["summary_params"]["absent"], "101")
+            self.assertFalse(result["affected"])
+        self.packages += "half-configured fail2ban\n"
+        self.assertEqual(self.result(checks._lxc_fail2ban)["classification"], "unverified")
+        self.status = "status: stopped"
+        self.assertEqual(self.result(checks._lxc_fail2ban)["affected"][0]["reason_key"], "lxcStopped")
+        self.assertFalse(any("/usr/bin/systemctl" in command for command in self.argv))
+
+    def test_fail2ban_reads_once_and_does_not_conflate_package_and_service(self):
+        self.packages += "installed fail2ban\n"
+        self.unit = "LoadState=loaded\nActiveState=active\nSubState=running\n"
+        self.bans = "[{'ssh': ['192.0.2.1', '2001:db8::1']}, {'other': ['192.0.2.1']}]\n"
+        checks._lxc_kernel_images(self.ctx)
+        report = checks._lxc_fail2ban(self.ctx)
+        self.assertEqual(report["summary_params"]["running"], "101 (2/3)")
+        self.assertNotIn("192.0.2.1", json.dumps(report))
+        self.assertNotIn("ssh", json.dumps(report))
+        self.assertEqual(checks._lxc_fail2ban(self.ctx)["classification"], "conformant")
+        for binary in ("/usr/bin/dpkg-query", "/usr/bin/systemctl"):
+            self.assertEqual(sum(binary in command for command in self.argv), 1)
+        for active, sub, code in (("inactive", "dead", "lxcFail2banInactive"),
+                                  ("failed", "failed", "lxcFail2banFailed")):
+            self.unit = f"SubState={sub}\nLoadState=loaded\nActiveState={active}\n"
+            result = self.result(checks._lxc_fail2ban)
+            self.assertEqual(result["classification"], "observation")
+            self.assertEqual(result["affected"][0]["reason_key"], code)
+
+        self.assertEqual(sum("/usr/bin/fail2ban-client" in command for command in self.argv), 1)
+
+    def test_ban_counts_are_not_assumed_zero_on_error(self):
+        self.packages += "installed fail2ban\n"
+        self.unit = "LoadState=loaded\nActiveState=active\nSubState=running\n"
+        for self.bans, counts in (("[]\n", "0/0"), ("[{'sshd': []}]\n", "1/0")):
+            report = self.result(checks._lxc_fail2ban)
+            self.assertEqual(report["summary_params"]["running"], f"101 ({counts})")
+        for self.bans in ("", "[]", "[{'a': []}, {'a': []}]\n", "[{'x': ['not-an-ip']}]\n",
+                          "[{'a': ['192.0.2.1', '192.0.2.1']}]\n", "[{'<script>': []}]\n", audit_lxc.native.ProbeError("timeout")):
+            report = self.result(checks._lxc_fail2ban)
+            self.assertTrue(report["incomplete"])
+            self.assertEqual(report["classification"], "unverified")
+            self.assertEqual(report["summary_params"]["running"], "101 (?)")
+            self.assertEqual(report["affected"][0]["reason_key"], "lxcFail2banCountsUnknown")
+            self.assertNotIn("<script>", json.dumps(report))
+
+    def test_fail2ban_invalid_service_read_never_leaks_output_or_masks_package_findings(self):
+        self.packages += "installed fail2ban\ninstalled linux-image-amd64\n"
+        for self.unit in ("", "ActiveState=active\n", "LoadState=loaded\nActiveState=active\nSubState=exited\n",
+                          "LoadState=loaded\nActiveState=active\nSubState=running\n<script>\n",
+                          "LoadState=not-found\nActiveState=inactive\nSubState=dead\n",
+                          audit_lxc.native.ProbeError("timeout")):
+            result = self.result(checks._lxc_fail2ban)
+            self.assertEqual(result["classification"], "unverified")
+            self.assertEqual(result["affected"][0]["reason_key"], "lxcFail2banUnknown")
+            self.assertNotIn("<script>", json.dumps(result))
+        self.assertEqual(checks._lxc_fail2ban(self.ctx)["classification"], "unverified")
+        self.assertEqual(checks._lxc_kernel_images(self.ctx)["classification"], "warning")
+
+    def test_fail2ban_rejects_replaced_guest_between_reads(self):
+        self.packages += "installed fail2ban\ninstalled linux-image-amd64\n"
+        self.unit = "LoadState=loaded\nActiveState=active\nSubState=running\n"
+        probe = self.probe
+        def replace(argv, deadline):
+            data = probe(argv, deadline)
+            if argv[-1] == "fail2ban.service":
+                self.file.write_text("ostype: debian\nhostname: another\n")
+            return data
+        with patch.object(audit_lxc.native, "bounded_run", side_effect=replace):
+            self.assertEqual(checks._lxc_fail2ban(self.ctx)["classification"], "unverified")
+            self.assertEqual(checks._lxc_kernel_images(self.ctx)["classification"], "unverified")
+        self.assertFalse(any("/usr/bin/fail2ban-client" in command for command in self.argv))
+
+    def test_extra_probes_share_the_inventory_guards(self):
+        self.packages += ("installed systemd\ninstalled fail2ban\ninstalled openssh-server\n"
+                          "installed iproute2\ninstalled passwd\ninstalled nftables\n")
+        self.services = "ActiveState=active\n"
+        self.unit = "LoadState=loaded\nActiveState=inactive\nSubState=dead\n"
+        self.ssh = "permitrootlogin no\n"
+        self.ss = "State Recv-Q Send-Q Local Address:Port Peer Address:Port\n"
+        self.count = "0\n"
+        self.nft = json.dumps({"nftables": [{"metainfo": {"json_schema_version": 1}}]})
+        for check in engine.registered_checks():
+            if check.check_id in audit_lxc.CHECKS:
+                check.evaluate(self.ctx)
+        self.assertEqual(self.argv.count(["pct", "status", "101"]), 2)
+        self.assertEqual(len(self.argv), 11)
+        self.status = "status: stopped"
+        self.assertEqual(self.result(checks._lxc_nft_input)["affected"][0]["reason_key"], "lxcStopped")
+
+    def test_global_root_policy_only_for_installed_server(self):
+        check = checks._lxc_ssh_root
+        self.packages += "installed openssh-client\nconfig-files openssh-server\n"
+        self.assertEqual(self.result(check)["summary_params"]["absent"], "101")
+        self.packages = "installed dpkg\nhalf-installed openssh-server\n"
+        self.assertEqual(self.result(check)["classification"], "unverified")
+        self.packages = "installed dpkg\ninstalled openssh-server\n"
+        for value in ("no", "forced-commands-only", "without-password", "prohibit-password"):
+            self.ssh = f"port 22\npermitrootlogin {value}\n"
+            summary = self.result(check)["summary_params"]
+            self.assertEqual(summary["disabled" if value == "no" else "restricted"], "101")
+        self.ssh = "port 22\npermitrootlogin yes\n"
+        self.argv.clear()
+        checks._lxc_kernel_images(self.ctx)
+        self.assertEqual(check(self.ctx)["affected"][0]["reason_key"], "lxcSshRootYes")
+        self.assertEqual(check(self.ctx)["classification"], "observation")
+        self.assertEqual(len(self.argv), 6)
+
+    def test_invalid_ssh_policy_does_not_leak_or_pass(self):
+        self.packages += "installed openssh-server\n"
+        for self.ssh in ("", "permitrootlogin yes", "permitrootlogin no\npermitrootlogin yes\n",
+                         "permitrootlogin <script>\n", audit_lxc.native.ProbeError("timeout"),
+                         audit_lxc.native.ProbeError("output_limit")):
+            result = self.result(checks._lxc_ssh_root)
+            self.assertTrue(result["incomplete"])
+            self.assertEqual(result["classification"], "unverified")
+            self.assertNotIn("<script>", json.dumps(result))
+        self.status = "status: stopped"
+        self.assertEqual(self.result(checks._lxc_ssh_root)["affected"][0]["reason_key"], "lxcStopped")
+        self.status = "status: running"
+        checks._lxc_kernel_images(self.ctx)
+        self.file.write_text("ostype: debian\nhostname: replaced\n")
+        self.argv.clear()
+        self.assertEqual(checks._lxc_ssh_root(self.ctx)["classification"], "unverified")
+        self.assertEqual(self.argv, [])
+
+    def test_tcp_listener_local_endpoints_only(self):
+        check = checks._lxc_wildcard_tcp
+        self.assertEqual(self.result(check)["classification"], "unverified")
+        self.packages += "installed iproute2\n"
+        header = "State  Recv-Q Send-Q Local Address:Port Peer Address:Port\n"
+        self.ss = header
+        self.assertEqual(self.result(check)["classification"], "conformant")
+        self.ss += "LISTEN 0 128 127.0.0.1:8080 0.0.0.0:*\nLISTEN 0 32 [::1]:8080 [::]:*\n"
+        self.assertEqual(self.result(check)["summary_params"]["none"], "101")
+        for host in ("*", "0.0.0.0", "[::]"):
+            self.ss = header + f"LISTEN 0 128 {host}:8080 *:*\n"
+            result = self.result(check)
+            self.assertEqual(result["classification"], "observation")
+            self.assertEqual(result["affected"][0]["reason_key"], "lxcTcpWildcard")
+            self.assertNotIn("8080", json.dumps(result))
+        self.ss += "LISTEN 0 128 127.0.0.53%lo:53 0.0.0.0:*\n"
+        self.assertEqual(self.result(check)["classification"], "observation")
+        self.argv.clear()
+        check(self.ctx)
+        check(self.ctx)
+        self.assertEqual(sum("/usr/bin/ss" in row for row in self.argv), 1)
+
+    def test_tcp_listener_real_iproute2_headers_and_device_binds(self):
+        self.packages += "installed iproute2\n"
+        # iproute2 5.15-6.14 joins the last two header columns.
+        header = "State  Recv-Q Send-Q    Local Address:Port  Peer Address:PortProcess\n"
+        local = ("LISTEN 0      4096    127.0.0.53%lo:53         0.0.0.0:*          \n"
+                 "LISTEN 0      30     192.168.0.7%eth0:51219      0.0.0.0:*          \n"
+                 "LISTEN 0      30         [fe80::1]%eth0:22         [::]:*          \n"
+                 "LISTEN 0      100        127.0.0.1:25        0.0.0.0:*          \n")
+        self.ss = header + local
+        self.assertEqual(self.result(checks._lxc_wildcard_tcp)["summary_params"]["none"], "101")
+        self.ss = header + local + "LISTEN 0      4096         0.0.0.0:111        0.0.0.0:*          \n"
+        self.assertEqual(self.result(checks._lxc_wildcard_tcp)["affected"][0]["reason_key"], "lxcTcpWildcard")
+        for bound in ("0.0.0.0%eth0", "[::]%eth0", "*%eth0"):
+            self.ss = header + local + f"LISTEN 0 1 {bound}:80 *:*\n"
+            self.assertEqual(self.result(checks._lxc_wildcard_tcp)["classification"], "unverified")
+
+    def test_tcp_listener_unavailable_does_not_pass(self):
+        self.packages += "installed iproute2\n"
+        header = "State Recv-Q Send-Q Local Address:Port Peer Address:Port Process\n"
+        for self.ss in ("", "noise\n", header + "LISTEN 0 1 *:80 *:*", header + "LISTEN 0 1 *:88888 *:*\n",
+                        header + "LISTEN 0 1 0.0.0.0%eth0:80 *:*\n", header + "LISTEN 0 1 <b>:80 *:*\n",
+                        audit_lxc.native.ProbeError("timeout"), audit_lxc.native.ProbeError("output_limit")):
+            result = self.result(checks._lxc_wildcard_tcp)
+            self.assertEqual(result["classification"], "unverified")
+            self.assertNotIn("<b>", json.dumps(result))
+        self.status = "status: stopped"
+        self.assertEqual(self.result(checks._lxc_wildcard_tcp)["affected"][0]["reason_key"], "lxcStopped")
+        self.ctx.lxc_targets = {}
+        self.assertIsNone(self.result(checks._lxc_wildcard_tcp))
+
+    def test_empty_password_status_is_aggregated_and_checked_once(self):
+        check = checks._lxc_empty_passwords
+        self.assertEqual(self.result(check)["classification"], "unverified")
+        self.packages += "installed passwd\n"
+        self.count = "0\n"
+        self.assertEqual(self.result(check)["classification"], "conformant")
+        self.argv.clear()
+        self.count = "2\n"
+        result = check(self.ctx)
+        self.assertEqual(result["classification"], "observation")
+        self.assertEqual(result["affected"][0]["reason_key"], "lxcEmptyPassword")
+        self.assertEqual(result["summary_params"]["found"], 1)
+        self.count = "0\n"
+        self.assertEqual(check(self.ctx), result)
+        self.assertEqual(sum("/usr/bin/awk" in row for row in self.argv), 1)
+        self.assertEqual(self.result(check)["summary_params"]["none"], "101")
+
+    def test_empty_password_missing_or_invalid_count_stays_unverified(self):
+        self.packages += "installed passwd\n"
+        for self.count in ("", "1", "00\n", "0\n2\n", "sample NP\n", "-5\n", "1234567890\n",
+                           audit_lxc.native.ProbeError("timeout"), audit_lxc.native.ProbeError("read_failed")):
+            result = self.result(checks._lxc_empty_passwords)
+            self.assertEqual(result["classification"], "unverified")
+            self.assertNotIn("sample", json.dumps(result))
+        self.status = "status: stopped"
+        self.assertEqual(self.result(checks._lxc_empty_passwords)["affected"][0]["reason_key"], "lxcStopped")
+        self.ctx.lxc_targets = {}
+        self.assertIsNone(self.result(checks._lxc_empty_passwords))
+
+    def test_nft_input_evidence_is_scoped_to_hook_family_and_table(self):
+        check = checks._lxc_nft_input
+        self.assertEqual(self.result(check)["classification"], "unverified")
+        self.packages += "installed nftables\n"
+        chain = {"family": "inet", "table": "filter", "name": "local", "type": "filter", "hook": "input", "policy": "accept"}
+        rule = {"family": "inet", "table": "filter", "chain": "local", "expr": [{"accept": None}]}
+        def document(*rows):
+            return json.dumps({"nftables": [{"metainfo": {"json_schema_version": 1}}, *rows]})
+        for self.nft in (document(), document({"chain": chain}),
+                         document({"chain": dict(chain, type="nat")}, {"rule": rule}),
+                         document({"chain": dict(chain, hook="forward")}, {"rule": rule}),
+                         document({"chain": chain}, {"rule": dict(rule, family="ip")}),
+                         document({"chain": chain}, {"rule": dict(rule, table="other")})):
+            result = self.result(check)
+            self.assertEqual(result["classification"], "observation")
+            self.assertEqual(result["affected"][0]["reason_key"], "lxcNftEmpty")
+        self.nft = document({"chain": dict(chain, policy="drop")})
+        self.assertEqual(self.result(check)["summary_params"]["present"], "101")
+        self.nft = document({"chain": chain}, {"rule": dict(rule, comment="<script>")})
+        self.argv.clear()
+        self.assertEqual(check(self.ctx)["classification"], "conformant")
+        self.assertNotIn("<script>", json.dumps(check(self.ctx)))
+        self.assertEqual(len(self.argv), 6)
+
+    def test_nft_input_read_failures_are_not_empty_firewalls(self):
+        self.packages += "installed nftables\n"
+        for self.nft in ("", "{}", '{"nftables":[]}', '{"nftables":[{"metainfo":{}},{"chain":{}}]}',
+                         "[" * 2000, audit_lxc.native.ProbeError("output_limit"),
+                         audit_lxc.native.ProbeError("timeout")):
+            result = self.result(checks._lxc_nft_input)
+            self.assertTrue(result["incomplete"])
+            self.assertEqual(result["classification"], "unverified")
+            self.assertEqual(result["affected"][0]["reason_key"], "lxcNftUnknown")
+        self.status = "status: stopped"
+        self.assertEqual(self.result(checks._lxc_nft_input)["affected"][0]["reason_key"], "lxcStopped")
 
     def test_engine_package_in_privileged_configuration_only(self):
         for extra, expected in (("", "observation"), ("unprivileged: 0\n", "observation"),
@@ -815,7 +1207,7 @@ class LxcKernelTests(unittest.TestCase):
             result = check(self.ctx)
             self.assertEqual(result["classification"], "unverified")
             self.assertNotIn("<script>", json.dumps(result))
-        self.assertEqual(len(self.argv), 4)  # Final identity guard covers release data.
+        self.assertEqual(len(self.argv), 5)  # Final identity guard covers release data.
 
     def support(self, system, version, calendar, today):
         self.configure(system)
@@ -846,9 +1238,9 @@ class LxcKernelTests(unittest.TestCase):
             return audit_store.finding_scope(dict(finding, check_id=audit_lxc.SUPPORT))
         self.assertNotEqual(scope(soon), scope(ended))
         self.assertEqual(scope(ended), scope(result("2026-07-13")))
-        self.assertEqual(len(self.argv), 20)
+        self.assertEqual(len(self.argv), 25)
         self.assertIsNotNone(checks._lxc_privileged_docker(self.ctx))
-        self.assertEqual(len(self.argv), 20)
+        self.assertEqual(len(self.argv), 25)
 
     def test_ubuntu_lts_and_interim_support_use_the_host_calendar(self):
         data = ("version,series,release,eol,eol-server,eol-esm\n"
@@ -882,6 +1274,35 @@ class LxcKernelTests(unittest.TestCase):
         self.assertEqual(result["classification"], "warning")
         self.assertEqual(checks._lxc_kernel_images(self.ctx)["classification"], "unverified")
 
+    def test_memory_events_need_a_kill_not_just_an_allocation_failure(self):
+        self.events.write_text("max 90\noom 3\noom_kill 0\noom_group_kill 0\n")
+        self.assertEqual(self.result(checks._lxc_oom_kills)["classification"], "conformant")
+        self.events.write_text("oom 4\noom_kill 3\noom_group_kill 0\n")
+        checks._lxc_kernel_images(self.ctx)
+        previous = len(self.argv)
+        result = checks._lxc_oom_kills(self.ctx)
+        self.assertEqual(result["classification"], "warning")
+        self.assertEqual(result["summary_params"]["found"], 1)
+        self.assertEqual(result["affected"][0]["reason_key"], "lxcOomKilled")
+        self.assertEqual(previous, len(self.argv))
+        self.events.write_text("oom_kill 0\n")
+        self.assertEqual(checks._lxc_oom_kills(self.ctx), result)
+        self.assertEqual(self.result(checks._lxc_oom_kills)["classification"], "conformant")
+
+    def test_unknown_oom_state_is_not_a_clean_guest_or_a_package_failure(self):
+        for text in (None, "", "oom 1\n", "oom_kill -1\n", "oom_kill 0", "oom_kill 0\noom_kill 1\n",
+                     "oom_kill 1\n" + "x" * 4096 + "\n"):
+            if text is not None:
+                self.events.write_text(text)
+            result = self.result(checks._lxc_oom_kills)
+            self.assertEqual(result["classification"], "unverified")
+            self.assertEqual(result["affected"][0]["reason_key"], "lxcOomUnknown")
+        self.assertEqual(self.result()["classification"], "conformant")
+        self.status = "status: stopped"
+        self.assertEqual(self.result(checks._lxc_oom_kills)["affected"][0]["reason_key"], "lxcStopped")
+        self.ctx.lxc_targets = {}
+        self.assertIsNone(self.result(checks._lxc_oom_kills))
+
     def test_inventory_and_normal_runs_never_probe_guests(self):
         self.ctx.lxc_targets = {}
         self.assertIsNone(self.result())
@@ -909,7 +1330,7 @@ class LxcKernelTests(unittest.TestCase):
         self.assertEqual(warning["affected"][0]["reason_key"], "lxcKernelImage")
         self.assertNotIn("linux-image-generic", json.dumps(warning))
         self.assertEqual(self.result(), warning)
-        self.assertEqual(len(self.argv), 12)
+        self.assertEqual(len(self.argv), 15)
 
     def test_stopped_or_unknown_status_never_attaches(self):
         for state, reason in (("stopped", "lxcStopped"), ("unknown", "lxcUnreadable")):
@@ -1001,7 +1422,7 @@ class LxcKernelTests(unittest.TestCase):
             checks._lxc_partial_packages(self.ctx)
         self.assertNotIn("tls", self.ctx.lxc_activity["101"])
         self.assertEqual(self.ctx.lxc_activity["101"]["kills"], 0)
-        self.assertEqual(len([v for v in self.argv if "/usr/bin/env" in v]), 2)
+        self.assertEqual(len([v for v in self.argv if "/usr/bin/env" in v]), 3)
 
     def test_activity_expiry_and_fixed_guest_command(self):
         deadline = self.ctx._check_deadline

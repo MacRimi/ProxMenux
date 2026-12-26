@@ -75,6 +75,9 @@ for (const locale of ['en', 'es', 'de', 'fr', 'it', 'pt', 'ru', 'sk', 'sv']) {
   const lxc = [
     ['lxc_kernel_images', 'lxcKernelImage', 'warning'],
     ['lxc_privileged_docker', 'lxcPrivilegedDocker', 'observation'],
+    ['lxc_failed_services', 'lxcServiceFailed', 'warning'],
+    ['lxc_restart_attempts', 'lxcRestartAttempts', 'warning'],
+    ['lxc_oom_kills', 'lxcOomKilled', 'warning'],
     ['lxc_partial_packages', 'lxcPartialPackages', 'warning'],
     ['lxc_release_support', 'lxcSupportSoon', 'warning'],
   ].map(([check, reason, classification]) => ({
@@ -90,6 +93,47 @@ for (const locale of ['en', 'es', 'de', 'fr', 'it', 'pt', 'ru', 'sk', 'sv']) {
       { release: 'Debian 12', date: '2026-07-11' }))));
     assert(guest.html.includes(esc(t('audit.checks.' + item.check_id + '.summary.result', item.summary_params))));
   }
+  const ssh = {...finding('guests.lxc_ssh_root', 'observation', 'INFO'),
+    summary_key: 'result', summary_params: {selected: '101, 102, 103', found: 1, unread: 0, restricted: '102', disabled: '103', absent: '—'},
+    affected: [{type: 'lxc', vmid: 101, classification: 'observation', reason_key: 'lxcSshRootYes'}]};
+  const sshPanel = render(locale, [ssh], 'complete', 'diagnostic').html;
+  assert(sshPanel.includes(esc(t('audit.presentation.reasons.lxcSshRootYes'))));
+  assert(sshPanel.includes(esc(t('audit.checks.guests.lxc_ssh_root.summary.result', ssh.summary_params))));
+  const tcp = {...finding('guests.lxc_wildcard_tcp', 'observation', 'INFO'),
+    summary_key: 'result', summary_params: {selected: '101, 102', found: 1, unread: 0, none: '102'},
+    affected: [{type: 'lxc', vmid: 101, classification: 'observation', reason_key: 'lxcTcpWildcard'}]};
+  const tcpPanel = render(locale, [tcp], 'complete', 'diagnostic').html;
+  assert(tcpPanel.includes(esc(t('audit.presentation.reasons.lxcTcpWildcard'))));
+  assert(tcpPanel.includes(esc(t('audit.checks.guests.lxc_wildcard_tcp.summary.result', tcp.summary_params))));
+  const empty = {...finding('guests.lxc_empty_passwords', 'observation', 'INFO'),
+    summary_key: 'result', summary_params: {selected: '101, 102', found: 1, unread: 0, none: '102'},
+    affected: [{type: 'lxc', vmid: 101, classification: 'observation', reason_key: 'lxcEmptyPassword'}]};
+  const emptyPanel = render(locale, [empty], 'complete', 'diagnostic').html;
+  assert(emptyPanel.includes(esc(t('audit.presentation.reasons.lxcEmptyPassword'))));
+  assert(emptyPanel.includes(esc(t('audit.checks.guests.lxc_empty_passwords.summary.result', empty.summary_params))));
+  const nft = {...finding('guests.lxc_nft_input', 'observation', 'INFO'),
+    summary_key: 'result', summary_params: {selected: '101, 102', found: 1, unread: 0, present: '102'},
+    affected: [{type: 'lxc', vmid: 101, classification: 'observation', reason_key: 'lxcNftEmpty'}]};
+  const nftPanel = render(locale, [nft], 'complete', 'diagnostic').html;
+  assert(nftPanel.includes(esc(t('audit.presentation.reasons.lxcNftEmpty'))));
+  assert(nftPanel.includes(esc(t('audit.checks.guests.lxc_nft_input.summary.result', nft.summary_params))));
+  const stored = {...finding('guests.lxc_lynis_report', 'warning', 'WARNING'),
+    summary_key: 'result', summary_params: {selected: '101', reports: '101 (64/3/2)', found: 1, unread: 0},
+    affected: [{type: 'lxc', vmid: 101, classification: 'warning', reason_key: 'lxcLynisWarnings'}]};
+  const storedPanel = render(locale, [stored], 'complete', 'diagnostic').html;
+  assert(storedPanel.includes(esc(t('audit.presentation.reasons.lxcLynisWarnings'))));
+  assert(storedPanel.includes(esc(t('audit.checks.guests.lxc_lynis_report.summary.result', stored.summary_params))));
+  const service = {...finding('guests.lxc_fail2ban', 'observation', 'INFO'),
+    summary_key: 'result', summary_params: {selected: '101, 102, 103', found: 1, unread: 0, running: '102', absent: '103'},
+    affected: [{type: 'lxc', vmid: 101, classification: 'observation', reason_key: 'lxcFail2banInactive'}]};
+  const panel = render(locale, [service], 'complete', 'diagnostic').html;
+  assert(panel.includes(esc(t('audit.presentation.reasons.lxcFail2banInactive'))));
+  assert(panel.includes(esc(t('audit.checks.guests.lxc_fail2ban.summary.result', service.summary_params))));
+  const counts = {...service, summary_key: 'counts',
+    summary_params: {...service.summary_params, running: '102 (2/3)'}};
+  const text = t('audit.checks.guests.lxc_fail2ban.summary.counts', counts.summary_params);
+  assert(text.includes('102 (2/3)'));
+  assert(render(locale, [counts], 'complete', 'diagnostic').html.includes(esc(text)));
   assert(html.includes(`aria-label="${t('audit.results')}"`));
   assert(html.includes(esc(t('audit.unverifiedChecks', {checks: [
     t('audit.checks.hardware.disk_service_life.title'), t('audit.checks.security.lynis_warnings.title'),

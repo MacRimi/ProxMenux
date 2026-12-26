@@ -7442,12 +7442,33 @@
         "replicationOverdue": "Más antigua de lo que permite el calendario del propio trabajo",
         "retentionNotDeclared": "Sin retención declarada; se conservan todas las copias",
         "retentionOnServer": "Se poda en el servidor de backup, con trabajos que este nodo no puede leer",
+        "lxcFail2banInactive": "Fail2ban está instalado, pero el servicio está inactivo",
+        "lxcFail2banFailed": "El servicio de Fail2ban ha fallado",
+        "lxcFail2banCountsUnknown": "El servicio está en ejecución, pero no se pudo verificar el número de jails y bloqueos",
+        "lxcFail2banUnknown": "No se ha podido comprobar el estado del paquete o del servicio",
+        "lxcSshUnknown": "No se pudo verificar el paquete del servidor OpenSSH o su política",
+        "lxcSshRootYes": "PermitRootLogin tiene el valor global yes",
+        "lxcTcpWildcard": "Un servicio TCP escucha en todas las interfaces IPv4 o IPv6",
+        "lxcTcpWildcardUnknown": "No se pudieron comprobar los servicios TCP a la escucha",
+        "lxcEmptyPassword": "Hay al menos una cuenta sin contraseña",
+        "lxcEmptyPasswordUnknown": "No se pudo verificar el estado de las contraseñas locales",
+        "lxcNftUnknown": "No se pudo verificar el paquete nftables o sus reglas",
+        "lxcNftEmpty": "No se detectaron reglas de entrada ni una política de descarte por defecto en nftables",
         "lxcKernelImage": "Hay un paquete de imagen de kernel instalado",
         "lxcPrivilegedDocker": "Paquete de Docker Engine instalado en un contenedor privilegiado",
         "lxcPartialPackages": "Hay paquetes a medio instalar o configurar",
         "lxcSupportSoon": "El soporte estándar de {release} termina el {date}.",
         "lxcSupportEnded": "El soporte estándar de {release} terminó el {date}.",
         "lxcSupportUnknown": "No se han podido verificar la versión o las fechas de soporte.",
+        "lxcServiceFailed": "Al menos un servicio de systemd está en estado de fallo",
+        "lxcServiceUnknown": "No se pudo verificar el estado de los servicios de systemd",
+        "lxcRestartAttempts": "Un servicio espera otro reinicio automático tras varios intentos",
+        "lxcLynisWarnings": "El informe contiene avisos",
+        "lxcLynisMissing": "No se encontró el informe de Lynis",
+        "lxcLynisOld": "El informe de Lynis está desactualizado",
+        "lxcLynisUnknown": "No se pudo verificar el informe de Lynis",
+        "lxcOomKilled": "Se ha terminado un proceso por falta de memoria",
+        "lxcOomUnknown": "No se pudo leer el contador de procesos terminados por falta de memoria",
         "lxcStopped": "Contenedor apagado. Sin evaluar.",
         "lxcUnreadable": "El contenedor ha cambiado o no se han podido consultar los paquetes",
         "runsPrivileged": "Se ejecuta con privilegios, compartiendo el espacio de nombres de usuario del host",
@@ -7771,6 +7792,47 @@
         }
       },
       "guests": {
+        "lxc_fail2ban": {
+          "title": "Fail2ban en los LXC",
+          "rationale": "Comprueba el paquete opcional Fail2ban y su servicio. Si está en ejecución, cada bloqueo se cuenta una vez por jail. No se guardan las direcciones IP.",
+          "summary": {
+            "result": "LXC {selected} · En ejecución {running} · Sin paquete {absent} · Inactivo o con fallo {found} · Sin verificar {unread}",
+            "counts": "LXC {selected} · En ejecución (jails/bloqueos) {running} · Sin paquete {absent} · Inactivo o con fallo {found} · Sin verificar {unread}",
+            "evaluationFailed": "No se pudo evaluar la comprobación"
+          }
+        },
+        "lxc_ssh_root": {
+          "title": "Acceso SSH como root en los LXC",
+          "rationale": "Consulta PermitRootLogin con sshd -T si está instalado el servidor OpenSSH. El acceso real depende también de los bloques Match, los métodos de autenticación y el estado del servicio. En Ubuntu con activación por socket, sshd -T falla hasta que la primera conexión inicia el servicio, por lo que el resultado queda sin verificar.",
+          "summary": {
+            "result": "LXC {selected} · Sí (total) {found} · Restringido {restricted} · No {disabled} · Sin paquete {absent} · Sin verificar (total) {unread}",
+            "evaluationFailed": "No se pudo evaluar la comprobación"
+          }
+        },
+        "lxc_wildcard_tcp": {
+          "title": "Servicios TCP en todas las interfaces de los LXC",
+          "rationale": "Consulta los sockets TCP locales con ss. Escuchar en todas las interfaces no implica que se pueda acceder desde fuera. No se guardan direcciones ni puertos.",
+          "summary": {
+            "result": "LXC {selected} · Total con escucha en todas las interfaces {found} · Sin coincidencias en los LXC {none} · Sin verificar {unread}",
+            "evaluationFailed": "No se pudo evaluar la comprobación"
+          }
+        },
+        "lxc_empty_passwords": {
+          "title": "Contraseñas vacías en los LXC",
+          "rationale": "Cuenta las entradas que passwd marca como NP dentro del contenedor. Excluye las contraseñas bloqueadas. No se muestran nombres de cuenta ni se intenta iniciar sesión.",
+          "summary": {
+            "result": "LXC {selected} · Total con contraseñas vacías {found} · Sin coincidencias en los LXC {none} · Sin verificar {unread}",
+            "evaluationFailed": "No se pudo evaluar la comprobación"
+          }
+        },
+        "lxc_nft_input": {
+          "title": "Cadenas de entrada de nftables en los LXC",
+          "rationale": "Busca reglas o una política de descarte en las cadenas de entrada IPv4 o IPv6. No evalúa la protección efectiva, otros cortafuegos ni las reglas de Proxmox.",
+          "summary": {
+            "result": "LXC {selected} · Con reglas o descarte {present} · Total sin reglas ni descarte {found} · Sin verificar {unread}",
+            "evaluationFailed": "No se pudo evaluar la comprobación"
+          }
+        },
         "lxc_kernel_images": {
           "title": "Imágenes de kernel en LXC",
           "rationale": "Los contenedores usan el kernel del host. Los paquetes linux-image instalados en el contenedor pueden dificultar las actualizaciones.",
@@ -7800,6 +7862,38 @@
           "rationale": "Comprueba si dpkg indica algún paquete a medio instalar o configurar en los contenedores seleccionados. Si hay una operación en curso, vuelve a comprobarlo cuando termine.",
           "summary": {
             "result": "LXC {selected} · Con paquetes incompletos {found} · Sin verificar {unread}",
+            "evaluationFailed": "No se pudo evaluar la comprobación"
+          }
+        },
+        "lxc_failed_services": {
+          "title": "Servicios de systemd con fallos en los LXC",
+          "rationale": "Comprueba si algún servicio del sistema cargado está en estado de fallo. No se guardan nombres de servicios.",
+          "summary": {
+            "result": "LXC {selected} · Contenedores con servicios en estado de fallo {found} · Sin verificar {unread}",
+            "evaluationFailed": "No se pudo evaluar la comprobación"
+          }
+        },
+        "lxc_restart_attempts": {
+          "title": "Reinicios repetidos de servicios de systemd en los LXC",
+          "rationale": "Busca servicios que esperan otro reinicio automático tras un fallo y ya registran al menos tres reinicios automáticos. Una sola lectura no confirma un bucle continuo.",
+          "summary": {
+            "result": "LXC {selected} · Contenedores con reintentos {found} · Sin verificar {unread}",
+            "evaluationFailed": "No se pudo evaluar la comprobación"
+          }
+        },
+        "lxc_lynis_report": {
+          "title": "Informes de Lynis en los LXC",
+          "rationale": "Se muestran el índice de seguridad, el número de avisos y la antigüedad del informe. Se aplica el mismo límite de antigüedad que en el host. Si no hay informes, la comprobación no se aplica.",
+          "summary": {
+            "result": "LXC {selected} · Índice/avisos/antigüedad en días por LXC {reports} · LXC con avisos vigentes {found} · Sin verificar {unread}",
+            "evaluationFailed": "No se pudo evaluar la comprobación"
+          }
+        },
+        "lxc_oom_kills": {
+          "title": "Procesos terminados por falta de memoria en los LXC",
+          "rationale": "Consulta el contador de cgroup v2 del host desde la creación del grupo de control actual del contenedor. No permite identificar reinicios ni su causa.",
+          "summary": {
+            "result": "LXC {selected} · Con procesos terminados por falta de memoria {found} · Sin verificar {unread}",
             "evaluationFailed": "No se pudo evaluar la comprobación"
           }
         },
@@ -8493,9 +8587,15 @@
     },
     "lxc": {
       "run": "Evaluar con comprobaciones en LXC",
-      "title": "Paquetes y soporte del sistema en los LXC",
-      "description": "Solo para esta evaluación, se buscan imágenes del kernel, paquetes a medio instalar o configurar y paquetes de Docker Engine en contenedores privilegiados. La consulta en los LXC Debian y Ubuntu seleccionados es de solo lectura. Los contenedores apagados siguen apagados. También se comprueba el soporte estándar del sistema operativo.",
+      "title": "Comprobaciones de los LXC",
+      "description": "Solo para esta evaluación, se buscan imágenes del kernel, paquetes a medio instalar o configurar y paquetes de Docker Engine en contenedores privilegiados. La consulta en los LXC Debian y Ubuntu seleccionados es de solo lectura. Los contenedores apagados siguen apagados. Se comprueban también los fallos de servicios, los reinicios automáticos repetidos y los procesos terminados por falta de memoria. También se comprueba el soporte estándar del sistema operativo.",
+      "wildcardTcp": "Se comprueba si hay servicios TCP a la escucha en todas las interfaces.",
+      "emptyPasswords": "Se buscan cuentas locales con la contraseña vacía.",
+      "lynisReport": "También se consultan los informes de Lynis existentes, sin ejecutar Lynis.",
+      "nftInput": "También se consultan las cadenas de entrada de nftables.",
+      "sshRoot": "También se consulta la política global de OpenSSH para root.",
       "select": "Elige hasta {limit} contenedores",
+      "fail2ban": "Si Fail2ban está instalado, se comprueba el servicio y se cuentan las jails y los bloqueos activos.",
       "empty": "No hay contenedores Debian o Ubuntu compatibles en este nodo.",
       "unavailable": "No se pudo cargar la lista de contenedores."
     },

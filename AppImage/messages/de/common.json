@@ -7289,12 +7289,33 @@
         "replicationOverdue": "Älter, als der eigene Kalender des Auftrags zulässt",
         "retentionNotDeclared": "Keine Aufbewahrung erklärt; jede Kopie bleibt erhalten",
         "retentionOnServer": "Wird auf dem Sicherungsserver bereinigt, unter Aufträgen, die dieser Knoten nicht lesen kann",
+        "lxcFail2banInactive": "Fail2ban ist installiert, aber der Dienst ist inaktiv",
+        "lxcFail2banFailed": "Der Fail2ban-Dienst ist fehlgeschlagen",
+        "lxcFail2banCountsUnknown": "Der Dienst läuft, aber die Anzahl der Jails und Sperren konnte nicht geprüft werden",
+        "lxcFail2banUnknown": "Der Paket- oder Dienststatus konnte nicht geprüft werden",
+        "lxcSshUnknown": "Paket oder Richtlinie des OpenSSH-Servers konnte nicht geprüft werden",
+        "lxcSshRootYes": "PermitRootLogin ist global auf yes gesetzt",
+        "lxcTcpWildcard": "Ein TCP-Dienst lauscht an allen IPv4- oder IPv6-Schnittstellen",
+        "lxcTcpWildcardUnknown": "Lauschende TCP-Dienste konnten nicht geprüft werden",
+        "lxcEmptyPassword": "Mindestens ein Konto hat kein Passwort",
+        "lxcEmptyPasswordUnknown": "Der lokale Passwortstatus konnte nicht geprüft werden",
+        "lxcNftUnknown": "nftables-Paket oder Regeln konnten nicht geprüft werden",
+        "lxcNftEmpty": "Keine Eingangsregeln oder Drop-Standardrichtlinie in nftables erkannt",
         "lxcKernelImage": "Ein Kernel-Image-Paket ist installiert",
         "lxcPrivilegedDocker": "Docker-Engine-Paket in einem privilegierten Container installiert",
         "lxcPartialPackages": "Paketinstallation oder -konfiguration unvollständig",
         "lxcSupportSoon": "Der Standardsupport für {release} endet am {date}.",
         "lxcSupportEnded": "Der Standardsupport für {release} endete am {date}.",
         "lxcSupportUnknown": "Version oder Supportzeitraum konnte nicht ermittelt werden.",
+        "lxcServiceFailed": "Mindestens ein systemd-Dienst ist fehlgeschlagen",
+        "lxcServiceUnknown": "Der Status der systemd-Dienste konnte nicht geprüft werden",
+        "lxcRestartAttempts": "Ein Dienst wartet nach mehreren Neustarts auf einen weiteren Versuch",
+        "lxcLynisWarnings": "Der Bericht enthält Warnungen",
+        "lxcLynisMissing": "Kein Lynis-Bericht gefunden",
+        "lxcLynisOld": "Der Lynis-Bericht ist veraltet",
+        "lxcLynisUnknown": "Der Lynis-Bericht konnte nicht geprüft werden",
+        "lxcOomKilled": "Ein Prozess wurde wegen Speichermangels beendet",
+        "lxcOomUnknown": "Der OOM-Zähler konnte nicht gelesen werden",
         "lxcStopped": "Container gestoppt. Nicht geprüft.",
         "lxcUnreadable": "Der Container wurde geändert oder die Paketdaten sind nicht verfügbar",
         "runsPrivileged": "Läuft privilegiert und teilt den Benutzernamensraum des Hosts",
@@ -7613,6 +7634,47 @@
         }
       },
       "guests": {
+        "lxc_fail2ban": {
+          "title": "Fail2ban in LXC",
+          "rationale": "Prüft das optionale Fail2ban-Paket und den Dienst. Wenn er läuft, zählt jede Sperre einmal pro Jail. IP-Adressen werden nicht gespeichert.",
+          "summary": {
+            "result": "LXC {selected} · Läuft {running} · Paket fehlt {absent} · Inaktiv oder fehlgeschlagen {found} · Nicht geprüft {unread}",
+            "counts": "LXC {selected} · Läuft (Jails/Sperren) {running} · Paket fehlt {absent} · Inaktiv oder fehlgeschlagen {found} · Nicht geprüft {unread}",
+            "evaluationFailed": "Die Überprüfung konnte nicht ausgewertet werden"
+          }
+        },
+        "lxc_ssh_root": {
+          "title": "SSH-Anmeldung als root in LXC",
+          "rationale": "Liest bei installiertem OpenSSH-Server PermitRootLogin mit sshd -T. Ob die Anmeldung möglich ist, hängt auch von Match-Blöcken, Anmeldeverfahren und Dienststatus ab. Unter Ubuntu mit Socket-Aktivierung schlägt sshd -T fehl, bis die erste Verbindung den Dienst startet; das Ergebnis bleibt dann ungeprüft.",
+          "summary": {
+            "result": "LXC {selected} · Ja (Anzahl) {found} · Eingeschränkt {restricted} · Nein {disabled} · Paket fehlt {absent} · Ungeprüft (Anzahl) {unread}",
+            "evaluationFailed": "Die Überprüfung konnte nicht ausgewertet werden"
+          }
+        },
+        "lxc_wildcard_tcp": {
+          "title": "TCP-Dienste an allen LXC-Schnittstellen",
+          "rationale": "Prüft lokale TCP-Sockets mit ss. Das Lauschen an allen Schnittstellen belegt keine Erreichbarkeit von außen. Adressen und Ports werden nicht gespeichert.",
+          "summary": {
+            "result": "LXC {selected} · Anzahl mit Bindung an alle Schnittstellen {found} · Keine Treffer bei LXC {none} · Ungeprüft {unread}",
+            "evaluationFailed": "Die Überprüfung konnte nicht ausgewertet werden"
+          }
+        },
+        "lxc_empty_passwords": {
+          "title": "Leere Passwörter in LXC",
+          "rationale": "Zählt im Container die von passwd mit NP markierten Konten. Gesperrte Passwörter bleiben unberücksichtigt. Es werden weder Kontonamen gemeldet noch Anmeldeversuche unternommen.",
+          "summary": {
+            "result": "LXC {selected} · Anzahl mit leeren Passwörtern {found} · Keine Treffer bei LXC {none} · Ungeprüft {unread}",
+            "evaluationFailed": "Die Überprüfung konnte nicht ausgewertet werden"
+          }
+        },
+        "lxc_nft_input": {
+          "title": "nftables-Eingangsketten in LXC",
+          "rationale": "Sucht in den IPv4- und IPv6-Eingangsketten nach Regeln oder einer Drop-Richtlinie. Der tatsächliche Schutz, andere Firewalls und Proxmox-Regeln werden nicht bewertet.",
+          "summary": {
+            "result": "LXC {selected} · Mit Regeln oder Drop {present} · Anzahl ohne beides {found} · Ungeprüft {unread}",
+            "evaluationFailed": "Die Überprüfung konnte nicht ausgewertet werden"
+          }
+        },
         "lxc_kernel_images": {
           "title": "Kernel-Images in LXC",
           "rationale": "Container nutzen den Kernel des Hosts. Im Container installierte linux-image-Pakete können Upgrades beeinträchtigen.",
@@ -7642,6 +7704,38 @@
           "rationale": "Prüft, ob dpkg in den ausgewählten Containern ein Paket als nur teilweise installiert oder konfiguriert meldet. Falls die Paketverwaltung gerade arbeitet, prüfen Sie danach erneut.",
           "summary": {
             "result": "LXC {selected} · Mit unvollständigen Paketen {found} · Ungeprüft {unread}",
+            "evaluationFailed": "Die Überprüfung konnte nicht ausgewertet werden"
+          }
+        },
+        "lxc_failed_services": {
+          "title": "Fehlgeschlagene systemd-Dienste in LXC",
+          "rationale": "Prüft, ob ein geladener Systemdienst aktuell den Status „failed“ hat. Dienstnamen werden nicht gespeichert.",
+          "summary": {
+            "result": "LXC {selected} · Container mit fehlgeschlagenen Diensten {found} · Ungeprüft {unread}",
+            "evaluationFailed": "Die Überprüfung konnte nicht ausgewertet werden"
+          }
+        },
+        "lxc_restart_attempts": {
+          "title": "Wiederholte Dienstneustarts durch systemd in LXC",
+          "rationale": "Erfasst Dienste mit mindestens drei automatischen Neustarts, die nach einem Fehler auf den nächsten automatischen Neustart warten. Eine Momentaufnahme belegt keine Endlosschleife.",
+          "summary": {
+            "result": "LXC {selected} · Container mit erneuten Versuchen {found} · Ungeprüft {unread}",
+            "evaluationFailed": "Die Überprüfung konnte nicht ausgewertet werden"
+          }
+        },
+        "lxc_lynis_report": {
+          "title": "Lynis-Berichte in LXC",
+          "rationale": "Zeigt Härtungsindex, Anzahl der Warnungen und Alter der Berichte. Es gilt dieselbe Altersgrenze wie auf dem Host. Ohne Berichte entfällt die Prüfung.",
+          "summary": {
+            "result": "LXC {selected} · Index/Warnungen/Alter in Tagen je LXC {reports} · LXC mit aktuellen Warnungen {found} · Ungeprüft {unread}",
+            "evaluationFailed": "Die Überprüfung konnte nicht ausgewertet werden"
+          }
+        },
+        "lxc_oom_kills": {
+          "title": "Wegen Speichermangels beendete Prozesse in LXC",
+          "rationale": "Prüft den Zähler von cgroup v2 auf dem Host seit Erstellung der aktuellen Kontrollgruppe des Containers. Er gibt keinen Aufschluss über Neustarts oder deren Ursache.",
+          "summary": {
+            "result": "LXC {selected} · Mit OOM-Abbrüchen {found} · Ungeprüft {unread}",
             "evaluationFailed": "Die Überprüfung konnte nicht ausgewertet werden"
           }
         },
@@ -8334,9 +8428,15 @@
     },
     "lxc": {
       "run": "Mit LXC-Prüfung auswerten",
-      "title": "Paket- und Supportprüfung in LXC",
-      "description": "Nur für diese Auswertung werden die ausgewählten Debian- und Ubuntu-Container auf Kernel-Images, unvollständig installierte Pakete und bei privilegierten Containern auf Docker-Engine-Pakete geprüft. Die Prüfung liest nur Daten. Gestoppte Container bleiben gestoppt. Auch der Standardsupport für das Betriebssystem wird geprüft.",
+      "title": "LXC-Prüfungen",
+      "description": "Nur für diese Auswertung werden die ausgewählten Debian- und Ubuntu-Container auf Kernel-Images, unvollständig installierte Pakete und bei privilegierten Containern auf Docker-Engine-Pakete geprüft. Die Prüfung liest nur Daten. Gestoppte Container bleiben gestoppt. Die Prüfung erfasst auch fehlgeschlagene Dienste, wiederholte automatische Neustarts und wegen Speichermangels beendete Prozesse. Auch der Standardsupport für das Betriebssystem wird geprüft.",
+      "wildcardTcp": "Prüft, ob TCP-Dienste an allen Schnittstellen lauschen.",
+      "emptyPasswords": "Prüft lokale Konten auf leere Passwörter.",
+      "lynisReport": "Vorhandene Berichte lesen, ohne Lynis auszuführen.",
+      "nftInput": "Prüft auch die Eingangsketten von nftables.",
+      "sshRoot": "Auch die globale OpenSSH-Richtlinie für root wird gelesen.",
       "select": "Bis zu {limit} Container auswählen",
+      "fail2ban": "Falls Fail2ban installiert ist, den Dienst prüfen und Jails sowie aktive Sperren zählen.",
       "empty": "Auf diesem Knoten gibt es keine geeigneten Debian- oder Ubuntu-Container.",
       "unavailable": "Die Containerliste konnte nicht geladen werden."
     },
