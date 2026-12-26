@@ -342,6 +342,39 @@ class StoreTests(unittest.TestCase):
         store.finish_run(run, checks_total=1)
         return run
 
+    def test_backup_comparison_surfaces_new_exclusions_even_if_the_count_does_not_change(self):
+        def record(ct="", vm="", **override):
+            result = evaluate(checks._guest_coverage, Context(
+                lxc_configs={101: "rootfs: local:root\n" + ct},
+                qemu_configs={102: "scsi0: local:os\n" + vm}))
+            return self.recorded({**self.finding(), "check_id": "backup.guest_coverage",
+                                  "area": "backup", "affected": [], **result, **override})
+
+        def delta(a, b):
+            return engine.compare_runs(a, b).get("backup_exclusions", [])
+
+        base = record()
+        old = record("mp1: local:data,mp=/demo,backup=0\n")
+        ct = "mp0: /private/test,mp=/demo,backup=1\n"
+        vm = "scsi1: local:data,backup=0\nide2: local:cd,media=cdrom,backup=0\n"
+        current = record(ct, vm)
+        expected = [{"type": "lxc", "vmid": 101, "volume": "mp0"},
+                    {"type": "qemu", "vmid": 102, "volume": "scsi1"}]
+        self.assertEqual(delta(base, current), expected)
+        self.assertEqual(delta(old, record(ct)), expected[:1])
+        self.assertEqual(delta(current, record(ct, vm)), [])
+        self.assertEqual(delta(current, record(ct.replace("test", "new"), vm)), expected[:1])
+        included = record("mp0: local:data,mp=/demo,backup=1\n[old]\n" + ct, "scsi1: local:data\n")
+        self.assertEqual(delta(current, included), [])
+        self.assertEqual(delta(included, current), expected)
+        for kwargs in ({"incomplete": True}, {"host": "different"}, {"summary_key": "noJobs"},
+                       {"summary_key": "evaluationFailed"}, {"affected": ["bad"]},
+                       {"affected": []}, {"summary_params": {"count": 2}}, {"summary_key": "covered"},
+                       {"affected": [{"reason_key": "dataExcludedFromBackup", "volume": "bad"}]}):
+            unknown = record(ct, **kwargs)
+            self.assertEqual(delta(unknown, current), [])
+            self.assertEqual(delta(base, unknown), [])
+
     def test_accept_and_revoke_immediate_without_mutating_history(self):
         f = self.finding()
         run = self.recorded(f)

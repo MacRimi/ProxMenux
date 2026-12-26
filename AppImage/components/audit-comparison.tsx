@@ -54,6 +54,7 @@ export type LxcActivity = Record<string, {
 const KEY_CHANGES = ["added", "removed", "modified", "firewallOn", "firewallOff"] as const
 
 interface Comparison {
+  backup_exclusions?: { type: "lxc" | "qemu"; vmid: number; volume: string }[]
   lxc_keys?: Record<string, Partial<Record<typeof KEY_CHANGES[number], string[]>>>
   lxc_changes?: Record<string, string[]>
   from: string
@@ -232,6 +233,7 @@ export function AuditComparison({ runId, isBaseline, onBaselineSet, activity }: 
   const hasDetails = counts.length > 0 || !!comparison?.unchanged?.length
   const comparable = comparison && comparison.from !== comparison.to
   const changes = comparable && comparison.to === runId ? comparison.lxc_changes : undefined
+  const exclusions = comparable && comparison.to === runId ? comparison.backup_exclusions ?? [] : []
   const changedGuests = Object.keys(changes ?? {}).length
 
   return (
@@ -239,6 +241,18 @@ export function AuditComparison({ runId, isBaseline, onBaselineSet, activity }: 
       {error && <p className="text-xs text-red-400">{error}</p>}
 
       {activity && <LxcObservations activity={activity} changes={changes} details={comparison?.lxc_keys} />}
+      {exclusions.length > 0 && (
+        <div className="space-y-1 text-sm">
+          <p className="font-medium">{t("audit.comparison.exclusions")}</p>
+          <ul className="flex max-h-32 flex-wrap gap-2 overflow-auto">
+            {exclusions.map(({type, vmid, volume}) => (
+              <li key={`${type}:${vmid}:${volume}`} className="rounded border px-2 py-1 font-mono text-xs">
+                {type === "lxc" ? "LXC" : "VM"} {vmid} · {volume}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {!comparable ? (
         <p className="text-sm text-muted-foreground">
           {baseline ? t("audit.comparison.isBaseline") : t("audit.comparison.noBaseline")}
@@ -264,7 +278,7 @@ export function AuditComparison({ runId, isBaseline, onBaselineSet, activity }: 
               })}
             </span>
             {changedGuests > 0 && <Badge variant="outline">{t("audit.activity.changed")} · {changedGuests}</Badge>}
-            {counts.length === 0 && !changedGuests ? (
+            {counts.length === 0 && !changedGuests && !exclusions.length ? (
               <Badge variant="outline" className="text-sm">
                 {t("audit.comparison.noChange")}
               </Badge>

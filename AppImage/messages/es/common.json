@@ -8431,6 +8431,7 @@
       "failed": "No se ha podido fijar la ejecución de referencia",
       "since": "Desde el {date}",
       "previousRun": "la ejecución anterior",
+      "exclusions": "Exclusiones del backup que no figuraban en la referencia",
       "noChange": "Sin cambios",
       "isBaseline": "Esta ejecución es la referencia con la que se comparan las demás.",
       "noBaseline": "Todavía no se ha elegido una ejecución de referencia, así que no hay con qué comparar.",

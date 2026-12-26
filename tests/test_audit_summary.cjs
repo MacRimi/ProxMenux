@@ -140,4 +140,19 @@ for (const locale of ['en', 'es', 'de', 'fr', 'it', 'pt', 'ru', 'sk', 'sv']) {
   assert(!html.includes(esc(t('audit.comparison.noChange'))));
   assert(!html.includes('aria-expanded='));
   assert(html.includes(esc(t('audit.activity.changed')) + ' · 1'));
+  const renderDelta = (delta, runId = 'b') => {
+    state.push(delta, {}, false, false, false, null);
+    return renderToStaticMarkup(React.createElement(compiledModule.exports.AuditComparison, {
+      runId, isBaseline: false, onBaselineSet: () => {},
+    }));
+  };
+  const delta = {from:'a', to:'b', backup_exclusions:[
+    {type:'lxc', vmid:101, volume:'mp1'}, {type:'qemu', vmid:102, volume:'scsi1'}]};
+  const backups = renderDelta(delta);
+  assert(backups.includes(esc(t('audit.comparison.exclusions'))));
+  assert(backups.includes('LXC 101 · mp1') && backups.includes('VM 102 · scsi1'));
+  assert(!backups.includes(esc(t('audit.comparison.noChange'))));
+  assert(!renderDelta(delta, 'other').includes('mp1'));
+  assert(renderDelta({...delta, backup_exclusions:[]}).includes(esc(t('audit.comparison.noChange'))));
+
 }

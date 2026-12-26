@@ -8272,6 +8272,7 @@
       "failed": "Não foi possível definir a execução de referência",
       "since": "Desde {date}",
       "previousRun": "a execução anterior",
+      "exclusions": "Exclusões de backup ausentes na referência",
       "noChange": "Sem alterações",
       "isBaseline": "Esta execução é a referência com que as outras são comparadas.",
       "noBaseline": "Ainda não foi escolhida uma execução de referência, pelo que não há com que comparar.",

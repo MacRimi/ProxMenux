@@ -8272,6 +8272,7 @@
       "failed": "Referenskörningen kunde inte sättas",
       "since": "Sedan {date}",
       "previousRun": "föregående körning",
+      "exclusions": "Undantag från säkerhetskopiering som saknades i referensen",
       "noChange": "Ingen ändring",
       "isBaseline": "Den här körningen är referensen som de andra jämförs mot.",
       "noBaseline": "Ingen referenskörning har valts ännu, så det finns inget att jämföra mot.",

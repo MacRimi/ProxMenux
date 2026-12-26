@@ -8436,6 +8436,7 @@
       "failed": "Referenčný beh sa nepodarilo nastaviť",
       "since": "Od {date}",
       "previousRun": "predchádzajúceho behu",
+      "exclusions": "Výnimky zo zálohovania, ktoré v referenčnej kontrole chýbali",
       "noChange": "Bez zmeny",
       "isBaseline": "Tento beh je referenciou, s ktorou sa porovnávajú ostatné.",
       "noBaseline": "Zatiaľ nebol zvolený referenčný beh, takže niet s čím porovnávať.",

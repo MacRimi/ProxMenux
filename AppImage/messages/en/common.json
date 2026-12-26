@@ -8749,6 +8749,7 @@
       "failed": "The reference run could not be set",
       "since": "Since {date}",
       "previousRun": "the previous run",
+      "exclusions": "Backup exclusions absent from the reference",
       "noChange": "No change",
       "isBaseline": "This run is the reference the others are compared against.",
       "noBaseline": "No reference run has been chosen yet, so there is nothing to compare against.",

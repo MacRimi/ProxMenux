@@ -8272,6 +8272,7 @@
       "failed": "Der Referenzlauf konnte nicht gesetzt werden",
       "since": "Seit {date}",
       "previousRun": "dem vorigen Lauf",
+      "exclusions": "Backup-Ausschlüsse, die im Referenzlauf fehlten",
       "noChange": "Keine Änderung",
       "isBaseline": "Dieser Lauf ist die Referenz, mit der die anderen verglichen werden.",
       "noBaseline": "Es wurde noch kein Referenzlauf gewählt, es gibt also nichts zu vergleichen.",

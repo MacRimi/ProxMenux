@@ -748,6 +748,45 @@ def _against(current: dict, previous: dict) -> dict:
             "affected_count": _scope(current)}
 
 
+def _added_exclusions(before, after):
+    """Only compare complete coverage records. Never expose source paths in the delta."""
+    if not before or not after or not before.get("host") or before["host"] != after.get("host"):
+        return []
+
+    def volumes(record):
+        # noJobs reports keep exclusions in free-form evidence only.
+        if (record.get("incomplete") or record.get("summary_key") not in
+                ("covered", "excludedData", "uncovered", "uncoveredExpected")
+                or not isinstance(record.get("affected"), list)):
+            return None
+        found = set()
+        for row in record["affected"]:
+            if not isinstance(row, dict):
+                return None
+            if row.get("reason_key") != "dataExcludedFromBackup":
+                continue
+            kind, vmid, slot, source = (row.get(k) for k in ("type", "vmid", "volume", "source"))
+            if (kind not in ("lxc", "qemu") or type(vmid) is not int or not 100 <= vmid <= 999999999
+                    or not isinstance(slot, str) or not isinstance(source, str) or not source
+                    or not re.fullmatch(r"rootfs|mp[0-9]+" if kind == "lxc" else
+                                        r"(?:scsi|sata|ide|virtio)[0-9]+", slot)):
+                return None
+            found.add((kind, vmid, slot, source))
+        if record["summary_key"] == "excludedData":
+            params = record.get("summary_params")
+            if not found or not isinstance(params, dict) or params.get("count") != len(found):
+                return None
+        if record["summary_key"] == "covered" and found:
+            return None
+        return found
+
+    previous, current = volumes(before), volumes(after)
+    if previous is None or current is None:
+        return []
+    return [{"type": kind, "vmid": vmid, "volume": slot}
+            for kind, vmid, slot in sorted({item[:3] for item in current - previous})]
+
+
 def compare_runs(base_run: str, other_run: str) -> dict[str, list[dict]]:
     """Classify how findings moved between two runs.
 
@@ -822,6 +861,8 @@ def compare_runs(base_run: str, other_run: str) -> dict[str, list[dict]]:
     ]
 
     return {
+        "backup_exclusions": _added_exclusions(base.get("backup.guest_coverage"),
+                                               other.get("backup.guest_coverage")),
         "new": new,
         "worse": worse,
         "better": better,
