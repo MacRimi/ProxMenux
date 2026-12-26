@@ -153,7 +153,18 @@ async function respond({ requestId, request }) {
     ] }), "application/json")
     assert.equal(url.searchParams.get("instance"), "fixture")
     if (key === "os") return reply(200, JSON.stringify({ text: "NAME=Example" }), "application/json")
-    if (key === "journal") return reply(200, JSON.stringify({ text: "service: <b>literal</b> " + fileReads.length }), "application/json")
+    if (key === "journal") {
+      assert.deepEqual([...url.searchParams.keys()].sort(), ["instance", "key"])
+      const n = fileReads.length
+      if (n === 9) return reply(200, JSON.stringify({
+        text: "other: rotated", journal: [{ service: "other", priority: "0" }],
+      }), "application/json")
+      return reply(200, JSON.stringify({
+        text: "service: <b>literal</b> " + n + "\nservice: ERROR in info\nother: literal",
+        journal: [{ service: "service", priority: "0" }, { service: "service", priority: "6" },
+          { service: "other", priority: "0" }],
+      }), "application/json")
+    }
     assert.equal(key, "syslog")
     if (fileReads.length > 6) return reply(409, "{}", "application/json")
     const text = "WARNING sample\nERROR literal <b>text</b>\nINFO sample " + fileReads.length
@@ -637,10 +648,33 @@ async function verifyFilePreview() {
   await waitFor(`${journal}?.textContent.includes("service: <b>literal</b> 8")`)
   assert.equal(await evaluate(`${journal}.querySelector("b")`), null)
   assert.equal(await evaluate(`Boolean(${button("Edit copy")})`), false)
+  const chooseJournalFilter = async (label, choice) => {
+    await evaluate(`(${labelled(label)}).dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}))`)
+    const item = `[...document.querySelectorAll('[role=option]')].find(item => item.textContent.trim() === ${JSON.stringify(choice)})`
+    await waitFor(`Boolean(${item})`)
+    await click(item)
+    await waitFor(`!${labelled(label)}.getAttribute('data-state').includes('open')`)
+  }
+  await chooseJournalFilter("Filter by level", "Emergency")
+  await waitFor(`${journal}.children.length === 2 && !${journal}.textContent.includes("ERROR")`)
+  await chooseJournalFilter("Filter by service", "service")
+  await waitFor(`${journal}.children.length === 1`)
+  await filter("literal")
+  await click(button("Show context"))
+  await waitFor(`${journal}.querySelector("mark")?.textContent === "literal" && ${journal}.children.length === 1`)
+  await captureDownload()
+  await click(labelled("Download visible lines"))
+  await waitFor('typeof window.previewText === "string"')
+  assert.equal(await evaluate("window.previewText"), "service: <b>literal</b> 8")
+  assert.equal(fileReads.length, 8)
   await click(button("Follow"))
-  await waitFor(`${journal}?.textContent.includes("service: <b>literal</b> 9")`)
+  await waitFor(`${journal}?.textContent.includes("No lines to show.")`)
+  await waitFor(`${journal}?.textContent.includes("service: <b>literal</b> 10") && ${journal}.children.length === 1`)
   await click(button("Pause"))
-  assert.deepEqual(fileReads.slice(7), ["journal", "journal"])
+  assert.deepEqual(fileReads.slice(7), ["journal", "journal", "journal"])
+  await chooseJournalFilter("Filter by level", "All levels")
+  await chooseJournalFilter("Filter by service", "All services")
+  await waitFor(`${journal}.children.length === 3`)
   await send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 })
   await waitFor(`!${firewallDialog}`)
   console.log("LXC files: read-only syntax, severity, optional bounded follow, pause and identity change")

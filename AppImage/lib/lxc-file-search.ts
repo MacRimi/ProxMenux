@@ -1,9 +1,10 @@
 // Search only the preview already in the browser. Keep offsets in the original
 // line so Unicode case folding never shifts the highlighted text.
-export function searchPreview(text: string, query: string) {
+export function searchPreview(text: string, query: string, include?: (index: number) => boolean) {
   const pattern = query ? new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "giu") : null
   let count = 0
-  const rows = text ? text.split("\n").map((line, i) => {
+  const rows = text ? text.split("\n").flatMap((line, i) => {
+    if (include && !include(i)) return []
     const first = count
     const offsets = pattern ? Array.from(line.matchAll(pattern), match => match.index) : []
     count += offsets.length
