@@ -108,6 +108,32 @@ class BackupScanTests(unittest.TestCase):
         self.assertEqual([item["storage"] for item in payload["backups"]], ["pbs", "local"])
         self.assertEqual(payload["backups"][1]["type"], "lxc")
 
+    def test_only_pbs_reports_its_last_result_and_a_refresh_replaces_it(self):
+        calls = []
+        verification = {"state": "ok", "upid": "private"}
+
+        def run(command, **_kwargs):
+            calls.append(command)
+            rows = [{"content": "backup", "vmid": 100, "subtype": "lxc", "verification": verification}]
+            if "--vmid" not in command:
+                rows.append({"content": "backup", "vmid": 200, "subtype": "qemu"})
+            return completed(json.dumps(rows))
+
+        scan = backup_functions(run)["_scan_backup_storages"]
+        entries = scan()
+        self.assertEqual(len(calls), 2)
+        for vmid, expected in ((100, "ok"), (200, "unknown")):
+            by_storage = {b["storage"]: b for b in entries[vmid]}
+            self.assertNotIn("verification", by_storage["local"])
+            self.assertEqual(by_storage["pbs"]["verification"], expected)
+        self.assertNotIn("private", json.dumps(entries))
+        for value in ({"state": "failed"}, None, "ok", {}, {"state": "busy"}, {"state": []}):
+            verification = value
+            calls.clear()
+            row = next(b for b in scan(100)[100] if b["storage"] == "pbs")
+            self.assertEqual(len(calls), 2)
+            self.assertEqual(row["verification"], "failed" if value == {"state": "failed"} else "unknown")
+
     def test_one_guest_is_asked_by_its_id(self):
         calls = []
 

@@ -104,8 +104,9 @@
     "backupsIntro": "Elenca i backup del guest sugli storage Proxmox, dal più recente. Il contatore nel titolo permette di vedere se esistono backup. Ogni riga mostra:",
     "backupsItems": [
       "<strong>Data e ora</strong> — momento dell'esecuzione.",
-      "<strong>Destinazione</strong> — storage (PBS-Cloud, PBS-Local, NFS-Backup, …), colorato secondo lo stato.",
-      "<strong>Dimensione</strong> — dimensione finale del backup su disco."
+      "<strong>Archiviazione</strong> indica la destinazione del backup. Il colore dipende dal nome dello storage ed è indipendente dall’esito della verifica.",
+      "<strong>Dimensione</strong> — dimensione finale del backup su disco.",
+      "<strong>Verifica PBS</strong> mostra l’ultimo esito comunicato da Proxmox, se disponibile. Aggiorna rilegge l’esito senza avviare una verifica."
     ],
     "backupsOutro": "Il pulsante <strong>+ Crea backup</strong> in alto a destra apre una finestra per scegliere storage, modalità (snapshot / suspend / stop), protezione e note prima di avviare un vzdump. Il ripristino si esegue nell'interfaccia web Proxmox; Monitor mostra la vista “questo guest ha un backup recente?”, non il flusso di recupero.",
     "firewallTitle": "Scheda 7 — Firewall",
@@ -179,7 +180,7 @@
       {
         "section": "Backup disponibili per gli ospiti",
         "endpoint": "/api/vms/<vmid>/backups",
-        "source": "<code>pvesm list &lt;storage&gt;</code> filtrato da VMID."
+        "source": "<code>pvesh get /nodes/&lt;node&gt;/storage/&lt;storage&gt;/content --content backup</code> filtrato da VMID."
       },
       {
         "section": "Log firewall del guest (scheda Firewall)",

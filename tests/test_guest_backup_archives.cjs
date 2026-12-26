@@ -26,6 +26,37 @@ async function run(responses) {
   return { calls, results, error };
 }
 
+// Render the shipped list with stand-ins for the Monitor layout and hooks.
+function checkVerification(component) {
+  const React = require('react');
+  const { renderToStaticMarkup } = require('react-dom/server');
+  const { outputText } = ts.transpileModule(component, { fileName: 'guest-backup-list.tsx',
+    compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } });
+  let messages;
+  const context = { exports: {}, require(name) {
+    if (name === 'react' || name === 'react/jsx-runtime') return require(name);
+    if (name === '@/lib/i18n/provider') return { useT: () => key => messages[key.split('.').pop()] };
+    if (name === '../lib/access') return { useAccess: () => ({ capabilities: { backup: false } }) };
+    if (name === './ui/dialog') return { Dialog: () => null };
+    if (name === '../lib/guest-backup-archives') return {};
+    return new Proxy({}, { get: () => ({ children }) => children ?? null });
+  } };
+  vm.runInNewContext(outputText, context);
+  const render = (verification) => renderToStaticMarkup(React.createElement(context.exports.GuestBackupList, {
+    vmid: 100, loading: false, backups: [{ ...backup, date: 'fixture date', protected: true, verification }],
+  }));
+  for (const locale of ['de', 'en', 'es', 'fr', 'it', 'pt', 'ru', 'sk', 'sv']) {
+    messages = JSON.parse(fs.readFileSync(`AppImage/messages/${locale}/common.json`)).vmLxc.backups;
+    for (const [state, key] of [['ok', 'verificationOk'], ['failed', 'verificationFailed'], ['unknown', 'verificationUnknown']]) {
+      const row = render(state);
+      assert.ok(messages[key] && row.includes(messages[key]), `${locale}: ${key}`);
+      assert.ok(row.includes(messages.protected));
+      if (state !== 'ok') assert.ok(!row.includes('green-') && !row.includes(messages.verificationOk));
+      assert.ok(!render(undefined).includes(messages[key]), 'non-PBS or older cached row');
+    }
+  }
+}
+
 (async () => {
   const success = await run([{ results: [{ volid: backup.volid, status: 'deleted' }] }]);
   assert.equal(success.results[0].status, 'deleted');
@@ -55,6 +86,7 @@ async function run(responses) {
   assert.equal(foreignStatus.results[0].status, 'unconfirmed');
 
   const component = fs.readFileSync('AppImage/components/guest-backup-list.tsx', 'utf8');
+  checkVerification(component);
   const english = JSON.parse(fs.readFileSync('AppImage/messages/en/common.json')).vmLxc.backups;
   for (const [, key] of component.matchAll(/t\("vmLxc\.backups\.([A-Za-z]+)"/g)) {
     assert.ok(typeof english[key] === 'string' && english[key].length, `English translation: ${key}`);

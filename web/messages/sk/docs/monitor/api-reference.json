@@ -188,7 +188,7 @@
       {
         "endpoint": "/api/vms/<vmid>/backups",
         "method": "GET",
-        "use": "Zoznam predchádzajúcich záloh pre VM alebo LXC vo všetkých dosiahnuteľných úložiskách."
+        "use": "Zoznam predchádzajúcich záloh pre VM alebo LXC vo všetkých dosiahnuteľných úložiskách. Iba zálohy PBS obsahujú pole verification (ok, failed alebo unknown). Ak chcete obísť vyrovnávaciu pamäť, použite ?fresh=1."
       }
     ],
     "syncVsAsyncTitle": "Dva typy akcií",
