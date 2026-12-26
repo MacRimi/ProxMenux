@@ -993,6 +993,22 @@ class LxcKernelTests(unittest.TestCase):
         check(self.ctx)
         self.assertEqual(sum("/usr/bin/ss" in row for row in self.argv), 1)
 
+    def test_tcp_listener_real_iproute2_headers_and_device_binds(self):
+        self.packages += "installed iproute2\n"
+        # iproute2 5.15-6.14 joins the last two header columns.
+        header = "State  Recv-Q Send-Q    Local Address:Port  Peer Address:PortProcess\n"
+        local = ("LISTEN 0      4096    127.0.0.53%lo:53         0.0.0.0:*          \n"
+                 "LISTEN 0      30     192.168.0.7%eth0:51219      0.0.0.0:*          \n"
+                 "LISTEN 0      30         [fe80::1]%eth0:22         [::]:*          \n"
+                 "LISTEN 0      100        127.0.0.1:25        0.0.0.0:*          \n")
+        self.ss = header + local
+        self.assertEqual(self.result(checks._lxc_wildcard_tcp)["summary_params"]["none"], "101")
+        self.ss = header + local + "LISTEN 0      4096         0.0.0.0:111        0.0.0.0:*          \n"
+        self.assertEqual(self.result(checks._lxc_wildcard_tcp)["affected"][0]["reason_key"], "lxcTcpWildcard")
+        for bound in ("0.0.0.0%eth0", "[::]%eth0", "*%eth0"):
+            self.ss = header + local + f"LISTEN 0 1 {bound}:80 *:*\n"
+            self.assertEqual(self.result(checks._lxc_wildcard_tcp)["classification"], "unverified")
+
     def test_tcp_listener_unavailable_does_not_pass(self):
         self.packages += "installed iproute2\n"
         header = "State Recv-Q Send-Q Local Address:Port Peer Address:Port Process\n"
