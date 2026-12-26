@@ -113,7 +113,7 @@
     "backupsTitle": "Pestaña 6 — Backups",
     "backupsShotAlt": "Pestaña Backups de un LXC: Create Backup, Refresh, Delete selected, la opción de seleccionar los backups sin protección y una fila por backup con su casilla, su fecha, su almacenamiento y su tamaño",
     "backupsImageCaption": "Todos los backups de la VM o el LXC guardados en los almacenamientos de Proxmox configurados, del más reciente al más antiguo. La cabecera de la pestaña muestra su número.",
-    "backupsIntro": "Lista todos los backups de esta VM o este LXC guardados en los almacenamientos de Proxmox configurados, empezando por el más reciente. El contador del título de la pestaña permite comprobar de un vistazo si tiene backups. Cada fila muestra:",
+    "backupsIntro": "Los backups de esta VM o LXC se muestran del más reciente al más antiguo. Si algún almacenamiento no responde, la lista puede estar incompleta y se oculta el contador. Si falla la solicitud, la lista anterior se conserva con un aviso y se desactiva la eliminación. Pulsa Actualizar para reintentarlo.",
     "backupsItems": [
       "<strong>Fecha y hora</strong>: momento de la ejecución.",
       "<strong>Etiqueta de destino</strong> — el almacenamiento donde vive (PBS-Cloud, PBS-Local, NFS-Backup, …) coloreada por estado.",

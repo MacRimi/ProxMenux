@@ -1500,6 +1500,9 @@
       "emptyHint": "Skapa din första säkerhetskopia med knappen ovan",
       "refresh": "Uppdatera",
       "refreshFailed": "Det gick inte att uppdatera säkerhetskopiorna. Uppdatera igen för att bekräfta deras aktuella tillstånd.",
+      "partial": "Listan med säkerhetskopior är ofullständig. Vissa lagringsplatser kunde inte kontrolleras. Klicka på Uppdatera för att försöka igen.",
+      "stale": "Uppdateringen misslyckades. Den tidigare listan med säkerhetskopior visas. Klicka på Uppdatera för att försöka igen.",
+      "unavailable": "Det gick inte att kontrollera alla lagringsplatser för säkerhetskopior. Klicka på Uppdatera för att försöka igen.",
       "deleteSelected": "Ta bort markerade ({count})",
       "deletedCount": "{count} säkerhetskopior har tagits bort.",
       "unconfirmedCount": "Borttagning av {count} säkerhetskopior har inte bekräftats. Uppdatera listan och kontrollera Proxmox uppgifter innan du försöker igen.",
@@ -1702,7 +1705,7 @@
         "log": "Loggning"
       },
       "reading": "Läser brandväggsdata...",
-      "guestChanged": "Den här gästen flyttade eller ändrade sig. Stäng dess detaljer och öppna den igen från listan.",
+      "guestChanged": "Den här virtuella maskinen eller LXC-containern har flyttats eller ändrats. Stäng detaljvyn och öppna den igen från listan.",
       "denied": "Du har inte behörighet att läsa dessa brandväggsdata.",
       "readError": "Kunde inte läsa brandväggsdata från Proxmox.",
       "stale": "Visar den senaste lyckade läsningen.",

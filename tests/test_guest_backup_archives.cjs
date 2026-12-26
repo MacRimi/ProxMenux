@@ -54,6 +54,44 @@ async function run(responses) {
   const foreignStatus = await run([pending, { volid: 'other', status: 'deleted' }]);
   assert.equal(foreignStatus.results[0].status, 'unconfirmed');
 
+  // A delayed refresh may run after the operator has opened a different guest.
+  const view = fs.readFileSync('AppImage/components/virtual-machines.tsx', 'utf8');
+  const fetcher = view.slice(view.indexOf('const fetchVmBackups ='), view.indexOf('const openBackupModal ='));
+  const reads = [], rows = [], loading = [];
+  const cache = { backups: new Map(), backupReads: new Map() };
+  const vmData = [{ vmid: 100, type: 'lxc' }, { vmid: 101, type: 'qemu' }];
+  const fetchList = vm.runInNewContext(ts.transpileModule(fetcher + '\nfetchVmBackups', {
+    compilerOptions: { target: ts.ScriptTarget.ES2020 },
+  }).outputText, {
+    selectedVMRef: { current: vmData[1] }, vmData, vmModalCacheRef: { current: cache },
+    fetchApi: path => new Promise(resolve => reads.push({ path, resolve })),
+    setBackupInventory: state => rows.push(state), setLoadingBackups: value => loading.push(value),
+  });
+  const previous = fetchList(100);
+  reads.shift().resolve({ backups: [] });
+  await previous;
+  assert.deepEqual(loading, [], 'Refreshing another guest must not toggle the spinner');
+  assert.equal(rows.length, 0);
+  const older = fetchList(101);
+  const newer = fetchList(101, true);
+  reads[1].resolve({ backups: [], incomplete: true });
+  await newer;
+  reads[0].resolve({ backups: [backup] });
+  await older;
+  assert.equal(cache.backups.get(101).warning, 'unavailable');
+  assert.equal(rows.length, 1, 'An old response must not replace the current list');
+  assert.equal(loading.at(-1), false);
+  for (const payload of [
+    { vmid: 101, backups: [{ ...backup, type: 'lxc' }] },
+    { vmid: 100, backups: [{ ...backup, type: 'qemu' }] },
+  ]) {
+    const changed = fetchList(101);
+    reads.at(-1).resolve(payload);
+    await changed;
+    assert.equal(rows.at(-1).backups.length, 0, 'Never offer another guest’s backup for deletion');
+    assert.equal(cache.backups.get(101).warning, 'unavailable');
+  }
+
   const component = fs.readFileSync('AppImage/components/guest-backup-list.tsx', 'utf8');
   const english = JSON.parse(fs.readFileSync('AppImage/messages/en/common.json')).vmLxc.backups;
   for (const [, key] of component.matchAll(/t\("vmLxc\.backups\.([A-Za-z]+)"/g)) {

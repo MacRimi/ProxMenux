@@ -377,7 +377,7 @@
       {
         "endpoint": "/api/vms/<vmid>/backups",
         "method": "GET",
-        "use": "Backups conservados de esta VM o este LXC."
+        "use": "Backups conservados de esta VM o este LXC. Si la respuesta incluye <code>incomplete: true</code>, pueden faltar backups aunque <code>total</code> sea cero. Vuelve a intentarlo con <code>?fresh=1</code>."
       },
       {
         "endpoint": "/api/vms/<vmid>/control",

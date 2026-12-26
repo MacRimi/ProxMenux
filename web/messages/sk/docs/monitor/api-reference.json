@@ -377,7 +377,7 @@
       {
         "endpoint": "/api/vms/<vmid>/backups",
         "method": "GET",
-        "use": "Zálohy uložené pre tohto hosťa."
+        "use": "Zálohy uložené pre tohto hosťa. Ak odpoveď obsahuje <code>incomplete: true</code>, v zozname môžu chýbať zálohy, aj keď má <code>total</code> hodnotu nula. Zopakujte požiadavku s <code>?fresh=1</code>."
       },
       {
         "endpoint": "/api/vms/<vmid>/control",

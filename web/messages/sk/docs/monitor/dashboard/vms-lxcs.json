@@ -101,7 +101,7 @@
     "logsBody": "Iba pre kontajnery OCI manager Apps. Ukazuje konzolu hlavného procesu obrazu z <code>/var/log/proxmenux/oci/VMID.console.log</code>: posledných 100, 500 alebo 1000 riadkov, živé sledovanie počas behu, filter a stiahnutie. Súbor znovu načíta pri otvorení aj pri zastavenom kontajneri. Podrobnosti: <ociLink>Kontajnery OCI v ProxMenux Monitor</ociLink>.",
     "backupsTitle": "Karta 6 — Zálohy",
     "backupsImageCaption": "Všetky zálohy systému na nastavených úložiskách Proxmox, od najnovšej. Hlavička uvádza ich počet.",
-    "backupsIntro": "Uvádza zálohy systému na úložiskách Proxmox, od najnovšej. Počítadlo v názve ukazuje, či zálohy existujú. Každý riadok obsahuje:",
+    "backupsIntro": "Zálohy VM alebo kontajnera LXC sú zoradené od najnovšej. Ak niektoré úložisko nie je dostupné, zoznam môže byť neúplný a počet záloh sa nezobrazuje. Ak požiadavka zlyhá, zostane zobrazený predchádzajúci zoznam s upozornením a mazanie sa zablokuje. Skúste to znova kliknutím na Obnoviť.",
     "backupsItems": [
       "<strong>Časová pečiatka</strong> — dátum a čas behu.",
       "<strong>Cieľ</strong> — úložisko (PBS-Cloud, PBS-Local, NFS-Backup, …), farebne podľa stavu.",

@@ -113,7 +113,7 @@
     "backupsTitle": "Tab 6 — Backups",
     "backupsShotAlt": "Backups tab of an LXC: Create Backup, Refresh, Delete selected, the option to select unprotected backups and one row per backup with a checkbox, its date, its storage and its size",
     "backupsImageCaption": "Backups tab — every backup stored on configured Proxmox storages for this guest, sorted newest first. The tab header carries the count badge.",
-    "backupsIntro": "Lists every backup stored across configured Proxmox storages for this guest, sorted newest first. The tab title carries a count badge so you see at a glance whether the guest is backed up. Per row:",
+    "backupsIntro": "Backups for this VM or LXC appear newest first. If a storage cannot be read, the list may be incomplete. The count is hidden until all storages respond. If the request fails, any previous list stays visible with a warning and deletion is disabled. Choose Refresh to retry.",
     "backupsItems": [
       "<strong>Timestamp</strong> — date and time of the run.",
       "<strong>Destination tag</strong> — the storage where it lives (PBS-Cloud, PBS-Local, NFS-Backup, …) coloured by status.",

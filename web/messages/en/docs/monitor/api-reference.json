@@ -377,7 +377,7 @@
       {
         "endpoint": "/api/vms/<vmid>/backups",
         "method": "GET",
-        "use": "List backups currently held for this guest."
+        "use": "List backups currently held for this guest. A response with <code>incomplete: true</code> may omit backups even when <code>total</code> is zero. Retry with <code>?fresh=1</code>."
       },
       {
         "endpoint": "/api/vms/<vmid>/control",

@@ -377,7 +377,7 @@
       {
         "endpoint": "/api/vms/<vmid>/backups",
         "method": "GET",
-        "use": "Backup conservati per questo ospite."
+        "use": "Backup conservati per questo ospite. Se la risposta contiene <code>incomplete: true</code>, potrebbero mancare alcuni backup anche se <code>total</code> è zero. Riprova con <code>?fresh=1</code>."
       },
       {
         "endpoint": "/api/vms/<vmid>/control",

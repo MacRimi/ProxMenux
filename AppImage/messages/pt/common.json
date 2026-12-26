@@ -1500,6 +1500,9 @@
       "emptyHint": "Crie seu primeiro backup usando o botão acima",
       "refresh": "Atualizar",
       "refreshFailed": "Não foi possível atualizar os backups. Atualize novamente para confirmar seu estado atual.",
+      "partial": "A lista de backups está incompleta. Não foi possível consultar alguns armazenamentos. Clique em Atualizar para tentar novamente.",
+      "stale": "A atualização falhou. A lista anterior de backups continua visível. Clique em Atualizar para tentar novamente.",
+      "unavailable": "Não foi possível consultar todos os armazenamentos de backups. Clique em Atualizar para tentar novamente.",
       "deleteSelected": "Eliminar selecionadas ({count})",
       "deletedCount": "{count} cópia(s) de segurança eliminada(s).",
       "unconfirmedCount": "A eliminação de {count} cópia(s) de segurança não foi confirmada. Atualize a lista e verifique as tarefas do Proxmox antes de tentar novamente.",
@@ -1702,7 +1705,7 @@
         "log": "Log"
       },
       "reading": "Lendo dados do firewall…",
-      "guestChanged": "Este convidado mudou ou mudou. Feche seus detalhes e abra-o novamente na lista.",
+      "guestChanged": "Esta VM ou este LXC foi movido ou alterado. Feche os detalhes e abra-os novamente pela lista.",
       "denied": "Você não tem permissão para ler esses dados do firewall.",
       "readError": "Não foi possível ler os dados do firewall do Proxmox.",
       "stale": "Mostrando a última leitura bem-sucedida.",

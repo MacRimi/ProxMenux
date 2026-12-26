@@ -454,6 +454,8 @@ interface BackupStorage {
 }
 
 type VMBackup = GuestBackup
+type BackupInventory = { backups: VMBackup[]; warning?: "partial" | "stale" | "unavailable" }
+type BackupResponse = { vmid?: number; backups: VMBackup[]; incomplete?: boolean; error?: string }
 
 // Sprint 13.29: shape returned by /api/lxc/<vmid>/mount-points. Lives
 // next to VMBackup since both are LXC-modal data structures.
@@ -929,7 +931,8 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
     // ("scheduled/cron backups can appear anywhere in the day, but a
     // 6-hour visibility lag is acceptable"). If a modal reopens
     // within 6 h of the last fetch, no re-scan on the server.
-    backups: new Map<number, { backups: VMBackup[]; fetchedAt: number }>(),
+    backups: new Map<number, BackupInventory & { fetchedAt: number; kind: string }>(),
+    backupReads: new Map<number, symbol>(),
     // NOTE: apps payload lives in the shared module `lxc-apps-cache`
     // (dedup between this parent and LxcAppPanel — see fetchLxcApps).
     schedule: new Map<number, any>(),
@@ -957,6 +960,7 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
     void revalidate("/api/apps/custom-links")
     vmModalCacheRef.current.details.delete(vmid)
     vmModalCacheRef.current.backups.delete(vmid)
+    vmModalCacheRef.current.backupReads.delete(vmid)
     vmModalCacheRef.current.schedule.delete(vmid)
     vmModalCacheRef.current.mountPoints.delete(vmid)
     void mutate(current => current?.filter(vm => vm.vmid !== vmid), { revalidate: true })
@@ -1032,7 +1036,7 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
   const [networkUnit, setNetworkUnit] = useState<"Bytes" | "Bits">("Bytes")
   
   // Backup states
-  const [vmBackups, setVmBackups] = useState<VMBackup[]>([])
+  const [{ backups: vmBackups, warning: backupWarning }, setBackupInventory] = useState<BackupInventory>({ backups: [] })
   const [backupStorages, setBackupStorages] = useState<BackupStorage[]>([])
   const [selectedBackupStorage, setSelectedBackupStorage] = useState<string>("")
   const [loadingBackups, setLoadingBackups] = useState(false)
@@ -1040,6 +1044,12 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
   
   // Backup modal states
   const [showBackupModal, setShowBackupModal] = useState(false)
+  const guestStillPresent = !!selectedVM && !!vmData?.some(vm =>
+    vm.vmid === selectedVM.vmid && vm.node === selectedVM.node && vm.type === selectedVM.type
+  )
+  useEffect(() => {
+    if (!guestStillPresent) setShowBackupModal(false)
+  }, [guestStillPresent])
   const [backupMode, setBackupMode] = useState<string>("snapshot")
   const [backupProtected, setBackupProtected] = useState(false)
   const [backupNotes, setBackupNotes] = useState<string>("{{guestname}}")
@@ -1286,6 +1296,9 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
       const cache = vmModalCacheRef.current
       cache.details.delete(vm.vmid)
       cache.backups.delete(vm.vmid)
+      if (cache.backupReads.delete(vm.vmid) && selectedVMRef.current?.vmid === vm.vmid) {
+        void fetchVmBackups(vm.vmid)
+      }
       cache.mountPoints.delete(vm.vmid)
       if (vm.type === "lxc") reseedMountPoints(vm.vmid)
       cache.schedule.delete(vm.vmid)
@@ -1390,6 +1403,7 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
 
   const handleVMClick = async (vm: VMData, trigger?: HTMLElement) => {
     infoTriggerRef.current = trigger ?? null
+    selectedVMRef.current = vm
     setSelectedVM(vm)
     setOsCheckError(null)
     setBulkLoaded(null)
@@ -1426,10 +1440,11 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
     // in the background right after.
     const cache = vmModalCacheRef.current
     const seedDetails = cache.details.get(vm.vmid) as VMDetails | undefined
+    if (cache.backups.get(vm.vmid)?.kind !== vm.type) cache.backups.delete(vm.vmid)
     const seedBackups = cache.backups.get(vm.vmid)
     const seedMounts = cache.mountPoints.get(vm.vmid)
     setVMDetails(seedDetails ?? null)
-    setVmBackups(seedBackups?.backups ?? [])
+    setBackupInventory(seedBackups ?? { backups: [] })
     setMountPoints(seedMounts?.mount_points ?? [])
     // Seed the ad-hoc hint from the static payload so the Mount
     // Points tab header renders instantly even when the CT only
@@ -1529,7 +1544,7 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
         vmid: number
         type: "qemu" | "lxc"
         details: any | null
-        backups: { backups?: VMBackup[] } | null
+        backups: BackupResponse | null
         apps?: { apps?: any[] } | null
         suggestions?: any | null
         schedule?: any | null
@@ -1545,8 +1560,12 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
         if (pending && attempt < 3) retryTimer = setTimeout(() => hydrate(attempt + 1), 20000)
         for (const g of payload.guests) {
           if (g.details) cache.details.set(g.vmid, g.details)
-          if (g.backups?.backups) {
-            cache.backups.set(g.vmid, { backups: g.backups.backups, fetchedAt: Date.now() })
+          // A delayed bulk response must not overwrite an individual refresh.
+          if (Array.isArray(g.backups?.backups) && !g.backups.incomplete && !g.backups.error &&
+              (g.backups.vmid == null || g.backups.vmid === g.vmid) &&
+              g.backups.backups.every(backup => backup?.type === g.type) &&
+              !cache.backupReads.has(g.vmid) && !cache.backups.has(g.vmid)) {
+            cache.backups.set(g.vmid, { backups: g.backups.backups, fetchedAt: Date.now(), kind: g.type })
           }
           if (g.type === "lxc") {
             if (g.apps) {
@@ -1730,28 +1749,40 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
     //    PBS retention) that don't invalidate our cache.
     // 3. Loading spinner only on the true first load.
     const GATE_MS = 6 * 60 * 60 * 1000
-    const seed = vmModalCacheRef.current.backups.get(vmid)
-    const isStale = force || !seed || (Date.now() - seed.fetchedAt) > GATE_MS
-    if (!seed) setLoadingBackups(true)
+    const kind = selectedVMRef.current?.vmid === vmid ? selectedVMRef.current.type :
+      vmData?.find(vm => vm.vmid === vmid)?.type
+    if (!kind) return
+    const cache = vmModalCacheRef.current
+    const cached = cache.backups.get(vmid)
+    const seed = cached?.kind === kind ? cached : undefined
+    const isStale = force || !seed || !!seed.warning || (Date.now() - seed.fetchedAt) > GATE_MS
+    const read = Symbol()
+    cache.backupReads.set(vmid, read)
+    const isOpen = () => selectedVMRef.current?.vmid === vmid && selectedVMRef.current.type === kind
+    if (!seed && isOpen()) setLoadingBackups(true)
+    let inventory: BackupInventory
     try {
       const url = isStale
         ? `/api/vms/${vmid}/backups?fresh=1`
         : `/api/vms/${vmid}/backups`
-      const response = await fetchApi<{ backups?: VMBackup[]; error?: string }>(url)
-      if (response.error || !Array.isArray(response.backups)) throw new Error(response.error || "Backup inventory unavailable")
-      if (response.backups) {
-        if (selectedVMRef.current?.vmid === vmid) setVmBackups(response.backups)
-        vmModalCacheRef.current.backups.set(vmid, { backups: response.backups, fetchedAt: Date.now() })
-      }
-    } catch (error) {
-      console.error("Error fetching VM backups:", error)
-      // Only clear the visible list if we had nothing to show
-      // in the first place — a transient network hiccup must not
-      // wipe the stale-but-useful view the user is looking at.
-      if (!seed && selectedVMRef.current?.vmid === vmid) setVmBackups([])
-      if (force) throw error
-    } finally {
-      if (!seed && selectedVMRef.current?.vmid === vmid) setLoadingBackups(false)
+      const response = await fetchApi<BackupResponse>(url)
+      if (response.error || !Array.isArray(response.backups)) throw new Error("Backup inventory unavailable")
+      const backups = response.backups.filter(backup => backup?.type === kind)
+      const partial = response.incomplete || backups.length !== response.backups.length
+      inventory = response.vmid != null && response.vmid !== vmid
+        ? { backups: [], warning: "unavailable" }
+        : { backups, warning: partial ? (backups.length ? "partial" : "unavailable") : undefined }
+    } catch {
+      // Keep old rows clearly marked. Do not mix them into a partial response.
+      inventory = seed?.backups.length ? { backups: seed.backups, warning: "stale" }
+        : { backups: [], warning: "unavailable" }
+    }
+    if (cache.backupReads.get(vmid) !== read) return
+    cache.backupReads.delete(vmid)
+    cache.backups.set(vmid, { ...inventory, kind, fetchedAt: isStale ? Date.now() : seed.fetchedAt })
+    if (isOpen()) {
+      setBackupInventory(inventory)
+      setLoadingBackups(false)
     }
   }
 
@@ -1770,7 +1801,7 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
   }
 
   const handleCreateBackup = async () => {
-    if (!selectedVM || !selectedBackupStorage) return
+    if (!selectedVM || !guestStillPresent || !selectedBackupStorage) return
     
     setCreatingBackup(true)
     setShowBackupModal(false)
@@ -1893,6 +1924,9 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
       const cache = vmModalCacheRef.current
       cache.details.delete(vmid)
       cache.backups.delete(vmid)
+      if (cache.backupReads.delete(vmid) && selectedVMRef.current?.vmid === vmid) {
+        void fetchVmBackups(vmid)
+      }
       cache.mountPoints.delete(vmid)
       cache.schedule.delete(vmid)
       invalidateLxcApps(vmid)
@@ -4272,7 +4306,7 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
                   <span className={activeModalTab === "backups" ? "" : "hidden sm:inline"}>
                     {t("vmLxc.tabs.backups")}
                   </span>
-                  {vmBackups.length > 0 && (
+                  {guestStillPresent && !backupWarning && vmBackups.length > 0 && (
                     <Badge variant="secondary" className="text-xs h-5 ml-0.5 sm:ml-1">{vmBackups.length}</Badge>
                   )}
                 </button>
@@ -7794,7 +7828,10 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
                 )}
 
                 {/* Backups Tab */}
-                {activeModalTab === "backups" && selectedVM && (
+                {activeModalTab === "backups" && selectedVM && !guestStillPresent && (
+                  <p role="alert" className="text-sm text-muted-foreground">{t("vmLxc.firewall.guestChanged")}</p>
+                )}
+                {activeModalTab === "backups" && selectedVM && guestStillPresent && (
                   /* Backups tab layout: the Card fills the whole tab
                      body so the backup list can scroll inside its
                      bordered card instead of leaving empty space
@@ -7833,9 +7870,9 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
                           key={selectedVM.vmid}
                           vmid={selectedVM.vmid}
                           backups={vmBackups}
+                          warning={backupWarning}
                           loading={loadingBackups}
                           onRefresh={async () => {
-                            vmModalCacheRef.current.backups.delete(selectedVM.vmid)
                             await fetchVmBackups(selectedVM.vmid, true)
                           }}
                           storageColor={getStorageColor}
@@ -7846,9 +7883,7 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
                 )}
 
                 {activeModalTab === "firewall" && selectedVM && (
-                  selectedVM.node && vmData?.some(vm =>
-                    vm.vmid === selectedVM.vmid && vm.node === selectedVM.node && vm.type === selectedVM.type
-                  ) ? (
+                  selectedVM.node && guestStillPresent ? (
                     <GuestFirewallPanel
                       key={`${selectedVM.node}:${selectedVM.type}:${selectedVM.vmid}`}
                       guest={{ vmid: selectedVM.vmid, node: selectedVM.node, type: selectedVM.type }}
