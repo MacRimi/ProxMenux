@@ -1438,7 +1438,7 @@
       "previous": "Vorheriger Treffer",
       "next": "Nächster Treffer",
       "editCopy": "Kopie bearbeiten",
-      "copyHint": "Du kannst bis zu 200 Zeilen ab Dateianfang ohne Filter bearbeiten. Der LXC bleibt unverändert. Lade die Kopie vor dem Schließen herunter.",
+      "copyHint": "Sie können bis zu 200 Zeilen ab Dateianfang ohne Filter bearbeiten. Der LXC bleibt unverändert. Laden Sie die Kopie vor dem Schließen herunter.",
       "exact": "Exakten Text suchen",
       "with": "Ersetzen durch",
       "replace": "Alle ersetzen",
