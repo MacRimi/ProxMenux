@@ -37,6 +37,12 @@ def wait_for(predicate, timeout=6):
         time.sleep(0.01)
 
 
+def wait_for_backup(events):
+    # Redirecting echo creates an empty file first. Cancelling or disconnecting
+    # at that point can kill the fixture before it writes the backup marker.
+    wait_for(lambda: events.exists() and events.read_bytes().startswith(b"backup\n"))
+
+
 class JobTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -76,7 +82,7 @@ class JobTests(unittest.TestCase):
 
     def test_real_backup_and_update_continue_without_any_viewer(self):
         job = self.start()
-        wait_for(lambda: self.events.exists())
+        wait_for_backup(self.events)
         self.assertEqual(self.events.read_text().splitlines(), ["backup"])
         self.assertEqual(job.state, "running")
         self.finish(job)
@@ -172,7 +178,7 @@ class JobTests(unittest.TestCase):
 
     def test_cancel_is_explicit_and_kills_the_inert_process_group(self):
         job = self.start()
-        wait_for(lambda: self.events.exists())
+        wait_for_backup(self.events)
         job.input({"type": "cancel"})
         wait_for(lambda: job.state == "complete")
         self.assertEqual(job.exit_code, 130)
@@ -194,7 +200,7 @@ class JobTests(unittest.TestCase):
             f"trap 'sleep 2.3; echo restored >> {shlex.quote(str(self.events))}; exit 0' TERM\n"
             + self.script.read_text())
         job = self.start()
-        wait_for(lambda: self.events.exists())
+        wait_for_backup(self.events)
         job.cancel()
         wait_for(lambda: job.state == 'complete')
         self.assertEqual(job.exit_code, 130)
@@ -214,7 +220,8 @@ class JobTests(unittest.TestCase):
 
     def test_output_is_bounded_and_cursor_replay_is_read_only(self):
         job = self.start()
-        wait_for(lambda: self.events.exists())
+        # Drain the first PTY line before asserting that the cursor is stable.
+        wait_for(lambda: job.read(0)["text"].endswith("\n"))
         with patch.object(jobs, "MAX_OUTPUT", 32):
             job._append("x" * 100)
             snap = job.read(0)
@@ -357,12 +364,12 @@ class JobTests(unittest.TestCase):
         self.addCleanup(lambda: response.unlink(missing_ok=True))
         response.symlink_to(self.events)
         job.interaction = dict(type="input", id=identity)
-        wait_for(lambda: self.events.exists())
-        before = self.events.read_bytes() if self.events.exists() else None
+        wait_for_backup(self.events)
+        before = self.events.read_bytes()
         with self.assertRaises(OSError):
             job.input(dict(type="interaction_response", id=identity, value="do-not-write"))
         self.assertEqual(job.interaction["id"], identity)
-        self.assertEqual(self.events.read_bytes() if self.events.exists() else None, before)
+        self.assertEqual(self.events.read_bytes(), before)
         self.finish(job)
 
     def test_real_process_exit_calls_existing_backend_finalizer_without_viewer(self):
@@ -534,7 +541,7 @@ class RouteTests(unittest.TestCase):
         ticket = self.ticket().json["ticket"]
         self.attach(dict(resume=False, script_path=str(self.script), params=self.params()), ticket)
         job = jobs.get("run-1", 100)
-        wait_for(lambda: self.events.exists())
+        wait_for_backup(self.events)
         denied = self.client.get("/api/lxc-update-jobs",
                                  headers={"Authorization": "Bearer expired"})
         self.assertEqual(denied.status_code, 401)
@@ -590,7 +597,7 @@ class RouteTests(unittest.TestCase):
                     self.ticket().json["ticket"])
         job = jobs.get("run-1", 100)
         self.gate.touch()
-        wait_for(lambda: self.events.exists() and "update" in self.events.read_text())
+        wait_for(lambda: self.events.exists() and "update\n" in self.events.read_text())
         for token, status in [("expired", 401), ("read-only", 403)]:
             self.assertEqual(self.client.get("/api/lxc-update-jobs", headers={
                 "Authorization": "Bearer " + token}).status_code, status)
@@ -647,7 +654,7 @@ class RouteTests(unittest.TestCase):
         def receive(**_):
             if not children:
                 return json.dumps(dict(script_path=str(allowed), params={}))
-            wait_for(lambda: self.events.exists())
+            wait_for_backup(self.events)
             raise ConnectionError("expired login reloaded browser")
         ws.receive.side_effect = receive
         with self.app.test_request_context('/ws/script/fixture?ticket='+self.ticket().json['ticket']):
