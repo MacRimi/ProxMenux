@@ -1266,6 +1266,21 @@ def _backup_storages(ctx) -> list[dict]:
             and _local_enabled(s, ctx)]
 
 
+def _backup_guest(volid):
+    """Return (guest type, VMID) from a vzdump archive or a PBS snapshot."""
+    if not isinstance(volid, str):
+        return None
+    archive = re.fullmatch(
+        r"[^:]+:backup/vzdump-(lxc|openvz|qemu)-(\d{1,9})-.+"
+        r"\.(?:tgz|(tar|vma)(?:\.(?:gz|lzo|zst|bz2))?)", volid)
+    if archive and (archive[1] == "qemu") == (archive[3] == "vma"):
+        return ("qemu" if archive[1] == "qemu" else "lxc", int(archive[2]))
+    snapshot = re.fullmatch(r"[^:]+:backup/(ct|vm)/(\d{1,9})/[^/]+", volid)
+    if snapshot:
+        return ("qemu" if snapshot[1] == "vm" else "lxc", int(snapshot[2]))
+    return None
+
+
 def _volid_timestamp(volid: str):
     """Epoch of a backup volume, read from its identifier.
 
@@ -1435,20 +1450,18 @@ def _last_backup_age(ctx):
             # Mixed storage may also list ISOs/templates without a VMID.
             if len(fields) >= 4 and fields[2] != "backup":
                 continue
-            if len(fields) == 4 and fields[2] == "backup":
-                match = re.search(r"(?:^|/)vzdump-(?:qemu|lxc)-(\d+)-", fields[0])
-                if match:
-                    fields.append(match[1])
-                else:
-                    # e.g. host configuration archives: never count as a guest copy.
-                    unattributed.append({"storage": storage["id"], "volume": fields[0]})
-                    continue
-            if len(fields) != 5 or not fields[-1].isdigit():
+            identity = _backup_guest(fields[0]) if len(fields) in (4, 5) else None
+            if len(fields) == 4 and not identity:
+                # e.g. host configuration archives: never count as a guest copy.
+                unattributed.append({"storage": storage["id"], "volume": fields[0]})
+                continue
+            if not identity or fields[4:] not in ([], [str(identity[1])]):
                 failed.append(storage["id"] + " (unrecognised row)")
                 unreadable.add(storage["id"])
                 continue
-            vmid = int(fields[-1])
-            if vmid not in guests:
+            kind, vmid = identity
+            # A VMID can be reused by an LXC after a VM was removed, or vice versa.
+            if vmid not in guests or kind != ("lxc" if vmid in ctx.lxc_configs else "qemu"):
                 continue
             when = _volid_timestamp(fields[0])
             key = (vmid, storage["id"])
@@ -1599,14 +1612,11 @@ def _unmatched_archives(ctx):
                 return _unverified(f"{sid}: cannot locate listed backups")
             # Same archive grammar as PVE, which also lists renamed and
             # legacy (.tgz, bz2, openvz) archives under the guest's VMID.
-            match = re.fullmatch(
-                r"vzdump-(lxc|openvz|qemu)-(\d+)-.+"
-                r"\.(?:tgz|(tar|vma)(?:\.(?:gz|lzo|zst|bz2))?)",
-                volume.removeprefix(f"{sid}:backup/"))
-            if (not match or (match[1] == "qemu") != (match[3] == "vma")
-                    or fields[4:] not in ([], [match[2]])):
+            identity = _backup_guest(volume)
+            if not identity or fields[4:] not in ([], [str(identity[1])]):
                 return _unverified(f"{sid}: inconsistent backup identity")
-            archives[volume] = (int(match[2]), "qemu" if match[1] == "qemu" else "lxc")
+            kind, vmid = identity
+            archives[volume] = (vmid, kind)
 
     if not inspected:
         return None
@@ -2567,7 +2577,7 @@ def _backup_verification(ctx):
             continue
         # Only the newest snapshot of each guest is judged: an older one
         # that was never verified is history, not present protection.
-        newest: dict = {}
+        newest, earliest_verified = {}, {}
         for entry in entries:
             vmid = entry.get("vmid")
             if vmid is None or entry.get("content") != "backup":
@@ -2584,29 +2594,22 @@ def _backup_verification(ctx):
             else:
                 unreadable.append(sid + " (snapshot identity/date not verified)")
                 continue
+            identity = _backup_guest(entry.get("volid"))
+            if (not identity or identity[1] != vmid or
+                    entry.get("subtype", identity[0]) != identity[0]):
+                unreadable.append(sid + " (snapshot identity not verified)")
+                continue
+            if identity[0] != ("lxc" if vmid in ctx.lxc_configs else "qemu"):
+                continue
             current = newest.get(vmid)
             if current is None or when > current["ctime"]:
                 newest[vmid] = entry
 
-        # Whether an earlier copy of the same guest did verify. A newest
-        # copy that failed while a verified one is still held is a
-        # different situation from one where nothing verified at all,
-        # and the same result told both stories.
-        fallback = set()
-        for entry in entries:
-            vmid = entry.get("vmid")
-            if vmid is None or entry.get("content") != "backup":
-                continue
-            try:
-                vmid = int(vmid)
-            except (TypeError, ValueError):
-                continue
-            if vmid not in newest or entry is newest.get(vmid):
-                continue
+            # An earlier verified copy must pass the same identity and date checks.
             verification = entry.get("verification")
             if isinstance(verification, dict) and str(
                     verification.get("state", "")).lower() == "ok":
-                fallback.add(vmid)
+                earliest_verified[vmid] = min(when, earliest_verified.get(vmid, when))
 
         for vmid, entry in sorted(newest.items()):
             verification = entry.get("verification")
@@ -2627,7 +2630,8 @@ def _backup_verification(ctx):
                 # can say is whether anything else verified.
                 failed.append({**row, "classification": CLASS_WARNING,
                                "reason_key": "verificationFailedWithFallback"
-                               if vmid in fallback else "verificationFailedOnly"})
+                               if earliest_verified.get(vmid, math.inf) < entry["ctime"]
+                               else "verificationFailedOnly"})
             elif state in ("none", "pending"):
                 unverified.append({**row, "classification": CLASS_OBSERVATION,
                                    "reason_key": "verificationNotRun"})
