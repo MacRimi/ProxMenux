@@ -18,11 +18,13 @@
             "items": [
               "Konfiguration och tillstånd av den lokala noden.",
               "Den deklarerade konfigurationen av VM och LXC.",
-              "I den fullständiga profilen och diagnostikprofilen kan administratörer välja högst åtta Debian- eller Ubuntu-containrar för en enskild granskning. En skrivskyddad förfrågan listar kärnavbilder, ofullständiga paketinstallationer och Docker Engine-paket i privilegierade containrar. Den kontrollerar inte om Docker körs och startar inga stoppade containrar.",
+              "I den fullständiga profilen och diagnostikprofilen kan administratörer välja högst åtta Debian- eller Ubuntu-containrar för en enskild granskning. En skrivskyddad förfrågan listar kärnavbilder, ofullständiga paketinstallationer och Docker Engine-paket i privilegierade containrar. Den kontrollerar inte om Docker körs och startar inga stoppade containrar. Monitor jämför VERSION_ID från /etc/os-release med datumet eol i det lokala paketet distro-info-data. Kontrollen omfattar inte utökad support via Debian LTS, ELTS eller Ubuntu Pro.",
               "Lagringens tillstånd som det är känt för Proxmox VE.",
               "Den tillgängliga historien om säkerhetskopior och verifieringar.",
               "SMART data och de händelser som Monitor har samlat in.",
-              "Tillstånd för tjänster, kluster, HA och lokala källor."
+              "Tillstånd för tjänster, kluster, HA och lokala källor.",
+              "För varje vald LXC visar rapporten på skärmen antalet processer som avslutats på grund av minnesbrist i aktuell cgroup. Konfigurationens kontrollsummor och containerinstansen jämförs med samma VMID i referensrapporten. En valfri kontroll läser standardcertifikatet för TLS på 127.0.0.1:443 i containern och visar om det löper ut inom 30 dagar. Varken förtroendekedjan eller certifikat för enskilda domäner kontrolleras.",
+              "Om båda rapporterna innehåller kontrollsummor för enskilda inställningar visas namnen på tillagda, borttagna och ändrade inställningar utan deras värden. Brandväggsalternativet gäller nätverksgränssnittet. Det visar inte om trafiken faktiskt filtreras."
             ]
           }
         }

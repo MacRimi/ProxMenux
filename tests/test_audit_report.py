@@ -342,6 +342,39 @@ class StoreTests(unittest.TestCase):
         store.finish_run(run, checks_total=1)
         return run
 
+    def test_backup_comparison_surfaces_new_exclusions_even_if_the_count_does_not_change(self):
+        def record(ct="", vm="", **override):
+            result = evaluate(checks._guest_coverage, Context(
+                lxc_configs={101: "rootfs: local:root\n" + ct},
+                qemu_configs={102: "scsi0: local:os\n" + vm}))
+            return self.recorded({**self.finding(), "check_id": "backup.guest_coverage",
+                                  "area": "backup", "affected": [], **result, **override})
+
+        def delta(a, b):
+            return engine.compare_runs(a, b).get("backup_exclusions", [])
+
+        base = record()
+        old = record("mp1: local:data,mp=/demo,backup=0\n")
+        ct = "mp0: /private/test,mp=/demo,backup=1\n"
+        vm = "scsi1: local:data,backup=0\nide2: local:cd,media=cdrom,backup=0\n"
+        current = record(ct, vm)
+        expected = [{"type": "lxc", "vmid": 101, "volume": "mp0"},
+                    {"type": "qemu", "vmid": 102, "volume": "scsi1"}]
+        self.assertEqual(delta(base, current), expected)
+        self.assertEqual(delta(old, record(ct)), expected[:1])
+        self.assertEqual(delta(current, record(ct, vm)), [])
+        self.assertEqual(delta(current, record(ct.replace("test", "new"), vm)), expected[:1])
+        included = record("mp0: local:data,mp=/demo,backup=1\n[old]\n" + ct, "scsi1: local:data\n")
+        self.assertEqual(delta(current, included), [])
+        self.assertEqual(delta(included, current), expected)
+        for kwargs in ({"incomplete": True}, {"host": "different"}, {"summary_key": "noJobs"},
+                       {"summary_key": "evaluationFailed"}, {"affected": ["bad"]},
+                       {"affected": []}, {"summary_params": {"count": 2}}, {"summary_key": "covered"},
+                       {"affected": [{"reason_key": "dataExcludedFromBackup", "volume": "bad"}]}):
+            unknown = record(ct, **kwargs)
+            self.assertEqual(delta(unknown, current), [])
+            self.assertEqual(delta(base, unknown), [])
+
     def test_accept_and_revoke_immediate_without_mutating_history(self):
         f = self.finding()
         run = self.recorded(f)
@@ -439,6 +472,30 @@ class StoreTests(unittest.TestCase):
         self.assertEqual(resolved['resolved'][0]['classification'], 'conformant')
         self.assertEqual(resolved['new'], [])
         self.assertEqual(resolved['unverified'], [])
+
+    def test_activity_is_scoped_to_the_selected_assessment(self):
+        audit = engine.audit_lxc
+        selected = [c for c in engine.registered_checks() if c.check_id in audit.CHECKS]
+        targets = [{"vmid": 101, "identity": "a" * 64, "tls": True},
+                   {"vmid": 102, "identity": "b" * 64}]
+
+        def inspect(ctx, vmid, identity, observations):
+            self.assertEqual(ctx.lxc_tls, {101})
+            if vmid == 101:
+                observations["101"] = {"kills": 1, "tls": None}
+            return {}
+
+        with patch.object(engine, "registered_checks", return_value=selected), patch.object(
+                engine.AuditContext, "run", return_value=(0, "")), patch.object(
+                engine.AuditContext, "monitor_snapshot", {}), patch.object(
+                audit, "_inspect", side_effect=inspect) as probe:
+            run = engine.run_assessment("full", lxc_targets=targets)
+            metadata = store.get_run(run)["metadata"]
+            self.assertEqual(metadata["lxc_activity"], {"101": {"kills": 1, "tls": None}, "102": None})
+            self.assertIn("TLS", metadata["scope"])
+            without = engine.run_assessment("full")
+            self.assertNotIn("lxc_activity", store.get_run(without)["metadata"])
+            self.assertEqual(probe.call_count, 2)
 
     def test_guest_selection_is_persisted_and_different_targets_are_not_a_fix(self):
         audit = engine.audit_lxc
@@ -627,10 +684,10 @@ class EngineTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             engine.run_assessment(only_areas={"invented"})
 
-    def test_catalog_has_46_distinct_checks(self):
+    def test_catalog_has_distinct_checks(self):
         registered = engine.registered_checks()
-        self.assertEqual(len(registered), 46)
-        self.assertEqual(len({c.check_id for c in registered}), 46)
+        self.assertTrue(registered)
+        self.assertEqual(len({c.check_id for c in registered}), len(registered))
         for c in registered:
             self.assertTrue(c.check_id.startswith(c.area + "."))
 

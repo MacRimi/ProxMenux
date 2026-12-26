@@ -22,7 +22,7 @@
           "p": "<strong>Executar avaliação</strong> inicia uma execução com o perfil escolhido em <strong>Relatório</strong>. A vista mostra a data da última execução e o tempo decorrido."
         },
         {
-          "p": "Em Auditoria completa ou Diagnóstico rápido, selecione <strong>Avaliar com verificações LXC</strong> para procurar imagens do kernel, instalações incompletas de pacotes e, nos contêineres privilegiados, pacotes do Docker Engine. Somente administradores podem selecionar até oito contêineres Debian ou Ubuntu por avaliação. Contêineres parados ou inacessíveis ficam sem verificação."
+          "p": "Em Auditoria completa ou Diagnóstico rápido, selecione <strong>Avaliar com verificações LXC</strong> para procurar imagens do kernel, instalações incompletas de pacotes e, nos contêineres privilegiados, pacotes do Docker Engine. Somente administradores podem selecionar até oito contêineres Debian ou Ubuntu por avaliação. Contêineres parados ou inacessíveis ficam sem verificação. O relatório sinaliza as versões cujo suporte padrão já terminou ou termina nos próximos 90 dias. Se a data for desconhecida, confira o pacote distro-info-data no host."
         }
       ]
     },

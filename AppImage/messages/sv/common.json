@@ -1485,6 +1485,15 @@
       "noMatches": "Inga träffar",
       "previous": "Föregående träff",
       "next": "Nästa träff",
+      "editCopy": "Redigera kopia",
+      "copyHint": "Du kan redigera högst de första 200 raderna utan filter. LXC-behållaren ändras inte. Ladda ned kopian innan du lämnar sidan.",
+      "exact": "Sök exakt text",
+      "with": "Ersätt med",
+      "replace": "Ersätt alla",
+      "saveCopy": "Ladda ned kopia",
+      "discard": "Kasta ändringarna i kopian?",
+      "tooLong": "Resultatet överstiger 65 536 tecken.",
+      "download": "Hämta synliga rader",
       "noLines": "Inga rader att visa.",
       "first": "Högst de första 200 raderna",
       "last": "Högst de sista 200 raderna"
@@ -7331,6 +7340,9 @@
         "lxcKernelImage": "Ett paket med en kärnavbild är installerat",
         "lxcPrivilegedDocker": "Docker Engine-paket installerat i en privilegierad container",
         "lxcPartialPackages": "Ett paket har inte installerats eller konfigurerats klart",
+        "lxcSupportSoon": "Standardsupporten för {release} upphör {date}.",
+        "lxcSupportEnded": "Standardsupporten för {release} upphörde {date}.",
+        "lxcSupportUnknown": "Det gick inte att verifiera versionen eller supportperioden.",
         "lxcStopped": "Containern är stoppad. Ingen kontroll gjordes.",
         "lxcUnreadable": "Containern har ändrats eller paketuppgifterna är inte tillgängliga",
         "runsPrivileged": "Körs privilegierat och delar värdens användarnamnrymd",
@@ -7392,6 +7404,15 @@
     },
     "checks": {
       "backup": {
+        "unmatched_archives": {
+          "title": "Lokala säkerhetskopior utan matchande VMID",
+          "rationale": "Jämför VMID i lokala vzdump-arkiv med ID för alla virtuella maskiner och LXC-containrar i klustret. PBS och delad lagring ingår inte. Ett arkiv kan ha importerats eller sparats avsiktligt. Kontrollera ursprung och bevaranderegler innan du gör något.",
+          "summary": {
+            "none": "Alla VMID i de granskade arkiven är fortfarande registrerade.",
+            "found": "Lokala säkerhetskopior utan matchande VMID: {count}",
+            "evaluationFailed": "Det gick inte att verifiera arkivlistan eller klustrets inventering."
+          }
+        },
         "guest_coverage": {
           "title": "Backup coverage",
           "rationale": "Aktiverade säkerhetskopieringsjobb på den här noden, vilka gäster varje jobb väljer och gästdata som undantas från dem. Konfigurerad täckning bevisar inte att en användbar kopia finns. Om en icke vald gäst skulle skyddas framgår av den deklarerade policyn.",
@@ -7653,6 +7674,14 @@
           "rationale": "Kontrollerar om paketet docker.io eller docker-ce är installerat i de valda privilegierade containrarna. Kontrollen visar inte om Docker körs.",
           "summary": {
             "result": "LXC {selected} · Privilegierade med Docker-paket {found} · Ej verifierade {unread}",
+            "evaluationFailed": "Kontrollen kunde inte utvärderas"
+          }
+        },
+        "lxc_release_support": {
+          "title": "Standardsupport för operativsystemet i LXC",
+          "rationale": "Kontrollerar om standardsupporten har upphört eller upphör inom 90 dagar enligt distro-info-data på värden. Kontrollen omfattar inte utökad support via Debian LTS, ELTS eller Ubuntu Pro.",
+          "summary": {
+            "result": "LXC {selected} · Supporten har upphört eller upphör snart {found} · Ej verifierade {unread}",
             "evaluationFailed": "Kontrollen kunde inte utvärderas"
           }
         },
@@ -8290,11 +8319,37 @@
       },
       "countOne": "{count} ändring"
     },
+    "activity": {
+      "title": "Valda LXC",
+      "changed": "LXC med ändringar",
+      "notice": "Rapporten sparar konfigurationens kontrollsummor, en identifierare för den aktuella containerinstansen och antalet processer som avslutats på grund av minnesbrist. TLS-kontrollen är valfri för varje LXC.",
+      "tlsOpt": "Kontrollera standardcertifikatet för TLS på 127.0.0.1:443 i LXC {id}",
+      "oom": "Avslutade på grund av minnesbrist · {count}",
+      "unread": "Aktivitet saknas",
+      "expired": "TLS har gått ut · {date}",
+      "soon": "TLS går ut inom 30 dagar · {date}",
+      "later": "TLS går ut {date}",
+      "noTls": "Okänt utgångsdatum för TLS",
+      "storage": "Ändrad lagring",
+      "devices": "Ändrade enheter",
+      "network": "Ändrat nätverk",
+      "resources": "Ändrade resurser",
+      "access": "Ändrade behörigheter",
+      "session": "Omstart eller byte",
+      "added": "Tillagda inställningar",
+      "removed": "Borttagna inställningar",
+      "modified": "Ändrade inställningar",
+      "firewallOn": "Brandväggsalternativ aktiverat på gränssnittet",
+      "firewallOff": "Brandväggsalternativ inaktiverat på gränssnittet",
+      "nodeBoot": "Värden har startats om",
+      "note": "OOM-räknaren gäller aktuell cgroup. Ändringar jämförs med samma VMID i referensgranskningen. En ny process i sig visar inte varför behållaren startades om."
+    },
     "comparison": {
       "loading": "Jämför med referenskörningen…",
       "failed": "Referenskörningen kunde inte sättas",
       "since": "Sedan {date}",
       "previousRun": "föregående körning",
+      "exclusions": "Undantag från säkerhetskopiering som saknades i referensen",
       "noChange": "Ingen ändring",
       "isBaseline": "Den här körningen är referensen som de andra jämförs mot.",
       "noBaseline": "Ingen referenskörning har valts ännu, så det finns inget att jämföra mot.",
@@ -8327,8 +8382,8 @@
     },
     "lxc": {
       "run": "Utvärdera med LXC-kontroll",
-      "title": "Paketkontroll i LXC",
-      "description": "Endast vid denna granskning kontrolleras de valda Debian- och Ubuntu-containrarna för kärnavbilder, ofullständiga paketinstallationer och, i privilegierade containrar, Docker Engine-paket. Kontrollen läser bara data. Stoppade containrar startas inte.",
+      "title": "Paket och systemstöd i LXC",
+      "description": "Endast vid denna granskning kontrolleras de valda Debian- och Ubuntu-containrarna för kärnavbilder, ofullständiga paketinstallationer och, i privilegierade containrar, Docker Engine-paket. Kontrollen läser bara data. Stoppade containrar startas inte. Kontrollen omfattar även operativsystemets standardsupport.",
       "select": "Välj högst {limit} containrar",
       "empty": "Inga lämpliga Debian- eller Ubuntu-containrar på den här noden.",
       "unavailable": "Det gick inte att läsa in listan över containrar."

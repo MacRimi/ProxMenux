@@ -129,7 +129,7 @@
             "rows": [
               ["Setting it", "Any finished run can be marked; none is marked automatically."],
               ["Changing it", "Marking another run moves the reference without deleting the history."],
-              ["Comparing", "When no two runs are selected, the comparison uses the reference and the selected or most recent run."],
+              ["Comparing", "When no two runs are selected, the comparison uses the reference and the selected or most recent run. The comparison lists disks and mount points excluded by configuration that were absent from the reference exclusions. It compares guest type, VMID, slot and source on the same host. It does not inspect backup contents or prove that a VMID still belongs to the same guest."],
               ["Keeping runs", "The 30 most recent runs are kept, and the reference run is never removed."],
               ["Without a reference", "The view states that no reference run has been chosen yet, so there is nothing to compare against."]
             ]

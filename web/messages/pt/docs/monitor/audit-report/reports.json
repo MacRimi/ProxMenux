@@ -209,7 +209,7 @@
               ],
               [
                 "Comparando",
-                "Quando não são selecionadas duas execuções, a comparação usa a referência e a execução selecionada ou mais recente."
+                "Quando não são selecionadas duas execuções, a comparação usa a referência e a execução selecionada ou mais recente. A comparação mostra os discos e pontos de montagem excluídos pela configuração que não constavam das exclusões de referência. Compara o tipo de máquina, o VMID, a posição e a origem no mesmo host. Não verifica o conteúdo do backup nem se o VMID foi reutilizado."
               ],
               [
                 "Conservar execuções",

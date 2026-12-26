@@ -209,7 +209,7 @@
               ],
               [
                 "Comparaison",
-                "Sans deux exécutions sélectionnées, la comparaison utilise la référence et la dernière exécution ou celle choisie."
+                "Sans deux exécutions sélectionnées, la comparaison utilise la référence et la dernière exécution ou celle choisie. La comparaison affiche les disques et les points de montage exclus par la configuration qui ne figuraient pas parmi les exclusions de référence. Elle compare le type de machine, le VMID, l’emplacement et la source sur le même hôte. Elle ne vérifie ni le contenu de la sauvegarde ni la réutilisation éventuelle du VMID."
               ],
               [
                 "Conservation des exécutions",

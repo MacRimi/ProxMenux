@@ -234,6 +234,11 @@
     "opencloud": {
       "/etc/opencloud": 2
     },
+    "paperless-gpt": {
+      "/app/config": 2,
+      "/app/db": 2,
+      "/app/prompts": 2
+    },
     "papyra": {
       "/data": 8
     },

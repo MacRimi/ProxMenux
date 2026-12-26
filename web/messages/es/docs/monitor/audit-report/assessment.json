@@ -22,7 +22,7 @@
           "p": "<strong>Ejecutar evaluación</strong> inicia una ejecución con el perfil seleccionado en <strong>Informe</strong>. La vista muestra la fecha de la última ejecución y el tiempo transcurrido."
         },
         {
-          "p": "En Auditoría completa o Diagnóstico rápido, pulsa <strong>Evaluar con comprobaciones en LXC</strong> para buscar imágenes del kernel, paquetes a medio instalar o configurar y paquetes de Docker Engine en contenedores privilegiados. Solo los administradores pueden seleccionar hasta ocho LXC Debian o Ubuntu por evaluación. Los contenedores apagados o inaccesibles quedan sin verificar."
+          "p": "En Auditoría completa o Diagnóstico rápido, pulsa <strong>Evaluar con comprobaciones en LXC</strong> para buscar imágenes del kernel, paquetes a medio instalar o configurar y paquetes de Docker Engine en contenedores privilegiados. Solo los administradores pueden seleccionar hasta ocho LXC Debian o Ubuntu por evaluación. Los contenedores apagados o inaccesibles quedan sin verificar. El informe avisa si el soporte estándar ya ha terminado o termina en los próximos 90 días. Si se desconoce la fecha, revisa el paquete distro-info-data del host."
         }
       ]
     },

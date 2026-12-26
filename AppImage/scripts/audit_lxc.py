@@ -1,10 +1,13 @@
 """One assessment's explicit LXC selection. No guest commands at discovery time."""
 from __future__ import annotations
 
+import csv
+from datetime import date
 import hashlib
 import re
 import time
 
+import audit_lxc_activity
 import guest_exec
 import native_app_discovery as native
 import audit_store
@@ -12,9 +15,12 @@ import audit_store
 CHECK = "guests.lxc_kernel_images"
 DOCKER = "guests.lxc_privileged_docker"
 PARTIAL = "guests.lxc_partial_packages"
-CHECKS = frozenset((CHECK, DOCKER, PARTIAL))
+SUPPORT = "guests.lxc_release_support"
+CHECKS = frozenset((CHECK, DOCKER, PARTIAL, SUPPORT))
 LIMIT = 8
 _RELEASE = ("/bin/cat", "/etc/os-release")
+_CALENDARS = {"debian": "/usr/share/distro-info/debian.csv",
+              "ubuntu": "/usr/share/distro-info/ubuntu.csv"}
 _PACKAGES = ("/usr/bin/dpkg-query", "-W", r"-f=${db:Status-Status} ${Package}\n")
 _ROW = re.compile(r"(installed|not-installed|config-files|half-installed|unpacked|"
                   r"half-configured|triggers-awaited|triggers-pending) ([a-z0-9][a-z0-9+.-]{0,254})")
@@ -49,7 +55,8 @@ def selection(items, profile, areas):
         raise ValueError
     selected = {}
     for item in items:
-        if not isinstance(item, dict) or set(item) != {"vmid", "identity"}:
+        if (not isinstance(item, dict) or set(item) - {"tls"} != {"vmid", "identity"}
+                or not isinstance(item.get("tls", False), bool)):
             raise ValueError
         vmid, identity = item["vmid"], item["identity"]
         if (type(vmid) is not int or not 100 <= vmid <= 999999999 or vmid in selected
@@ -116,6 +123,42 @@ def _packages(text, config):
     return found
 
 
+def _version(release):
+    # Accept only a single literal VERSION_ID. Never source the guest's file.
+    values = re.findall(r"^VERSION_ID=(.*)$", release, re.M)
+    if len(values) == 1:
+        match = re.fullmatch(r"""(["']?)([0-9]{1,2}(?:\.[0-9]{2})?)\1""", values[0])
+        if match:
+            return match[2]
+    return None
+
+
+def _support(ctx, system, version, row):
+    # Local distro-info-data only. Its eol is the standard support boundary,
+    # not the end of Debian LTS/ELTS or Ubuntu Pro coverage.
+    unknown = "lxcSupportUnknown"
+    if not version:
+        return unknown
+    data = ctx.read(_CALENDARS[system], optional=True)
+    try:
+        calendar = csv.DictReader(data.splitlines(), strict=True)
+        if not calendar.fieldnames or len(set(calendar.fieldnames)) != len(calendar.fieldnames):
+            return unknown
+        valid = (version, version + " LTS") if system == "ubuntu" else (version,)
+        entry, = [item for item in calendar if item["version"] in valid]
+        start = date.fromisoformat(entry["release"])
+        end = date.fromisoformat(entry["eol"])
+    except (csv.Error, ValueError, TypeError, KeyError):
+        return unknown
+    today = ctx._once("lxc:support-date", date.today)
+    if start > today or end <= start:
+        return unknown
+    if (end - today).days > 90:
+        return None
+    row.update(release=f"{system.capitalize()} {version}", support_end=end.isoformat())
+    return "lxcSupportEnded" if end < today else "lxcSupportSoon"
+
+
 def _read(vmid, argv, deadline):
     # guest_exec matches pct's --keep-env. Drop the Monitor's environment
     # before the wrapper starts so no credentials are inherited by the CT.
@@ -123,7 +166,7 @@ def _read(vmid, argv, deadline):
     return native.bounded_run(command, deadline)
 
 
-def _inspect(ctx, vmid, identity):
+def _inspect(ctx, vmid, identity, observations):
     # Share the Monitor's local-CT, OCI, state and update-lock guards. Each
     # read has a 3 s / 64 KiB cap and shares the check's overall deadline.
     deadline = min(ctx._check_deadline, time.monotonic() + 8)
@@ -136,16 +179,30 @@ def _inspect(ctx, vmid, identity):
         release = _read(vmid, _RELEASE, deadline)
         if re.findall(r"^ID=(.*)$", release, re.M) not in ([system], [f'"{system}"'], [f"'{system}'"]):
             raise native.ProbeError("unsupported_guest")
+        if str(vmid) in ctx.lxc_activity:
+            _verify(ctx.node, vmid, identity)
+            observations[str(vmid)] = audit_lxc_activity.sample(
+                vmid, config, _read, vmid in ctx.lxc_tls, deadline)
         _verify(ctx.node, vmid, identity)
-        found = _packages(_read(vmid, _PACKAGES, deadline), config)
+        try:
+            found = _packages(_read(vmid, _PACKAGES, deadline), config)
+        except (native.ProbeError, OSError, UnicodeError):
+            # A broken package query need not hide a known release. Always
+            # recheck the container identity before using either result.
+            found = dict.fromkeys((CHECK, DOCKER, PARTIAL), "lxcUnreadable")
         native._guard(vmid, deadline, run)
         _verify(ctx.node, vmid, identity)
+        found[SUPPORT] = (system, _version(release))
         return found
 
 
 def _findings(ctx, vmid, identity):
     try:
-        return _inspect(ctx, vmid, identity)
+        # Publish only after the final identity and state checks succeed.
+        observations = {}
+        findings = _inspect(ctx, vmid, identity, observations)
+        ctx.lxc_activity.update(observations)
+        return findings
     except (native.ProbeError, OSError, UnicodeError) as exc:
         # Only fixed codes reach the report. Never forward diagnostics.
         stopped = isinstance(exc, native.ProbeError) and str(exc) == "guest_stopped"
@@ -161,13 +218,18 @@ def packages(ctx, check):
     level = audit_store.CLASS_OBSERVATION if check == DOCKER else audit_store.CLASS_WARNING
     for vmid, identity in targets.items():
         # A single bounded read per selected guest for this assessment. Only
-        # fixed reason keys are kept, never a package list or guest output.
+        # fixed codes and a validated OS version are kept, never raw output.
         results = ctx._once(f"lxc:{vmid}:packages", lambda: _findings(ctx, vmid, identity))
         reason = results.get(check) if results is not None else "lxcUnreadable"
+        row = {"type": "lxc", "vmid": vmid, "guest_identity": identity}
+        if check == SUPPORT:
+            if isinstance(reason, tuple):
+                reason = _support(ctx, *reason, row)
+            elif reason == "lxcUnreadable":
+                reason = "lxcSupportUnknown"
         if not reason:
             continue
-        row = {"type": "lxc", "vmid": vmid, "guest_identity": identity}
-        if reason in ("lxcStopped", "lxcUnreadable"):
+        if reason in ("lxcStopped", "lxcUnreadable", "lxcSupportUnknown"):
             unread += 1
             row.update(classification=audit_store.CLASS_UNVERIFIED, reason_key=reason)
         else:

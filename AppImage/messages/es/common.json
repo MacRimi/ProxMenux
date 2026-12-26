@@ -1638,6 +1638,15 @@
       "noMatches": "Sin coincidencias",
       "previous": "Coincidencia anterior",
       "next": "Coincidencia siguiente",
+      "editCopy": "Editar copia",
+      "copyHint": "Puedes editar hasta las primeras 200 líneas sin filtros. El LXC no cambia. Descarga tu copia antes de salir.",
+      "exact": "Buscar texto exacto",
+      "with": "Reemplazar por",
+      "replace": "Reemplazar todo",
+      "saveCopy": "Descargar copia",
+      "discard": "¿Descartar los cambios de la copia?",
+      "tooLong": "El resultado supera los 65.536 caracteres.",
+      "download": "Descargar líneas visibles",
       "noLines": "No hay líneas que mostrar.",
       "first": "Hasta las primeras 200 líneas",
       "last": "Hasta las últimas 200 líneas"
@@ -7484,6 +7493,9 @@
         "lxcKernelImage": "Hay un paquete de imagen de kernel instalado",
         "lxcPrivilegedDocker": "Paquete de Docker Engine instalado en un contenedor privilegiado",
         "lxcPartialPackages": "Hay paquetes a medio instalar o configurar",
+        "lxcSupportSoon": "El soporte estándar de {release} termina el {date}.",
+        "lxcSupportEnded": "El soporte estándar de {release} terminó el {date}.",
+        "lxcSupportUnknown": "No se han podido verificar la versión o las fechas de soporte.",
         "lxcStopped": "Contenedor apagado. Sin evaluar.",
         "lxcUnreadable": "El contenedor ha cambiado o no se han podido consultar los paquetes",
         "runsPrivileged": "Se ejecuta con privilegios, compartiendo el espacio de nombres de usuario del host",
@@ -7550,6 +7562,15 @@
     },
     "checks": {
       "backup": {
+        "unmatched_archives": {
+          "title": "Backups locales sin VMID registrado",
+          "rationale": "Compara los VMID de los backups locales de vzdump con los de todas las VM y los LXC del clúster. Excluye PBS y el almacenamiento compartido. Un backup puede haberse importado o conservado a propósito. Revisa su origen y su política de retención antes de actuar.",
+          "summary": {
+            "none": "Todos los VMID de los backups revisados siguen registrados.",
+            "found": "Backups locales sin VMID registrado: {count}",
+            "evaluationFailed": "No se pudo verificar el inventario de backups o del clúster."
+          }
+        },
         "guest_coverage": {
           "title": "Cobertura de backups",
           "explanation": "Un backup solo protege lo que un trabajo selecciona de verdad. Esta comprobación cruza las VM y los LXC de este nodo con los trabajos que se ejecutan aquí, de modo que una VM o un LXC del que nadie hace backup aparece como tal en lugar de darse por cubierto por otra cosa.",
@@ -7811,6 +7832,14 @@
           "rationale": "Comprueba si docker.io o docker-ce está instalado en los contenedores seleccionados configurados como privilegiados. La comprobación no indica si Docker está en ejecución.",
           "summary": {
             "result": "LXC {selected} · Privilegiados con paquetes de Docker {found} · Sin verificar {unread}",
+            "evaluationFailed": "No se pudo evaluar la comprobación"
+          }
+        },
+        "lxc_release_support": {
+          "title": "Soporte estándar del sistema en los LXC",
+          "rationale": "Comprueba si el soporte estándar ha terminado o termina en los próximos 90 días. Las fechas proceden de distro-info-data en el host. La comprobación no incluye la cobertura de Debian LTS, ELTS ni Ubuntu Pro.",
+          "summary": {
+            "result": "LXC {selected} · Con soporte vencido o próximo a vencer {found} · Sin verificar {unread}",
             "evaluationFailed": "No se pudo evaluar la comprobación"
           }
         },
@@ -8449,11 +8478,37 @@
         "monitor": "Monitor de ProxMenux"
       }
     },
+    "activity": {
+      "title": "LXC seleccionados",
+      "changed": "LXC con cambios",
+      "notice": "El informe guarda huellas de la configuración, un identificador de la instancia actual y el número de procesos que el sistema ha terminado por falta de memoria. Puedes comprobar TLS en cada LXC por separado.",
+      "tlsOpt": "Comprobar el certificado TLS predeterminado de 127.0.0.1:443 dentro del LXC {id}",
+      "oom": "Procesos cerrados por falta de memoria · {count}",
+      "unread": "Actividad no disponible",
+      "expired": "TLS caducado · {date}",
+      "soon": "TLS caduca en 30 días o menos · {date}",
+      "later": "TLS caduca el {date}",
+      "noTls": "Caducidad TLS desconocida",
+      "storage": "Cambio de almacenamiento",
+      "devices": "Cambio de dispositivos",
+      "network": "Cambio de red",
+      "resources": "Cambio de recursos",
+      "access": "Cambio de permisos",
+      "session": "Reinicio o sustitución",
+      "added": "Opciones añadidas",
+      "removed": "Opciones eliminadas",
+      "modified": "Opciones modificadas",
+      "firewallOn": "Opción de firewall activada en la interfaz",
+      "firewallOff": "Opción de firewall desactivada en la interfaz",
+      "nodeBoot": "El nodo se ha reiniciado",
+      "note": "El contador de memoria corresponde al cgroup actual. Los cambios se comparan con el mismo VMID de la auditoría de referencia. El cambio de proceso por sí solo no indica el motivo del reinicio."
+    },
     "comparison": {
       "loading": "Comparando con la ejecución de referencia…",
       "failed": "No se ha podido fijar la ejecución de referencia",
       "since": "Desde el {date}",
       "previousRun": "la ejecución anterior",
+      "exclusions": "Exclusiones del backup que no figuraban en la referencia",
       "noChange": "Sin cambios",
       "isBaseline": "Esta ejecución es la referencia con la que se comparan las demás.",
       "noBaseline": "Todavía no se ha elegido una ejecución de referencia, así que no hay con qué comparar.",
@@ -8486,8 +8541,8 @@
     },
     "lxc": {
       "run": "Evaluar con comprobaciones en LXC",
-      "title": "Comprobación de paquetes en LXC",
-      "description": "Solo para esta evaluación, se buscan imágenes del kernel, paquetes a medio instalar o configurar y paquetes de Docker Engine en contenedores privilegiados. La consulta en los LXC Debian y Ubuntu seleccionados es de solo lectura. Los contenedores apagados siguen apagados.",
+      "title": "Paquetes y soporte del sistema en los LXC",
+      "description": "Solo para esta evaluación, se buscan imágenes del kernel, paquetes a medio instalar o configurar y paquetes de Docker Engine en contenedores privilegiados. La consulta en los LXC Debian y Ubuntu seleccionados es de solo lectura. Los contenedores apagados siguen apagados. También se comprueba el soporte estándar del sistema operativo.",
       "select": "Elige hasta {limit} contenedores",
       "empty": "No hay contenedores Debian o Ubuntu compatibles en este nodo.",
       "unavailable": "No se pudo cargar la lista de contenedores."
