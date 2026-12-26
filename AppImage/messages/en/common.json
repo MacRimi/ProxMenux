@@ -8067,7 +8067,7 @@
         },
         "lxc_privileged_docker": {
           "title": "Docker Engine packages in privileged LXC",
-          "rationale": "A privileged container has docker.io or docker-ce installed. This check does not determine whether Docker is running.",
+          "rationale": "Checks whether docker.io or docker-ce is installed in the selected containers configured as privileged. This check does not determine whether Docker is running.",
           "summary": {
             "result": "LXC {selected} · Privileged with Docker packages {found} · Unverified {unread}",
             "evaluationFailed": "The check could not be evaluated"
@@ -8075,7 +8075,7 @@
         },
         "lxc_partial_packages": {
           "title": "Incomplete package installations in LXC",
-          "rationale": "dpkg reports a package as half-installed or half-configured. Check again after any package operation finishes.",
+          "rationale": "Checks whether dpkg lists any package as half-installed or half-configured in the selected containers. Check again after any package operation finishes.",
           "summary": {
             "result": "LXC {selected} · With incomplete packages {found} · Unverified {unread}",
             "evaluationFailed": "The check could not be evaluated"

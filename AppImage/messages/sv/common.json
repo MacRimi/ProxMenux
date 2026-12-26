@@ -7591,7 +7591,7 @@
         },
         "lxc_privileged_docker": {
           "title": "Docker Engine-paket i privilegierade LXC-containrar",
-          "rationale": "Paketet docker.io eller docker-ce är installerat i en privilegierad container. Kontrollen visar inte om Docker körs.",
+          "rationale": "Kontrollerar om paketet docker.io eller docker-ce är installerat i de valda privilegierade containrarna. Kontrollen visar inte om Docker körs.",
           "summary": {
             "result": "LXC {selected} · Privilegierade med Docker-paket {found} · Ej verifierade {unread}",
             "evaluationFailed": "Kontrollen kunde inte utvärderas"
@@ -7599,7 +7599,7 @@
         },
         "lxc_partial_packages": {
           "title": "Ofullständiga paketinstallationer i LXC",
-          "rationale": "Enligt dpkg är ett paket bara delvis installerat eller konfigurerat. Om en åtgärd pågår kan du kontrollera igen när den är klar.",
+          "rationale": "Kontrollerar om dpkg rapporterar något paket som bara delvis installerat eller konfigurerat i de valda containrarna. Om en åtgärd pågår kan du kontrollera igen när den är klar.",
           "summary": {
             "result": "LXC {selected} · Med ofullständiga paket {found} · Ej verifierade {unread}",
             "evaluationFailed": "Kontrollen kunde inte utvärderas"

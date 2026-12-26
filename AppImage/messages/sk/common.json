@@ -7754,7 +7754,7 @@
         },
         "lxc_privileged_docker": {
           "title": "Balíky Docker Engine v privilegovaných kontajneroch LXC",
-          "rationale": "V privilegovanom kontajneri je nainštalovaný balík docker.io alebo docker-ce. Kontrola nezisťuje, či je Docker spustený.",
+          "rationale": "Kontroluje, či je vo vybraných privilegovaných kontajneroch nainštalovaný balík docker.io alebo docker-ce. Kontrola nezisťuje, či je Docker spustený.",
           "summary": {
             "result": "LXC {selected} · Privilegované s balíkmi Docker {found} · Neoverené {unread}",
             "evaluationFailed": "Kontrolu sa nepodarilo vyhodnotiť"
@@ -7762,7 +7762,7 @@
         },
         "lxc_partial_packages": {
           "title": "Nedokončené inštalácie balíkov v LXC",
-          "rationale": "Podľa dpkg je balík nainštalovaný alebo nakonfigurovaný iba čiastočne. Ak práve prebieha operácia, zopakujte kontrolu po jej skončení.",
+          "rationale": "Kontroluje, či dpkg vo vybraných kontajneroch hlási balík nainštalovaný alebo nakonfigurovaný iba čiastočne. Ak práve prebieha operácia, zopakujte kontrolu po jej skončení.",
           "summary": {
             "result": "LXC {selected} · S neúplnými balíkmi {found} · Neoverené {unread}",
             "evaluationFailed": "Kontrolu sa nepodarilo vyhodnotiť"

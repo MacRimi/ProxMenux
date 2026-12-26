@@ -7591,7 +7591,7 @@
         },
         "lxc_privileged_docker": {
           "title": "Paquets Docker Engine dans les LXC privilégiés",
-          "rationale": "Le paquet docker.io ou docker-ce est installé dans un conteneur privilégié. Ce contrôle ne vérifie pas si Docker est en cours d’exécution.",
+          "rationale": "Vérifie si le paquet docker.io ou docker-ce est installé dans les conteneurs privilégiés sélectionnés. Ce contrôle ne vérifie pas si Docker est en cours d’exécution.",
           "summary": {
             "result": "LXC {selected} · Privilégiés avec des paquets Docker {found} · Non vérifiés {unread}",
             "evaluationFailed": "La vérification n'a pas pu être évaluée"
@@ -7599,7 +7599,7 @@
         },
         "lxc_partial_packages": {
           "title": "Installations de paquets incomplètes dans les LXC",
-          "rationale": "D’après dpkg, un paquet n’est que partiellement installé ou configuré. Si une opération est en cours, refaites le contrôle une fois celle-ci terminée.",
+          "rationale": "Vérifie si dpkg signale un paquet partiellement installé ou configuré dans les conteneurs sélectionnés. Si une opération est en cours, refaites le contrôle une fois celle-ci terminée.",
           "summary": {
             "result": "LXC {selected} · Avec des paquets incomplets {found} · Non vérifiés {unread}",
             "evaluationFailed": "La vérification n'a pas pu être évaluée"
