@@ -22,6 +22,21 @@ _SSHD = ("/usr/sbin/sshd", "-T")
 TCP = "guests.lxc_wildcard_tcp"
 CHECKS |= {TCP}
 _SS = ("/usr/bin/ss", "-ltnO")
+EMPTY = "guests.lxc_empty_passwords"
+CHECKS |= {EMPTY}
+# passwd -Sa emits statuses, not password material. Reduce them inside the
+# container, including the exit status, so no account names leave it.
+_EMPTY = ("/usr/bin/awk", r"""
+BEGIN {
+    cmd = "LC_ALL=C /usr/bin/passwd -Sa 2>/dev/null"
+    while ((rc = (cmd | getline)) > 0) {
+        if (NF != 7 || $2 !~ /^(P|L|NP)$/) invalid = 1
+        if ($1 == "root") roots++
+        if ($2 == "NP") empty++
+    }
+    if (close(cmd) != 0 || rc != 0 || invalid || roots != 1) exit 1
+    print empty + 0
+}""")
 NFT = "guests.lxc_nft_input"
 CHECKS |= {NFT}
 _NFT = ("/usr/sbin/nft", "-j", "list", "ruleset")
@@ -131,6 +146,8 @@ def _packages(text, config):
             found[SSH] = "installed" if status == "installed" else "lxcUnreadable"
         if package == "iproute2" and status not in ("not-installed", "config-files"):
             found[TCP] = "installed" if status == "installed" else "lxcUnreadable"
+        if package == "passwd" and status not in ("not-installed", "config-files"):
+            found[EMPTY] = "installed" if status == "installed" else "lxcUnreadable"
         if package == "nftables" and status not in ("not-installed", "config-files"):
             found[NFT] = "installed" if status == "installed" else "lxcUnreadable"
         if package.startswith("linux-image-") and not package.endswith(("-dbg", "-dbgsym")):
@@ -369,6 +386,16 @@ def _tcp_listeners(data):
 
 def wildcard_tcp(ctx):
     return _policy(ctx, TCP, _SS, _tcp_listeners, ("none",), "lxcTcpWildcard", "lxcTcpWildcardUnknown")
+
+
+def _password_count(data):
+    if not re.fullmatch(r"(?:0|[1-9][0-9]{0,8})\n", data):
+        return "lxcUnreadable"
+    return "none" if data == "0\n" else "lxcEmptyPassword"
+
+
+def empty_passwords(ctx):
+    return _policy(ctx, EMPTY, _EMPTY, _password_count, ("none",), "lxcEmptyPassword", "lxcEmptyPasswordUnknown")
 
 
 def _nft_input(data):

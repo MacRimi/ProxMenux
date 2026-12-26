@@ -7288,6 +7288,8 @@
         "lxcSshRootYes": "PermitRootLogin ist global auf yes gesetzt",
         "lxcTcpWildcard": "Ein TCP-Dienst lauscht an allen IPv4- oder IPv6-Schnittstellen",
         "lxcTcpWildcardUnknown": "Lauschende TCP-Dienste konnten nicht geprüft werden",
+        "lxcEmptyPassword": "Mindestens ein Konto hat kein Passwort",
+        "lxcEmptyPasswordUnknown": "Der lokale Passwortstatus konnte nicht geprüft werden",
         "lxcNftUnknown": "nftables-Paket oder Regeln konnten nicht geprüft werden",
         "lxcNftEmpty": "Keine Eingangsregeln oder Drop-Standardrichtlinie in nftables erkannt",
         "lxcKernelImage": "Ein Kernel-Image-Paket ist installiert",
@@ -7629,6 +7631,14 @@
           "rationale": "Prüft lokale TCP-Sockets mit ss. Das Lauschen an allen Schnittstellen belegt keine Erreichbarkeit von außen. Adressen und Ports werden nicht gespeichert.",
           "summary": {
             "result": "LXC {selected} · Anzahl mit Bindung an alle Schnittstellen {found} · Keine Treffer bei LXC {none} · Ungeprüft {unread}",
+            "evaluationFailed": "Die Überprüfung konnte nicht ausgewertet werden"
+          }
+        },
+        "lxc_empty_passwords": {
+          "title": "Leere Passwörter in LXC",
+          "rationale": "Zählt im Container die von passwd mit NP markierten Konten. Gesperrte Passwörter bleiben unberücksichtigt. Es werden weder Kontonamen gemeldet noch Anmeldeversuche unternommen.",
+          "summary": {
+            "result": "LXC {selected} · Anzahl mit leeren Passwörtern {found} · Keine Treffer bei LXC {none} · Ungeprüft {unread}",
             "evaluationFailed": "Die Überprüfung konnte nicht ausgewertet werden"
           }
         },
@@ -8354,6 +8364,7 @@
       "title": "LXC-Prüfungen",
       "description": "Nur für diese Auswertung werden die ausgewählten Debian- und Ubuntu-Container auf Kernel-Images, unvollständig installierte Pakete und bei privilegierten Containern auf Docker-Engine-Pakete geprüft. Die Prüfung liest nur Daten. Gestoppte Container bleiben gestoppt. Die Prüfung erfasst auch fehlgeschlagene Dienste, wiederholte automatische Neustarts und wegen Speichermangels beendete Prozesse.",
       "wildcardTcp": "Prüft, ob TCP-Dienste an allen Schnittstellen lauschen.",
+      "emptyPasswords": "Prüft lokale Konten auf leere Passwörter.",
       "nftInput": "Prüft auch die Eingangsketten von nftables.",
       "sshRoot": "Auch die globale OpenSSH-Richtlinie für root wird gelesen.",
       "select": "Bis zu {limit} Container auswählen",

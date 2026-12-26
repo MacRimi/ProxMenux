@@ -7440,6 +7440,8 @@
         "lxcSshRootYes": "Globálna hodnota PermitRootLogin je yes",
         "lxcTcpWildcard": "Služba TCP počúva na všetkých rozhraniach IPv4 alebo IPv6",
         "lxcTcpWildcardUnknown": "Nepodarilo sa overiť počúvajúce služby TCP",
+        "lxcEmptyPassword": "Aspoň jeden účet nemá nastavené heslo",
+        "lxcEmptyPasswordUnknown": "Nepodarilo sa overiť stav lokálnych hesiel",
         "lxcNftUnknown": "Balík nftables alebo jeho pravidlá sa nepodarilo overiť",
         "lxcNftEmpty": "V nftables sa nenašli vstupné pravidlá ani predvolená politika zahadzovania",
         "lxcKernelImage": "Je nainštalovaný balík s obrazom jadra",
@@ -7479,6 +7481,7 @@
       "title": "Kontroly LXC",
       "description": "Len pri tomto hodnotení sa vo vybraných kontajneroch Debian a Ubuntu skontrolujú obrazy jadra, nedokončené inštalácie balíkov a v privilegovaných kontajneroch aj balíky Docker Engine. Kontrola iba číta údaje. Zastavené kontajnery zostanú zastavené. Kontrolujú sa aj zlyhané služby, opakované automatické reštarty a procesy ukončené pre nedostatok pamäte.",
       "wildcardTcp": "Overí sa, či služby TCP počúvajú na všetkých rozhraniach.",
+      "emptyPasswords": "Vyhľadajú sa lokálne účty s prázdnym heslom.",
       "nftInput": "Overia sa aj vstupné reťazce nftables.",
       "sshRoot": "Overí sa aj globálna politika OpenSSH pre root.",
       "select": "Vyberte najviac {limit} kontajnerov",
@@ -7796,6 +7799,14 @@
           "rationale": "Overuje lokálne sokety TCP pomocou ss. Počúvanie na všetkých rozhraniach neznamená dostupnosť zvonku. Adresy a porty sa neukladajú.",
           "summary": {
             "result": "LXC {selected} · Počet s počúvaním na všetkých rozhraniach {found} · Bez zhody v LXC {none} · Neoverené {unread}",
+            "evaluationFailed": "Kontrolu sa nepodarilo vyhodnotiť"
+          }
+        },
+        "lxc_empty_passwords": {
+          "title": "Prázdne heslá v LXC",
+          "rationale": "Spočíta účty, ktoré príkaz passwd v kontajneri označí ako NP. Zamknuté heslá sa nezapočítajú. Názvy účtov sa nezobrazujú a prihlásenie sa neskúša.",
+          "summary": {
+            "result": "LXC {selected} · Počet s prázdnymi heslami {found} · Bez zhody v LXC {none} · Neoverené {unread}",
             "evaluationFailed": "Kontrolu sa nepodarilo vyhodnotiť"
           }
         },

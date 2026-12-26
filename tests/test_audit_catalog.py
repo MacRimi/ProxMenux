@@ -45,6 +45,7 @@ EXPECTED = {
     "guests.lxc_fail2ban": "conformant",
     "guests.lxc_ssh_root": "conformant",
     "guests.lxc_wildcard_tcp": "unverified",
+    "guests.lxc_empty_passwords": "unverified",
     "guests.lxc_nft_input": "unverified",
     "guests.lxc_failed_services": "unverified",
     "guests.lxc_restart_attempts": "unverified",
@@ -720,6 +721,11 @@ class LxcKernelTests(unittest.TestCase):
             if isinstance(self.ss, Exception):
                 raise self.ss
             return self.ss
+        if args == list(audit_lxc._EMPTY):
+            self.assertIn("/usr/bin/passwd -Sa", args[1])
+            if isinstance(self.count, Exception):
+                raise self.count
+            return self.count
         if args == ["/usr/sbin/nft", "-j", "list", "ruleset"]:
             if isinstance(self.nft, Exception):
                 raise self.nft
@@ -950,6 +956,35 @@ class LxcKernelTests(unittest.TestCase):
         self.assertEqual(self.result(checks._lxc_wildcard_tcp)["affected"][0]["reason_key"], "lxcStopped")
         self.ctx.lxc_targets = {}
         self.assertIsNone(self.result(checks._lxc_wildcard_tcp))
+
+    def test_empty_password_status_is_aggregated_and_checked_once(self):
+        check = checks._lxc_empty_passwords
+        self.assertEqual(self.result(check)["classification"], "unverified")
+        self.packages += "installed passwd\n"
+        self.count = "0\n"
+        self.assertEqual(self.result(check)["classification"], "conformant")
+        self.argv.clear()
+        self.count = "2\n"
+        result = check(self.ctx)
+        self.assertEqual(result["classification"], "observation")
+        self.assertEqual(result["affected"][0]["reason_key"], "lxcEmptyPassword")
+        self.assertEqual(result["summary_params"]["found"], 1)
+        self.count = "0\n"
+        self.assertEqual(check(self.ctx), result)
+        self.assertEqual(sum("/usr/bin/awk" in row for row in self.argv), 1)
+        self.assertEqual(self.result(check)["summary_params"]["none"], "101")
+
+    def test_empty_password_missing_or_invalid_count_stays_unverified(self):
+        self.packages += "installed passwd\n"
+        for self.count in ("", "1", "00\n", "0\n2\n", "sample NP\n", "-5\n", "1234567890\n",
+                           audit_lxc.native.ProbeError("timeout"), audit_lxc.native.ProbeError("read_failed")):
+            result = self.result(checks._lxc_empty_passwords)
+            self.assertEqual(result["classification"], "unverified")
+            self.assertNotIn("sample", json.dumps(result))
+        self.status = "status: stopped"
+        self.assertEqual(self.result(checks._lxc_empty_passwords)["affected"][0]["reason_key"], "lxcStopped")
+        self.ctx.lxc_targets = {}
+        self.assertIsNone(self.result(checks._lxc_empty_passwords))
 
     def test_nft_input_evidence_is_scoped_to_hook_family_and_table(self):
         check = checks._lxc_nft_input

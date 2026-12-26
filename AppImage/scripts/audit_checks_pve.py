@@ -441,6 +441,11 @@ def _lxc_wildcard_tcp(ctx):
     return audit_lxc.wildcard_tcp(ctx)
 
 
+@register(audit_lxc.EMPTY, AREA_GUESTS, "INFO")
+def _lxc_empty_passwords(ctx):
+    return audit_lxc.empty_passwords(ctx)
+
+
 @register(audit_lxc.NFT, AREA_GUESTS, "INFO")
 def _lxc_nft_input(ctx):
     return audit_lxc.nft_input(ctx)

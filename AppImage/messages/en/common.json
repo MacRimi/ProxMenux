@@ -7751,6 +7751,8 @@
         "lxcSshRootYes": "Global PermitRootLogin is set to yes",
         "lxcTcpWildcard": "A TCP socket listens on all interfaces for IPv4 or IPv6",
         "lxcTcpWildcardUnknown": "Could not verify TCP listeners",
+        "lxcEmptyPassword": "At least one account has no password set",
+        "lxcEmptyPasswordUnknown": "Could not verify local password status",
         "lxcNftUnknown": "Could not verify the nftables package or its rules",
         "lxcNftEmpty": "No input rules or default drop policy detected in nftables",
         "lxcKernelImage": "Kernel image package installed",
@@ -7790,6 +7792,7 @@
       "title": "LXC checks",
       "description": "For this assessment only, check the selected Debian and Ubuntu containers for kernel images, incomplete package installations and Docker Engine packages in privileged containers. Checks are read-only. Stopped containers stay stopped. Also check for failed services, repeated automatic restarts and processes killed under memory pressure.",
       "wildcardTcp": "Check for TCP listeners on all interfaces.",
+      "emptyPasswords": "Check for local accounts with empty passwords.",
       "nftInput": "Also check nftables input chains.",
       "sshRoot": "Also read the global OpenSSH policy for root.",
       "select": "Select up to {limit} containers",
@@ -8109,6 +8112,14 @@
           "rationale": "Checks local TCP sockets with ss. A wildcard address does not establish external reachability. Addresses and ports are not stored.",
           "summary": {
             "result": "LXC {selected} · Total with wildcard listeners {found} · None detected on LXC {none} · Unverified {unread}",
+            "evaluationFailed": "The check could not be evaluated"
+          }
+        },
+        "lxc_empty_passwords": {
+          "title": "Empty passwords in LXC",
+          "rationale": "Counts accounts marked NP by passwd inside the container. Locked passwords are excluded. No account names are reported and no sign-in is attempted.",
+          "summary": {
+            "result": "LXC {selected} · Containers with empty passwords {found} · None detected on LXC {none} · Unverified {unread}",
             "evaluationFailed": "The check could not be evaluated"
           }
         },

@@ -7288,6 +7288,8 @@
         "lxcSshRootYes": "Il valore globale di PermitRootLogin è yes",
         "lxcTcpWildcard": "Un servizio TCP è in ascolto su tutte le interfacce IPv4 o IPv6",
         "lxcTcpWildcardUnknown": "Impossibile verificare i servizi TCP in ascolto",
+        "lxcEmptyPassword": "Almeno un account non ha una password impostata",
+        "lxcEmptyPasswordUnknown": "Impossibile verificare lo stato delle password locali",
         "lxcNftUnknown": "Impossibile verificare il pacchetto nftables o le sue regole",
         "lxcNftEmpty": "Nessuna regola di ingresso o politica di scarto predefinita rilevata in nftables",
         "lxcKernelImage": "È installato un pacchetto con un’immagine del kernel",
@@ -7629,6 +7631,14 @@
           "rationale": "Controlla i socket TCP locali con ss. L’ascolto su tutte le interfacce non garantisce l’accesso dall’esterno. Gli indirizzi e le porte non vengono salvati.",
           "summary": {
             "result": "LXC {selected} · Totale in ascolto su tutte le interfacce {found} · Nessun risultato negli LXC {none} · Non verificati {unread}",
+            "evaluationFailed": "Non è stato possibile valutare il controllo"
+          }
+        },
+        "lxc_empty_passwords": {
+          "title": "Password vuote nei container LXC",
+          "rationale": "Conta gli account contrassegnati con NP da passwd nel container. Esclude le password bloccate. Non mostra i nomi degli account e non tenta alcun accesso.",
+          "summary": {
+            "result": "LXC {selected} · Totale con password vuote {found} · Nessun risultato negli LXC {none} · Non verificati {unread}",
             "evaluationFailed": "Non è stato possibile valutare il controllo"
           }
         },
@@ -8354,6 +8364,7 @@
       "title": "Controlli LXC",
       "description": "Solo per questa valutazione, il controllo cerca immagini del kernel e pacchetti installati solo in parte nei container Debian e Ubuntu selezionati. Nei container privilegiati cerca anche i pacchetti di Docker Engine. Il controllo è in sola lettura. I container arrestati restano fermi. Verifica anche i servizi in errore, i riavvii automatici ripetuti e i processi terminati per memoria insufficiente.",
       "wildcardTcp": "Verifica se ci sono servizi TCP in ascolto su tutte le interfacce.",
+      "emptyPasswords": "Verifica se ci sono account locali con password vuota.",
       "nftInput": "Controlla anche le catene di ingresso di nftables.",
       "sshRoot": "Viene letta anche la regola globale di OpenSSH per root.",
       "select": "Seleziona fino a {limit} container",

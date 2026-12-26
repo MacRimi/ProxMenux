@@ -102,6 +102,12 @@ for (const locale of ['en', 'es', 'de', 'fr', 'it', 'pt', 'ru', 'sk', 'sv']) {
   const tcpPanel = render(locale, [tcp], 'complete', 'diagnostic').html;
   assert(tcpPanel.includes(esc(t('audit.presentation.reasons.lxcTcpWildcard'))));
   assert(tcpPanel.includes(esc(t('audit.checks.guests.lxc_wildcard_tcp.summary.result', tcp.summary_params))));
+  const empty = {...finding('guests.lxc_empty_passwords', 'observation', 'INFO'),
+    summary_key: 'result', summary_params: {selected: '101, 102', found: 1, unread: 0, none: '102'},
+    affected: [{type: 'lxc', vmid: 101, classification: 'observation', reason_key: 'lxcEmptyPassword'}]};
+  const emptyPanel = render(locale, [empty], 'complete', 'diagnostic').html;
+  assert(emptyPanel.includes(esc(t('audit.presentation.reasons.lxcEmptyPassword'))));
+  assert(emptyPanel.includes(esc(t('audit.checks.guests.lxc_empty_passwords.summary.result', empty.summary_params))));
   const nft = {...finding('guests.lxc_nft_input', 'observation', 'INFO'),
     summary_key: 'result', summary_params: {selected: '101, 102', found: 1, unread: 0, present: '102'},
     affected: [{type: 'lxc', vmid: 101, classification: 'observation', reason_key: 'lxcNftEmpty'}]};

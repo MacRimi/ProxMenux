@@ -7288,6 +7288,8 @@
         "lxcSshRootYes": "O valor global de PermitRootLogin é yes",
         "lxcTcpWildcard": "Um serviço TCP está à escuta em todas as interfaces IPv4 ou IPv6",
         "lxcTcpWildcardUnknown": "Não foi possível verificar os serviços TCP à escuta",
+        "lxcEmptyPassword": "Há pelo menos uma conta sem palavra-passe",
+        "lxcEmptyPasswordUnknown": "Não foi possível verificar o estado das palavras-passe locais",
         "lxcNftUnknown": "Não foi possível verificar o pacote nftables ou as regras",
         "lxcNftEmpty": "Não foram detetadas regras de entrada nem uma política de descarte por omissão no nftables",
         "lxcKernelImage": "Há um pacote de imagem do kernel instalado",
@@ -7629,6 +7631,14 @@
           "rationale": "Verifica os sockets TCP locais com ss. Estar à escuta em todas as interfaces não garante o acesso a partir do exterior. Os endereços e as portas não são guardados.",
           "summary": {
             "result": "LXC {selected} · Total à escuta em todas as interfaces {found} · Sem resultados nos LXC {none} · Por verificar {unread}",
+            "evaluationFailed": "A verificação não pôde ser avaliada"
+          }
+        },
+        "lxc_empty_passwords": {
+          "title": "Palavras-passe em branco nos LXC",
+          "rationale": "Conta as entradas que o comando passwd assinala com NP no contentor. Exclui as palavras-passe bloqueadas. Não mostra nomes de contas nem tenta iniciar sessão.",
+          "summary": {
+            "result": "LXC {selected} · Total com palavras-passe em branco {found} · Sem resultados nos LXC {none} · Por verificar {unread}",
             "evaluationFailed": "A verificação não pôde ser avaliada"
           }
         },
@@ -8354,6 +8364,7 @@
       "title": "Verificações dos LXC",
       "description": "Somente nesta avaliação, os contêineres Debian e Ubuntu selecionados serão verificados quanto a imagens do kernel, instalações incompletas de pacotes e, nos contêineres privilegiados, pacotes do Docker Engine. A verificação é somente leitura. Contêineres parados permanecem parados. Também verifica falhas de serviços, reinicializações automáticas repetidas e processos encerrados por falta de memória.",
       "wildcardTcp": "Verifica se há serviços TCP à escuta em todas as interfaces.",
+      "emptyPasswords": "Procura contas locais com a palavra-passe em branco.",
       "nftInput": "Verifica também as cadeias de entrada do nftables.",
       "sshRoot": "Também verifica a política global do OpenSSH para root.",
       "select": "Selecione até {limit} contêineres",
