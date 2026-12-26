@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react"
 import { Button } from "./ui/button"
 import { Dialog, DialogContent, DialogTitle } from "./ui/dialog"
-import { X, Sparkles, Thermometer, Activity, HardDrive, Shield, Globe, Cpu, Zap, Sliders, Wrench, RefreshCw, Server, BellOff, Bell, Calendar, DatabaseBackup, Smartphone, Languages, Package, ScrollText, ArrowUpCircle, Search, Puzzle, History } from "lucide-react"
+import { X, Sparkles, Thermometer, Activity, HardDrive, Shield, Globe, Cpu, Zap, Sliders, Wrench, RefreshCw, Server, BellOff, Bell, Calendar, DatabaseBackup, Smartphone, Languages, Package, ScrollText, ArrowUpCircle, Search, Puzzle, History, KeyRound } from "lucide-react"
 import { Checkbox } from "./ui/checkbox"
 import { useT } from "../lib/i18n/provider"
 import { APP_VERSION } from "../lib/version"
@@ -27,6 +27,10 @@ export const CHANGELOG: Record<string, ReleaseNote> = {
         "The Secure Gateway installs as the Alpine LXC or as an OCI app with the official Tailscale image, and a Tailscale app from the catalog is managed as a gateway.",
         "Check now refreshes the host's package lists from the Available updates row of the dashboard and the updates list, and counts the updates again.",
         "A supported Intel iGPU becomes up to 7 virtual GPUs (SR-IOV) for VMs with the driver of the kernel, from the GPU menu or the GPU card of the Monitor.",
+        "An administrator signed in with OpenID Connect can make it the only way to sign in to the Monitor (contributed by @jcastro).",
+        "The Files tab previews and searches selected log and system files of a running LXC, read-only (contributed by @jcastro).",
+        "Audit & Report checks selected running Debian and Ubuntu LXCs for kernel images, incomplete package installations and Docker Engine in privileged containers (contributed by @jcastro).",
+        "Change image tag in Manage installed OCI applications of the ProxMenux menu moves an eligible standalone application to another tag of its image (contributed by @jcastro).",
       ],
       changed: [
         "Post-install keeps the repositories of each host, with its subscription, mirrors, backports and deb-src lines, and leaves the kernel defaults of system limits, memory and the outgoing port range in place.",
@@ -442,6 +446,26 @@ const CURRENT_VERSION_FEATURES = [
     icon: <Cpu className="h-5 w-5" />,
     key: "releaseNotes.currentFeatures.intelIgpuSriov",
     text: "Intel iGPU SR-IOV — a supported Intel iGPU becomes up to 7 virtual GPUs for VMs with the driver of the kernel, from the GPU menu or the GPU card of the Monitor, while the iGPU stays with the host and its LXC containers.",
+  },
+  {
+    icon: <KeyRound className="h-5 w-5" />,
+    key: "releaseNotes.currentFeatures.requireOidc",
+    text: "Require OpenID Connect — an administrator signed in with OpenID Connect can make it the only way to sign in to the Monitor, and the ProxMenux menu on the host can restore password sign-in if the provider fails (contributed by @jcastro).",
+  },
+  {
+    icon: <ScrollText className="h-5 w-5" />,
+    key: "releaseNotes.currentFeatures.lxcFiles",
+    text: "Files tab for LXC containers — an administrator can preview selected log and system files of a running LXC, read-only, and search them with a match counter (contributed by @jcastro).",
+  },
+  {
+    icon: <Search className="h-5 w-5" />,
+    key: "releaseNotes.currentFeatures.lxcPackageAudit",
+    text: "LXC packages in Audit & Report — an audit run can check selected running Debian and Ubuntu LXCs for installed kernel images and incomplete package installations, and notes Docker Engine in a privileged LXC (contributed by @jcastro).",
+  },
+  {
+    icon: <Package className="h-5 w-5" />,
+    key: "releaseNotes.currentFeatures.ociImageTag",
+    text: "Change image tag for OCI apps — in Manage installed OCI applications of the ProxMenux menu, an eligible standalone application moves to another tag of the same image, such as a newer fixed version, as an update with its backup and recovery (contributed by @jcastro).",
   },
 ]
 

@@ -4974,7 +4974,11 @@
       "monitorListenAddress": "Adresa počúvania Monitora — Monitor môže prijímať pripojenia na všetkých rozhraniach, na jednej adrese hostiteľa alebo iba na samotnom hostiteľovi za reverzným proxy. Nastavuje sa v menu ProxMenux v časti Nastavenia → Adresa počúvania Monitora.",
       "secureGatewayOci": "Secure Gateway v LXC alebo ako OCI aplikácia — stránka Bezpečnosť nainštaluje Secure Gateway ako Alpine LXC (predvolené) alebo ako OCI aplikáciu s oficiálnym obrazom Tailscale, nastavenú tak, ako to dokumentuje Tailscale. Aplikácia Tailscale nainštalovaná z katalógu sa tiež spravuje ako brána.",
       "checkHostUpdates": "Skontrolovať teraz aktualizácie hostiteľa — riadok Dostupné aktualizácie na paneli a zoznam aktualizácií na požiadanie znova načítajú zoznamy balíkov hostiteľa a znova spočítajú aktualizácie.",
-      "intelIgpuSriov": "SR-IOV pre iGPU Intel — podporovaná iGPU Intel sa s ovládačom jadra zmení až na 7 virtuálnych GPU pre VM, z ponuky GPU alebo z karty GPU v Monitore, pričom iGPU zostáva k dispozícii hostiteľovi a jeho kontajnerom LXC."
+      "intelIgpuSriov": "SR-IOV pre iGPU Intel — podporovaná iGPU Intel sa s ovládačom jadra zmení až na 7 virtuálnych GPU pre VM, z ponuky GPU alebo z karty GPU v Monitore, pričom iGPU zostáva k dispozícii hostiteľovi a jeho kontajnerom LXC.",
+      "requireOidc": "Vyžadovať OpenID Connect — správca prihlásený cez OpenID Connect z neho môže urobiť jediný spôsob prihlásenia do Monitora a ponuka ProxMenux na hostiteľovi môže obnoviť prihlasovanie heslom, ak poskytovateľ zlyhá (prispel @jcastro).",
+      "lxcFiles": "Karta Súbory pre kontajnery LXC — správca môže iba na čítanie zobraziť vybrané logy a systémové súbory bežiaceho LXC a vyhľadávať v nich s počítadlom zhôd (prispel @jcastro).",
+      "lxcPackageAudit": "Balíky LXC v Audit a správy — audit môže skontrolovať vybrané bežiace LXC s Debianom a Ubuntu na nainštalované obrazy jadra a nedokončené inštalácie balíkov a upozorní na Docker Engine v privilegovanom LXC (prispel @jcastro).",
+      "ociImageTag": "Zmeniť značku obrazu aplikácií OCI — v časti Spravovať nainštalované aplikácie OCI v ponuke ProxMenux prejde vhodná samostatná aplikácia na inú značku toho istého obrazu, napríklad novšiu pevnú verziu, aktualizáciou so zálohou a obnovou (prispel @jcastro)."
     }
   },
   "network": {

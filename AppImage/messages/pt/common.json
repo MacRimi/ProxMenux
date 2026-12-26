@@ -4823,7 +4823,11 @@
       "monitorListenAddress": "Endereço de escuta do Monitor — o Monitor pode aceitar conexões em todas as interfaces, em um endereço do host ou apenas no próprio host, atrás de um proxy reverso. Escolha-o em Configurações → Endereço de escuta do Monitor no menu do ProxMenux.",
       "secureGatewayOci": "Secure Gateway em um LXC ou como aplicação OCI — a página Segurança instala o Secure Gateway como o LXC Alpine, o padrão, ou como aplicação OCI com a imagem oficial do Tailscale, configurada como o Tailscale documenta. Uma aplicação Tailscale instalada pelo catálogo também é gerenciada como gateway.",
       "checkHostUpdates": "Verificar agora as atualizações do host — a linha Atualizações disponíveis do painel e a lista de atualizações recarregam sob demanda as listas de pacotes do host e contam as atualizações novamente.",
-      "intelIgpuSriov": "SR-IOV da iGPU Intel — uma iGPU Intel compatível passa a fornecer até 7 GPUs virtuais para VMs com o driver do próprio kernel, a partir do menu de GPU ou do cartão da GPU no Monitor, e a iGPU continua disponível para o host e os seus contentores LXC."
+      "intelIgpuSriov": "SR-IOV da iGPU Intel — uma iGPU Intel compatível passa a fornecer até 7 GPUs virtuais para VMs com o driver do próprio kernel, a partir do menu de GPU ou do cartão da GPU no Monitor, e a iGPU continua disponível para o host e os seus contentores LXC.",
+      "requireOidc": "Exigir OpenID Connect — um administrador conectado via OpenID Connect pode torná-lo a única forma de entrar no Monitor, e o menu do ProxMenux no host pode restaurar o login com senha se o provedor falhar (contribuição de @jcastro).",
+      "lxcFiles": "Aba Arquivos dos contêineres LXC — um administrador pode visualizar, somente leitura, logs e arquivos de sistema selecionados de um LXC em execução e pesquisar neles com um contador de correspondências (contribuição de @jcastro).",
+      "lxcPackageAudit": "Pacotes dos LXC em Auditoria e relatórios — uma auditoria pode verificar LXC Debian e Ubuntu em execução selecionados em busca de imagens do kernel instaladas e instalações incompletas de pacotes, e assinala o Docker Engine em um LXC privilegiado (contribuição de @jcastro).",
+      "ociImageTag": "Alterar a etiqueta da imagem de apps OCI — em Gerenciar aplicativos OCI instalados do menu do ProxMenux, um aplicativo independente compatível passa para outra etiqueta da mesma imagem, como uma versão fixa mais recente, através de uma atualização com seu backup e recuperação (contribuição de @jcastro)."
     }
   },
   "network": {

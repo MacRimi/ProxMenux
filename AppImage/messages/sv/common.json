@@ -4823,7 +4823,11 @@
       "monitorListenAddress": "Monitorns lyssningsadress — Monitor kan ta emot anslutningar på alla gränssnitt, på en adress på värden eller bara på själva värden, bakom en omvänd proxy. Den väljs under Inställningar → Monitorns lyssningsadress i ProxMenux-menyn.",
       "secureGatewayOci": "Secure Gateway i en LXC eller som OCI-applikation — sidan Säkerhet installerar Secure Gateway som Alpine-LXC, standardvalet, eller som OCI-applikation med den officiella Tailscale-avbildningen, konfigurerad så som Tailscale dokumenterar. En Tailscale-applikation som installerats från katalogen hanteras också som gateway.",
       "checkHostUpdates": "Kontrollera nu efter värduppdateringar — raden Tillgängliga uppdateringar på instrumentpanelen och uppdateringslistan läser vid behov in värdens paketlistor igen och räknar om uppdateringarna.",
-      "intelIgpuSriov": "SR-IOV för Intel-iGPU — en Intel-iGPU som stöds blir upp till 7 virtuella GPU:er för VM:ar med kärnans drivrutin, från GPU-menyn eller GPU-kortet i Monitor, medan iGPU:n finns kvar för värden och dess LXC-containrar."
+      "intelIgpuSriov": "SR-IOV för Intel-iGPU — en Intel-iGPU som stöds blir upp till 7 virtuella GPU:er för VM:ar med kärnans drivrutin, från GPU-menyn eller GPU-kortet i Monitor, medan iGPU:n finns kvar för värden och dess LXC-containrar.",
+      "requireOidc": "Kräv OpenID Connect — en administratör som loggat in med OpenID Connect kan göra det till det enda sättet att logga in på Monitor, och ProxMenux-menyn på värden kan återställa inloggning med lösenord om leverantören slutar fungera (bidraget av @jcastro).",
+      "lxcFiles": "Fliken Filer för LXC-containrar — en administratör kan förhandsgranska utvalda logg- och systemfiler i en körande LXC, skrivskyddat, och söka i dem med en träffräknare (bidraget av @jcastro).",
+      "lxcPackageAudit": "LXC-paket i Granskning och rapporter — en granskning kan kontrollera utvalda körande Debian- och Ubuntu-LXC:er efter installerade kärnavbilder och ofullständiga paketinstallationer, och noterar Docker Engine i en privilegierad LXC (bidraget av @jcastro).",
+      "ociImageTag": "Byt avbildningstagg för OCI-appar — under Hantera installerade OCI-program i ProxMenux-menyn flyttas en fristående applikation som stöds till en annan tagg av samma avbildning, till exempel en nyare fast version, som en uppdatering med backup och återställning (bidraget av @jcastro)."
     }
   },
   "network": {

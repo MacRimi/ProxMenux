@@ -5285,7 +5285,11 @@
       "monitorListenAddress": "Monitor listen address — the Monitor can accept connections on every interface, on one address of the host or only on the host itself, behind a reverse proxy. Choose it in Settings → Monitor Listen Address of the ProxMenux menu.",
       "secureGatewayOci": "Secure Gateway in an LXC or as an OCI app — the Security page installs the Secure Gateway as the Alpine LXC, the default, or as an OCI app with the official Tailscale image, set up as Tailscale documents it. A Tailscale app installed from the catalog is also managed as a gateway.",
       "checkHostUpdates": "Check now for host updates — the Available updates row of the dashboard and the updates list refresh the package lists of the host on demand and count the updates again.",
-      "intelIgpuSriov": "Intel iGPU SR-IOV — a supported Intel iGPU becomes up to 7 virtual GPUs for VMs with the driver of the kernel, from the GPU menu or the GPU card of the Monitor, while the iGPU stays with the host and its LXC containers."
+      "intelIgpuSriov": "Intel iGPU SR-IOV — a supported Intel iGPU becomes up to 7 virtual GPUs for VMs with the driver of the kernel, from the GPU menu or the GPU card of the Monitor, while the iGPU stays with the host and its LXC containers.",
+      "requireOidc": "Require OpenID Connect — an administrator signed in with OpenID Connect can make it the only way to sign in to the Monitor, and the ProxMenux menu on the host can restore password sign-in if the provider fails (contributed by @jcastro).",
+      "lxcFiles": "Files tab for LXC containers — an administrator can preview selected log and system files of a running LXC, read-only, and search them with a match counter (contributed by @jcastro).",
+      "lxcPackageAudit": "LXC packages in Audit & Report — an audit run can check selected running Debian and Ubuntu LXCs for installed kernel images and incomplete package installations, and notes Docker Engine in a privileged LXC (contributed by @jcastro).",
+      "ociImageTag": "Change image tag for OCI apps — in Manage installed OCI applications of the ProxMenux menu, an eligible standalone application moves to another tag of the same image, such as a newer fixed version, as an update with its backup and recovery (contributed by @jcastro)."
     }
   },
   "network": {

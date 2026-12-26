@@ -4823,7 +4823,11 @@
       "monitorListenAddress": "Monitor-Lauschadresse — der Monitor kann Verbindungen auf allen Schnittstellen, auf einer Adresse des Hosts oder nur auf dem Host selbst hinter einem Reverse-Proxy annehmen. Sie wird im ProxMenux-Menü unter Einstellungen → Monitor-Lauschadresse festgelegt.",
       "secureGatewayOci": "Secure Gateway in einem LXC oder als OCI-Anwendung — die Seite Sicherheit installiert das Secure Gateway als Alpine-LXC (Standard) oder als OCI-Anwendung mit dem offiziellen Tailscale-Image, eingerichtet so, wie Tailscale es dokumentiert. Eine aus dem Katalog installierte Tailscale-Anwendung wird ebenfalls als Gateway verwaltet.",
       "checkHostUpdates": "Host-Updates jetzt prüfen — die Zeile Verfügbare Updates im Dashboard und die Update-Liste laden die Paketlisten des Hosts auf Abruf neu und zählen die Updates erneut.",
-      "intelIgpuSriov": "Intel iGPU SR-IOV — eine unterstützte Intel-iGPU wird mit dem Treiber des Kernels zu bis zu 7 virtuellen GPUs für VMs, über das GPU-Menü oder die GPU-Karte des Monitors, während die iGPU dem Host und seinen LXC-Containern erhalten bleibt."
+      "intelIgpuSriov": "Intel iGPU SR-IOV — eine unterstützte Intel-iGPU wird mit dem Treiber des Kernels zu bis zu 7 virtuellen GPUs für VMs, über das GPU-Menü oder die GPU-Karte des Monitors, während die iGPU dem Host und seinen LXC-Containern erhalten bleibt.",
+      "requireOidc": "OpenID Connect voraussetzen — ein mit OpenID Connect angemeldeter Administrator kann es zur einzigen Anmeldemethode des Monitors machen, und das ProxMenux-Menü auf dem Host kann die Anmeldung mit Passwort wiederherstellen, falls der Anbieter ausfällt (beigetragen von @jcastro).",
+      "lxcFiles": "Registerkarte Dateien für LXC-Container — ein Administrator kann ausgewählte Protokoll- und Systemdateien eines laufenden LXC schreibgeschützt ansehen und mit einem Trefferzähler darin suchen (beigetragen von @jcastro).",
+      "lxcPackageAudit": "LXC-Pakete in Audit & Report — ein Audit kann ausgewählte laufende Debian- und Ubuntu-LXCs auf installierte Kernel-Images und unvollständig installierte Pakete prüfen und vermerkt Docker Engine in einem privilegierten LXC (beigetragen von @jcastro).",
+      "ociImageTag": "Image-Tag ändern für OCI-Anwendungen — unter Verwalten installierter OCI-Anwendungen im ProxMenux-Menü wechselt eine geeignete eigenständige Anwendung auf einen anderen Tag desselben Images, etwa eine neuere feste Version, als Update mit Backup und Wiederherstellung (beigetragen von @jcastro)."
     }
   },
   "network": {
