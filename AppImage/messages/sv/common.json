@@ -6723,6 +6723,7 @@
       "noReboot": "Ingen omstart krävs",
       "rebootMarker": "Operativsystemet kräver en omstart.",
       "rebootUnknown": "Kunde inte avgöra om en omstart krävs.",
+      "rebootPartialKernel": "Ett kärnpaket är inte helt installerat, så det går inte att veta vilken kärna som startar. Kör dpkg --configure -a på värden för att slutföra installationen.",
       "rebootKernel": "En omstart krävs för att aktivera {installed}. Körs för närvarande: {running}.",
       "rebootProxmenux": "ProxMenux-ändringar träder i kraft efter nästa omstart: {changes}."
     },

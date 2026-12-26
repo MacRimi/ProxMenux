@@ -408,6 +408,7 @@ export function HealthStatusModal({ open, onOpenChange, getApiUrl }: HealthStatu
       "No pending updates": t("healthStatus.details.noPendingUpdates"),
       "Reboot required by the operating system": t("healthStatus.hostUpdate.rebootMarker"),
       "Could not determine whether a reboot is required": t("healthStatus.hostUpdate.rebootUnknown"),
+      "A kernel package is not fully installed; run dpkg --configure -a": t("healthStatus.hostUpdate.rebootPartialKernel"),
       "Proxmox VE is up to date": t("healthStatus.details.proxmoxUpToDate"),
       "No security updates pending": t("healthStatus.details.noSecurityUpdates"),
       "No container startup errors": t("healthStatus.details.noContainerErrors"),

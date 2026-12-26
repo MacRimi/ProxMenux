@@ -261,6 +261,14 @@ for (const input of passthrough) {
   check(`passthrough ${JSON.stringify(input)}`, () => assert.equal(select(input), input));
   for (const locale of Object.keys(catalogs)) check(`passthrough ${locale} ${JSON.stringify(input)}`, () => assert.equal(render(input, locale), input));
 }
+// A half-installed kernel package names its own cause in every locale.
+for (const locale of Object.keys(catalogs)) {
+  check(`partial kernel reboot detail ${locale}`, () => {
+    const text = render('A kernel package is not fully installed; run dpkg --configure -a', locale);
+    assert.equal(text, translator(locale)('healthStatus.hostUpdate.rebootPartialKernel'));
+    assert.match(text, /dpkg --configure -a/);
+  });
+}
 // Real summary contract from health_monitor: category prefix + reason.
 for (const [locale, expectedText] of [
   ['sk', 'Aktualizácie systému: K dispozícii je aktualizácia pre bežiace jadro 7.0.14-25-pve'],

@@ -6723,6 +6723,7 @@
       "noReboot": "Aucun redémarrage requis",
       "rebootMarker": "Le système d’exploitation nécessite un redémarrage.",
       "rebootUnknown": "Impossible de déterminer si un redémarrage est requis.",
+      "rebootPartialKernel": "Un paquet du noyau n’est pas entièrement installé, on ne sait donc pas quel noyau démarrera. Exécutez dpkg --configure -a sur l’hôte pour terminer l’installation.",
       "rebootKernel": "Un redémarrage est nécessaire pour activer {installed}. En cours d'exécution : {running}.",
       "rebootProxmenux": "Les modifications ProxMenux prennent effet après le prochain redémarrage : {changes}."
     },

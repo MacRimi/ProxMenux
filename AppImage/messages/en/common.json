@@ -6995,6 +6995,7 @@
       "noReboot": "No reboot required",
       "rebootMarker": "The operating system requires a reboot.",
       "rebootUnknown": "Could not determine whether a reboot is required.",
+      "rebootPartialKernel": "A kernel package is not fully installed, so it is not known which kernel will boot. Run dpkg --configure -a on the host to finish the installation.",
       "rebootKernel": "A reboot is required to activate {installed}. Currently running: {running}.",
       "rebootProxmenux": "ProxMenux changes take effect after the next reboot: {changes}."
     },

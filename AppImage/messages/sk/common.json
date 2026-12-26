@@ -6684,6 +6684,7 @@
       "noReboot": "Reštart nie je potrebný",
       "rebootMarker": "Operačný systém vyžaduje reštart.",
       "rebootUnknown": "Nepodarilo sa zistiť, či je potrebný reštart.",
+      "rebootPartialKernel": "Balík jadra nie je úplne nainštalovaný, preto nie je známe, ktoré jadro sa spustí. Spustite dpkg --configure -a na hostiteľovi a dokončite inštaláciu.",
       "rebootKernel": "Na aktiváciu jadra {installed} je potrebný reštart. Teraz beží: {running}.",
       "rebootProxmenux": "Zmeny ProxMenux sa prejavia po ďalšom reštarte: {changes}."
     },

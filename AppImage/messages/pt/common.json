@@ -6723,6 +6723,7 @@
       "noReboot": "Não é necessária reinicialização",
       "rebootMarker": "O sistema operacional requer uma reinicialização.",
       "rebootUnknown": "não foi possível determinar se uma reinicialização é necessária.",
+      "rebootPartialKernel": "Um pacote do kernel não está totalmente instalado, por isso não se sabe qual kernel vai arrancar. Execute dpkg --configure -a no host para concluir a instalação.",
       "rebootKernel": "É necessária uma reinicialização para ativar o {installed}. Atualmente em execução: {running}.",
       "rebootProxmenux": "As alterações do ProxMenux entrarão em vigor após a próxima reinicialização: {changes}."
     },

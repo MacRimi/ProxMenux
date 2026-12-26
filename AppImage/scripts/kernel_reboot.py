@@ -54,7 +54,7 @@ def _debian_reboot_status(running, result):
         state, package, version = fields
         package = package.split(':', 1)[0]
         if state in _TRANSITIONAL:
-            return result
+            return dict(result, reason="partial_kernel")
         if state == 'installed' and package.startswith('linux-image-'):
             packages[package[len('linux-image-'):]] = version
     installed_version = packages.get(running)
@@ -150,6 +150,7 @@ def reboot_status():
         return result
     # With the marker there, a doubt keeps the reboot it asks for.
     undecided = dict(result, state="required", reason="marker") if marker_present else result
+    partial = undecided if marker_present else dict(result, reason="partial_kernel")
     match = _RELEASE.fullmatch(running)
     if not match:
         if running.endswith('-pve'):
@@ -174,8 +175,8 @@ def reboot_status():
             state, package = fields
             kernel = _PACKAGE.fullmatch(package)
             if kernel:
-                if state in ('unpacked', 'half-configured', 'half-installed', 'triggers-awaited', 'triggers-pending'):
-                    return undecided
+                if state in _TRANSITIONAL:
+                    return partial
                 if state == 'installed':
                     installed.append(kernel.group(1))
         if not installed:
@@ -211,6 +212,8 @@ def with_reboot_status(updates, reboot):
         detail = f"Reboot required by ProxMenux changes: {', '.join(reboot['changes'])}"
     elif required:
         detail = 'Reboot required by the operating system'
+    elif unknown and reboot.get('reason') == 'partial_kernel':
+        detail = 'A kernel package is not fully installed; run dpkg --configure -a'
     else:
         detail = 'Could not determine whether a reboot is required' if unknown else 'No reboot required'
     result['checks']['reboot_required'] = dict(status='INFO' if required else 'UNKNOWN' if unknown else 'OK',

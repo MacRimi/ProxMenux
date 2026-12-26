@@ -59,6 +59,25 @@ class Reboot(unittest.TestCase):
                 self.assertEqual(self.check(text)['state'],'unknown')
         self.assertEqual(self.check(listing('7.0.14-26-pve'),rc=1)['state'],'unknown')
 
+    def test_half_installed_kernel_is_reported_as_its_own_reason(self):
+        text=('installed\tproxmox-kernel-7.0.14-25-pve-signed\nunpacked\tproxmox-kernel-7.0\n'
+              'half-installed\tproxmox-kernel-7.0.14-28-pve-signed\nhalf-configured\tproxmox-kernel-7.0.14-29-pve-signed\n')
+        result=self.check(text)
+        self.assertEqual((result['state'],result.get('reason')),('unknown','partial_kernel'))
+        check=kernel.with_reboot_status(dict(status='OK',checks={}),result)['checks']['reboot_required']
+        self.assertEqual(check['status'],'UNKNOWN')
+        self.assertIn('dpkg --configure -a',check['detail'])
+        stale_marker='proxmox-kernel-7.0.14-20-pve-signed\n'
+        with patch.object(Path,'exists',return_value=True),patch.object(Path,'read_text',return_value=stale_marker):
+            self.assertEqual(self.check(text)['state'],'required')
+
+    def test_unreadable_listing_keeps_the_generic_unknown(self):
+        result=self.check('',rc=1)
+        self.assertEqual(result['state'],'unknown')
+        self.assertNotIn('reason',result)
+        detail=kernel.with_reboot_status(dict(status='OK',checks={}),result)['checks']['reboot_required']['detail']
+        self.assertEqual(detail,'Could not determine whether a reboot is required')
+
     def test_timeout_and_read_error_are_unknown(self):
         for error in (subprocess.TimeoutExpired('dpkg-query',5),OSError('unreadable')):
             with patch.object(kernel.subprocess,'run',side_effect=error):
@@ -227,7 +246,8 @@ class DebianKernel(unittest.TestCase):
 
     def test_package_in_transition_is_unknown(self):
         rows=self.BASE+(('unpacked','6.18.70+rpt-rpi-v8','1:6.18.70-1+rpt1'),)
-        self.assertEqual(self.check(images(*rows))['state'],'unknown')
+        result=self.check(images(*rows))
+        self.assertEqual((result['state'],result.get('reason')),('unknown','partial_kernel'))
 
     def test_kernel_without_its_package_is_not_applicable(self):
         self.assertEqual(self.check(images(self.BASE[1]))['state'],'not_applicable')
