@@ -149,9 +149,11 @@ async function respond({ requestId, request }) {
     fileReads.push(key)
     if (!key) return reply(200, JSON.stringify({ instance: "fixture", files: [
       { key: "os", path: "/usr/lib/os-release" }, { key: "syslog", path: "/var/log/syslog" },
+      { key: "journal", path: "journalctl" },
     ] }), "application/json")
     assert.equal(url.searchParams.get("instance"), "fixture")
     if (key === "os") return reply(200, JSON.stringify({ text: "NAME=Example" }), "application/json")
+    if (key === "journal") return reply(200, JSON.stringify({ text: "service: <b>literal</b> " + fileReads.length }), "application/json")
     assert.equal(key, "syslog")
     if (fileReads.length > 6) return reply(409, "{}", "application/json")
     const text = "WARNING sample\nERROR literal <b>text</b>\nINFO sample " + fileReads.length
@@ -630,6 +632,15 @@ async function verifyFilePreview() {
   await click(button("Follow"))
   await waitFor(`!document.querySelector('[aria-label="Download visible lines"]') && ${firewallDialog}.textContent.includes("Preview unavailable")`)
   assert.deepEqual(fileReads, [null, "os", "syslog", "syslog", "syslog", "syslog", "syslog"])
+  await click(button("journalctl"))
+  const journal = labelled("journalctl")
+  await waitFor(`${journal}?.textContent.includes("service: <b>literal</b> 8")`)
+  assert.equal(await evaluate(`${journal}.querySelector("b")`), null)
+  assert.equal(await evaluate(`Boolean(${button("Edit copy")})`), false)
+  await click(button("Follow"))
+  await waitFor(`${journal}?.textContent.includes("service: <b>literal</b> 9")`)
+  await click(button("Pause"))
+  assert.deepEqual(fileReads.slice(7), ["journal", "journal"])
   await send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 })
   await waitFor(`!${firewallDialog}`)
   console.log("LXC files: read-only syntax, severity, optional bounded follow, pause and identity change")

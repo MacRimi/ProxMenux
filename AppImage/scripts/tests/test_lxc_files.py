@@ -39,7 +39,7 @@ class PreviewTests(unittest.TestCase):
             ("password", "test", "observer"), ("proxmox", "test", "operator"),
         ]:
             self.identity.return_value = (mode, auth._identity(name, profile), None)
-            for url in (URL, URL + "?key=hosts&instance=token"):
+            for url in (URL, URL + "?key=hosts&instance=token", URL + "?key=journal&instance=token"):
                 self.assertEqual(self.client.get(url).status_code, 403)
         self.identity.return_value = ("password", None, ("Unauthorized", 401))
         self.assertEqual(self.client.get(URL).status_code, 401)
@@ -49,6 +49,7 @@ class PreviewTests(unittest.TestCase):
     def test_no_paths_commands_ambiguous_requests_or_writes(self):
         for suffix in ("?path=/etc/hosts", "?key=hosts", "?instance=token",
                        "?key=/etc/hosts&instance=token", "?key=../hosts&instance=token",
+                       "?key=journal&instance=token&unit=sshd", "?key=journal%20-f&instance=token",
                        "?key=hosts&key=hosts&instance=token", "?key=hosts&instance=token&x=1"):
             self.assertEqual(self.client.get(URL + suffix).status_code, 400)
         for method in ("POST", "PUT", "DELETE", "PATCH"):
@@ -71,6 +72,32 @@ class PreviewTests(unittest.TestCase):
         self.assertNotIn("token", argv)
         self.assertEqual(response.headers["Cache-Control"], "no-store")
         self.assertEqual(response.json["text"], "hello\n<em>plain</em>��")
+
+    def test_journal_is_opt_in_and_only_runs_a_fixed_bounded_command(self):
+        self.probe.return_value = "/etc/hosts\njournalctl\njournalctl\n"
+        self.assertEqual(self.client.get(URL).json["files"], [
+            {"key": "hosts", "path": "/etc/hosts"}, {"key": "journal", "path": "journalctl"},
+        ])
+        self.probe.assert_called_once()
+        self.assertNotIn("--lines", self.probe.call_args.args[0])
+        self.probe.return_value = "<b>message</b>\x1b\u202e\n"
+        with patch.object(files.time, "monotonic", return_value=10):
+            response = self.client.get(URL + "?key=journal&instance=token")
+        self.probe.assert_called_with([files.guest_exec.LXC_ATTACH, "-n", "301", "--clear-env", "--",
+                                       "/usr/bin/journalctl", "--no-pager", "--quiet",
+                                       "--output=short-iso", "--lines=200"], 13)
+        self.assertEqual(response.headers["Cache-Control"], "no-store")
+        self.assertEqual(response.json, {"text": "<b>message</b>��"})
+
+    def test_journal_disappears_or_exceeds_limits_without_leaking_partial_logs(self):
+        self.probe.side_effect = [files.ProbeError("timeout"), files.ProbeError("output_limit"),
+                                  "private\0bytes", ""]
+        url = URL + "?key=journal&instance=token"
+        for _ in range(3):
+            result = self.client.get(url)
+            self.assertEqual(result.status_code, 409)
+            self.assertEqual(result.json, {"error": "File preview unavailable"})
+        self.assertEqual(self.client.get(url).json, {"text": ""})
 
     def test_stopped_restarted_or_replaced_guest_discards_content(self):
         self.probe.return_value = "discard"

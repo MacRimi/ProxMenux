@@ -1978,6 +1978,7 @@
       "download": "Download visible lines",
       "noLines": "No lines to show.",
       "first": "First 200 lines at most",
+      "journal": "System journal · up to 200 latest entries",
       "last": "Last 200 lines at most"
     },
     "logs": {

@@ -1448,6 +1448,7 @@
       "download": "Sichtbare Zeilen herunterladen",
       "noLines": "Keine Zeilen zum Anzeigen.",
       "first": "Höchstens die ersten 200 Zeilen",
+      "journal": "Systemjournal · höchstens die letzten 200 Einträge",
       "last": "Höchstens die letzten 200 Zeilen"
     },
     "logs": {
