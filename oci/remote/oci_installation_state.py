@@ -878,9 +878,38 @@ def update_references(templates, published=None, recipe=None):
     return result
 
 
+def manual_tag_source(record):
+    """Only a standalone image following its own tag can change it freely."""
+    template = record.get('template') or {}
+    image = (template.get('container_contract') or {}).get('image') or {}
+    reference = moved_reference(image.get('reference'))
+    if (not isinstance(reference, str) or not reference or '@' in reference or image.get('digest')
+            or record.get('stack') or record.get('stack_member') or record.get('native_stack_intent')
+            or (record.get('deployment') or {}).get('stack_managed') or stacked(template)):
+        return None
+    # A different channel may need other settings or a sequence of releases.
+    profile = (template.get('proxmox') or {}).get('installer_profile') or {}
+    profiles = (profile.get('hardware_acceleration') or {}).get('profiles') or []
+    if profile.get('image_choices') or any(item.get('image') for item in profiles) or version_tracking(template):
+        return None
+    return reference
+
+
+def manual_tag_reference(record, tag):
+    source = manual_tag_source(record)
+    if not source or not isinstance(tag, str) or not TAG.fullmatch(tag) or tag == image_tag(source):
+        raise ValueError(translate('Invalid image tag.'))
+    return image_repository(source) + ':' + tag
+
+
+def tag_selection_base(record, config):
+    """Bind the preview to the installation and the configuration the user saw."""
+    return sha(json.dumps(record, sort_keys=True).encode() + b'\0' + config)
+
+
 def with_image_reference(template, reference):
     """Point a recipe at another tag of the same image repository: the
-    release an update of an image that follows its versions moved to."""
+    release selected by version tracking or explicitly by the user."""
     image = template['container_contract']['image']
     current = moved_reference(image['reference'])
     if (not isinstance(reference, str) or '@' in reference or image_repository(reference) != image_repository(current)
@@ -888,6 +917,13 @@ def with_image_reference(template, reference):
         raise ValueError(translate('Invalid image tag.'))
     image['reference'] = reference
     image['tag'] = image_tag(reference)
+    # Keep the effective single-service description in sync. The original
+    # Compose text is the source the user supplied and stays untouched.
+    services = (template.get('compose_stack') or {}).get('services') or []
+    if len(services) == 1:
+        for declaration in (services[0], services[0].get('compose') or {}):
+            if 'image' in declaration:
+                declaration['image'] = reference
     return template
 
 

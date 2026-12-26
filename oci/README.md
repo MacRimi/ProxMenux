@@ -219,6 +219,7 @@ digest does not follow newer tags.
 | Operation | What changes | What is kept |
 |---|---|---|
 | **Update** | The rootfs is replaced by the image the saved tag publishes today, or by the next release of an image that follows its versions | Record, container disks, host directories, network and devices |
+| **Change image tag** (single container) | Preview a different tag in the same repository and update to the exact image shown | The same settings and persistent data as **Update** |
 | **Modify** | Edit and confirm the configuration; supported native settings apply directly, while other changes use the existing recreation flow | Native edits keep the installed image and rootfs; both paths preserve persistent data |
 | **Recreate** (multi-container) | Every container is rebuilt from the image it was installed with | Data, network and devices |
 | **Watchdog** | Whether the application is started again when it stops on its own | Everything; only the choice is saved |
@@ -256,6 +257,25 @@ metadata comparison before reuse. Both standalone and coordinated updates share
 this resolver. No verification result is persisted or reused across operations.
 
 A rolling tag is not an unattended update: the digest changes only through an explicit update.
+
+### Choosing a tag for a single container
+
+In *Manage installed OCI applications*, select the application and choose
+**Change image tag**. Enter just a tag, for example `1.4.2`. Check the old and
+new references, the container architecture and the manifest digest before
+confirming. Check the publisher's migration instructions first, especially
+when moving to an older version. Back up any mounted host directories separately.
+
+The normal update transaction installs the exact manifest reviewed, even if the
+tag moves in the meantime. It checks the installation and its configuration
+again before starting. The new tag is saved on success and subsequent updates
+follow it. Cancelling, entering the current tag or choosing another tag for the
+already installed image leaves the saved tag unchanged.
+
+This option is available for single containers that follow a tag. It is hidden
+for blocked updates, digest pins, stacks, recipes with image choices or
+hardware-specific images, and applications with release tracking. Use **Update**
+for managed release sequences.
 
 ### Images without a rolling tag
 
