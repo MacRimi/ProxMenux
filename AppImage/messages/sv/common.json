@@ -7344,6 +7344,15 @@
     },
     "checks": {
       "backup": {
+        "unmatched_archives": {
+          "title": "Lokala säkerhetskopior utan matchande VMID",
+          "rationale": "Jämför VMID i lokala vzdump-arkiv med ID för alla virtuella maskiner och LXC-containrar i klustret. PBS och delad lagring ingår inte. Ett arkiv kan ha importerats eller sparats avsiktligt. Kontrollera ursprung och bevaranderegler innan du gör något.",
+          "summary": {
+            "none": "Alla VMID i de granskade arkiven är fortfarande registrerade.",
+            "found": "Lokala säkerhetskopior utan matchande VMID: {count}",
+            "evaluationFailed": "Det gick inte att verifiera arkivlistan eller klustrets inventering."
+          }
+        },
         "guest_coverage": {
           "title": "Backup coverage",
           "rationale": "Aktiverade säkerhetskopieringsjobb på den här noden, vilka gäster varje jobb väljer och gästdata som undantas från dem. Konfigurerad täckning bevisar inte att en användbar kopia finns. Om en icke vald gäst skulle skyddas framgår av den deklarerade policyn.",

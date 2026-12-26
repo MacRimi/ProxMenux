@@ -7502,6 +7502,15 @@
     },
     "checks": {
       "backup": {
+        "unmatched_archives": {
+          "title": "Backups locales sin VMID registrado",
+          "rationale": "Compara los VMID de los backups locales de vzdump con los de todas las VM y los LXC del clúster. Excluye PBS y el almacenamiento compartido. Un backup puede haberse importado o conservado a propósito. Revisa su origen y su política de retención antes de actuar.",
+          "summary": {
+            "none": "Todos los VMID de los backups revisados siguen registrados.",
+            "found": "Backups locales sin VMID registrado: {count}",
+            "evaluationFailed": "No se pudo verificar el inventario de backups o del clúster."
+          }
+        },
         "guest_coverage": {
           "title": "Cobertura de backups",
           "explanation": "Un backup solo protege lo que un trabajo selecciona de verdad. Esta comprobación cruza las VM y los LXC de este nodo con los trabajos que se ejecutan aquí, de modo que una VM o un LXC del que nadie hace backup aparece como tal en lugar de darse por cubierto por otra cosa.",

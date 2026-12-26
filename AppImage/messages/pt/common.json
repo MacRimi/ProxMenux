@@ -7344,6 +7344,15 @@
     },
     "checks": {
       "backup": {
+        "unmatched_archives": {
+          "title": "Backups locais sem VMID correspondente",
+          "rationale": "Compara os VMID dos arquivos locais do vzdump com os de todas as VM e todos os contêineres LXC do cluster. Exclui o PBS e o armazenamento compartilhado. Um arquivo pode ter sido importado ou mantido de propósito. Verifique a origem e a política de retenção antes de agir.",
+          "summary": {
+            "none": "Todos os VMID dos arquivos analisados continuam registrados.",
+            "found": "Backups locais sem VMID correspondente: {count}",
+            "evaluationFailed": "Não foi possível verificar o inventário dos arquivos ou do cluster."
+          }
+        },
         "guest_coverage": {
           "title": "Backup coverage",
           "rationale": "Tarefas de backup ativadas neste nó, os convidados que cada uma seleciona e os dados do convidado excluídos delas. Uma cobertura configurada não prova que exista uma cópia utilizável. Se um convidado não selecionado devia ser protegido, indica-o a política declarada.",

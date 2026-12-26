@@ -153,6 +153,25 @@ for(const locale of ['en','es','de','fr','it','pt','sk','sv']) {
   const dangerous={...coverage,affected:[{vmid:109,name:'<img src=x onerror=alert(1)>',classification:'observation'}]};
   assert(!buildAuditDocument({...input,findings:[dangerous]}).includes('<img src=x'));
 }
+// Two retained copies of one VMID must stay distinguishable in the UI and export.
+for (const locale of ['en','es','de','fr','it','pt','ru','sk','sv']) {
+  const t = translate(locale);
+  const archives = ['01','02'].map(day => ({
+    vmid: 101, type: 'lxc', classification: 'observation',
+    volume: `local:backup/vzdump-lxc-101-2026_03_${day}-00_00_00.tar.zst`,
+  }));
+  const finding = {...base('backup.unmatched_archives', 'observation', archives),
+    summary_key: 'found', summary_params: {count: 2}};
+  const rows = presentation.presentFinding(finding, t, locale)[0].rows;
+  assert.equal(rows.length, 2);
+  const html = buildAuditDocument({profile:'backup', run:null, findings:[finding], inventory:null, t, locale});
+  archives.forEach(({volume}, i) => {
+    assert.equal(rows[i].cells[0], 'LXC 101');
+    assert(rows[i].cells[1].includes(volume));
+    assert(html.includes(volume));
+  });
+  assert(html.includes(t('audit.checks.backup.unmatched_archives.summary.found', {count: 2})));
+}
 const diagram=storageDiagram([{vmid:1,name:'one',disks:[{storage:'local'},{storage:'local'}],backups:[]}],{guests:'Guests',storage:'Storage',backup:'Jobs',unprotected:'No job'});
 assert(!diagram.includes('>2</text>'));
 console.log('Audit presentation: eight languages, truthful counts, calendar age, Lynis grouping, no advice, escaping and incomplete results passed.');

@@ -7344,6 +7344,15 @@
     },
     "checks": {
       "backup": {
+        "unmatched_archives": {
+          "title": "Lokale Backups ohne passende VMID",
+          "rationale": "Vergleicht die VMIDs lokaler vzdump-Archive mit denen aller VMs und LXC-Container im Cluster. PBS und gemeinsam genutzte Speicher sind ausgenommen. Archive können importiert oder bewusst aufbewahrt worden sein. Prüfen Sie zuerst ihre Herkunft und die Aufbewahrungsregeln.",
+          "summary": {
+            "none": "Alle VMIDs der geprüften Archive sind noch registriert.",
+            "found": "Lokale Backups ohne passende VMID: {count}",
+            "evaluationFailed": "Das Archiv- oder Clusterinventar konnte nicht geprüft werden."
+          }
+        },
         "guest_coverage": {
           "title": "Backup-Abdeckung",
           "rationale": "Aktivierte Sicherungsaufträge auf diesem Knoten, die von jedem ausgewählten Gäste und die davon ausgeschlossenen Gastdaten. Eine konfigurierte Abdeckung belegt nicht, dass eine verwendbare Sicherung existiert. Ob ein nicht ausgewählter Gast geschützt werden sollte, ergibt sich aus der erklärten Richtlinie.",

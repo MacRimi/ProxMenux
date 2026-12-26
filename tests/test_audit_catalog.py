@@ -20,6 +20,7 @@ import audit_lxc
 import audit_store
 
 NOW = 1788700000
+DUMP_FS_CMD = ("findmnt", "-rn", "-o", "FSTYPE", "--first-only", "--target", "/backups/dump")
 VM_CMD = ("pvesh", "get", "/cluster/resources", "--type", "vm", "--output-format", "json")
 TASK_CMD = ("pvesh", "get", "/nodes/fixture/tasks", "--typefilter", "vzdump", "--limit", "200", "--output-format", "json")
 PBS_CMD = ("pvesh", "get", "/nodes/fixture/storage/pbs/content", "--output-format", "json")
@@ -31,6 +32,7 @@ LVS_CMD = ("lvs", "--noheadings", "--units", "b", "--nosuffix", "--separator", "
 # Explicit identities, not just a count: swapping an old check for a new
 # one must not let this contract pass accidentally.
 EXPECTED = {
+    "backup.unmatched_archives": "conformant",
     "backup.guest_coverage": "conformant", "backup.last_backup_age": "conformant",
     "backup.retention_defined": "conformant", "backup.verification_state": "conformant",
     "backup.job_results": "conformant", "storage.connected_storage": "conformant",
@@ -109,7 +111,7 @@ class CatalogTests(unittest.TestCase):
     def setUp(self):
         self.ctx = Context(lxc_configs={101: 'unprivileged: 1\nonboot: 1\nmemory: 512\n'},
                            qemu_configs={200: 'agent: 1\nonboot: 1\nmemory: 1024\ncpu: kvm64\n'},
-                           storages=[{'id': 'backups', 'type': 'dir', 'content': 'backup', 'prune-backups': 'keep-last=3'},
+                           storages=[{'id': 'backups', 'type': 'dir', 'path': '/backups', 'content': 'backup', 'prune-backups': 'keep-last=3'},
                                      {'id': 'pbs', 'type': 'pbs', 'content': 'backup'},
                                      {'id': 'local', 'type': 'dir', 'content': 'images'}])
         self.ctx.storage_snapshot = {'rows': [{'name': s['id'], 'node': 'fixture', 'status': 'available',
@@ -117,10 +119,15 @@ class CatalogTests(unittest.TestCase):
         self.ctx.lynis_report = {'complete': True, 'warnings': [], 'suggestions': [], 'hardening_index': 80, 'mtime': NOW}
         self.ctx.monitor_snapshot = {'smart': {'sda': (NOW, {'power_on_hours': 12})}}
         stamp = time.strftime('%Y_%m_%d-%H_%M_%S', time.localtime(NOW - 3600))
+        self.ctx.files["/etc/pve/.vmlist"] = '{"ids":{"101":{},"200":{}}}'
+        self.ctx.files["/etc/pve/.members"] = '{"nodename":"fixture","cluster":{"quorate":1}}'
         self.ctx.responses.update({
+            VM_CMD: (0, '[{"vmid":101},{"vmid":200}]'),
+            DUMP_FS_CMD[:-1] + ("/backups",): (0, "ext4"),
+            DUMP_FS_CMD: (0, 'ext4\n'),
             ('pvesm', 'list', 'backups'): (0, HEADER + ''.join(
-                f'backups:backup/vzdump-{kind}-{vmid}-{stamp}.tar.zst zst backup 1024 {vmid}\n'
-                for kind, vmid in [('lxc', 101), ('qemu', 200)])),
+                f'backups:backup/vzdump-{kind}-{vmid}-{stamp}.{ext}.zst {ext}.zst backup 1024 {vmid}\n'
+                for kind, vmid, ext in [('lxc', 101, 'tar'), ('qemu', 200, 'vma')])),
             ('uname', '-r'): (0, '6.8.12-1-pve'),
             ('dpkg-query', '-W', '-f=${db:Status-Status} ${Package}\n'): (0, 'installed proxmox-kernel-6.8.12-1-pve-signed\n'),
             ('proxmox-boot-tool', 'kernel', 'list'): (0, 'Automatically selected kernels:\n6.8.12-1-pve\nPinned kernel:\n6.8.12-1-pve\n'),
@@ -228,6 +235,48 @@ class CatalogTests(unittest.TestCase):
                 self.assertIsNotNone(result, 'This fixture must exercise the check, not skip it')
                 self.assertEqual(result['classification'], EXPECTED[c.check_id])
         inspect.assert_called_once_with(self.ctx, 101, "a" * 64)
+
+    def test_archive_review_follows_cluster_membership_without_touching_backups(self):
+        self.ctx.responses[VM_CMD] = (0, '[{"vmid":200,"node":"other","template":1}]')
+        self.ctx.files["/etc/pve/.vmlist"] = '{"ids":{"200":{}}}'
+        self.ctx.lxc_configs.clear()
+        cmd = ('pvesm', 'list', 'backups')
+        original = self.ctx.responses[cmd]
+        self.ctx.responses[cmd] = (0, original[1] + "backups:backup/host.tar tar backup 42\n"
+                                  "backups:iso/install.iso iso iso 1024\n")
+        for _ in range(2):
+            result = self.result(checks._unmatched_archives)
+            self.assertEqual(result["classification"], "observation")
+            self.assertEqual([(o["vmid"], o["type"]) for o in result["affected"]], [(101, "lxc")])
+        self.ctx.responses[VM_CMD] = (0, '[{"vmid":101,"type":"qemu"},{"vmid":200}]')
+        self.ctx.files["/etc/pve/.vmlist"] = '{"ids":{"101":{},"200":{}}}'
+        self.assertEqual(self.result(checks._unmatched_archives)["classification"], "conformant")
+
+    def test_archive_review_skips_shared_remote_and_nonlocal_storage(self):
+        store = self.ctx.storages[0]
+        for extra in ({"type":"pbs"}, {"type":"nfs"}, {"shared":"1"}, {"nodes":"other"},
+                      {"disable":"1"}, {"content-dirs":"backup=other"}):
+            self.ctx.storages = [{**store, **extra}]
+            self.assertIsNone(self.result(checks._unmatched_archives))
+        self.ctx.storages = [store]
+        self.ctx.responses[DUMP_FS_CMD] = (0, "nfs4")
+        self.assertIsNone(self.result(checks._unmatched_archives))
+
+    def test_empty_storage_before_first_dump(self):
+        self.ctx.responses[DUMP_FS_CMD] = (1, "")
+        self.ctx.responses[("pvesm", "list", "backups")] = (0, HEADER)
+        self.assertEqual(self.result(checks._unmatched_archives)["classification"], "conformant")
+
+    def test_archive_review_never_guesses_with_incomplete_input(self):
+        cmd = ('pvesm', 'list', 'backups')
+        for key, value in ((cmd, (1, "offline")), (cmd, (0, "bad header")),
+                           (cmd, (0, HEADER + "backups:backup/vzdump-lxc-101-2026_01_01-00_00_00.tar tar backup 44 777\n")),
+                           (VM_CMD, (0, '[]')), (VM_CMD, (1, "timeout")),
+                           (DUMP_FS_CMD, (1, ""))):
+            with patch.dict(self.ctx.responses, {key:value}):
+                self.assertEqual(self.result(checks._unmatched_archives)["classification"], "unverified")
+        self.ctx.files["/etc/pve/.members"] = '{"nodename":"fixture","cluster":{"quorate":0}}'
+        self.assertEqual(self.result(checks._unmatched_archives)["classification"], "unverified")
 
     def test_reboot_marker_is_evidence_even_with_no_package_named(self):
         """Something wrote the marker and did not say what.
