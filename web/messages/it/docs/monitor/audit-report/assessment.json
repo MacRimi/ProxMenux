@@ -22,7 +22,7 @@
           "p": "<strong>Esegui valutazione</strong> avvia un'esecuzione con il profilo selezionato in <strong>Rapporto</strong>. La vista mostra la data dell'ultima esecuzione e il tempo trascorso."
         },
         {
-          "p": "In Audit completo o Diagnosi rapida, scegli <strong>Valuta con i controlli LXC</strong> per cercare immagini del kernel, installazioni di pacchetti incomplete e, nei container privilegiati, pacchetti Docker Engine. Solo gli amministratori possono scegliere fino a otto container Debian o Ubuntu per ogni valutazione. I container arrestati o inaccessibili risultano non verificati."
+          "p": "In Audit completo o Diagnosi rapida, scegli <strong>Valuta con i controlli LXC</strong> per cercare immagini del kernel, installazioni di pacchetti incomplete, pacchetti Docker Engine nei container privilegiati, servizi systemd in errore o in riavvio ripetuto, processi terminati per mancanza di memoria, listener TCP su tutte le interfacce, password vuote, catene di input di nftables, la policy SSH globale per root, Fail2ban e rapporti Lynis esistenti. Solo gli amministratori possono scegliere fino a otto container Debian o Ubuntu per ogni valutazione. I container arrestati o inaccessibili risultano non verificati."
         }
       ]
     },

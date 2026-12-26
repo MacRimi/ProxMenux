@@ -18,7 +18,7 @@
             "items": [
               "Konfigurácia a stav miestneho uzla.",
               "Deklarovaná konfigurácia VM a LXC.",
-              "V úplnom a diagnostickom profile môžu správcovia na jedno hodnotenie vybrať najviac osem kontajnerov Debian alebo Ubuntu. Jediný dopyt iba na čítanie vyhľadá obrazy jadra, nedokončené inštalácie balíkov a v privilegovaných kontajneroch aj balíky Docker Engine. Nezisťuje, či je Docker spustený, ani nespúšťa zastavené kontajnery.",
+              "V úplnom a diagnostickom profile môžu správcovia na jedno hodnotenie vybrať najviac osem kontajnerov Debian alebo Ubuntu. Jediný dopyt iba na čítanie vyhľadá obrazy jadra, nedokončené inštalácie balíkov a v privilegovaných kontajneroch aj balíky Docker Engine. Ďalšie pevné príkazy iba na čítanie zistia zlyhané alebo opakovane reštartované služby systemd, TCP sokety počúvajúce na všetkých rozhraniach, účty s prázdnym heslom, vstupné reťazce nftables, globálnu politiku prihlásenia root cez SSH, službu Fail2ban s počtom jailov a blokovaní a existujúcu správu Lynis; počítadlo cgroup na hostiteľovi zistí procesy ukončené pre nedostatok pamäte. Ukladajú sa iba pevné dôvody a počty, nikdy názvy účtov, adresy, porty ani pravidlá. Hodnotenie nespúšťa Lynis, nezisťuje, či je Docker spustený, ani nespúšťa zastavené kontajnery.",
               "Stav úložiska tak, ako ho pozná Proxmox VE.",
               "Dostupná história záloh a overovania.",
               "Údaje SMART a udalosti, ktoré Monitor zozbieral.",

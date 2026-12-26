@@ -18,7 +18,7 @@
             "items": [
               "La configurazione e lo stato del nodo locale.",
               "La configurazione dichiarata delle VM e dei LXC.",
-              "Nei profili completo e diagnostico, gli amministratori possono scegliere fino a otto container Debian o Ubuntu per una singola valutazione. Una sola interrogazione in lettura rileva immagini del kernel, installazioni di pacchetti incomplete e, nei container privilegiati, pacchetti Docker Engine. Non verifica se Docker è in esecuzione né avvia i container arrestati.",
+              "Nei profili completo e diagnostico, gli amministratori possono scegliere fino a otto container Debian o Ubuntu per una singola valutazione. Una sola interrogazione in lettura rileva immagini del kernel, installazioni di pacchetti incomplete e, nei container privilegiati, pacchetti Docker Engine. Altri comandi fissi in sola lettura segnalano servizi systemd in errore o in riavvio ripetuto, listener TCP su tutte le interfacce, account con password vuota, catene di input di nftables, la policy SSH globale per l’accesso di root, il servizio Fail2ban con il numero di jail e di ban e un rapporto Lynis esistente; il contatore cgroup dell’host segnala i processi terminati per mancanza di memoria. Vengono salvati solo motivi fissi e conteggi, mai nomi di account, indirizzi, porte o regole. La valutazione non esegue Lynis, non verifica se Docker è in esecuzione né avvia i container arrestati.",
               "Lo stato della archiviazione come rilevato da Proxmox VE.",
               "La cronologia disponibile dei backup e delle verifiche.",
               "Dati SMART e gli eventi che il Monitor ha raccolto.",

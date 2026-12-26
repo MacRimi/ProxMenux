@@ -22,7 +22,7 @@
           "p": "<strong>Lancer l'évaluation</strong> démarre une exécution avec le profil choisi dans <strong>Rapport</strong>. La vue indique la date de la dernière exécution et le temps écoulé."
         },
         {
-          "p": "Dans Audit complet ou Diagnostic rapide, choisissez <strong>Évaluer avec les contrôles LXC</strong> pour rechercher les images du noyau, les installations de paquets incomplètes et, dans les conteneurs privilégiés, les paquets Docker Engine. Seuls les administrateurs peuvent sélectionner jusqu’à huit conteneurs Debian ou Ubuntu par évaluation. Les conteneurs arrêtés ou inaccessibles sont indiqués comme non vérifiés."
+          "p": "Dans Audit complet ou Diagnostic rapide, choisissez <strong>Évaluer avec les contrôles LXC</strong> pour rechercher les images du noyau, les installations de paquets incomplètes, les paquets Docker Engine dans les conteneurs privilégiés, les services systemd en échec ou en redémarrage répété, les processus arrêtés par manque de mémoire, les écoutes TCP sur toutes les interfaces, les mots de passe vides, les chaînes d’entrée nftables, la politique SSH globale pour root, Fail2ban et les rapports Lynis existants. Seuls les administrateurs peuvent sélectionner jusqu’à huit conteneurs Debian ou Ubuntu par évaluation. Les conteneurs arrêtés ou inaccessibles sont indiqués comme non vérifiés."
         }
       ]
     },

@@ -18,7 +18,7 @@
             "items": [
               "Konfiguration und Zustand des lokalen Knotens.",
               "Die deklarierte Konfiguration der VMs und LXCs.",
-              "Im vollständigen und im Diagnoseprofil können Administratoren für eine einzelne Prüfung bis zu acht Debian- oder Ubuntu-Container auswählen. Eine gemeinsame Leseabfrage erfasst Kernel-Images, unvollständige Paketinstallationen und bei privilegierten Containern auch Docker-Engine-Pakete. Sie prüft nicht, ob Docker läuft. Gestoppte Container bleiben gestoppt.",
+              "Im vollständigen und im Diagnoseprofil können Administratoren für eine einzelne Prüfung bis zu acht Debian- oder Ubuntu-Container auswählen. Eine gemeinsame Leseabfrage erfasst Kernel-Images, unvollständige Paketinstallationen und bei privilegierten Containern auch Docker-Engine-Pakete. Weitere feste, rein lesende Befehle melden fehlgeschlagene oder wiederholt neu startende systemd-Dienste, TCP-Listener auf allen Schnittstellen, Konten mit leerem Passwort, nftables-Eingangsketten, die globale SSH-Richtlinie für die root-Anmeldung, den Fail2ban-Dienst mit Jail- und Sperrzahlen sowie einen vorhandenen Lynis-Bericht; der cgroup-Zähler des Hosts meldet wegen Speichermangels beendete Prozesse. Gespeichert werden nur feste Gründe und Zahlen, nie Kontonamen, Adressen, Ports oder Regeln. Lynis wird nicht ausgeführt, und es wird nicht geprüft, ob Docker läuft. Gestoppte Container bleiben gestoppt.",
               "Der Speicherzustand, wie ihn Proxmox VE erfasst.",
               "Die verfügbare Historie von Backups und Verifizierungen.",
               "SMART-Daten und die Ereignisse, die der Monitor gesammelt hat.",

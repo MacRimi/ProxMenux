@@ -22,7 +22,7 @@
           "p": "<strong>Ejecutar evaluación</strong> inicia una ejecución con el perfil seleccionado en <strong>Informe</strong>. La vista muestra la fecha de la última ejecución y el tiempo transcurrido."
         },
         {
-          "p": "En Auditoría completa o Diagnóstico rápido, pulsa <strong>Evaluar con comprobaciones en LXC</strong> para buscar imágenes del kernel, paquetes a medio instalar o configurar y paquetes de Docker Engine en contenedores privilegiados. Solo los administradores pueden seleccionar hasta ocho LXC Debian o Ubuntu por evaluación. Los contenedores apagados o inaccesibles quedan sin verificar."
+          "p": "En Auditoría completa o Diagnóstico rápido, pulsa <strong>Evaluar con comprobaciones en LXC</strong> para buscar imágenes del kernel, paquetes a medio instalar o configurar, paquetes de Docker Engine en contenedores privilegiados, servicios de systemd con fallos o reinicios repetidos, procesos terminados por falta de memoria, servicios TCP a la escucha en todas las interfaces, contraseñas vacías, cadenas de entrada de nftables, la política global de SSH para root, Fail2ban e informes de Lynis existentes. Solo los administradores pueden seleccionar hasta ocho LXC Debian o Ubuntu por evaluación. Los contenedores apagados o inaccesibles quedan sin verificar."
         }
       ]
     },

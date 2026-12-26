@@ -18,7 +18,7 @@
             "items": [
               "A configuração e o estado do nó local.",
               "A configuração declarada das VMs e LXCs.",
-              "Nos perfis completo e de diagnóstico, os administradores podem selecionar até oito contêineres Debian ou Ubuntu para uma única avaliação. Uma consulta somente leitura identifica imagens do kernel, instalações incompletas de pacotes e, nos contêineres privilegiados, pacotes do Docker Engine. Ela não verifica se o Docker está em execução nem inicia contêineres parados.",
+              "Nos perfis completo e de diagnóstico, os administradores podem selecionar até oito contêineres Debian ou Ubuntu para uma única avaliação. Uma consulta somente leitura identifica imagens do kernel, instalações incompletas de pacotes e, nos contêineres privilegiados, pacotes do Docker Engine. Outros comandos fixos somente leitura indicam serviços do systemd com falha ou em reinício repetido, sockets TCP em escuta em todas as interfaces, contas com senha vazia, cadeias de entrada do nftables, a política global de login SSH do root, o serviço Fail2ban com o número de jails e bloqueios e um relatório do Lynis existente; o contador de cgroup do host indica processos encerrados por falta de memória. Apenas motivos fixos e contagens são armazenados, nunca nomes de contas, endereços, portas ou regras. A avaliação não executa o Lynis, não verifica se o Docker está em execução nem inicia contêineres parados.",
               "O estado do armazenamento tal como é conhecido pelo Proxmox VE.",
               "O histórico disponível de backups e verificações.",
               "Dados SMART e os eventos que o Monitor recolheu.",
