@@ -1332,7 +1332,7 @@
   "Check resulting config:": "Comprobar la configuración resultante:",
   "Check script not found": "Comprobar script no encontrado",
   "Check test progress   — show active or last test result": "Progreso de prueba    — prueba activa o último resultado",
-  "Check that this version supports your data. ProxMenux will back up the container before replacing it. Future updates will follow the new tag.": "Comprueba que esta versión sea compatible con tus datos. ProxMenux hará una copia de seguridad del contenedor antes de sustituirlo. Las próximas actualizaciones usarán la nueva etiqueta.",
+  "Check that this version supports your data. ProxMenux will back up the container before replacing it. Future updates will follow the new tag.": "Comprueba que esta versión sea compatible con tus datos. ProxMenux hará un backup del contenedor antes de sustituirlo. Las próximas actualizaciones usarán la nueva etiqueta.",
   "Check that:": "Comprueba que:",
   "Check the configuration again": "Volver a comprobar la configuración",
   "Check the error messages above for details.": "Consulta los mensajes de error anteriores para obtener más detalles.",
