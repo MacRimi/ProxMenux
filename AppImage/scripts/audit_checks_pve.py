@@ -436,6 +436,11 @@ def _lxc_ssh_root(ctx):
     return audit_lxc.ssh_root(ctx)
 
 
+@register(audit_lxc.TCP, AREA_GUESTS, "INFO")
+def _lxc_wildcard_tcp(ctx):
+    return audit_lxc.wildcard_tcp(ctx)
+
+
 @register(audit_lxc.NFT, AREA_GUESTS, "INFO")
 def _lxc_nft_input(ctx):
     return audit_lxc.nft_input(ctx)

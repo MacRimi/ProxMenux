@@ -19,6 +19,9 @@ CHECKS = frozenset((CHECK, DOCKER, PARTIAL))
 SSH = "guests.lxc_ssh_root"
 CHECKS |= {SSH}
 _SSHD = ("/usr/sbin/sshd", "-T")
+TCP = "guests.lxc_wildcard_tcp"
+CHECKS |= {TCP}
+_SS = ("/usr/bin/ss", "-ltnO")
 NFT = "guests.lxc_nft_input"
 CHECKS |= {NFT}
 _NFT = ("/usr/sbin/nft", "-j", "list", "ruleset")
@@ -126,6 +129,8 @@ def _packages(text, config):
             found[FAIL2BAN] = "installed" if status == "installed" else "lxcUnreadable"
         if package == "openssh-server" and status not in ("not-installed", "config-files"):
             found[SSH] = "installed" if status == "installed" else "lxcUnreadable"
+        if package == "iproute2" and status not in ("not-installed", "config-files"):
+            found[TCP] = "installed" if status == "installed" else "lxcUnreadable"
         if package == "nftables" and status not in ("not-installed", "config-files"):
             found[NFT] = "installed" if status == "installed" else "lxcUnreadable"
         if package.startswith("linux-image-") and not package.endswith(("-dbg", "-dbgsym")):
@@ -326,6 +331,44 @@ def _ssh_root(data):
     return {"permitrootlogin no": "disabled", "permitrootlogin yes": "lxcSshRootYes",
             "permitrootlogin without-password": "restricted", "permitrootlogin prohibit-password": "restricted",
             "permitrootlogin forced-commands-only": "restricted"}.get(lines[0], "lxcUnreadable")
+
+
+def _tcp_listeners(data):
+    # Keep the header so an empty/failed read is distinct from zero sockets.
+    # Inspect the local endpoint only. Never return addresses or port numbers.
+    lines = data.split("\n")
+    if (not data.endswith("\n") or " ".join(lines[0].split()) not in (
+            "State Recv-Q Send-Q Local Address:Port Peer Address:Port",
+            "State Recv-Q Send-Q Local Address:Port Peer Address:Port Process")):
+        return "lxcUnreadable"
+    wildcard = ambiguous = False
+    for line in lines[1:-1]:
+        fields = line.split()
+        if (len(fields) != 5 or fields[0] != "LISTEN"
+                or not all(re.fullmatch(r"[0-9]{1,10}", q) for q in fields[1:3])):
+            return "lxcUnreadable"
+        address, _, port = fields[3].rpartition(":")
+        if not re.fullmatch(r"[0-9]{1,5}", port) or not 1 <= int(port) <= 65535:
+            return "lxcUnreadable"
+        if address == "*":
+            wildcard = True
+            continue
+        # A device-bound listener is not evidence of an all-interface bind.
+        if "%" in address:
+            ambiguous = True
+            continue
+        try:
+            ip = ipaddress.ip_address(address[1:-1] if address.startswith("[") and address.endswith("]") else address)
+        except ValueError:
+            return "lxcUnreadable"
+        wildcard |= ip.is_unspecified
+    if wildcard:
+        return "lxcTcpWildcard"
+    return "lxcUnreadable" if ambiguous else "none"
+
+
+def wildcard_tcp(ctx):
+    return _policy(ctx, TCP, _SS, _tcp_listeners, ("none",), "lxcTcpWildcard", "lxcTcpWildcardUnknown")
 
 
 def _nft_input(data):

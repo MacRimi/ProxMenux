@@ -7438,6 +7438,8 @@
         "lxcFail2banUnknown": "Stav balíka alebo služby sa nepodarilo overiť",
         "lxcSshUnknown": "Balík alebo politiku servera OpenSSH sa nepodarilo overiť",
         "lxcSshRootYes": "Globálna hodnota PermitRootLogin je yes",
+        "lxcTcpWildcard": "Služba TCP počúva na všetkých rozhraniach IPv4 alebo IPv6",
+        "lxcTcpWildcardUnknown": "Nepodarilo sa overiť počúvajúce služby TCP",
         "lxcNftUnknown": "Balík nftables alebo jeho pravidlá sa nepodarilo overiť",
         "lxcNftEmpty": "V nftables sa nenašli vstupné pravidlá ani predvolená politika zahadzovania",
         "lxcKernelImage": "Je nainštalovaný balík s obrazom jadra",
@@ -7476,6 +7478,7 @@
       "run": "Vyhodnotiť aj s kontrolou LXC",
       "title": "Kontroly LXC",
       "description": "Len pri tomto hodnotení sa vo vybraných kontajneroch Debian a Ubuntu skontrolujú obrazy jadra, nedokončené inštalácie balíkov a v privilegovaných kontajneroch aj balíky Docker Engine. Kontrola iba číta údaje. Zastavené kontajnery zostanú zastavené. Kontrolujú sa aj zlyhané služby, opakované automatické reštarty a procesy ukončené pre nedostatok pamäte.",
+      "wildcardTcp": "Overí sa, či služby TCP počúvajú na všetkých rozhraniach.",
       "nftInput": "Overia sa aj vstupné reťazce nftables.",
       "sshRoot": "Overí sa aj globálna politika OpenSSH pre root.",
       "select": "Vyberte najviac {limit} kontajnerov",
@@ -7785,6 +7788,14 @@
           "rationale": "Ak je nainštalovaný server OpenSSH, príkaz sshd -T zistí hodnotu PermitRootLogin. Prihlásenie závisí aj od blokov Match, spôsobov overenia a stavu služby.",
           "summary": {
             "result": "LXC {selected} · Áno (spolu) {found} · Obmedzené {restricted} · Nie {disabled} · Balík chýba {absent} · Neoverené (spolu) {unread}",
+            "evaluationFailed": "Kontrolu sa nepodarilo vyhodnotiť"
+          }
+        },
+        "lxc_wildcard_tcp": {
+          "title": "Služby TCP na všetkých rozhraniach LXC",
+          "rationale": "Overuje lokálne sokety TCP pomocou ss. Počúvanie na všetkých rozhraniach neznamená dostupnosť zvonku. Adresy a porty sa neukladajú.",
+          "summary": {
+            "result": "LXC {selected} · Počet s počúvaním na všetkých rozhraniach {found} · Bez zhody v LXC {none} · Neoverené {unread}",
             "evaluationFailed": "Kontrolu sa nepodarilo vyhodnotiť"
           }
         },

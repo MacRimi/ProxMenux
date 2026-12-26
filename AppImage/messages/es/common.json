@@ -7439,6 +7439,8 @@
         "lxcFail2banUnknown": "No se ha podido comprobar el estado del paquete o del servicio",
         "lxcSshUnknown": "No se pudo verificar el paquete del servidor OpenSSH o su política",
         "lxcSshRootYes": "PermitRootLogin tiene el valor global yes",
+        "lxcTcpWildcard": "Un servicio TCP escucha en todas las interfaces IPv4 o IPv6",
+        "lxcTcpWildcardUnknown": "No se pudieron comprobar los servicios TCP a la escucha",
         "lxcNftUnknown": "No se pudo verificar el paquete nftables o sus reglas",
         "lxcNftEmpty": "No se detectaron reglas de entrada ni una política de descarte por defecto en nftables",
         "lxcKernelImage": "Hay un paquete de imagen de kernel instalado",
@@ -7777,6 +7779,14 @@
           "rationale": "Consulta PermitRootLogin con sshd -T si está instalado el servidor OpenSSH. El acceso real depende también de los bloques Match, los métodos de autenticación y el estado del servicio.",
           "summary": {
             "result": "LXC {selected} · Sí (total) {found} · Restringido {restricted} · No {disabled} · Sin paquete {absent} · Sin verificar (total) {unread}",
+            "evaluationFailed": "No se pudo evaluar la comprobación"
+          }
+        },
+        "lxc_wildcard_tcp": {
+          "title": "Servicios TCP en todas las interfaces de los LXC",
+          "rationale": "Consulta los sockets TCP locales con ss. Escuchar en todas las interfaces no implica que se pueda acceder desde fuera. No se guardan direcciones ni puertos.",
+          "summary": {
+            "result": "LXC {selected} · Total con escucha en todas las interfaces {found} · Sin coincidencias en los LXC {none} · Sin verificar {unread}",
             "evaluationFailed": "No se pudo evaluar la comprobación"
           }
         },
@@ -8502,6 +8512,7 @@
       "run": "Evaluar con comprobaciones en LXC",
       "title": "Comprobaciones de los LXC",
       "description": "Solo para esta evaluación, se buscan imágenes del kernel, paquetes a medio instalar o configurar y paquetes de Docker Engine en contenedores privilegiados. La consulta en los LXC Debian y Ubuntu seleccionados es de solo lectura. Los contenedores apagados siguen apagados. Se comprueban también los fallos de servicios, los reinicios automáticos repetidos y los procesos terminados por falta de memoria.",
+      "wildcardTcp": "Se comprueba si hay servicios TCP a la escucha en todas las interfaces.",
       "nftInput": "También se consultan las cadenas de entrada de nftables.",
       "sshRoot": "También se consulta la política global de OpenSSH para root.",
       "select": "Elige hasta {limit} contenedores",

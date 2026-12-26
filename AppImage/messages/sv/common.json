@@ -7286,6 +7286,8 @@
         "lxcFail2banUnknown": "Det gick inte att verifiera paketets eller tjänstens status",
         "lxcSshUnknown": "Kunde inte verifiera OpenSSH-serverns paket eller policy",
         "lxcSshRootYes": "PermitRootLogin är globalt satt till yes",
+        "lxcTcpWildcard": "En TCP-tjänst lyssnar på alla IPv4- eller IPv6-gränssnitt",
+        "lxcTcpWildcardUnknown": "Kunde inte kontrollera lyssnande TCP-tjänster",
         "lxcNftUnknown": "Kunde inte verifiera nftables-paketet eller dess regler",
         "lxcNftEmpty": "Inga inkommande regler eller förvald drop-policy hittades i nftables",
         "lxcKernelImage": "Ett paket med en kärnavbild är installerat",
@@ -7619,6 +7621,14 @@
           "rationale": "Läser PermitRootLogin med sshd -T när OpenSSH-servern är installerad. Inloggning beror också på Match-block, autentiseringsmetoder och tjänstens status.",
           "summary": {
             "result": "LXC {selected} · Ja (antal) {found} · Begränsad {restricted} · Nej {disabled} · Paket saknas {absent} · Ej verifierat (antal) {unread}",
+            "evaluationFailed": "Kontrollen kunde inte utvärderas"
+          }
+        },
+        "lxc_wildcard_tcp": {
+          "title": "TCP-tjänster på alla LXC-gränssnitt",
+          "rationale": "Kontrollerar lokala TCP-uttag med ss. Att en tjänst lyssnar på alla gränssnitt innebär inte att den kan nås utifrån. Adresser och portar sparas inte.",
+          "summary": {
+            "result": "LXC {selected} · Antal som lyssnar på alla gränssnitt {found} · Inga träffar i LXC {none} · Ej verifierade {unread}",
             "evaluationFailed": "Kontrollen kunde inte utvärderas"
           }
         },
@@ -8343,6 +8353,7 @@
       "run": "Utvärdera med LXC-kontroll",
       "title": "LXC-kontroller",
       "description": "Endast vid denna granskning kontrolleras de valda Debian- och Ubuntu-containrarna för kärnavbilder, ofullständiga paketinstallationer och, i privilegierade containrar, Docker Engine-paket. Kontrollen läser bara data. Stoppade containrar startas inte. Kontrollen omfattar även misslyckade tjänster, upprepade automatiska omstarter och processer som avslutats på grund av minnesbrist.",
+      "wildcardTcp": "Kontrollerar om TCP-tjänster lyssnar på alla gränssnitt.",
       "nftInput": "Kontrollerar även indatakedjor i nftables.",
       "sshRoot": "Läser även den globala OpenSSH-policyn för root.",
       "select": "Välj högst {limit} containrar",

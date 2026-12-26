@@ -44,6 +44,7 @@ EXPECTED = {
     "system.update_chain": "conformant", "system.notification_delivery": "conformant",
     "guests.lxc_fail2ban": "conformant",
     "guests.lxc_ssh_root": "conformant",
+    "guests.lxc_wildcard_tcp": "unverified",
     "guests.lxc_nft_input": "unverified",
     "guests.lxc_failed_services": "unverified",
     "guests.lxc_restart_attempts": "unverified",
@@ -715,6 +716,10 @@ class LxcKernelTests(unittest.TestCase):
             if isinstance(self.ssh, Exception):
                 raise self.ssh
             return self.ssh
+        if args == ["/usr/bin/ss", "-ltnO"]:
+            if isinstance(self.ss, Exception):
+                raise self.ss
+            return self.ss
         if args == ["/usr/sbin/nft", "-j", "list", "ruleset"]:
             if isinstance(self.nft, Exception):
                 raise self.nft
@@ -909,6 +914,42 @@ class LxcKernelTests(unittest.TestCase):
         self.argv.clear()
         self.assertEqual(checks._lxc_ssh_root(self.ctx)["classification"], "unverified")
         self.assertEqual(self.argv, [])
+
+    def test_tcp_listener_local_endpoints_only(self):
+        check = checks._lxc_wildcard_tcp
+        self.assertEqual(self.result(check)["classification"], "unverified")
+        self.packages += "installed iproute2\n"
+        header = "State  Recv-Q Send-Q Local Address:Port Peer Address:Port\n"
+        self.ss = header
+        self.assertEqual(self.result(check)["classification"], "conformant")
+        self.ss += "LISTEN 0 128 127.0.0.1:8080 0.0.0.0:*\nLISTEN 0 32 [::1]:8080 [::]:*\n"
+        self.assertEqual(self.result(check)["summary_params"]["none"], "101")
+        for host in ("*", "0.0.0.0", "[::]"):
+            self.ss = header + f"LISTEN 0 128 {host}:8080 *:*\n"
+            result = self.result(check)
+            self.assertEqual(result["classification"], "observation")
+            self.assertEqual(result["affected"][0]["reason_key"], "lxcTcpWildcard")
+            self.assertNotIn("8080", json.dumps(result))
+        self.ss += "LISTEN 0 128 127.0.0.53%lo:53 0.0.0.0:*\n"
+        self.assertEqual(self.result(check)["classification"], "observation")
+        self.argv.clear()
+        check(self.ctx)
+        check(self.ctx)
+        self.assertEqual(sum("/usr/bin/ss" in row for row in self.argv), 1)
+
+    def test_tcp_listener_unavailable_does_not_pass(self):
+        self.packages += "installed iproute2\n"
+        header = "State Recv-Q Send-Q Local Address:Port Peer Address:Port Process\n"
+        for self.ss in ("", "noise\n", header + "LISTEN 0 1 *:80 *:*", header + "LISTEN 0 1 *:88888 *:*\n",
+                        header + "LISTEN 0 1 0.0.0.0%eth0:80 *:*\n", header + "LISTEN 0 1 <b>:80 *:*\n",
+                        audit_lxc.native.ProbeError("timeout"), audit_lxc.native.ProbeError("output_limit")):
+            result = self.result(checks._lxc_wildcard_tcp)
+            self.assertEqual(result["classification"], "unverified")
+            self.assertNotIn("<b>", json.dumps(result))
+        self.status = "status: stopped"
+        self.assertEqual(self.result(checks._lxc_wildcard_tcp)["affected"][0]["reason_key"], "lxcStopped")
+        self.ctx.lxc_targets = {}
+        self.assertIsNone(self.result(checks._lxc_wildcard_tcp))
 
     def test_nft_input_evidence_is_scoped_to_hook_family_and_table(self):
         check = checks._lxc_nft_input

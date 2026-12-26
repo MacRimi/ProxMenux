@@ -7749,6 +7749,8 @@
         "lxcFail2banUnknown": "Could not verify the package or service state",
         "lxcSshUnknown": "Could not verify the OpenSSH server package or policy",
         "lxcSshRootYes": "Global PermitRootLogin is set to yes",
+        "lxcTcpWildcard": "A TCP socket listens on all interfaces for IPv4 or IPv6",
+        "lxcTcpWildcardUnknown": "Could not verify TCP listeners",
         "lxcNftUnknown": "Could not verify the nftables package or its rules",
         "lxcNftEmpty": "No input rules or default drop policy detected in nftables",
         "lxcKernelImage": "Kernel image package installed",
@@ -7787,6 +7789,7 @@
       "run": "Assess with LXC checks",
       "title": "LXC checks",
       "description": "For this assessment only, check the selected Debian and Ubuntu containers for kernel images, incomplete package installations and Docker Engine packages in privileged containers. Checks are read-only. Stopped containers stay stopped. Also check for failed services, repeated automatic restarts and processes killed under memory pressure.",
+      "wildcardTcp": "Check for TCP listeners on all interfaces.",
       "nftInput": "Also check nftables input chains.",
       "sshRoot": "Also read the global OpenSSH policy for root.",
       "select": "Select up to {limit} containers",
@@ -8098,6 +8101,14 @@
           "rationale": "Reads PermitRootLogin with sshd -T for installed OpenSSH servers. Match blocks, authentication methods and service state can change whether login is possible.",
           "summary": {
             "result": "LXC {selected} · Yes (count) {found} · Restricted {restricted} · No {disabled} · Package absent {absent} · Unverified (count) {unread}",
+            "evaluationFailed": "The check could not be evaluated"
+          }
+        },
+        "lxc_wildcard_tcp": {
+          "title": "TCP listeners on all LXC interfaces",
+          "rationale": "Checks local TCP sockets with ss. A wildcard address does not establish external reachability. Addresses and ports are not stored.",
+          "summary": {
+            "result": "LXC {selected} · Total with wildcard listeners {found} · None detected on LXC {none} · Unverified {unread}",
             "evaluationFailed": "The check could not be evaluated"
           }
         },

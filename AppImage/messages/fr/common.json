@@ -7286,6 +7286,8 @@
         "lxcFail2banUnknown": "Impossible de vérifier l’état du paquet ou du service",
         "lxcSshUnknown": "Impossible de vérifier le paquet ou la règle du serveur OpenSSH",
         "lxcSshRootYes": "La valeur globale de PermitRootLogin est yes",
+        "lxcTcpWildcard": "Un service TCP écoute sur toutes les interfaces IPv4 ou IPv6",
+        "lxcTcpWildcardUnknown": "Impossible de vérifier les services TCP en écoute",
         "lxcNftUnknown": "Impossible de vérifier le paquet nftables ou ses règles",
         "lxcNftEmpty": "Aucune règle d’entrée ni politique de rejet par défaut détectée dans nftables",
         "lxcKernelImage": "Un paquet d’image du noyau est installé",
@@ -7619,6 +7621,14 @@
           "rationale": "Lit PermitRootLogin avec sshd -T si le serveur OpenSSH est installé. La connexion dépend aussi des blocs Match, des méthodes d’authentification et de l’état du service.",
           "summary": {
             "result": "LXC {selected} · Oui (total) {found} · Restreint {restricted} · Non {disabled} · Paquet absent {absent} · Non vérifié (total) {unread}",
+            "evaluationFailed": "La vérification n'a pas pu être évaluée"
+          }
+        },
+        "lxc_wildcard_tcp": {
+          "title": "Services TCP à l’écoute sur toutes les interfaces des LXC",
+          "rationale": "Vérifie les sockets TCP locaux avec ss. Écouter sur toutes les interfaces ne garantit pas un accès de l’extérieur. Les adresses et les ports ne sont pas conservés.",
+          "summary": {
+            "result": "LXC {selected} · Total en écoute sur toutes les interfaces {found} · Aucun résultat pour les LXC {none} · Non vérifiés {unread}",
             "evaluationFailed": "La vérification n'a pas pu être évaluée"
           }
         },
@@ -8343,6 +8353,7 @@
       "run": "Évaluer avec les contrôles LXC",
       "title": "Vérifications des LXC",
       "description": "Pour cette évaluation uniquement, la vérification recherche les images du noyau, les installations de paquets incomplètes et, dans les conteneurs privilégiés, les paquets Docker Engine. Elle se limite à la lecture des conteneurs Debian et Ubuntu sélectionnés. Les conteneurs arrêtés le restent. La vérification porte aussi sur les services en échec, les redémarrages automatiques répétés et les processus arrêtés par manque de mémoire.",
+      "wildcardTcp": "Recherche les services TCP à l’écoute sur toutes les interfaces.",
       "nftInput": "Vérifie aussi les chaînes d’entrée nftables.",
       "sshRoot": "La règle globale OpenSSH pour root est également vérifiée.",
       "select": "Sélectionnez jusqu’à {limit} conteneurs",
