@@ -42,3 +42,12 @@ export function previewPrefix(key: string, line: string) {
   if (key === "resolvers") return line.match(/^\s*(?:nameserver|domain|search|sortlist|options)\b/)?.[0]
   if (key === "apt") return line.match(/^[A-Za-z-]+:/)?.[0]
 }
+
+// Literal, case-sensitive replacement. Reject excessive expansion before
+// building the result (one character may occur 65,536 times).
+export function replaceInCopy(text: string, find: string, replacement: string) {
+  if (!find || find === replacement) return text
+  const parts = text.split(find)
+  const size = text.length + (parts.length - 1) * (replacement.length - find.length)
+  return size > 65536 ? null : parts.join(replacement)
+}

@@ -556,9 +556,48 @@ async function verifyFilePreview() {
   await waitFor(`Boolean(${labelled("Download visible lines")})`)
   assert.equal(await evaluate(`Boolean(${button("Follow")})`), false)
   assert.equal(await evaluate(`${labelled("/usr/lib/os-release")}.querySelector("span span").textContent`), "NAME")
+  // Editing stays local. Replacing literal text must not change the preview.
+  await click(button("Edit copy"))
+  const draft = labelled("Edit copy")
+  await waitFor(`${draft}?.value === "NAME=Example"`)
+  const setDraftField = (label, value) => evaluate(`(() => {
+    const field = ${labelled(label)}
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), "value").set.call(field, ${JSON.stringify(value)})
+    field.dispatchEvent(new Event("input", { bubbles: true }))
+  })()`)
+  await setDraftField("Find exact text", "Example")
+  await setDraftField("Replace with", "$&<b>copy</b>")
+  await click(`[...document.querySelectorAll("button")].find(b => b.textContent === "Replace all")`)
+  await waitFor(`${draft}.value === "NAME=$&<b>copy</b>"`)
+  const captureDownload = () => evaluate(`(() => {
+    delete window.previewText
+    const click = HTMLAnchorElement.prototype.click
+    HTMLAnchorElement.prototype.click = function() {
+      HTMLAnchorElement.prototype.click = click
+      window.previewFile = this.download
+      fetch(this.href).then(r => r.text()).then(text => window.previewText = text)
+    }
+  })()`)
+  await captureDownload()
+  await click(`[...document.querySelectorAll("button")].find(b => b.textContent === "Download copy")`)
+  await waitFor('typeof window.previewText === "string"')
+  assert.equal(await evaluate("window.previewFile"), "ct-100-os-copy.txt")
+  assert.equal(await evaluate("window.previewText"), "NAME=$&<b>copy</b>")
+  const escapeCopy = () => send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 })
+  await evaluate("window.confirm = () => { window.discardAsked = true; return false }")
+  await escapeCopy()
+  await waitFor("window.discardAsked === true")
+  assert.equal(await evaluate(`${draft}.value`), "NAME=$&<b>copy</b>")
+  await evaluate("window.confirm = () => true")
+  await escapeCopy()
+  await waitFor(`!${draft}`)
+  await evaluate("delete window.confirm")
+  assert.equal(await evaluate(`${labelled("/usr/lib/os-release")}.textContent.includes("NAME=Example")`), true)
+  assert.deepEqual(fileReads, [null, "os"])
   await click(button("/var/log/syslog"))
   const region = labelled("/var/log/syslog")
   await waitFor(`${region}?.textContent.includes("INFO sample 3")`)
+  assert.equal(await evaluate(`Boolean(${button("Edit copy")})`), false)
   assert.equal(await evaluate(`${region}.querySelector("b")`), null)
   assert.equal(await evaluate(`new Set([...${region}.querySelectorAll(".whitespace-pre")].map(el => getComputedStyle(el).color)).size`), 3)
   // Download only the filtered text. Neither markup nor hidden rows are added.
@@ -569,14 +608,7 @@ async function verifyFilePreview() {
   })()`)
   await filter("literal")
   await waitFor(`${region}.children.length === 1`)
-  await evaluate(`(() => {
-    const click = HTMLAnchorElement.prototype.click
-    HTMLAnchorElement.prototype.click = function() {
-      HTMLAnchorElement.prototype.click = click
-      window.previewFile = this.download
-      fetch(this.href).then(r => r.text()).then(text => window.previewText = text)
-    }
-  })()`)
+  await captureDownload()
   await click(labelled("Download visible lines"))
   await waitFor('typeof window.previewText === "string"')
   assert.equal(await evaluate("window.previewFile"), "ct-100-syslog-preview.txt")

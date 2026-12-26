@@ -4,12 +4,61 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { ChevronDown, ChevronUp, Download, FolderOpen, Pause, Play, RefreshCw, X } from "lucide-react"
 import { useT } from "@/lib/i18n/provider"
 import { fetchApi } from "../lib/api-config"
-import { keepTabs, previewPrefix, previewTone, searchPreview, type FileTabs } from "../lib/lxc-file-search"
+import { keepTabs, replaceInCopy, previewPrefix, previewTone, searchPreview, type FileTabs } from "../lib/lxc-file-search"
 import { Button } from "./ui/button"
+import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "./ui/dialog"
 import { Input } from "./ui/input"
 
 type GuestFile = { key: string, path: string }
 type Listing = { instance: string, files: GuestFile[] }
+
+function CopyEditor({ text, path, download }: {
+  text: string, path: string, download: (copy: string) => void
+}) {
+  const t = useT()
+  const [copy, setCopy] = useState<string>()
+  const [find, setFind] = useState("")
+  const [replacement, setReplacement] = useState("")
+  const numbers = useRef<HTMLPreElement>(null)
+  const result = copy === undefined ? undefined : replaceInCopy(copy, find, replacement)
+  return (
+    <Dialog open={copy !== undefined} onOpenChange={open => {
+      if (!open && copy !== text && !window.confirm(t("vmLxc.files.discard"))) return
+      setCopy(open ? text : undefined)
+      setFind("")
+      setReplacement("")
+    }}>
+      <DialogTrigger asChild>
+        <Button size="sm" variant="outline" className="h-8">{t("vmLxc.files.editCopy")}</Button>
+      </DialogTrigger>
+      <DialogContent className="max-h-[95dvh] w-[96vw] max-w-3xl overflow-auto">
+        <DialogTitle className="break-all pr-6">{path}</DialogTitle>
+        <DialogDescription>{t("vmLxc.files.copyHint")}</DialogDescription>
+        <div className="flex flex-wrap gap-2">
+          <Input className="min-w-32 flex-1" value={find} onChange={e => setFind(e.target.value)}
+            aria-label={t("vmLxc.files.exact")} placeholder={t("vmLxc.files.exact")}
+            autoComplete="off" autoCapitalize="off" spellCheck={false} maxLength={256} />
+          <Input className="min-w-32 flex-1" value={replacement} onChange={e => setReplacement(e.target.value)}
+            aria-label={t("vmLxc.files.with")} placeholder={t("vmLxc.files.with")}
+            autoComplete="off" autoCapitalize="off" spellCheck={false} maxLength={256} />
+          <Button variant="outline" disabled={result == null || result === copy}
+            onClick={() => { if (result != null) setCopy(result) }}>{t("vmLxc.files.replace")}</Button>
+        </div>
+        {result === null && <p role="alert">{t("vmLxc.files.tooLong")}</p>}
+        <div className="flex h-[42dvh] min-w-0 overflow-hidden rounded border font-mono text-sm leading-6">
+          <pre aria-hidden ref={numbers} className="overflow-hidden bg-muted px-2 py-2 text-right text-muted-foreground">
+            {copy?.split("\n").map((_, i) => i + 1).join("\n")}
+          </pre>
+          <textarea aria-label={t("vmLxc.files.editCopy")} className="min-w-0 flex-1 resize-none bg-background p-2"
+            value={copy ?? ""} spellCheck={false} autoComplete="off" autoCapitalize="off" wrap="off" maxLength={65536}
+            onScroll={e => { if (numbers.current) numbers.current.scrollTop = e.currentTarget.scrollTop }}
+            onChange={e => setCopy(e.target.value)} />
+        </div>
+        <Button onClick={() => { if (copy !== undefined) download(copy) }}>{t("vmLxc.files.saveCopy")}</Button>
+      </DialogContent>
+    </Dialog>
+  )
+}
 
 const tones = {
   error: "text-red-700 dark:text-red-300",
@@ -88,12 +137,12 @@ function Preview({ endpoint, file, vmid }: { endpoint: string, file: GuestFile, 
   if (state === "failed") return <p role="alert" className="p-4 text-sm text-destructive">{t("vmLxc.files.error")}</p>
   if (text === undefined) return <p role="status" className="p-4 text-sm">{t("app.loading")}</p>
   const visible = query && !context ? rows.filter(row => row.offsets.length) : rows
-  function download() {
-    // No guest-supplied filename, markup, extra request or hidden lines.
-    const blob = new Blob([visible.map(row => row.line).join("\n")], { type: "text/plain;charset=utf-8" })
+  function download(copy?: string) {
+    // Plain text only. Preview exports respect filters, drafts use their own contents.
+    const blob = new Blob([copy ?? visible.map(row => row.line).join("\n")], { type: "text/plain;charset=utf-8" })
     const link = document.createElement("a")
     link.href = URL.createObjectURL(blob)
-    link.download = `ct-${vmid}-${file.key.replace(/[^a-z0-9_-]/gi, "")}-preview.txt`
+    link.download = `ct-${vmid}-${file.key.replace(/[^a-z0-9_-]/gi, "")}-${copy === undefined ? "preview" : "copy"}.txt`
     link.click()
     window.setTimeout(() => URL.revokeObjectURL(link.href), 1000)
   }
@@ -105,6 +154,7 @@ function Preview({ endpoint, file, vmid }: { endpoint: string, file: GuestFile, 
           {t(log ? "vmLxc.files.last" : "vmLxc.files.first")}
         </span>
         <div className="flex items-center gap-1">
+          {!log && <CopyEditor text={text} path={file.path} download={download} />}
           {log && (
             <Button size="sm" variant="outline" aria-pressed={following} onClick={() => setState(following ? "ready" : "following")}
               className="h-8 gap-1.5 aria-pressed:border-blue-500 aria-pressed:bg-blue-500/10">
@@ -112,7 +162,7 @@ function Preview({ endpoint, file, vmid }: { endpoint: string, file: GuestFile, 
               {t(following ? "vmLxc.consoleLog.pause" : "vmLxc.consoleLog.follow")}
             </Button>
           )}
-          <Button size="icon" variant="outline" className="h-8 w-8" onClick={download} disabled={!visible.length}
+          <Button size="icon" variant="outline" className="h-8 w-8" onClick={() => download()} disabled={!visible.length}
             aria-label={t("vmLxc.files.download")} title={t("vmLxc.files.download")}>
             <Download className="h-4 w-4" />
           </Button>
