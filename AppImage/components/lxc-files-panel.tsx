@@ -73,7 +73,8 @@ function Preview({ endpoint, file, vmid }: { endpoint: string, file: GuestFile, 
   const t = useT()
   const [text, setText] = useState<string>()
   const [state, setState] = useState<"loading" | "ready" | "following" | "failed">("loading")
-  const log = file.path.startsWith("/var/log/")
+  const journal = file.key === "journal"
+  const log = journal || file.path.startsWith("/var/log/")
   const following = state === "following"
   const scroller = useRef<HTMLDivElement>(null)
   const [query, setQuery] = useState("")
@@ -151,7 +152,7 @@ function Preview({ endpoint, file, vmid }: { endpoint: string, file: GuestFile, 
     <>
       <div className="flex flex-wrap items-center justify-between gap-2 p-3">
         <span className="text-xs text-muted-foreground">
-          {t(log ? "vmLxc.files.last" : "vmLxc.files.first")}
+          {t(journal ? "vmLxc.files.journal" : log ? "vmLxc.files.last" : "vmLxc.files.first")}
         </span>
         <div className="flex items-center gap-1">
           {!log && <CopyEditor text={text} path={file.path} download={download} />}

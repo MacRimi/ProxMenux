@@ -1448,6 +1448,7 @@
       "download": "Scarica le righe visibili",
       "noLines": "Nessuna riga da mostrare.",
       "first": "Al massimo le prime 200 righe",
+      "journal": "Registro di sistema · al massimo le ultime 200 voci",
       "last": "Al massimo le ultime 200 righe"
     },
     "logs": {

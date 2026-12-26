@@ -1667,6 +1667,7 @@
       "download": "Stiahnuť viditeľné riadky",
       "noLines": "Žiadne riadky na zobrazenie.",
       "first": "Najviac prvých 200 riadkov",
+      "journal": "Systémový denník · najviac posledných 200 záznamov",
       "last": "Najviac posledných 200 riadkov"
     },
     "logs": {

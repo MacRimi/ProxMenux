@@ -1601,6 +1601,7 @@
       "download": "Descargar líneas visibles",
       "noLines": "No hay líneas que mostrar.",
       "first": "Hasta las primeras 200 líneas",
+      "journal": "Registro del sistema · hasta las últimas 200 entradas",
       "last": "Hasta las últimas 200 líneas"
     },
     "logs": {

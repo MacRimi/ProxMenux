@@ -1448,6 +1448,7 @@
       "download": "Télécharger les lignes visibles",
       "noLines": "Aucune ligne à afficher.",
       "first": "Les 200 premières lignes au maximum",
+      "journal": "Journal système · les 200 dernières entrées au maximum",
       "last": "Les 200 dernières lignes au maximum"
     },
     "logs": {

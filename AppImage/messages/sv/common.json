@@ -1448,6 +1448,7 @@
       "download": "Hämta synliga rader",
       "noLines": "Inga rader att visa.",
       "first": "Högst de första 200 raderna",
+      "journal": "Systemjournal · högst de 200 senaste posterna",
       "last": "Högst de sista 200 raderna"
     },
     "logs": {
