@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import os
 from datetime import datetime, timezone
 from pathlib import Path
 import re
@@ -88,7 +89,44 @@ def _instance(vmid, deadline):
     ticks = stat.rsplit(b") ", 1)[-1].split()[19]
     if not ticks.isdigit():
         return None
-    return _digest(f"{vmid}:{pid}:{ticks.decode()}")
+    return _digest(f"{vmid}:{pid}:{ticks.decode()}"), int(ticks)
+
+
+_TASK_INDEX = Path("/var/log/pve/tasks/index")
+_START_TASK = re.compile(
+    rb"UPID:[^: ]+:[0-9A-F]+:[0-9A-F]+:([0-9A-F]{8}):(vzstart|vzreboot):([0-9]+):[^: ]+: "
+    rb"([0-9A-F]{8}) (?:OK|WARNINGS: [0-9]+)\n")
+
+
+def _start_info(vmid, ticks):
+    """Estimate init start in UTC and match only completed local PVE task intervals."""
+    try:
+        # /proc/PID/stat uses boot time including suspend. Wall clock corrections
+        # can shift this estimate, so task overlap is context only.
+        age = time.clock_gettime(time.CLOCK_BOOTTIME) - ticks / os.sysconf("SC_CLK_TCK")
+        if age < 0:
+            return {}
+        started = int(time.time() - age)
+        result = {"started": datetime.fromtimestamp(started, timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")}
+    except (AttributeError, OSError, ValueError, OverflowError):
+        return {}
+    try:
+        # Never spawn pvesh, scan rotated logs or return task IDs and accounts.
+        with _TASK_INDEX.open("rb") as source:
+            offset = max(0, source.seek(0, os.SEEK_END) - 65536)
+            # One look-behind byte distinguishes a cut line from a full first line.
+            source.seek(max(0, offset - 1))
+            data = source.read(65537 if offset else 65536)
+    except OSError:
+        return result
+    matches = set()
+    for line in (data.partition(b"\n")[2] if offset else data).splitlines(keepends=True):
+        match = _START_TASK.fullmatch(line)
+        if match and match[3] == str(vmid).encode() and int(match[1], 16) <= started <= int(match[4], 16):
+            matches.add(match[2].decode())
+    if len(matches) == 1:
+        result["task"] = matches.pop()
+    return result
 
 
 def _kills(vmid):
@@ -121,7 +159,9 @@ def sample(vmid, config, read, tls, deadline):
         session = _instance(vmid, deadline)
         if not session:
             return None
-        record = {"config": _config(config), "session": session, "kills": _kills(vmid)}
+        fingerprint, ticks = session
+        record = {"config": _config(config), "session": fingerprint, "kills": _kills(vmid),
+                  **_start_info(vmid, ticks)}
         if tls:
             record["tls"] = _certificate(vmid, read, deadline)
         return record if _instance(vmid, deadline) == session else None

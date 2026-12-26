@@ -8368,7 +8368,7 @@
     "activity": {
       "title": "Ausgewählte LXC",
       "changed": "LXC mit Änderungen",
-      "notice": "Der Bericht speichert Prüfsummen der Konfiguration, eine Kennung der aktuellen Containerinstanz und die Anzahl der wegen Speichermangels beendeten Prozesse. TLS lässt sich für jeden LXC einzeln prüfen.",
+      "notice": "Der Bericht speichert Prüfsummen der Konfiguration, eine Kennung der aktuellen Containerinstanz und die Anzahl der wegen Speichermangels beendeten Prozesse. Er speichert auch die geschätzte Startzeit und gegebenenfalls den Typ der zeitlich passenden Start- oder Neustartaufgabe. TLS lässt sich für jeden LXC einzeln prüfen.",
       "tlsOpt": "Standard-TLS-Zertifikat auf 127.0.0.1:443 im LXC {id} prüfen",
       "oom": "Wegen Speichermangels beendet · {count}",
       "unread": "Aktivität nicht verfügbar",
@@ -8387,8 +8387,11 @@
       "modified": "Geänderte Einstellungen",
       "firewallOn": "Firewall-Option der Schnittstelle aktiviert",
       "firewallOff": "Firewall-Option der Schnittstelle deaktiviert",
+      "started": "Geschätzter Start {date}",
+      "vzstart": "PVE-Startaufgabe",
+      "vzreboot": "PVE-Neustartaufgabe",
       "nodeBoot": "Host neu gestartet",
-      "note": "Der OOM-Zähler gilt für die aktuelle cgroup. Verglichen wird dieselbe VMID mit der Referenzprüfung. Ein neuer Prozess allein verrät nicht die Ursache des Neustarts."
+      "note": "Der OOM-Zähler gilt für die aktuelle cgroup. Verglichen wird dieselbe VMID mit der Referenzprüfung. Eine zeitliche Übereinstimmung mit einer Aufgabe belegt keine Ursache."
     },
     "comparison": {
       "loading": "Vergleich mit dem Referenzlauf…",

@@ -1416,7 +1416,8 @@ class LxcKernelTests(unittest.TestCase):
                              self.ctx.lxc_targets)
         self.ctx.lxc_activity = {"101": None}
         self.ctx.lxc_tls = set()
-        with patch.object(activity, "_instance", return_value="instance"), patch.object(
+        with patch.object(activity, "_instance", return_value=("instance", 456)), patch.object(
+                activity, "_start_info", return_value={}), patch.object(
                 activity, "_kills", return_value=0):
             checks._lxc_kernel_images(self.ctx)
             checks._lxc_partial_packages(self.ctx)
@@ -1454,14 +1455,46 @@ class LxcKernelTests(unittest.TestCase):
                 self.assertIsNone(activity._kills(101))
             read.side_effect = OSError
             self.assertIsNone(activity._kills(101))
-        with patch.object(activity, "_instance", side_effect=["one", "two", None]), patch.object(
+        with patch.object(activity, "_instance", side_effect=[("one", 123), ("two", 456), None]), patch.object(
+                activity, "_start_info", return_value={}), patch.object(
                 activity, "_kills", return_value=None):
             for _ in range(2):
                 self.assertIsNone(activity.sample(101, "", self.fail, False, self.ctx._check_deadline))
         with patch.object(activity.guest_exec, "status", return_value=(True, "123")), patch.object(
                 Path, "read_bytes", return_value=b"123 (a) b) S " + b"0 " * 18 + b"456 789"):
             self.assertEqual(activity._instance(101, self.ctx._check_deadline),
-                             activity._digest("101:123:456"))
+                             (activity._digest("101:123:456"), 456))
+
+    def test_activity_start_time_and_local_task_context(self):
+        def task(kind="vzstart", vmid=101, status="OK", begin=995, end=1002):
+            return (f"UPID:private:00000001:00000002:{begin:08X}:{kind}:{vmid}:account@pam: "
+                    f"{end:08X} {status}\n").encode()
+
+        with tempfile.TemporaryDirectory() as tmp, patch.object(
+                activity, "_TASK_INDEX", Path(tmp, "index")), patch.object(
+                activity.time, "CLOCK_BOOTTIME", 7, create=True), patch.object(
+                activity.time, "clock_gettime", return_value=200), patch.object(
+                activity.time, "time", return_value=1100), patch.object(
+                activity.os, "sysconf", return_value=100):
+            expected = {"started": "1970-01-01 00:16:40 UTC"}
+            self.assertEqual(activity._start_info(101, 10000), expected)
+            self.assertEqual(activity._start_info(101, 30000), {})
+            for invalid in (task(vmid=1010), task("qmstart"), task(status="ERROR"),
+                            task(begin=1001), task(end=999), task()[:-1], b"bad\n",
+                            task() + b"x" * 65536):
+                activity._TASK_INDEX.write_bytes(invalid)
+                self.assertEqual(activity._start_info(101, 10000), expected)
+            for kind, status in (("vzstart", "WARNINGS: 1"), ("vzreboot", "OK")):
+                activity._TASK_INDEX.write_bytes(b"x" * 65536 + b"\n" + task(kind, status=status))
+                self.assertEqual(activity._start_info(101, 10000), {**expected, "task": kind})
+            # A complete line at the exact tail boundary counts, a cut line does not.
+            tail = task().ljust(65536, b"x")
+            activity._TASK_INDEX.write_bytes(b"old\n" + tail)
+            self.assertEqual(activity._start_info(101, 10000), {**expected, "task": "vzstart"})
+            activity._TASK_INDEX.write_bytes(b"old" + tail)
+            self.assertEqual(activity._start_info(101, 10000), expected)
+            activity._TASK_INDEX.write_bytes(task() + task("vzreboot"))
+            self.assertEqual(activity._start_info(101, 10000), expected)
 
     def test_activity_comparison_covers_only_the_same_node_and_readable_targets(self):
         def run(config, session="first", host="node", boot="one"):
