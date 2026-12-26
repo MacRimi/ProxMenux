@@ -62,7 +62,7 @@ const finding = (check_id, state, severity, incomplete = false) => ({
   check_id, state, severity, classification: {fail:'critical',warn:'warning',unknown:'unverified'}[state] || state,
   incomplete, area: check_id.split('.')[0], affected: [], evidence:null, summary_key: null,
 });
-for (const locale of ['en', 'es', 'de', 'fr', 'it', 'pt', 'sk', 'sv']) {
+for (const locale of ['en', 'es', 'de', 'fr', 'it', 'pt', 'ru', 'sk', 'sv']) {
   const fixtures = [finding('backup.guest_coverage', 'fail', 'CRITICAL'),
     finding('system.pending_reboot', 'warn', 'WARNING'),
     finding('hardware.disk_service_life', 'unknown', 'INFO'),
@@ -72,13 +72,21 @@ for (const locale of ['en', 'es', 'de', 'fr', 'it', 'pt', 'sk', 'sv']) {
   assert(html.includes(action));
   assert(!render(locale, [], 'complete', 'security').html.includes(action));
   assert(!render(locale, [], 'complete', 'full', false).html.includes(action));
-  const kernel = {...finding('guests.lxc_kernel_images', 'warn', 'WARNING'),
-    summary_key: 'result', summary_params: {selected: '101', found: 1, unread: 0},
-    affected: [{type: 'lxc',vmid: 101, classification: 'warning',reason_key: 'lxcKernelImage'}]};
-  const guest = render(locale, [kernel], 'complete', 'diagnostic');
+  const lxc = [
+    ['lxc_kernel_images', 'lxcKernelImage', 'warning'],
+    ['lxc_privileged_docker', 'lxcPrivilegedDocker', 'observation'],
+    ['lxc_partial_packages', 'lxcPartialPackages', 'warning'],
+  ].map(([check, reason, classification]) => ({
+    ...finding('guests.' + check, 'warn', classification === 'observation' ? 'INFO' : 'WARNING'),
+    classification, summary_key: 'result', summary_params: {selected: '101', found: 1, unread: 0},
+    affected: [{type: 'lxc', vmid: 101, classification, reason_key: reason}],
+  }));
+  const guest = render(locale, lxc, 'complete', 'diagnostic');
   assert(guest.html.includes(action));
-  assert(guest.html.includes(esc(t('audit.presentation.reasons.lxcKernelImage'))));
-  assert(guest.html.includes(esc(t('audit.checks.guests.lxc_kernel_images.summary.result', kernel.summary_params))));
+  for (const item of lxc) {
+    assert(guest.html.includes(esc(t('audit.presentation.reasons.' + item.affected[0].reason_key))));
+    assert(guest.html.includes(esc(t('audit.checks.' + item.check_id + '.summary.result', item.summary_params))));
+  }
   assert(html.includes(`aria-label="${t('audit.results')}"`));
   assert(html.includes(esc(t('audit.unverifiedChecks', {checks: [
     t('audit.checks.hardware.disk_service_life.title'), t('audit.checks.security.lynis_warnings.title'),
@@ -91,4 +99,4 @@ for (const locale of ['en', 'es', 'de', 'fr', 'it', 'pt', 'sk', 'sv']) {
   assert(partial.html.includes(esc(t('audit.unverifiedChecks',
     {checks: t('audit.checks.backup.guest_coverage.title')}))));
 }
-console.log('Audit summary: eight locales, uniform counters, labelled groups and partial/complete states passed.');
+console.log('Audit summary: nine locales, uniform counters, labelled groups and partial/complete states passed.');

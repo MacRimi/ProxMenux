@@ -18,7 +18,7 @@
             "items": [
               "Konfiguration und Zustand des lokalen Knotens.",
               "Die deklarierte Konfiguration der VMs und LXCs.",
-              "Im vollständigen Profil und im Diagnoseprofil können Administratoren bis zu acht Debian- oder Ubuntu-Container für eine einmalige, rein lesende Prüfung auf installierte Kernel-Images auswählen. Gestoppte Container bleiben aus.",
+              "Im vollständigen und im Diagnoseprofil können Administratoren für eine einzelne Prüfung bis zu acht Debian- oder Ubuntu-Container auswählen. Eine gemeinsame Leseabfrage erfasst Kernel-Images, unvollständige Paketinstallationen und bei privilegierten Containern auch Docker-Engine-Pakete. Sie prüft nicht, ob Docker läuft. Gestoppte Container bleiben gestoppt.",
               "Der Speicherzustand, wie ihn Proxmox VE erfasst.",
               "Die verfügbare Historie von Backups und Verifizierungen.",
               "SMART-Daten und die Ereignisse, die der Monitor gesammelt hat.",

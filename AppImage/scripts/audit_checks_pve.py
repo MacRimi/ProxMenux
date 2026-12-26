@@ -428,7 +428,17 @@ def _enterprise_repo(ctx):
 
 @register(audit_lxc.CHECK, AREA_GUESTS, "WARNING")
 def _lxc_kernel_images(ctx):
-    return audit_lxc.kernel_images(ctx)
+    return audit_lxc.packages(ctx, audit_lxc.CHECK)
+
+
+@register(audit_lxc.DOCKER, AREA_GUESTS, "INFO")
+def _lxc_privileged_docker(ctx):
+    return audit_lxc.packages(ctx, audit_lxc.DOCKER)
+
+
+@register(audit_lxc.PARTIAL, AREA_GUESTS, "WARNING")
+def _lxc_partial_packages(ctx):
+    return audit_lxc.packages(ctx, audit_lxc.PARTIAL)
 
 
 @register("guests.privileged_containers", AREA_GUESTS, "WARNING")
@@ -446,7 +456,8 @@ def _privileged_containers(ctx):
 
     privileged = []
     for vmid, text in sorted(configs.items()):
-        if not re.search(r"^unprivileged:\s*1\s*$", text, re.M):
+        # Keep the host-only check's conservative default for unknown flags.
+        if audit_lxc.privileged(text) is not False:
             name = ""
             m = re.search(r"^hostname:\s*(\S+)", text, re.M)
             if m:

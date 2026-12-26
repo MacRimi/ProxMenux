@@ -10,6 +10,9 @@ import native_app_discovery as native
 import audit_store
 
 CHECK = "guests.lxc_kernel_images"
+DOCKER = "guests.lxc_privileged_docker"
+PARTIAL = "guests.lxc_partial_packages"
+CHECKS = frozenset((CHECK, DOCKER, PARTIAL))
 LIMIT = 8
 _RELEASE = ("/bin/cat", "/etc/os-release")
 _PACKAGES = ("/usr/bin/dpkg-query", "-W", r"-f=${db:Status-Status} ${Package}\n")
@@ -17,9 +20,13 @@ _ROW = re.compile(r"(installed|not-installed|config-files|half-installed|unpacke
                   r"half-configured|triggers-awaited|triggers-pending) ([a-z0-9][a-z0-9+.-]{0,254})")
 
 
-def _target(node, vmid, text):
+def _active(text):
     # Never derive eligibility or identity from a snapshot or pending section.
-    config = re.split(r"^\[", text, maxsplit=1, flags=re.M)[0]
+    return re.split(r"^\[", text, maxsplit=1, flags=re.M)[0]
+
+
+def _target(node, vmid, text):
+    config = _active(text)
     systems = re.findall(r"^ostype:[ \t]*(\S+)[ \t]*$", config, re.M)
     if (systems not in (["debian"], ["ubuntu"]) or
             re.search(r"^(?:template:[ \t]*1\b|lock:|entrypoint:|lxc\.environment\.runtime:|"
@@ -55,16 +62,33 @@ def selection(items, profile, areas):
 def _verify(node, vmid, identity):
     with (native.LOCAL_CONFIG / f"{vmid}.conf").open("rb") as source:
         raw = source.read(native.OUTPUT_BYTES + 1)
-    target = _target(node, vmid, raw.decode("utf-8"))
+    text = raw.decode("utf-8")
+    target = _target(node, vmid, text)
     if len(raw) > native.OUTPUT_BYTES or not target or target["identity"] != identity:
         raise native.ProbeError("changed")
-    return target["os"]
+    return target["os"], _active(text)
 
 
-def _has_kernel(text):
+def privileged(config):
+    # PVE defaults to privileged when the setting is absent. Avoid guessing
+    # if an option is duplicated or its value cannot be read.
+    flags = re.findall(r"^unprivileged:(.*)$", config, re.M)
+    if not flags:
+        return True
+    if len(flags) == 1:
+        flag = flags[0].strip().lower()
+        if flag in ("0", "no", "false", "off"):
+            return True
+        if flag in ("1", "yes", "true", "on"):
+            return False
+    return None
+
+
+def _packages(text, config):
     # A missing dpkg entry, partial line or unexpected output cannot count
     # as a clean CT. Leave all guest-provided text out of the report.
-    found = dpkg = False
+    found = {}
+    dpkg = False
     if not text.endswith("\n"):
         raise native.ProbeError("invalid_data")
     for line in text[:-1].split("\n"):
@@ -73,11 +97,20 @@ def _has_kernel(text):
             raise native.ProbeError("invalid_data")
         status, package = match.groups()
         dpkg |= status == "installed" and package == "dpkg"
+        if status in ("half-installed", "half-configured"):
+            found[PARTIAL] = "lxcPartialPackages"
         if package.startswith("linux-image-") and not package.endswith(("-dbg", "-dbgsym")):
             if status == "installed":
-                found = True
+                found.setdefault(CHECK, "lxcKernelImage")
             elif status not in ("not-installed", "config-files"):
-                raise native.ProbeError("partial_package")
+                found[CHECK] = "lxcUnreadable"
+        # A client, a Compose plugin or leftover configuration is not an engine.
+        if package in ("docker.io", "docker-ce") and status not in ("not-installed", "config-files"):
+            is_privileged = privileged(config)
+            if is_privileged is None or (is_privileged and status != "installed"):
+                found[DOCKER] = "lxcUnreadable"
+            elif is_privileged:
+                found.setdefault(DOCKER, "lxcPrivilegedDocker")
     if not dpkg:
         raise native.ProbeError("invalid_data")
     return found
@@ -95,7 +128,7 @@ def _inspect(ctx, vmid, identity):
     # read has a 3 s / 64 KiB cap and shares the check's overall deadline.
     deadline = min(ctx._check_deadline, time.monotonic() + 8)
     run = native.bounded_run
-    system = _verify(ctx.node, vmid, identity)
+    system, config = _verify(ctx.node, vmid, identity)
     # Refuse outstanding control tasks before the guard can reconcile them.
     with native._scan_reservation(vmid):
         native._guard(vmid, deadline, run)
@@ -104,35 +137,45 @@ def _inspect(ctx, vmid, identity):
         if re.findall(r"^ID=(.*)$", release, re.M) not in ([system], [f'"{system}"'], [f"'{system}'"]):
             raise native.ProbeError("unsupported_guest")
         _verify(ctx.node, vmid, identity)
-        found = _has_kernel(_read(vmid, _PACKAGES, deadline))
+        found = _packages(_read(vmid, _PACKAGES, deadline), config)
         native._guard(vmid, deadline, run)
         _verify(ctx.node, vmid, identity)
         return found
 
 
-def kernel_images(ctx):
+def _findings(ctx, vmid, identity):
+    try:
+        return _inspect(ctx, vmid, identity)
+    except (native.ProbeError, OSError, UnicodeError) as exc:
+        # Only fixed codes reach the report. Never forward diagnostics.
+        stopped = isinstance(exc, native.ProbeError) and str(exc) == "guest_stopped"
+        return dict.fromkeys(CHECKS, "lxcStopped" if stopped else "lxcUnreadable")
+
+
+def packages(ctx, check):
     targets = getattr(ctx, "lxc_targets", {})
     if not targets:
         return None
     affected = []
-    warnings = unread = 0
+    found = unread = 0
+    level = audit_store.CLASS_OBSERVATION if check == DOCKER else audit_store.CLASS_WARNING
     for vmid, identity in targets.items():
-        ctx.source(f"lxc:{vmid}:kernel-images")
+        # A single bounded read per selected guest for this assessment. Only
+        # fixed reason keys are kept, never a package list or guest output.
+        results = ctx._once(f"lxc:{vmid}:packages", lambda: _findings(ctx, vmid, identity))
+        reason = results.get(check) if results is not None else "lxcUnreadable"
+        if not reason:
+            continue
         row = {"type": "lxc", "vmid": vmid, "guest_identity": identity}
-        try:
-            if not _inspect(ctx, vmid, identity):
-                continue
-            warnings += 1
-            row.update(classification=audit_store.CLASS_WARNING, reason_key="lxcKernelImage")
-        except (native.ProbeError, OSError, UnicodeError) as exc:
-            # Only fixed codes reach the report. Never forward diagnostics.
+        if reason in ("lxcStopped", "lxcUnreadable"):
             unread += 1
-            stopped = isinstance(exc, native.ProbeError) and str(exc) == "guest_stopped"
-            row.update(classification=audit_store.CLASS_UNVERIFIED,
-                       reason_key="lxcStopped" if stopped else "lxcUnreadable")
+            row.update(classification=audit_store.CLASS_UNVERIFIED, reason_key=reason)
+        else:
+            found += 1
+            row.update(classification=level, reason_key=reason)
         affected.append(row)
-    return {"classification": audit_store.CLASS_WARNING if warnings else
+    return {"classification": level if found else
             audit_store.CLASS_UNVERIFIED if unread else audit_store.CLASS_CONFORMANT,
             "summary_key": "result", "incomplete": bool(unread), "affected": affected,
             "summary_params": {"selected": ", ".join(map(str, sorted(targets))),
-                               "found": warnings, "unread": unread}}
+                               "found": found, "unread": unread}}

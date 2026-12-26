@@ -18,7 +18,7 @@
             "items": [
               "Konfiguration och tillstånd av den lokala noden.",
               "Den deklarerade konfigurationen av VM och LXC.",
-              "I den fullständiga profilen och diagnostikprofilen kan administratörer välja högst åtta Debian- eller Ubuntu-containrar för en skrivskyddad engångskontroll av installerade kärnavbilder. Stoppade containrar startas inte.",
+              "I den fullständiga profilen och diagnostikprofilen kan administratörer välja högst åtta Debian- eller Ubuntu-containrar för en enskild granskning. En skrivskyddad förfrågan listar kärnavbilder, ofullständiga paketinstallationer och Docker Engine-paket i privilegierade containrar. Den kontrollerar inte om Docker körs och startar inga stoppade containrar.",
               "Lagringens tillstånd som det är känt för Proxmox VE.",
               "Den tillgängliga historien om säkerhetskopior och verifieringar.",
               "SMART data och de händelser som Monitor har samlat in.",

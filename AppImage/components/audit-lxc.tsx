@@ -35,7 +35,7 @@ export function AuditLxc({ onClose, onRun }: { onClose: () => void; onRun: (targ
     <Dialog open onOpenChange={open => { if (!open) onClose() }}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>{t("audit.checks.guests.lxc_kernel_images.title")}</DialogTitle>
+          <DialogTitle>{t("audit.lxc.title")}</DialogTitle>
           <DialogDescription>{t("audit.lxc.description")}</DialogDescription>
         </DialogHeader>
         {failed ? <p role="alert" className="text-sm text-destructive">{t("audit.lxc.unavailable")}</p>

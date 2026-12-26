@@ -7422,6 +7422,8 @@
         "retentionNotDeclared": "Bez deklarovanej retencie; uchovávajú sa všetky kópie",
         "retentionOnServer": "Čistí sa na zálohovacom serveri, úlohami, ktoré tento uzol nevidí",
         "lxcKernelImage": "Je nainštalovaný balík s obrazom jadra",
+        "lxcPrivilegedDocker": "Balík Docker Engine je nainštalovaný v privilegovanom kontajneri",
+        "lxcPartialPackages": "Nedokončená inštalácia alebo konfigurácia balíka",
         "lxcStopped": "Kontajner je zastavený. Kontrola sa nevykonala.",
         "lxcUnreadable": "Kontajner sa zmenil alebo údaje o balíkoch nie sú dostupné",
         "runsPrivileged": "Beží privilegovane a zdieľa používateľský priestor servera",
@@ -7448,7 +7450,8 @@
     "stale": "pred {days} dňami",
     "lxc": {
       "run": "Vyhodnotiť aj s kontrolou LXC",
-      "description": "Iba pri tomto hodnotení sa vo vybraných kontajneroch Debian a Ubuntu vyhľadajú nainštalované obrazy jadra. Kontrola iba číta údaje. Zastavené kontajnery zostanú zastavené.",
+      "title": "Kontrola balíkov v LXC",
+      "description": "Len pri tomto hodnotení sa vo vybraných kontajneroch Debian a Ubuntu skontrolujú obrazy jadra, nedokončené inštalácie balíkov a v privilegovaných kontajneroch aj balíky Docker Engine. Kontrola iba číta údaje. Zastavené kontajnery zostanú zastavené.",
       "select": "Vyberte najviac {limit} kontajnerov",
       "empty": "Na tomto uzle nie sú žiadne vhodné kontajnery Debian ani Ubuntu.",
       "unavailable": "Zoznam kontajnerov sa nepodarilo načítať."
@@ -7746,6 +7749,22 @@
           "rationale": "Kontajnery používajú jadro hostiteľa. Balíky linux-image nainštalované v kontajneri môžu narušiť jeho aktualizáciu.",
           "summary": {
             "result": "LXC {selected} · S balíkmi jadra {found} · Neoverené {unread}",
+            "evaluationFailed": "Kontrolu sa nepodarilo vyhodnotiť"
+          }
+        },
+        "lxc_privileged_docker": {
+          "title": "Balíky Docker Engine v privilegovaných kontajneroch LXC",
+          "rationale": "V privilegovanom kontajneri je nainštalovaný balík docker.io alebo docker-ce. Kontrola nezisťuje, či je Docker spustený.",
+          "summary": {
+            "result": "LXC {selected} · Privilegované s balíkmi Docker {found} · Neoverené {unread}",
+            "evaluationFailed": "Kontrolu sa nepodarilo vyhodnotiť"
+          }
+        },
+        "lxc_partial_packages": {
+          "title": "Nedokončené inštalácie balíkov v LXC",
+          "rationale": "Podľa dpkg je balík nainštalovaný alebo nakonfigurovaný iba čiastočne. Ak práve prebieha operácia, zopakujte kontrolu po jej skončení.",
+          "summary": {
+            "result": "LXC {selected} · S neúplnými balíkmi {found} · Neoverené {unread}",
             "evaluationFailed": "Kontrolu sa nepodarilo vyhodnotiť"
           }
         },

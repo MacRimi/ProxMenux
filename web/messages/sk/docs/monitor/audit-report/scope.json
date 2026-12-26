@@ -18,7 +18,7 @@
             "items": [
               "Konfigurácia a stav miestneho uzla.",
               "Deklarovaná konfigurácia VM a LXC.",
-              "V úplnom a diagnostickom profile môžu správcovia vybrať najviac osem kontajnerov Debian alebo Ubuntu na jednorazovú kontrolu nainštalovaných obrazov jadra iba na čítanie. Zastavené kontajnery zostanú zastavené.",
+              "V úplnom a diagnostickom profile môžu správcovia na jedno hodnotenie vybrať najviac osem kontajnerov Debian alebo Ubuntu. Jediný dopyt iba na čítanie vyhľadá obrazy jadra, nedokončené inštalácie balíkov a v privilegovaných kontajneroch aj balíky Docker Engine. Nezisťuje, či je Docker spustený, ani nespúšťa zastavené kontajnery.",
               "Stav úložiska tak, ako ho pozná Proxmox VE.",
               "Dostupná história záloh a overovania.",
               "Údaje SMART a udalosti, ktoré Monitor zozbieral.",

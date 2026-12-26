@@ -18,7 +18,7 @@
             "items": [
               "The configuration and state of the local node.",
               "The declared configuration of the VMs and LXCs.",
-              "In the full and diagnostic profiles, administrators can select up to eight Debian or Ubuntu containers for a one-time read-only check of installed kernel images. Stopped containers remain off.",
+              "In the full and diagnostic profiles, administrators can select up to eight Debian or Ubuntu containers for a one-time read-only check. One package query covers kernel images, incomplete packages and Docker Engine packages in privileged containers. It does not check whether Docker is running or start stopped containers.",
               "The state of the storage as Proxmox VE knows it.",
               "The available history of backups and verifications.",
               "SMART data and the events the Monitor has collected.",
