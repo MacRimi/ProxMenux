@@ -76,13 +76,15 @@ class HTTPSReadiness(unittest.TestCase):
     def stack_probe(self, check):
         # The update and the recovery of a stack ask the same image certificate.
         adapter = stack_adapter(dict(check, timeout_seconds=1))
+        elapsed = []
         with patch.object(adapter, 'is_running', return_value=True), \
              patch.object(native, 'container_curl', return_value=['curl']), \
              patch.object(native.member_tx.gpu_devices, 'validate_runtime'), \
              patch.object(native.member_tx, 'space_note', return_value=''), \
              patch.object(native.member_tx, 'run', return_value=b''), \
-             patch.object(native.time, 'monotonic', side_effect=[0, 0, 0, 2]), \
-             patch.object(native.time, 'sleep'):
+             patch.object(adapter, 'exec_ready', return_value=True), \
+             patch.object(native.time, 'monotonic', side_effect=lambda: sum(elapsed)), \
+             patch.object(native.time, 'sleep', side_effect=elapsed.append):
             adapter.healthcheck(9070)
 
     def test_stack_update_accepts_the_image_certificate(self):
