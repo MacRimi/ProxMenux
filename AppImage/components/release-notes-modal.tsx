@@ -20,7 +20,7 @@ interface ReleaseNote {
 
 export const CHANGELOG: Record<string, ReleaseNote> = {
   "1.3.1": {
-    date: "December 22, 2026",
+    date: "December 27, 2026",
     changes: {
       added: [
         "ProxMenux Monitor listens on every interface, on one address of the host or only on the host behind a reverse proxy, set in Settings → Monitor Listen Address of the ProxMenux menu.",
