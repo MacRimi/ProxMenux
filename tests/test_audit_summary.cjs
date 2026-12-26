@@ -93,6 +93,11 @@ for (const locale of ['en', 'es', 'de', 'fr', 'it', 'pt', 'ru', 'sk', 'sv']) {
   const panel = render(locale, [service], 'complete', 'diagnostic').html;
   assert(panel.includes(esc(t('audit.presentation.reasons.lxcFail2banInactive'))));
   assert(panel.includes(esc(t('audit.checks.guests.lxc_fail2ban.summary.result', service.summary_params))));
+  const counts = {...service, summary_key: 'counts',
+    summary_params: {...service.summary_params, running: '102 (2/3)'}};
+  const text = t('audit.checks.guests.lxc_fail2ban.summary.counts', counts.summary_params);
+  assert(text.includes('102 (2/3)'));
+  assert(render(locale, [counts], 'complete', 'diagnostic').html.includes(esc(text)));
   assert(html.includes(`aria-label="${t('audit.results')}"`));
   assert(html.includes(esc(t('audit.unverifiedChecks', {checks: [
     t('audit.checks.hardware.disk_service_life.title'), t('audit.checks.security.lynis_warnings.title'),

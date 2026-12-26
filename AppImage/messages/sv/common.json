@@ -7282,6 +7282,7 @@
         "retentionOnServer": "Gallras på säkerhetskopieringsservern, av jobb noden inte kan läsa",
         "lxcFail2banInactive": "Fail2ban är installerat men tjänsten är inaktiv",
         "lxcFail2banFailed": "Fail2ban-tjänsten har misslyckats",
+        "lxcFail2banCountsUnknown": "Tjänsten körs men antalet jails och blockeringar kunde inte verifieras",
         "lxcFail2banUnknown": "Det gick inte att verifiera paketets eller tjänstens status",
         "lxcKernelImage": "Ett paket med en kärnavbild är installerat",
         "lxcPrivilegedDocker": "Docker Engine-paket installerat i en privilegierad container",
@@ -7597,9 +7598,10 @@
       "guests": {
         "lxc_fail2ban": {
           "title": "Fail2ban i LXC",
-          "rationale": "Kontrollerar det valfria paketet fail2ban och dess systemd-tjänst. Regler och blockeringar kontrolleras inte.",
+          "rationale": "Kontrollerar det valfria paketet Fail2ban och dess tjänst. När tjänsten körs räknas varje blockering en gång per jail. Inga IP-adresser sparas.",
           "summary": {
             "result": "LXC {selected} · Körs {running} · Paket saknas {absent} · Inaktiv eller misslyckad {found} · Ej verifierad {unread}",
+            "counts": "LXC {selected} · Körs (jails/blockeringar) {running} · Paket saknas {absent} · Inaktiv eller misslyckad {found} · Ej verifierad {unread}",
             "evaluationFailed": "Kontrollen kunde inte utvärderas"
           }
         },
@@ -8293,7 +8295,7 @@
       "title": "Paketkontroll i LXC",
       "description": "Endast vid denna granskning kontrolleras de valda Debian- och Ubuntu-containrarna för kärnavbilder, ofullständiga paketinstallationer och, i privilegierade containrar, Docker Engine-paket. Kontrollen läser bara data. Stoppade containrar startas inte.",
       "select": "Välj högst {limit} containrar",
-      "fail2ban": "Om paketet Fail2ban är installerat kontrolleras även tjänstens status i systemd.",
+      "fail2ban": "Om Fail2ban är installerat kontrolleras tjänsten och antalet jails och aktiva blockeringar.",
       "empty": "Inga lämpliga Debian- eller Ubuntu-containrar på den här noden.",
       "unavailable": "Det gick inte att läsa in listan över containrar."
     },

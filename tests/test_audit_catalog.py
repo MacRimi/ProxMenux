@@ -703,6 +703,10 @@ class LxcKernelTests(unittest.TestCase):
             if isinstance(self.unit, Exception):
                 raise self.unit
             return self.unit
+        if args == ["/usr/bin/fail2ban-client", "banned"]:
+            if isinstance(self.bans, Exception):
+                raise self.bans
+            return self.bans
         self.assertEqual(args, ["/usr/bin/dpkg-query", "-W", r"-f=${db:Status-Status} ${Package}\n"])
         if isinstance(self.packages, Exception):
             raise self.packages
@@ -744,7 +748,11 @@ class LxcKernelTests(unittest.TestCase):
         self.packages += "installed fail2ban\n"
         self.unit = "LoadState=loaded\nActiveState=active\nSubState=running\n"
         checks._lxc_kernel_images(self.ctx)
-        self.assertEqual(checks._lxc_fail2ban(self.ctx)["summary_params"]["running"], "101")
+        self.bans = "[{'ssh': ['192.0.2.1', '2001:db8::1']}, {'other': ['192.0.2.1']}]\n"
+        report = checks._lxc_fail2ban(self.ctx)
+        self.assertEqual(report["summary_params"]["running"], "101 (2/3)")
+        self.assertNotIn("192.0.2.1", json.dumps(report))
+        self.assertNotIn("ssh", json.dumps(report))
         self.assertEqual(checks._lxc_fail2ban(self.ctx)["classification"], "conformant")
         for binary in ("/usr/bin/dpkg-query", "/usr/bin/systemctl"):
             self.assertEqual(sum(binary in command for command in self.argv), 1)
@@ -754,6 +762,23 @@ class LxcKernelTests(unittest.TestCase):
             result = self.result(checks._lxc_fail2ban)
             self.assertEqual(result["classification"], "observation")
             self.assertEqual(result["affected"][0]["reason_key"], code)
+
+        self.assertEqual(sum("/usr/bin/fail2ban-client" in command for command in self.argv), 1)
+
+    def test_ban_counts_are_not_assumed_zero_on_error(self):
+        self.packages += "installed fail2ban\n"
+        self.unit = "LoadState=loaded\nActiveState=active\nSubState=running\n"
+        for self.bans, counts in (("[]\n", "0/0"), ("[{'sshd': []}]\n", "1/0")):
+            report = self.result(checks._lxc_fail2ban)
+            self.assertEqual(report["summary_params"]["running"], f"101 ({counts})")
+        for self.bans in ("", "[]", "[{'a': []}, {'a': []}]\n", "[{'x': ['not-an-ip']}]\n",
+                          "[{'a': ['192.0.2.1', '192.0.2.1']}]\n", "[{'<script>': []}]\n", audit_lxc.native.ProbeError("timeout")):
+            report = self.result(checks._lxc_fail2ban)
+            self.assertTrue(report["incomplete"])
+            self.assertEqual(report["classification"], "unverified")
+            self.assertEqual(report["summary_params"]["running"], "101 (?)")
+            self.assertEqual(report["affected"][0]["reason_key"], "lxcFail2banCountsUnknown")
+            self.assertNotIn("<script>", json.dumps(report))
 
     def test_fail2ban_invalid_service_read_never_leaks_output_or_masks_package_findings(self):
         self.packages += "installed fail2ban\ninstalled linux-image-amd64\n"

@@ -7745,6 +7745,7 @@
         "retentionOnServer": "Pruned on the backup server, under jobs this node cannot read",
         "lxcFail2banInactive": "Fail2ban is installed but its service is inactive",
         "lxcFail2banFailed": "The Fail2ban service has failed",
+        "lxcFail2banCountsUnknown": "The service is running but jail and ban counts could not be verified",
         "lxcFail2banUnknown": "Could not verify the package or service state",
         "lxcKernelImage": "Kernel image package installed",
         "lxcPrivilegedDocker": "Docker Engine package installed in a privileged container",
@@ -7778,7 +7779,7 @@
       "title": "LXC package checks",
       "description": "For this assessment only, check the selected Debian and Ubuntu containers for kernel images, incomplete package installations and Docker Engine packages in privileged containers. Checks are read-only. Stopped containers stay stopped.",
       "select": "Select up to {limit} containers",
-      "fail2ban": "For installed Fail2ban packages, also check the systemd service state.",
+      "fail2ban": "Check the Fail2ban service and count jails and active bans where installed.",
       "empty": "No eligible Debian or Ubuntu containers on this node.",
       "unavailable": "Could not load the container list."
     },
@@ -8074,9 +8075,10 @@
       "guests": {
         "lxc_fail2ban": {
           "title": "Fail2ban in LXC",
-          "rationale": "Checks the fail2ban package and its systemd service. This does not verify jails or bans. The package is optional.",
+          "rationale": "Checks the optional Fail2ban package and service. For running instances, each ban counts once per jail. No IP addresses are stored.",
           "summary": {
             "result": "LXC {selected} · Running {running} · Package absent {absent} · Inactive or failed {found} · Unverified {unread}",
+            "counts": "LXC {selected} · Running (jails/bans) {running} · Package absent {absent} · Inactive or failed {found} · Unverified {unread}",
             "evaluationFailed": "The check could not be evaluated"
           }
         },

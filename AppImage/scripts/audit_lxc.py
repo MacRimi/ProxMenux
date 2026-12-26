@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import ipaddress
 import re
 import time
 
@@ -187,6 +188,37 @@ def packages(ctx, check):
                                "found": found, "unread": unread}}
 
 
+def _jail_counts(text):
+    # The client prints a list of single-entry dictionaries, not JSON.
+    # Accept only that flat format. Never evaluate guest text, invoke a
+    # command with a returned name, or keep names/addresses in the report.
+    if text == "[]\n":
+        return (0, 0)
+    if not text.startswith("[{") or not text.endswith("}]\n"):
+        return None
+    names = set()
+    bans = 0
+    for jail in text[2:-3].split("}, {"):
+        match = re.fullmatch(r"'([a-zA-Z0-9._-]{1,128})': \[(.*)\]", jail)
+        if not match or match[1] in names:
+            return None
+        names.add(match[1])
+        if match[2]:
+            seen = set()
+            for address in match[2].split(", "):
+                if not re.fullmatch(r"'[0-9a-fA-F.:/]{1,49}'", address):
+                    return None
+                try:
+                    network = ipaddress.ip_network(address[1:-1])
+                except ValueError:
+                    return None
+                if network in seen:
+                    return None
+                seen.add(network)
+                bans += 1
+    return (len(names), bans)
+
+
 def _fail2ban_state(ctx, vmid, identity):
     # systemctl show returns the same machine-readable fields even for an
     # inactive unit. Reject missing units, transitions and unexpected output.
@@ -197,14 +229,23 @@ def _fail2ban_state(ctx, vmid, identity):
             native._guard(vmid, deadline, native.bounded_run)
             _verify(ctx.node, vmid, identity)
             data = _read(vmid, _SERVICE, deadline)
+            if (data.endswith("\n") and sorted(data[:-1].split("\n")) ==
+                    ["ActiveState=active", "LoadState=loaded", "SubState=running"]):
+                _verify(ctx.node, vmid, identity)
+                try:
+                    counts = _jail_counts(_read(vmid, ("/usr/bin/fail2ban-client", "banned"), deadline))
+                except (native.ProbeError, OSError, UnicodeError):
+                    counts = None
+                native._guard(vmid, deadline, native.bounded_run)
+                _verify(ctx.node, vmid, identity)
+                return counts if counts is not None else "lxcFail2banCountsUnknown"
             native._guard(vmid, deadline, native.bounded_run)
             _verify(ctx.node, vmid, identity)
     except (native.ProbeError, OSError, UnicodeError):
         return "lxcUnreadable"
     lines = data.split("\n")
     if len(lines) == 4 and lines[-1] == "" and "LoadState=loaded" in lines:
-        for active, sub, code in (("active", "running", "running"),
-                                  ("inactive", "dead", "lxcFail2banInactive"),
+        for active, sub, code in (("inactive", "dead", "lxcFail2banInactive"),
                                   ("failed", "failed", "lxcFail2banFailed")):
             if f"ActiveState={active}" in lines and f"SubState={sub}" in lines:
                 return code
@@ -228,22 +269,24 @@ def fail2ban(ctx):
             continue
         if state == "installed":
             state = ctx._once(f"lxc:{vmid}:fail2ban", lambda: _fail2ban_state(ctx, vmid, identity))
-        if state == "running":
-            running.append(str(vmid))
+        if isinstance(state, tuple):
+            running.append(f"{vmid} ({state[0]}/{state[1]})")
             continue
+        if state == "lxcFail2banCountsUnknown":
+            running.append(f"{vmid} (?)")
         if state in ("lxcFail2banInactive", "lxcFail2banFailed"):
             found += 1
             level = audit_store.CLASS_OBSERVATION
         else:
             unread += 1
             level = audit_store.CLASS_UNVERIFIED
-            if state != "lxcStopped":
+            if state not in ("lxcStopped", "lxcFail2banCountsUnknown"):
                 state = "lxcFail2banUnknown"
         affected.append({"type": "lxc", "vmid": vmid, "guest_identity": identity,
                          "classification": level, "reason_key": state})
     return {"classification": audit_store.CLASS_OBSERVATION if found else
             audit_store.CLASS_UNVERIFIED if unread else audit_store.CLASS_CONFORMANT,
-            "summary_key": "result", "incomplete": bool(unread), "affected": affected,
+            "summary_key": "counts", "incomplete": bool(unread), "affected": affected,
             "summary_params": {"selected": ", ".join(map(str, sorted(targets))),
                                "running": ", ".join(running) or "—", "absent": ", ".join(absent) or "—",
                                "found": found, "unread": unread}}

@@ -7434,6 +7434,7 @@
         "retentionOnServer": "Čistí sa na zálohovacom serveri, úlohami, ktoré tento uzol nevidí",
         "lxcFail2banInactive": "Fail2ban je nainštalovaný, ale služba je neaktívna",
         "lxcFail2banFailed": "Služba Fail2ban zlyhala",
+        "lxcFail2banCountsUnknown": "Služba je spustená, ale počet pravidiel jail a blokovaní sa nepodarilo overiť",
         "lxcFail2banUnknown": "Stav balíka alebo služby sa nepodarilo overiť",
         "lxcKernelImage": "Je nainštalovaný balík s obrazom jadra",
         "lxcPrivilegedDocker": "Balík Docker Engine je nainštalovaný v privilegovanom kontajneri",
@@ -7467,7 +7468,7 @@
       "title": "Kontrola balíkov v LXC",
       "description": "Len pri tomto hodnotení sa vo vybraných kontajneroch Debian a Ubuntu skontrolujú obrazy jadra, nedokončené inštalácie balíkov a v privilegovaných kontajneroch aj balíky Docker Engine. Kontrola iba číta údaje. Zastavené kontajnery zostanú zastavené.",
       "select": "Vyberte najviac {limit} kontajnerov",
-      "fail2ban": "Ak je nainštalovaný balík Fail2ban, skontroluje sa aj stav služby v systemd.",
+      "fail2ban": "Ak je Fail2ban nainštalovaný, overí službu a spočíta pravidlá jail a aktívne blokovania.",
       "empty": "Na tomto uzle nie sú žiadne vhodné kontajnery Debian ani Ubuntu.",
       "unavailable": "Zoznam kontajnerov sa nepodarilo načítať."
     },
@@ -7761,9 +7762,10 @@
       "guests": {
         "lxc_fail2ban": {
           "title": "Fail2ban v LXC",
-          "rationale": "Kontroluje voliteľný balík fail2ban a jeho službu v systemd. Pravidlá ani blokovania sa nekontrolujú.",
+          "rationale": "Kontroluje voliteľný balík Fail2ban a jeho službu. Keď je služba spustená, každé blokovanie sa započíta raz pre každé pravidlo jail. IP adresy sa neukladajú.",
           "summary": {
             "result": "LXC {selected} · Spustená {running} · Bez balíka {absent} · Neaktívna alebo zlyhala {found} · Neoverené {unread}",
+            "counts": "LXC {selected} · Spustená (pravidlá jail/blokovania) {running} · Bez balíka {absent} · Neaktívna alebo zlyhala {found} · Neoverené {unread}",
             "evaluationFailed": "Kontrolu sa nepodarilo vyhodnotiť"
           }
         },
