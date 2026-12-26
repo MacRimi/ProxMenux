@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import ipaddress
+import json
 import re
 import time
 
@@ -17,6 +18,9 @@ CHECKS = frozenset((CHECK, DOCKER, PARTIAL))
 SSH = "guests.lxc_ssh_root"
 CHECKS |= {SSH}
 _SSHD = ("/usr/sbin/sshd", "-T")
+NFT = "guests.lxc_nft_input"
+CHECKS |= {NFT}
+_NFT = ("/usr/sbin/nft", "-j", "list", "ruleset")
 LIMIT = 8
 _RELEASE = ("/bin/cat", "/etc/os-release")
 _PACKAGES = ("/usr/bin/dpkg-query", "-W", r"-f=${db:Status-Status} ${Package}\n")
@@ -111,6 +115,8 @@ def _packages(text, config):
             found[FAIL2BAN] = "installed" if status == "installed" else "lxcUnreadable"
         if package == "openssh-server" and status not in ("not-installed", "config-files"):
             found[SSH] = "installed" if status == "installed" else "lxcUnreadable"
+        if package == "nftables" and status not in ("not-installed", "config-files"):
+            found[NFT] = "installed" if status == "installed" else "lxcUnreadable"
         if package.startswith("linux-image-") and not package.endswith(("-dbg", "-dbgsym")):
             if status == "installed":
                 found.setdefault(CHECK, "lxcKernelImage")
@@ -251,29 +257,79 @@ def _ssh_root(data):
             "permitrootlogin forced-commands-only": "restricted"}.get(lines[0], "lxcUnreadable")
 
 
+def _nft_input(data):
+    # Read only structural evidence. A rule can be a counter or an accept
+    # verdict, so its presence says nothing about effective protection.
+    try:
+        doc = json.loads(data)
+    except (ValueError, RecursionError):
+        return "lxcUnreadable"
+    entries = doc.get("nftables") if isinstance(doc, dict) else None
+    if (not isinstance(entries, list) or not entries or not isinstance(entries[0], dict)
+            or not isinstance(entries[0].get("metainfo"), dict)
+            or entries[0]["metainfo"].get("json_schema_version") != 1):
+        return "lxcUnreadable"
+    inputs, rules = set(), set()
+    drop = False
+    for entry in entries[1:]:
+        if not isinstance(entry, dict) or len(entry) != 1:
+            return "lxcUnreadable"
+        kind, obj = next(iter(entry.items()))
+        if not isinstance(obj, dict):
+            return "lxcUnreadable"
+        if kind not in ("chain", "rule"):
+            continue
+        key = (obj.get("family"), obj.get("table"), obj.get("name" if kind == "chain" else "chain"))
+        if not all(isinstance(part, str) and part for part in key):
+            return "lxcUnreadable"
+        if key[0] not in ("ip", "ip6", "inet"):
+            continue
+        if kind == "rule":
+            if not isinstance(obj.get("expr"), list) or not obj["expr"]:
+                return "lxcUnreadable"
+            rules.add(key)
+        elif obj.get("hook") == "input":
+            if obj.get("type") == "nat":
+                continue
+            if obj.get("type") != "filter" or obj.get("policy") not in ("accept", "drop"):
+                return "lxcUnreadable"
+            drop |= obj["policy"] == "drop"
+            inputs.add(key)
+    return "present" if drop or inputs & rules else "lxcNftEmpty"
+
+
 def ssh_root(ctx):
+    return _policy(ctx, SSH, _SSHD, _ssh_root, ("absent", "disabled", "restricted"),
+                   "lxcSshRootYes", "lxcSshUnknown")
+
+
+def nft_input(ctx):
+    return _policy(ctx, NFT, _NFT, _nft_input, ("present",), "lxcNftEmpty", "lxcNftUnknown")
+
+
+def _policy(ctx, check, argv, parse, normal, observation, unknown):
     targets = getattr(ctx, "lxc_targets", {})
     if not targets:
         return None
-    groups = {"absent": [], "disabled": [], "restricted": []}
+    groups = {name: [] for name in normal}
     affected = []
     found = unread = 0
     for vmid, identity in sorted(targets.items()):
         results = ctx._once(f"lxc:{vmid}:packages", lambda: _findings(ctx, vmid, identity))
-        state = results.get(SSH, "absent") if results is not None else "lxcUnreadable"
+        state = results.get(check, "absent") if results is not None else "lxcUnreadable"
         if state == "installed":
-            state = ctx._once(f"lxc:{vmid}:ssh", lambda: _policy_state(ctx, vmid, identity, _SSHD, _ssh_root))
+            state = ctx._once(f"lxc:{vmid}:{check}", lambda: _policy_state(ctx, vmid, identity, argv, parse))
         if state in groups:
             groups[state].append(str(vmid))
             continue
-        if state == "lxcSshRootYes":
+        if state == observation:
             found += 1
             level = audit_store.CLASS_OBSERVATION
         else:
             unread += 1
             level = audit_store.CLASS_UNVERIFIED
             if state != "lxcStopped":
-                state = "lxcSshUnknown"
+                state = unknown
         affected.append({"type": "lxc", "vmid": vmid, "guest_identity": identity,
                          "classification": level, "reason_key": state})
     return {"classification": audit_store.CLASS_OBSERVATION if found else

@@ -7286,6 +7286,8 @@
         "lxcFail2banUnknown": "Impossibile verificare lo stato del pacchetto o del servizio",
         "lxcSshUnknown": "Impossibile verificare il pacchetto o la regola del server OpenSSH",
         "lxcSshRootYes": "Il valore globale di PermitRootLogin è yes",
+        "lxcNftUnknown": "Impossibile verificare il pacchetto nftables o le sue regole",
+        "lxcNftEmpty": "Nessuna regola di ingresso o politica di scarto predefinita rilevata in nftables",
         "lxcKernelImage": "È installato un pacchetto con un’immagine del kernel",
         "lxcPrivilegedDocker": "Pacchetto Docker Engine installato in un container privilegiato",
         "lxcPartialPackages": "Installazione o configurazione di un pacchetto incompleta",
@@ -7612,6 +7614,14 @@
           "rationale": "Legge PermitRootLogin con sshd -T se è installato il server OpenSSH. L’accesso dipende anche dai blocchi Match, dai metodi di autenticazione e dallo stato del servizio.",
           "summary": {
             "result": "LXC {selected} · Sì (totale) {found} · Limitato {restricted} · No {disabled} · Pacchetto assente {absent} · Non verificato (totale) {unread}",
+            "evaluationFailed": "Non è stato possibile valutare il controllo"
+          }
+        },
+        "lxc_nft_input": {
+          "title": "Catene di ingresso di nftables nei LXC",
+          "rationale": "Cerca regole o una politica di scarto nelle catene di ingresso IPv4 o IPv6. Non valuta la protezione effettiva, altri firewall o le regole di Proxmox.",
+          "summary": {
+            "result": "LXC {selected} · Con regole o scarto {present} · Totale senza entrambi {found} · Non verificato {unread}",
             "evaluationFailed": "Non è stato possibile valutare il controllo"
           }
         },
@@ -8304,6 +8314,7 @@
       "run": "Valuta con i controlli LXC",
       "title": "Verifica dei pacchetti nei container LXC",
       "description": "Solo per questa valutazione, il controllo cerca immagini del kernel e pacchetti installati solo in parte nei container Debian e Ubuntu selezionati. Nei container privilegiati cerca anche i pacchetti di Docker Engine. Il controllo è in sola lettura. I container arrestati restano fermi.",
+      "nftInput": "Controlla anche le catene di ingresso di nftables.",
       "sshRoot": "Viene letta anche la regola globale di OpenSSH per root.",
       "select": "Seleziona fino a {limit} container",
       "fail2ban": "Se Fail2ban è installato, verifica il servizio e conta le jail e i blocchi attivi.",

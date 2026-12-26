@@ -7286,6 +7286,8 @@
         "lxcFail2banUnknown": "Det gick inte att verifiera paketets eller tjänstens status",
         "lxcSshUnknown": "Kunde inte verifiera OpenSSH-serverns paket eller policy",
         "lxcSshRootYes": "PermitRootLogin är globalt satt till yes",
+        "lxcNftUnknown": "Kunde inte verifiera nftables-paketet eller dess regler",
+        "lxcNftEmpty": "Inga inkommande regler eller förvald drop-policy hittades i nftables",
         "lxcKernelImage": "Ett paket med en kärnavbild är installerat",
         "lxcPrivilegedDocker": "Docker Engine-paket installerat i en privilegierad container",
         "lxcPartialPackages": "Ett paket har inte installerats eller konfigurerats klart",
@@ -7612,6 +7614,14 @@
           "rationale": "Läser PermitRootLogin med sshd -T när OpenSSH-servern är installerad. Inloggning beror också på Match-block, autentiseringsmetoder och tjänstens status.",
           "summary": {
             "result": "LXC {selected} · Ja (antal) {found} · Begränsad {restricted} · Nej {disabled} · Paket saknas {absent} · Ej verifierat (antal) {unread}",
+            "evaluationFailed": "Kontrollen kunde inte utvärderas"
+          }
+        },
+        "lxc_nft_input": {
+          "title": "Indatakedjor i nftables för LXC",
+          "rationale": "Söker efter regler eller en drop-policy i indatakedjor för IPv4 eller IPv6. Bedömer inte det faktiska skyddet, andra brandväggar eller Proxmox-regler.",
+          "summary": {
+            "result": "LXC {selected} · Med regler eller drop {present} · Antal utan båda {found} · Ej verifierat {unread}",
             "evaluationFailed": "Kontrollen kunde inte utvärderas"
           }
         },
@@ -8304,6 +8314,7 @@
       "run": "Utvärdera med LXC-kontroll",
       "title": "Paketkontroll i LXC",
       "description": "Endast vid denna granskning kontrolleras de valda Debian- och Ubuntu-containrarna för kärnavbilder, ofullständiga paketinstallationer och, i privilegierade containrar, Docker Engine-paket. Kontrollen läser bara data. Stoppade containrar startas inte.",
+      "nftInput": "Kontrollerar även indatakedjor i nftables.",
       "sshRoot": "Läser även den globala OpenSSH-policyn för root.",
       "select": "Välj högst {limit} containrar",
       "fail2ban": "Om Fail2ban är installerat kontrolleras tjänsten och antalet jails och aktiva blockeringar.",

@@ -7438,6 +7438,8 @@
         "lxcFail2banUnknown": "Stav balíka alebo služby sa nepodarilo overiť",
         "lxcSshUnknown": "Balík alebo politiku servera OpenSSH sa nepodarilo overiť",
         "lxcSshRootYes": "Globálna hodnota PermitRootLogin je yes",
+        "lxcNftUnknown": "Balík nftables alebo jeho pravidlá sa nepodarilo overiť",
+        "lxcNftEmpty": "V nftables sa nenašli vstupné pravidlá ani predvolená politika zahadzovania",
         "lxcKernelImage": "Je nainštalovaný balík s obrazom jadra",
         "lxcPrivilegedDocker": "Balík Docker Engine je nainštalovaný v privilegovanom kontajneri",
         "lxcPartialPackages": "Nedokončená inštalácia alebo konfigurácia balíka",
@@ -7469,6 +7471,7 @@
       "run": "Vyhodnotiť aj s kontrolou LXC",
       "title": "Kontrola balíkov v LXC",
       "description": "Len pri tomto hodnotení sa vo vybraných kontajneroch Debian a Ubuntu skontrolujú obrazy jadra, nedokončené inštalácie balíkov a v privilegovaných kontajneroch aj balíky Docker Engine. Kontrola iba číta údaje. Zastavené kontajnery zostanú zastavené.",
+      "nftInput": "Overia sa aj vstupné reťazce nftables.",
       "sshRoot": "Overí sa aj globálna politika OpenSSH pre root.",
       "select": "Vyberte najviac {limit} kontajnerov",
       "fail2ban": "Ak je Fail2ban nainštalovaný, overí službu a spočíta pravidlá jail a aktívne blokovania.",
@@ -7777,6 +7780,14 @@
           "rationale": "Ak je nainštalovaný server OpenSSH, príkaz sshd -T zistí hodnotu PermitRootLogin. Prihlásenie závisí aj od blokov Match, spôsobov overenia a stavu služby.",
           "summary": {
             "result": "LXC {selected} · Áno (spolu) {found} · Obmedzené {restricted} · Nie {disabled} · Balík chýba {absent} · Neoverené (spolu) {unread}",
+            "evaluationFailed": "Kontrolu sa nepodarilo vyhodnotiť"
+          }
+        },
+        "lxc_nft_input": {
+          "title": "Vstupné reťazce nftables v LXC",
+          "rationale": "Hľadá pravidlá alebo politiku zahadzovania vo vstupných reťazcoch IPv4 alebo IPv6. Nehodnotí skutočnú ochranu, iné firewally ani pravidlá Proxmoxu.",
+          "summary": {
+            "result": "LXC {selected} · S pravidlami alebo zahadzovaním {present} · Celkom bez oboch {found} · Neoverené {unread}",
             "evaluationFailed": "Kontrolu sa nepodarilo vyhodnotiť"
           }
         },

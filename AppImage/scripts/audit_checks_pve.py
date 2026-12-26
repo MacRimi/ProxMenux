@@ -436,6 +436,11 @@ def _lxc_ssh_root(ctx):
     return audit_lxc.ssh_root(ctx)
 
 
+@register(audit_lxc.NFT, AREA_GUESTS, "INFO")
+def _lxc_nft_input(ctx):
+    return audit_lxc.nft_input(ctx)
+
+
 @register(audit_lxc.DOCKER, AREA_GUESTS, "INFO")
 def _lxc_privileged_docker(ctx):
     return audit_lxc.packages(ctx, audit_lxc.DOCKER)

@@ -7286,6 +7286,8 @@
         "lxcFail2banUnknown": "Impossible de vérifier l’état du paquet ou du service",
         "lxcSshUnknown": "Impossible de vérifier le paquet ou la règle du serveur OpenSSH",
         "lxcSshRootYes": "La valeur globale de PermitRootLogin est yes",
+        "lxcNftUnknown": "Impossible de vérifier le paquet nftables ou ses règles",
+        "lxcNftEmpty": "Aucune règle d’entrée ni politique de rejet par défaut détectée dans nftables",
         "lxcKernelImage": "Un paquet d’image du noyau est installé",
         "lxcPrivilegedDocker": "Paquet Docker Engine installé dans un conteneur privilégié",
         "lxcPartialPackages": "Installation ou configuration d’un paquet inachevée",
@@ -7612,6 +7614,14 @@
           "rationale": "Lit PermitRootLogin avec sshd -T si le serveur OpenSSH est installé. La connexion dépend aussi des blocs Match, des méthodes d’authentification et de l’état du service.",
           "summary": {
             "result": "LXC {selected} · Oui (total) {found} · Restreint {restricted} · Non {disabled} · Paquet absent {absent} · Non vérifié (total) {unread}",
+            "evaluationFailed": "La vérification n'a pas pu être évaluée"
+          }
+        },
+        "lxc_nft_input": {
+          "title": "Chaînes d’entrée nftables des LXC",
+          "rationale": "Recherche des règles ou une politique de rejet sur les chaînes d’entrée IPv4 ou IPv6. La protection réelle, les autres pare-feu et les règles Proxmox ne sont pas évalués.",
+          "summary": {
+            "result": "LXC {selected} · Avec règles ou rejet {present} · Total sans les deux {found} · Non vérifié {unread}",
             "evaluationFailed": "La vérification n'a pas pu être évaluée"
           }
         },
@@ -8304,6 +8314,7 @@
       "run": "Évaluer avec les contrôles LXC",
       "title": "Vérification des paquets dans les LXC",
       "description": "Pour cette évaluation uniquement, la vérification recherche les images du noyau, les installations de paquets incomplètes et, dans les conteneurs privilégiés, les paquets Docker Engine. Elle se limite à la lecture des conteneurs Debian et Ubuntu sélectionnés. Les conteneurs arrêtés le restent.",
+      "nftInput": "Vérifie aussi les chaînes d’entrée nftables.",
       "sshRoot": "La règle globale OpenSSH pour root est également vérifiée.",
       "select": "Sélectionnez jusqu’à {limit} conteneurs",
       "fail2ban": "Si Fail2ban est installé, vérifie le service et compte les jails et les blocages actifs.",

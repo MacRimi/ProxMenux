@@ -44,6 +44,7 @@ EXPECTED = {
     "system.update_chain": "conformant", "system.notification_delivery": "conformant",
     "guests.lxc_fail2ban": "conformant",
     "guests.lxc_ssh_root": "conformant",
+    "guests.lxc_nft_input": "unverified",
     "guests.lxc_kernel_images": "conformant",
     "guests.lxc_privileged_docker": "conformant", "guests.lxc_partial_packages": "conformant",
     "guests.privileged_containers": "conformant", "guests.qemu_without_agent": "conformant",
@@ -701,6 +702,10 @@ class LxcKernelTests(unittest.TestCase):
             if isinstance(self.ssh, Exception):
                 raise self.ssh
             return self.ssh
+        if args == ["/usr/sbin/nft", "-j", "list", "ruleset"]:
+            if isinstance(self.nft, Exception):
+                raise self.nft
+            return self.nft
         if args == ["/bin/cat", "/etc/os-release"]:
             return self.release
         if args == ["/usr/bin/systemctl", "show", "--no-pager",
@@ -840,6 +845,42 @@ class LxcKernelTests(unittest.TestCase):
         self.argv.clear()
         self.assertEqual(checks._lxc_ssh_root(self.ctx)["classification"], "unverified")
         self.assertEqual(self.argv, [])
+
+    def test_nft_input_evidence_is_scoped_to_hook_family_and_table(self):
+        check = checks._lxc_nft_input
+        self.assertEqual(self.result(check)["classification"], "unverified")
+        self.packages += "installed nftables\n"
+        chain = {"family": "inet", "table": "filter", "name": "local", "type": "filter", "hook": "input", "policy": "accept"}
+        rule = {"family": "inet", "table": "filter", "chain": "local", "expr": [{"accept": None}]}
+        def document(*rows):
+            return json.dumps({"nftables": [{"metainfo": {"json_schema_version": 1}}, *rows]})
+        for self.nft in (document(), document({"chain": chain}),
+                         document({"chain": dict(chain, type="nat")}, {"rule": rule}),
+                         document({"chain": dict(chain, hook="forward")}, {"rule": rule}),
+                         document({"chain": chain}, {"rule": dict(rule, family="ip")}),
+                         document({"chain": chain}, {"rule": dict(rule, table="other")})):
+            result = self.result(check)
+            self.assertEqual(result["classification"], "observation")
+            self.assertEqual(result["affected"][0]["reason_key"], "lxcNftEmpty")
+        self.nft = document({"chain": dict(chain, policy="drop")})
+        self.assertEqual(self.result(check)["summary_params"]["present"], "101")
+        self.nft = document({"chain": chain}, {"rule": dict(rule, comment="<script>")})
+        self.argv.clear()
+        self.assertEqual(check(self.ctx)["classification"], "conformant")
+        self.assertNotIn("<script>", json.dumps(check(self.ctx)))
+        self.assertEqual(len(self.argv), 7)
+
+    def test_nft_input_read_failures_are_not_empty_firewalls(self):
+        self.packages += "installed nftables\n"
+        for self.nft in ("", "{}", '{"nftables":[]}', '{"nftables":[{"metainfo":{}},{"chain":{}}]}',
+                         "[" * 2000, audit_lxc.native.ProbeError("output_limit"),
+                         audit_lxc.native.ProbeError("timeout")):
+            result = self.result(checks._lxc_nft_input)
+            self.assertTrue(result["incomplete"])
+            self.assertEqual(result["classification"], "unverified")
+            self.assertEqual(result["affected"][0]["reason_key"], "lxcNftUnknown")
+        self.status = "status: stopped"
+        self.assertEqual(self.result(checks._lxc_nft_input)["affected"][0]["reason_key"], "lxcStopped")
 
     def test_engine_package_in_privileged_configuration_only(self):
         for extra, expected in (("", "observation"), ("unprivileged: 0\n", "observation"),

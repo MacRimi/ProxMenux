@@ -93,6 +93,12 @@ for (const locale of ['en', 'es', 'de', 'fr', 'it', 'pt', 'ru', 'sk', 'sv']) {
   const sshPanel = render(locale, [ssh], 'complete', 'diagnostic').html;
   assert(sshPanel.includes(esc(t('audit.presentation.reasons.lxcSshRootYes'))));
   assert(sshPanel.includes(esc(t('audit.checks.guests.lxc_ssh_root.summary.result', ssh.summary_params))));
+  const nft = {...finding('guests.lxc_nft_input', 'observation', 'INFO'),
+    summary_key: 'result', summary_params: {selected: '101, 102', found: 1, unread: 0, present: '102'},
+    affected: [{type: 'lxc', vmid: 101, classification: 'observation', reason_key: 'lxcNftEmpty'}]};
+  const nftPanel = render(locale, [nft], 'complete', 'diagnostic').html;
+  assert(nftPanel.includes(esc(t('audit.presentation.reasons.lxcNftEmpty'))));
+  assert(nftPanel.includes(esc(t('audit.checks.guests.lxc_nft_input.summary.result', nft.summary_params))));
   const service = {...finding('guests.lxc_fail2ban', 'observation', 'INFO'),
     summary_key: 'result', summary_params: {selected: '101, 102, 103', found: 1, unread: 0, running: '102', absent: '103'},
     affected: [{type: 'lxc', vmid: 101, classification: 'observation', reason_key: 'lxcFail2banInactive'}]};
