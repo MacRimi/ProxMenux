@@ -22,7 +22,7 @@
           "p": "<strong>Run assessment</strong> starts a run with the profile selected in <strong>Report</strong>. The view shows the date of the last run and how long ago it was."
         },
         {
-          "p": "In Full audit or Quick diagnosis, choose <strong>Assess with LXC checks</strong> to check up to eight Debian or Ubuntu containers for kernel images, incomplete packages and Docker Engine packages in privileged containers. Only administrators can select containers, for this run only. Stopped or unreadable containers are marked unverified."
+          "p": "In Full audit or Quick diagnosis, choose <strong>Assess with LXC checks</strong> to check up to eight Debian or Ubuntu containers for kernel images, incomplete packages and Docker Engine packages in privileged containers. Only administrators can select containers, for this run only. Stopped or unreadable containers are marked unverified. The report flags releases whose standard support has ended or will end within 90 days. If the date is unknown, check the host’s distro-info-data package."
         }
       ]
     },

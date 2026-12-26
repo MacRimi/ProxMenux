@@ -7755,6 +7755,9 @@
         "lxcKernelImage": "Kernel image package installed",
         "lxcPrivilegedDocker": "Docker Engine package installed in a privileged container",
         "lxcPartialPackages": "Package installation or configuration incomplete",
+        "lxcSupportSoon": "Standard support for {release} ends on {date}.",
+        "lxcSupportEnded": "Standard support for {release} ended on {date}.",
+        "lxcSupportUnknown": "Could not verify the release or its support dates.",
         "lxcStopped": "Container stopped. Not assessed.",
         "lxcUnreadable": "Container changed or package data unavailable",
         "runsPrivileged": "Runs privileged, sharing the host user namespace",
@@ -7781,8 +7784,8 @@
     "stale": "{days} days ago",
     "lxc": {
       "run": "Assess with LXC checks",
-      "title": "LXC package checks",
-      "description": "For this assessment only, check the selected Debian and Ubuntu containers for kernel images, incomplete package installations and Docker Engine packages in privileged containers. Checks are read-only. Stopped containers stay stopped.",
+      "title": "LXC package and release checks",
+      "description": "For this assessment only, check the selected Debian and Ubuntu containers for kernel images, incomplete package installations and Docker Engine packages in privileged containers. Checks are read-only. Stopped containers stay stopped. Also check standard OS support.",
       "select": "Select up to {limit} containers",
       "empty": "No eligible Debian or Ubuntu containers on this node.",
       "unavailable": "Could not load the container list."
@@ -8099,6 +8102,14 @@
           "rationale": "Checks whether docker.io or docker-ce is installed in the selected containers configured as privileged. This check does not determine whether Docker is running.",
           "summary": {
             "result": "LXC {selected} · Privileged with Docker packages {found} · Unverified {unread}",
+            "evaluationFailed": "The check could not be evaluated"
+          }
+        },
+        "lxc_release_support": {
+          "title": "Standard support for LXC releases",
+          "rationale": "Checks whether standard support has ended or will end within 90 days. Dates come from distro-info-data on the host. Debian LTS, ELTS and Ubuntu Pro coverage are outside this check.",
+          "summary": {
+            "result": "LXC {selected} · Near or past end of support {found} · Unverified {unread}",
             "evaluationFailed": "The check could not be evaluated"
           }
         },

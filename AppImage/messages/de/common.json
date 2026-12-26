@@ -7292,6 +7292,9 @@
         "lxcKernelImage": "Ein Kernel-Image-Paket ist installiert",
         "lxcPrivilegedDocker": "Docker-Engine-Paket in einem privilegierten Container installiert",
         "lxcPartialPackages": "Paketinstallation oder -konfiguration unvollständig",
+        "lxcSupportSoon": "Der Standardsupport für {release} endet am {date}.",
+        "lxcSupportEnded": "Der Standardsupport für {release} endete am {date}.",
+        "lxcSupportUnknown": "Version oder Supportzeitraum konnte nicht ermittelt werden.",
         "lxcStopped": "Container gestoppt. Nicht geprüft.",
         "lxcUnreadable": "Der Container wurde geändert oder die Paketdaten sind nicht verfügbar",
         "runsPrivileged": "Läuft privilegiert und teilt den Benutzernamensraum des Hosts",
@@ -7623,6 +7626,14 @@
           "rationale": "Prüft, ob docker.io oder docker-ce in den ausgewählten privilegierten Containern installiert ist. Ob Docker läuft, wird nicht geprüft.",
           "summary": {
             "result": "LXC {selected} · Privilegiert mit Docker-Paketen {found} · Ungeprüft {unread}",
+            "evaluationFailed": "Die Überprüfung konnte nicht ausgewertet werden"
+          }
+        },
+        "lxc_release_support": {
+          "title": "Standardsupport für das Betriebssystem in LXC",
+          "rationale": "Prüft anhand von distro-info-data auf dem Host, ob der Standardsupport bereits abgelaufen ist oder innerhalb von 90 Tagen endet. Debian LTS, ELTS und Ubuntu Pro werden dabei nicht berücksichtigt.",
+          "summary": {
+            "result": "LXC {selected} · Support abgelaufen oder bald fällig {found} · Ungeprüft {unread}",
             "evaluationFailed": "Die Überprüfung konnte nicht ausgewertet werden"
           }
         },
@@ -8297,8 +8308,8 @@
     },
     "lxc": {
       "run": "Mit LXC-Prüfung auswerten",
-      "title": "Paketprüfung in LXC",
-      "description": "Nur für diese Auswertung werden die ausgewählten Debian- und Ubuntu-Container auf Kernel-Images, unvollständig installierte Pakete und bei privilegierten Containern auf Docker-Engine-Pakete geprüft. Die Prüfung liest nur Daten. Gestoppte Container bleiben gestoppt.",
+      "title": "Paket- und Supportprüfung in LXC",
+      "description": "Nur für diese Auswertung werden die ausgewählten Debian- und Ubuntu-Container auf Kernel-Images, unvollständig installierte Pakete und bei privilegierten Containern auf Docker-Engine-Pakete geprüft. Die Prüfung liest nur Daten. Gestoppte Container bleiben gestoppt. Auch der Standardsupport für das Betriebssystem wird geprüft.",
       "select": "Bis zu {limit} Container auswählen",
       "empty": "Auf diesem Knoten gibt es keine geeigneten Debian- oder Ubuntu-Container.",
       "unavailable": "Die Containerliste konnte nicht geladen werden."

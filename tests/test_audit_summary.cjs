@@ -76,15 +76,18 @@ for (const locale of ['en', 'es', 'de', 'fr', 'it', 'pt', 'ru', 'sk', 'sv']) {
     ['lxc_kernel_images', 'lxcKernelImage', 'warning'],
     ['lxc_privileged_docker', 'lxcPrivilegedDocker', 'observation'],
     ['lxc_partial_packages', 'lxcPartialPackages', 'warning'],
+    ['lxc_release_support', 'lxcSupportSoon', 'warning'],
   ].map(([check, reason, classification]) => ({
     ...finding('guests.' + check, 'warn', classification === 'observation' ? 'INFO' : 'WARNING'),
     classification, summary_key: 'result', summary_params: {selected: '101', found: 1, unread: 0},
-    affected: [{type: 'lxc', vmid: 101, classification, reason_key: reason}],
+    affected: [{type: 'lxc', vmid: 101, classification, reason_key: reason,
+               ...(check === 'lxc_release_support' ? { release: 'Debian 12', support_end: '2026-07-11' } : {})}],
   }));
   const guest = render(locale, lxc, 'complete', 'diagnostic');
   assert(guest.html.includes(action));
   for (const item of lxc) {
-    assert(guest.html.includes(esc(t('audit.presentation.reasons.' + item.affected[0].reason_key))));
+    assert(guest.html.includes(esc(t('audit.presentation.reasons.' + item.affected[0].reason_key,
+      { release: 'Debian 12', date: '2026-07-11' }))));
     assert(guest.html.includes(esc(t('audit.checks.' + item.check_id + '.summary.result', item.summary_params))));
   }
   assert(html.includes(`aria-label="${t('audit.results')}"`));
@@ -92,6 +95,7 @@ for (const locale of ['en', 'es', 'de', 'fr', 'it', 'pt', 'ru', 'sk', 'sv']) {
     t('audit.checks.hardware.disk_service_life.title'), t('audit.checks.security.lynis_warnings.title'),
   ].join(' · ')}))));
   assert.equal((html.match(/h-6 gap-1.5 whitespace-nowrap px-2.5 py-0 text-xs/g) || []).length, 3);
+  assert(guest.html.includes('Debian 12') && guest.html.includes('2026-07-11'));
   assert(html.includes('flex max-w-full flex-wrap items-center gap-2'));
   assert(!render(locale, [], 'complete').html.includes('role="alert"'));
   assert(!render(locale, []).html.includes(`aria-label="${t('audit.severityGroup')}"`));

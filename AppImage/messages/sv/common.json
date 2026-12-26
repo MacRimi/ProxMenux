@@ -7292,6 +7292,9 @@
         "lxcKernelImage": "Ett paket med en kärnavbild är installerat",
         "lxcPrivilegedDocker": "Docker Engine-paket installerat i en privilegierad container",
         "lxcPartialPackages": "Ett paket har inte installerats eller konfigurerats klart",
+        "lxcSupportSoon": "Standardsupporten för {release} upphör {date}.",
+        "lxcSupportEnded": "Standardsupporten för {release} upphörde {date}.",
+        "lxcSupportUnknown": "Det gick inte att verifiera versionen eller supportperioden.",
         "lxcStopped": "Containern är stoppad. Ingen kontroll gjordes.",
         "lxcUnreadable": "Containern har ändrats eller paketuppgifterna är inte tillgängliga",
         "runsPrivileged": "Körs privilegierat och delar värdens användarnamnrymd",
@@ -7623,6 +7626,14 @@
           "rationale": "Kontrollerar om paketet docker.io eller docker-ce är installerat i de valda privilegierade containrarna. Kontrollen visar inte om Docker körs.",
           "summary": {
             "result": "LXC {selected} · Privilegierade med Docker-paket {found} · Ej verifierade {unread}",
+            "evaluationFailed": "Kontrollen kunde inte utvärderas"
+          }
+        },
+        "lxc_release_support": {
+          "title": "Standardsupport för operativsystemet i LXC",
+          "rationale": "Kontrollerar om standardsupporten har upphört eller upphör inom 90 dagar enligt distro-info-data på värden. Kontrollen omfattar inte utökad support via Debian LTS, ELTS eller Ubuntu Pro.",
+          "summary": {
+            "result": "LXC {selected} · Supporten har upphört eller upphör snart {found} · Ej verifierade {unread}",
             "evaluationFailed": "Kontrollen kunde inte utvärderas"
           }
         },
@@ -8297,8 +8308,8 @@
     },
     "lxc": {
       "run": "Utvärdera med LXC-kontroll",
-      "title": "Paketkontroll i LXC",
-      "description": "Endast vid denna granskning kontrolleras de valda Debian- och Ubuntu-containrarna för kärnavbilder, ofullständiga paketinstallationer och, i privilegierade containrar, Docker Engine-paket. Kontrollen läser bara data. Stoppade containrar startas inte.",
+      "title": "Paket och systemstöd i LXC",
+      "description": "Endast vid denna granskning kontrolleras de valda Debian- och Ubuntu-containrarna för kärnavbilder, ofullständiga paketinstallationer och, i privilegierade containrar, Docker Engine-paket. Kontrollen läser bara data. Stoppade containrar startas inte. Kontrollen omfattar även operativsystemets standardsupport.",
       "select": "Välj högst {limit} containrar",
       "empty": "Inga lämpliga Debian- eller Ubuntu-containrar på den här noden.",
       "unavailable": "Det gick inte att läsa in listan över containrar."

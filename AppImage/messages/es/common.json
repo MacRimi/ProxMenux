@@ -7445,6 +7445,9 @@
         "lxcKernelImage": "Hay un paquete de imagen de kernel instalado",
         "lxcPrivilegedDocker": "Paquete de Docker Engine instalado en un contenedor privilegiado",
         "lxcPartialPackages": "Hay paquetes a medio instalar o configurar",
+        "lxcSupportSoon": "El soporte estándar de {release} termina el {date}.",
+        "lxcSupportEnded": "El soporte estándar de {release} terminó el {date}.",
+        "lxcSupportUnknown": "No se han podido verificar la versión o las fechas de soporte.",
         "lxcStopped": "Contenedor apagado. Sin evaluar.",
         "lxcUnreadable": "El contenedor ha cambiado o no se han podido consultar los paquetes",
         "runsPrivileged": "Se ejecuta con privilegios, compartiendo el espacio de nombres de usuario del host",
@@ -7781,6 +7784,14 @@
           "rationale": "Comprueba si docker.io o docker-ce está instalado en los contenedores seleccionados configurados como privilegiados. La comprobación no indica si Docker está en ejecución.",
           "summary": {
             "result": "LXC {selected} · Privilegiados con paquetes de Docker {found} · Sin verificar {unread}",
+            "evaluationFailed": "No se pudo evaluar la comprobación"
+          }
+        },
+        "lxc_release_support": {
+          "title": "Soporte estándar del sistema en los LXC",
+          "rationale": "Comprueba si el soporte estándar ha terminado o termina en los próximos 90 días. Las fechas proceden de distro-info-data en el host. La comprobación no incluye la cobertura de Debian LTS, ELTS ni Ubuntu Pro.",
+          "summary": {
+            "result": "LXC {selected} · Con soporte vencido o próximo a vencer {found} · Sin verificar {unread}",
             "evaluationFailed": "No se pudo evaluar la comprobación"
           }
         },
@@ -8456,8 +8467,8 @@
     },
     "lxc": {
       "run": "Evaluar con comprobaciones en LXC",
-      "title": "Comprobación de paquetes en LXC",
-      "description": "Solo para esta evaluación, se buscan imágenes del kernel, paquetes a medio instalar o configurar y paquetes de Docker Engine en contenedores privilegiados. La consulta en los LXC Debian y Ubuntu seleccionados es de solo lectura. Los contenedores apagados siguen apagados.",
+      "title": "Paquetes y soporte del sistema en los LXC",
+      "description": "Solo para esta evaluación, se buscan imágenes del kernel, paquetes a medio instalar o configurar y paquetes de Docker Engine en contenedores privilegiados. La consulta en los LXC Debian y Ubuntu seleccionados es de solo lectura. Los contenedores apagados siguen apagados. También se comprueba el soporte estándar del sistema operativo.",
       "select": "Elige hasta {limit} contenedores",
       "empty": "No hay contenedores Debian o Ubuntu compatibles en este nodo.",
       "unavailable": "No se pudo cargar la lista de contenedores."
