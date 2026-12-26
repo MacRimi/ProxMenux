@@ -5,6 +5,7 @@ import hashlib
 import re
 import time
 
+import audit_lxc_activity
 import guest_exec
 import native_app_discovery as native
 import audit_store
@@ -49,7 +50,8 @@ def selection(items, profile, areas):
         raise ValueError
     selected = {}
     for item in items:
-        if not isinstance(item, dict) or set(item) != {"vmid", "identity"}:
+        if (not isinstance(item, dict) or set(item) - {"tls"} != {"vmid", "identity"}
+                or not isinstance(item.get("tls", False), bool)):
             raise ValueError
         vmid, identity = item["vmid"], item["identity"]
         if (type(vmid) is not int or not 100 <= vmid <= 999999999 or vmid in selected
@@ -123,7 +125,7 @@ def _read(vmid, argv, deadline):
     return native.bounded_run(command, deadline)
 
 
-def _inspect(ctx, vmid, identity):
+def _inspect(ctx, vmid, identity, observations):
     # Share the Monitor's local-CT, OCI, state and update-lock guards. Each
     # read has a 3 s / 64 KiB cap and shares the check's overall deadline.
     deadline = min(ctx._check_deadline, time.monotonic() + 8)
@@ -136,6 +138,10 @@ def _inspect(ctx, vmid, identity):
         release = _read(vmid, _RELEASE, deadline)
         if re.findall(r"^ID=(.*)$", release, re.M) not in ([system], [f'"{system}"'], [f"'{system}'"]):
             raise native.ProbeError("unsupported_guest")
+        if str(vmid) in ctx.lxc_activity:
+            _verify(ctx.node, vmid, identity)
+            observations[str(vmid)] = audit_lxc_activity.sample(
+                vmid, config, _read, vmid in ctx.lxc_tls, deadline)
         _verify(ctx.node, vmid, identity)
         found = _packages(_read(vmid, _PACKAGES, deadline), config)
         native._guard(vmid, deadline, run)
@@ -145,7 +151,11 @@ def _inspect(ctx, vmid, identity):
 
 def _findings(ctx, vmid, identity):
     try:
-        return _inspect(ctx, vmid, identity)
+        # Publish only after the final identity and state checks succeed.
+        observations = {}
+        findings = _inspect(ctx, vmid, identity, observations)
+        ctx.lxc_activity.update(observations)
+        return findings
     except (native.ProbeError, OSError, UnicodeError) as exc:
         # Only fixed codes reach the report. Never forward diagnostics.
         stopped = isinstance(exc, native.ProbeError) and str(exc) == "guest_stopped"

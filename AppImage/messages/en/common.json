@@ -8719,6 +8719,26 @@
         "monitor": "ProxMenux Monitor"
       }
     },
+    "activity": {
+      "title": "Selected LXCs",
+      "changed": "LXCs with changes",
+      "notice": "The report stores configuration fingerprints, a marker for the current container instance and a count of processes killed for lack of memory. TLS is optional for each LXC.",
+      "tlsOpt": "Check the default TLS certificate on 127.0.0.1:443 inside LXC {id}",
+      "oom": "OOM kills · {count}",
+      "unread": "Activity unavailable",
+      "expired": "TLS expired · {date}",
+      "soon": "TLS expires within 30 days · {date}",
+      "later": "TLS expires · {date}",
+      "noTls": "TLS expiry unknown",
+      "storage": "Storage changed",
+      "devices": "Devices changed",
+      "network": "Network changed",
+      "resources": "Resources changed",
+      "access": "Permissions changed",
+      "session": "Restart or replacement",
+      "nodeBoot": "Host restarted",
+      "note": "OOM counts cover the current cgroup. Changes compare the same VMID to the baseline. A new process alone cannot explain why the container restarted."
+    },
     "comparison": {
       "loading": "Comparing with the reference run…",
       "failed": "The reference run could not be set",

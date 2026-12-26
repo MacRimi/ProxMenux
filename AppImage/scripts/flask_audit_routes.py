@@ -25,6 +25,7 @@ try:
     import audit_store
     import audit_checks
     import audit_lxc
+    import audit_lxc_activity
     import audit_checks_pve  # noqa: F401 — importing registers the checks
     import audit_inventory
     import audit_profiles
@@ -271,6 +272,7 @@ def compare():
             "success": True,
             "from": base,
             "to": other,
+            "lxc_changes": audit_lxc_activity.changes(audit_store.get_run(base), audit_store.get_run(other)),
             **audit_checks.compare_runs(base, other),
         })
     except Exception as e:

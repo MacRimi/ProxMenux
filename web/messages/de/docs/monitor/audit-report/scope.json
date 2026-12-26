@@ -22,7 +22,8 @@
               "Der Speicherzustand, wie ihn Proxmox VE erfasst.",
               "Die verfügbare Historie von Backups und Verifizierungen.",
               "SMART-Daten und die Ereignisse, die der Monitor gesammelt hat.",
-              "Der Zustand von Diensten, Cluster, HA und lokalen Quellen."
+              "Der Zustand von Diensten, Cluster, HA und lokalen Quellen.",
+              "Für jeden ausgewählten LXC zeigt der Bericht die Anzahl der OOM-Kills in der aktuellen cgroup. Er vergleicht Konfigurationsprüfsummen und Containerinstanz mit derselben VMID im Referenzbericht. Die optionale TLS-Prüfung liest das Standardzertifikat auf 127.0.0.1:443 im Container und weist auf einen Ablauf innerhalb von 30 Tagen hin. Sie prüft weder die Vertrauenskette noch Zertifikate für einzelne Domains."
             ]
           }
         }

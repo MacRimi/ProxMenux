@@ -22,7 +22,8 @@
               "Lagringens tillstånd som det är känt för Proxmox VE.",
               "Den tillgängliga historien om säkerhetskopior och verifieringar.",
               "SMART data och de händelser som Monitor har samlat in.",
-              "Tillstånd för tjänster, kluster, HA och lokala källor."
+              "Tillstånd för tjänster, kluster, HA och lokala källor.",
+              "För varje vald LXC visar rapporten på skärmen antalet processer som avslutats på grund av minnesbrist i aktuell cgroup. Konfigurationens kontrollsummor och containerinstansen jämförs med samma VMID i referensrapporten. En valfri kontroll läser standardcertifikatet för TLS på 127.0.0.1:443 i containern och visar om det löper ut inom 30 dagar. Varken förtroendekedjan eller certifikat för enskilda domäner kontrolleras."
             ]
           }
         }

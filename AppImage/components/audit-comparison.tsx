@@ -46,7 +46,13 @@ interface Finding {
   affected_count?: number
 }
 
+export type LxcActivity = Record<string, {
+  kills: number | null
+  tls?: { date: string; state: "expired" | "soon" | "later" } | null
+} | null>
+
 interface Comparison {
+  lxc_changes?: Record<string, string[]>
   from: string
   to: string
   new: Finding[]
@@ -81,7 +87,40 @@ const GROUPS = [
   { key: "retired", Icon: Flag, tone: "text-muted-foreground" },
 ] as const
 
-export function AuditComparison({ runId, isBaseline, onBaselineSet }: {
+export function LxcObservations({ activity, changes }: {
+  activity: LxcActivity
+  changes?: Comparison["lxc_changes"]
+}) {
+  const t = useT()
+  return (
+    <section className="rounded-md border px-3 py-2 text-sm">
+      <h4 className="mb-1 font-medium">{t("audit.activity.title")}</h4>
+      {Object.entries(activity).map(([id, row]) => (
+        <div key={id} className="flex flex-wrap items-center gap-2 py-1">
+          <span className="font-mono">LXC {id}</span>
+          {row?.kills == null
+            ? <span className="text-muted-foreground">{t("audit.activity.unread")}</span>
+            : <span className={row.kills ? "font-medium text-amber-700 dark:text-amber-300" : "text-muted-foreground"}>
+                {t("audit.activity.oom", { count: String(row.kills) })}
+              </span>}
+          {row && "tls" in row && (
+            <Badge variant="outline" className={row.tls?.state === "expired" ? "text-destructive" :
+              row.tls?.state === "soon" ? "text-amber-700 dark:text-amber-300" : ""}>
+              {row.tls ? t(`audit.activity.${row.tls.state}`, { date: row.tls.date }) : t("audit.activity.noTls")}
+            </Badge>
+          )}
+          {changes?.[id]?.map(key => (
+            <Badge variant="outline" key={key}>{t(`audit.activity.${key}`)}</Badge>
+          ))}
+        </div>
+      ))}
+      <p className="mt-1 text-xs text-muted-foreground">{t("audit.activity.note")}</p>
+    </section>
+  )
+}
+
+export function AuditComparison({ runId, isBaseline, onBaselineSet, activity }: {
+  activity?: LxcActivity
   runId: string
   isBaseline: boolean
   onBaselineSet: () => void
@@ -173,12 +212,16 @@ export function AuditComparison({ runId, isBaseline, onBaselineSet }: {
     ? GROUPS.map((g) => ({ ...g, n: (comparison[g.key] || []).length }))
         .filter((g) => g.n > 0)
     : []
+  const hasDetails = counts.length > 0 || !!comparison?.unchanged?.length
   const comparable = comparison && comparison.from !== comparison.to
+  const changes = comparable && comparison.to === runId ? comparison.lxc_changes : undefined
+  const changedGuests = Object.keys(changes ?? {}).length
 
   return (
     <div className="space-y-2">
       {error && <p className="text-xs text-red-400">{error}</p>}
 
+      {activity && <LxcObservations activity={activity} changes={changes} />}
       {!comparable ? (
         <p className="text-sm text-muted-foreground">
           {baseline ? t("audit.comparison.isBaseline") : t("audit.comparison.noBaseline")}
@@ -188,12 +231,13 @@ export function AuditComparison({ runId, isBaseline, onBaselineSet }: {
           <button
             type="button"
             onClick={() => setOpen((v) => !v)}
-            aria-expanded={open}
+            disabled={!hasDetails}
+            aria-expanded={hasDetails ? open : undefined}
             className="flex w-full flex-wrap items-center gap-2 rounded-md -mx-2 px-2 py-1
-                       text-left hover:bg-white/5 transition-colors cursor-pointer"
+                       text-left enabled:hover:bg-white/5 transition-colors enabled:cursor-pointer"
           >
-            {open ? <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                  : <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />}
+            {hasDetails && (open ? <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                  : <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />)}
             <TrendingUp className="h-4 w-4 shrink-0 text-blue-500" />
             <span className="text-sm text-muted-foreground">
               {t("audit.comparison.since", {
@@ -202,7 +246,8 @@ export function AuditComparison({ runId, isBaseline, onBaselineSet }: {
                   : t("audit.comparison.previousRun"),
               })}
             </span>
-            {counts.length === 0 ? (
+            {changedGuests > 0 && <Badge variant="outline">{t("audit.activity.changed")} · {changedGuests}</Badge>}
+            {counts.length === 0 && !changedGuests ? (
               <Badge variant="outline" className="text-sm">
                 {t("audit.comparison.noChange")}
               </Badge>
@@ -215,7 +260,7 @@ export function AuditComparison({ runId, isBaseline, onBaselineSet }: {
             ))}
           </button>
 
-          {open && (
+          {open && hasDetails && (
             <div className="space-y-3 pl-6">
               {GROUPS.filter((g) => (comparison[g.key] || []).length > 0).map(
                 ({ key, Icon, tone }) => (

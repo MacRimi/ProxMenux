@@ -8242,6 +8242,26 @@
       },
       "countOne": "{count} Änderung"
     },
+    "activity": {
+      "title": "Ausgewählte LXC",
+      "changed": "LXC mit Änderungen",
+      "notice": "Der Bericht speichert Prüfsummen der Konfiguration, eine Kennung der aktuellen Containerinstanz und die Anzahl der wegen Speichermangels beendeten Prozesse. TLS lässt sich für jeden LXC einzeln prüfen.",
+      "tlsOpt": "Standard-TLS-Zertifikat auf 127.0.0.1:443 im LXC {id} prüfen",
+      "oom": "Wegen Speichermangels beendet · {count}",
+      "unread": "Aktivität nicht verfügbar",
+      "expired": "TLS abgelaufen · {date}",
+      "soon": "TLS läuft in höchstens 30 Tagen ab · {date}",
+      "later": "TLS läuft am {date} ab",
+      "noTls": "TLS-Ablaufdatum unbekannt",
+      "storage": "Speicher geändert",
+      "devices": "Geräte geändert",
+      "network": "Netzwerk geändert",
+      "resources": "Ressourcen geändert",
+      "access": "Berechtigungen geändert",
+      "session": "Neustart oder Austausch",
+      "nodeBoot": "Host neu gestartet",
+      "note": "Der OOM-Zähler gilt für die aktuelle cgroup. Verglichen wird dieselbe VMID mit der Referenzprüfung. Ein neuer Prozess allein verrät nicht die Ursache des Neustarts."
+    },
     "comparison": {
       "loading": "Vergleich mit dem Referenzlauf…",
       "failed": "Der Referenzlauf konnte nicht gesetzt werden",
