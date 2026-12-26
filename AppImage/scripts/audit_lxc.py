@@ -246,7 +246,7 @@ def _service_states(text):
             continue
         # A long-running service can retain a large historical restart count.
         # Require a current retry AND a failure in the very same record.
-        if active == "activating" and fields["SubState"] == "auto-restart":
+        if active == "activating" and fields["SubState"] in ("auto-restart", "auto-restart-queued"):
             if fields["Result"] in ("exit-code", "signal", "core-dump", "timeout",
                                     "watchdog", "oom-kill", "resources", "protocol"):
                 restarting |= int(fields["NRestarts"]) >= 3

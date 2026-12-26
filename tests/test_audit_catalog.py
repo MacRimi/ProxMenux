@@ -796,7 +796,8 @@ class LxcKernelTests(unittest.TestCase):
         self.assertEqual(checks._lxc_failed_services(self.ctx)["classification"], "conformant")
         self.assertEqual(check(self.ctx)["affected"][0]["reason_key"], "lxcRestartAttempts")
         self.assertEqual(sum(cmd[-1] == "*.service" for cmd in self.argv), 1)
-        for self.services in (pending + "\nActiveState=active\n", "ActiveState=active\n\n" + pending):
+        for self.services in (pending + "\nActiveState=active\n", "ActiveState=active\n\n" + pending,
+                              pending.replace("auto-restart", "auto-restart-queued")):
             self.assertEqual(self.result(check)["classification"], "warning")
         for self.services in (healthy, pending.replace("exit-code", "success"),
                               pending.replace("=3", "=2") + "\n" + healthy,
