@@ -76,6 +76,7 @@ PYTHON_FILES = (
     "AppImage/scripts/tests/test_intel_gpu_xe_and_sriov.py",
     "tests/test_intel_sriov_scripts.py",
     "tests/lxc_updates/test_docker_repo_digests.py",
+    "tests/lxc_updates/test_observed_state.py",
 )
 NODE_FILES = (
     "tests/test_host_update_ui.cjs",
