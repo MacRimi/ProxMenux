@@ -14,6 +14,7 @@ from proxmenux_oci.ui import UserCancelled
 import oci_installation_state as state
 import oci_instance_reconcile as reconcile
 import oci_operation_notice
+import oci_work_backup
 import oci_update_current as backend
 
 
@@ -47,6 +48,7 @@ class ManualImageTag(unittest.TestCase):
         self.backup = self.patch(menu, '_work_backup_ready', return_value=True)
         self.run_lifecycle = self.patch(menu, '_run_lifecycle', return_value=True)
         self.patch(reconcile, 'propose', return_value=None)
+        self.patch(oci_work_backup, 'unreleased', return_value=[])
         self.patch(backend.instances, 'read', return_value=self.record)
         self.resolve = self.patch(state, 'resolve_candidate',
                                   return_value={'manifest_digest': DIGEST, 'registry_digest': 'sha256:' + 'c' * 64})
