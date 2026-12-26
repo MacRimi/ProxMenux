@@ -1437,6 +1437,7 @@
       "noMatches": "Nessun risultato",
       "previous": "Risultato precedente",
       "next": "Risultato successivo",
+      "download": "Scarica le righe visibili",
       "noLines": "Nessuna riga da mostrare.",
       "first": "Al massimo le prime 200 righe",
       "last": "Al massimo le ultime 200 righe"

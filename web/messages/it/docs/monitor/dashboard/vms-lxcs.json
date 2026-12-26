@@ -169,7 +169,7 @@
       {
         "section": "File",
         "endpoint": "/api/lxc/<vmid>/files",
-        "source": "Gli amministratori che hanno effettuato l’accesso possono consultare alcuni file di sistema e registri dei container locali in esecuzione. Il container deve disporre di una shell e di head o tail. Sono elencati solo i file normali. L’anteprima mostra fino a 200 righe e rifiuta le risposte oltre i 64 KiB. Non è possibile modificare i file. La ricerca è limitata all’anteprima corrente. Premi Invio o Maiusc+Invio per passare da un risultato all’altro e attiva Mostra contesto per vedere le righe circostanti. Nell’anteprima la numerazione delle righe parte da 1."
+        "source": "Gli amministratori che hanno effettuato l’accesso possono consultare alcuni file di sistema e registri dei container locali in esecuzione. Il container deve disporre di una shell e di head o tail. Sono elencati solo i file normali. L’anteprima mostra fino a 200 righe e rifiuta le risposte oltre i 64 KiB. Non è possibile modificare i file. La ricerca è limitata all’anteprima corrente. Premi Invio o Maiusc+Invio per passare da un risultato all’altro e attiva Mostra contesto per vedere le righe circostanti. Nell’anteprima la numerazione delle righe parte da 1. I colori evidenziano le impostazioni e i livelli di log più comuni. Segui aggiorna il log ogni cinque secondi finché non metti in pausa, nascondi la scheda del browser, esci dall’anteprima o si verifica un errore. Scarica le righe visibili salva solo le righe mostrate come testo semplice."
       },
       {
         "section": "Log della console OCI (scheda Log)",

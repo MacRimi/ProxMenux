@@ -1590,6 +1590,7 @@
       "noMatches": "Sin coincidencias",
       "previous": "Coincidencia anterior",
       "next": "Coincidencia siguiente",
+      "download": "Descargar líneas visibles",
       "noLines": "No hay líneas que mostrar.",
       "first": "Hasta las primeras 200 líneas",
       "last": "Hasta las últimas 200 líneas"

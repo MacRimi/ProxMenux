@@ -169,7 +169,7 @@
       {
         "section": "Súbory",
         "endpoint": "/api/lxc/<vmid>/files",
-        "source": "Prihlásení správcovia si môžu pozrieť vybrané systémové súbory a denníky spustených lokálnych kontajnerov. Kontajner musí mať príkazový interpret a nástroj head alebo tail. Zoznam obsahuje iba bežné súbory. Náhľad zobrazuje najviac 200 riadkov a odmieta odpovede väčšie ako 64 KiB. Úpravy nie sú možné. Vyhľadáva sa iba v aktuálnom náhľade. Klávesom Enter alebo kombináciou Shift+Enter prechádzate medzi zhodami. Ak chcete vidieť okolité riadky, zapnite možnosť Zobraziť kontext. Číslovanie riadkov v náhľade sa začína od 1."
+        "source": "Prihlásení správcovia si môžu pozrieť vybrané systémové súbory a denníky spustených lokálnych kontajnerov. Kontajner musí mať príkazový interpret a nástroj head alebo tail. Zoznam obsahuje iba bežné súbory. Náhľad zobrazuje najviac 200 riadkov a odmieta odpovede väčšie ako 64 KiB. Úpravy nie sú možné. Vyhľadáva sa iba v aktuálnom náhľade. Klávesom Enter alebo kombináciou Shift+Enter prechádzate medzi zhodami. Ak chcete vidieť okolité riadky, zapnite možnosť Zobraziť kontext. Číslovanie riadkov v náhľade sa začína od 1. Farby zvýrazňujú nastavenia a bežné úrovne záznamov v denníku. Voľba Sledovať obnovuje denník každých päť sekúnd, kým sledovanie nepozastavíte, neskryjete kartu prehliadača, neopustíte ukážku alebo nenastane chyba. Voľba Stiahnuť viditeľné riadky uloží iba zobrazené riadky ako obyčajný text."
       },
       {
         "section": "Záznam konzoly OCI (karta Logy)",
