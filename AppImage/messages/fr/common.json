@@ -8368,7 +8368,7 @@
     "activity": {
       "title": "LXC sélectionnés",
       "changed": "LXC modifiés",
-      "notice": "Le rapport conserve les empreintes de la configuration, un identifiant de l’instance actuelle et le nombre de processus arrêtés faute de mémoire. La vérification TLS est facultative pour chaque LXC.",
+      "notice": "Le rapport conserve les empreintes de la configuration, un identifiant de l’instance actuelle et le nombre de processus arrêtés faute de mémoire. Il conserve également l’heure de démarrage estimée et le type de tâche de démarrage ou de redémarrage qui correspond à cette heure, le cas échéant. La vérification TLS est facultative pour chaque LXC.",
       "tlsOpt": "Vérifier le certificat TLS par défaut de 127.0.0.1:443 dans le LXC {id}",
       "oom": "Processus arrêtés faute de mémoire · {count}",
       "unread": "Activité indisponible",
@@ -8387,8 +8387,11 @@
       "modified": "Paramètres modifiés",
       "firewallOn": "Option de pare-feu activée sur l’interface",
       "firewallOff": "Option de pare-feu désactivée sur l’interface",
+      "started": "Démarrage estimé le {date}",
+      "vzstart": "Tâche de démarrage PVE",
+      "vzreboot": "Tâche de redémarrage PVE",
       "nodeBoot": "Hôte redémarré",
-      "note": "Le compteur OOM concerne le cgroup actuel. La comparaison porte sur le même VMID dans l’audit de référence. Un nouveau processus ne suffit pas à expliquer le redémarrage."
+      "note": "Le compteur OOM concerne le cgroup actuel. La comparaison porte sur le même VMID dans l’audit de référence. La coïncidence avec une tâche ne prouve pas la cause du démarrage."
     },
     "comparison": {
       "loading": "Comparaison avec l'exécution de référence…",

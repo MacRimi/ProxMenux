@@ -48,6 +48,8 @@ interface Finding {
 
 export type LxcActivity = Record<string, {
   kills: number | null
+  started?: string
+  task?: "vzstart" | "vzreboot"
   tls?: { date: string; state: "expired" | "soon" | "later" } | null
 } | null>
 
@@ -103,6 +105,12 @@ export function LxcObservations({ activity, changes, details }: {
       {Object.entries(activity).map(([id, row]) => (
         <div key={id} className="flex flex-wrap items-center gap-2 py-1">
           <span className="font-mono">LXC {id}</span>
+          {row?.started && (
+            <span className="text-muted-foreground">
+              {t("audit.activity.started", { date: row.started })}
+              {(row.task === "vzstart" || row.task === "vzreboot") && ` · ${t(`audit.activity.${row.task}`)}`}
+            </span>
+          )}
           {row?.kills == null
             ? <span className="text-muted-foreground">{t("audit.activity.unread")}</span>
             : <span className={row.kills ? "font-medium text-amber-700 dark:text-amber-300" : "text-muted-foreground"}>

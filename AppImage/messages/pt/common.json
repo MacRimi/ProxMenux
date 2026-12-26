@@ -8368,7 +8368,7 @@
     "activity": {
       "title": "LXC selecionados",
       "changed": "LXC com alterações",
-      "notice": "O relatório guarda as impressões digitais da configuração, um identificador da instância atual e o número de processos terminados por falta de memória. A verificação TLS é opcional para cada LXC.",
+      "notice": "O relatório guarda as impressões digitais da configuração, um identificador da instância atual e o número de processos terminados por falta de memória. Guarda também a hora de início estimada e o tipo de tarefa de início ou reinício correspondente, se existir. A verificação TLS é opcional para cada LXC.",
       "tlsOpt": "Verificar o certificado TLS predefinido de 127.0.0.1:443 no LXC {id}",
       "oom": "Processos terminados por falta de memória · {count}",
       "unread": "Atividade indisponível",
@@ -8387,8 +8387,11 @@
       "modified": "Opções alteradas",
       "firewallOn": "Opção de firewall ativada na interface",
       "firewallOff": "Opção de firewall desativada na interface",
+      "started": "Início estimado em {date}",
+      "vzstart": "Tarefa de início do PVE",
+      "vzreboot": "Tarefa de reinício do PVE",
       "nodeBoot": "Nó reiniciado",
-      "note": "O contador OOM refere-se ao cgroup atual. As alterações comparam o mesmo VMID com a auditoria de referência. Um novo processo por si só não indica a causa do reinício."
+      "note": "O contador OOM refere-se ao cgroup atual. As alterações comparam o mesmo VMID com a auditoria de referência. A coincidência com uma tarefa não comprova a causa do arranque."
     },
     "comparison": {
       "loading": "Comparando com a execução de referência…",

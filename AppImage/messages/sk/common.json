@@ -8538,7 +8538,7 @@
     "activity": {
       "title": "Vybrané LXC",
       "changed": "LXC so zmenami",
-      "notice": "Správa ukladá odtlačky konfigurácie, identifikátor aktuálnej inštancie kontajnera a počet procesov ukončených pre nedostatok pamäte. Kontrolu TLS môžete zapnúť pre každý LXC zvlášť.",
+      "notice": "Správa ukladá odtlačky konfigurácie, identifikátor aktuálnej inštancie kontajnera a počet procesov ukončených pre nedostatok pamäte. Ukladá aj odhadovaný čas spustenia a v prípade časovej zhody typ úlohy spustenia alebo reštartu. Kontrolu TLS môžete zapnúť pre každý LXC zvlášť.",
       "tlsOpt": "Skontrolovať predvolený certifikát TLS na 127.0.0.1:443 v LXC {id}",
       "oom": "Ukončené pre nedostatok pamäte · {count}",
       "unread": "Aktivita nie je dostupná",
@@ -8557,8 +8557,11 @@
       "modified": "Zmenené nastavenia",
       "firewallOn": "Voľba firewallu na rozhraní zapnutá",
       "firewallOff": "Voľba firewallu na rozhraní vypnutá",
+      "started": "Odhadovaný čas spustenia {date}",
+      "vzstart": "Úloha spustenia v PVE",
+      "vzreboot": "Úloha reštartu v PVE",
       "nodeBoot": "Uzol sa reštartoval",
-      "note": "Počítadlo OOM sa vzťahuje na aktuálnu cgroup. Zmeny sa porovnávajú s rovnakým VMID v referenčnom audite. Samotná zmena procesu neprezrádza príčinu reštartu."
+      "note": "Počítadlo OOM sa vzťahuje na aktuálnu cgroup. Zmeny sa porovnávajú s rovnakým VMID v referenčnom audite. Časová zhoda s úlohou nedokazuje príčinu spustenia."
     },
     "comparison": {
       "loading": "Porovnáva sa s referenčným behom…",

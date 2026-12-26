@@ -8851,7 +8851,7 @@
     "activity": {
       "title": "Selected LXCs",
       "changed": "LXCs with changes",
-      "notice": "The report stores configuration fingerprints, a marker for the current container instance and a count of processes killed for lack of memory. TLS is optional for each LXC.",
+      "notice": "The report stores configuration fingerprints, a marker for the current container instance and a count of processes killed for lack of memory. It also records the estimated start time and any matching start or reboot task type. TLS is optional for each LXC.",
       "tlsOpt": "Check the default TLS certificate on 127.0.0.1:443 inside LXC {id}",
       "oom": "OOM kills · {count}",
       "unread": "Activity unavailable",
@@ -8870,8 +8870,11 @@
       "modified": "Settings modified",
       "firewallOn": "Interface firewall flag enabled",
       "firewallOff": "Interface firewall flag disabled",
+      "started": "Estimated start {date}",
+      "vzstart": "PVE start task",
+      "vzreboot": "PVE reboot task",
       "nodeBoot": "Host restarted",
-      "note": "OOM counts cover the current cgroup. Changes compare the same VMID to the baseline. A new process alone cannot explain why the container restarted."
+      "note": "OOM counts cover the current cgroup. Changes compare the same VMID to the baseline. Recent tasks can coincide with a start without explaining its cause."
     },
     "comparison": {
       "loading": "Comparing with the reference run…",

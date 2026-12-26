@@ -8368,7 +8368,7 @@
     "activity": {
       "title": "Valda LXC",
       "changed": "LXC med ändringar",
-      "notice": "Rapporten sparar konfigurationens kontrollsummor, en identifierare för den aktuella containerinstansen och antalet processer som avslutats på grund av minnesbrist. TLS-kontrollen är valfri för varje LXC.",
+      "notice": "Rapporten sparar konfigurationens kontrollsummor, en identifierare för den aktuella containerinstansen och antalet processer som avslutats på grund av minnesbrist. Den sparar även beräknad starttid och typen av eventuell matchande start- eller omstartsuppgift. TLS-kontrollen är valfri för varje LXC.",
       "tlsOpt": "Kontrollera standardcertifikatet för TLS på 127.0.0.1:443 i LXC {id}",
       "oom": "Avslutade på grund av minnesbrist · {count}",
       "unread": "Aktivitet saknas",
@@ -8387,8 +8387,11 @@
       "modified": "Ändrade inställningar",
       "firewallOn": "Brandväggsalternativ aktiverat på gränssnittet",
       "firewallOff": "Brandväggsalternativ inaktiverat på gränssnittet",
+      "started": "Beräknad starttid {date}",
+      "vzstart": "Startuppgift i PVE",
+      "vzreboot": "Omstartsuppgift i PVE",
       "nodeBoot": "Värden har startats om",
-      "note": "OOM-räknaren gäller aktuell cgroup. Ändringar jämförs med samma VMID i referensgranskningen. En ny process i sig visar inte varför behållaren startades om."
+      "note": "OOM-räknaren gäller aktuell cgroup. Ändringar jämförs med samma VMID i referensgranskningen. Att en uppgift sammanfaller med starten visar inte orsaken."
     },
     "comparison": {
       "loading": "Jämför med referenskörningen…",

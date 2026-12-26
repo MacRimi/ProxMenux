@@ -159,8 +159,9 @@ for (const locale of ['en', 'es', 'de', 'fr', 'it', 'pt', 'ru', 'sk', 'sv']) {
     lxc_keys: {101: {added: ['mp0'], removed: ['dev1'], modified: ['memory', 'net0', 'net1'],
       firewallOff: ['net0'], firewallOn: ['net1']}, 102: {added: ['hidden']}}};
   const activity = {
-    101: {kills: 0, tls: {date: '2027-01-03', state: 'soon'}},
-    102: {kills: 1, tls: null}, 103: null, 104: {kills: 3},
+    101: {kills: 0, started: '2026-01-01 10:11:12 UTC', task: 'vzreboot', tls: {date: '2027-01-03', state: 'soon'}},
+    102: {kills: 1, tls: null}, 103: null, 104: {kills: 3, started: '2026-02-01 10:11:12 UTC', task: 'vzstart'},
+    105: {kills: 0, started: '2026-01-01 11:12:13 UTC'},
   };
   const compiledModule = {exports: {}};
   const state = [comparison, {}, false, false, false, null];
@@ -176,7 +177,8 @@ for (const locale of ['en', 'es', 'de', 'fr', 'it', 'pt', 'ru', 'sk', 'sv']) {
   const html = renderToStaticMarkup(React.createElement(compiledModule.exports.AuditComparison, {
     activity, runId: 'b', isBaseline: false, onBaselineSet: () => {},
   }));
-  for (const key of ['session', 'storage', 'noTls', 'unread', 'changed',
+  assert(html.includes(esc(t('audit.activity.started', {date: activity[101].started}))));
+  for (const key of ['vzstart', 'vzreboot', 'session', 'storage', 'noTls', 'unread', 'changed',
     'added', 'removed', 'modified', 'firewallOff', 'firewallOn']) {
     assert(html.includes(esc(t('audit.activity.' + key))));
   }
