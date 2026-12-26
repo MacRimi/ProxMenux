@@ -8238,6 +8238,26 @@
       },
       "countOne": "{count} ändring"
     },
+    "activity": {
+      "title": "Valda LXC",
+      "changed": "LXC med ändringar",
+      "notice": "Rapporten sparar konfigurationens kontrollsummor, en identifierare för den aktuella containerinstansen och antalet processer som avslutats på grund av minnesbrist. TLS-kontrollen är valfri för varje LXC.",
+      "tlsOpt": "Kontrollera standardcertifikatet för TLS på 127.0.0.1:443 i LXC {id}",
+      "oom": "Avslutade på grund av minnesbrist · {count}",
+      "unread": "Aktivitet saknas",
+      "expired": "TLS har gått ut · {date}",
+      "soon": "TLS går ut inom 30 dagar · {date}",
+      "later": "TLS går ut {date}",
+      "noTls": "Okänt utgångsdatum för TLS",
+      "storage": "Ändrad lagring",
+      "devices": "Ändrade enheter",
+      "network": "Ändrat nätverk",
+      "resources": "Ändrade resurser",
+      "access": "Ändrade behörigheter",
+      "session": "Omstart eller byte",
+      "nodeBoot": "Värden har startats om",
+      "note": "OOM-räknaren gäller aktuell cgroup. Ändringar jämförs med samma VMID i referensgranskningen. En ny process i sig visar inte varför behållaren startades om."
+    },
     "comparison": {
       "loading": "Jämför med referenskörningen…",
       "failed": "Referenskörningen kunde inte sättas",

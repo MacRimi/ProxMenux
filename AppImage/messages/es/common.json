@@ -8397,6 +8397,26 @@
         "monitor": "Monitor de ProxMenux"
       }
     },
+    "activity": {
+      "title": "LXC seleccionados",
+      "changed": "LXC con cambios",
+      "notice": "El informe guarda huellas de la configuración, un identificador de la instancia actual y el número de procesos que el sistema ha terminado por falta de memoria. Puedes comprobar TLS en cada LXC por separado.",
+      "tlsOpt": "Comprobar el certificado TLS predeterminado de 127.0.0.1:443 dentro del LXC {id}",
+      "oom": "Procesos cerrados por falta de memoria · {count}",
+      "unread": "Actividad no disponible",
+      "expired": "TLS caducado · {date}",
+      "soon": "TLS caduca en 30 días o menos · {date}",
+      "later": "TLS caduca el {date}",
+      "noTls": "Caducidad TLS desconocida",
+      "storage": "Cambio de almacenamiento",
+      "devices": "Cambio de dispositivos",
+      "network": "Cambio de red",
+      "resources": "Cambio de recursos",
+      "access": "Cambio de permisos",
+      "session": "Reinicio o sustitución",
+      "nodeBoot": "El nodo se ha reiniciado",
+      "note": "El contador de memoria corresponde al cgroup actual. Los cambios se comparan con el mismo VMID de la auditoría de referencia. El cambio de proceso por sí solo no indica el motivo del reinicio."
+    },
     "comparison": {
       "loading": "Comparando con la ejecución de referencia…",
       "failed": "No se ha podido fijar la ejecución de referencia",

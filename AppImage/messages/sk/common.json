@@ -8402,6 +8402,26 @@
       },
       "countOne": "{count} zmena"
     },
+    "activity": {
+      "title": "Vybrané LXC",
+      "changed": "LXC so zmenami",
+      "notice": "Správa ukladá odtlačky konfigurácie, identifikátor aktuálnej inštancie kontajnera a počet procesov ukončených pre nedostatok pamäte. Kontrolu TLS môžete zapnúť pre každý LXC zvlášť.",
+      "tlsOpt": "Skontrolovať predvolený certifikát TLS na 127.0.0.1:443 v LXC {id}",
+      "oom": "Ukončené pre nedostatok pamäte · {count}",
+      "unread": "Aktivita nie je dostupná",
+      "expired": "Platnosť TLS skončila · {date}",
+      "soon": "Platnosť TLS skončí do 30 dní · {date}",
+      "later": "Platnosť TLS skončí {date}",
+      "noTls": "Platnosť TLS nie je známa",
+      "storage": "Zmena úložiska",
+      "devices": "Zmena zariadení",
+      "network": "Zmena siete",
+      "resources": "Zmena zdrojov",
+      "access": "Zmena oprávnení",
+      "session": "Reštart alebo výmena",
+      "nodeBoot": "Uzol sa reštartoval",
+      "note": "Počítadlo OOM sa vzťahuje na aktuálnu cgroup. Zmeny sa porovnávajú s rovnakým VMID v referenčnom audite. Samotná zmena procesu neprezrádza príčinu reštartu."
+    },
     "comparison": {
       "loading": "Porovnáva sa s referenčným behom…",
       "failed": "Referenčný beh sa nepodarilo nastaviť",

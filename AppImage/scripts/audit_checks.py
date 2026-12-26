@@ -116,6 +116,8 @@ class AuditContext:
 
     def __init__(self, run_lynis: bool = False):
         self.lxc_targets: dict[int, str] = {}
+        self.lxc_tls: set[int] = set()
+        self.lxc_activity: dict[str, Optional[dict]] = {}
         self._cache: dict[str, Any] = {}
         self._source_info = {}
         self._dependencies = {}
@@ -595,10 +597,16 @@ def run_assessment(profile: str = "full",
     ctx = AuditContext(run_lynis=run_lynis)
     if lxc_targets:
         ctx.lxc_targets = audit_lxc.selection(lxc_targets, profile, only_areas)
+        ctx.lxc_tls = {item["vmid"] for item in lxc_targets if item.get("tls")}
+        ctx.lxc_activity = dict.fromkeys(map(str, ctx.lxc_targets))
     else:
         checks = [c for c in checks if c.check_id not in audit_lxc.CHECKS]
     exceptions = audit_store.active_exceptions()
     metadata = ctx.metadata(checks)
+    if ctx.lxc_targets:
+        metadata["scope"] += ", configuration and activity"
+        if ctx.lxc_tls:
+            metadata["scope"] += ", optional default TLS expiry"
     if run_id is None:
         run_id = audit_store.start_run(profile, metadata, len(checks))
     else:
@@ -695,6 +703,10 @@ def run_assessment(profile: str = "full",
     except Exception as exc:
         error = f"{type(exc).__name__}: {exc}"
 
+    if ctx.lxc_targets:
+        # Keep activity with its assessment, never as an accepted risk or a score.
+        metadata["lxc_activity"] = ctx.lxc_activity
+        audit_store.update_run_metadata(run_id, metadata, len(checks))
     audit_store.record_findings(run_id, findings)
     audit_store.finish_run(
         run_id, checks_total=len(findings), error=error,

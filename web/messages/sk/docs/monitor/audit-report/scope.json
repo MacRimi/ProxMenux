@@ -22,7 +22,8 @@
               "Stav úložiska tak, ako ho pozná Proxmox VE.",
               "Dostupná história záloh a overovania.",
               "Údaje SMART a udalosti, ktoré Monitor zozbieral.",
-              "Stav služieb, klastrov, HA a miestnych zdrojov."
+              "Stav služieb, klastrov, HA a miestnych zdrojov.",
+              "Pre každý vybraný LXC správa na obrazovke zobrazuje počet procesov ukončených pre nedostatok pamäte v aktuálnej cgroup. Odtlačky konfigurácie a inštanciu kontajnera porovnáva s rovnakým VMID v referenčnej správe. Voliteľná kontrola načíta predvolený certifikát TLS na 127.0.0.1:443 v kontajneri a upozorní na skončenie platnosti do 30 dní. Neoveruje dôveryhodnosť ani certifikáty konkrétnych domén."
             ]
           }
         }

@@ -8238,6 +8238,26 @@
       },
       "countOne": "{count} modification"
     },
+    "activity": {
+      "title": "LXC sélectionnés",
+      "changed": "LXC modifiés",
+      "notice": "Le rapport conserve les empreintes de la configuration, un identifiant de l’instance actuelle et le nombre de processus arrêtés faute de mémoire. La vérification TLS est facultative pour chaque LXC.",
+      "tlsOpt": "Vérifier le certificat TLS par défaut de 127.0.0.1:443 dans le LXC {id}",
+      "oom": "Processus arrêtés faute de mémoire · {count}",
+      "unread": "Activité indisponible",
+      "expired": "TLS expiré · {date}",
+      "soon": "Expiration TLS dans 30 jours ou moins · {date}",
+      "later": "Expiration TLS le {date}",
+      "noTls": "Expiration TLS inconnue",
+      "storage": "Stockage modifié",
+      "devices": "Périphériques modifiés",
+      "network": "Réseau modifié",
+      "resources": "Ressources modifiées",
+      "access": "Autorisations modifiées",
+      "session": "Redémarrage ou remplacement",
+      "nodeBoot": "Hôte redémarré",
+      "note": "Le compteur OOM concerne le cgroup actuel. La comparaison porte sur le même VMID dans l’audit de référence. Un nouveau processus ne suffit pas à expliquer le redémarrage."
+    },
     "comparison": {
       "loading": "Comparaison avec l'exécution de référence…",
       "failed": "L'exécution de référence n'a pas pu être définie",

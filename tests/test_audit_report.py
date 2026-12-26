@@ -440,6 +440,30 @@ class StoreTests(unittest.TestCase):
         self.assertEqual(resolved['new'], [])
         self.assertEqual(resolved['unverified'], [])
 
+    def test_activity_is_scoped_to_the_selected_assessment(self):
+        audit = engine.audit_lxc
+        selected = [c for c in engine.registered_checks() if c.check_id in audit.CHECKS]
+        targets = [{"vmid": 101, "identity": "a" * 64, "tls": True},
+                   {"vmid": 102, "identity": "b" * 64}]
+
+        def inspect(ctx, vmid, identity, observations):
+            self.assertEqual(ctx.lxc_tls, {101})
+            if vmid == 101:
+                observations["101"] = {"kills": 1, "tls": None}
+            return {}
+
+        with patch.object(engine, "registered_checks", return_value=selected), patch.object(
+                engine.AuditContext, "run", return_value=(0, "")), patch.object(
+                engine.AuditContext, "monitor_snapshot", {}), patch.object(
+                audit, "_inspect", side_effect=inspect) as probe:
+            run = engine.run_assessment("full", lxc_targets=targets)
+            metadata = store.get_run(run)["metadata"]
+            self.assertEqual(metadata["lxc_activity"], {"101": {"kills": 1, "tls": None}, "102": None})
+            self.assertIn("TLS", metadata["scope"])
+            without = engine.run_assessment("full")
+            self.assertNotIn("lxc_activity", store.get_run(without)["metadata"])
+            self.assertEqual(probe.call_count, 2)
+
     def test_guest_selection_is_persisted_and_different_targets_are_not_a_fix(self):
         audit = engine.audit_lxc
         selected = [c for c in engine.registered_checks() if c.check_id in audit.CHECKS]

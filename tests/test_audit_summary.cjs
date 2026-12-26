@@ -100,3 +100,39 @@ for (const locale of ['en', 'es', 'de', 'fr', 'it', 'pt', 'ru', 'sk', 'sv']) {
     {checks: t('audit.checks.backup.guest_coverage.title')}))));
 }
 console.log('Audit summary: nine locales, uniform counters, labelled groups and partial/complete states passed.');
+
+// Changes in selected guests are supplemental, outside the finding and risk counts.
+const comparisonCode = ts.transpileModule(fs.readFileSync(path.join(app, 'components/audit-comparison.tsx'), 'utf8'), {
+  compilerOptions: {module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2020},
+}).outputText;
+for (const locale of ['en', 'es', 'de', 'fr', 'it', 'pt', 'ru', 'sk', 'sv']) {
+  const {t} = render(locale, []);
+  const comparison = {from: 'a', to: 'b', lxc_changes: {101: ['session', 'storage']}};
+  const activity = {
+    101: {kills: 0, tls: {date: '2027-01-03', state: 'soon'}},
+    102: {kills: 1, tls: null}, 103: null, 104: {kills: 3},
+  };
+  const compiledModule = {exports: {}};
+  const state = [comparison, {}, false, false, false, null];
+  const mocks = {
+    react: {...React, useState: () => [state.shift(), () => {}], useCallback: cb => cb, useEffect: () => {}},
+    './ui/badge': {Badge: ({children}) => React.createElement('span', null, children)},
+    './ui/button': {}, '../lib/api-config': {},
+    '../lib/access': {useAccess: () => ({capabilities: {admin: false}})},
+    '../lib/i18n/provider': {useT: () => t, useI18n: () => ({language: locale})},
+  };
+  new Function('require', 'module', 'exports', comparisonCode)(
+    name => mocks[name] || appRequire(name), compiledModule, compiledModule.exports);
+  const html = renderToStaticMarkup(React.createElement(compiledModule.exports.AuditComparison, {
+    activity, runId: 'b', isBaseline: false, onBaselineSet: () => {},
+  }));
+  for (const key of ['session', 'storage', 'noTls', 'unread', 'changed']) {
+    assert(html.includes(esc(t('audit.activity.' + key))));
+  }
+  assert(html.includes(esc(t('audit.activity.oom', {count: '0'}))));
+  assert(html.includes(esc(t('audit.activity.soon', {date: '2027-01-03'}))));
+  assert(!html.includes('audit.activity.'));
+  assert(!html.includes(esc(t('audit.comparison.noChange'))));
+  assert(!html.includes('aria-expanded='));
+  assert(html.includes(esc(t('audit.activity.changed')) + ' · 1'));
+}
