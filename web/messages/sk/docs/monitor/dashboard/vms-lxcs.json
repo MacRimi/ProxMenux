@@ -107,7 +107,7 @@
       "<strong>Cieľ</strong> — úložisko (PBS-Cloud, PBS-Local, NFS-Backup, …), farebne podľa stavu.",
       "<strong>Veľkosť</strong> — konečná veľkosť zálohy na disku."
     ],
-    "backupsOutro": "Tlačidlo <strong>+ Vytvoriť zálohu</strong> vpravo hore otvorí dialóg na výber úložiska, režimu (snapshot / suspend / stop), ochrany a poznámok pred spustením vzdump. Obnova sa vykonáva vo webovom rozhraní Proxmox; Monitor ukazuje pohľad „bola táto VM nedávno zálohovaná?“, nie postup obnovy.",
+    "backupsOutro": "Ak máte oprávnenie na zálohovanie, kliknite na <strong>Porovnať nastavenia</strong>. Uvidíte, ktoré nastavenia Proxmoxu sa od vytvorenia zálohy pridali, odstránili alebo zmenili. Predvolená je najnovšia záloha rovnakého typu. Môžete vybrať aj chránenú zálohu. Zobrazia sa iba názvy nastavení. Súbory ani obsah diskov sa neporovnávajú. Tlačidlo <strong>+ Vytvoriť zálohu</strong> vpravo hore otvorí dialóg na výber úložiska, režimu (snapshot / suspend / stop), ochrany a poznámok pred spustením vzdump. Obnova sa vykonáva vo webovom rozhraní Proxmox; Monitor ukazuje pohľad „bola táto VM nedávno zálohovaná?“, nie postup obnovy.",
     "firewallTitle": "Karta 7 — Firewall",
     "actionBarTitle": "Akčný panel dole",
     "actionBarIntro": "Vždy viditeľné dole v okne bez ohľadu na aktívnu kartu:",

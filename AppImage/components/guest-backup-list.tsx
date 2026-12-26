@@ -1,17 +1,76 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
-import { Archive, Clock, Loader2, LockKeyhole, RefreshCw, Trash2 } from "lucide-react"
+import { Archive, Clock, GitCompare, Loader2, LockKeyhole, RefreshCw, Trash2 } from "lucide-react"
 import { Badge } from "./ui/badge"
 import { Button } from "./ui/button"
 import { Checkbox } from "./ui/checkbox"
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "./ui/dialog"
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "./ui/dialog"
+import { OptionSelect } from "./option-select"
 import { useT } from "@/lib/i18n/provider"
 import { useAccess } from "../lib/access"
-import { deleteGuestBackups, type GuestBackup } from "../lib/guest-backup-archives"
+import { compareGuestBackup, deleteGuestBackups, type BackupChanges, type GuestBackup } from "../lib/guest-backup-archives"
 
-export function GuestBackupList({ vmid, backups, loading, onRefresh, storageColor }: {
+function ComparisonResult({ vmid, backup }: { vmid: number; backup: GuestBackup }) {
+  const t = useT()
+  const { storage, type, volid } = backup
+  const [changes, setChanges] = useState<BackupChanges>()
+  const [error, setError] = useState("")
+  useEffect(() => {
+    const controller = new AbortController()
+    const timer = window.setTimeout(() => {
+      controller.abort()
+      setError("compareFailed")
+    }, 75_000)
+    compareGuestBackup(vmid, { storage, type, volid }, controller.signal).then(result => {
+      if (!controller.signal.aborted) setChanges(result)
+    }).catch(reason => {
+      if (!controller.signal.aborted) setError(reason?.status === 409 ? "compareChanged" :
+        reason?.status === 422 ? "compareIdentity" : "compareFailed")
+    }).finally(() => window.clearTimeout(timer))
+    return () => { controller.abort(); window.clearTimeout(timer) }
+  }, [vmid, storage, type, volid])
+
+  if (error) return <p role="alert" className="text-sm text-destructive">{t(`vmLxc.backups.${error}`)}</p>
+  if (!changes) return <p role="status" className="text-sm text-muted-foreground">{t("app.loading")}</p>
+  const groups = (["added", "modified", "removed"] as const).filter(key => changes[key].length)
+  if (!groups.length) return <p role="status" className="text-sm">{t("vmLxc.backups.compareSame")}</p>
+  return <dl className="space-y-2 rounded-md border p-3 text-sm" aria-live="polite">
+    {groups.map(key => <div key={key}>
+      <dt className="text-muted-foreground">{t(`audit.activity.${key}`)}</dt>
+      <dd className="font-mono break-words">{changes[key].join(", ")}</dd>
+    </div>)}
+  </dl>
+}
+
+function BackupComparison({ vmid, backups, disabled }: { vmid: number; backups: GuestBackup[]; disabled: boolean }) {
+  const t = useT()
+  const [selected, setSelected] = useState("")
+  // The list is newest first. Selection here is independent of the delete checkboxes.
+  const backup = backups.find(item => item.volid === selected)
+  useEffect(() => { if (!backup) setSelected("") }, [backup])
+  if (!backups.length) return null
+  return <Dialog open={!!backup} onOpenChange={open => setSelected(open ? backups[0].volid : "")}>
+    <DialogTrigger asChild>
+      <Button size="sm" variant="outline" className="h-7 text-xs gap-1" disabled={disabled}>
+        <GitCompare className="h-3 w-3" />{t("vmLxc.backups.compare")}
+      </Button>
+    </DialogTrigger>
+    <DialogContent className="max-h-[85dvh] overflow-y-auto grid-cols-1">
+      <DialogHeader>
+        <DialogTitle className="pr-6">{t("vmLxc.backups.compare")} · {vmid}</DialogTitle>
+        <DialogDescription>{t("vmLxc.backups.compareHint")}</DialogDescription>
+      </DialogHeader>
+      <OptionSelect ariaLabel={t("vmLxc.backups.selectBackup")} value={selected} onChange={setSelected}
+        options={backups.map(item => ({ value: item.volid, label: `${item.date} · ${item.storage}` }))} />
+      {backup && <ComparisonResult key={backup.volid} vmid={vmid} backup={backup} />}
+    </DialogContent>
+  </Dialog>
+}
+
+export function GuestBackupList({ vmid, kind, backups, loading, onRefresh, storageColor }: {
   vmid: number
+  kind: "lxc" | "qemu"
   backups: GuestBackup[]
   loading: boolean
   onRefresh: () => Promise<void>
@@ -84,6 +143,8 @@ export function GuestBackupList({ vmid, backups, loading, onRefresh, storageColo
         <Button size="sm" variant="ghost" className="h-7 text-xs gap-1" disabled={disabled} onClick={refresh}>
           <RefreshCw className={`h-3 w-3 ${refreshing ? "animate-spin" : ""}`} />{t("vmLxc.backups.refresh")}
         </Button>
+        {capabilities.backup && <BackupComparison vmid={vmid} disabled={disabled}
+          backups={backups.filter(backup => backup.type === kind)} />}
         {backups.length > 0 && capabilities.backup && (
           <Button size="sm" variant="destructive" className="h-7 text-xs gap-1" disabled={disabled || !chosen.length} onClick={() => setConfirm(true)}>
             {busy ? <Loader2 className="h-3 w-3 animate-spin" /> : <Trash2 className="h-3 w-3" />}

@@ -380,6 +380,11 @@
         "use": "Zálohy uložené pre tohto hosťa."
       },
       {
+        "endpoint": "/api/vms/<vmid>/backups/compare",
+        "method": "GET",
+        "use": "Porovná aktuálne nastavenia so zálohou. Vyžaduje oprávnenie na zálohovanie a parametre kind (lxc alebo qemu), storage a volid. Vráti iba názvy pridaných, zmenených a odstránených nastavení. Totožnosť sa overuje podľa meta.uid alebo v starších systémoch podľa času vytvorenia (meta.ctime), ktorý je menej spoľahlivý. Bez týchto údajov nie je porovnanie možné."
+      },
+      {
         "endpoint": "/api/vms/<vmid>/control",
         "method": "POST",
         "use": "Vyberte jednu akciu zo schémy: <code>'{'\"action\":\"start|stop|reboot|shutdown\"'}'</code>. Ovláda napájanie hosťa."

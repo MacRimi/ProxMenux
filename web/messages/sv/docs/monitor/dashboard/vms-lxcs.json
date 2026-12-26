@@ -107,7 +107,7 @@
       "<strong>Destination</strong> — lagring (PBS-Cloud, PBS-Local, NFS-Backup, …), färgad efter status.",
       "<strong>Storlek</strong> — kopians slutliga storlek på disk."
     ],
-    "backupsOutro": "Knappen <strong>+ Skapa säkerhetskopia</strong> uppe till höger öppnar en dialog där du väljer lagring, läge (snapshot / suspend / stop), skydd och anteckningar innan en vzdump startas. Återställning görs i Proxmox webbgränssnitt; Monitor visar vyn ”har den här gästen säkerhetskopierats nyligen?”, inte återställningsflödet.",
+    "backupsOutro": "Med behörighet att säkerhetskopiera kan du välja <strong>Jämför inställningar</strong> för att se vilka Proxmox-inställningar som har lagts till, tagits bort eller ändrats sedan säkerhetskopian skapades. Den senaste säkerhetskopian av samma typ är förvald. Du kan även välja en skyddad säkerhetskopia. Bara inställningarnas namn visas. Filer och diskinnehåll jämförs inte. Knappen <strong>+ Skapa säkerhetskopia</strong> uppe till höger öppnar en dialog där du väljer lagring, läge (snapshot / suspend / stop), skydd och anteckningar innan en vzdump startas. Återställning görs i Proxmox webbgränssnitt; Monitor visar vyn ”har den här gästen säkerhetskopierats nyligen?”, inte återställningsflödet.",
     "firewallTitle": "Tab 7 - Brandvägg",
     "actionBarTitle": "Åtgärdsfält längst ned",
     "actionBarIntro": "Alltid synlig vid foten av modalen oavsett vilken flik är aktiv:",

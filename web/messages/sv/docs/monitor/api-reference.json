@@ -380,6 +380,11 @@
         "use": "Säkerhetskopior som sparats för den här gästen."
       },
       {
+        "endpoint": "/api/vms/<vmid>/backups/compare",
+        "method": "GET",
+        "use": "Jämför de aktuella inställningarna med en säkerhetskopia. Kräver behörighet att säkerhetskopiera och parametrarna kind (lxc eller qemu), storage och volid. Returnerar bara namnen på inställningar som lagts till, ändrats eller tagits bort. Identiteten kontrolleras med meta.uid eller, på äldre system, med tidpunkten då maskinen skapades (meta.ctime), vilket är mindre tillförlitligt. Utan dessa uppgifter går det inte att jämföra."
+      },
+      {
         "endpoint": "/api/vms/<vmid>/control",
         "method": "POST",
         "use": "Välj en åtgärd i schemat: <code>'{'\"action\":\"start|stop|reboot|shutdown\"'}'</code>. Styr gästens strömtillstånd."

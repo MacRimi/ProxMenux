@@ -107,7 +107,7 @@
       "<strong>Zielanzeige</strong> — Speicherort (PBS-Cloud, PBS-Local, NFS-Backup, …), nach Zustand eingefärbt.",
       "<strong>Größe</strong> — endgültige Größe der Sicherung auf dem Datenträger."
     ],
-    "backupsOutro": "Die Schaltfläche <strong>+ Sicherung erstellen</strong> oben rechts öffnet einen Dialog, in dem Sie vor dem Start eines vzdump Speicher, Modus (snapshot / suspend / stop), Schutz und Notizen wählen. Die Wiederherstellung erfolgt in der Proxmox-Weboberfläche; Monitor zeigt aktuelle Sicherungen des Gasts und erstellt neue.",
+    "backupsOutro": "Mit der Sicherungsberechtigung siehst du unter <strong>Einstellungen vergleichen</strong>, welche Proxmox-Einstellungen seit der Sicherung hinzugekommen sind, entfernt oder geändert wurden. Die neueste Sicherung desselben Typs ist vorausgewählt. Auch geschützte Sicherungen sind auswählbar. Angezeigt werden nur die Namen der Einstellungen. Dateien und Datenträgerinhalte werden nicht verglichen. Die Schaltfläche <strong>+ Sicherung erstellen</strong> oben rechts öffnet einen Dialog, in dem Sie vor dem Start eines vzdump Speicher, Modus (snapshot / suspend / stop), Schutz und Notizen wählen. Die Wiederherstellung erfolgt in der Proxmox-Weboberfläche; Monitor zeigt aktuelle Sicherungen des Gasts und erstellt neue.",
     "firewallTitle": "Tab. 7 — Firewall",
     "actionBarTitle": "Untere Aktionsleiste",
     "actionBarIntro": "Immer sichtbar am Fuß des Modals, unabhängig davon, welcher Tab aktiv ist:",

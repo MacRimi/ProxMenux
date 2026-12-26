@@ -119,7 +119,7 @@
       "<strong>Destination tag</strong> — the storage where it lives (PBS-Cloud, PBS-Local, NFS-Backup, …) coloured by status.",
       "<strong>Size</strong> — final on-disk size of the backup."
     ],
-    "backupsOutro": "The <strong>+ Create Backup</strong> button at the top right opens a dialog to choose the storage, mode (snapshot / suspend / stop), protection and notes before starting a vzdump. Restore lives in the Proxmox web UI — the Monitor exposes the \"is this guest backed up recently?\" view, not the recovery flow.",
+    "backupsOutro": "With backup permission, choose <strong>Compare settings</strong> to see which Proxmox settings were added, removed or changed since a backup. The newest backup of the same type is selected first. You can also choose a protected backup. Only setting names are shown. Files and disk contents are not compared. The <strong>+ Create Backup</strong> button at the top right opens a dialog to choose the storage, mode (snapshot / suspend / stop), protection and notes before starting a vzdump. Restore lives in the Proxmox web UI — the Monitor exposes the \"is this guest backed up recently?\" view, not the recovery flow.",
     "firewallTitle": "Tab 7 — Firewall",
     "fwIntro": "The Proxmox firewall of the guest: its state, its rules and its log. The Monitor reads and writes it through the Proxmox API, so the Proxmox web interface always shows the same rules. Three sections:",
     "fwSections": [

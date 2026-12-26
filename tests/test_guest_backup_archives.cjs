@@ -1,4 +1,4 @@
-// Run the shipped deletion client with only its authenticated transport replaced.
+// Run the shipped archive client with only its authenticated transport replaced.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
@@ -7,9 +7,9 @@ const source = fs.readFileSync('AppImage/lib/guest-backup-archives.ts', 'utf8');
 const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
 const backup = { volid: 'local:backup/vzdump-lxc-100-fixture.tar.zst', storage: 'local' };
 
-async function run(responses) {
+async function run(responses, compare = false) {
   const calls = [];
-  const context = { exports: {}, AbortSignal, Date, setTimeout: callback => callback(), require: name => {
+  const context = { exports: {}, AbortSignal, URLSearchParams, Date, setTimeout: callback => callback(), require: name => {
     assert.equal(name, './api-config');
     return { fetchApi: async (path, options) => {
       calls.push({ path, options });
@@ -21,12 +21,28 @@ async function run(responses) {
   } };
   vm.runInNewContext(js, context);
   let results, error;
-  try { results = JSON.parse(JSON.stringify(await context.exports.deleteGuestBackups(100, [backup]))); }
+  try {
+    const response = compare
+      ? await context.exports.compareGuestBackup(100, { ...backup, type: 'lxc' }, AbortSignal.timeout(1000))
+      : await context.exports.deleteGuestBackups(100, [backup]);
+    results = JSON.parse(JSON.stringify(response));
+  }
   catch (caught) { error = caught; }
   return { calls, results, error };
 }
 
 (async () => {
+  const changes = { added: ['mp0'], modified: ['memory'], removed: [] };
+  const diff = await run([changes], true);
+  assert.deepEqual(diff.results, changes);
+  assert.equal(diff.calls.length, 1);
+  const url = new URL(diff.calls[0].path, 'https://fixture.invalid');
+  assert.equal(url.pathname, '/api/vms/100/backups/compare');
+  assert.deepEqual(Object.fromEntries(url.searchParams), { kind: 'lxc', ...backup });
+  assert.deepEqual(Object.keys(diff.calls[0].options), ['signal']);
+  for (const response of [{}, { ...changes, modified: null }, { ...changes, removed: [1] }]) {
+    assert.equal((await run([response], true)).error.message, 'comparisonUnavailable');
+  }
   const success = await run([{ results: [{ volid: backup.volid, status: 'deleted' }] }]);
   assert.equal(success.results[0].status, 'deleted');
   assert.deepEqual(JSON.parse(success.calls[0].options.body), { confirm: true, backups: [backup] });
