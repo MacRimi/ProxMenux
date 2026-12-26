@@ -1584,6 +1584,12 @@
       "empty": "No se han encontrado archivos compatibles.",
       "error": "Vista previa no disponible. Actualiza la lista y vuelve a intentarlo.",
       "filter": "Filtrar líneas",
+      "find": "Buscar en la vista previa",
+      "context": "Mostrar contexto",
+      "match": "{current} de {total}",
+      "noMatches": "Sin coincidencias",
+      "previous": "Coincidencia anterior",
+      "next": "Coincidencia siguiente",
       "noLines": "No hay líneas que mostrar.",
       "first": "Hasta las primeras 200 líneas",
       "last": "Hasta las últimas 200 líneas"

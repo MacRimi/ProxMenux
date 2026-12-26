@@ -1961,6 +1961,12 @@
       "empty": "No supported files found.",
       "error": "Preview unavailable. Refresh the list and try again.",
       "filter": "Filter lines",
+      "find": "Find in preview",
+      "context": "Show context",
+      "match": "{current} of {total}",
+      "noMatches": "No matches",
+      "previous": "Previous match",
+      "next": "Next match",
       "noLines": "No lines to show.",
       "first": "First 200 lines at most",
       "last": "Last 200 lines at most"

@@ -1431,6 +1431,12 @@
       "empty": "Nenhum arquivo compatível encontrado.",
       "error": "Visualização indisponível. Atualize a lista e tente novamente.",
       "filter": "Filtrar linhas",
+      "find": "Buscar na visualização",
+      "context": "Mostrar contexto",
+      "match": "{current} de {total}",
+      "noMatches": "Nenhum resultado",
+      "previous": "Resultado anterior",
+      "next": "Próximo resultado",
       "noLines": "Nenhuma linha para exibir.",
       "first": "No máximo as primeiras 200 linhas",
       "last": "No máximo as últimas 200 linhas"

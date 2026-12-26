@@ -14,6 +14,7 @@ async function check(browser, mode) {
   const vm = { ...guest, ...({ stopped: { status: 'stopped' }, vm: { type: 'qemu' } }[mode] || {}) }
   const reads = []
   let instance = 'original'
+  let listed = files
   const errors = []
   page.on('pageerror', e => errors.push(e.message))
   try {
@@ -36,9 +37,9 @@ async function check(browser, mode) {
         case '/api/lxc/301/files': {
           const key = url.searchParams.get('key')
           reads.push(key)
-          if (!key) return json({ files, instance })
+          if (!key) return json({ files: listed, instance })
           if (instance !== url.searchParams.get('instance')) return route.fulfill({ status: 409, json: {} })
-          return json({ text: key === 'hostname' ? '<b>sample</b>' : 'first\nsecond' })
+          return json({ text: key === 'hostname' ? '<b>sample</b>' : 'first\nsecond\nthird\nSecond SECOND' })
         }
         default: return route.fulfill({ status: 404, json: {} })
       }
@@ -61,16 +62,60 @@ async function check(browser, mode) {
       const text = modal.getByText('<b>sample</b>', { exact: true })
       await text.waitFor()
       await button('/etc/hosts').click()
-      await modal.getByPlaceholder('Filter lines').fill('SECOND')
-      await modal.getByText('second', { exact: true }).waitFor()
+      const input = modal.getByRole('searchbox')
+      await input.fill('SECOND')
+      const mark = modal.locator('mark')
+      await mark.waitFor()
+      assert.equal(await mark.textContent(), 'second')
+      assert.equal(await mark.locator('xpath=../..').locator('span[aria-hidden]').textContent(), '2')
       assert.equal(await modal.getByText('first', { exact: true }).count(), 0)
+      await input.press('Enter')
+      assert.equal(await mark.textContent(), 'Second')
+      await button('Show context').click()
+      await modal.getByText('first', { exact: true }).waitFor()
+      await button('Next match').click()
+      assert.equal(await mark.textContent(), 'SECOND')
+      await button('Next match').click()
+      assert.equal(await mark.textContent(), 'second')
+      await button('Previous match').click()
+      assert.equal(await mark.textContent(), 'SECOND')
+      await input.press('Shift+Enter')
+      assert.equal(await mark.textContent(), 'Second')
+      await input.fill('.*')
+      await modal.getByText('No matches', { exact: true }).waitFor()
+      assert.ok(await button('Next match').isDisabled())
+      assert.equal(await mark.count(), 0)
+      assert.deepEqual(reads, [null, 'hostname', 'hosts'])
       await button('Close /etc/hosts').click()
       await text.waitFor()
+      assert.equal(await input.inputValue(), '')
+      await button('/etc/hosts').click()
+      await input.waitFor()
+      listed = [files[0]]
+      await button('Refresh').click()
+      await text.waitFor()
+      assert.equal(await button('Close /etc/hosts').count(), 0)
+      await input.fill('<b>')
+      await mark.waitFor()
+      assert.equal(await mark.textContent(), '<b>')
+      assert.equal(await modal.getByRole('region', { name: '/etc/hostname' }).locator('b').count(), 0)
       instance = 'replacement'
       await button('Refresh').click()
       await modal.getByText('Choose a file.').waitFor()
       assert.equal(await text.count(), 0)
-      assert.deepEqual(reads, [null, 'hostname', 'hosts', 'hostname', null])
+      assert.deepEqual(reads, [null, 'hostname', 'hosts', 'hostname', 'hosts', null, 'hostname', null])
+
+      // On a narrow display the current tab should stay visible without
+      // manually scrolling the row of tabs.
+      await page.setViewportSize({ width: 390, height: 844 })
+      listed = Array.from({ length: 5 }, (_, i) => ({ key: 'file' + i, path: '/var/log/example-' + i + '.log' }))
+      await button('Refresh').click()
+      for (const entry of listed) {
+        await button(entry.path).click()
+        await modal.getByRole('region', { name: entry.path }).waitFor()
+      }
+      const lastTab = await button('example-4.log').boundingBox()
+      assert.ok(lastTab.x >= 0 && lastTab.x + lastTab.width <= 390)
     } else {
       assert.equal(await button('Files').count(), 0)
       assert.deepEqual(reads, [])

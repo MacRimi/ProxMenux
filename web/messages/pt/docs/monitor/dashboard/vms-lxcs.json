@@ -169,7 +169,7 @@
       {
         "section": "Arquivos",
         "endpoint": "/api/lxc/<vmid>/files",
-        "source": "Administradores autenticados podem consultar alguns arquivos e registros do sistema nos contêineres locais em execução. O contêiner precisa de um shell e de head ou tail. A lista inclui apenas arquivos comuns. A visualização exibe até 200 linhas e rejeita respostas acima de 64 KiB. Não permite edições."
+        "source": "Administradores autenticados podem consultar alguns arquivos e registros do sistema nos contêineres locais em execução. O contêiner precisa de um shell e de head ou tail. A lista inclui apenas arquivos comuns. A visualização exibe até 200 linhas e rejeita respostas acima de 64 KiB. Não permite edições. A busca se limita à visualização atual. Pressione Enter ou Shift+Enter para navegar pelos resultados e ative Mostrar contexto para ver as linhas ao redor. A numeração das linhas começa em 1 na visualização."
       },
       {
         "section": "Registro de console OCI (aba Logs)",
