@@ -471,6 +471,11 @@ def _lxc_partial_packages(ctx):
     return audit_lxc.packages(ctx, audit_lxc.PARTIAL)
 
 
+@register(audit_lxc.SUPPORT, AREA_GUESTS, "WARNING", budget=audit_lxc.BUDGET)
+def _lxc_release_support(ctx):
+    return audit_lxc.packages(ctx, audit_lxc.SUPPORT)
+
+
 @register(audit_lxc.FAILED, AREA_GUESTS, "WARNING", budget=audit_lxc.BUDGET)
 def _lxc_failed_services(ctx):
     return audit_lxc.packages(ctx, audit_lxc.FAILED)
@@ -1549,6 +1554,86 @@ def _last_backup_age(ctx):
                                "warnings": warnings},
             "affected": affected, "observations": observations,
             "incomplete": bool(failed), "evidence": evidence}
+
+
+@register("backup.unmatched_archives", AREA_BACKUP, "INFO")
+def _unmatched_archives(ctx):
+    """Review local vzdump archives, never claim ownership or recommend removal."""
+    stores = [s for s in _backup_storages(ctx)
+              if s["type"] == "dir" and s.get("shared", "0") == "0"]
+    if not stores:
+        return None
+
+    # A directory can itself be an NFS/CIFS mount without the PVE shared
+    # flag. Only consider recognised local filesystems and default dump paths.
+    archives, inspected = {}, []
+    for store in stores:
+        sid, path = store["id"], store.get("path")
+        if not path or "content-dirs" in store:
+            continue
+        findmnt = ["findmnt", "-rn", "-o", "FSTYPE", "--first-only", "--target"]
+        rc, fs = ctx.run(findmnt + [path.rstrip("/") + "/dump"], allowed_codes=(0, 1))
+        # PVE may not have created dump/ yet. In that case only accept
+        # an empty backup inventory on a known local parent filesystem.
+        missing_dump = rc == 1 and not fs.strip()
+        if missing_dump:
+            rc, fs = ctx.run(findmnt + [path])
+        if rc:
+            return _unverified(f"{sid}: cannot determine backup filesystem")
+        if fs.strip() not in ("ext4", "xfs", "zfs", "btrfs", "ext3"):
+            continue
+        rc, out = ctx.run(["pvesm", "list", sid], timeout=15)
+        if rc or not re.match(r"^Volid\s+Format\s+Type\s+Size\s+VMID\s*$", out.partition("\n")[0]):
+            return _unverified(f"{sid}: backup inventory unavailable")
+        inspected.append(sid)
+        for line in out.splitlines()[1:]:
+            fields = line.split()
+            if not fields:
+                continue
+            if len(fields) < 4:
+                return _unverified(f"{sid}: malformed inventory")
+            volume = fields[0]
+            if fields[2] != "backup" or not volume.startswith(f"{sid}:backup/vzdump-"):
+                continue
+            if missing_dump:
+                return _unverified(f"{sid}: cannot locate listed backups")
+            # Same archive grammar as PVE, which also lists renamed and
+            # legacy (.tgz, bz2, openvz) archives under the guest's VMID.
+            match = re.fullmatch(
+                r"vzdump-(lxc|openvz|qemu)-(\d+)-.+"
+                r"\.(?:tgz|(tar|vma)(?:\.(?:gz|lzo|zst|bz2))?)",
+                volume.removeprefix(f"{sid}:backup/"))
+            if (not match or (match[1] == "qemu") != (match[3] == "vma")
+                    or fields[4:] not in ([], [match[2]])):
+                return _unverified(f"{sid}: inconsistent backup identity")
+            archives[volume] = (int(match[2]), "qemu" if match[1] == "qemu" else "lxc")
+
+    if not inspected:
+        return None
+    # Validate the cluster inventory against pmxcfs. Include templates and
+    # stopped guests. Any reuse of a VMID suppresses the observation.
+    rc, out = ctx.run(["pvesh", "get", "/cluster/resources", "--type", "vm",
+                       "--output-format", "json"])
+    try:
+        members = json.loads(ctx.read("/etc/pve/.members"))
+        index = json.loads(ctx.read("/etc/pve/.vmlist"))["ids"]
+        rows = json.loads(out)
+        if (rc or not members.get("nodename")
+                or ("cluster" in members and members["cluster"].get("quorate") != 1)
+                or not isinstance(rows, list) or not isinstance(index, dict)):
+            return _unverified("Cluster inventory or quorum unavailable")
+        live = {int(row["vmid"]) for row in rows}
+        if live != {int(vmid) for vmid in index}:
+            return _unverified("Cluster inventories disagree")
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return _unverified("Invalid cluster inventory")
+    unmatched = [{"volume": volume, "type": kind, "vmid": vmid,
+                  "classification": CLASS_OBSERVATION}
+                 for volume, (vmid, kind) in sorted(archives.items()) if vmid not in live]
+    return {"classification": CLASS_OBSERVATION if unmatched else CLASS_CONFORMANT,
+            "summary_key": "found" if unmatched else "none",
+            "summary_params": {"count": len(unmatched)}, "affected": unmatched,
+            "evidence": json.dumps({"storage": inspected, "archives": len(archives)})}
 
 
 _WEEKDAYS = {"mon": 0, "tue": 1, "wed": 2, "thu": 3, "fri": 4, "sat": 5, "sun": 6}

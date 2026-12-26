@@ -1967,6 +1967,15 @@
       "noMatches": "No matches",
       "previous": "Previous match",
       "next": "Next match",
+      "editCopy": "Edit copy",
+      "copyHint": "Edit the first 200 lines at most, without filters. The LXC stays unchanged. Download your copy before leaving.",
+      "exact": "Find exact text",
+      "with": "Replace with",
+      "replace": "Replace all",
+      "saveCopy": "Download copy",
+      "discard": "Discard your changes to the copy?",
+      "tooLong": "The result exceeds 65,536 characters.",
+      "download": "Download visible lines",
       "noLines": "No lines to show.",
       "first": "First 200 lines at most",
       "last": "Last 200 lines at most"
@@ -7758,6 +7767,9 @@
         "lxcKernelImage": "Kernel image package installed",
         "lxcPrivilegedDocker": "Docker Engine package installed in a privileged container",
         "lxcPartialPackages": "Package installation or configuration incomplete",
+        "lxcSupportSoon": "Standard support for {release} ends on {date}.",
+        "lxcSupportEnded": "Standard support for {release} ended on {date}.",
+        "lxcSupportUnknown": "Could not verify the release or its support dates.",
         "lxcServiceFailed": "At least one systemd service is in the failed state",
         "lxcServiceUnknown": "Could not verify the systemd service states",
         "lxcRestartAttempts": "A service is retrying after repeated restarts",
@@ -7794,7 +7806,7 @@
     "lxc": {
       "run": "Assess with LXC checks",
       "title": "LXC checks",
-      "description": "For this assessment only, check the selected Debian and Ubuntu containers for kernel images, incomplete package installations and Docker Engine packages in privileged containers. Checks are read-only. Stopped containers stay stopped. Also check for failed services, repeated automatic restarts and processes killed under memory pressure.",
+      "description": "For this assessment only, check the selected Debian and Ubuntu containers for kernel images, incomplete package installations and Docker Engine packages in privileged containers. Checks are read-only. Stopped containers stay stopped. Also check for failed services, repeated automatic restarts and processes killed under memory pressure. Also check standard OS support.",
       "wildcardTcp": "Check for TCP listeners on all interfaces.",
       "emptyPasswords": "Check for local accounts with empty passwords.",
       "lynisReport": "Read existing Lynis reports without running Lynis.",
@@ -7847,6 +7859,15 @@
     },
     "checks": {
       "backup": {
+        "unmatched_archives": {
+          "title": "Local backups without a matching VMID",
+          "rationale": "Compares VMIDs in local vzdump archives with all VM and LXC IDs in the cluster. Excludes PBS and shared storage. An archive may have been imported or kept intentionally. Check its origin and retention policy before taking any action.",
+          "summary": {
+            "none": "All VMIDs in the archives checked are still registered.",
+            "found": "Local backups without a matching VMID: {count}",
+            "evaluationFailed": "Could not verify the archive or cluster inventory."
+          }
+        },
         "guest_coverage": {
           "title": "Backup coverage",
           "explanation": "A backup protects only what a job actually selects. This check pairs the guests on this node with the jobs that run here, so a guest nobody backs up appears as such instead of being assumed to be covered by something else.",
@@ -8149,6 +8170,14 @@
           "rationale": "Checks whether docker.io or docker-ce is installed in the selected containers configured as privileged. This check does not determine whether Docker is running.",
           "summary": {
             "result": "LXC {selected} · Privileged with Docker packages {found} · Unverified {unread}",
+            "evaluationFailed": "The check could not be evaluated"
+          }
+        },
+        "lxc_release_support": {
+          "title": "Standard support for LXC releases",
+          "rationale": "Checks whether standard support has ended or will end within 90 days. Dates come from distro-info-data on the host. Debian LTS, ELTS and Ubuntu Pro coverage are outside this check.",
+          "summary": {
+            "result": "LXC {selected} · Near or past end of support {found} · Unverified {unread}",
             "evaluationFailed": "The check could not be evaluated"
           }
         },
@@ -8819,11 +8848,37 @@
         "monitor": "ProxMenux Monitor"
       }
     },
+    "activity": {
+      "title": "Selected LXCs",
+      "changed": "LXCs with changes",
+      "notice": "The report stores configuration fingerprints, a marker for the current container instance and a count of processes killed for lack of memory. TLS is optional for each LXC.",
+      "tlsOpt": "Check the default TLS certificate on 127.0.0.1:443 inside LXC {id}",
+      "oom": "OOM kills · {count}",
+      "unread": "Activity unavailable",
+      "expired": "TLS expired · {date}",
+      "soon": "TLS expires within 30 days · {date}",
+      "later": "TLS expires · {date}",
+      "noTls": "TLS expiry unknown",
+      "storage": "Storage changed",
+      "devices": "Devices changed",
+      "network": "Network changed",
+      "resources": "Resources changed",
+      "access": "Permissions changed",
+      "session": "Restart or replacement",
+      "added": "Settings added",
+      "removed": "Settings removed",
+      "modified": "Settings modified",
+      "firewallOn": "Interface firewall flag enabled",
+      "firewallOff": "Interface firewall flag disabled",
+      "nodeBoot": "Host restarted",
+      "note": "OOM counts cover the current cgroup. Changes compare the same VMID to the baseline. A new process alone cannot explain why the container restarted."
+    },
     "comparison": {
       "loading": "Comparing with the reference run…",
       "failed": "The reference run could not be set",
       "since": "Since {date}",
       "previousRun": "the previous run",
+      "exclusions": "Backup exclusions absent from the reference",
       "noChange": "No change",
       "isBaseline": "This run is the reference the others are compared against.",
       "noBaseline": "No reference run has been chosen yet, so there is nothing to compare against.",

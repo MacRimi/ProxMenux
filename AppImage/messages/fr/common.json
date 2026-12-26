@@ -1437,6 +1437,15 @@
       "noMatches": "Aucun résultat",
       "previous": "Résultat précédent",
       "next": "Résultat suivant",
+      "editCopy": "Modifier une copie",
+      "copyHint": "Vous pouvez modifier les 200 premières lignes au maximum, sans filtre. Le LXC reste intact. Téléchargez votre copie avant de quitter.",
+      "exact": "Rechercher le texte exact",
+      "with": "Remplacer par",
+      "replace": "Tout remplacer",
+      "saveCopy": "Télécharger la copie",
+      "discard": "Abandonner les modifications de la copie ?",
+      "tooLong": "Le résultat dépasse 65 536 caractères.",
+      "download": "Télécharger les lignes visibles",
       "noLines": "Aucune ligne à afficher.",
       "first": "Les 200 premières lignes au maximum",
       "last": "Les 200 dernières lignes au maximum"
@@ -7295,6 +7304,9 @@
         "lxcKernelImage": "Un paquet d’image du noyau est installé",
         "lxcPrivilegedDocker": "Paquet Docker Engine installé dans un conteneur privilégié",
         "lxcPartialPackages": "Installation ou configuration d’un paquet inachevée",
+        "lxcSupportSoon": "Le support standard de {release} prend fin le {date}.",
+        "lxcSupportEnded": "Le support standard de {release} a pris fin le {date}.",
+        "lxcSupportUnknown": "Impossible de vérifier la version ou les dates de support.",
         "lxcServiceFailed": "Au moins un service systemd est en échec",
         "lxcServiceUnknown": "Impossible de vérifier l’état des services systemd",
         "lxcRestartAttempts": "Un service attend une nouvelle tentative après plusieurs redémarrages",
@@ -7365,6 +7377,15 @@
     },
     "checks": {
       "backup": {
+        "unmatched_archives": {
+          "title": "Sauvegardes locales sans VMID correspondant",
+          "rationale": "Compare les VMID des archives vzdump locales à ceux des VM et des conteneurs LXC du cluster. PBS et le stockage partagé sont exclus. Une archive peut avoir été importée ou conservée volontairement. Vérifiez son origine et sa politique de rétention avant toute intervention.",
+          "summary": {
+            "none": "Tous les VMID des archives examinées sont encore enregistrés.",
+            "found": "Sauvegardes locales sans VMID correspondant : {count}",
+            "evaluationFailed": "Impossible de vérifier l’inventaire des archives ou du cluster."
+          }
+        },
         "guest_coverage": {
           "title": "Couverture des sauvegardes",
           "rationale": "Tâches de sauvegarde activées sur ce nœud, les invités que chacune sélectionne et les données d'invité qui en sont exclues. Une couverture configurée ne prouve pas qu'une sauvegarde exploitable existe. Savoir si un invité non sélectionné devait être protégé relève de la politique déclarée.",
@@ -7667,6 +7688,14 @@
           "rationale": "Vérifie si le paquet docker.io ou docker-ce est installé dans les conteneurs privilégiés sélectionnés. Ce contrôle ne vérifie pas si Docker est en cours d’exécution.",
           "summary": {
             "result": "LXC {selected} · Privilégiés avec des paquets Docker {found} · Non vérifiés {unread}",
+            "evaluationFailed": "La vérification n'a pas pu être évaluée"
+          }
+        },
+        "lxc_release_support": {
+          "title": "Support standard du système dans les LXC",
+          "rationale": "Vérifie si le support standard a pris fin ou se termine dans les 90 jours, d’après les dates de distro-info-data sur l’hôte. La couverture de Debian LTS, ELTS et Ubuntu Pro n’est pas évaluée.",
+          "summary": {
+            "result": "LXC {selected} · Support expiré ou proche de la fin {found} · Non vérifiés {unread}",
             "evaluationFailed": "La vérification n'a pas pu être évaluée"
           }
         },
@@ -8336,11 +8365,37 @@
       },
       "countOne": "{count} modification"
     },
+    "activity": {
+      "title": "LXC sélectionnés",
+      "changed": "LXC modifiés",
+      "notice": "Le rapport conserve les empreintes de la configuration, un identifiant de l’instance actuelle et le nombre de processus arrêtés faute de mémoire. La vérification TLS est facultative pour chaque LXC.",
+      "tlsOpt": "Vérifier le certificat TLS par défaut de 127.0.0.1:443 dans le LXC {id}",
+      "oom": "Processus arrêtés faute de mémoire · {count}",
+      "unread": "Activité indisponible",
+      "expired": "TLS expiré · {date}",
+      "soon": "Expiration TLS dans 30 jours ou moins · {date}",
+      "later": "Expiration TLS le {date}",
+      "noTls": "Expiration TLS inconnue",
+      "storage": "Stockage modifié",
+      "devices": "Périphériques modifiés",
+      "network": "Réseau modifié",
+      "resources": "Ressources modifiées",
+      "access": "Autorisations modifiées",
+      "session": "Redémarrage ou remplacement",
+      "added": "Paramètres ajoutés",
+      "removed": "Paramètres supprimés",
+      "modified": "Paramètres modifiés",
+      "firewallOn": "Option de pare-feu activée sur l’interface",
+      "firewallOff": "Option de pare-feu désactivée sur l’interface",
+      "nodeBoot": "Hôte redémarré",
+      "note": "Le compteur OOM concerne le cgroup actuel. La comparaison porte sur le même VMID dans l’audit de référence. Un nouveau processus ne suffit pas à expliquer le redémarrage."
+    },
     "comparison": {
       "loading": "Comparaison avec l'exécution de référence…",
       "failed": "L'exécution de référence n'a pas pu être définie",
       "since": "Depuis le {date}",
       "previousRun": "l'exécution précédente",
+      "exclusions": "Exclusions de sauvegarde absentes de la référence",
       "noChange": "Aucun changement",
       "isBaseline": "Cette exécution est la référence à laquelle les autres sont comparées.",
       "noBaseline": "Aucune exécution de référence n'a encore été choisie, il n'y a donc rien à comparer.",
@@ -8374,7 +8429,7 @@
     "lxc": {
       "run": "Évaluer avec les contrôles LXC",
       "title": "Vérifications des LXC",
-      "description": "Pour cette évaluation uniquement, la vérification recherche les images du noyau, les installations de paquets incomplètes et, dans les conteneurs privilégiés, les paquets Docker Engine. Elle se limite à la lecture des conteneurs Debian et Ubuntu sélectionnés. Les conteneurs arrêtés le restent. La vérification porte aussi sur les services en échec, les redémarrages automatiques répétés et les processus arrêtés par manque de mémoire.",
+      "description": "Pour cette évaluation uniquement, la vérification recherche les images du noyau, les installations de paquets incomplètes et, dans les conteneurs privilégiés, les paquets Docker Engine. Elle se limite à la lecture des conteneurs Debian et Ubuntu sélectionnés. Les conteneurs arrêtés le restent. La vérification porte aussi sur les services en échec, les redémarrages automatiques répétés et les processus arrêtés par manque de mémoire. Le support standard du système est également vérifié.",
       "wildcardTcp": "Recherche les services TCP à l’écoute sur toutes les interfaces.",
       "emptyPasswords": "Recherche les comptes locaux sans mot de passe.",
       "lynisReport": "Lire les rapports existants sans lancer Lynis.",

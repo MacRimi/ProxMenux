@@ -3,6 +3,7 @@
 No subprocesses, network connections or real host paths are consulted.
 """
 import json
+from datetime import date
 from pathlib import Path, PurePosixPath
 import tempfile
 from types import SimpleNamespace
@@ -17,9 +18,11 @@ import audit_checks_pve as checks
 import audit_policy
 import audit_profiles
 import audit_lxc
+import audit_lxc_activity as activity
 import audit_store
 
 NOW = 1788700000
+DUMP_FS_CMD = ("findmnt", "-rn", "-o", "FSTYPE", "--first-only", "--target", "/backups/dump")
 VM_CMD = ("pvesh", "get", "/cluster/resources", "--type", "vm", "--output-format", "json")
 TASK_CMD = ("pvesh", "get", "/nodes/fixture/tasks", "--typefilter", "vzdump", "--limit", "200", "--output-format", "json")
 PBS_CMD = ("pvesh", "get", "/nodes/fixture/storage/pbs/content", "--output-format", "json")
@@ -31,6 +34,7 @@ LVS_CMD = ("lvs", "--noheadings", "--units", "b", "--nosuffix", "--separator", "
 # Explicit identities, not just a count: swapping an old check for a new
 # one must not let this contract pass accidentally.
 EXPECTED = {
+    "backup.unmatched_archives": "conformant",
     "backup.guest_coverage": "conformant", "backup.last_backup_age": "conformant",
     "backup.retention_defined": "conformant", "backup.verification_state": "conformant",
     "backup.job_results": "conformant", "storage.connected_storage": "conformant",
@@ -53,6 +57,7 @@ EXPECTED = {
     "guests.lxc_oom_kills": "conformant",
     "guests.lxc_kernel_images": "conformant",
     "guests.lxc_privileged_docker": "conformant", "guests.lxc_partial_packages": "conformant",
+    "guests.lxc_release_support": "conformant",
     "guests.privileged_containers": "conformant", "guests.qemu_without_agent": "conformant",
     "guests.autostart": "conformant", "guests.stuck_snapshots": "conformant",
     "guests.cpu_host_type": "conformant", "guests.replication_state": "conformant",
@@ -118,7 +123,7 @@ class CatalogTests(unittest.TestCase):
     def setUp(self):
         self.ctx = Context(lxc_configs={101: 'unprivileged: 1\nonboot: 1\nmemory: 512\n'},
                            qemu_configs={200: 'agent: 1\nonboot: 1\nmemory: 1024\ncpu: kvm64\n'},
-                           storages=[{'id': 'backups', 'type': 'dir', 'content': 'backup', 'prune-backups': 'keep-last=3'},
+                           storages=[{'id': 'backups', 'type': 'dir', 'path': '/backups', 'content': 'backup', 'prune-backups': 'keep-last=3'},
                                      {'id': 'pbs', 'type': 'pbs', 'content': 'backup'},
                                      {'id': 'local', 'type': 'dir', 'content': 'images'}])
         self.ctx.storage_snapshot = {'rows': [{'name': s['id'], 'node': 'fixture', 'status': 'available',
@@ -126,10 +131,15 @@ class CatalogTests(unittest.TestCase):
         self.ctx.lynis_report = {'complete': True, 'warnings': [], 'suggestions': [], 'hardening_index': 80, 'mtime': NOW}
         self.ctx.monitor_snapshot = {'smart': {'sda': (NOW, {'power_on_hours': 12})}}
         stamp = time.strftime('%Y_%m_%d-%H_%M_%S', time.localtime(NOW - 3600))
+        self.ctx.files["/etc/pve/.vmlist"] = '{"ids":{"101":{},"200":{}}}'
+        self.ctx.files["/etc/pve/.members"] = '{"nodename":"fixture","cluster":{"quorate":1}}'
         self.ctx.responses.update({
+            VM_CMD: (0, '[{"vmid":101},{"vmid":200}]'),
+            DUMP_FS_CMD[:-1] + ("/backups",): (0, "ext4"),
+            DUMP_FS_CMD: (0, 'ext4\n'),
             ('pvesm', 'list', 'backups'): (0, HEADER + ''.join(
-                f'backups:backup/vzdump-{kind}-{vmid}-{stamp}.tar.zst zst backup 1024 {vmid}\n'
-                for kind, vmid in [('lxc', 101), ('qemu', 200)])),
+                f'backups:backup/vzdump-{kind}-{vmid}-{stamp}.{ext}.zst {ext}.zst backup 1024 {vmid}\n'
+                for kind, vmid, ext in [('lxc', 101, 'tar'), ('qemu', 200, 'vma')])),
             ('uname', '-r'): (0, '6.8.12-1-pve'),
             ('dpkg-query', '-W', '-f=${db:Status-Status} ${Package}\n'): (0, 'installed proxmox-kernel-6.8.12-1-pve-signed\n'),
             ('proxmox-boot-tool', 'kernel', 'list'): (0, 'Automatically selected kernels:\n6.8.12-1-pve\nPinned kernel:\n6.8.12-1-pve\n'),
@@ -229,6 +239,7 @@ class CatalogTests(unittest.TestCase):
     @patch.object(audit_lxc, "_inspect", return_value={audit_lxc.FAIL2BAN: "absent", audit_lxc.LYNIS: (NOW, 80, 0)})
     def test_every_check_has_a_real_fixture(self, inspect):
         self.ctx.lxc_targets = {101: "a" * 64}
+        self.ctx.lxc_activity = {}
         self.ctx._once = engine.AuditContext()._once
         self.assertEqual({c.check_id for c in engine.registered_checks()}, set(EXPECTED))
         for c in engine.registered_checks():
@@ -236,7 +247,60 @@ class CatalogTests(unittest.TestCase):
                 result = self.result(c.evaluate)
                 self.assertIsNotNone(result, 'This fixture must exercise the check, not skip it')
                 self.assertEqual(result['classification'], EXPECTED[c.check_id])
-        inspect.assert_called_once_with(self.ctx, 101, "a" * 64)
+        inspect.assert_called_once_with(self.ctx, 101, "a" * 64, {})
+
+    def test_archive_review_follows_cluster_membership_without_touching_backups(self):
+        self.ctx.responses[VM_CMD] = (0, '[{"vmid":200,"node":"other","template":1}]')
+        self.ctx.files["/etc/pve/.vmlist"] = '{"ids":{"200":{}}}'
+        self.ctx.lxc_configs.clear()
+        cmd = ('pvesm', 'list', 'backups')
+        original = self.ctx.responses[cmd]
+        self.ctx.responses[cmd] = (0, original[1] + "backups:backup/host.tar tar backup 42\n"
+                                  "backups:iso/install.iso iso iso 1024\n")
+        for _ in range(2):
+            result = self.result(checks._unmatched_archives)
+            self.assertEqual(result["classification"], "observation")
+            self.assertEqual([(o["vmid"], o["type"]) for o in result["affected"]], [(101, "lxc")])
+        self.ctx.responses[VM_CMD] = (0, '[{"vmid":101,"type":"qemu"},{"vmid":200}]')
+        self.ctx.files["/etc/pve/.vmlist"] = '{"ids":{"101":{},"200":{}}}'
+        self.assertEqual(self.result(checks._unmatched_archives)["classification"], "conformant")
+
+    def test_archive_review_skips_shared_remote_and_nonlocal_storage(self):
+        store = self.ctx.storages[0]
+        for extra in ({"type":"pbs"}, {"type":"nfs"}, {"shared":"1"}, {"nodes":"other"},
+                      {"disable":"1"}, {"content-dirs":"backup=other"}):
+            self.ctx.storages = [{**store, **extra}]
+            self.assertIsNone(self.result(checks._unmatched_archives))
+        self.ctx.storages = [store]
+        self.ctx.responses[DUMP_FS_CMD] = (0, "nfs4")
+        self.assertIsNone(self.result(checks._unmatched_archives))
+
+    def test_empty_storage_before_first_dump(self):
+        self.ctx.responses[DUMP_FS_CMD] = (1, "")
+        self.ctx.responses[("pvesm", "list", "backups")] = (0, HEADER)
+        self.assertEqual(self.result(checks._unmatched_archives)["classification"], "conformant")
+
+    def test_archive_review_accepts_renamed_and_legacy_archives(self):
+        self.ctx.responses[("pvesm", "list", "backups")] = (0, HEADER + "".join(
+            f"backups:backup/{name} {fmt} backup 1024 {vmid}\n" for name, fmt, vmid in (
+                ("vzdump-qemu-200-before-upgrade.vma.zst", "vma.zst", 200),
+                ("vzdump-lxc-101-2020_01_01-00_00_00.tar.bz2", "tar.bz2", 101),
+                ("vzdump-openvz-300-2015_01_01-00_00_00.tgz", "tgz", 300))))
+        result = self.result(checks._unmatched_archives)
+        self.assertEqual(result["classification"], "observation")
+        self.assertEqual([(o["vmid"], o["type"]) for o in result["affected"]], [(300, "lxc")])
+
+    def test_archive_review_never_guesses_with_incomplete_input(self):
+        cmd = ('pvesm', 'list', 'backups')
+        for key, value in ((cmd, (1, "offline")), (cmd, (0, "bad header")),
+                           (cmd, (0, HEADER + "backups:backup/vzdump-lxc-101-2026_01_01-00_00_00.tar tar backup 44 777\n")),
+                           (cmd, (0, HEADER + "backups:backup/vzdump-qemu-200-2026_01_01-00_00_00.tgz tgz backup 44 200\n")),
+                           (VM_CMD, (0, '[]')), (VM_CMD, (1, "timeout")),
+                           (DUMP_FS_CMD, (1, ""))):
+            with patch.dict(self.ctx.responses, {key:value}):
+                self.assertEqual(self.result(checks._unmatched_archives)["classification"], "unverified")
+        self.ctx.files["/etc/pve/.members"] = '{"nodename":"fixture","cluster":{"quorate":0}}'
+        self.assertEqual(self.result(checks._unmatched_archives)["classification"], "unverified")
 
     def test_reboot_marker_is_evidence_even_with_no_package_named(self):
         """Something wrote the marker and did not say what.
@@ -1143,7 +1207,72 @@ class LxcKernelTests(unittest.TestCase):
             result = check(self.ctx)
             self.assertEqual(result["classification"], "unverified")
             self.assertNotIn("<script>", json.dumps(result))
-        self.assertEqual(len(self.argv), 3)
+        self.assertEqual(len(self.argv), 5)  # Final identity guard covers release data.
+
+    def support(self, system, version, calendar, today):
+        self.configure(system)
+        self.release += version
+        self.ctx._cache["lxc:support-date"] = date.fromisoformat(today)
+        self.ctx._cache.pop("lxc:101:packages", None)
+        with patch.object(self.ctx, "read", return_value=calendar) as read:
+            result = checks._lxc_release_support(self.ctx)
+        if read.called:
+            read.assert_called_once_with(f"/usr/share/distro-info/{system}.csv", optional=True)
+        return result
+
+    def test_release_support_uses_eol_and_changes_scope_after_the_boundary(self):
+        # Local fixture dates, independent of the test host and the wall clock.
+        data = "version,release,eol,eol-lts\n12,2023-06-10,2026-07-11,2028-06-30\n"
+        def result(today):
+            return self.support("debian", 'VERSION_ID="12"\n', data, today)
+        self.assertEqual(result("2026-04-11")["classification"], "conformant")
+        soon = result("2026-04-12")
+        self.assertEqual(soon["classification"], "warning")
+        self.assertEqual(soon["affected"][0]["reason_key"], "lxcSupportSoon")
+        self.assertEqual(soon["affected"][0]["support_end"], "2026-07-11")
+        self.assertEqual(soon["affected"][0]["release"], "Debian 12")
+        self.assertEqual(soon, result("2026-07-11"))
+        ended = result("2026-07-12")
+        self.assertEqual(ended["affected"][0]["reason_key"], "lxcSupportEnded")
+        def scope(finding):
+            return audit_store.finding_scope(dict(finding, check_id=audit_lxc.SUPPORT))
+        self.assertNotEqual(scope(soon), scope(ended))
+        self.assertEqual(scope(ended), scope(result("2026-07-13")))
+        self.assertEqual(len(self.argv), 25)
+        self.assertIsNotNone(checks._lxc_privileged_docker(self.ctx))
+        self.assertEqual(len(self.argv), 25)
+
+    def test_ubuntu_lts_and_interim_support_use_the_host_calendar(self):
+        data = ("version,series,release,eol,eol-server,eol-esm\n"
+                "22.04 LTS,jammy,2022-04-21,2027-06-01,2027-06-01,2032-04-21\n"
+                "24.10,oracular,2024-10-10,2025-07-10\n")
+        for value in ("22.04", "'22.04'", '"22.04"'):
+            issue = self.support("ubuntu", f"VERSION_ID={value}\n", data, "2027-06-02")
+            self.assertEqual(issue["affected"][0]["reason_key"], "lxcSupportEnded")
+            self.assertEqual(issue["affected"][0]["release"], "Ubuntu 22.04")
+        issue = self.support("ubuntu", "VERSION_ID=24.10\n", data, "2025-06-13")
+        self.assertEqual(issue["affected"][0]["reason_key"], "lxcSupportSoon")
+
+    def test_unknown_release_has_no_guest_output_and_does_not_hide_package_results(self):
+        self.packages += "installed linux-image-amd64\n"
+        data = "version,release,eol\n12,2023-06-10,2026-07-11\n"
+        for version in ("", "VERSION_ID=<script>\n", 'VERSION_ID="12\n', "VERSION_ID=99\n",
+                        "VERSION_ID=12\nVERSION_ID=12\n"):
+            result = self.support("debian", version, data, "2025-01-01")
+            self.assertEqual(result["classification"], "unverified")
+            self.assertTrue(result["incomplete"])
+            self.assertNotIn("<script>", json.dumps(result))
+            self.assertEqual(checks._lxc_kernel_images(self.ctx)["classification"], "warning")
+        for bad in ("", "version,release\n12,2010-01-01", data + data,
+                    data.replace("2026-07-11", "unknown"), data.replace("2026", "2021"),
+                    data.replace("2023", "2026")):
+            result = self.support("debian", "VERSION_ID=12\n", bad, "2025-01-01")
+            self.assertEqual(result["classification"], "unverified")
+            self.assertNotIn("Never copied", json.dumps(result))
+        self.packages = "broken\n"
+        result = self.support("debian", "VERSION_ID=12\n", data, "2026-07-12")
+        self.assertEqual(result["classification"], "warning")
+        self.assertEqual(checks._lxc_kernel_images(self.ctx)["classification"], "unverified")
 
     def test_memory_events_need_a_kill_not_just_an_allocation_failure(self):
         self.events.write_text("max 90\noom 3\noom_kill 0\noom_group_kill 0\n")
@@ -1262,6 +1391,146 @@ class LxcKernelTests(unittest.TestCase):
                 self.assertEqual(result["classification"], "unverified")
                 self.assertTrue(result["incomplete"])
                 self.assertNotIn("<script>", json.dumps(result))
+
+    def test_activity_discarded_if_an_oci_registration_appears_during_tls(self):
+        self.ctx.lxc_activity = {"101": None}
+        self.ctx.lxc_tls = {101}
+
+        def register(*args):
+            instance = audit_lxc.native.OCI_ROOT / "101"
+            instance.mkdir(parents=True)
+            (instance / "oci-compose.json").write_text("{}")
+            return {"kills": 1}
+
+        with patch.object(activity, "sample", side_effect=register):
+            self.assertEqual(checks._lxc_kernel_images(self.ctx)["classification"], "unverified")
+        self.assertIsNone(self.ctx.lxc_activity["101"])
+
+    def test_activity_tls_is_optional_and_only_accepts_a_boolean(self):
+        target = {"vmid": 101, "identity": self.ctx.lxc_targets[101]}
+        for extra in ({"tls": 1}, {"tls": "443"}, {"tls": None}, {"address": "localhost"}):
+            with self.assertRaises(ValueError):
+                audit_lxc.selection([{**target, **extra}], "full", None)
+        for flag in (True, False):
+            self.assertEqual(audit_lxc.selection([{**target, "tls": flag}], "full", None),
+                             self.ctx.lxc_targets)
+        self.ctx.lxc_activity = {"101": None}
+        self.ctx.lxc_tls = set()
+        with patch.object(activity, "_instance", return_value="instance"), patch.object(
+                activity, "_kills", return_value=0):
+            checks._lxc_kernel_images(self.ctx)
+            checks._lxc_partial_packages(self.ctx)
+        self.assertNotIn("tls", self.ctx.lxc_activity["101"])
+        self.assertEqual(self.ctx.lxc_activity["101"]["kills"], 0)
+        self.assertEqual(len([v for v in self.argv if "/usr/bin/env" in v]), 3)
+
+    def test_activity_expiry_and_fixed_guest_command(self):
+        deadline = self.ctx._check_deadline
+        with patch.object(audit_lxc.native, "bounded_run") as call, patch.object(
+                activity.time, "time", return_value=1735689600):
+            for value, expected in (("Jan  1 00:00:00", "expired"), ("Jan 31 00:00:00", "soon"),
+                                    ("Jan 31 00:00:01", "later")):
+                call.return_value = f"notAfter={value} 2025 GMT\n"
+                result = activity._certificate(101, audit_lxc._read, deadline)
+                self.assertEqual(result["state"], expected)
+                self.assertRegex(result["date"], "^2025-01-[0-9]{2}$")
+            argv = call.call_args.args[0]
+            self.assertEqual(argv[:2], ["/usr/bin/env", "-i"])
+            self.assertTrue(audit_lxc.guest_exec.is_command(argv[2:]))
+            self.assertIn("-connect 127.0.0.1:443 -noservername", argv[-1])
+            for bad in ("notAfter=Feb 30 00:00:00 2025 GMT", "notAfter=Jan 31 00:00:00 2025 GMT\nsecret",
+                        "<script>", "notAfter=Jan 31 00:00:00 2025 PST", ""):
+                call.return_value = bad
+                self.assertIsNone(activity._certificate(101, audit_lxc._read, deadline))
+            call.side_effect = audit_lxc.native.ProbeError("timeout")
+            self.assertIsNone(activity._certificate(101, audit_lxc._read, deadline))
+
+    def test_activity_cgroup_and_instance_boundaries(self):
+        with patch.object(Path, "read_text") as read:
+            read.return_value = "oom 3\noom_kill 2\noom_group_kill 1\n"
+            self.assertEqual(activity._kills(101), 2)
+            for raw in ("oom 1", "oom_kill -1", "oom_kill 99x", "oom_kill 1\noom_kill 2"):
+                read.return_value = raw
+                self.assertIsNone(activity._kills(101))
+            read.side_effect = OSError
+            self.assertIsNone(activity._kills(101))
+        with patch.object(activity, "_instance", side_effect=["one", "two", None]), patch.object(
+                activity, "_kills", return_value=None):
+            for _ in range(2):
+                self.assertIsNone(activity.sample(101, "", self.fail, False, self.ctx._check_deadline))
+        with patch.object(activity.guest_exec, "status", return_value=(True, "123")), patch.object(
+                Path, "read_bytes", return_value=b"123 (a) b) S " + b"0 " * 18 + b"456 789"):
+            self.assertEqual(activity._instance(101, self.ctx._check_deadline),
+                             activity._digest("101:123:456"))
+
+    def test_activity_comparison_covers_only_the_same_node_and_readable_targets(self):
+        def run(config, session="first", host="node", boot="one"):
+            item = {"config": activity._config(audit_lxc._active(config)), "session": session}
+            return {"metadata": {"host": host, "boot_id": boot, "lxc_activity": {"101": item, "102": None}}}
+
+        def groups(base, other):
+            return activity.compare(base, other)["lxc_changes"]
+
+        base = run("memory: 256\nmp0: private-path\n[pending]\nnet0: ignored")
+        self.assertNotIn("private-path", json.dumps(base))
+        self.assertEqual(groups(base, run("mp0: private-path\nmemory: 256")), {})
+        other = run("net0: new\ndev0: device\nunprivileged: 1", "second")
+        self.assertEqual(groups(base, other),
+                         {"101": ["storage", "devices", "network", "resources", "access", "session"]})
+        self.assertEqual(groups(base, run("", host="other")), {})
+        self.assertEqual(groups(base, run("memory: 256\nmp0: private-path", "second", boot="two")),
+                         {"101": ["nodeBoot"]})
+        for old in (None, {}, {"metadata": {"host": "node"}},
+                    {"metadata": {"host": "node", "lxc_activity": {"101": {"session": "old"}}}}):
+            self.assertEqual(groups(old, base), {})
+
+    def test_activity_key_changes_disclose_only_tracked_keys_and_interface_flag(self):
+        def run(config, host="node"):
+            item = {"config": activity._config(audit_lxc._active(config)), "session": "same"}
+            return {"metadata": {"host": host, "lxc_activity": {"101": item}}}
+
+        original = "memory: 256\nnet0: name=eth0,firewall=1\nmp0: /private,mp=/data\n"
+        current = "memory: 512\nnet0: name=eth0\ndev1: /dev/private\n"
+        base = run(original + "description: ignored\n[PENDING]\nmp7: ignored")
+        after = run(current)
+        self.assertNotIn("private", json.dumps([base, after]))
+        self.assertNotIn("eth0", json.dumps([base, after]))
+        diff = activity.compare(base, after)
+        self.assertEqual(diff["lxc_changes"], {"101": ["storage", "devices", "network", "resources"]})
+        self.assertEqual(diff["lxc_keys"], {"101": {"added": ["dev1"], "removed": ["mp0"],
+                         "modified": ["memory", "net0"], "firewallOff": ["net0"]}})
+        inverse = activity.compare(after, base)["lxc_keys"]["101"]
+        self.assertEqual(inverse["firewallOn"], ["net0"])
+        self.assertEqual(inverse["added"], ["mp0"])
+        self.assertEqual(inverse["removed"], ["dev1"])
+        for other in (run(original), run(current, "elsewhere"), None):
+            self.assertEqual(activity.compare(base, other)["lxc_keys"], {})
+        self.assertEqual(activity.compare(run(""), after)["lxc_keys"],
+                         {"101": {"added": ["dev1", "memory", "net0"]}})
+        for flag in ("0", "bogus", "1,firewall=0"):
+            changes = activity.compare(after, run(current.replace("eth0", "eth0,firewall=" + flag)))
+            self.assertEqual(changes["lxc_keys"], {"101": {"modified": ["net0"]}})
+
+        # Reports predating key-level comparison retain the group change only.
+        data = base["metadata"]["lxc_activity"]["101"]["config"]
+        data.pop("firewall")
+        without_flags = activity.compare(base, after)
+        self.assertNotIn("firewallOff", without_flags["lxc_keys"]["101"])
+        self.assertEqual(without_flags["lxc_keys"]["101"]["modified"], ["memory", "net0"])
+        data.pop("keys")
+        self.assertEqual(activity.compare(base, after), {"lxc_changes": diff["lxc_changes"], "lxc_keys": {}})
+        self.assertEqual(activity.compare(after, base), {"lxc_changes": diff["lxc_changes"], "lxc_keys": {}})
+
+    def test_activity_detail_handles_repeated_entries_and_legacy_reports(self):
+        first = activity._config("lxc.mount.entry: one\nlxc.mount.entry: two")
+        reorder = activity._config("lxc.mount.entry: two\nlxc.mount.entry: one")
+        self.assertEqual(first, reorder)
+        second = activity._config("lxc.mount.entry: two")
+        self.assertEqual(activity._key_changes(first, second), {"modified": ["lxc.mount.entry"]})
+        for keys in (None, [], {"description": "a" * 64}, {"dev2": "broken"}):
+            self.assertEqual(activity._key_changes(dict(first, keys=keys), second), {})
+        first.pop("keys")
+        self.assertEqual(activity._key_changes(first, second), {})
 
     def test_missing_second_guest_preserves_first_warning_and_marks_partial(self):
         self.ctx.lxc_targets[102] = "a" * 64

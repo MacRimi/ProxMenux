@@ -121,7 +121,9 @@ export function presentFinding(f: PresentedFinding, t: AuditTranslate, locale: s
   const state = (o: Record<string, unknown>) => t(`audit.classifications.${status(o)}`)
   const reason = (o: Record<string, unknown>) => {
     const key = `audit.presentation.reasons.${clean(o.reason_key)}`
-    const translated = t(key)
+    const translated = o.support_end
+      ? t(key, { release: clean(o.release), date: clean(o.support_end) })
+      : t(key)
     return translated !== key ? translated : t(`audit.checks.${f.check_id}.title`)
   }
   const group = (title: string, columns: string[], objects: Array<Record<string, unknown>>,

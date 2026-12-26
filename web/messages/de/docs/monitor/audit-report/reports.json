@@ -209,7 +209,7 @@
               ],
               [
                 "Vergleichen",
-                "Wenn keine zwei Durchläufe ausgewählt sind, verwendet der Vergleich die Referenz und den ausgewählten oder letzten Durchlauf."
+                "Wenn keine zwei Durchläufe ausgewählt sind, verwendet der Vergleich die Referenz und den ausgewählten oder letzten Durchlauf. Der Vergleich zeigt konfigurierte Ausnahmen für Laufwerke und Einhängepunkte, die im Referenzlauf fehlten. Verglichen werden Typ, VMID, Steckplatz und Quelle auf demselben Host. Weder der Inhalt des Backups noch eine erneute Vergabe der VMID werden geprüft."
               ],
               [
                 "Durchläufe aufbewahren",

@@ -18,11 +18,13 @@
             "items": [
               "Konfigurácia a stav miestneho uzla.",
               "Deklarovaná konfigurácia VM a LXC.",
-              "V úplnom a diagnostickom profile môžu správcovia na jedno hodnotenie vybrať najviac osem kontajnerov Debian alebo Ubuntu. Jediný dopyt iba na čítanie vyhľadá obrazy jadra, nedokončené inštalácie balíkov a v privilegovaných kontajneroch aj balíky Docker Engine. Ďalšie pevné príkazy iba na čítanie zistia zlyhané alebo opakovane reštartované služby systemd, TCP sokety počúvajúce na všetkých rozhraniach, účty s prázdnym heslom, vstupné reťazce nftables, globálnu politiku prihlásenia root cez SSH, službu Fail2ban s počtom jailov a blokovaní a existujúcu správu Lynis; počítadlo cgroup na hostiteľovi zistí procesy ukončené pre nedostatok pamäte. Ukladajú sa iba pevné dôvody a počty, nikdy názvy účtov, adresy, porty ani pravidlá. Hodnotenie nespúšťa Lynis, nezisťuje, či je Docker spustený, ani nespúšťa zastavené kontajnery.",
+              "V úplnom a diagnostickom profile môžu správcovia na jedno hodnotenie vybrať najviac osem kontajnerov Debian alebo Ubuntu. Jediný dopyt iba na čítanie vyhľadá obrazy jadra, nedokončené inštalácie balíkov a v privilegovaných kontajneroch aj balíky Docker Engine. Ďalšie pevné príkazy iba na čítanie zistia zlyhané alebo opakovane reštartované služby systemd, TCP sokety počúvajúce na všetkých rozhraniach, účty s prázdnym heslom, vstupné reťazce nftables, globálnu politiku prihlásenia root cez SSH, službu Fail2ban s počtom jailov a blokovaní a existujúcu správu Lynis; počítadlo cgroup na hostiteľovi zistí procesy ukončené pre nedostatok pamäte. Ukladajú sa iba pevné dôvody a počty, nikdy názvy účtov, adresy, porty ani pravidlá. Hodnotenie nespúšťa Lynis, nezisťuje, či je Docker spustený, ani nespúšťa zastavené kontajnery. Monitor porovná údaj VERSION_ID z /etc/os-release s dátumom eol v miestnom balíku distro-info-data. Podporu v rámci Debian LTS, ELTS ani Ubuntu Pro neoveruje.",
               "Stav úložiska tak, ako ho pozná Proxmox VE.",
               "Dostupná história záloh a overovania.",
               "Údaje SMART a udalosti, ktoré Monitor zozbieral.",
-              "Stav služieb, klastrov, HA a miestnych zdrojov."
+              "Stav služieb, klastrov, HA a miestnych zdrojov.",
+              "Pre každý vybraný LXC správa na obrazovke zobrazuje počet procesov ukončených pre nedostatok pamäte v aktuálnej cgroup. Odtlačky konfigurácie a inštanciu kontajnera porovnáva s rovnakým VMID v referenčnej správe. Voliteľná kontrola načíta predvolený certifikát TLS na 127.0.0.1:443 v kontajneri a upozorní na skončenie platnosti do 30 dní. Neoveruje dôveryhodnosť ani certifikáty konkrétnych domén.",
+              "Ak obe správy obsahujú odtlačky jednotlivých nastavení, zobrazia sa názvy pridaných, odstránených alebo zmenených nastavení bez ich hodnôt. Voľba firewallu sa týka sieťového rozhrania. Nepotvrdzuje, či sa prevádzka filtruje."
             ]
           }
         }

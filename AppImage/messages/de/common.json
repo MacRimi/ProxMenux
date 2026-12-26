@@ -1437,6 +1437,15 @@
       "noMatches": "Keine Treffer",
       "previous": "Vorheriger Treffer",
       "next": "Nächster Treffer",
+      "editCopy": "Kopie bearbeiten",
+      "copyHint": "Sie können bis zu 200 Zeilen ab Dateianfang ohne Filter bearbeiten. Der LXC bleibt unverändert. Laden Sie die Kopie vor dem Schließen herunter.",
+      "exact": "Exakten Text suchen",
+      "with": "Ersetzen durch",
+      "replace": "Alle ersetzen",
+      "saveCopy": "Kopie herunterladen",
+      "discard": "Änderungen an der Kopie verwerfen?",
+      "tooLong": "Das Ergebnis hat mehr als 65.536 Zeichen.",
+      "download": "Sichtbare Zeilen herunterladen",
       "noLines": "Keine Zeilen zum Anzeigen.",
       "first": "Höchstens die ersten 200 Zeilen",
       "last": "Höchstens die letzten 200 Zeilen"
@@ -7295,6 +7304,9 @@
         "lxcKernelImage": "Ein Kernel-Image-Paket ist installiert",
         "lxcPrivilegedDocker": "Docker-Engine-Paket in einem privilegierten Container installiert",
         "lxcPartialPackages": "Paketinstallation oder -konfiguration unvollständig",
+        "lxcSupportSoon": "Der Standardsupport für {release} endet am {date}.",
+        "lxcSupportEnded": "Der Standardsupport für {release} endete am {date}.",
+        "lxcSupportUnknown": "Version oder Supportzeitraum konnte nicht ermittelt werden.",
         "lxcServiceFailed": "Mindestens ein systemd-Dienst ist fehlgeschlagen",
         "lxcServiceUnknown": "Der Status der systemd-Dienste konnte nicht geprüft werden",
         "lxcRestartAttempts": "Ein Dienst wartet nach mehreren Neustarts auf einen weiteren Versuch",
@@ -7365,6 +7377,15 @@
     },
     "checks": {
       "backup": {
+        "unmatched_archives": {
+          "title": "Lokale Backups ohne passende VMID",
+          "rationale": "Vergleicht die VMIDs lokaler vzdump-Archive mit denen aller VMs und LXC-Container im Cluster. PBS und gemeinsam genutzte Speicher sind ausgenommen. Archive können importiert oder bewusst aufbewahrt worden sein. Prüfen Sie zuerst ihre Herkunft und die Aufbewahrungsregeln.",
+          "summary": {
+            "none": "Alle VMIDs der geprüften Archive sind noch registriert.",
+            "found": "Lokale Backups ohne passende VMID: {count}",
+            "evaluationFailed": "Das Archiv- oder Clusterinventar konnte nicht geprüft werden."
+          }
+        },
         "guest_coverage": {
           "title": "Backup-Abdeckung",
           "rationale": "Aktivierte Sicherungsaufträge auf diesem Knoten, die von jedem ausgewählten Gäste und die davon ausgeschlossenen Gastdaten. Eine konfigurierte Abdeckung belegt nicht, dass eine verwendbare Sicherung existiert. Ob ein nicht ausgewählter Gast geschützt werden sollte, ergibt sich aus der erklärten Richtlinie.",
@@ -7667,6 +7688,14 @@
           "rationale": "Prüft, ob docker.io oder docker-ce in den ausgewählten privilegierten Containern installiert ist. Ob Docker läuft, wird nicht geprüft.",
           "summary": {
             "result": "LXC {selected} · Privilegiert mit Docker-Paketen {found} · Ungeprüft {unread}",
+            "evaluationFailed": "Die Überprüfung konnte nicht ausgewertet werden"
+          }
+        },
+        "lxc_release_support": {
+          "title": "Standardsupport für das Betriebssystem in LXC",
+          "rationale": "Prüft anhand von distro-info-data auf dem Host, ob der Standardsupport bereits abgelaufen ist oder innerhalb von 90 Tagen endet. Debian LTS, ELTS und Ubuntu Pro werden dabei nicht berücksichtigt.",
+          "summary": {
+            "result": "LXC {selected} · Support abgelaufen oder bald fällig {found} · Ungeprüft {unread}",
             "evaluationFailed": "Die Überprüfung konnte nicht ausgewertet werden"
           }
         },
@@ -8336,11 +8365,37 @@
       },
       "countOne": "{count} Änderung"
     },
+    "activity": {
+      "title": "Ausgewählte LXC",
+      "changed": "LXC mit Änderungen",
+      "notice": "Der Bericht speichert Prüfsummen der Konfiguration, eine Kennung der aktuellen Containerinstanz und die Anzahl der wegen Speichermangels beendeten Prozesse. TLS lässt sich für jeden LXC einzeln prüfen.",
+      "tlsOpt": "Standard-TLS-Zertifikat auf 127.0.0.1:443 im LXC {id} prüfen",
+      "oom": "Wegen Speichermangels beendet · {count}",
+      "unread": "Aktivität nicht verfügbar",
+      "expired": "TLS abgelaufen · {date}",
+      "soon": "TLS läuft in höchstens 30 Tagen ab · {date}",
+      "later": "TLS läuft am {date} ab",
+      "noTls": "TLS-Ablaufdatum unbekannt",
+      "storage": "Speicher geändert",
+      "devices": "Geräte geändert",
+      "network": "Netzwerk geändert",
+      "resources": "Ressourcen geändert",
+      "access": "Berechtigungen geändert",
+      "session": "Neustart oder Austausch",
+      "added": "Hinzugefügte Einstellungen",
+      "removed": "Entfernte Einstellungen",
+      "modified": "Geänderte Einstellungen",
+      "firewallOn": "Firewall-Option der Schnittstelle aktiviert",
+      "firewallOff": "Firewall-Option der Schnittstelle deaktiviert",
+      "nodeBoot": "Host neu gestartet",
+      "note": "Der OOM-Zähler gilt für die aktuelle cgroup. Verglichen wird dieselbe VMID mit der Referenzprüfung. Ein neuer Prozess allein verrät nicht die Ursache des Neustarts."
+    },
     "comparison": {
       "loading": "Vergleich mit dem Referenzlauf…",
       "failed": "Der Referenzlauf konnte nicht gesetzt werden",
       "since": "Seit {date}",
       "previousRun": "dem vorigen Lauf",
+      "exclusions": "Backup-Ausschlüsse, die im Referenzlauf fehlten",
       "noChange": "Keine Änderung",
       "isBaseline": "Dieser Lauf ist die Referenz, mit der die anderen verglichen werden.",
       "noBaseline": "Es wurde noch kein Referenzlauf gewählt, es gibt also nichts zu vergleichen.",
@@ -8374,7 +8429,7 @@
     "lxc": {
       "run": "Mit LXC-Prüfung auswerten",
       "title": "LXC-Prüfungen",
-      "description": "Nur für diese Auswertung werden die ausgewählten Debian- und Ubuntu-Container auf Kernel-Images, unvollständig installierte Pakete und bei privilegierten Containern auf Docker-Engine-Pakete geprüft. Die Prüfung liest nur Daten. Gestoppte Container bleiben gestoppt. Die Prüfung erfasst auch fehlgeschlagene Dienste, wiederholte automatische Neustarts und wegen Speichermangels beendete Prozesse.",
+      "description": "Nur für diese Auswertung werden die ausgewählten Debian- und Ubuntu-Container auf Kernel-Images, unvollständig installierte Pakete und bei privilegierten Containern auf Docker-Engine-Pakete geprüft. Die Prüfung liest nur Daten. Gestoppte Container bleiben gestoppt. Die Prüfung erfasst auch fehlgeschlagene Dienste, wiederholte automatische Neustarts und wegen Speichermangels beendete Prozesse. Auch der Standardsupport für das Betriebssystem wird geprüft.",
       "wildcardTcp": "Prüft, ob TCP-Dienste an allen Schnittstellen lauschen.",
       "emptyPasswords": "Prüft lokale Konten auf leere Passwörter.",
       "lynisReport": "Vorhandene Berichte lesen, ohne Lynis auszuführen.",
