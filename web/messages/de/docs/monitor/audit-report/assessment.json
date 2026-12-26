@@ -22,7 +22,7 @@
           "p": "<strong>Bewertung ausführen</strong> startet einen Durchlauf mit dem unter <strong>Bericht</strong> gewählten Profil. Die Ansicht zeigt das Datum des letzten Durchlaufs und die seitdem vergangene Zeit."
         },
         {
-          "p": "Wählen Sie unter Vollständiges Audit oder Schnelldiagnose die Option <strong>Mit LXC-Prüfung auswerten</strong>. Geprüft werden Kernel-Images, unvollständige Paketinstallationen und bei privilegierten Containern auch Docker-Engine-Pakete. Nur Administratoren können pro Prüfung bis zu acht Debian- oder Ubuntu-Container auswählen. Gestoppte oder nicht erreichbare Container gelten als ungeprüft."
+          "p": "Wählen Sie unter Vollständiges Audit oder Schnelldiagnose die Option <strong>Mit LXC-Prüfung auswerten</strong>. Geprüft werden Kernel-Images, unvollständige Paketinstallationen und bei privilegierten Containern auch Docker-Engine-Pakete. Nur Administratoren können pro Prüfung bis zu acht Debian- oder Ubuntu-Container auswählen. Gestoppte oder nicht erreichbare Container gelten als ungeprüft. Der Bericht weist darauf hin, wenn der Standardsupport abgelaufen ist oder in den nächsten 90 Tagen endet. Bei unbekanntem Datum prüfe das Paket distro-info-data auf dem Host."
         }
       ]
     },

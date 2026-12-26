@@ -7279,6 +7279,9 @@
         "lxcKernelImage": "È installato un pacchetto con un’immagine del kernel",
         "lxcPrivilegedDocker": "Pacchetto Docker Engine installato in un container privilegiato",
         "lxcPartialPackages": "Installazione o configurazione di un pacchetto incompleta",
+        "lxcSupportSoon": "Il supporto standard per {release} termina il {date}.",
+        "lxcSupportEnded": "Il supporto standard per {release} è terminato il {date}.",
+        "lxcSupportUnknown": "Impossibile verificare la versione o le date di supporto.",
         "lxcStopped": "Container arrestato. Non valutato.",
         "lxcUnreadable": "Il container è cambiato o i dati dei pacchetti non sono disponibili",
         "runsPrivileged": "Viene eseguito con privilegi, condividendo lo spazio dei nomi utente dell'host",
@@ -7601,6 +7604,14 @@
           "rationale": "Verifica se il pacchetto docker.io o docker-ce è installato nei container privilegiati selezionati. La verifica non indica se Docker è in esecuzione.",
           "summary": {
             "result": "LXC {selected} · Privilegiati con pacchetti Docker {found} · Non verificati {unread}",
+            "evaluationFailed": "Non è stato possibile valutare il controllo"
+          }
+        },
+        "lxc_release_support": {
+          "title": "Supporto standard del sistema nei container LXC",
+          "rationale": "Verifica se il supporto standard è scaduto o scadrà entro 90 giorni in base alle date di distro-info-data sull’host. Non verifica la copertura di Debian LTS, ELTS o Ubuntu Pro.",
+          "summary": {
+            "result": "LXC {selected} · Supporto scaduto o in scadenza {found} · Non verificati {unread}",
             "evaluationFailed": "Non è stato possibile valutare il controllo"
           }
         },
@@ -8275,8 +8286,8 @@
     },
     "lxc": {
       "run": "Valuta con i controlli LXC",
-      "title": "Verifica dei pacchetti nei container LXC",
-      "description": "Solo per questa valutazione, il controllo cerca immagini del kernel e pacchetti installati solo in parte nei container Debian e Ubuntu selezionati. Nei container privilegiati cerca anche i pacchetti di Docker Engine. Il controllo è in sola lettura. I container arrestati restano fermi.",
+      "title": "Pacchetti e supporto del sistema nei container LXC",
+      "description": "Solo per questa valutazione, il controllo cerca immagini del kernel e pacchetti installati solo in parte nei container Debian e Ubuntu selezionati. Nei container privilegiati cerca anche i pacchetti di Docker Engine. Il controllo è in sola lettura. I container arrestati restano fermi. Viene verificato anche il supporto standard del sistema operativo.",
       "select": "Seleziona fino a {limit} container",
       "empty": "Nessun container Debian o Ubuntu idoneo su questo nodo.",
       "unavailable": "Impossibile caricare l’elenco dei container."

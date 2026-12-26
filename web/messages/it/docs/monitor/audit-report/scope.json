@@ -18,7 +18,7 @@
             "items": [
               "La configurazione e lo stato del nodo locale.",
               "La configurazione dichiarata delle VM e dei LXC.",
-              "Nei profili completo e diagnostico, gli amministratori possono scegliere fino a otto container Debian o Ubuntu per una singola valutazione. Una sola interrogazione in lettura rileva immagini del kernel, installazioni di pacchetti incomplete e, nei container privilegiati, pacchetti Docker Engine. Non verifica se Docker è in esecuzione né avvia i container arrestati.",
+              "Nei profili completo e diagnostico, gli amministratori possono scegliere fino a otto container Debian o Ubuntu per una singola valutazione. Una sola interrogazione in lettura rileva immagini del kernel, installazioni di pacchetti incomplete e, nei container privilegiati, pacchetti Docker Engine. Non verifica se Docker è in esecuzione né avvia i container arrestati. Il Monitor confronta VERSION_ID in /etc/os-release con la data eol nella copia locale di distro-info-data. Non verifica la copertura di Debian LTS, ELTS o Ubuntu Pro.",
               "Lo stato della archiviazione come rilevato da Proxmox VE.",
               "La cronologia disponibile dei backup e delle verifiche.",
               "Dati SMART e gli eventi che il Monitor ha raccolto.",

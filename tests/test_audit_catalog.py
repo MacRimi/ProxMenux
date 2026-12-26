@@ -3,6 +3,7 @@
 No subprocesses, network connections or real host paths are consulted.
 """
 import json
+from datetime import date
 from pathlib import Path, PurePosixPath
 import tempfile
 from types import SimpleNamespace
@@ -44,6 +45,7 @@ EXPECTED = {
     "system.update_chain": "conformant", "system.notification_delivery": "conformant",
     "guests.lxc_kernel_images": "conformant",
     "guests.lxc_privileged_docker": "conformant", "guests.lxc_partial_packages": "conformant",
+    "guests.lxc_release_support": "conformant",
     "guests.privileged_containers": "conformant", "guests.qemu_without_agent": "conformant",
     "guests.autostart": "conformant", "guests.stuck_snapshots": "conformant",
     "guests.cpu_host_type": "conformant", "guests.replication_state": "conformant",
@@ -751,7 +753,72 @@ class LxcKernelTests(unittest.TestCase):
             result = check(self.ctx)
             self.assertEqual(result["classification"], "unverified")
             self.assertNotIn("<script>", json.dumps(result))
-        self.assertEqual(len(self.argv), 3)
+        self.assertEqual(len(self.argv), 4)  # Final identity guard covers release data.
+
+    def support(self, system, version, calendar, today):
+        self.configure(system)
+        self.release += version
+        self.ctx._cache["lxc:support-date"] = date.fromisoformat(today)
+        self.ctx._cache.pop("lxc:101:packages", None)
+        with patch.object(self.ctx, "read", return_value=calendar) as read:
+            result = checks._lxc_release_support(self.ctx)
+        if read.called:
+            read.assert_called_once_with(f"/usr/share/distro-info/{system}.csv", optional=True)
+        return result
+
+    def test_release_support_uses_eol_and_changes_scope_after_the_boundary(self):
+        # Local fixture dates, independent of the test host and the wall clock.
+        data = "version,release,eol,eol-lts\n12,2023-06-10,2026-07-11,2028-06-30\n"
+        def result(today):
+            return self.support("debian", 'VERSION_ID="12"\n', data, today)
+        self.assertEqual(result("2026-04-11")["classification"], "conformant")
+        soon = result("2026-04-12")
+        self.assertEqual(soon["classification"], "warning")
+        self.assertEqual(soon["affected"][0]["reason_key"], "lxcSupportSoon")
+        self.assertEqual(soon["affected"][0]["support_end"], "2026-07-11")
+        self.assertEqual(soon["affected"][0]["release"], "Debian 12")
+        self.assertEqual(soon, result("2026-07-11"))
+        ended = result("2026-07-12")
+        self.assertEqual(ended["affected"][0]["reason_key"], "lxcSupportEnded")
+        def scope(finding):
+            return audit_store.finding_scope(dict(finding, check_id=audit_lxc.SUPPORT))
+        self.assertNotEqual(scope(soon), scope(ended))
+        self.assertEqual(scope(ended), scope(result("2026-07-13")))
+        self.assertEqual(len(self.argv), 20)
+        self.assertIsNotNone(checks._lxc_privileged_docker(self.ctx))
+        self.assertEqual(len(self.argv), 20)
+
+    def test_ubuntu_lts_and_interim_support_use_the_host_calendar(self):
+        data = ("version,series,release,eol,eol-server,eol-esm\n"
+                "22.04 LTS,jammy,2022-04-21,2027-06-01,2027-06-01,2032-04-21\n"
+                "24.10,oracular,2024-10-10,2025-07-10\n")
+        for value in ("22.04", "'22.04'", '"22.04"'):
+            issue = self.support("ubuntu", f"VERSION_ID={value}\n", data, "2027-06-02")
+            self.assertEqual(issue["affected"][0]["reason_key"], "lxcSupportEnded")
+            self.assertEqual(issue["affected"][0]["release"], "Ubuntu 22.04")
+        issue = self.support("ubuntu", "VERSION_ID=24.10\n", data, "2025-06-13")
+        self.assertEqual(issue["affected"][0]["reason_key"], "lxcSupportSoon")
+
+    def test_unknown_release_has_no_guest_output_and_does_not_hide_package_results(self):
+        self.packages += "installed linux-image-amd64\n"
+        data = "version,release,eol\n12,2023-06-10,2026-07-11\n"
+        for version in ("", "VERSION_ID=<script>\n", 'VERSION_ID="12\n', "VERSION_ID=99\n",
+                        "VERSION_ID=12\nVERSION_ID=12\n"):
+            result = self.support("debian", version, data, "2025-01-01")
+            self.assertEqual(result["classification"], "unverified")
+            self.assertTrue(result["incomplete"])
+            self.assertNotIn("<script>", json.dumps(result))
+            self.assertEqual(checks._lxc_kernel_images(self.ctx)["classification"], "warning")
+        for bad in ("", "version,release\n12,2010-01-01", data + data,
+                    data.replace("2026-07-11", "unknown"), data.replace("2026", "2021"),
+                    data.replace("2023", "2026")):
+            result = self.support("debian", "VERSION_ID=12\n", bad, "2025-01-01")
+            self.assertEqual(result["classification"], "unverified")
+            self.assertNotIn("Never copied", json.dumps(result))
+        self.packages = "broken\n"
+        result = self.support("debian", "VERSION_ID=12\n", data, "2026-07-12")
+        self.assertEqual(result["classification"], "warning")
+        self.assertEqual(checks._lxc_kernel_images(self.ctx)["classification"], "unverified")
 
     def test_inventory_and_normal_runs_never_probe_guests(self):
         self.ctx.lxc_targets = {}

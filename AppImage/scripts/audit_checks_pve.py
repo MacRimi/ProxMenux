@@ -441,6 +441,11 @@ def _lxc_partial_packages(ctx):
     return audit_lxc.packages(ctx, audit_lxc.PARTIAL)
 
 
+@register(audit_lxc.SUPPORT, AREA_GUESTS, "WARNING")
+def _lxc_release_support(ctx):
+    return audit_lxc.packages(ctx, audit_lxc.SUPPORT)
+
+
 @register("guests.privileged_containers", AREA_GUESTS, "WARNING")
 def _privileged_containers(ctx):
     """Containers running privileged.

@@ -627,10 +627,10 @@ class EngineTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             engine.run_assessment(only_areas={"invented"})
 
-    def test_catalog_has_46_distinct_checks(self):
+    def test_catalog_has_47_distinct_checks(self):
         registered = engine.registered_checks()
-        self.assertEqual(len(registered), 46)
-        self.assertEqual(len({c.check_id for c in registered}), 46)
+        self.assertEqual(len(registered), 47)
+        self.assertEqual(len({c.check_id for c in registered}), 47)
         for c in registered:
             self.assertTrue(c.check_id.startswith(c.area + "."))
 

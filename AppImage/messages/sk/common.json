@@ -7431,6 +7431,9 @@
         "lxcKernelImage": "Je nainštalovaný balík s obrazom jadra",
         "lxcPrivilegedDocker": "Balík Docker Engine je nainštalovaný v privilegovanom kontajneri",
         "lxcPartialPackages": "Nedokončená inštalácia alebo konfigurácia balíka",
+        "lxcSupportSoon": "Štandardná podpora pre {release} sa skončí {date}.",
+        "lxcSupportEnded": "Štandardná podpora pre {release} sa skončila {date}.",
+        "lxcSupportUnknown": "Verziu alebo dátumy podpory sa nepodarilo overiť.",
         "lxcStopped": "Kontajner je zastavený. Kontrola sa nevykonala.",
         "lxcUnreadable": "Kontajner sa zmenil alebo údaje o balíkoch nie sú dostupné",
         "runsPrivileged": "Beží privilegovane a zdieľa používateľský priestor servera",
@@ -7457,8 +7460,8 @@
     "stale": "pred {days} dňami",
     "lxc": {
       "run": "Vyhodnotiť aj s kontrolou LXC",
-      "title": "Kontrola balíkov v LXC",
-      "description": "Len pri tomto hodnotení sa vo vybraných kontajneroch Debian a Ubuntu skontrolujú obrazy jadra, nedokončené inštalácie balíkov a v privilegovaných kontajneroch aj balíky Docker Engine. Kontrola iba číta údaje. Zastavené kontajnery zostanú zastavené.",
+      "title": "Balíky a podpora systému v LXC",
+      "description": "Len pri tomto hodnotení sa vo vybraných kontajneroch Debian a Ubuntu skontrolujú obrazy jadra, nedokončené inštalácie balíkov a v privilegovaných kontajneroch aj balíky Docker Engine. Kontrola iba číta údaje. Zastavené kontajnery zostanú zastavené. Kontroluje sa aj štandardná podpora operačného systému.",
       "select": "Vyberte najviac {limit} kontajnerov",
       "empty": "Na tomto uzle nie sú žiadne vhodné kontajnery Debian ani Ubuntu.",
       "unavailable": "Zoznam kontajnerov sa nepodarilo načítať."
@@ -7764,6 +7767,14 @@
           "rationale": "Kontroluje, či je vo vybraných privilegovaných kontajneroch nainštalovaný balík docker.io alebo docker-ce. Kontrola nezisťuje, či je Docker spustený.",
           "summary": {
             "result": "LXC {selected} · Privilegované s balíkmi Docker {found} · Neoverené {unread}",
+            "evaluationFailed": "Kontrolu sa nepodarilo vyhodnotiť"
+          }
+        },
+        "lxc_release_support": {
+          "title": "Štandardná podpora systému v LXC",
+          "rationale": "Podľa údajov balíka distro-info-data na hostiteľovi kontroluje, či sa štandardná podpora už skončila alebo sa skončí do 90 dní. Podporu v rámci Debian LTS, ELTS ani Ubuntu Pro neoveruje.",
+          "summary": {
+            "result": "LXC {selected} · Podpora sa skončila alebo čoskoro skončí {found} · Neoverené {unread}",
             "evaluationFailed": "Kontrolu sa nepodarilo vyhodnotiť"
           }
         },

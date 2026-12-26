@@ -7279,6 +7279,9 @@
         "lxcKernelImage": "Há um pacote de imagem do kernel instalado",
         "lxcPrivilegedDocker": "Pacote do Docker Engine instalado em um contêiner privilegiado",
         "lxcPartialPackages": "Instalação ou configuração de pacote incompleta",
+        "lxcSupportSoon": "O suporte padrão de {release} termina em {date}.",
+        "lxcSupportEnded": "O suporte padrão de {release} terminou em {date}.",
+        "lxcSupportUnknown": "Não foi possível verificar a versão ou as datas de suporte.",
         "lxcStopped": "Contêiner parado. Não avaliado.",
         "lxcUnreadable": "O contêiner mudou ou os dados dos pacotes estão indisponíveis",
         "runsPrivileged": "Executa com privilégios, compartilhando o espaço de nomes de usuário do host",
@@ -7601,6 +7604,14 @@
           "rationale": "Verifica se o pacote docker.io ou docker-ce está instalado nos contêineres privilegiados selecionados. A verificação não indica se o Docker está em execução.",
           "summary": {
             "result": "LXC {selected} · Privilegiados com pacotes do Docker {found} · Sem verificação {unread}",
+            "evaluationFailed": "A verificação não pôde ser avaliada"
+          }
+        },
+        "lxc_release_support": {
+          "title": "Suporte padrão do sistema nos LXC",
+          "rationale": "Verifica se o suporte padrão já terminou ou termina nos próximos 90 dias com base nas datas de distro-info-data no host. A verificação não avalia a cobertura de Debian LTS, ELTS ou Ubuntu Pro.",
+          "summary": {
+            "result": "LXC {selected} · Suporte encerrado ou perto do fim {found} · Sem verificação {unread}",
             "evaluationFailed": "A verificação não pôde ser avaliada"
           }
         },
@@ -8275,8 +8286,8 @@
     },
     "lxc": {
       "run": "Avaliar com verificações LXC",
-      "title": "Verificação de pacotes nos LXC",
-      "description": "Somente nesta avaliação, os contêineres Debian e Ubuntu selecionados serão verificados quanto a imagens do kernel, instalações incompletas de pacotes e, nos contêineres privilegiados, pacotes do Docker Engine. A verificação é somente leitura. Contêineres parados permanecem parados.",
+      "title": "Pacotes e suporte do sistema nos LXC",
+      "description": "Somente nesta avaliação, os contêineres Debian e Ubuntu selecionados serão verificados quanto a imagens do kernel, instalações incompletas de pacotes e, nos contêineres privilegiados, pacotes do Docker Engine. A verificação é somente leitura. Contêineres parados permanecem parados. O suporte padrão do sistema operacional também é verificado.",
       "select": "Selecione até {limit} contêineres",
       "empty": "Não há contêineres Debian ou Ubuntu compatíveis neste nó.",
       "unavailable": "Não foi possível carregar a lista de contêineres."

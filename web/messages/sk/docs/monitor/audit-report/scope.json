@@ -18,7 +18,7 @@
             "items": [
               "Konfigurácia a stav miestneho uzla.",
               "Deklarovaná konfigurácia VM a LXC.",
-              "V úplnom a diagnostickom profile môžu správcovia na jedno hodnotenie vybrať najviac osem kontajnerov Debian alebo Ubuntu. Jediný dopyt iba na čítanie vyhľadá obrazy jadra, nedokončené inštalácie balíkov a v privilegovaných kontajneroch aj balíky Docker Engine. Nezisťuje, či je Docker spustený, ani nespúšťa zastavené kontajnery.",
+              "V úplnom a diagnostickom profile môžu správcovia na jedno hodnotenie vybrať najviac osem kontajnerov Debian alebo Ubuntu. Jediný dopyt iba na čítanie vyhľadá obrazy jadra, nedokončené inštalácie balíkov a v privilegovaných kontajneroch aj balíky Docker Engine. Nezisťuje, či je Docker spustený, ani nespúšťa zastavené kontajnery. Monitor porovná údaj VERSION_ID z /etc/os-release s dátumom eol v miestnom balíku distro-info-data. Podporu v rámci Debian LTS, ELTS ani Ubuntu Pro neoveruje.",
               "Stav úložiska tak, ako ho pozná Proxmox VE.",
               "Dostupná história záloh a overovania.",
               "Údaje SMART a udalosti, ktoré Monitor zozbieral.",
