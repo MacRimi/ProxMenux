@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/test-appimage-native.yml'
       - 'AppImage/scripts/build_appimage.sh'
+      - 'AppImage/scripts/catalog_collections.py'
       - 'AppImage/scripts/flask_lxc_removal_routes.py'
       - 'AppImage/scripts/lxc_removal_receipts.py'
       - 'scripts/lxc/plain_lxc_pve.pl'
@@ -74,6 +75,7 @@ jobs:
           chmod +x "$image"
           "$image" --appimage-extract
           test -f squashfs-root/usr/bin/flask_server.py
+          test -f squashfs-root/usr/bin/catalog_collections.py
           test -f squashfs-root/usr/bin/flask_lxc_removal_routes.py
           test -f squashfs-root/usr/bin/lxc_removal_receipts.py
           test -f squashfs-root/usr/bin/plain_lxc_pve.pl
