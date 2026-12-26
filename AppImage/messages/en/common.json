@@ -7759,6 +7759,10 @@
         "lxcFail2banUnknown": "Could not verify the package or service state",
         "lxcSshUnknown": "Could not verify the OpenSSH server package or policy",
         "lxcSshRootYes": "Global PermitRootLogin is set to yes",
+        "lxcSshFailures": "Entries tagged as OpenSSH contain authentication failure messages",
+        "lxcSshLimited": "Only the latest 200 entries tagged as OpenSSH were checked",
+        "lxcSshNoEntries": "No entries tagged as OpenSSH were found in this period",
+        "lxcSshJournalUnknown": "Could not read or verify journal entries tagged as OpenSSH",
         "lxcTcpWildcard": "A TCP socket listens on all interfaces for IPv4 or IPv6",
         "lxcTcpWildcardUnknown": "Could not verify TCP listeners",
         "lxcEmptyPassword": "At least one account has no password set",
@@ -7813,6 +7817,7 @@
       "lynisReport": "Read existing Lynis reports without running Lynis.",
       "nftInput": "Also check nftables input chains.",
       "sshRoot": "Also read the global OpenSSH policy for root.",
+      "sshFailures": "Count failure messages in journal entries tagged as OpenSSH.",
       "select": "Select up to {limit} containers",
       "fail2ban": "Check the Fail2ban service and count jails and active bans where installed.",
       "empty": "No eligible Debian or Ubuntu containers on this node.",
@@ -8131,6 +8136,14 @@
           "rationale": "Reads PermitRootLogin with sshd -T for installed OpenSSH servers. Match blocks, authentication methods and service state can change whether login is possible. On Ubuntu with socket activation, sshd -T fails until the first connection starts the service, so the result stays unverified.",
           "summary": {
             "result": "LXC {selected} · Yes (count) {found} · Restricted {restricted} · No {disabled} · Package absent {absent} · Unverified (count) {unread}",
+            "evaluationFailed": "The check could not be evaluated"
+          }
+        },
+        "lxc_ssh_failures": {
+          "title": "SSH authentication failure messages in LXC",
+          "rationale": "Checks up to 200 recent journal entries tagged as OpenSSH from the current boot, going back at most 24 hours. Tags do not verify the source. A failure message alone does not establish an attack.",
+          "summary": {
+            "result": "LXC {selected} · LXC with failure messages {found} · VMID (messages/entries checked) {counts} · LXC with partial or unavailable results {unread}",
             "evaluationFailed": "The check could not be evaluated"
           }
         },

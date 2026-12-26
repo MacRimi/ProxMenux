@@ -497,6 +497,84 @@ class StoreTests(unittest.TestCase):
             self.assertNotIn("lxc_activity", store.get_run(without)["metadata"])
             self.assertEqual(probe.call_count, 2)
 
+    def test_guest_ssh_summary_counts_only_openssh_failure_records(self):
+        import subprocess
+        *command, script = engine.audit_lxc._SSH_FAILURES
+        self.assertIn("'/usr/bin/journalctl'", script)
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / "journalctl"
+            path.write_text("""#!/bin/sh
+echo "private diagnostic" >&2
+case " $* " in
+    *" --boot=0 "*) ;;
+    *) exit 1 ;;
+esac
+case "$*" in
+    *--output-fields=_BOOT_ID*) exec cat boot ;;
+    *--since=-24h*--reverse*--lines=201*--output=export*--output-fields=MESSAGE*"-t sshd -t sshd-session -t sshd-auth"*)
+        cat journal
+        test ! -f failed ;;
+    *) exit 1 ;;
+esac
+""")
+            path.chmod(0o700)
+
+            def read(data, ok=True):
+                (Path(root) / "journal").write_text(data)
+                result = subprocess.run([*command, script.replace("'/usr/bin/journalctl'", "'./journalctl'")],
+                                        cwd=root, capture_output=True, text=True, timeout=3)
+                self.assertEqual(result.returncode == 0, ok)
+                self.assertFalse(result.stderr)
+                if not ok:
+                    self.assertFalse(result.stdout)
+                return result.stdout
+
+            def record(message):
+                return f"__CURSOR=test\n_MESSAGE_ID=123\nMESSAGE={message}\n\n"
+
+            read("", ok=False)  # No readable journal.
+            (Path(root) / "boot").write_text("a" * 32 + "\n")
+            self.assertEqual(read(""), "0 0\n")
+            failed = record("Failed password for invalid user private from 192.0.2.1 port 42 ssh2")
+            accepted = record("Accepted publickey for private from 192.0.2.1 port 42 ssh2")
+            related = record("Invalid user private") + record("pam_unix(sshd:auth): authentication failure")
+            self.assertEqual(read(related + failed + accepted), "1 4\n")
+            self.assertEqual(read(accepted * 200 + failed), "0 201\n")
+            self.assertEqual(read(failed + accepted * 200), "1 201\n")
+            for bad in (failed[:-1], failed.replace("MESSAGE=", "MESSAGE\n"), "private\n",
+                        accepted * 202, record("failure\nMESSAGE=Failed password for X")):
+                read(bad, ok=False)
+            (Path(root) / "failed").touch()
+            read(accepted, ok=False)
+
+    def test_persisted_ssh_counts_never_turn_partial_logs_into_a_complete_result(self):
+        from io import StringIO
+
+        audit = engine.audit_lxc
+        selected = [c for c in engine.registered_checks() if c.check_id == audit.SSH_FAILURES]
+        targets = [{"vmid": i, "identity": "a" * 64} for i in (101, 102)]
+        absent = {audit.SSH_FAILURES: "absent"}
+        sample = {audit.SSH_FAILURES: (1, 201)}
+        with patch.object(engine, "registered_checks", return_value=selected), patch.object(
+                engine.AuditContext, "run", return_value=(0, "")), patch.object(
+                engine.AuditContext, "monitor_snapshot", {}), patch.object(
+                audit, "_inspect", side_effect=[sample, absent, absent, absent,
+                                               audit.native.ProbeError("PRIVATE"), absent]):
+            with self.assertNoLogs(), patch("sys.stdout", new_callable=StringIO) as out, patch(
+                    "sys.stderr", new_callable=StringIO) as err:
+                partial, missing, failed = [engine.run_assessment("full", lxc_targets=targets) for _ in range(3)]
+        self.assertNotIn("PRIVATE", out.getvalue() + err.getvalue())
+        finding, = store.get_findings(partial)
+        self.assertTrue(finding["incomplete"])
+        self.assertEqual(finding["classification"], "unverified")
+        self.assertEqual(finding["affected"][0]["reason_key"], "lxcSshLimited")
+        self.assertEqual(finding["summary_params"], {"selected": "101", "found": 1,
+                         "counts": "101 (1/200)", "unread": 1})
+        self.assertEqual(store.get_findings(missing)[0]["classification"], "not_applicable")
+        self.assertEqual(store.get_findings(failed)[0]["classification"], "unverified")
+        self.assertNotIn("PRIVATE", json.dumps(store.get_findings(failed)))
+        self.assertNotIn("PRIVATE", json.dumps(store.get_run(failed)))
+
     def test_guest_lynis_summary_does_not_export_warning_text(self):
         import subprocess
         *command, script = engine.audit_lxc._LYNIS

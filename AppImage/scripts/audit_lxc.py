@@ -21,7 +21,8 @@ PARTIAL = "guests.lxc_partial_packages"
 SUPPORT = "guests.lxc_release_support"
 CHECKS = frozenset((CHECK, DOCKER, PARTIAL, SUPPORT))
 SSH = "guests.lxc_ssh_root"
-CHECKS |= {SSH}
+SSH_FAILURES = "guests.lxc_ssh_failures"
+CHECKS |= {SSH, SSH_FAILURES}
 _SSHD = ("/usr/sbin/sshd", "-T")
 TCP = "guests.lxc_wildcard_tcp"
 CHECKS |= {TCP}
@@ -135,7 +136,7 @@ def privileged(config):
 def _packages(text, config):
     # A missing dpkg entry, partial line or unexpected output cannot count
     # as a clean CT. Leave all guest-provided text out of the report.
-    found = {FAIL2BAN: "absent"}
+    found = {FAIL2BAN: "absent", SSH_FAILURES: "absent"}
     dpkg = False
     if not text.endswith("\n"):
         raise native.ProbeError("invalid_data")
@@ -152,7 +153,7 @@ def _packages(text, config):
         if package == "fail2ban" and status not in ("not-installed", "config-files"):
             found[FAIL2BAN] = "installed" if status == "installed" else "lxcUnreadable"
         if package == "openssh-server" and status not in ("not-installed", "config-files"):
-            found[SSH] = "installed" if status == "installed" else "lxcUnreadable"
+            found[SSH] = found[SSH_FAILURES] = "installed" if status == "installed" else "lxcUnreadable"
         if package == "iproute2" and status not in ("not-installed", "config-files"):
             found[TCP] = "installed" if status == "installed" else "lxcUnreadable"
         if package == "passwd" and status not in ("not-installed", "config-files"):
@@ -257,7 +258,7 @@ def _inspect(ctx, vmid, identity, observations):
         except (native.ProbeError, OSError, UnicodeError):
             # A broken package query need not hide a known release. Always
             # recheck the container identity before using either result.
-            found = dict.fromkeys((CHECK, DOCKER, PARTIAL, SSH, TCP, EMPTY, NFT,
+            found = dict.fromkeys((CHECK, DOCKER, PARTIAL, SSH, SSH_FAILURES, TCP, EMPTY, NFT,
                                    FAILED, RESTART, FAIL2BAN), "lxcUnreadable")
         found[OOM] = _oom_kills(vmid)
         _probes(ctx, vmid, identity, found, min(ctx._check_deadline, time.monotonic() + 12))
@@ -290,6 +291,8 @@ def _probes(ctx, vmid, identity, found, deadline):
         found[FAIL2BAN] = _probe(ctx, vmid, identity, _SERVICE,
                                  lambda data: _fail2ban_unit(ctx, vmid, identity, data, deadline), deadline)
     found[LYNIS] = _probe(ctx, vmid, identity, _LYNIS, _report_counts, deadline)
+    if found.get(SSH_FAILURES) == "installed":
+        found[SSH_FAILURES] = _probe(ctx, vmid, identity, _SSH_FAILURES, _ssh_counts, deadline)
 
 
 def _findings(ctx, vmid, identity):
@@ -508,6 +511,93 @@ def _ssh_root(data):
     return {"permitrootlogin no": "disabled", "permitrootlogin yes": "lxcSshRootYes",
             "permitrootlogin without-password": "restricted", "permitrootlogin prohibit-password": "restricted",
             "permitrootlogin forced-commands-only": "restricted"}.get(lines[0], "lxcUnreadable")
+
+
+# Count failure messages in journal entries tagged as OpenSSH. PAM diagnostics and
+# invalid-user notices can accompany the same attempt. Do not copy any of
+# those messages, names or addresses to the Monitor, even on failure.
+_SSH_FAILURES = ("/usr/bin/perl", "-T", "-e", r"""
+use strict;
+%ENV = (PATH => '/usr/bin:/bin', LC_ALL => 'C');
+open STDERR, '>', '/dev/null' or exit 1;
+my @journal = ('/usr/bin/journalctl', '--boot=0', '--no-pager', '--quiet');
+open my $fh, '-|', @journal, '--since=-24h', '--until=now', '--reverse', '--lines=201',
+    '--output=export', '--output-fields=MESSAGE', '-t', 'sshd', '-t', 'sshd-session',
+    '-t', 'sshd-auth' or exit 1;
+my $data = '';
+while (1) {
+    my $n = sysread $fh, $data, 16384, length $data;
+    exit 1 unless defined $n && length($data) <= 1048576;
+    last unless $n;
+}
+close $fh or exit 1;
+if (!length $data) {
+    # An empty selection means nothing unless the journal itself is readable.
+    open my $boot, '-|', @journal, '--lines=1', '--output=cat', '--output-fields=_BOOT_ID' or exit 1;
+    my $id = <$boot>;
+    exit 1 unless close($boot) && defined $id && $id =~ /^[0-9a-f]{32}\n\z/;
+    print "0 0\n";
+    exit 0;
+}
+exit 1 unless $data =~ /\n\n\z/;
+my ($failed, $seen) = (0, 0);
+for my $record (split /\n\n/, $data) {
+    my @fields = split /\n/, $record;
+    # Binary export fields have no '='. Never split their payload into log lines.
+    exit 1 if grep { !/^[A-Z_0-9]+=.+/ } @fields;
+    my @messages = grep { /^MESSAGE=/ } @fields;
+    exit 1 unless @messages == 1 && (grep { /^__CURSOR=/ } @fields) == 1;
+    exit 1 if ++$seen > 201;
+    next if $seen > 200;  # The extra record only signals a limited sample.
+    $failed++ if $messages[0] =~ m{^MESSAGE=Failed (?:password|publickey|keyboard-interactive(?:/pam)?|hostbased|gssapi-with-mic) for };
+}
+exit 1 unless $seen;
+print "$failed $seen\n";
+""")
+
+
+def _ssh_counts(data):
+    match = re.fullmatch(r"(0|[1-9][0-9]{0,2}) (0|[1-9][0-9]{0,2})\n", data)
+    if not match or int(match[2]) > 201 or int(match[1]) > min(200, int(match[2])):
+        return "lxcUnreadable"
+    return tuple(map(int, match.groups()))
+
+
+def ssh_failures(ctx):
+    selected, counts, affected = [], [], []
+    unread = found = 0
+    for vmid, identity in sorted(getattr(ctx, "lxc_targets", {}).items()):
+        results = ctx._once(f"lxc:{vmid}:packages", lambda: _findings(ctx, vmid, identity))
+        state = results.get(SSH_FAILURES) if results is not None else None
+        if state == "absent":
+            continue
+        selected.append(str(vmid))
+        level = audit_store.CLASS_UNVERIFIED
+        reason = "lxcStopped" if state == "lxcStopped" else "lxcSshJournalUnknown"
+        if state == (0, 0):
+            reason = "lxcSshNoEntries"
+        elif isinstance(state, tuple):
+            failed, seen = state
+            counts.append(f"{vmid} ({failed}/{min(seen, 200)})")
+            found += int(failed > 0)
+            if seen > 200:
+                reason = "lxcSshLimited"
+            elif failed:
+                level, reason = audit_store.CLASS_OBSERVATION, "lxcSshFailures"
+            else:
+                continue
+        if reason != "lxcSshFailures":
+            unread += 1
+        affected.append({"type": "lxc", "vmid": vmid, "guest_identity": identity,
+                         "classification": level, "reason_key": reason})
+    if not selected:
+        return None
+    # Keep available counts, but a limited sample cannot verify the whole selection.
+    return {"classification": audit_store.CLASS_UNVERIFIED if unread else
+            audit_store.CLASS_OBSERVATION if found else audit_store.CLASS_CONFORMANT,
+            "summary_key": "result", "incomplete": bool(unread), "affected": affected,
+            "summary_params": {"selected": ", ".join(selected), "counts": ", ".join(counts) or "—",
+                               "found": found if counts else "—", "unread": unread}}
 
 
 def _tcp_listeners(data):
