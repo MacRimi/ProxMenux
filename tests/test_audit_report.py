@@ -172,11 +172,15 @@ class CheckTests(unittest.TestCase):
         ctx = Context(storages=[{"id": "remote", "type": "pbs", "nodes": "other"}])
         self.assertIsNone(evaluate(checks._destination_reachable, ctx))
 
+    def pbs_snapshot(self, storage, age=0):
+        stamp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - age))
+        return f"{storage}:backup/ct/101/{stamp} pbs-ct backup 1024 101\n"
+
     def two_destinations(self):
         return Context(lxc_configs={101: ""}, storages=[
             {"id": name, "type": "pbs", "content": "backup"} for name in ("backups", "second")],
             vzdump_jobs="vzdump: first\n all 1\n storage backups\n schedule daily\nvzdump: second\n all 1\n storage second\n schedule weekly\n",
-            responses={("pvesm", "list", "backups"): (0, HEADER + self.backup())})
+            responses={("pvesm", "list", "backups"): (0, HEADER + self.pbs_snapshot("backups"))})
 
     def test_recent_pbs_cannot_mask_missing_second_destination(self):
         result = evaluate(checks._last_backup_age, self.two_destinations())
@@ -193,9 +197,9 @@ class CheckTests(unittest.TestCase):
 
     def test_each_destination_has_own_schedule(self):
         ctx = self.two_destinations()
-        ctx.responses[("pvesm", "list", "second")] = (0, HEADER + self.backup(age=3 * 86400))
+        ctx.responses[("pvesm", "list", "second")] = (0, HEADER + self.pbs_snapshot("second", age=3 * 86400))
         self.assertEqual(evaluate(checks._last_backup_age, ctx)["classification"], "conformant")
-        ctx.responses[("pvesm", "list", "second")] = (0, HEADER + self.backup(age=11 * 86400))
+        ctx.responses[("pvesm", "list", "second")] = (0, HEADER + self.pbs_snapshot("second", age=11 * 86400))
         self.assertEqual(evaluate(checks._last_backup_age, ctx)["affected"][0]["storage"], "second")
 
     def test_missing_target_configuration_is_reported(self):

@@ -586,6 +586,88 @@ class CatalogTests(unittest.TestCase):
                 c.check_id for c in all_checks if c.area in spec['areas'] or c.check_id in spec['include']}
             self.assertEqual(actual, expected, name)
 
+    def test_backup_age_needs_the_current_kind_after_vmid_reuse(self):
+        stamp = time.strftime("%Y_%m_%d-%H_%M_%S", time.localtime(NOW - 60))
+        iso = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(NOW - 60))
+        for vmid, other, ext, pbs in ((101, "qemu", "vma", "vm"), (200, "lxc", "tar", "ct")):
+            for storage_type, archive in (("dir", f"vzdump-{other}-{vmid}-{stamp}.{ext}.zst {ext}.zst"),
+                                          ("pbs", f"{pbs}/{vmid}/{iso} pbs-{pbs}")):
+                self.ctx.storages[0]["type"] = storage_type
+                for column in ("", f" {vmid}"):
+                    with self.subTest(archive=archive, column=column):
+                        inventory = HEADER + f"backups:backup/{archive} backup 1024{column}\n"
+                        self.ctx.responses[("pvesm", "list", "backups")] = (0, inventory)
+                        result = self.result(checks._last_backup_age)
+                        self.assertEqual({row["vmid"] for row in result["affected"]}, {101, 200})
+                        self.assertFalse(result["incomplete"])
+
+    def test_backup_age_rejects_disagreement_and_keeps_the_older_matching_copy(self):
+        cmd = ("pvesm", "list", "backups")
+        self.ctx.storages[0]["type"] = "pbs"
+        self.ctx.qemu_configs = {}
+        def line(group, vmid, age):
+            stamp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(NOW - age))
+            return f"backups:backup/{group}/{vmid}/{stamp} pbs-{group} backup 1024 101\n"
+        for invalid in (line("ct", 102, 60), line("ct", 101, 60).split()[0] + "\n"):
+            self.ctx.responses[cmd] = (0, HEADER + invalid)
+            self.assertEqual(self.result(checks._last_backup_age)["classification"], "unverified")
+        self.ctx.responses[cmd] = (0, HEADER + line("vm", 101, 60) + line("ct", 101, 7 * 86400))
+        row = self.result(checks._last_backup_age)["affected"][0]
+        self.assertEqual(row["reason_key"], "olderThanSchedule")
+        self.ctx.responses[cmd] = (0, HEADER + line("ct", 101, 60))
+        self.assertEqual(self.result(checks._last_backup_age)["classification"], "conformant")
+
+    def test_backup_age_rejects_other_storage_or_incompatible_volume_type(self):
+        self.ctx.qemu_configs = {}
+        iso = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(NOW - 60))
+        stamp = time.strftime("%Y_%m_%d-%H_%M_%S", time.localtime(NOW - 60))
+        local = f"vzdump-lxc-101-{stamp}.tar.zst tar.zst"
+        snapshot = f"ct/101/{iso} pbs-ct"
+        for kind, other, wrong_type in (("dir", local, snapshot), ("pbs", snapshot, local)):
+            self.ctx.storages[0]["type"] = kind
+            for row in (f"other:backup/{other}", f"backups:backup/{wrong_type}"):
+                for column in ("", " 101"):
+                    with self.subTest(row=row, column=column):
+                        inventory = HEADER + f"{row} backup 1024{column}\n"
+                        self.ctx.responses[("pvesm", "list", "backups")] = (0, inventory)
+                        self.assertEqual(self.result(checks._last_backup_age)["classification"], "unverified")
+
+    def test_pbs_verification_rejects_other_storage_and_local_archives(self):
+        for volid in ("other:backup/ct/101/date", "pbs:backup/vzdump-lxc-101-date.tar.zst"):
+            with self.subTest(volid=volid):
+                other = self.snapshot(volid=volid)
+                self.ctx.responses[PBS_CMD] = (0, json.dumps([other]))
+                self.assertEqual(self.result(checks._backup_verification)["classification"], "unverified")
+                self.ctx.responses[PBS_CMD] = (0, json.dumps([other, self.snapshot("failed", ctime=NOW-10)]))
+                result = self.result(checks._backup_verification)
+                self.assertTrue(result["incomplete"])
+                self.assertEqual(result["affected"][0]["reason_key"], "verificationFailedOnly")
+
+    def test_pbs_verification_and_fallback_stay_with_the_same_guest_kind(self):
+        def grade(*entries):
+            self.ctx.responses[PBS_CMD] = (0, json.dumps(entries))
+            return self.result(checks._backup_verification)
+
+        for vmid, own, other in ((101, "ct", "vm"), (200, "vm", "ct")):
+            def sample(kind, state, age):
+                return self.snapshot(state, vmid=vmid, ctime=NOW - age,
+                                     volid=f"pbs:backup/{kind}/{vmid}/date-{age}")
+            self.assertIsNone(grade(sample(other, "ok", 1)))
+            failure = sample(own, "failed", 10)
+            for old in (sample(other, "ok", 1), sample(other, "ok", 20)):
+                self.assertEqual(grade(failure, old)["affected"][0]["reason_key"],
+                                 "verificationFailedOnly")
+            self.assertEqual(grade(failure, sample(own, "ok", 20))["affected"][0]["reason_key"],
+                             "verificationFailedWithFallback")
+            self.assertEqual(grade(sample(own, "ok", 20), sample(other, "failed", 1))["classification"],
+                             "conformant")
+        for bad in (self.snapshot(subtype="qemu"), self.snapshot(volid="pbs:backup/ct/200/date"),
+                    self.snapshot(volid=None), self.snapshot(ctime=NOW+600)):
+            self.assertEqual(grade(bad)["classification"], "unverified")
+            result = grade(bad, self.snapshot("failed", ctime=NOW-10))
+            self.assertEqual(result["affected"][0]["reason_key"], "verificationFailedOnly")
+            self.assertTrue(result["incomplete"])
+
     def test_backup_verification_newest_not_oldest_and_each_destination(self):
         """The newest copy is what is graded, and never as critical.
 
