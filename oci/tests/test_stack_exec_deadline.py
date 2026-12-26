@@ -89,3 +89,12 @@ class StackExecDeadlineTests(unittest.TestCase):
             with self.assertRaises(native.NotReady):
                 self.adapter.service_ready(4800)
         self.launch.assert_not_called()
+
+    def test_cancelled_operation_stops_the_probe_group(self):
+        # The probe has its own session: a cancel sent to the operation's
+        # process group does not reach it.
+        self.proc.wait.side_effect = KeyboardInterrupt
+        with self.assertRaises(KeyboardInterrupt):
+            self.adapter.service_ready(4800)
+        self.kill.assert_called_once_with(self.proc.pid, signal.SIGKILL)
+        self.web.assert_not_called()

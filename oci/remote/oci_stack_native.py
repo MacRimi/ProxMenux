@@ -995,22 +995,27 @@ class NativeAdapter:
     @staticmethod
     def exec_ready(vmid, argv, deadline):
         """Bound pct and the attached command together. Killing just pct
-        can leave the probe running inside the member after rollback starts."""
+        can leave the probe running inside the member after rollback starts.
+        Its own session is outside the operation's process group, so a
+        cancelled operation stops it here too."""
         with subprocess.Popen(['pct', 'exec', str(vmid), '--', *argv],
                               start_new_session=True, stdin=subprocess.DEVNULL,
                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) as process:
+            status = None
             try:
                 status = process.wait(timeout=max(0, deadline - time.monotonic()))
-                if status:
-                    member_tx.log(f'CT {vmid}: exec probe exited with status {status}')
-                return status == 0
             except subprocess.TimeoutExpired:
-                try:
-                    os.killpg(process.pid, signal.SIGKILL)
-                except ProcessLookupError:
-                    pass
                 member_tx.log(f'CT {vmid}: exec probe timed out')
                 return False
+            finally:
+                if status is None:
+                    try:
+                        os.killpg(process.pid, signal.SIGKILL)
+                    except ProcessLookupError:
+                        pass
+            if status:
+                member_tx.log(f'CT {vmid}: exec probe exited with status {status}')
+            return status == 0
 
     def service_ready(self, vmid):
         if self.is_job(vmid):
