@@ -8259,6 +8259,11 @@
       "resources": "Ressources modifiées",
       "access": "Autorisations modifiées",
       "session": "Redémarrage ou remplacement",
+      "added": "Paramètres ajoutés",
+      "removed": "Paramètres supprimés",
+      "modified": "Paramètres modifiés",
+      "firewallOn": "Option de pare-feu activée sur l’interface",
+      "firewallOff": "Option de pare-feu désactivée sur l’interface",
       "nodeBoot": "Hôte redémarré",
       "note": "Le compteur OOM concerne le cgroup actuel. La comparaison porte sur le même VMID dans l’audit de référence. Un nouveau processus ne suffit pas à expliquer le redémarrage."
     },

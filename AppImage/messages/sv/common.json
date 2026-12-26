@@ -8259,6 +8259,11 @@
       "resources": "Ändrade resurser",
       "access": "Ändrade behörigheter",
       "session": "Omstart eller byte",
+      "added": "Tillagda inställningar",
+      "removed": "Borttagna inställningar",
+      "modified": "Ändrade inställningar",
+      "firewallOn": "Brandväggsalternativ aktiverat på gränssnittet",
+      "firewallOff": "Brandväggsalternativ inaktiverat på gränssnittet",
       "nodeBoot": "Värden har startats om",
       "note": "OOM-räknaren gäller aktuell cgroup. Ändringar jämförs med samma VMID i referensgranskningen. En ny process i sig visar inte varför behållaren startades om."
     },

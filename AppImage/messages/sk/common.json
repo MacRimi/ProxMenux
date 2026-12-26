@@ -8423,6 +8423,11 @@
       "resources": "Zmena zdrojov",
       "access": "Zmena oprávnení",
       "session": "Reštart alebo výmena",
+      "added": "Pridané nastavenia",
+      "removed": "Odstránené nastavenia",
+      "modified": "Zmenené nastavenia",
+      "firewallOn": "Voľba firewallu na rozhraní zapnutá",
+      "firewallOff": "Voľba firewallu na rozhraní vypnutá",
       "nodeBoot": "Uzol sa reštartoval",
       "note": "Počítadlo OOM sa vzťahuje na aktuálnu cgroup. Zmeny sa porovnávajú s rovnakým VMID v referenčnom audite. Samotná zmena procesu neprezrádza príčinu reštartu."
     },

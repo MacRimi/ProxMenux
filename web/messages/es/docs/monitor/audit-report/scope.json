@@ -23,7 +23,8 @@
               "El historial disponible de backups y verificaciones.",
               "Los datos SMART y los eventos que ha recogido el Monitor.",
               "El estado de los servicios, el clúster, HA y las fuentes locales.",
-              "Para cada LXC seleccionado, el informe en pantalla muestra cuántos procesos se han terminado por falta de memoria en el cgroup actual. Compara las huellas de configuración y la instancia con el mismo VMID en el informe de referencia. De forma opcional, comprueba cuándo caduca el certificado TLS predeterminado de 127.0.0.1:443 dentro del contenedor y avisa si faltan 30 días o menos. No valida la confianza ni los certificados de dominios concretos."
+              "Para cada LXC seleccionado, el informe en pantalla muestra cuántos procesos se han terminado por falta de memoria en el cgroup actual. Compara las huellas de configuración y la instancia con el mismo VMID en el informe de referencia. De forma opcional, comprueba cuándo caduca el certificado TLS predeterminado de 127.0.0.1:443 dentro del contenedor y avisa si faltan 30 días o menos. No valida la confianza ni los certificados de dominios concretos.",
+              "Si ambos informes incluyen huellas por opción, se indican las opciones añadidas, eliminadas o modificadas sin mostrar sus valores. La opción de firewall corresponde a la interfaz de red. No confirma si se filtra el tráfico."
             ]
           }
         }

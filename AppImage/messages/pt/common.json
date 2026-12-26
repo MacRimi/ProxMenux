@@ -8259,6 +8259,11 @@
       "resources": "Recursos alterados",
       "access": "Permissões alteradas",
       "session": "Reinício ou substituição",
+      "added": "Opções adicionadas",
+      "removed": "Opções removidas",
+      "modified": "Opções alteradas",
+      "firewallOn": "Opção de firewall ativada na interface",
+      "firewallOff": "Opção de firewall desativada na interface",
       "nodeBoot": "Nó reiniciado",
       "note": "O contador OOM refere-se ao cgroup atual. As alterações comparam o mesmo VMID com a auditoria de referência. Um novo processo por si só não indica a causa do reinício."
     },

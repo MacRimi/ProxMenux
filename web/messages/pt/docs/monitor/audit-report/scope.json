@@ -23,7 +23,8 @@
               "O histórico disponível de backups e verificações.",
               "Dados SMART e os eventos que o Monitor recolheu.",
               "O estado dos serviços, cluster, HA e fontes locais.",
-              "Para cada LXC selecionado, o relatório mostra quantos processos foram terminados por falta de memória no cgroup atual. Compara as impressões digitais da configuração e a instância com o mesmo VMID no relatório de referência. Uma verificação opcional lê o certificado TLS predefinido em 127.0.0.1:443 dentro do contentor e assinala os que expiram nos próximos 30 dias. Não valida a cadeia de confiança nem os certificados de domínios específicos."
+              "Para cada LXC selecionado, o relatório mostra quantos processos foram terminados por falta de memória no cgroup atual. Compara as impressões digitais da configuração e a instância com o mesmo VMID no relatório de referência. Uma verificação opcional lê o certificado TLS predefinido em 127.0.0.1:443 dentro do contentor e assinala os que expiram nos próximos 30 dias. Não valida a cadeia de confiança nem os certificados de domínios específicos.",
+              "Se ambos os relatórios incluírem impressões digitais por opção, são indicadas as opções adicionadas, removidas ou alteradas sem mostrar os valores. A opção de firewall diz respeito à interface de rede. Não confirma se o tráfego é filtrado."
             ]
           }
         }

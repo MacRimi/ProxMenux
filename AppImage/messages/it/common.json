@@ -8259,6 +8259,11 @@
       "resources": "Risorse modificate",
       "access": "Permessi modificati",
       "session": "Riavvio o sostituzione",
+      "added": "Impostazioni aggiunte",
+      "removed": "Impostazioni rimosse",
+      "modified": "Impostazioni modificate",
+      "firewallOn": "Opzione firewall attivata sull’interfaccia",
+      "firewallOff": "Opzione firewall disattivata sull’interfaccia",
       "nodeBoot": "Host riavviato",
       "note": "Il contatore OOM riguarda il cgroup attuale. Le modifiche sono riferite allo stesso VMID nella verifica di riferimento. Un nuovo processo da solo non indica il motivo del riavvio."
     },

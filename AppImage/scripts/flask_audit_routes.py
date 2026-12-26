@@ -272,7 +272,7 @@ def compare():
             "success": True,
             "from": base,
             "to": other,
-            "lxc_changes": audit_lxc_activity.changes(audit_store.get_run(base), audit_store.get_run(other)),
+            **audit_lxc_activity.compare(audit_store.get_run(base), audit_store.get_run(other)),
             **audit_checks.compare_runs(base, other),
         })
     except Exception as e:

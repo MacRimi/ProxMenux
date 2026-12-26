@@ -8259,6 +8259,11 @@
       "resources": "Ressourcen geändert",
       "access": "Berechtigungen geändert",
       "session": "Neustart oder Austausch",
+      "added": "Hinzugefügte Einstellungen",
+      "removed": "Entfernte Einstellungen",
+      "modified": "Geänderte Einstellungen",
+      "firewallOn": "Firewall-Option der Schnittstelle aktiviert",
+      "firewallOff": "Firewall-Option der Schnittstelle deaktiviert",
       "nodeBoot": "Host neu gestartet",
       "note": "Der OOM-Zähler gilt für die aktuelle cgroup. Verglichen wird dieselbe VMID mit der Referenzprüfung. Ein neuer Prozess allein verrät nicht die Ursache des Neustarts."
     },

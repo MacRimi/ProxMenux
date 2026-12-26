@@ -8736,6 +8736,11 @@
       "resources": "Resources changed",
       "access": "Permissions changed",
       "session": "Restart or replacement",
+      "added": "Settings added",
+      "removed": "Settings removed",
+      "modified": "Settings modified",
+      "firewallOn": "Interface firewall flag enabled",
+      "firewallOff": "Interface firewall flag disabled",
       "nodeBoot": "Host restarted",
       "note": "OOM counts cover the current cgroup. Changes compare the same VMID to the baseline. A new process alone cannot explain why the container restarted."
     },

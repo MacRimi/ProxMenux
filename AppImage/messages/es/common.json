@@ -8418,6 +8418,11 @@
       "resources": "Cambio de recursos",
       "access": "Cambio de permisos",
       "session": "Reinicio o sustitución",
+      "added": "Opciones añadidas",
+      "removed": "Opciones eliminadas",
+      "modified": "Opciones modificadas",
+      "firewallOn": "Opción de firewall activada en la interfaz",
+      "firewallOff": "Opción de firewall desactivada en la interfaz",
       "nodeBoot": "El nodo se ha reiniciado",
       "note": "El contador de memoria corresponde al cgroup actual. Los cambios se comparan con el mismo VMID de la auditoría de referencia. El cambio de proceso por sí solo no indica el motivo del reinicio."
     },

@@ -920,18 +920,69 @@ class LxcKernelTests(unittest.TestCase):
             item = {"config": activity._config(audit_lxc._active(config)), "session": session}
             return {"metadata": {"host": host, "boot_id": boot, "lxc_activity": {"101": item, "102": None}}}
 
+        def groups(base, other):
+            return activity.compare(base, other)["lxc_changes"]
+
         base = run("memory: 256\nmp0: private-path\n[pending]\nnet0: ignored")
         self.assertNotIn("private-path", json.dumps(base))
-        self.assertEqual(activity.changes(base, run("mp0: private-path\nmemory: 256")), {})
+        self.assertEqual(groups(base, run("mp0: private-path\nmemory: 256")), {})
         other = run("net0: new\ndev0: device\nunprivileged: 1", "second")
-        self.assertEqual(activity.changes(base, other),
+        self.assertEqual(groups(base, other),
                          {"101": ["storage", "devices", "network", "resources", "access", "session"]})
-        self.assertEqual(activity.changes(base, run("", host="other")), {})
-        self.assertEqual(activity.changes(base, run("memory: 256\nmp0: private-path", "second", boot="two")),
+        self.assertEqual(groups(base, run("", host="other")), {})
+        self.assertEqual(groups(base, run("memory: 256\nmp0: private-path", "second", boot="two")),
                          {"101": ["nodeBoot"]})
         for old in (None, {}, {"metadata": {"host": "node"}},
                     {"metadata": {"host": "node", "lxc_activity": {"101": {"session": "old"}}}}):
-            self.assertEqual(activity.changes(old, base), {})
+            self.assertEqual(groups(old, base), {})
+
+    def test_activity_key_changes_disclose_only_tracked_keys_and_interface_flag(self):
+        def run(config, host="node"):
+            item = {"config": activity._config(audit_lxc._active(config)), "session": "same"}
+            return {"metadata": {"host": host, "lxc_activity": {"101": item}}}
+
+        original = "memory: 256\nnet0: name=eth0,firewall=1\nmp0: /private,mp=/data\n"
+        current = "memory: 512\nnet0: name=eth0\ndev1: /dev/private\n"
+        base = run(original + "description: ignored\n[PENDING]\nmp7: ignored")
+        after = run(current)
+        self.assertNotIn("private", json.dumps([base, after]))
+        self.assertNotIn("eth0", json.dumps([base, after]))
+        diff = activity.compare(base, after)
+        self.assertEqual(diff["lxc_changes"], {"101": ["storage", "devices", "network", "resources"]})
+        self.assertEqual(diff["lxc_keys"], {"101": {"added": ["dev1"], "removed": ["mp0"],
+                         "modified": ["memory", "net0"], "firewallOff": ["net0"]}})
+        inverse = activity.compare(after, base)["lxc_keys"]["101"]
+        self.assertEqual(inverse["firewallOn"], ["net0"])
+        self.assertEqual(inverse["added"], ["mp0"])
+        self.assertEqual(inverse["removed"], ["dev1"])
+        for other in (run(original), run(current, "elsewhere"), None):
+            self.assertEqual(activity.compare(base, other)["lxc_keys"], {})
+        self.assertEqual(activity.compare(run(""), after)["lxc_keys"],
+                         {"101": {"added": ["dev1", "memory", "net0"]}})
+        for flag in ("0", "bogus", "1,firewall=0"):
+            changes = activity.compare(after, run(current.replace("eth0", "eth0,firewall=" + flag)))
+            self.assertEqual(changes["lxc_keys"], {"101": {"modified": ["net0"]}})
+
+        # Reports predating key-level comparison retain the group change only.
+        data = base["metadata"]["lxc_activity"]["101"]["config"]
+        data.pop("firewall")
+        without_flags = activity.compare(base, after)
+        self.assertNotIn("firewallOff", without_flags["lxc_keys"]["101"])
+        self.assertEqual(without_flags["lxc_keys"]["101"]["modified"], ["memory", "net0"])
+        data.pop("keys")
+        self.assertEqual(activity.compare(base, after), {"lxc_changes": diff["lxc_changes"], "lxc_keys": {}})
+        self.assertEqual(activity.compare(after, base), {"lxc_changes": diff["lxc_changes"], "lxc_keys": {}})
+
+    def test_activity_detail_handles_repeated_entries_and_legacy_reports(self):
+        first = activity._config("lxc.mount.entry: one\nlxc.mount.entry: two")
+        reorder = activity._config("lxc.mount.entry: two\nlxc.mount.entry: one")
+        self.assertEqual(first, reorder)
+        second = activity._config("lxc.mount.entry: two")
+        self.assertEqual(activity._key_changes(first, second), {"modified": ["lxc.mount.entry"]})
+        for keys in (None, [], {"description": "a" * 64}, {"dev2": "broken"}):
+            self.assertEqual(activity._key_changes(dict(first, keys=keys), second), {})
+        first.pop("keys")
+        self.assertEqual(activity._key_changes(first, second), {})
 
     def test_missing_second_guest_preserves_first_warning_and_marks_partial(self):
         self.ctx.lxc_targets[102] = "a" * 64

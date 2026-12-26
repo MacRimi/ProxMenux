@@ -31,14 +31,49 @@ def _digest(text):
 def _config(config):
     # Active config only. Do not retain raw bind paths, device or network settings.
     values = {group: [] for group in _GROUPS}
+    fields, firewall = {}, {}
     for line in config.splitlines():
         key, sep, value = line.partition(":")
         if sep:
             for group, pattern in _GROUPS.items():
                 if re.fullmatch(pattern, key):
-                    values[group].append(f"{key}:{value.strip()}")
+                    entry = f"{key}:{value.strip()}"
+                    values[group].append(entry)
+                    fields.setdefault(key, []).append(entry)
+                    if re.fullmatch(r"net[0-9]+", key):
+                        # This is the NIC flag, not the effective guest or node firewall.
+                        flags = [opt[9:] for opt in value.strip().split(",") if opt.startswith("firewall=")]
+                        if flags in ([], ["0"], ["1"]) and len(fields[key]) == 1:
+                            firewall[key] = flags == ["1"]
+                        else:
+                            firewall.pop(key, None)
                     break
-    return {group: _digest("\n".join(sorted(lines))) for group, lines in values.items()}
+    result = {group: _digest("\n".join(sorted(lines))) for group, lines in values.items()}
+    result["keys"] = {key: _digest("\n".join(sorted(lines))) for key, lines in fields.items()}
+    result["firewall"] = firewall
+    return result
+
+
+def _key_changes(old, now):
+    """Old reports only have group fingerprints. Never infer removals from missing data."""
+    before, after = old.get("keys"), now.get("keys")
+    for fields in (before, after):
+        if not isinstance(fields, dict) or not all(
+                isinstance(key, str) and any(re.fullmatch(pattern, key) for pattern in _GROUPS.values())
+                and isinstance(value, str) and re.fullmatch(r"[a-f0-9]{64}", value)
+                for key, value in fields.items()):
+            return {}
+    modified = sorted(key for key in before.keys() & after.keys() if before[key] != after[key])
+    changes = {"added": sorted(after.keys() - before.keys()),
+               "removed": sorted(before.keys() - after.keys()), "modified": modified}
+    previous, current = old.get("firewall"), now.get("firewall")
+    if isinstance(previous, dict) and isinstance(current, dict):
+        for key in modified:
+            if re.fullmatch(r"net[0-9]+", key):
+                a, b = previous.get(key), current.get(key)
+                if isinstance(a, bool) and isinstance(b, bool) and a != b:
+                    changes.setdefault("firewallOn" if b else "firewallOff", []).append(key)
+    return {label: keys for label, keys in changes.items() if keys}
 
 
 def _instance(vmid, deadline):
@@ -94,13 +129,13 @@ def sample(vmid, config, read, tls, deadline):
         return None
 
 
-def changes(base, other):
+def compare(base, other):
     """Compare the same VMID on this node, without assuming it was not reused."""
     before = (base or {}).get("metadata") or {}
     after = (other or {}).get("metadata") or {}
+    result = {"lxc_changes": {}, "lxc_keys": {}}
     if not before.get("host") or before["host"] != after.get("host"):
-        return {}
-    result = {}
+        return result
     previous, current = before.get("lxc_activity"), after.get("lxc_activity")
     if not isinstance(previous, dict) or not isinstance(current, dict):
         return result
@@ -111,11 +146,13 @@ def changes(base, other):
                    for item in (old, now)):
             continue
         changed = [key for key in _GROUPS if old["config"][key] != now["config"][key]]
+        if changed and (details := _key_changes(old["config"], now["config"])):
+            result["lxc_keys"][vmid] = details
         if before.get("boot_id") and before.get("boot_id") == after.get("boot_id"):
             if old["session"] != now["session"]:
                 changed.append("session")
         elif before.get("boot_id") and after.get("boot_id"):
             changed.append("nodeBoot")
         if changed:
-            result[vmid] = changed
+            result["lxc_changes"][vmid] = changed
     return result

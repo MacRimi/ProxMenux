@@ -51,7 +51,10 @@ export type LxcActivity = Record<string, {
   tls?: { date: string; state: "expired" | "soon" | "later" } | null
 } | null>
 
+const KEY_CHANGES = ["added", "removed", "modified", "firewallOn", "firewallOff"] as const
+
 interface Comparison {
+  lxc_keys?: Record<string, Partial<Record<typeof KEY_CHANGES[number], string[]>>>
   lxc_changes?: Record<string, string[]>
   from: string
   to: string
@@ -87,9 +90,10 @@ const GROUPS = [
   { key: "retired", Icon: Flag, tone: "text-muted-foreground" },
 ] as const
 
-export function LxcObservations({ activity, changes }: {
+export function LxcObservations({ activity, changes, details }: {
   activity: LxcActivity
   changes?: Comparison["lxc_changes"]
+  details?: Comparison["lxc_keys"]
 }) {
   const t = useT()
   return (
@@ -112,6 +116,19 @@ export function LxcObservations({ activity, changes }: {
           {changes?.[id]?.map(key => (
             <Badge variant="outline" key={key}>{t(`audit.activity.${key}`)}</Badge>
           ))}
+          {changes?.[id] && details?.[id] && (
+            <dl className="w-full space-y-0.5 text-xs">
+              {KEY_CHANGES.map(action => {
+                const keys = details[id][action]
+                return keys?.length ? (
+                  <div key={action} className="flex flex-wrap gap-x-2">
+                    <dt className="text-muted-foreground">{t(`audit.activity.${action}`)}</dt>
+                    <dd className="break-all font-mono">{keys.join(", ")}</dd>
+                  </div>
+                ) : null
+              })}
+            </dl>
+          )}
         </div>
       ))}
       <p className="mt-1 text-xs text-muted-foreground">{t("audit.activity.note")}</p>
@@ -221,7 +238,7 @@ export function AuditComparison({ runId, isBaseline, onBaselineSet, activity }: 
     <div className="space-y-2">
       {error && <p className="text-xs text-red-400">{error}</p>}
 
-      {activity && <LxcObservations activity={activity} changes={changes} />}
+      {activity && <LxcObservations activity={activity} changes={changes} details={comparison?.lxc_keys} />}
       {!comparable ? (
         <p className="text-sm text-muted-foreground">
           {baseline ? t("audit.comparison.isBaseline") : t("audit.comparison.noBaseline")}
