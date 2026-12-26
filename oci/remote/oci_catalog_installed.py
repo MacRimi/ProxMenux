@@ -31,16 +31,32 @@ def _represents_application(record):
     return stack.get('id', own) == own
 
 
+def _pending_stack(path, vmid):
+    # Before publication the primary still carries its own service image.
+    # Only the assembly journal identifies the requested application.
+    saved, members = instances._read_assembly(path / 'stack-assembly.json', vmid)
+    for member in members:
+        expected = saved['expected_installation_ids'][str(member)]
+        if (instances.read(ROOT, member)['installation_id'] != expected
+                or instances.native_identity((CONFIGS / f'{member}.conf').read_bytes()) != expected):
+            return {}
+    return saved['template']
+
+
 def installed():
+    return installation_inventory()[0]
+
+
+def installation_inventory():
     """Only the main container represents a stack. A stopped guest still
     counts. Neither a stale contract nor a copy of the Notes is enough."""
-    templates = set()
+    templates, pending = set(), set()
     if ROOT.is_symlink():
         raise ValueError(translate('Unsafe registry directory'))
     try:
         paths = list(ROOT.iterdir())
     except FileNotFoundError:
-        return templates
+        return templates, pending
     # PVE exposes only this node's guests here. Do not treat an unavailable
     # cluster filesystem as an empty inventory.
     CONFIGS.stat()
@@ -51,19 +67,26 @@ def installed():
         try:
             config = (CONFIGS / f'{vmid}.conf').read_bytes()
             record = instances.read(ROOT, vmid)
-            if (record.get('status') not in ('installed', 'updating', 'recovering')
-                    or instances.native_identity(config) != record['installation_id']
-                    or not _represents_application(record)):
+            if (record.get('status') not in ('installed', 'updating', 'recovering', 'installing', 'assembling')
+                    or instances.native_identity(config) != record['installation_id']):
                 continue
-            recipe = installed_recipe(record)
+            if instances.unpublished_member(record):
+                recipe = _pending_stack(path, vmid)
+            elif _represents_application(record):
+                recipe = installed_recipe(record)
+            else:
+                continue
             if (recipe.get('proxmox') or {}).get('custom_definition'):
                 continue
             key = recipe.get('id')
             if isinstance(key, str) and key:
-                templates.add(key)
+                if record['status'] in ('installing', 'assembling'):
+                    pending.add(key)
+                else:
+                    templates.add(key)
         except (OSError, ValueError, TypeError, KeyError, AttributeError):
             continue  # Gone, another node's, unreadable or not a valid installation.
-    return templates
+    return templates, pending
 
 
 @contextmanager

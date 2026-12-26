@@ -102,6 +102,19 @@ class InstallPlan(unittest.TestCase):
         (self.overlay / "two.json").unlink()
         self.assertEqual(tab.oci_install_plan(keys)["interactive"], ["oci:two"])
 
+    def test_pending_install_is_not_an_interactive_target_or_proof_of_success(self):
+        keys = ["oci:one", "oci:alias", "oci:two"]
+        self.reader.write_text("def installed(): return set()\n"
+                               "def installation_inventory(): return set(), {'image-gotify'}")
+        plan = tab.oci_install_plan(keys)
+        self.assertEqual([item["status"] for item in plan["items"]],
+                         ["unavailable", "duplicate", "needs_input"])
+        self.assertEqual(plan["interactive"], ["oci:two"])
+        self.reader.write_text("def installation_inventory(): return {'image-gotify'}, {'image-gotify'}")
+        self.assertEqual(tab.oci_install_plan(keys)["items"][0]["status"], "installed")
+        self.reader.write_text("def installation_inventory(): return set(), set()")
+        self.assertEqual(tab.oci_install_plan(keys)["interactive"], ["oci:one", "oci:two"])
+
     def test_selection_uses_effective_architectures_without_enabling_blocked_entries(self):
         # The menu reads an enriched index. The preview pins the raw index,
         # where a recipe may still advertise the previous image's platforms.

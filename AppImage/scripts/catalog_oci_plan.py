@@ -12,8 +12,13 @@ def preview(engine, slugs):
     from proxmenux_oci.converter import ConversionError
     from proxmenux_oci.installer import unmet_gpu_requirement
 
-    installed = oci_catalog_installed.installed()
-    if not isinstance(installed, set) or not all(isinstance(key, str) and key for key in installed):
+    # The host engine can be older than the Monitor.
+    if hasattr(oci_catalog_installed, "installation_inventory"):
+        installed, pending = oci_catalog_installed.installation_inventory()
+    else:
+        installed, pending = oci_catalog_installed.installed(), set()
+    if any(not isinstance(group, set) or not all(isinstance(key, str) and key for key in group)
+           for group in (installed, pending)):
         raise ValueError("Invalid OCI inventory")
     # Pin one snapshot and never ask load_index() to fetch a missing index.
     catalog = Catalog(engine)
@@ -59,6 +64,9 @@ def preview(engine, slugs):
             states.append("duplicate")
         elif recipe in installed:
             states.append("installed")
+        elif recipe in pending:
+            # Retry on the next preview. An incomplete install cannot clear a queue item.
+            states.append("unavailable")
         else:
             states.append("needs_input")  # Even the default wizard asks questions.
         if recipe:
