@@ -15,6 +15,7 @@ on:
       - 'AppImage/scripts/permissions.py'
       - 'AppImage/scripts/pve_auth.py'
       - 'AppImage/scripts/flask_*.py'
+      - 'AppImage/scripts/tests/test_script_socket_and_readers.py'
       - 'AppImage/scripts/tests/test_access_modes.py'
       - 'AppImage/scripts/tests/test_pve_auth.py'
       - 'AppImage/scripts/tests/test_permissions.py'
@@ -37,6 +38,7 @@ on:
       - 'AppImage/scripts/tests/test_oidc.py'
       - 'AppImage/scripts/tests/test_catalog_collections.py'
       - 'AppImage/scripts/tests/test_catalog_collections_routes.py'
+      - 'AppImage/scripts/tests/test_script_socket_and_readers.py'
       - 'AppImage/scripts/tests/test_access_modes.py'
       - 'AppImage/scripts/tests/test_pve_auth.py'
       - 'AppImage/scripts/tests/test_permissions.py'
@@ -89,6 +91,7 @@ jobs:
           python -B -m unittest discover -s AppImage/scripts/tests -p test_catalog_collections.py -v
           python -B -m unittest discover -s AppImage/scripts/tests -p test_catalog_collections_routes.py -v
           python -B -m unittest discover -s AppImage/scripts/tests -p test_access_modes.py -v
+          python -B -m unittest discover -s AppImage/scripts/tests -p test_script_socket_and_readers.py -v
           python -B -m unittest discover -s AppImage/scripts/tests -p test_pve_auth.py -v
           python -B -m unittest discover -s AppImage/scripts/tests -p test_permissions.py -v
           python -B -m unittest discover -s AppImage/scripts/tests -p test_users.py -v

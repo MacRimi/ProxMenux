@@ -14782,6 +14782,31 @@ def api_catalog_collections():
         return _catalog_collections_internal_error()
 
 
+@app.route('/api/catalog/collections/install-later', methods=['GET', 'PUT'])
+@require_auth
+def api_catalog_install_later():
+    """Require the catalog, account writes and execution rights for this queue."""
+    from jwt_middleware import permission_error
+    import catalog_collections
+    for need, areas in [('view', ('menux',)), ('execute', ())]:
+        error = permission_error(need, areas)
+        if error is not None:
+            return error
+    try:
+        owner = _catalog_collections_owner()
+        if request.method == 'PUT':
+            entries = catalog_collections.update_install_queue(owner, _catalog_collections_payload())
+        else:
+            entries = catalog_collections.install_queue(owner)
+        response = jsonify({'entries': entries})
+        response.headers['Cache-Control'] = 'no-store'
+        return response
+    except catalog_collections.CollectionError as e:
+        return _catalog_collections_error(e)
+    except Exception:
+        return _catalog_collections_internal_error()
+
+
 @app.route('/api/catalog/collections', methods=['POST'])
 @require_auth
 def api_catalog_collections_create():

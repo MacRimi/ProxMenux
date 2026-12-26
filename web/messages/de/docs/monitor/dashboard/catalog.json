@@ -130,6 +130,9 @@
           "p": "<strong>Gespeichert</strong> ist die Standardsammlung. Die anderen Sammlungen gehören dir: Du kannst sie erstellen, umbenennen und löschen. Sie gehören zum angemeldeten Konto und liegen in der Datenbank des Monitors, sodass sie dem Konto über Browser hinweg folgen und nicht mit anderen Konten geteilt werden."
         },
         {
+          "p": "Öffne das Lesezeichen einer geeigneten OCI-Karte und wähle <strong>Später installieren</strong> für eine benutzerdefinierte Installation. In den App-Details kannst du auch die unbeaufsichtigte Installation wählen, sofern sie unterstützt wird. Die Kachel erscheint, sobald dein Konto eine App auf diesem Knoten vorgemerkt hat. Du brauchst Installationsrechte. Jeder Abschnitt behält die Reihenfolge der hinzugefügten Apps bei. Insgesamt sind bis zu 50 Apps möglich. Starte einen Abschnitt oder wähle <strong>Alle installieren</strong>. Richte zuerst alle benutzerdefinierten Apps ein. Nach der Bestätigung werden sie nacheinander installiert, danach die unbeaufsichtigten Apps. Die Warteschlange speichert keine Antworten und entfernt nur nachweislich installierte Apps automatisch. Prüfe sie nach einem Abbruch oder Fehler erneut. Du kannst es noch einmal versuchen oder die App entfernen."
+        },
+        {
           "list": {
             "items": [
               "<strong>In einer Sammlung speichern</strong>: öffnet die Auswahl von einer Karte oder dem Datenblatt. Ein Eintrag kann in mehreren Sammlungen sein; durch Auswählen einer Sammlung wird er sofort hinzugefügt oder entfernt, und das Lesezeichen ist gefüllt, wenn er in mindestens einer ist.",

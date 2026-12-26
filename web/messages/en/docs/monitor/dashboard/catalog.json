@@ -123,6 +123,9 @@
           "p": "<strong>Saved</strong> is the default collection. The other collections are yours: you can create, rename and delete them. They belong to the signed-in account and are kept in the Monitor database, so they follow the account across browsers and are not shared with other accounts."
         },
         {
+          "p": "Open the bookmark on an eligible OCI card and choose <strong>Install later</strong> for custom installation. The app details also offer unattended installation when supported. The tile appears once your account has an app queued on this node. You need installation permissions. Each section keeps the order added, with up to 50 apps in total. Run either section or select <strong>Install all</strong>. Configure all custom apps first. After confirmation they install one at a time, followed by the unattended apps. The queue stores no answers. Only confirmed installations leave it automatically. After cancellation or failure, check the queue again and retry or remove the app."
+        },
+        {
           "list": {
             "items": [
               "<strong>Save in a collection</strong>: opens the picker from a card or the sheet. An item can be in more than one collection; choosing a collection adds or removes it immediately, and the bookmark is filled when it is in at least one.",

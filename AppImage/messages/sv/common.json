@@ -1,5 +1,24 @@
 {
   "catalog": {
+    "later": {
+      "title": "Installera senare",
+      "help": "När du installerar alla appar körs anpassade installationer först. Vid avbrott eller fel ligger återstående appar kvar i kön.",
+      "custom": "Anpassad installation",
+      "unattended": "Obevakad installation",
+      "addCustom": "Lägg i kön för anpassad installation",
+      "addUnattended": "Lägg i kön för obevakad installation",
+      "customHelp": "Ställ in alla appar i det här avsnittet innan den första installationen startar.",
+      "unattendedHelp": "När du har bekräftat installeras apparna med standardinställningarna utan fler frågor.",
+      "installSection": "Installera det här avsnittet",
+      "installAll": "Installera alla",
+      "changed": "Kön har ändrats. Kontrollera den innan du startar igen.",
+      "remove": "Ta bort från kön",
+      "check": "Kontrollera igen",
+      "empty": "Inga appar står i kö.",
+      "unavailable": "Det går inte att lägga den här appen i kön eller installera den just nu.",
+      "full": "Kön rymmer upp till 50 appar.",
+      "failed": "Det gick inte att kontrollera kön. Försök igen innan du installerar."
+    },
     "searchPlaceholder": "Sök appar och verktyg…",
     "settings": "Kataloginställningar",
     "settingsIncludeCs": "Inkludera Community Scripts",

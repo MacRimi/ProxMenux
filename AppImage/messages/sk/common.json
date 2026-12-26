@@ -152,6 +152,25 @@
     "prepareHelp": "Podľa šablóny sa upravia nastavenia prvého spustenia. V podporovaných šablónach sa certifikát znova vytvorí po dokončení služby ssl-cert. Ak je kontajner bez siete, preskočí sa čakanie na pripojenie. Počas prípravy sa v kontajneri nič neinštaluje ani nespúšťa."
   },
   "catalog": {
+    "later": {
+      "title": "Nainštalovať neskôr",
+      "help": "Pri inštalácii všetkých aplikácií sa najskôr vykonajú vlastné inštalácie. Po zrušení alebo chybe zostanú čakajúce aplikácie vo fronte.",
+      "custom": "Vlastná inštalácia",
+      "unattended": "Bezobslužná inštalácia",
+      "addCustom": "Pridať do frontu vlastnej inštalácie",
+      "addUnattended": "Pridať do frontu bezobslužnej inštalácie",
+      "customHelp": "Pred spustením prvej inštalácie nastavte všetky aplikácie v tejto sekcii.",
+      "unattendedHelp": "Po potvrdení sa aplikácie nainštalujú s predvolenými nastaveniami bez ďalších otázok.",
+      "installSection": "Nainštalovať túto sekciu",
+      "installAll": "Nainštalovať všetko",
+      "changed": "Front sa zmenil. Pred ďalším spustením ho skontrolujte.",
+      "remove": "Odobrať z frontu",
+      "check": "Skontrolovať znova",
+      "empty": "Žiadne aplikácie nečakajú na inštaláciu.",
+      "unavailable": "Túto aplikáciu teraz nemožno pridať do frontu ani nainštalovať.",
+      "full": "Do frontu môžete pridať najviac 50 aplikácií.",
+      "failed": "Front sa nepodarilo skontrolovať. Pred inštaláciou skúste kontrolu zopakovať."
+    },
     "searchPlaceholder": "Hľadať aplikácie a nástroje…",
     "settings": "Nastavenia katalógu",
     "settingsIncludeCs": "Zahrnúť Community Scripts",

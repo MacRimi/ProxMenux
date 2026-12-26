@@ -73,12 +73,13 @@ class OciWatchdogInstaller(TestCase):
         self.assertIn('row(translate("Watchdog"), _yes_no(plan["watchdog"]))', self.CLI)
 
     def _assert_jobs_are_excluded_from_installed_watchdog(self):
-        node = next(item for item in ast.parse(self.CLI).body
-                    if isinstance(item, ast.FunctionDef) and item.name == 'install_template')
+        nodes = [item for item in ast.parse(self.CLI).body
+                 if isinstance(item, ast.FunctionDef)
+                 and item.name in {'install_template', '_prepare_template', '_execute_template'}]
         class InertImports(ast.NodeTransformer):
             def visit_ImportFrom(self, item):
                 return None
-        node = InertImports().visit(node)
+        nodes = [InertImports().visit(node) for node in nodes]
         deployment = {'services': [
             {'name': 'migration', 'deployment': {'execution_mode': 'one-shot'}},
             {'name': 'database', 'deployment': {}},
@@ -104,7 +105,7 @@ class OciWatchdogInstaller(TestCase):
                  'run_remote_install': install, 'carry_records': lambda *args, **kwargs: None,
                  'images': SimpleNamespace(offer_removal=lambda *args: (False, None)),
                  '_print_installation_summary': lambda *args: None, 'set_watchdog': set_watchdog}
-        exec(compile(ast.fix_missing_locations(ast.Module(body=[node], type_ignores=[])), 'cli.py', 'exec'), scope)
+        exec(compile(ast.fix_missing_locations(ast.Module(body=nodes, type_ignores=[])), 'cli.py', 'exec'), scope)
         scope['install_template'](UI(), {'catalog_ui': {'title': {'en_US': 'test'}}}, 'test', 'advanced')
         set_watchdog.assert_called_once_with(Path('/inert'), [4800, 4802, 4803], True)
 

@@ -3,9 +3,9 @@
 # ProxMenux - Run an item of the Monitor's Catalog tab
 # ==========================================================
 # Called by the Monitor's terminal with:
-#   KIND      oci (an OCI manager application), cs (a Community Scripts script),
+#   KIND      oci (one app), oci-queue (batch), cs (a Community Scripts script),
 #             pmx (an option of the ProxMenux menu) or plugin (a Monitor plugin)
-#   ITEM      the application id, the script slug or the plugin id
+#   ITEM      an id, a script slug, or a comma-separated list of mode:slug pairs
 #   ADVANCED  1 for the advanced installation of an OCI application
 #   ACTION    install, update or uninstall, for a plugin
 # Each one runs the same flow as the menu.
@@ -21,7 +21,7 @@ fi
 load_language
 initialize_cache
 
-if [[ ! ${ITEM:-} =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$ ]]; then
+if [[ ${KIND:-} != oci-queue && ! ${ITEM:-} =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$ ]]; then
     msg_error "$(translate "Invalid application")"
     exit 1
 fi
@@ -41,6 +41,11 @@ run() {
 }
 
 case "${KIND:-}" in
+    oci-queue)
+        # Keep the final batch status visible. Validate again inside the engine.
+        export PROXMENUX_CATALOG_TARGET="$LOCAL_SCRIPTS/oci/oci_manager_apps.sh"
+        exec bash "$PROXMENUX_CATALOG_TARGET" --install-queue "$ITEM"
+        ;;
     oci)
         args=(install "$ITEM" --menu)
         [[ ${ADVANCED:-} == "1" ]] && args+=(--advanced)

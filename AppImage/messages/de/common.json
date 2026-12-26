@@ -1,5 +1,24 @@
 {
   "catalog": {
+    "later": {
+      "title": "Später installieren",
+      "help": "Bei der Installation aller Apps sind zuerst die benutzerdefinierten Installationen an der Reihe. Nach Abbruch oder Fehler bleiben ausstehende Apps in der Warteschlange.",
+      "custom": "Benutzerdefinierte Installation",
+      "unattended": "Unbeaufsichtigte Installation",
+      "addCustom": "Zur benutzerdefinierten Warteschlange hinzufügen",
+      "addUnattended": "Zur unbeaufsichtigten Warteschlange hinzufügen",
+      "customHelp": "Richte alle Apps dieses Abschnitts ein, bevor die erste Installation beginnt.",
+      "unattendedHelp": "Nach der Bestätigung werden diese Apps mit den Standardeinstellungen ohne weitere Eingaben installiert.",
+      "installSection": "Diesen Abschnitt installieren",
+      "installAll": "Alle installieren",
+      "changed": "Die Warteschlange hat sich geändert. Prüfe sie vor dem erneuten Start.",
+      "remove": "Aus der Warteschlange entfernen",
+      "check": "Erneut prüfen",
+      "empty": "Keine Apps in der Warteschlange.",
+      "unavailable": "Diese App kann derzeit weder in die Warteschlange aufgenommen noch installiert werden.",
+      "full": "Die Warteschlange fasst bis zu 50 Apps.",
+      "failed": "Die Warteschlange konnte nicht geprüft werden. Versuche es vor der Installation erneut."
+    },
     "searchPlaceholder": "Apps und Werkzeuge suchen…",
     "settings": "Katalogeinstellungen",
     "settingsIncludeCs": "Community Scripts einbeziehen",

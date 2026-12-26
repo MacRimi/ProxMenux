@@ -164,7 +164,7 @@ function visibleCollectionItems(collection: Collection, items: CatalogItem[]) {
 // A view of the tab: a category of applications, every application, one of
 // the groups of tools, or one of the collections of the user.
 type View = { type: "category"; name: string } | { type: "all" } | { type: "new" } | { type: "section"; key: string } | { type: "plugins" }
-  | { type: "collection"; id: number }
+  | { type: "collection"; id: number } | { type: "later" }
 
 const CS_LOGO = "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/community-scripts.webp"
 const PMX_LOGO = "/images/proxmenux-logo.png"
@@ -285,6 +285,282 @@ function InstalledBadge({ item, banner = false }: { item: CatalogItem; banner?: 
   )
 }
 
+type QueueMode = "custom" | "unattended"
+
+interface QueueEntry {
+  mode: QueueMode
+  id: number
+  item_key: string
+  status?: "needs_input" | "unavailable" | "duplicate"
+}
+
+type QueueAction = { add: string; mode: QueueMode } | { remove: number } | { check: true }
+
+function useInstallLater(enabled: boolean, reviewing: boolean, inTerminal: boolean) {
+  const [entries, setEntries] = useState<QueueEntry[]>([])
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState("")
+  const pending = useRef<AbortController | null>(null)
+  const terminal = useRef(false)
+
+  async function request(action?: QueueAction): Promise<QueueEntry[] | null> {
+    if (!enabled || inTerminal || pending.current) return null
+    const operation = new AbortController()
+    pending.current = operation
+    const timeout = window.setTimeout(() => operation.abort(), 30000)
+    const endpoint = "/api/catalog/collections/install-later"
+    setBusy(true)
+    setError("")
+    try {
+      const result = await fetchApi<{ entries: QueueEntry[] }>(endpoint, {
+        signal: operation.signal,
+        ...(action && { method: "PUT", body: JSON.stringify(action) }),
+      })
+      if (pending.current !== operation) return null
+      if (operation.signal.aborted || !Array.isArray(result.entries)) throw Error()
+      // Removal does not need a healthy inventory. Keep the last checked
+      // status for identical rows only. Starting always runs another check.
+      setEntries(previous => action && "remove" in action
+        ? result.entries.map(row => previous.find(old => old.id === row.id && old.item_key === row.item_key && old.mode === row.mode) ?? row)
+        : result.entries)
+      return result.entries
+    } catch (reason) {
+      if (pending.current !== operation) return null
+      const code = (reason as { body?: { error?: string } })?.body?.error
+      setError(code === "not_installable" ? "unavailable" : code === "too_many_items" ? "full" : "failed")
+      // A mutation may have succeeded despite a lost response. Resync the
+      // list without retrying the write or opening an installer.
+      if (action && !operation.signal.aborted) {
+        try {
+          const latest = await fetchApi<{ entries: QueueEntry[] }>(endpoint, { signal: operation.signal })
+          if (pending.current === operation && Array.isArray(latest.entries)) setEntries(latest.entries)
+        } catch { /* Leave the last list and its retry action visible. */ }
+      }
+      return null
+    } finally {
+      window.clearTimeout(timeout)
+      if (pending.current === operation) {
+        pending.current = null
+        setBusy(false)
+      }
+    }
+  }
+
+  useEffect(() => {
+    const wasOpen = terminal.current
+    terminal.current = inTerminal
+    if (!enabled) {
+      setEntries([])
+      setError("")
+    } else if (!inTerminal) {
+      // Check when the queue opens and when the terminal closes, including
+      // after cancellation. Only a fresh plan can confirm installation.
+      void request(reviewing || wasOpen ? { check: true } : undefined)
+    }
+    const recheck = () => {
+      if (enabled && reviewing && !inTerminal && document.visibilityState !== "hidden") {
+        void request({ check: true })
+      }
+    }
+    window.addEventListener("focus", recheck)
+    document.addEventListener("visibilitychange", recheck)
+    return () => {
+      window.removeEventListener("focus", recheck)
+      document.removeEventListener("visibilitychange", recheck)
+      pending.current?.abort()
+      pending.current = null
+    }
+  }, [enabled, reviewing, inTerminal])
+
+  return enabled ? { entries, busy, error, request } : null
+}
+
+type InstallQueue = NonNullable<ReturnType<typeof useInstallLater>>
+
+function QueueError({ queue }: { queue: InstallQueue }) {
+  const t = useT()
+  if (!queue.error) return null
+  return (
+    <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-destructive">
+      {t(queue.error === "full" ? "catalog.later.full" : queue.error === "unavailable" ? "catalog.later.unavailable" : "catalog.later.failed")}
+      <Button type="button" size="sm" variant="outline" disabled={queue.busy}
+        onClick={() => void queue.request({ check: true })}>{t("actions.retry")}</Button>
+    </div>
+  )
+}
+
+function QueueToggle({ queue, item, sheet = false }: {
+  queue: InstallQueue
+  item: CatalogItem & { installable?: boolean }
+  sheet?: boolean
+}) {
+  const t = useT()
+  const status = useContext(InstalledOciContext)?.status
+  const entry = queue.entries.find(row => row.item_key === item.key)
+  const blocked = item.installable === false || !status || typeof status === "string" || status.has(item.id)
+  const [modes, setModes] = useState<QueueMode[] | null | undefined>()
+  const [attempt, setAttempt] = useState(0)
+
+  useEffect(() => {
+    setModes(undefined)
+    if (blocked || entry) return
+    const controller = new AbortController()
+    const { signal } = controller
+    const timeout = window.setTimeout(() => {
+      controller.abort()
+      setModes(null)
+    }, 30000)
+    const url = `/api/catalog/oci-install-plan?item=${encodeURIComponent(item.key)}`
+    fetchApi<{ items: { key: string; status: string; queue_modes?: QueueMode[] }[] }>(url, { signal })
+      .then(data => {
+        if (signal.aborted) return
+        const plan = data.items[0]
+        if (plan?.key !== item.key) throw Error()
+        setModes(plan.status === "needs_input" && Array.isArray(plan.queue_modes)
+          ? plan.queue_modes.filter(mode => mode === "custom" || mode === "unattended") : [])
+      })
+      .catch(() => { if (!signal.aborted) setModes(null) })
+      .finally(() => window.clearTimeout(timeout))
+    return () => { window.clearTimeout(timeout); controller.abort() }
+  }, [item.key, entry, blocked, attempt])
+
+  if (!entry && blocked) return null
+  if (!entry && modes === undefined) return <p role="status" className="text-xs text-muted-foreground">{t("catalog.sheet.checkingInstalled")}</p>
+  if (!entry && modes === null) return (
+    <div role="alert" className="grid gap-1 text-xs text-destructive">
+      {t("catalog.later.failed")}
+      <Button type="button" size="sm" variant="outline" onClick={() => setAttempt(n => n + 1)}>
+        {t("catalog.later.check")}
+      </Button>
+    </div>
+  )
+  if (!entry && !modes?.length) return <QueueError queue={queue} />
+  const add = (mode: QueueMode) => void queue.request({ add: item.key, mode })
+  const remove = () => entry && void queue.request({ remove: entry.id })
+  return (
+    <>
+      {sheet ? (
+        entry ? (
+          <Button type="button" size="sm" variant="outline" disabled={queue.busy} onClick={remove}>
+            {t("catalog.later.remove")}
+          </Button>
+        ) : (["custom", "unattended"] as const).map(mode => modes?.includes(mode) && (
+          <Button key={mode} type="button" size="sm" variant="outline" disabled={queue.busy}
+            className="h-auto whitespace-normal" onClick={() => add(mode)}>
+            {t(mode === "custom" ? "catalog.later.addCustom" : "catalog.later.addUnattended")}
+          </Button>
+        ))
+      ) : (
+        <button type="button" role="checkbox" aria-checked={!!entry} disabled={queue.busy}
+          onClick={() => entry ? remove() : add(modes?.includes("custom") ? "custom" : "unattended")}
+          className="flex items-center gap-3 rounded-lg border border-border bg-background px-3 py-2 text-left text-sm hover:bg-muted disabled:opacity-60">
+          <span className={`grid h-4 w-4 shrink-0 place-items-center rounded border ${entry ? "border-sky-500 bg-sky-500 text-white" : "border-border"}`}>
+            {entry && <Check className="h-3 w-3" />}
+          </span>
+          {t("catalog.later.title")} · {t(`catalog.later.${entry?.mode ?? (modes?.includes("custom") ? "custom" : "unattended")}`)}
+        </button>
+      )}
+      <QueueError queue={queue} />
+    </>
+  )
+}
+
+function InstallerQueue({ queue, items, onRun }: {
+  queue: InstallQueue
+  items: CatalogItem[]
+  onRun: (item: CatalogItem, batch: string) => void
+}) {
+  const t = useT()
+  const byKey = new Map(items.filter(item => item.kind === "oci").map(item => [item.key, item]))
+  const [checking, setChecking] = useState(false)
+  const [changed, setChanged] = useState(false)
+  const active = useRef(false)
+  useEffect(() => {
+    active.current = true
+    return () => { active.current = false }
+  }, [])
+
+  const modes = ["custom", "unattended"] as const
+  const busy = queue.busy || checking
+  const ready = (row: QueueEntry) => {
+    const item = byKey.get(row.item_key)
+    return row.status === "needs_input" && !!item && row.item_key === "oci:" + item.id
+      && item.id.toLowerCase() !== "tailscale-gateway" && /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(item.id)
+  }
+  const select = (rows: QueueEntry[], mode?: QueueMode) =>
+    modes.flatMap(group => mode && mode !== group ? [] : rows.filter(row => row.mode === group))
+  async function start(mode?: QueueMode) {
+    const expected = select(queue.entries, mode)
+    if (!mode && expected.length !== queue.entries.length) return
+    if (!expected.length || busy || queue.error || !expected.every(ready)) return
+    setChecking(true)
+    setChanged(false)
+    const current = await queue.request({ check: true })
+    if (!active.current) return
+    setChecking(false)
+    if (!current) return
+    // Recheck identity, order and mode. Never start a newly added entry or
+    // silently shrink a batch the user selected in another tab.
+    const rows = select(current, mode)
+    if ((!mode && current.length !== rows.length) || rows.length !== expected.length || rows.some((row, i) =>
+      row.id !== expected[i].id || row.item_key !== expected[i].item_key || !ready(row)
+      || row.mode !== expected[i].mode)) {
+      setChanged(true)
+      return
+    }
+    const first = byKey.get(rows[0].item_key)
+    if (first) onRun(first, rows.map(row => `${row.mode}:${row.item_key.slice(4)}`).join(","))
+  }
+
+  return (
+    <div className="grid gap-3">
+      <div className="flex flex-wrap items-center gap-3">
+        <p className="m-0 flex-1 text-sm text-muted-foreground">{t("catalog.later.help")}</p>
+        <Button type="button" variant="outline" size="sm" disabled={busy}
+          onClick={() => { setChanged(false); void queue.request({ check: true }) }}>{t("catalog.later.check")}</Button>
+      </div>
+      <QueueError queue={queue} />
+      {changed && <p role="alert">{t("catalog.later.changed")}</p>}
+      {busy && <p role="status">{t("catalog.sheet.checkingInstalled")}</p>}
+      {!busy && !queue.entries.length && !queue.error && <p role="status">{t("catalog.later.empty")}</p>}
+      {modes.map(mode => {
+        const rows = select(queue.entries, mode)
+        if (!rows.length) return null
+        return (
+          <section key={mode} className="grid gap-3 rounded-xl border border-border bg-card p-4">
+            <h3 className="m-0 font-semibold">{t(`catalog.later.${mode}`)}</h3>
+            <p className="m-0 text-sm text-muted-foreground">{t(`catalog.later.${mode}Help`)}</p>
+            {rows.map((entry, index) => {
+              const item = byKey.get(entry.item_key)
+              return (
+                <div key={entry.id} className="flex flex-wrap items-center gap-3 border-t border-border pt-3">
+                  <span className="text-sm tabular-nums text-muted-foreground">{index + 1}</span>
+                  {item && <ItemIcon item={item} size="card" />}
+                  <div className="min-w-0 flex-1 break-words">
+                    <strong>{item?.name ?? entry.item_key}</strong>
+                    {!ready(entry) && !busy && !queue.error &&
+                      <p className="m-0 text-xs text-muted-foreground">{t("catalog.later.unavailable")}</p>}
+                  </div>
+                  <Button type="button" size="sm" variant="ghost" disabled={busy}
+                    onClick={() => void queue.request({ remove: entry.id })}>{t("catalog.later.remove")}</Button>
+                </div>
+              )
+            })}
+            <Button type="button" variant="outline" className="justify-self-start"
+              disabled={busy || !!queue.error || !rows.every(ready)} onClick={() => void start(mode)}>
+              {t("catalog.later.installSection")}
+            </Button>
+          </section>
+        )
+      })}
+      {!!queue.entries.length && <Button type="button" className="justify-self-end"
+        disabled={busy || !!queue.error || !queue.entries.every(ready)} onClick={() => void start()}>
+        {t("catalog.later.installAll")}
+      </Button>}
+    </div>
+  )
+}
+
 function OciInstallActions({ item, onRun }: { item: CatalogDetail; onRun: (advanced: boolean) => void }) {
   const t = useT()
   const inventory = useContext(InstalledOciContext)
@@ -308,11 +584,11 @@ function OciInstallActions({ item, onRun }: { item: CatalogDetail; onRun: (advan
         <p role="status" className="m-0 text-sm text-muted-foreground">{t("catalog.sheet.alreadyInstalled")}</p>
       )}
       <button type="button" disabled={disabled} onClick={() => install(false)}
-        className="rounded-md bg-green-600 hover:bg-green-700 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">
+        className="rounded-md bg-green-600 hover:bg-green-700 px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-50">
         {t("catalog.sheet.install")}
       </button>
       <button type="button" disabled={disabled} onClick={() => install(true)}
-        className="rounded-md border border-border bg-card px-4 py-2.5 text-sm font-semibold hover:bg-muted disabled:opacity-50">
+        className="rounded-md border border-border bg-card px-3 py-1.5 text-sm font-semibold hover:bg-muted disabled:opacity-50">
         {t("catalog.sheet.installAdvanced")}
       </button>
     </>
@@ -697,8 +973,8 @@ const Heading = ({ children }: { children: React.ReactNode }) => (
   <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">{children}</h3>
 )
 
-function Sheet({ item, saved, canSaveCollections, onBookmark, onClose, onRun, related, onOpenOther }: {
-  item: CatalogItem; saved: boolean; canSaveCollections: boolean; onBookmark: () => void; onClose: () => void; onRun: (advanced: boolean) => void
+function Sheet({ item, saved, queue, canSaveCollections, onBookmark, onClose, onRun, related, onOpenOther }: {
+  item: CatalogItem; saved: boolean; queue: InstallQueue | null; canSaveCollections: boolean; onBookmark: () => void; onClose: () => void; onRun: (advanced: boolean) => void
   related: CatalogItem[]; onOpenOther: (item: CatalogItem) => void
 }) {
   const t = useT()
@@ -1025,7 +1301,10 @@ function Sheet({ item, saved, canSaveCollections, onBookmark, onClose, onRun, re
 
                 {canRun(item, capabilities) && <div className="grid gap-2">
                   {item.kind === "oci" ? (
-                    <OciInstallActions item={d} onRun={onRun} />
+                    <>
+                      <OciInstallActions item={d} onRun={onRun} />
+                      {queue && <QueueToggle key={d.key} queue={queue} item={d} sheet />}
+                    </>
                   ) : (
                     <button type="button" onClick={() => onRun(false)}
                       className="rounded-md bg-green-600 hover:bg-green-700 px-4 py-2.5 text-sm font-semibold text-white">
@@ -1113,13 +1392,14 @@ function isAmbiguousCollectionFailure(error: unknown) {
 // The collections an application is in, and the field that creates another
 // one with it. The bookmark always opens this: it never adds the application
 // straight away, so there is only one way to save it.
-function CollectionPicker({ item, collections, loaded, canEdit, busy, error, loadError, onRetryLoad, onToggle, onCreate, onClose }: {
-  item: CatalogItem; collections: Collection[]; loaded: boolean; canEdit: boolean; busy: boolean; error: string; loadError: boolean
+function CollectionPicker({ item, collections, queue, loaded, canEdit, busy, error, loadError, onRetryLoad, onToggle, onCreate, onClose }: {
+  item: CatalogItem; collections: Collection[]; queue: InstallQueue | null; loaded: boolean; canEdit: boolean; busy: boolean; error: string; loadError: boolean
   onRetryLoad: () => void; onToggle: (id: number, present: boolean) => void; onCreate: (name: string) => void; onClose: () => void
 }) {
   const t = useT()
   const [name, setName] = useState("")
   const selected = collections.some(collection => collection.item_keys.includes(item.key))
+    || !!queue?.entries.some(row => row.item_key === item.key)
   const submit = (event: React.FormEvent) => {
     event.preventDefault()
     if (busy) return
@@ -1152,6 +1432,7 @@ function CollectionPicker({ item, collections, loaded, canEdit, busy, error, loa
                   <Button type="button" variant="outline" size="sm" onClick={onRetryLoad} disabled={busy}>{t("actions.retry")}</Button>
                 </div>
               )}
+              {queue && item.kind === "oci" && <QueueToggle key={item.key} queue={queue} item={item} />}
               {collections.map(collection => {
                 const checked = collection.item_keys.includes(item.key)
                 return (
@@ -1273,7 +1554,7 @@ export function CatalogTab() {
   const [query, setQuery] = useState("")
   const [view, setView] = useState<View | null>(null)
   const [open, setOpen] = useState<CatalogItem | null>(null)
-  const [run, setRun] = useState<{ item: CatalogItem; advanced: boolean } | null>(null)
+  const [run, setRun] = useState<{ item: CatalogItem; advanced: boolean; batch?: string } | null>(null)
   const [lxcWizard, setLxcWizard] = useState(false)
   const [vmWizard, setVmWizard] = useState<"image" | "template" | null>(null)
   const [pluginCount, setPluginCount] = useState(0)
@@ -1307,6 +1588,10 @@ export function CatalogTab() {
   // the rule of permissions.py: observers signed in and an open Monitor can
   // manage their collections, while a read_only scope can only read them.
   const canSaveCollections = capabilities.self
+  const queue = useInstallLater(
+    capabilities.execute && canSaveCollections && !!items?.some(item => item.kind === "oci"),
+    view?.type === "later" && !query.trim(), run?.item.kind === "oci",
+  )
 
   // A menu option that is itself a menu opens at once, as in the console; the
   // LXC wizard opens the Monitor's own. Without the rights to run either,
@@ -1405,7 +1690,9 @@ export function CatalogTab() {
 
   // An application is saved when it is in at least one collection; the
   // bookmark is filled then, and the picker says in which ones.
-  const savedKeys = useMemo(() => new Set(collections.flatMap(collection => collection.item_keys)), [collections])
+  const savedKeys = useMemo(() => new Set([
+    ...collections.flatMap(collection => collection.item_keys), ...(queue?.entries.map(row => row.item_key) ?? []),
+  ]), [collections, queue?.entries])
 
   function collectionFailed(error: unknown) {
     setCollectionError(collectionMessage(t, error))
@@ -1638,7 +1925,7 @@ export function CatalogTab() {
   }, [apps, newDays])
 
   const listed = useMemo(() => {
-    if (!view || view.type === "section" || view.type === "plugins") return []
+    if (!view || view.type === "section" || view.type === "plugins" || view.type === "later") return []
     if (view.type === "new") return newApps
     if (view.type === "collection") {
       const collection = collections.find(c => c.id === view.id)
@@ -1687,13 +1974,16 @@ export function CatalogTab() {
     : view.type === "all" ? t("catalog.allApps")
     : view.type === "new" ? t("catalog.newApps", { days: newDays })
     : view.type === "plugins" ? t("catalog.plugins")
+    : view.type === "later" ? t("catalog.later.title")
     : view.type === "collection" ? (activeCollection ? collectionName(activeCollection) : "")
     : titles.get(view.key) || ""
   const viewIcon = !view ? "" : view.type === "category" ? view.name : view.type === "all" ? "__all"
+    : view.type === "later" ? "__later"
     : view.type === "new" ? "__new" : view.type === "plugins" ? "__plugins"
     : view.type === "collection" ? (activeCollection?.is_default ? "__saved" : "__collection")
     : `__section_${view.key}`
   const viewCount = view?.type === "plugins" ? pluginCount
+    : view?.type === "later" ? queue?.entries.length ?? 0
     : sectionView ? sectionView.own.length + sectionView.external.length : listed.length
 
   // PBS only lists scripts. Closing the OCI terminal enables a fresh check,
@@ -1804,11 +2094,17 @@ export function CatalogTab() {
               tiles: each one shows how many applications it holds. */}
           <section aria-label={t("catalog.collections.title")} className="grid gap-3">
             <h2 className="m-0 text-lg font-semibold">{t("catalog.collections.title")}</h2>
+            {queue && !picker && !open && <QueueError queue={queue} />}
             <div className="grid gap-3 grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {newDays > 0 && (
                 <Tile className="h-full" icon="__new" label={t("catalog.newApps", { days: newDays })}
                   hint={newApps.length ? t("catalog.itemsCount", { count: newApps.length }) : t("catalog.noNewApps")}
                   onClick={() => setView({ type: "new" })} />
+              )}
+              {queue && queue.entries.length > 0 && (
+                <Tile className="h-full" icon="__later" label={t("catalog.later.title")}
+                  hint={t("catalog.itemsCount", { count: queue.entries.length })}
+                  onClick={() => setView({ type: "later" })} />
               )}
               {collections.map(collection => (
                 <Tile key={collection.id} className="h-full"
@@ -1882,6 +2178,8 @@ export function CatalogTab() {
           )}
           {view.type === "plugins" ? (
             <CatalogPlugins key={pluginsVersion} onCount={setPluginCount} />
+          ) : view.type === "later" ? (
+            queue && <InstallerQueue queue={queue} items={items} onRun={(item, batch) => setRun({ item, advanced: false, batch })} />
           ) : sectionView ? (
             <>
               {sectionView.own.length > 0 && grid(sectionView.own)}
@@ -1906,14 +2204,14 @@ export function CatalogTab() {
         </section>
       )}
 
-      {open && <Sheet key={open.key} item={open} saved={savedKeys.has(open.key)}
+      {open && <Sheet key={open.key} item={open} queue={queue} saved={savedKeys.has(open.key)}
         canSaveCollections={canSaveCollections} onBookmark={() => openCollectionPicker(open)}
         onClose={() => setOpen(null)} onRun={advanced => { setRun({ item: open, advanced }); setOpen(null) }}
         related={(sameApp.get(sameKey(open)) || []).filter(other => other.key !== open.key)} onOpenOther={setOpen} />}
 
       {picker && canSaveCollections && (
-        <CollectionPicker item={picker} collections={collections} loaded={collectionsLoaded} canEdit={canSaveCollections}
-          busy={collectionBusy} error={collectionError} loadError={collectionsLoadError}
+        <CollectionPicker item={picker} collections={collections} queue={queue} loaded={collectionsLoaded} canEdit={canSaveCollections}
+          busy={collectionBusy || !!queue?.busy} error={collectionError} loadError={collectionsLoadError}
           onRetryLoad={() => { void reloadCollections() }}
           onToggle={(id, present) => { void toggleCollection(id, present) }}
           onCreate={name => { void createCollectionFromPicker(name) }}
@@ -1970,11 +2268,11 @@ export function CatalogTab() {
           onClose={() => setRun(null)}
           scriptPath={RUN_SCRIPT}
           scriptName="catalog_run_item"
-          title={run.item.kind === "oci" ? t("catalog.terminalInstall", { name: run.item.name })
+          title={run.batch ? t("catalog.later.title") : run.item.kind === "oci" ? t("catalog.terminalInstall", { name: run.item.name })
             : run.item.kind === "cs" ? t("catalog.terminalRun", { name: run.item.name })
             : t("catalog.terminalOpen", { name: run.item.name })}
           description={t("catalog.terminalDescription")}
-          params={{ KIND: run.item.kind, ITEM: run.item.id, ADVANCED: run.advanced ? "1" : "0" }}
+          params={run.batch ? { KIND: "oci-queue", ITEM: run.batch } : { KIND: run.item.kind, ITEM: run.item.id, ADVANCED: run.advanced ? "1" : "0" }}
           cancelledExitCode={130}
         />
       )}

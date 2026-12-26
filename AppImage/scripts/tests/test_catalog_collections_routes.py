@@ -38,6 +38,7 @@ ROUTE_HELPERS = (
 ROUTE_HANDLERS = (
     "api_catalog_collections",
     "api_catalog_collections_create",
+    "api_catalog_install_later",
     "api_catalog_collections_rename",
     "api_catalog_collections_delete",
     "api_catalog_collections_item",
@@ -150,6 +151,110 @@ class CollectionRoutes(unittest.TestCase):
                 # Without a token, the real guard must answer before the handler.
                 sample = path.replace("<int:collection_id>", "1")
                 self.assertEqual(self.call(method, sample).status_code, 401)
+
+    def test_install_later_belongs_to_the_account_and_only_removes_confirmed_installs(self):
+        alice = self.add_user("alice")
+        bob = self.add_user("bob")
+        path = "/api/catalog/collections/install-later"
+        states = {}
+
+        def plan(keys):
+            return {"items": [{"key": key, "status": states.get(key, "needs_input"),
+                               "queue_modes": ["custom"]} for key in keys]}
+
+        def put(token, **payload):
+            return self.call("PUT", path, token, json=payload)
+
+        with mock.patch("catalog_tab.oci_install_plan", side_effect=plan) as inspect:
+            self.assertEqual(self.call("GET", path).status_code, 401)
+            self.assertEqual(put(self.add_user("watcher", "observer"), check=True).status_code, 403)
+            self.assertEqual(put(self.api_token("admin", "read_only"), add="oci:test").status_code, 403)
+            for invalid in [{"add": "cs:foo"}, {"add": ["oci:foo"]}, {"remove": True},
+                            {"add": "oci:test", "owner": "local:attacker"}, {"check": 1}]:
+                self.assertEqual(put(alice, **invalid).status_code, 400)
+            inspect.assert_not_called()
+            first = put(alice, add="oci:a").json["entries"]
+            self.assertEqual(first, put(alice, add="oci:a").json["entries"])
+            self.assertEqual(put(bob, remove=first[0]["id"]).json["entries"], [])
+            queued = put(alice, add="oci:b").json["entries"]
+            self.assertEqual([x["item_key"] for x in queued], ["oci:a", "oci:b"])
+            self.assertEqual(self.call("GET", path, bob).json["entries"], [])
+            states.update({"oci:c": "installed", "oci:d": "unavailable", "oci:e": "duplicate"})
+            for key in states:
+                self.assertEqual(put(alice, add=key).status_code, 409)
+            states.update({"oci:a": "unavailable", "oci:b": "installed"})
+            remaining = put(alice, check=True).json["entries"]
+            self.assertEqual(remaining, [dict(first[0], status="unavailable")])
+            states.clear()
+            self.assertEqual(first, put(alice, check=True).json["entries"])
+            inspect.side_effect = TimeoutError("private registry")
+            failure = put(alice, check=True)
+            self.assertEqual(failure.status_code, 503)
+            self.assertNotIn("private registry", failure.get_data(as_text=True))
+            self.assertEqual(self.call("GET", path, alice).json["entries"][0]["id"], first[0]["id"])
+            self.assertEqual(put(alice, remove=first[0]["id"]).json["entries"], [])
+
+    def test_queue_modes_persist_in_insertion_order_and_require_current_support(self):
+        alice = self.add_user("alice")
+        bob = self.add_user("bob")
+        path = "/api/catalog/collections/install-later"
+        supported = ["custom", "unattended"]
+
+        def plan(keys):
+            return {"items": [{"key": key, "status": "needs_input", "queue_modes": supported}
+                              for key in keys]}
+
+        def put(**payload):
+            return self.call("PUT", path, alice, json=payload)
+
+        with mock.patch("catalog_tab.oci_install_plan", side_effect=plan) as inspect:
+            for mode in ("", "automatic", True, None, [], {}):
+                self.assertEqual(put(add="oci:a", mode=mode).status_code, 400)
+            self.assertEqual(put(check=True, mode="custom").status_code, 400)
+            inspect.assert_not_called()
+            for item, mode in zip("abcd", ["unattended", "custom"] * 2):
+                response = put(add="oci:" + item, mode=mode)
+                self.assertEqual(response.status_code, 200)
+            rows = response.json["entries"]
+            self.assertEqual([x["mode"] for x in rows], ["unattended", "custom"] * 2)
+            self.assertEqual(put(add="oci:a").json["entries"], rows)
+            self.assertEqual(self.call("GET", path, alice).json["entries"],
+                             [{k: row[k] for k in ("id", "item_key", "mode")} for row in rows])
+            self.assertEqual(self.call("PUT", path, bob, json={"add": "oci:a"}).json["entries"][0]["mode"],
+                             "custom")
+            supported.remove("unattended")
+            self.assertEqual(put(add="oci:e", mode="unattended").status_code, 409)
+            checked = put(check=True).json["entries"]
+            self.assertEqual([row["status"] for row in checked], ["unavailable", "needs_input"] * 2)
+            supported.append("unattended")
+            self.assertEqual(put(check=True).json["entries"], rows)
+            supported.clear()
+            self.assertEqual(put(add="oci:e").status_code, 409)
+            inspect.side_effect = lambda keys: {"items": [{"key": key, "status": "needs_input"} for key in keys]}
+            self.assertEqual(put(add="oci:e").status_code, 409)
+            self.assertEqual([row["status"] for row in put(check=True).json["entries"]], ["unavailable"] * 4)
+
+    def test_install_later_rejects_stale_refresh_and_preserves_a_re_added_entry(self):
+        alice = self.add_user("alice")
+        path = "/api/catalog/collections/install-later"
+        owner = self.local_owner("alice")
+        with mock.patch("catalog_tab.oci_install_plan") as inspect:
+            ready = {"items": [{"key": "oci:demo", "status": "needs_input", "queue_modes": ["custom"]}]}
+            inspect.return_value = ready
+            old = collections.update_install_queue(owner, {"add": "oci:demo"})[0]
+
+            def competing_request(keys):
+                collections.update_install_queue(owner, {"remove": old["id"]})
+                inspect.side_effect = None
+                collections.update_install_queue(owner, {"add": "oci:demo"})
+                return {"items": [{"key": "oci:demo", "status": "installed"}]}
+
+            inspect.side_effect = competing_request
+            result = self.call("PUT", path, alice, json={"check": True})
+            self.assertEqual(result.status_code, 409)
+            current = collections.install_queue(owner)
+            self.assertNotEqual(current[0]["id"], old["id"])
+            self.assertEqual(collections.update_install_queue(owner, {"remove": old["id"]}), current)
 
     def test_owner_comes_from_the_session_not_the_request(self):
         token = self.add_user("alice")

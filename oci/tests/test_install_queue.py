@@ -1,0 +1,135 @@
+"""Plan before installing and recheck each recipe immediately before writing."""
+from pathlib import Path
+import sys
+import unittest
+from contextlib import nullcontext
+from unittest.mock import Mock, patch
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT / "src"), str(ROOT / "remote")]
+
+import oci_catalog_installed as inventory
+import oci_instances
+from proxmenux_oci import cli, install_queue as queue
+from proxmenux_oci.catalog import Catalog
+from proxmenux_oci.installer import InstallError
+
+
+class InstallQueueTests(unittest.TestCase):
+    def setUp(self):
+        self.catalog = Catalog(ROOT, catalog_dir=ROOT / 'catalog')
+        self.ui = Mock()
+        self.ui.review.return_value = True
+        self.events = []
+        self.inventory = self.replace(inventory, 'installation_inventory', return_value=(set(), set()))
+        self.replace(inventory, 'installing', side_effect=lambda key: nullcontext())
+        self.replace(oci_instances, 'next_free', return_value=101)
+        self.replace(oci_instances, 'held_vmids', return_value={102})
+        self.replace(oci_instances, 'guest_exists', return_value=False)
+        self.replace(queue, 'checked_vmid', side_effect=lambda value: value)
+        self.replace(cli, '_host_architecture', return_value='amd64')
+        self.replace(cli, '_deployment_summary_text', return_value="summary")
+        self.executor = cli._execute_template
+        self.install = self.replace(cli, '_execute_template', side_effect=self.execute)
+        self.replace(cli, '_prepare_template', side_effect=lambda ui, t, mode: (t, self.plan(t)))
+        self.replace(queue, 'build_deployment', side_effect=lambda t, ui, mode: self.plan(t))
+
+    def replace(self, module, name, **kwargs):
+        replacement = patch.object(module, name, **kwargs)
+        self.addCleanup(replacement.stop)
+        return replacement.start()
+
+    def plan(self, template):
+        self.events.append(('plan', template['id']))
+        return {"vmid": None, "security": {"unprivileged": True, "relaxation_acknowledged": False}}
+
+    def execute(self, ui, template, plan, slug, batch):
+        self.assertTrue(batch)
+        self.events.append(('run', template['id'], plan['vmid']))
+        return {'vmid': plan['vmid']}
+
+    def test_prepare_all_then_run_in_section_order(self):
+        value = 'unattended:cyberchef,custom:it-tools,unattended:homepage,custom:stirling-pdf'
+        self.assertEqual(queue.run(self.catalog, self.ui, value), 0)
+        names = ['image-it-tools', 'image-stirling-pdf', 'image-cyberchef', 'image-homepage']
+        self.assertEqual(self.events, [('plan', n) for n in names] +
+                         [('run', n, v) for n, v in zip(names, [101, 103, 104, 105])])
+
+    def test_invalid_stacks_privileged_duplicates_and_gateway(self):
+        for value in ('custom:it-tools,unattended:it-tools', 'custom:immich', 'custom:tailscale-gateway',
+                      'custom:netdata', 'custom:../etc', 'unattended:it-tools,', 'default:it-tools',
+                      ','.join(['custom:it-tools']*51)):
+            with self.subTest(value=value), self.assertRaises(InstallError):
+                queue.run(self.catalog, self.ui, value)
+        self.assertFalse(self.events)
+
+    def test_cancel_end_or_during_wizard(self):
+        self.ui.review.return_value = False
+        with self.assertRaises(queue.UserCancelled):
+            queue.run(self.catalog, self.ui, 'custom:cyberchef,unattended:it-tools')
+        with patch.object(cli, '_prepare_template', return_value=None), self.assertRaises(queue.UserCancelled):
+            queue.run(self.catalog, self.ui, 'custom:cyberchef')
+        self.install.assert_not_called()
+
+    def test_recheck_prevents_install_after_race(self):
+        for after in [({'image-it-tools'}, set()), (set(), {'image-it-tools'})]:
+            self.inventory.side_effect = [(set(), set()), after]
+            with self.assertRaises(InstallError):
+                queue.run(self.catalog, self.ui, 'custom:it-tools')
+        self.install.assert_not_called()
+
+    def test_no_second_attempt_after_failure(self):
+        self.install.side_effect = None
+        self.install.return_value = {}
+        self.assertEqual(queue.run(self.catalog, self.ui, 'custom:cyberchef,custom:it-tools'), 1)
+        self.assertEqual(self.install.call_count, 1)
+
+    def test_missing_answer_blocks_unattended(self):
+        ui = queue._Defaults()
+        for call in (ui.confirm, ui.ask, ui.password, ui.checklist):
+            with self.assertRaises(InstallError):
+                call('question')
+
+    def test_second_failure_preserves_completed_install_and_skips_third(self):
+        self.install.side_effect = [{"vmid": 101}, {}]
+        self.assertEqual(queue.run(self.catalog, self.ui,
+                                   'custom:it-tools,custom:cyberchef,custom:homepage'), 1)
+        self.assertEqual([call.args[3] for call in self.install.call_args_list], ["it-tools", "cyberchef"])
+
+    def test_explicit_vmid_wins_even_when_earlier_item_used_next_free(self):
+        def prepare(ui, template, mode):
+            plan = self.plan(template)
+            if template['id'] == 'image-it-tools':
+                plan['vmid'] = 101
+            return template, plan
+        with patch.object(cli, '_prepare_template', side_effect=prepare):
+            self.assertEqual(queue.run(self.catalog, self.ui, 'custom:cyberchef,custom:it-tools'), 0)
+        self.assertEqual(self.events[-2:], [('run', 'image-cyberchef', 103), ('run', 'image-it-tools', 101)])
+
+    def test_example_does_not_authorize_unattended(self):
+        template = self.catalog.compose('it-tools')
+        template['container_contract']['environment'] = [
+            {'name': 'CONTACT', 'required': True, 'example': 'user@example.invalid', 'sensitive': False}]
+        self.assertEqual(queue.modes(template), ['custom'])
+
+    def test_device_requests_are_not_unattended(self):
+        template = self.catalog.compose('oscam')
+        self.assertNotIn('unattended', queue.modes(template))
+
+    def test_batch_has_no_interactive_steps_after_approval(self):
+        from proxmenux_oci import management
+        # Exercise the actual executor outside the plan-level mocks.
+        template = self.catalog.compose('it-tools')
+        with patch.object(cli, "run_remote_install", return_value={"vmid": 101}), \
+                patch.object(management, "carry_records") as carry, \
+                patch.object(cli.images, "offer_removal") as remove, \
+                patch.object(cli.console, "wait_for_enter") as wait, \
+                patch.object(cli.console, "show_logo") as logo, \
+                patch.object(cli.console, "msg_title"), \
+                patch.object(cli, "_print_installation_summary"), \
+                patch.dict(cli.os.environ):
+            self.assertEqual(self.executor(self.ui, template, {}, 'it-tools', batch=True), {"vmid": 101})
+            carry.assert_called_once_with(ROOT, vmids=[101], shown=True)
+            remove.assert_not_called()
+            wait.assert_not_called()
+            logo.assert_not_called()

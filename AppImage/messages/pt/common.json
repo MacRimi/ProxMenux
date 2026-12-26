@@ -1,5 +1,24 @@
 {
   "catalog": {
+    "later": {
+      "title": "Instalar mais tarde",
+      "help": "Ao instalar tudo, as instalações personalizadas têm prioridade. Se cancelares ou ocorrer um erro, as aplicações pendentes ficam na fila.",
+      "custom": "Instalação personalizada",
+      "unattended": "Instalação automática",
+      "addCustom": "Adicionar à fila personalizada",
+      "addUnattended": "Adicionar à fila automática",
+      "customHelp": "Configura todas as aplicações desta secção antes de iniciares a primeira instalação.",
+      "unattendedHelp": "Após a confirmação, estas aplicações usam as definições predefinidas sem pedir mais dados.",
+      "installSection": "Instalar esta secção",
+      "installAll": "Instalar tudo",
+      "changed": "A fila mudou. Revê-a antes de voltares a iniciar a instalação.",
+      "remove": "Retirar da fila",
+      "check": "Verificar novamente",
+      "empty": "Não há aplicações em espera.",
+      "unavailable": "Neste momento, não é possível adicionar esta aplicação à fila nem instalá-la.",
+      "full": "A fila pode conter até 50 aplicações.",
+      "failed": "Não foi possível verificar a fila. Tenta novamente antes de instalar."
+    },
     "searchPlaceholder": "Pesquisar apps e ferramentas…",
     "settings": "Configurações do catálogo",
     "settingsIncludeCs": "Incluir Community Scripts",

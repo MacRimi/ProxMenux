@@ -491,6 +491,15 @@ def install_template(ui, template: dict[str, Any], identifier: str, mode: str, *
     """Configures and installs one template, from the catalog or written from a
     definition the user gave. Returns None only when the user does not approve
     the installation; a failed one returns an empty result."""
+    prepared = _prepare_template(ui, template, mode)
+    if prepared is None:
+        return None
+    if before_install:
+        before_install()
+    return _execute_template(ui, *prepared, identifier)
+
+
+def _prepare_template(ui, template, mode):
     from .ui import BacktrackUI, RestartWizard
     wizard = BacktrackUI(ui)
     try:
@@ -526,12 +535,14 @@ def install_template(ui, template: dict[str, Any], identifier: str, mode: str, *
         wizard.close()
     if not approved:
         return None
-    if before_install:
-        before_install()
-    template = candidate
+    return candidate, deployment
+
+
+def _execute_template(ui, template, deployment, identifier, *, batch=False):
     # The engine installs the application; the watchdog is turned on once it is there.
     watchdog = bool(deployment.pop("watchdog", False))
-    console.show_logo()
+    if not batch:
+        console.show_logo()
     console.msg_title(f"{source_text(template['catalog_ui']['title']) or identifier} · {APP_TITLE}")
     # A container kept when its start check runs out of time remembers the
     # watchdog asked for, for when it is checked again.
@@ -541,13 +552,18 @@ def install_template(ui, template: dict[str, Any], identifier: str, mode: str, *
         result = run_remote_install(PROJECT_ROOT, template, deployment, "auto")
     except InstallError as exc:
         console.msg_error(str(exc))
-        console.wait_for_enter(translate("Press Enter to return to the menu..."))
+        if not batch:
+            console.wait_for_enter(translate("Press Enter to return to the menu..."))
         return {}
     if result:
         from .management import carry_records
-        carry_records(PROJECT_ROOT, shown=True)
         vmids = {int(v) for v in [result.get("vmid"), *(result.get("stack_vmids") or {}).values()] if v}
-        _, removed = images.offer_removal(ui, sorted(vmids))
+        if batch:
+            carry_records(PROJECT_ROOT, vmids=sorted(vmids), shown=True)
+            removed = None
+        else:
+            carry_records(PROJECT_ROOT, shown=True)
+            _, removed = images.offer_removal(ui, sorted(vmids))
         _print_installation_summary(result, removed)
         if watchdog:
             from .management import set_watchdog
@@ -558,7 +574,8 @@ def install_template(ui, template: dict[str, Any], identifier: str, mode: str, *
                 console.msg_ok(translate("Watchdog enabled: the application is restarted when it crashes."))
             else:
                 console.msg_warn(translate("The watchdog could not be enabled. Turn it on from Manage installed OCI applications."))
-    console.wait_for_enter(translate("Press Enter to return to the menu..."))
+    if not batch:
+        console.wait_for_enter(translate("Press Enter to return to the menu..."))
     return result or {}
 
 
@@ -834,6 +851,7 @@ def _template_summary_text(template: dict[str, Any]) -> str:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="oci_manager_apps.sh",
                                      description=translate("ProxMenux OCI manager Apps (Technology Preview)"))
+    parser.add_argument("--install-queue", metavar="MODE:APP,...", help=translate("Install selected OCI applications in sequence"))
     subparsers = parser.add_subparsers(dest="command")
     subparsers.add_parser("sync", help=translate("Refresh the index from the image sources"))
     list_parser = subparsers.add_parser("list", help=translate("List applications"))
@@ -877,6 +895,11 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     catalog = Catalog(PROJECT_ROOT)
     try:
+        if args.install_queue is not None:
+            if args.command:
+                raise InstallError(translate("Invalid installation queue"))
+            from .install_queue import run
+            return run(catalog, interactive_ui(), args.install_queue)
         if not args.command:
             return interactive(catalog)
         if args.command == "sync":

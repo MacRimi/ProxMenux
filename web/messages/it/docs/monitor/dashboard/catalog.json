@@ -130,6 +130,9 @@
           "p": "<strong>Salvate</strong> è la collezione predefinita. Le altre collezioni sono tue: puoi crearle, rinominarle ed eliminarle. Appartengono all’account con cui hai effettuato l’accesso e sono conservate nel database del Monitor, quindi seguono l’account tra i browser e non sono condivise con altri account."
         },
         {
+          "p": "Apri il segnalibro di una scheda OCI compatibile e scegli <strong>Installa più tardi</strong> per personalizzare l’installazione. Nei dettagli dell’app trovi anche l’installazione automatica, se supportata. La coda appare non appena il tuo account aggiunge un’app su questo nodo. Servono i permessi di installazione. Ogni sezione segue l’ordine di inserimento, con un massimo complessivo di 50 app. Avvia una sezione o scegli <strong>Installa tutto</strong>. Configura prima tutte le app personalizzate. Dopo la conferma vengono installate una alla volta, seguite dalle app automatiche. La coda non salva le risposte e rimuove automaticamente solo le app la cui installazione è stata verificata. In caso di annullamento o errore, controlla la coda e riprova o rimuovi l’app."
+        },
+        {
           "list": {
             "items": [
               "<strong>Salva in una collezione</strong>: apre il selettore da una card o dalla scheda informativa. Un elemento può essere in più collezioni; scegliendo una collezione lo si aggiunge o rimuove immediatamente e il segnalibro è pieno quando si trova in almeno una.",
