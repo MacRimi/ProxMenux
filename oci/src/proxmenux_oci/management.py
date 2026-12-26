@@ -12,7 +12,7 @@ import tempfile
 
 from . import images
 from .i18n import N_, source_text, translate
-from .ui import menu_size
+from .ui import UserCancelled, menu_size
 
 STATUS_LABELS = {'installed': N_('installed'), 'failed': N_('failed'), 'updating': N_('updating'),
                  'recovering': N_('recovering'), 'installing': N_('installing'),
@@ -813,7 +813,10 @@ def _select_update_tag(ui, record, config):
         ui.message(translate('The application changed. Open it again and retry.'), translate('Manage OCI'))
         return False
     title = translate('Change image tag')
-    tag = ui.ask(f"{title}\n\n{source}", state.image_tag(source))
+    try:
+        tag = ui.ask(f"{title}\n\n{source}", state.image_tag(source))
+    except UserCancelled:
+        return CANCELLED
     if tag == state.image_tag(source):
         return CANCELLED
     try:

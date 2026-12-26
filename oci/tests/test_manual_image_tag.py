@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / 'src'), str(ROOT / 'remote')]
 
 from proxmenux_oci import i18n, management as menu
+from proxmenux_oci.ui import UserCancelled
 import oci_installation_state as state
 import oci_instance_reconcile as reconcile
 import oci_operation_notice
@@ -82,6 +83,9 @@ class ManualImageTag(unittest.TestCase):
                 self.ui.ask.return_value = tag
                 self.assertFalse(self.manage())
         self.resolve.assert_not_called()
+        self.ui.ask.side_effect = UserCancelled('tag')
+        self.assertIs(self.manage(), menu.CANCELLED)
+        self.ui.ask.side_effect = None
         self.ui.ask.return_value = '1.1'
         self.ui.review.return_value = False
         self.assertIs(self.manage(), menu.CANCELLED)
