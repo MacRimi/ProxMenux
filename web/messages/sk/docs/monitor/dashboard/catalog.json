@@ -78,6 +78,10 @@
                 "Šesť aplikácií vybraných náhodne pri každej návšteve, najprv tie so snímkami obrazovky. Menia sa každých niekoľko sekúnd a zastavia sa, kým je nad nimi ukazovateľ. <strong>Zobraziť podrobnosti</strong> otvorí panel podrobností."
               ],
               [
+                "Kolekcie",
+                "Dlaždica <strong>Nové za posledných 30 dní</strong>, keď ju katalóg poskytuje, a kolekcie účtu v mriežke pod Odporúčané. Záložka na karte alebo v paneli podrobností otvorí <strong>Uložiť do kolekcie</strong>, kde vyberiete kolekcie; položku neuloží priamo."
+              ],
+              [
                 "Nástroje ProxMenux",
                 "Jedna dlaždica pre každú sekciu konzolového menu. <strong>Doplnky ProxMenux</strong> sa zobrazujú ako <strong>Už čoskoro</strong>."
               ],
@@ -87,7 +91,7 @@
               ],
               [
                 "Kategórie aplikácií",
-                "<strong>Nové za posledných 30 dní</strong>, <strong>Všetky aplikácie</strong> a jedna dlaždica pre každú kategóriu, od tej s najväčším počtom aplikácií."
+                "<strong>Všetky aplikácie</strong> a jedna dlaždica pre každú kategóriu, od tej s najväčším počtom aplikácií."
               ]
             ]
           }
@@ -110,6 +114,48 @@
             "src": "/monitor/catalog/catalog-tools.png",
             "alt": "Sekcia Disk Manager so siedmimi nástrojmi konzolového menu, každý s logom ProxMenux a štítkom Disk Manager",
             "caption": "Sekcia Disk Manager s rovnakými možnosťami ako konzolové menu."
+          }
+        }
+      ]
+    },
+    {
+      "id": "collections",
+      "title": "Kolekcie",
+      "intro": "Aplikácie OCI, skripty Community Scripts, nástroje ProxMenux a VM možno ukladať do kolekcií účtu bez toho, aby ste ich najprv nainštalovali alebo spustili.",
+      "blocks": [
+        {
+          "p": "Záložka na karte a v paneli podrobností položky otvorí <strong>Uložiť do kolekcie</strong>. Nikdy neuloží položku priamo: dialóg zobrazí kolekcie účtu, označí tie, ktoré ju už obsahujú, a ponúkne pole na vytvorenie novej."
+        },
+        {
+          "p": "<strong>Uložené</strong> je predvolená kolekcia. Ostatné kolekcie sú vaše: môžete ich vytvárať, premenovať a odstraňovať. Patria prihlásenému účtu a ukladajú sa do databázy Monitora, takže účet sprevádzajú medzi prehliadačmi a nevidia ich iné účty."
+        },
+        {
+          "p": "Otvorte záložku na karte podporovanej aplikácie OCI a pre vlastnú inštaláciu vyberte <strong>Nainštalovať neskôr</strong>. V podrobnostiach je k dispozícii aj bezobslužná inštalácia, ak ju aplikácia podporuje. Front sa zobrazí po pridaní prvej aplikácie pod vaším účtom na tomto uzle. Potrebujete oprávnenie na inštaláciu. Každá sekcia zachováva poradie pridania. Celkovo môžete pridať 50 aplikácií. Spustite jednu sekciu alebo vyberte <strong>Nainštalovať všetko</strong>. Najskôr nastavte všetky aplikácie v sekcii vlastnej inštalácie. Po potvrdení sa nainštalujú postupne a potom sa spustia bezobslužné inštalácie. Front neukladá odpovede. Automaticky sa odstránia len aplikácie s overenou inštaláciou. Po zrušení alebo chybe skontrolujte front a skúste to znova alebo aplikáciu odstráňte z frontu."
+        },
+        {
+          "list": {
+            "items": [
+              "<strong>Uložiť do kolekcie</strong>: otvorí výber z karty alebo panelu podrobností. Položka môže byť vo viacerých kolekciách; výberom kolekcie sa okamžite pridá alebo odstráni a záložka je vyplnená, keď je aspoň v jednej.",
+              "<strong>Uložiť</strong>: s novým názvom vytvorí kolekciu a pridá položku; bez nového názvu zavrie výber, keď je vybratá aspoň jedna kolekcia.",
+              "<strong>Zobrazenie kolekcie</strong>: otvorí sa z dlaždice pod Odporúčané a zobrazí položky v nej. <strong>Premenovať</strong> a <strong>Odstrániť</strong> sa zobrazujú len pri vašich kolekciách; <strong>Uložené</strong> nie je možné premenovať ani odstrániť.",
+              "<strong>Monitor iba na čítanie a rozsahy iba na čítanie</strong> (napríklad token API read_only alebo účet Proxmox VE s právami iba na čítanie): kolekcie sú viditeľné, ale záložky a akcie, ktoré ich menia, sú vypnuté. Iba prihlásený účet, ktorého rozsah povoľuje zápis, môže spravovať svoje vlastné kolekcie; rozsah read_only to nedovoľuje. Lokálny Pozorovateľ s úplným rozsahom to môže."
+            ]
+          }
+        },
+        {
+          "p": "Pod Odporúčané má mriežka podľa dostupnej šírky 1, 2, 3 alebo 4 stĺpce a dlaždice sa podľa potreby presunú do ďalších riadkov. Uvádza kolekcie účtu; <strong>Nové za posledných 30 dní</strong> sa zobrazí iba vtedy, keď katalóg hlási <code>newDays &gt; 0</code>, a <strong>Nová kolekcia</strong> iba vtedy, keď rozsah účtu povoľuje zápis."
+        },
+        {
+          "figure": {
+            "src": "/monitor/catalog/catalog-collection-picker.png",
+            "alt": "Dialóg Uložiť do kolekcie s kolekciami Uložené a Media, poľom názvu a tlačidlami Zrušiť a Uložiť.",
+            "caption": "Výber z karty alebo panelu podrobností s kolekciami účtu."
+          }
+        },
+        {
+          "calloutInfo": {
+            "title": "Pre každý účet",
+            "body": "Kolekcie sa ukladajú do databázy Monitora pre prihlásený účet, nie do prehliadača. Dva účty toho istého Monitora nevidia kolekcie toho druhého. V Monitore bez účtov patria jedinému lokálnemu vlastníkovi."
           }
         }
       ]
@@ -247,7 +293,7 @@
           "p": "Ak sa zoznam nepodarí načítať, karta zobrazí <strong>Katalóg sa nepodarilo načítať. Skúste to znova o chvíľu.</strong> s tlačidlom <strong>Skúsiť znova</strong>. Ak obnovenie Community Scripts zlyhá, karta ďalej zobrazuje uložený zoznam. Hostiteľ, ktorý zoznam nikdy neuložil a nemá pripojenie, nezobrazí žiadne Community Scripts. V oboch prípadoch Monitor skúsi sťahovanie znova pri ďalšom načítaní zoznamu, keď uplynie päť minút."
         },
         {
-          "p": "Karta číta dva endpointy API Monitora. Oba vyžadujú profil, ktorý obsahuje oblasť <strong>Menux</strong>:"
+          "p": "Položky katalógu a kolekcie účtu sa čítajú cez tri endpointy API Monitora. Tieto čítania vyžadujú profil, ktorý obsahuje oblasť <strong>Menux</strong>:"
         },
         {
           "table": {
@@ -266,9 +312,17 @@
                 "Panel podrobností položky",
                 "<code>GET /api/catalog/items/&lt;kind&gt;/&lt;id&gt;?lang=</code>",
                 "<code>&lt;kind&gt;</code> je <code>oci</code>, <code>pmx</code> alebo <code>cs</code>, s rovnakými zdrojmi ako zoznam. Panel podrobností skriptu Community Scripts pridáva jeho záznam v databáze projektu Community Scripts."
+              ],
+              [
+                "Kolekcie účtu",
+                "<code>GET /api/catalog/collections</code>",
+                "Kolekcie uložené v databáze Monitora pre prihlásený účet."
               ]
             ]
           }
+        },
+        {
+          "p": "Zmeny kolekcií používajú ďalšie štyri operácie API: <code>POST /api/catalog/collections</code> na vytvorenie kolekcie, <code>PATCH /api/catalog/collections/&lt;id&gt;</code> na jej premenovanie, <code>DELETE /api/catalog/collections/&lt;id&gt;</code> na jej odstránenie a <code>PUT /api/catalog/collections/&lt;id&gt;/items</code> na pridanie alebo odstránenie položky. Používajú oprávnenie own-state/SELF relácie a vyžadujú rozsah povoľujúci zápis; oblasť <strong>Menux</strong> sa na tieto zápisy nevyžaduje a rozsahy iba na čítanie ich nemôžu použiť."
         }
       ]
     },

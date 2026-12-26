@@ -21,18 +21,27 @@ export interface Capabilities {
   update: boolean
   terminal: boolean
   admin: boolean
+  self: boolean
   areas: Record<Area, boolean>
 }
 
 export const FULL_ACCESS: Capabilities = {
-  view: true, execute: true, guests: true, backup: true, update: true, terminal: true, admin: true,
+  view: true, execute: true, guests: true, backup: true, update: true, terminal: true, admin: true, self: true,
   areas: { general: true, apps: true, menux: true, guests: true, node: true, backup: true, logs: true, datastores: true, tasks: true },
 }
 
 // A reply from a Monitor without areas sees them all, as it did then.
+// Keeps the previous defaults and fills in missing areas. When capabilities
+// are present but self is missing, it is denied; without capabilities,
+// FULL_ACCESS is used.
 export function withAreas(capabilities: Partial<Capabilities> | undefined): Capabilities {
   if (!capabilities) return FULL_ACCESS
-  return { ...FULL_ACCESS, ...capabilities, areas: { ...FULL_ACCESS.areas, ...(capabilities.areas || {}) } } as Capabilities
+  return {
+    ...FULL_ACCESS,
+    ...capabilities,
+    self: capabilities.self ?? false,
+    areas: { ...FULL_ACCESS.areas, ...(capabilities.areas || {}) },
+  } as Capabilities
 }
 
 interface Access {

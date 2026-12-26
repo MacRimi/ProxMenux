@@ -74,7 +74,9 @@ def parse_custom(profile):
 
 
 # Special needs, not permissions of a profile:
-#   self    a signed-in account changing itself: password, profile, avatar.
+#   self    a signed-in account changing itself: password, profile, avatar and
+#           its own collections. A read-only token never changes them, even
+#           when it belongs to an account whose profile could.
 #   ticket  a single-use ticket for a WebSocket or a download; it carries the
 #           permissions of whoever asked for it, and each use checks its own.
 SELF = "self"
@@ -228,6 +230,11 @@ _ACTION = {
     "/api/plain-lxc/v1/": "admin",
     "/api/cloud-vm/v1/": "admin",
     "/api/zfs-boot/v1/": "admin",
+    # The collections of the Catalog are the own state of the signed-in
+    # account, like its password: anyone signed in keeps their own, and a
+    # Monitor without accounts keeps them for its one local owner. A
+    # read_only token only reads them.
+    "/api/catalog/collections": SELF,
     # Scripts and tools.
     "/api/storage/cleanup/": "admin",
     "/api/storage/analysis/": "admin",
@@ -340,14 +347,17 @@ def required(rule, method):
     return classify(rule, method) or "admin"
 
 
-def allows(permissions, need, signed_in=False, areas=BASE):
+def allows(permissions, need, signed_in=False, areas=BASE, scope=None):
     """Whether `permissions` meet `need`; a reading needs one of `areas`, or
-    any area for BASE."""
+    any area for BASE. `scope` is the real scope of the verified token, if
+    any: a `read_only` token never changes the own state of its account."""
     if need == "view":
         if "view" not in permissions:
             return False
         return not areas or any("area." + area in permissions for area in areas)
     if need == SELF:
+        if scope == "read_only":
+            return False
         return signed_in or "admin" in permissions
     if need == TICKET:
         return bool(permissions & {"execute", "guests", "update", "terminal", "backup"})

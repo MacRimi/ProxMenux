@@ -58,6 +58,8 @@ PYTHON_FILES = (
     "AppImage/scripts/tests/test_catalog_installed.py",
     "AppImage/scripts/tests/test_catalog_same_app.py",
     "AppImage/scripts/tests/test_catalog_script_details.py",
+    "AppImage/scripts/tests/test_catalog_collections.py",
+    "AppImage/scripts/tests/test_catalog_collections_routes.py",
     "AppImage/scripts/tests/test_lynis_origin.py",
     "AppImage/scripts/tests/test_snippets_storage_readonly.py",
     "AppImage/scripts/tests/test_health_persistence_recurrence.py",
@@ -78,6 +80,9 @@ PYTHON_FILES = (
     "tests/lxc_updates/test_docker_repo_digests.py",
 )
 NODE_FILES = (
+    "AppImage/tests/access-capabilities.cjs",
+    "AppImage/tests/catalog-collections-async.cjs",
+    "AppImage/tests/catalog-hidden-collections.cjs",
     "tests/test_host_update_ui.cjs",
     "tests/test_reboot_health_refresh.cjs",
     "tests/test_host_update_controls.cjs",

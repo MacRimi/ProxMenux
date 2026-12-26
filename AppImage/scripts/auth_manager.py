@@ -568,14 +568,20 @@ def pve_rule_for(userid, config=None):
     return None
 
 
-def capabilities(mode, scope=None, profile=None):
+def capabilities(mode, scope=None, profile=None, signed_in=None):
     """What a request can do, permission by permission: `scope` is the scope
-    of its valid token, if any."""
+    of its valid token, if any. `self` follows the same rule as the routes:
+    a signed-in account or an open Monitor may change its own state, except
+    with a token whose scope is read_only."""
     if profile is None:
         profile = profile_for(mode, "session" if scope else None, scope)
     granted = permissions.permissions_of(profile)
     result = {name: name in granted for name in permissions.PERMISSIONS}
     result["areas"] = {area: "area." + area in granted for area in permissions.AREAS}
+    if signed_in is None:
+        signed_in = mode in ("password", "proxmox") and profile is not None
+    result["self"] = permissions.allows(
+        granted, permissions.SELF, signed_in=bool(signed_in), scope=scope)
     return result
 
 
@@ -821,6 +827,37 @@ def _maybe_rehash_password(password, current_hash):
 OIDC_PREFIX = "oidc:"
 # The identity a plugin token reads the Monitor API with (plugin_access.py).
 PLUGIN_PREFIX = "plugin:"
+
+LOCAL_OWNER_PREFIX = "local:"
+PROXMOX_OWNER_PREFIX = "proxmox:"
+EXTERNAL_OWNER_PREFIX = "account:"
+_PROXMOX_USERID = re.compile(r"^[^\s:@/]{1,64}@[A-Za-z][A-Za-z0-9._-]{0,31}$")
+
+
+def account_owner_key(username, config=None):
+    """Return the stable owner key of a server-verified account.
+
+    Local accounts are found with ``find_user`` and keyed by their ``uid``,
+    which survives a password reset. OIDC sessions keep their subject, Proxmox
+    VE accounts use their user id with the realm, and plugins or any other
+    unknown identity are isolated in their own server-derived namespace. A
+    missing username or an OIDC identity without a subject returns None.
+    """
+    if not isinstance(username, str) or not username:
+        return None
+    account = find_user(username, config)
+    if account is not None:
+        uid = account.get("uid")
+        if isinstance(uid, str) and uid:
+            return LOCAL_OWNER_PREFIX + uid
+        return None
+    if username.startswith(OIDC_PREFIX):
+        subject = username[len(OIDC_PREFIX):]
+        return OIDC_PREFIX + subject if subject else None
+    if _PROXMOX_USERID.match(username):
+        return PROXMOX_OWNER_PREFIX + username
+    digest = hashlib.sha256(username.encode("utf-8")).hexdigest()
+    return EXTERNAL_OWNER_PREFIX + digest
 
 
 def generate_token(username=None, *, oidc_identity=None):

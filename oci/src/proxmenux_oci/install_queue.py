@@ -1,0 +1,141 @@
+"""Plan one local MenuX batch in memory before running the first installer."""
+from __future__ import annotations
+
+import copy
+import re
+import sys
+
+from . import cli
+from .catalog import is_multi_container
+from .i18n import translate
+from .installer import ADVANCED_MODE, DEFAULT_MODE, InstallError, build_deployment, checked_vmid
+from .stack import DefaultsUI
+from .ui import UserCancelled
+
+
+def modes(template):
+    """What the Monitor can offer without running any host probes."""
+    pve = template["proxmox"]
+    profile = pve.get("installer_profile") or {}
+    defaults = pve["defaults"]
+    if (template["id"] in {"image-rclone", "image-tailscale-gateway", "tailscale-gateway"}
+            or is_multi_container(template) or not defaults.get("unprivileged", True)
+            or profile.get("host_monitor") or profile.get("haos_healthcheck")
+            or any(pve.get("security_profile", {}).get(key) for key in
+                   ("requires_privileged_lxc", "requires_relaxed_confinement", "requires_host_pid_namespace"))):
+        return []
+    contract = template["container_contract"]
+    if (any(profile.get(key) for key in ("image_choices", "security", "shared_directories",
+                                        "external_services", "device_requests", "object_detector", "hardware_acceleration"))
+            or pve.get("security_profile", {}).get("optional_privileged_lxc")
+            or defaults.get("ipv4") != "dhcp"
+            or any(v["default"] not in ("managed-volume", "skip") for v in contract["volumes"])
+            or any(e.get("sensitive") or e.get("choices") or e.get("enable_prompt")
+                   or (e["required"] and not e.get("container_address"))
+                   for e in contract["environment"])):
+        return ["custom"]
+    return ["custom", "unattended"]
+
+
+class _Defaults(DefaultsUI):
+    """Never accept a new confirmation or invent a missing required value."""
+    def ask(self, text, default=None, required=True):
+        if required and default in ("", None):
+            raise InstallError(translate("Use the advanced installation for this application."))
+        return super().ask(text, default, required)
+
+    def choose(self, text, options, default=None):
+        if default is None or default not in dict(options):
+            raise InstallError(translate("Use the advanced installation for this application."))
+        return default
+
+    def confirm(self, *args, **kwargs):
+        raise InstallError(translate("Use the advanced installation for this application."))
+
+    password = checklist = confirm
+
+
+def _selection(catalog, raw):
+    items = raw.split(",")
+    if len(items) > 50:
+        raise InstallError(translate("Invalid installation queue"))
+    selected = {}
+    for pair in items:
+        if not re.fullmatch(r"(custom|unattended):[A-Za-z0-9][A-Za-z0-9._-]{0,127}", pair):
+            raise InstallError(translate("Invalid installation queue"))
+        mode, slug = pair.split(":")
+        entry = catalog.find_item(slug)
+        template = catalog.compose(slug)
+        ui = template["catalog_ui"]
+        key = template["id"]
+        if (slug.casefold() == "tailscale-gateway" or key in selected or not cli._installable([entry])
+                or ui.get("hidden") or cli._host_architecture() not in ui["architectures"]
+                or not template["compatibility"]["automatic_install_candidate"] or mode not in modes(template)):
+            raise InstallError(f"{slug}: {translate('Invalid installation queue')}")
+        selected[key] = (mode, slug, template)
+    return sorted(selected.values(), key=lambda row: row[0] != "custom")
+
+
+def _check(inventory, key):
+    installed, pending = inventory.installation_inventory()
+    if key in installed:
+        raise InstallError(translate("This application is already installed on this node."))
+    if key in pending:
+        raise InstallError(translate("An OCI application operation is in progress. Wait for it to finish and try again."))
+
+
+def run(catalog, ui, raw):
+    sys.path.insert(0, str(cli.PROJECT_ROOT / "remote"))
+    import oci_catalog_installed as inventory
+    import oci_instances
+
+    plans = []
+    used = set()
+    for mode, slug, original in _selection(catalog, raw):
+        _check(inventory, original["id"])
+        if mode == "custom":
+            notice = cli.external_services_notice(original)
+            if notice and not ui.confirm(notice + "\n\n" + translate("Continue?"), False):
+                raise UserCancelled()
+            prepared = cli._prepare_template(ui, original, ADVANCED_MODE)
+            if not prepared:
+                raise UserCancelled()
+            template, plan = prepared
+        else:
+            template = copy.deepcopy(original)
+            plan = build_deployment(template, _Defaults(), DEFAULT_MODE)
+            plan["watchdog"] = cli.watchdog_default(template)
+        if not plan["security"]["unprivileged"] or plan["security"]["relaxation_acknowledged"]:
+            raise InstallError(f"{slug}: {translate('Invalid installation queue')}")
+        if plan["vmid"] is not None:
+            if plan["vmid"] in used:
+                raise InstallError(f"{slug}: {translate('Invalid installation queue')} (VMID {plan['vmid']})")
+            used.add(plan["vmid"])
+        plans.append((slug, template, plan))
+
+    # Allocate after all explicit VMIDs are known. Check again at installation
+    # time because another terminal can still consume a free ID during review.
+    if any(plan["vmid"] is None for _, _, plan in plans):
+        vmid = oci_instances.next_free(oci_instances.ROOT)
+        taken = used | oci_instances.held_vmids(oci_instances.ROOT)
+        for _, _, plan in plans:
+            if plan["vmid"] is None:
+                while vmid in taken or oci_instances.guest_exists(vmid):
+                    vmid += 1
+                plan["vmid"] = checked_vmid(vmid)
+                vmid += 1
+
+    summary = "\n\n".join(f"{slug}\n{cli._deployment_summary_text(template, plan)}"
+                            for slug, template, plan in plans)
+    if not ui.review(summary, translate("Installation summary"),
+                     question=translate("Install with this configuration?"), default=False):
+        raise UserCancelled()
+
+    for index, (slug, template, plan) in enumerate(plans, 1):
+        print(f"[{index}/{len(plans)}] {slug}", flush=True)
+        with inventory.installing(template["id"]):
+            _check(inventory, template["id"])
+            checked_vmid(plan["vmid"])
+            if not cli._execute_template(ui, template, plan, slug, batch=True):
+                return 1
+    return 0
