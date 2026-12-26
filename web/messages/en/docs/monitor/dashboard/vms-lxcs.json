@@ -116,8 +116,9 @@
     "backupsIntro": "Lists every backup stored across configured Proxmox storages for this guest, sorted newest first. The tab title carries a count badge so you see at a glance whether the guest is backed up. Per row:",
     "backupsItems": [
       "<strong>Timestamp</strong> — date and time of the run.",
-      "<strong>Destination tag</strong> — the storage where it lives (PBS-Cloud, PBS-Local, NFS-Backup, …) coloured by status.",
-      "<strong>Size</strong> — final on-disk size of the backup."
+      "<strong>Storage</strong> identifies the backup destination. Its color depends on the storage name, not the verification result.",
+      "<strong>Size</strong> — final on-disk size of the backup.",
+      "<strong>PBS verification</strong> shows the last result reported by Proxmox, if available. Refresh reads the result again without starting a verification."
     ],
     "backupsOutro": "The <strong>+ Create Backup</strong> button at the top right opens a dialog to choose the storage, mode (snapshot / suspend / stop), protection and notes before starting a vzdump. Restore lives in the Proxmox web UI — the Monitor exposes the \"is this guest backed up recently?\" view, not the recovery flow.",
     "firewallTitle": "Tab 7 — Firewall",
@@ -202,7 +203,7 @@
       {
         "section": "Backups available for guest",
         "endpoint": "/api/vms/<vmid>/backups",
-        "source": "<code>pvesm list &lt;storage&gt;</code> filtered by VMID."
+        "source": "<code>pvesh get /nodes/&lt;node&gt;/storage/&lt;storage&gt;/content --content backup</code> filtered by VMID."
       },
       {
         "section": "Per-guest firewall log (Firewall tab)",

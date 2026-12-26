@@ -13775,7 +13775,7 @@ def api_vm_backup_deletion_status(vmid):
         return jsonify({'error': str(error)}), error.code
 
 
-def _backup_entry(item, storage_id):
+def _backup_entry(item, storage_id, storage_type):
     """One backup of `pvesh get .../content`, as the backups tab shows it."""
     backup_type = item.get('subtype', '')
     if not backup_type:
@@ -13786,7 +13786,7 @@ def _backup_entry(item, storage_id):
             backup_type = 'lxc'
     size = item.get('size', 0)
     ctime = item.get('ctime', 0)
-    return {
+    entry = {
         'volid': item.get('volid', ''),
         'storage': storage_id,
         'type': backup_type,
@@ -13797,6 +13797,12 @@ def _backup_entry(item, storage_id):
         'notes': item.get('notes', ''),
         'protected': item.get('protected', False) not in (False, 0, '0', '', None),
     }
+    if storage_type == 'pbs':
+        # The UPID includes the PBS account. Expose only the last known outcome.
+        verification = item.get('verification')
+        state = verification.get('state') if isinstance(verification, dict) else None
+        entry['verification'] = state if state in ('ok', 'failed') else 'unknown'
+    return entry
 
 
 def _scan_backup_storages(vmid=None):
@@ -13830,7 +13836,7 @@ def _scan_backup_storages(vmid=None):
                     owner = int(item.get('vmid') if vmid is None else vmid)
                 except (TypeError, ValueError):
                     continue
-                found.append((owner, _backup_entry(item, storage_id)))
+                found.append((owner, _backup_entry(item, storage_id, storage.get('type'))))
         except Exception:
             pass
         return found

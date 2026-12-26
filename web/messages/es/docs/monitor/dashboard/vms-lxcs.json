@@ -116,8 +116,9 @@
     "backupsIntro": "Lista todos los backups de esta VM o este LXC guardados en los almacenamientos de Proxmox configurados, empezando por el más reciente. El contador del título de la pestaña permite comprobar de un vistazo si tiene backups. Cada fila muestra:",
     "backupsItems": [
       "<strong>Fecha y hora</strong>: momento de la ejecución.",
-      "<strong>Etiqueta de destino</strong> — el almacenamiento donde vive (PBS-Cloud, PBS-Local, NFS-Backup, …) coloreada por estado.",
-      "<strong>Tamaño</strong>: tamaño final en disco del backup."
+      "<strong>Almacenamiento</strong> indica el destino del backup. El color depende del nombre del almacenamiento y es independiente de la verificación.",
+      "<strong>Tamaño</strong>: tamaño final en disco del backup.",
+      "<strong>Verificación de PBS</strong> muestra el último resultado que comunica Proxmox, si lo hay. Actualizar vuelve a consultar el resultado sin iniciar una verificación."
     ],
     "backupsOutro": "<strong>+ Crear backup</strong> abre un diálogo para elegir el almacenamiento, el modo (snapshot / suspend / stop), la protección y las notas antes de iniciar un vzdump. Para restaurar usa la interfaz web de Proxmox; Monitor muestra los backups recientes del invitado y permite crearlos.",
     "firewallTitle": "Pestaña 7 — Cortafuegos",
@@ -202,7 +203,7 @@
       {
         "section": "Backups disponibles para el guest",
         "endpoint": "/api/vms/<vmid>/backups",
-        "source": "<code>pvesm list &lt;storage&gt;</code> filtrado por VMID."
+        "source": "<code>pvesh get /nodes/&lt;node&gt;/storage/&lt;storage&gt;/content --content backup</code> filtrado por VMID."
       },
       {
         "section": "Log de firewall por guest (pestaña Firewall)",

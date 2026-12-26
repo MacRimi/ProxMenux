@@ -188,7 +188,7 @@
       {
         "endpoint": "/api/vms/<vmid>/backups",
         "method": "GET",
-        "use": "Listar backups anteriores para um VM ou LXC em todos os armazenamentos alcançáveis."
+        "use": "Listar backups anteriores para um VM ou LXC em todos os armazenamentos alcançáveis. Somente os backups do PBS incluem o campo verification (ok, failed ou unknown). Use ?fresh=1 para ignorar o cache."
       }
     ],
     "syncVsAsyncTitle": "Dois tipos de ações",

@@ -104,8 +104,9 @@
     "backupsIntro": "Listar gästens kopior på Proxmox-lagringar, nyaste först. Räknaren i rubriken visar om kopior finns. Varje rad visar:",
     "backupsItems": [
       "<strong>Tidsstämpel</strong> — datum och tid för körningen.",
-      "<strong>Destination</strong> — lagring (PBS-Cloud, PBS-Local, NFS-Backup, …), färgad efter status.",
-      "<strong>Storlek</strong> — kopians slutliga storlek på disk."
+      "<strong>Lagring</strong> visar var säkerhetskopian finns. Färgen beror på lagringens namn och är oberoende av verifieringsresultatet.",
+      "<strong>Storlek</strong> — kopians slutliga storlek på disk.",
+      "<strong>PBS-verifiering</strong> visar det senaste resultatet från Proxmox om det finns. Uppdatera hämtar resultatet igen utan att starta en verifiering."
     ],
     "backupsOutro": "Knappen <strong>+ Skapa säkerhetskopia</strong> uppe till höger öppnar en dialog där du väljer lagring, läge (snapshot / suspend / stop), skydd och anteckningar innan en vzdump startas. Återställning görs i Proxmox webbgränssnitt; Monitor visar vyn ”har den här gästen säkerhetskopierats nyligen?”, inte återställningsflödet.",
     "firewallTitle": "Tab 7 - Brandvägg",
@@ -179,7 +180,7 @@
       {
         "section": "Backups tillgängliga för gäst",
         "endpoint": "/api/vms/<vmid>/backups",
-        "source": "<code>pvesm list &lt;storage&gt;</code> filtreras av VMID."
+        "source": "<code>pvesh get /nodes/&lt;node&gt;/storage/&lt;storage&gt;/content --content backup</code> filtreras av VMID."
       },
       {
         "section": "Gästens brandväggslogg (Brandvägg-fliken)",
