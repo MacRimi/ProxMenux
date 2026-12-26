@@ -7624,7 +7624,7 @@
         },
         "lxc_ssh_root": {
           "title": "SSH-inloggning som root i LXC",
-          "rationale": "Läser PermitRootLogin med sshd -T när OpenSSH-servern är installerad. Inloggning beror också på Match-block, autentiseringsmetoder och tjänstens status.",
+          "rationale": "Läser PermitRootLogin med sshd -T när OpenSSH-servern är installerad. Inloggning beror också på Match-block, autentiseringsmetoder och tjänstens status. På Ubuntu med socketaktivering misslyckas sshd -T tills den första anslutningen startar tjänsten, så resultatet förblir ej verifierat.",
           "summary": {
             "result": "LXC {selected} · Ja (antal) {found} · Begränsad {restricted} · Nej {disabled} · Paket saknas {absent} · Ej verifierat (antal) {unread}",
             "evaluationFailed": "Kontrollen kunde inte utvärderas"

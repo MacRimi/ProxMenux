@@ -7624,7 +7624,7 @@
         },
         "lxc_ssh_root": {
           "title": "Accesso SSH come root nei LXC",
-          "rationale": "Legge PermitRootLogin con sshd -T se è installato il server OpenSSH. L’accesso dipende anche dai blocchi Match, dai metodi di autenticazione e dallo stato del servizio.",
+          "rationale": "Legge PermitRootLogin con sshd -T se è installato il server OpenSSH. L’accesso dipende anche dai blocchi Match, dai metodi di autenticazione e dallo stato del servizio. Su Ubuntu con attivazione tramite socket, sshd -T non riesce finché la prima connessione non avvia il servizio, quindi il risultato resta non verificato.",
           "summary": {
             "result": "LXC {selected} · Sì (totale) {found} · Limitato {restricted} · No {disabled} · Pacchetto assente {absent} · Non verificato (totale) {unread}",
             "evaluationFailed": "Non è stato possibile valutare il controllo"

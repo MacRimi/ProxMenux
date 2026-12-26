@@ -8106,7 +8106,7 @@
         },
         "lxc_ssh_root": {
           "title": "SSH root login in LXC",
-          "rationale": "Reads PermitRootLogin with sshd -T for installed OpenSSH servers. Match blocks, authentication methods and service state can change whether login is possible.",
+          "rationale": "Reads PermitRootLogin with sshd -T for installed OpenSSH servers. Match blocks, authentication methods and service state can change whether login is possible. On Ubuntu with socket activation, sshd -T fails until the first connection starts the service, so the result stays unverified.",
           "summary": {
             "result": "LXC {selected} · Yes (count) {found} · Restricted {restricted} · No {disabled} · Package absent {absent} · Unverified (count) {unread}",
             "evaluationFailed": "The check could not be evaluated"

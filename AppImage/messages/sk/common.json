@@ -7793,7 +7793,7 @@
         },
         "lxc_ssh_root": {
           "title": "Prihlásenie ako root cez SSH v LXC",
-          "rationale": "Ak je nainštalovaný server OpenSSH, príkaz sshd -T zistí hodnotu PermitRootLogin. Prihlásenie závisí aj od blokov Match, spôsobov overenia a stavu služby.",
+          "rationale": "Ak je nainštalovaný server OpenSSH, príkaz sshd -T zistí hodnotu PermitRootLogin. Prihlásenie závisí aj od blokov Match, spôsobov overenia a stavu služby. V Ubuntu s aktiváciou cez socket príkaz sshd -T zlyhá, kým prvé pripojenie nespustí službu, preto výsledok zostane neoverený.",
           "summary": {
             "result": "LXC {selected} · Áno (spolu) {found} · Obmedzené {restricted} · Nie {disabled} · Balík chýba {absent} · Neoverené (spolu) {unread}",
             "evaluationFailed": "Kontrolu sa nepodarilo vyhodnotiť"

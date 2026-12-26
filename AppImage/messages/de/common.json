@@ -7624,7 +7624,7 @@
         },
         "lxc_ssh_root": {
           "title": "SSH-Anmeldung als root in LXC",
-          "rationale": "Liest bei installiertem OpenSSH-Server PermitRootLogin mit sshd -T. Ob die Anmeldung möglich ist, hängt auch von Match-Blöcken, Anmeldeverfahren und Dienststatus ab.",
+          "rationale": "Liest bei installiertem OpenSSH-Server PermitRootLogin mit sshd -T. Ob die Anmeldung möglich ist, hängt auch von Match-Blöcken, Anmeldeverfahren und Dienststatus ab. Unter Ubuntu mit Socket-Aktivierung schlägt sshd -T fehl, bis die erste Verbindung den Dienst startet; das Ergebnis bleibt dann ungeprüft.",
           "summary": {
             "result": "LXC {selected} · Ja (Anzahl) {found} · Eingeschränkt {restricted} · Nein {disabled} · Paket fehlt {absent} · Ungeprüft (Anzahl) {unread}",
             "evaluationFailed": "Die Überprüfung konnte nicht ausgewertet werden"

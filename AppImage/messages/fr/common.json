@@ -7624,7 +7624,7 @@
         },
         "lxc_ssh_root": {
           "title": "Connexion SSH en tant que root dans les LXC",
-          "rationale": "Lit PermitRootLogin avec sshd -T si le serveur OpenSSH est installé. La connexion dépend aussi des blocs Match, des méthodes d’authentification et de l’état du service.",
+          "rationale": "Lit PermitRootLogin avec sshd -T si le serveur OpenSSH est installé. La connexion dépend aussi des blocs Match, des méthodes d’authentification et de l’état du service. Sous Ubuntu avec activation par socket, sshd -T échoue tant que la première connexion n’a pas démarré le service ; le résultat reste alors non vérifié.",
           "summary": {
             "result": "LXC {selected} · Oui (total) {found} · Restreint {restricted} · Non {disabled} · Paquet absent {absent} · Non vérifié (total) {unread}",
             "evaluationFailed": "La vérification n'a pas pu être évaluée"

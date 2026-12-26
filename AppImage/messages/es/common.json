@@ -7782,7 +7782,7 @@
         },
         "lxc_ssh_root": {
           "title": "Acceso SSH como root en los LXC",
-          "rationale": "Consulta PermitRootLogin con sshd -T si está instalado el servidor OpenSSH. El acceso real depende también de los bloques Match, los métodos de autenticación y el estado del servicio.",
+          "rationale": "Consulta PermitRootLogin con sshd -T si está instalado el servidor OpenSSH. El acceso real depende también de los bloques Match, los métodos de autenticación y el estado del servicio. En Ubuntu con activación por socket, sshd -T falla hasta que la primera conexión inicia el servicio, por lo que el resultado queda sin verificar.",
           "summary": {
             "result": "LXC {selected} · Sí (total) {found} · Restringido {restricted} · No {disabled} · Sin paquete {absent} · Sin verificar (total) {unread}",
             "evaluationFailed": "No se pudo evaluar la comprobación"
@@ -8536,11 +8536,11 @@
       "description": "Solo para esta evaluación, se buscan imágenes del kernel, paquetes a medio instalar o configurar y paquetes de Docker Engine en contenedores privilegiados. La consulta en los LXC Debian y Ubuntu seleccionados es de solo lectura. Los contenedores apagados siguen apagados. Se comprueban también los fallos de servicios, los reinicios automáticos repetidos y los procesos terminados por falta de memoria.",
       "wildcardTcp": "Se comprueba si hay servicios TCP a la escucha en todas las interfaces.",
       "emptyPasswords": "Se buscan cuentas locales con la contraseña vacía.",
-      "lynisReport": "Consulta los informes existentes sin ejecutar Lynis.",
+      "lynisReport": "También se consultan los informes de Lynis existentes, sin ejecutar Lynis.",
       "nftInput": "También se consultan las cadenas de entrada de nftables.",
       "sshRoot": "También se consulta la política global de OpenSSH para root.",
       "select": "Elige hasta {limit} contenedores",
-      "fail2ban": "Si Fail2ban está instalado, comprueba el servicio y cuenta las jails y los bloqueos activos.",
+      "fail2ban": "Si Fail2ban está instalado, se comprueba el servicio y se cuentan las jails y los bloqueos activos.",
       "empty": "No hay contenedores Debian o Ubuntu compatibles en este nodo.",
       "unavailable": "No se pudo cargar la lista de contenedores."
     },
