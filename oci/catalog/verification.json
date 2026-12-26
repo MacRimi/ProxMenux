@@ -78,6 +78,14 @@
         "scenario": "Advanced configuration · Volume on Proxmox storage · Static address · No GPU · Proxmox VE 9.3.1 · image wisdomsky/cloudflared-web:latest (2026.12.2)"
       }
     },
+    "cloudreve": {
+      "community_tested": {
+        "by": "jcastro",
+        "date": "2026-12-26",
+        "digest": "5d48be31e9d8ea03468f00121e33dc6b66fceee469893de4c5f4a83000557e18",
+        "scenario": "PVE 9.3.1 amd64, OCI defaults, unprivileged LXC, managed volume, DHCP, no GPU. Cloudreve sign-in screen in Chrome, HTTP 200 after restart. Restored a vzdump backup and verified the volume marker and OCI registration."
+      }
+    },
     "codeproject-ai": {
       "status": "laboratory-validated"
     },
@@ -488,6 +496,14 @@
         "by": "Vaso73",
         "date": "2026-09-27",
         "report": "https://github.com/MacRimi/ProxMenux/discussions/392#discussioncomment-18623868"
+      }
+    },
+    "poznote": {
+      "community_tested": {
+        "by": "jcastro",
+        "date": "2026-12-26",
+        "digest": "6ea680d508d0aef301af407d5e3e8c43c31a24f8413030e311fc0dc069c98454",
+        "scenario": "PVE 9.3.1 amd64, OCI defaults, unprivileged LXC, managed volume, DHCP, no GPU. HTTP 200 after restart, signed in to Poznote in Chrome. Restored a vzdump backup and verified the volume marker and OCI registration."
       }
     },
     "privatebin": {
