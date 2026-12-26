@@ -19,3 +19,35 @@ export function keepTabs(tabs: FileTabs, keep: (key: string) => boolean): FileTa
   const opened = tabs.opened.filter(keep)
   return { opened, active: opened.includes(tabs.active) ? tabs.active : opened[opened.length - 1] ?? "" }
 }
+
+// Limit decoration to one prefix or one tone per line. All text is still
+// rendered by React, including markup and terminal-like input from the guest.
+export function previewTone(line: string, log: boolean) {
+  if (log) {
+    // Match common log levels as hints, not a diagnosis of guest health.
+    const level = line.match(/\b(error|err|fatal|panic|crit(?:ical)?|exception|warn(?:ing)?|notice|info|debug)\b/i)
+    if (level) {
+      if (/^(warn|warning)$/i.test(level[0])) return "warning"
+      if (/^(info|notice)$/i.test(level[0])) return "info"
+      if (/^debug$/i.test(level[0])) return "muted"
+      return "error"
+    }
+  } else if (/^\s*[#;]/.test(line)) return "muted"
+  return "plain"
+}
+
+export function previewPrefix(key: string, line: string) {
+  if (key === "os") return line.match(/^\s*[A-Za-z_]\w*(?==)/)?.[0]
+  if (key === "hosts") return line.match(/^\s*[\da-f.:]+(?=\s)/i)?.[0]
+  if (key === "resolvers") return line.match(/^\s*(?:nameserver|domain|search|sortlist|options)\b/)?.[0]
+  if (key === "apt") return line.match(/^[A-Za-z-]+:/)?.[0]
+}
+
+// Literal, case-sensitive replacement. Reject excessive expansion before
+// building the result (one character may occur 65,536 times).
+export function replaceInCopy(text: string, find: string, replacement: string) {
+  if (!find || find === replacement) return text
+  const parts = text.split(find)
+  const size = text.length + (parts.length - 1) * (replacement.length - find.length)
+  return size > 65536 ? null : parts.join(replacement)
+}
