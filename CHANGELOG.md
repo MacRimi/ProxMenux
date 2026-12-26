@@ -7,7 +7,7 @@
 
 ProxMenux 1.3.1 updates the Nextcloud, Paperless, Tandoor and Immich stacks of **OCI manager Apps** as a whole from the menu, ProxMenux Monitor and scheduled updates. Post-install keeps the repositories and the kernel defaults of each host. ProxMenux Monitor can listen on a single address or only on the host, behind a reverse proxy, and its Secure Gateway can also run as an OCI app with the official Tailscale image. This release also hardens host backups in ProxMenux Monitor, so updating is recommended.
 
-A special thank you goes to [@f3rs3n](https://github.com/f3rs3n) for their contribution, to Prerit Pathak and VulnCheck for reporting security issues responsibly, and to everyone who reported a problem or tested the changes.
+A special thank you goes to [@jcastro](https://github.com/jcastro) and [@f3rs3n](https://github.com/f3rs3n) for their contributions, to Prerit Pathak and VulnCheck for reporting security issues responsibly, and to everyone who reported a problem or tested the changes.
 
 ---
 
@@ -16,6 +16,7 @@ A special thank you goes to [@f3rs3n](https://github.com/f3rs3n) for their contr
 - **Nextcloud, Paperless, Tandoor and Immich stacks update as a whole** (reported on Telegram and in [#843](https://github.com/MacRimi/ProxMenux/issues/843)): a stack where an earlier update replaced only some of its containers is offered for update in the menu, the Monitor and scheduled updates, and its remaining containers are updated together with the rest.
 - **The update mark of a stack follows its members** (reported on Telegram): when a member of a stack, such as the database of Overleaf, is updated, the menu and the Monitor check the application again, so its update mark matches what is installed.
 - **Tailscale starts with fewer resources**: new installs of the Tailscale app take 1 core, 512 MB of memory, a 2 GB disk and a 1 GB volume for its state.
+- **The catalog follows the host architecture** ([PR #867](https://github.com/MacRimi/ProxMenux/pull/867) and [PR #872](https://github.com/MacRimi/ProxMenux/pull/872), contributed by [@jcastro](https://github.com/jcastro)): the Monitor catalog and the menu search use the active OCI catalog and offer only the apps whose images run on the host. listmonk is back in the Monitor catalog ([PR #864](https://github.com/MacRimi/ProxMenux/pull/864)).
 - **Sound devices in OCI apps** ([#857](https://github.com/MacRimi/ProxMenux/issues/857)): updates and Modify keep the ALSA sound nodes of a container, whether they were added one by one or `/dev/snd` came as a whole from a Compose file.
 
 ## 🔒 Security
@@ -35,6 +36,17 @@ A special thank you goes to [@f3rs3n](https://github.com/f3rs3n) for their contr
 - **The LXC terminal shows any shell prompt** ([#844](https://github.com/MacRimi/ProxMenux/issues/844)): the terminal of a container shows its prompt whatever its format, such as the default `~ #` of Alpine.
 - **Docker updates follow republished tags** ([#852](https://github.com/MacRimi/ProxMenux/issues/852)): an image whose tag was republished with the same build is no longer reported as an update.
 - **LXC updates in the API** ([#854](https://github.com/MacRimi/ProxMenux/issues/854)): the API reference documents the update fields of `GET /api/vms`, and the Home Assistant guide adds sensors for LXC app and system updates.
+- **Require OpenID Connect** (new) ([PR #858](https://github.com/MacRimi/ProxMenux/pull/858), contributed by [@jcastro](https://github.com/jcastro)): an administrator signed in with OpenID Connect can make it the only way to sign in to the Monitor. Password and Proxmox VE sign-in are blocked, and the host menu restores password sign-in if the provider fails.
+- **Files tab for LXC containers** (new) ([PR #860](https://github.com/MacRimi/ProxMenux/pull/860), contributed by [@jcastro](https://github.com/jcastro)): an administrator can preview selected log and system files of a running LXC, read-only.
+- **LXC kernel images in Audit & Report** (new) ([PR #859](https://github.com/MacRimi/ProxMenux/pull/859), contributed by [@jcastro](https://github.com/jcastro)): an audit run can check up to 8 selected Debian and Ubuntu LXCs for installed kernel image packages.
+- **Combined ZFS capacity** ([PR #865](https://github.com/MacRimi/ProxMenux/pull/865), contributed by [@jcastro](https://github.com/jcastro)): System Overview and the Storage page show the total, allocated and free space of all imported ZFS pools.
+- **Guest firewall defaults** ([PR #862](https://github.com/MacRimi/ProxMenux/pull/862), contributed by [@jcastro](https://github.com/jcastro)): the firewall settings of a VM or LXC show which options Proxmox turns on by default.
+- **Counts in every language** ([PR #863](https://github.com/MacRimi/ProxMenux/pull/863), contributed by [@jcastro](https://github.com/jcastro)): disk and running guest counts follow the plural rules of each language.
+- **Each failed login counted once** ([PR #873](https://github.com/MacRimi/ProxMenux/pull/873), contributed by [@f3rs3n](https://github.com/f3rs3n)): the 24-hour count of failed logins in the health check counts each attempt once.
+
+## 💿 Virtual machines
+
+- **ISO storage for downloads** ([PR #866](https://github.com/MacRimi/ProxMenux/pull/866), contributed by [@jcastro](https://github.com/jcastro)): the VM wizard asks which Proxmox ISO storage receives new Linux, NAS and VirtIO downloads, and builds Windows ISOs from UUP Dump into it.
 
 ## 🔧 Post-install
 
