@@ -7451,6 +7451,10 @@
         "lxcServiceFailed": "Al menos un servicio de systemd está en estado de fallo",
         "lxcServiceUnknown": "No se pudo verificar el estado de los servicios de systemd",
         "lxcRestartAttempts": "Un servicio espera otro reinicio automático tras varios intentos",
+        "lxcLynisWarnings": "El informe contiene avisos",
+        "lxcLynisMissing": "No se encontró el informe de Lynis",
+        "lxcLynisOld": "El informe de Lynis está desactualizado",
+        "lxcLynisUnknown": "No se pudo verificar el informe de Lynis",
         "lxcOomKilled": "Se ha terminado un proceso por falta de memoria",
         "lxcOomUnknown": "No se pudo leer el contador de procesos terminados por falta de memoria",
         "lxcStopped": "Contenedor apagado. Sin evaluar.",
@@ -7845,6 +7849,14 @@
           "rationale": "Busca servicios que esperan otro reinicio automático tras un fallo y ya registran al menos tres reinicios automáticos. Una sola lectura no confirma un bucle continuo.",
           "summary": {
             "result": "LXC {selected} · Contenedores con reintentos {found} · Sin verificar {unread}",
+            "evaluationFailed": "No se pudo evaluar la comprobación"
+          }
+        },
+        "lxc_lynis_report": {
+          "title": "Informes de Lynis en los LXC",
+          "rationale": "Se muestran el índice de seguridad, el número de avisos y la antigüedad del informe. Se aplica el mismo límite de antigüedad que en el host. Si no hay informes, la comprobación no se aplica.",
+          "summary": {
+            "result": "LXC {selected} · Índice/avisos/antigüedad en días por LXC {reports} · LXC con avisos vigentes {found} · Sin verificar {unread}",
             "evaluationFailed": "No se pudo evaluar la comprobación"
           }
         },
@@ -8524,6 +8536,7 @@
       "description": "Solo para esta evaluación, se buscan imágenes del kernel, paquetes a medio instalar o configurar y paquetes de Docker Engine en contenedores privilegiados. La consulta en los LXC Debian y Ubuntu seleccionados es de solo lectura. Los contenedores apagados siguen apagados. Se comprueban también los fallos de servicios, los reinicios automáticos repetidos y los procesos terminados por falta de memoria.",
       "wildcardTcp": "Se comprueba si hay servicios TCP a la escucha en todas las interfaces.",
       "emptyPasswords": "Se buscan cuentas locales con la contraseña vacía.",
+      "lynisReport": "Consulta los informes existentes sin ejecutar Lynis.",
       "nftInput": "También se consultan las cadenas de entrada de nftables.",
       "sshRoot": "También se consulta la política global de OpenSSH para root.",
       "select": "Elige hasta {limit} contenedores",

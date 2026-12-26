@@ -451,6 +451,11 @@ def _lxc_nft_input(ctx):
     return audit_lxc.nft_input(ctx)
 
 
+@register(audit_lxc.LYNIS, AREA_GUESTS, "WARNING")
+def _lxc_lynis_report(ctx):
+    return audit_lxc.lynis(ctx)
+
+
 @register(audit_lxc.DOCKER, AREA_GUESTS, "INFO")
 def _lxc_privileged_docker(ctx):
     return audit_lxc.packages(ctx, audit_lxc.DOCKER)

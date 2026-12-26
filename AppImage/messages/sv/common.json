@@ -7298,6 +7298,10 @@
         "lxcServiceFailed": "Minst en systemd-tjänst har statusen failed",
         "lxcServiceUnknown": "Det gick inte att kontrollera statusen för systemd-tjänsterna",
         "lxcRestartAttempts": "En tjänst väntar på ett nytt försök efter flera omstarter",
+        "lxcLynisWarnings": "Rapporten innehåller varningar",
+        "lxcLynisMissing": "Ingen Lynis-rapport hittades",
+        "lxcLynisOld": "Lynis-rapporten är för gammal",
+        "lxcLynisUnknown": "Det gick inte att verifiera Lynis-rapporten",
         "lxcOomKilled": "En process avslutades på grund av minnesbrist",
         "lxcOomUnknown": "Det gick inte att läsa räknaren för processer som avslutats på grund av minnesbrist",
         "lxcStopped": "Containern är stoppad. Ingen kontroll gjordes.",
@@ -7687,6 +7691,14 @@
           "rationale": "Söker efter tjänster som redan har startats om automatiskt minst tre gånger och väntar på en ny automatisk omstart efter ett fel. En ögonblicksbild bevisar inte en ständig omstartsloop.",
           "summary": {
             "result": "LXC {selected} · Behållare med nya försök {found} · Ej verifierade {unread}",
+            "evaluationFailed": "Kontrollen kunde inte utvärderas"
+          }
+        },
+        "lxc_lynis_report": {
+          "title": "Lynis-rapporter i LXC",
+          "rationale": "Visar härdningsindex, antal varningar och rapportens ålder. Samma åldersgräns gäller som på värden. Kontrollen gäller inte om rapporter saknas.",
+          "summary": {
+            "result": "LXC {selected} · Index/varningar/ålder i dagar per LXC {reports} · LXC med aktuella varningar {found} · Ej verifierade {unread}",
             "evaluationFailed": "Kontrollen kunde inte utvärderas"
           }
         },
@@ -8365,6 +8377,7 @@
       "description": "Endast vid denna granskning kontrolleras de valda Debian- och Ubuntu-containrarna för kärnavbilder, ofullständiga paketinstallationer och, i privilegierade containrar, Docker Engine-paket. Kontrollen läser bara data. Stoppade containrar startas inte. Kontrollen omfattar även misslyckade tjänster, upprepade automatiska omstarter och processer som avslutats på grund av minnesbrist.",
       "wildcardTcp": "Kontrollerar om TCP-tjänster lyssnar på alla gränssnitt.",
       "emptyPasswords": "Söker efter lokala konton med tomma lösenord.",
+      "lynisReport": "Läs befintliga rapporter utan att köra Lynis.",
       "nftInput": "Kontrollerar även indatakedjor i nftables.",
       "sshRoot": "Läser även den globala OpenSSH-policyn för root.",
       "select": "Välj högst {limit} containrar",

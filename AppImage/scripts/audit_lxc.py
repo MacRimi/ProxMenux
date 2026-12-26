@@ -205,6 +205,7 @@ def _inspect(ctx, vmid, identity):
         _verify(ctx.node, vmid, identity)
         found = _packages(_read(vmid, _PACKAGES, deadline), config)
         found[OOM] = _oom_kills(vmid)
+        found[LYNIS] = "probe"
         native._guard(vmid, deadline, run)
         _verify(ctx.node, vmid, identity)
         return found
@@ -290,6 +291,96 @@ def packages(ctx, check):
             "summary_key": "result", "incomplete": bool(unread), "affected": affected,
             "summary_params": {"selected": ", ".join(map(str, sorted(targets))),
                                "found": found, "unread": unread}}
+
+
+LYNIS = "guests.lxc_lynis_report"
+CHECKS |= {LYNIS}
+# Reduce the report inside the guest. Even a warning can include account names,
+# addresses or paths. No guest text is interpreted on the host.
+_LYNIS = ("/usr/bin/perl", "-T", "-e", r"""
+use strict;
+use Fcntl qw(O_RDONLY O_NOFOLLOW O_NONBLOCK);
+my $path = '/var/log/lynis-report.dat';
+exit 1 if -l '/var' || -l '/var/log';
+my $fh;
+unless (sysopen($fh, $path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK)) {
+    if ($!{ENOENT}) { print "absent\n"; exit 0 }
+    exit 1;
+}
+my @before = stat $fh;
+exit 1 unless -f _ && $before[7] > 0 && $before[7] <= 4194304;
+my $data;
+my $n = sysread($fh, $data, $before[7] + 1);
+my @after = lstat $path;
+exit 1 unless defined $n && $n == $before[7] && @after &&
+    "@before[0,1,7,9,10]" eq "@after[0,1,7,9,10]";
+exit 1 if $data =~ /\0/ || $data !~ /\n\z/;
+my %fields;
+my $warnings = 0;
+for (split /\n/, $data) {
+    if (/^(hardening_index|lynis_tests_done|finish)=(.*)$/) {
+        exit 1 if exists $fields{$1};
+        $fields{$1} = $2;
+    }
+    if (/^warning\[\]/) {
+        exit 1 unless /^warning\[\]=.+/;
+        $warnings++;
+    }
+}
+exit 1 unless $fields{finish} eq "true" && $fields{lynis_tests_done} =~ /^[1-9][0-9]{0,6}$/
+    && $fields{hardening_index} =~ /^[0-9]{1,3}$/;
+print "$before[9] $fields{hardening_index} $warnings\n";
+""")
+
+
+def _report_counts(data):
+    if data == "absent\n":
+        return "absent"
+    match = re.fullmatch(r"([1-9][0-9]{0,10}) ([0-9]{1,3}) ([0-9]{1,6})\n", data)
+    if not match or int(match[2]) > 100 or int(match[1]) > time.time() + 300:
+        return "lxcUnreadable"
+    return tuple(map(int, match.groups()))
+
+
+def lynis(ctx):
+    targets = getattr(ctx, "lxc_targets", {})
+    if not targets:
+        return None
+    reports, affected = [], []
+    found = unread = absent = 0
+    for vmid, identity in sorted(targets.items()):
+        results = ctx._once(f"lxc:{vmid}:packages", lambda: _findings(ctx, vmid, identity))
+        state = results.get(LYNIS, "lxcUnreadable") if results is not None else "lxcUnreadable"
+        if state == "probe":
+            state = ctx._once(f"lxc:{vmid}:lynis", lambda: _policy_state(ctx, vmid, identity, _LYNIS, _report_counts))
+        reason = "lxcStopped" if state == "lxcStopped" else "lxcLynisUnknown"
+        level = audit_store.CLASS_UNVERIFIED
+        if isinstance(state, tuple):
+            stamp, score, warnings = state
+            days = max(0, int((time.time() - stamp) / 86400))
+            reports.append(f"{vmid} ({score}/{warnings}/{days})")
+            if days >= ctx.policy.threshold("lynis_report_days"):
+                reason = "lxcLynisOld"
+            elif warnings:
+                reason, level = "lxcLynisWarnings", audit_store.CLASS_WARNING
+            else:
+                continue
+        elif state == "absent":
+            absent += 1
+            reason = "lxcLynisMissing"
+        if level == audit_store.CLASS_WARNING:
+            found += 1
+        else:
+            unread += 1
+        affected.append({"type": "lxc", "vmid": vmid, "guest_identity": identity,
+                         "classification": level, "reason_key": reason})
+    if absent == len(targets):
+        return None
+    return {"classification": audit_store.CLASS_WARNING if found else
+            audit_store.CLASS_UNVERIFIED if unread else audit_store.CLASS_CONFORMANT,
+            "summary_key": "result", "incomplete": bool(unread), "affected": affected,
+            "summary_params": {"selected": ", ".join(map(str, sorted(targets))),
+                               "reports": ", ".join(reports) or "—", "found": found, "unread": unread}}
 
 
 def _jail_counts(text):

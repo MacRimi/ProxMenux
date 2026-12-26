@@ -7298,6 +7298,10 @@
         "lxcServiceFailed": "Pelo menos um serviço do systemd está em estado de falha",
         "lxcServiceUnknown": "Não foi possível verificar o estado dos serviços do systemd",
         "lxcRestartAttempts": "Um serviço aguarda outra tentativa após várias reinicializações",
+        "lxcLynisWarnings": "O relatório contém avisos",
+        "lxcLynisMissing": "Nenhum relatório do Lynis encontrado",
+        "lxcLynisOld": "O relatório do Lynis está desatualizado",
+        "lxcLynisUnknown": "Não foi possível verificar o relatório do Lynis",
         "lxcOomKilled": "Um processo foi terminado por falta de memória",
         "lxcOomUnknown": "Não foi possível ler o contador de processos terminados por falta de memória",
         "lxcStopped": "Contêiner parado. Não avaliado.",
@@ -7687,6 +7691,14 @@
           "rationale": "Busca serviços que aguardam outra reinicialização automática após uma falha e já registram pelo menos três reinicializações automáticas. Uma única leitura não comprova um ciclo contínuo.",
           "summary": {
             "result": "LXC {selected} · Contêineres com novas tentativas {found} · Sem verificação {unread}",
+            "evaluationFailed": "A verificação não pôde ser avaliada"
+          }
+        },
+        "lxc_lynis_report": {
+          "title": "Relatórios do Lynis nos LXC",
+          "rationale": "Mostra o índice de segurança, o número de avisos e a idade do relatório. O prazo de validade é o mesmo do host. Sem relatórios, a verificação não se aplica.",
+          "summary": {
+            "result": "LXC {selected} · Índice/avisos/idade em dias por LXC {reports} · LXC com avisos recentes {found} · Não verificados {unread}",
             "evaluationFailed": "A verificação não pôde ser avaliada"
           }
         },
@@ -8365,6 +8377,7 @@
       "description": "Somente nesta avaliação, os contêineres Debian e Ubuntu selecionados serão verificados quanto a imagens do kernel, instalações incompletas de pacotes e, nos contêineres privilegiados, pacotes do Docker Engine. A verificação é somente leitura. Contêineres parados permanecem parados. Também verifica falhas de serviços, reinicializações automáticas repetidas e processos encerrados por falta de memória.",
       "wildcardTcp": "Verifica se há serviços TCP à escuta em todas as interfaces.",
       "emptyPasswords": "Procura contas locais com a palavra-passe em branco.",
+      "lynisReport": "Consulta os relatórios existentes sem executar o Lynis.",
       "nftInput": "Verifica também as cadeias de entrada do nftables.",
       "sshRoot": "Também verifica a política global do OpenSSH para root.",
       "select": "Selecione até {limit} contêineres",

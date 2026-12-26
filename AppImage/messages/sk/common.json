@@ -7450,6 +7450,10 @@
         "lxcServiceFailed": "Aspoň jedna služba systemd je v stave zlyhania",
         "lxcServiceUnknown": "Stav služieb systemd sa nepodarilo overiť",
         "lxcRestartAttempts": "Služba po viacerých reštartoch čaká na ďalší pokus",
+        "lxcLynisWarnings": "Správa obsahuje upozornenia",
+        "lxcLynisMissing": "Správa Lynis sa nenašla",
+        "lxcLynisOld": "Správa Lynis je zastaraná",
+        "lxcLynisUnknown": "Správu Lynis sa nepodarilo overiť",
         "lxcOomKilled": "Proces bol ukončený pre nedostatok pamäte",
         "lxcOomUnknown": "Počítadlo procesov ukončených pre nedostatok pamäte sa nepodarilo načítať",
         "lxcStopped": "Kontajner je zastavený. Kontrola sa nevykonala.",
@@ -7482,6 +7486,7 @@
       "description": "Len pri tomto hodnotení sa vo vybraných kontajneroch Debian a Ubuntu skontrolujú obrazy jadra, nedokončené inštalácie balíkov a v privilegovaných kontajneroch aj balíky Docker Engine. Kontrola iba číta údaje. Zastavené kontajnery zostanú zastavené. Kontrolujú sa aj zlyhané služby, opakované automatické reštarty a procesy ukončené pre nedostatok pamäte.",
       "wildcardTcp": "Overí sa, či služby TCP počúvajú na všetkých rozhraniach.",
       "emptyPasswords": "Vyhľadajú sa lokálne účty s prázdnym heslom.",
+      "lynisReport": "Prečítať existujúce správy bez spustenia Lynis.",
       "nftInput": "Overia sa aj vstupné reťazce nftables.",
       "sshRoot": "Overí sa aj globálna politika OpenSSH pre root.",
       "select": "Vyberte najviac {limit} kontajnerov",
@@ -7855,6 +7860,14 @@
           "rationale": "Hľadá služby, ktoré po zlyhaní čakajú na ďalší automatický reštart a už majú zaznamenané aspoň tri automatické reštarty. Jedna kontrola nepotvrdzuje nepretržitú slučku.",
           "summary": {
             "result": "LXC {selected} · Kontajnery s opakovanými pokusmi {found} · Neoverené {unread}",
+            "evaluationFailed": "Kontrolu sa nepodarilo vyhodnotiť"
+          }
+        },
+        "lxc_lynis_report": {
+          "title": "Správy Lynis v LXC",
+          "rationale": "Zobrazuje index zabezpečenia, počet upozornení a vek správy. Platí rovnaký vekový limit ako na hostiteľovi. Ak správy chýbajú, kontrola sa neuplatní.",
+          "summary": {
+            "result": "LXC {selected} · Index/upozornenia/vek v dňoch podľa LXC {reports} · LXC s aktuálnymi upozorneniami {found} · Neoverené {unread}",
             "evaluationFailed": "Kontrolu sa nepodarilo vyhodnotiť"
           }
         },

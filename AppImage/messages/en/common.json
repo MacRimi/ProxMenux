@@ -7761,6 +7761,10 @@
         "lxcServiceFailed": "At least one systemd service is in the failed state",
         "lxcServiceUnknown": "Could not verify the systemd service states",
         "lxcRestartAttempts": "A service is retrying after repeated restarts",
+        "lxcLynisWarnings": "The report contains warnings",
+        "lxcLynisMissing": "No Lynis report found",
+        "lxcLynisOld": "The Lynis report is stale",
+        "lxcLynisUnknown": "Could not verify the Lynis report",
         "lxcOomKilled": "A process was killed due to a lack of memory",
         "lxcOomUnknown": "Could not read the OOM kill counter",
         "lxcStopped": "Container stopped. Not assessed.",
@@ -7793,6 +7797,7 @@
       "description": "For this assessment only, check the selected Debian and Ubuntu containers for kernel images, incomplete package installations and Docker Engine packages in privileged containers. Checks are read-only. Stopped containers stay stopped. Also check for failed services, repeated automatic restarts and processes killed under memory pressure.",
       "wildcardTcp": "Check for TCP listeners on all interfaces.",
       "emptyPasswords": "Check for local accounts with empty passwords.",
+      "lynisReport": "Read existing Lynis reports without running Lynis.",
       "nftInput": "Also check nftables input chains.",
       "sshRoot": "Also read the global OpenSSH policy for root.",
       "select": "Select up to {limit} containers",
@@ -8168,6 +8173,14 @@
           "rationale": "Looks for services awaiting another automatic restart after a failure with at least three automatic restarts recorded. This snapshot cannot prove a continuous loop.",
           "summary": {
             "result": "LXC {selected} · Containers retrying {found} · Unverified {unread}",
+            "evaluationFailed": "The check could not be evaluated"
+          }
+        },
+        "lxc_lynis_report": {
+          "title": "Lynis reports in LXC",
+          "rationale": "Reports the hardening index, warning count and report age. Stale reports use the same age limit as the host. If no reports exist, this check does not apply.",
+          "summary": {
+            "result": "LXC {selected} · Index/warnings/age in days by LXC {reports} · LXC with current warnings {found} · Unverified {unread}",
             "evaluationFailed": "The check could not be evaluated"
           }
         },

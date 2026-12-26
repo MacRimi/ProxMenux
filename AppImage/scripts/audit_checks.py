@@ -536,7 +536,7 @@ class AuditContext:
                 "health_snapshot": self.monitor_snapshot.get("health"),
                 "health_collected_at": self.monitor_snapshot.get("health_collected_at")}
         if self.lxc_targets:
-            result["scope"] += ", Fail2ban service state and jail/ban counts"
+            result["scope"] += ", Fail2ban service state and jail/ban counts, existing Lynis report summaries"
         return result
 
 

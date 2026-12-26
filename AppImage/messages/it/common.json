@@ -7298,6 +7298,10 @@
         "lxcServiceFailed": "Almeno un servizio systemd è in errore",
         "lxcServiceUnknown": "Impossibile verificare lo stato dei servizi systemd",
         "lxcRestartAttempts": "Un servizio attende un nuovo tentativo dopo più riavvii",
+        "lxcLynisWarnings": "Il rapporto contiene avvisi",
+        "lxcLynisMissing": "Nessun rapporto Lynis trovato",
+        "lxcLynisOld": "Il rapporto Lynis è obsoleto",
+        "lxcLynisUnknown": "Impossibile verificare il rapporto Lynis",
         "lxcOomKilled": "Un processo è stato terminato per memoria insufficiente",
         "lxcOomUnknown": "Impossibile leggere il contatore dei processi terminati per memoria insufficiente",
         "lxcStopped": "Container arrestato. Non valutato.",
@@ -7687,6 +7691,14 @@
           "rationale": "Cerca servizi che attendono un altro riavvio automatico dopo un errore e registrano già almeno tre riavvii automatici. Una sola lettura non dimostra un ciclo continuo.",
           "summary": {
             "result": "LXC {selected} · Container con nuovi tentativi {found} · Non verificati {unread}",
+            "evaluationFailed": "Non è stato possibile valutare il controllo"
+          }
+        },
+        "lxc_lynis_report": {
+          "title": "Rapporti Lynis negli LXC",
+          "rationale": "Vengono mostrati l’indice di sicurezza, il numero di avvisi e l’età del rapporto. Si applica lo stesso limite di età dell’host. Senza rapporti il controllo non si applica.",
+          "summary": {
+            "result": "LXC {selected} · Indice/avvisi/età in giorni per LXC {reports} · LXC con avvisi recenti {found} · Non verificati {unread}",
             "evaluationFailed": "Non è stato possibile valutare il controllo"
           }
         },
@@ -8365,6 +8377,7 @@
       "description": "Solo per questa valutazione, il controllo cerca immagini del kernel e pacchetti installati solo in parte nei container Debian e Ubuntu selezionati. Nei container privilegiati cerca anche i pacchetti di Docker Engine. Il controllo è in sola lettura. I container arrestati restano fermi. Verifica anche i servizi in errore, i riavvii automatici ripetuti e i processi terminati per memoria insufficiente.",
       "wildcardTcp": "Verifica se ci sono servizi TCP in ascolto su tutte le interfacce.",
       "emptyPasswords": "Verifica se ci sono account locali con password vuota.",
+      "lynisReport": "Leggi i rapporti esistenti senza eseguire Lynis.",
       "nftInput": "Controlla anche le catene di ingresso di nftables.",
       "sshRoot": "Viene letta anche la regola globale di OpenSSH per root.",
       "select": "Seleziona fino a {limit} container",

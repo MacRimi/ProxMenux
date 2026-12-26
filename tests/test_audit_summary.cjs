@@ -114,6 +114,12 @@ for (const locale of ['en', 'es', 'de', 'fr', 'it', 'pt', 'ru', 'sk', 'sv']) {
   const nftPanel = render(locale, [nft], 'complete', 'diagnostic').html;
   assert(nftPanel.includes(esc(t('audit.presentation.reasons.lxcNftEmpty'))));
   assert(nftPanel.includes(esc(t('audit.checks.guests.lxc_nft_input.summary.result', nft.summary_params))));
+  const stored = {...finding('guests.lxc_lynis_report', 'warning', 'WARNING'),
+    summary_key: 'result', summary_params: {selected: '101', reports: '101 (64/3/2)', found: 1, unread: 0},
+    affected: [{type: 'lxc', vmid: 101, classification: 'warning', reason_key: 'lxcLynisWarnings'}]};
+  const storedPanel = render(locale, [stored], 'complete', 'diagnostic').html;
+  assert(storedPanel.includes(esc(t('audit.presentation.reasons.lxcLynisWarnings'))));
+  assert(storedPanel.includes(esc(t('audit.checks.guests.lxc_lynis_report.summary.result', stored.summary_params))));
   const service = {...finding('guests.lxc_fail2ban', 'observation', 'INFO'),
     summary_key: 'result', summary_params: {selected: '101, 102, 103', found: 1, unread: 0, running: '102', absent: '103'},
     affected: [{type: 'lxc', vmid: 101, classification: 'observation', reason_key: 'lxcFail2banInactive'}]};

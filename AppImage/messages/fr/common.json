@@ -7298,6 +7298,10 @@
         "lxcServiceFailed": "Au moins un service systemd est en échec",
         "lxcServiceUnknown": "Impossible de vérifier l’état des services systemd",
         "lxcRestartAttempts": "Un service attend une nouvelle tentative après plusieurs redémarrages",
+        "lxcLynisWarnings": "Le rapport contient des avertissements",
+        "lxcLynisMissing": "Aucun rapport Lynis trouvé",
+        "lxcLynisOld": "Le rapport Lynis est obsolète",
+        "lxcLynisUnknown": "Impossible de vérifier le rapport Lynis",
         "lxcOomKilled": "Un processus a été arrêté par manque de mémoire",
         "lxcOomUnknown": "Impossible de lire le compteur des arrêts par manque de mémoire",
         "lxcStopped": "Conteneur arrêté. Non évalué.",
@@ -7687,6 +7691,14 @@
           "rationale": "Recherche les services qui attendent un nouveau redémarrage automatique après un échec et en comptent déjà au moins trois. Un seul relevé ne prouve pas une boucle continue.",
           "summary": {
             "result": "LXC {selected} · Conteneurs avec de nouvelles tentatives {found} · Non vérifiés {unread}",
+            "evaluationFailed": "La vérification n'a pas pu être évaluée"
+          }
+        },
+        "lxc_lynis_report": {
+          "title": "Rapports Lynis des LXC",
+          "rationale": "Seuls l’indice de durcissement, le nombre d’avertissements et l’âge du rapport sont affichés. La limite d’âge est la même que pour l’hôte. Sans rapport, ce contrôle ne s’applique pas.",
+          "summary": {
+            "result": "LXC {selected} · Indice/avertissements/âge en jours par LXC {reports} · LXC avec avertissements récents {found} · Non vérifiés {unread}",
             "evaluationFailed": "La vérification n'a pas pu être évaluée"
           }
         },
@@ -8365,6 +8377,7 @@
       "description": "Pour cette évaluation uniquement, la vérification recherche les images du noyau, les installations de paquets incomplètes et, dans les conteneurs privilégiés, les paquets Docker Engine. Elle se limite à la lecture des conteneurs Debian et Ubuntu sélectionnés. Les conteneurs arrêtés le restent. La vérification porte aussi sur les services en échec, les redémarrages automatiques répétés et les processus arrêtés par manque de mémoire.",
       "wildcardTcp": "Recherche les services TCP à l’écoute sur toutes les interfaces.",
       "emptyPasswords": "Recherche les comptes locaux sans mot de passe.",
+      "lynisReport": "Lire les rapports existants sans lancer Lynis.",
       "nftInput": "Vérifie aussi les chaînes d’entrée nftables.",
       "sshRoot": "La règle globale OpenSSH pour root est également vérifiée.",
       "select": "Sélectionnez jusqu’à {limit} conteneurs",

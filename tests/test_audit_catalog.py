@@ -49,6 +49,7 @@ EXPECTED = {
     "guests.lxc_nft_input": "unverified",
     "guests.lxc_failed_services": "unverified",
     "guests.lxc_restart_attempts": "unverified",
+    "guests.lxc_lynis_report": "conformant",
     "guests.lxc_oom_kills": "conformant",
     "guests.lxc_kernel_images": "conformant",
     "guests.lxc_privileged_docker": "conformant", "guests.lxc_partial_packages": "conformant",
@@ -225,7 +226,7 @@ class CatalogTests(unittest.TestCase):
 
     def result(self, fn): return evaluate(fn, self.ctx)
 
-    @patch.object(audit_lxc, "_inspect", return_value={audit_lxc.FAIL2BAN: "absent"})
+    @patch.object(audit_lxc, "_inspect", return_value={audit_lxc.FAIL2BAN: "absent", audit_lxc.LYNIS: (NOW, 80, 0)})
     def test_every_check_has_a_real_fixture(self, inspect):
         self.ctx.lxc_targets = {101: "a" * 64}
         self.ctx._once = engine.AuditContext()._once
@@ -713,6 +714,10 @@ class LxcKernelTests(unittest.TestCase):
             if isinstance(self.services, Exception):
                 raise self.services
             return self.services
+        if args == list(audit_lxc._LYNIS):
+            if isinstance(self.lynis, Exception):
+                raise self.lynis
+            return self.lynis
         if args == ["/usr/sbin/sshd", "-T"]:
             if isinstance(self.ssh, Exception):
                 raise self.ssh
@@ -803,6 +808,51 @@ class LxcKernelTests(unittest.TestCase):
             self.assertEqual(self.result(check)["classification"], "unverified")
         self.status = "status: stopped"
         self.assertEqual(self.result(check)["affected"][0]["reason_key"], "lxcStopped")
+
+    def test_existing_lynis_report_only_returns_bounded_numeric_results(self):
+        self.ctx._cache["policy"] = audit_policy.Policy()
+        now = int(time.time())
+        self.lynis = f"{now} 64 3\n"
+        report = checks._lxc_lynis_report(self.ctx)
+        self.assertEqual(report["classification"], "warning")
+        self.assertEqual(report["summary_params"]["reports"], "101 (64/3/0)")
+        self.assertEqual(report["affected"][0]["reason_key"], "lxcLynisWarnings")
+        self.assertEqual(checks._lxc_lynis_report(self.ctx), report)
+        self.assertEqual(sum(a[-1] == audit_lxc._LYNIS[-1] for a in self.argv), 1)
+        self.lynis = f"{now} 90 0\n"
+        with patch.object(engine.AuditContext, "policy", audit_policy.Policy()):
+            self.assertEqual(self.result(checks._lxc_lynis_report)["classification"], "conformant")
+            self.lynis = f"{now - 29 * 86400} 95 0\n"
+            self.assertEqual(self.result(checks._lxc_lynis_report)["classification"], "conformant")
+            self.lynis = f"{now - 30 * 86400} 95 0\n"
+            stale = self.result(checks._lxc_lynis_report)
+            self.assertTrue(stale["incomplete"])
+            self.assertEqual(stale["affected"][0]["reason_key"], "lxcLynisOld")
+
+    def test_no_report_does_not_hide_another_guests_warnings(self):
+        self.ctx._cache["policy"] = audit_policy.Policy()
+        self.ctx.lxc_targets[102] = "b" * 64
+        self.lynis = f"{int(time.time())} 78 1\n"
+        self.ctx._cache["lxc:102:packages"] = {audit_lxc.LYNIS: "absent"}
+        result = checks._lxc_lynis_report(self.ctx)
+        self.assertEqual(result["classification"], "warning")
+        self.assertTrue(result["incomplete"])
+        self.assertEqual(result["summary_params"]["unread"], 1)
+        self.assertEqual(result["affected"][1]["reason_key"], "lxcLynisMissing")
+
+    def test_lynis_no_report_incomplete_stopped_and_hostile_output(self):
+        self.lynis = "absent\n"
+        self.assertIsNone(self.result(checks._lxc_lynis_report))
+        for value in ("", "absent\nsecret", "1 101 0\n", "1 55 -1\n", "1 85 1",
+                      "99999999999 90 0\n", "1 95 0\n1 95 0\n", audit_lxc.native.ProbeError("secret")):
+            self.lynis = value
+            result = self.result(checks._lxc_lynis_report)
+            self.assertEqual(result["classification"], "unverified")
+            self.assertNotIn("secret", json.dumps(result))
+        self.argv.clear()
+        self.status = "status: stopped"
+        self.assertEqual(self.result(checks._lxc_lynis_report)["affected"][0]["reason_key"], "lxcStopped")
+        self.assertFalse(any(a[-1] == audit_lxc._LYNIS[-1] for a in self.argv))
 
     def test_selected_checks_share_one_read_and_keep_findings_independent(self):
         self.packages += "installed docker-ce\nhalf-configured test-pkg\ninstalled linux-image-amd64\n"

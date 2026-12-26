@@ -440,6 +440,35 @@ class StoreTests(unittest.TestCase):
         self.assertEqual(resolved['new'], [])
         self.assertEqual(resolved['unverified'], [])
 
+    def test_guest_lynis_summary_does_not_export_warning_text(self):
+        import subprocess
+        *command, script = engine.audit_lxc._LYNIS
+        self.assertIn("'/var/log/lynis-report.dat'", script)
+        script = script.replace("'/var", "'fixture")
+        with tempfile.TemporaryDirectory() as root:
+            report = Path(root) / "fixture/log/lynis-report.dat"
+            report.parent.mkdir(parents=True)
+            def run():
+                return subprocess.run([*command, script], cwd=root, capture_output=True,
+                                      text=True, timeout=3)
+            self.assertEqual(run().stdout, "absent\n")
+            body = "lynis_tests_done=249\nhardening_index=64\nwarning[]=TEST|private|\n"
+            valid = body + "finish=true\n"
+            report.write_text(valid)
+            result = run()
+            self.assertEqual(result.returncode, 0)
+            self.assertEqual(result.stdout, f"{int(report.stat().st_mtime)} 64 1\n")
+            self.assertFalse(result.stderr)
+            for invalid in (body, valid + valid, valid.replace("249", "0"),
+                            valid.replace("private", "\x00"), valid[:-1]):
+                report.write_text(invalid)
+                self.assertNotEqual(run().returncode, 0)
+            target = report.with_suffix(".orig")
+            report.rename(target)
+            target.write_text(valid)
+            report.symlink_to(target)
+            self.assertNotEqual(run().returncode, 0)
+
     def test_new_cgroup_without_kills_is_not_proof_of_recovery(self):
         audit = engine.audit_lxc
         selected = [c for c in engine.registered_checks() if c.check_id == audit.OOM]
