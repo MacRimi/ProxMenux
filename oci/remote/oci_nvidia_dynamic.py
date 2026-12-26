@@ -11,6 +11,10 @@ import oci_console
 import oci_nvidia_runtime as nv
 from oci_ui import translate
 
+# The variables the dynamic profile writes as plain lxc.environment lines.
+# Any other such line is a variable the user set in Proxmox.
+ENGINE_ENVIRONMENT = ('NVIDIA_VISIBLE_DEVICES', 'NVIDIA_DRIVER_CAPABILITIES')
+
 
 def console_start_hook(value):
     """The hook ProxMenux adds to mark each start in the console log."""
@@ -53,7 +57,7 @@ def validate(config, previous, current, hook, expected_hook_sha256,
             continue
         if key == 'lxc.hook.mount':
             found_hook.append(value)
-        elif key == 'lxc.environment':
+        elif key == 'lxc.environment' and value.partition('=')[0] in ENGINE_ENVIRONMENT:
             environments.append(value)
         elif key == 'lxc.hook.pre-start' and console_start_hook(value):
             continue

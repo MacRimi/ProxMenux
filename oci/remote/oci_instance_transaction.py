@@ -67,6 +67,8 @@ BASIC = {'arch', 'cmode', 'console', 'tty', 'cores', 'cpulimit', 'cpuunits', 'de
          'ostype', 'rootfs', 'swap', 'tags', 'unprivileged',
          'lxc.init.cwd', 'lxc.init.uid', 'lxc.init.gid', 'lxc.init.groups',
          'lxc.signal.halt', 'lxc.environment.runtime',
+         # A variable written as a plain line; the NVIDIA profile checks its own.
+         'lxc.environment',
          # Creation time and identity, written and renewed by Proxmox VE.
          'meta',
          # The container's console log, set by the installer on every
@@ -620,11 +622,11 @@ def plan_environment(deployment):
 
 def config_environment(config):
     """The variables the container runs with: Proxmox's env property, with its
-    entries separated by NUL, and the runtime lines of LXC. A variable set
-    twice takes its last value, as it does in LXC."""
+    entries separated by NUL, and the runtime and plain environment lines of
+    LXC. A variable set twice takes its last value, as it does in LXC."""
     values = {}
     for line in config.decode(errors='replace').splitlines():
-        if line.startswith('lxc.environment.runtime: '):
+        if line.startswith(('lxc.environment.runtime: ', 'lxc.environment: ')):
             entries = [line.split(': ', 1)[1]]
         elif line.startswith('env: '):
             entries = line.split(': ', 1)[1].split('\0')
@@ -1249,7 +1251,7 @@ def configured_value(config, name):
     """The value Proxmox gives a variable in the container configuration."""
     value = None
     for line in config.splitlines():
-        if line.startswith('lxc.environment.runtime: ' + name + '='):
+        if line.startswith(('lxc.environment.runtime: ' + name + '=', 'lxc.environment: ' + name + '=')):
             value = line.split('=', 1)[1]
         elif line.startswith('env: '):
             for item in line[5:].split('\0'):
@@ -1427,6 +1429,12 @@ def external_changes(record, config, adopt=True):
         return {}
     before, now = settings(record['observed']['config'].encode()), settings(config)
     changed = sorted(key for key in before.keys() | now.keys() if before.get(key) != now.get(key))
+    # Plain lxc.environment lines are compared one by one: the settings keep
+    # only the last.
+    if 'lxc.environment' not in changed and (
+            gpu_devices.plain_environment_lines(record['observed']['config'], record.get('deployment'))
+            != gpu_devices.plain_environment_lines(config, record.get('deployment'))):
+        changed.append('lxc.environment')
     if ('description' in changed
             and instances.identity(record['observed']['config'].encode()) == record['installation_id']
             and instances.identity(config) == record['installation_id']):

@@ -10197,6 +10197,7 @@
   "These settings were changed in Proxmox and wait for the container to restart: {settings}. Restart the container, or revert the pending changes in Proxmox, and try again; nothing was changed.": "Эти параметры были изменены в Proxmox и ожидают перезапуска контейнера: {settings}. Перезапустите контейнер или отмените ожидающие изменения в Proxmox и повторите попытку; ничего не изменено.",
   "These snapshots were removed in Proxmox, as agreed, before the operation stopped:": "Эти снимки были удалены в Proxmox, как было согласовано, до остановки операции:",
   "These values are asked during the installation:": "Во время установки запрашиваются следующие значения:",
+  "These variables are set in Proxmox with an lxc.environment line. Change or remove that line in Proxmox; nothing was changed:": "Эти переменные заданы в Proxmox строкой lxc.environment. Измените или удалите эту строку в Proxmox; ничего не изменено:",
   "These virtual GPUs are assigned to VMs and would no longer exist. Unassign them first:": "Эти виртуальные GPU назначены ВМ и перестанут существовать. Сначала сними назначение:",
   "They are applied without recreating the container. Settings you changed yourself are kept.": "Они применяются без пересоздания контейнера. Настройки, которые Вы изменили сами, сохраняются.",
   "They are described in the image documentation:": "Они описаны в документации образа:",

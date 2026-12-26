@@ -13,6 +13,7 @@ import subprocess
 import sys
 import time
 
+import oci_accelerators as accelerators
 import oci_gpu_devices as gpu_devices
 import oci_host_mounts as host_mounts
 import oci_instance_reconcile as reconcile
@@ -101,8 +102,13 @@ def settings_values(record, config, changes):
         values['swap'] = resources['swap_mb']
     wanted = dict(environment['set'])
     profile = record['deployment'].get('replay_profile') or {}
-    for name, source in adapters.derived(profile.get('adapter'), profile.get('role')).items():
-        if source in resources:
+    # A derived variable the user set with a plain lxc.environment line keeps
+    # that value: a copy in env would outlive the line.
+    derived = {name: source for name, source in adapters.derived(profile.get('adapter'), profile.get('role')).items()
+               if source in resources}
+    plain = accelerators.plain_environment(config, record['deployment']) if derived else {}
+    for name, source in derived.items():
+        if name not in plain:
             wanted.setdefault(name, str(resources[source]))
     if wanted or environment['unset']:
         current = native_modify.environment(config)
@@ -110,6 +116,21 @@ def settings_values(record, config, changes):
         if env != current:
             values['env'] = native_modify.encode_environment(env)
     return values
+
+
+def refuse_plain_environment(vmid, changes, record=None):
+    """A variable the user set in Proxmox with a plain lxc.environment line
+    is changed in that line: LXC applies it after the variables this edit
+    writes, which cannot remove it."""
+    _, environment = settings_of(changes)
+    names = set(environment['set']) | set(environment['unset'])
+    if not names:
+        return
+    plain = accelerators.plain_environment(run('pct', 'config', str(vmid)), (record or {}).get('deployment'))
+    taken = sorted(names & plain.keys())
+    if taken:
+        raise ValueError(f"{translate('These variables are set in Proxmox with an lxc.environment line. Change or remove that line in Proxmox; nothing was changed:')} "
+                         f"{', '.join(taken)}")
 
 
 def recorded_usb(record):
@@ -122,6 +143,7 @@ def validate(vmid, changes, record=None):
     Returns the mount point key of each path to remove or change, as found
     now, so a path removed and added again is never taken for the other."""
     validate_settings(changes)
+    refuse_plain_environment(vmid, changes, record)
     usb = {device.get('id'): device for device in recorded_usb(record)}
     mounts = {options(value).get('mp'): (key, value) for key, value in entries(vmid, 'mp').items()}
     devices = {device_path(value): key for key, value in entries(vmid, 'dev').items()}
@@ -245,8 +267,13 @@ def directory_owner(record, config):
     text = config.decode() if isinstance(config, bytes) else str(config)
     try:
         deployment = dict(record['deployment'])
-        if any(line.startswith(('env: ', 'lxc.environment.runtime: ')) for line in text.splitlines()):
-            live = native_modify.environment(text.encode())
+        try:
+            # Plain lxc.environment lines of the user are variables too.
+            variables = accelerators.with_plain_environment(text, deployment).decode()
+        except ValueError:
+            variables = text
+        if any(line.startswith(('env: ', 'lxc.environment.runtime: ')) for line in variables.splitlines()):
+            live = native_modify.environment(variables.encode())
             deployment['environment'] = [{'name': name, 'value': value} for name, value in live.items()]
         uid, gid = mount_idmap.application_ids(deployment, record.get('template'), config)
     except (ValueError, KeyError, TypeError, AttributeError):

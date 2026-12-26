@@ -101,6 +101,14 @@ def changes(record, candidate, config):
                      if before.get('resources', {}).get(k) != after.get('resources', {}).get(k)}
     if resource_keys - {'cores', 'memory_mb', 'swap_mb', 'cpu_units'}:
         return None
+    if 'environment' in changed:
+        # Proxmox cannot edit a plain lxc.environment line, which LXC applies
+        # after the env property: a rebuild writes that variable itself.
+        previous = {item['name']: item.get('value') for item in before.get('environment', [])}
+        wanted = {item['name']: item.get('value') for item in after.get('environment', [])}
+        edited = {name for name in previous.keys() | wanted.keys() if previous.get(name) != wanted.get(name)}
+        if edited & transaction.gpu_devices.plain_environment(config, record['deployment']).keys():
+            return None
     if 'devices' in changed:
         if any(d.get('kind', 'character-device') not in ('character-device', 'block-device')
                or d.get('append_host_device_gid_to_environment')
@@ -188,8 +196,13 @@ def plan(record, candidate, config):
             raise ValueError(translate('The MAC address of the container cannot be kept'))
         values['net0'] = ','.join(k+'='+v for k, v in fields.items())
     if 'environment' in changed:
-        previous = environment_values(old.get('environment', []))
-        wanted = environment_values(new.get('environment', []))
+        # A variable of a plain lxc.environment line stays in that line: it is
+        # unchanged here (see changes), and a copy in env would outlive it.
+        plain = transaction.gpu_devices.plain_environment(config, record['deployment'])
+        previous = {name: value for name, value in environment_values(old.get('environment', [])).items()
+                    if name not in plain}
+        wanted = {name: value for name, value in environment_values(new.get('environment', [])).items()
+                  if name not in plain}
         current = environment(config)
         env = edited_environment(current, record['observed']['image'], wanted, previous.keys() - wanted.keys())
         if env: values['env'] = encode_environment(env)

@@ -10224,6 +10224,7 @@
   "These settings were changed in Proxmox and wait for the container to restart: {settings}. Restart the container, or revert the pending changes in Proxmox, and try again; nothing was changed.": "Dessa inställningar ändrades i Proxmox och väntar på att containern startas om: {settings}. Starta om containern, eller återställ de väntande ändringarna i Proxmox, och försök igen; inget har ändrats.",
   "These snapshots were removed in Proxmox, as agreed, before the operation stopped:": "Dessa snapshots togs bort i Proxmox, som överenskommet, innan åtgärden stoppades:",
   "These values are asked during the installation:": "Dessa värden tillfrågas under installationen:",
+  "These variables are set in Proxmox with an lxc.environment line. Change or remove that line in Proxmox; nothing was changed:": "Dessa variabler är satta i Proxmox med en lxc.environment-rad. Ändra eller ta bort den raden i Proxmox; inget har ändrats:",
   "These virtual GPUs are assigned to VMs and would no longer exist. Unassign them first:": "Dessa virtuella GPU:er är tilldelade VM:ar och skulle inte längre finnas. Ta bort tilldelningen först:",
   "They are applied without recreating the container. Settings you changed yourself are kept.": "De tillämpas utan att containern återskapas. Inställningar som du själv har ändrat behålls.",
   "They are described in the image documentation:": "De beskrivs i bilddokumentationen:",

@@ -10225,6 +10225,7 @@
   "These settings were changed in Proxmox and wait for the container to restart: {settings}. Restart the container, or revert the pending changes in Proxmox, and try again; nothing was changed.": "Tieto nastavenia boli zmenené v Proxmoxe a čakajú na reštart kontajnera: {settings}. Reštartujte kontajner alebo vráťte čakajúce zmeny v Proxmoxe a skúste to znova; nič sa nezmenilo.",
   "These snapshots were removed in Proxmox, as agreed, before the operation stopped:": "Tieto snapshoty boli podľa súhlasu odstránené v Proxmoxe predtým, ako sa operácia zastavila:",
   "These values are asked during the installation:": "Tieto hodnoty sa požadujú počas inštalácie:",
+  "These variables are set in Proxmox with an lxc.environment line. Change or remove that line in Proxmox; nothing was changed:": "Tieto premenné sú v Proxmoxe nastavené riadkom lxc.environment. Zmeňte alebo odstráňte tento riadok v Proxmoxe; nič sa nezmenilo:",
   "These virtual GPUs are assigned to VMs and would no longer exist. Unassign them first:": "Tieto virtuálne GPU sú priradené k VM a prestali by existovať. Najprv zruš ich priradenie:",
   "They are applied without recreating the container. Settings you changed yourself are kept.": "Použijú sa bez opätovného vytvorenia kontajnera. Nastavenia, ktoré ste zmenili sami, sa zachovajú.",
   "They are described in the image documentation:": "Ich popis nájdete v dokumentácii obrazu:",

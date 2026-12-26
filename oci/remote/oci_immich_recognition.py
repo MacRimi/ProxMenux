@@ -18,7 +18,9 @@ import sys
 
 from oci_installation_state import disk_size_gb
 import oci_instances as instances
+import oci_instance_reconcile
 import oci_instance_transaction as transaction
+import oci_nvidia_dynamic
 import oci_stack_modify
 import oci_stack_native
 from oci_ui import msg_error, msg_info, msg_ok, msg_warn, translate
@@ -30,7 +32,8 @@ RENDER = re.compile(r'/dev/dri/renderD[0-9]+')
 # What a previous choice left in the container: its devices and the settings
 # of its runtime.
 GPU_DEVICE = re.compile(r'/dev/dri/renderD[0-9]+|/dev/kfd|/dev/nvidia\S*')
-GPU_LINE = re.compile(r'lxc\.environment\.runtime: HSA_[A-Z_]+=|lxc\.environment: NVIDIA_[A-Z_]+=|'
+GPU_LINE = re.compile(r'lxc\.environment\.runtime: HSA_[A-Z_]+=|'
+                      rf"lxc\.environment: (?:{'|'.join(oci_nvidia_dynamic.ENGINE_ENVIRONMENT)})=|"
                       r'lxc\.hook\.mount: /usr/local/lib/proxmenux/oci/nvidia-mount-')
 ROCM_ROOTFS_GB = 40
 NVIDIA_CAPABILITIES = 'compute,utility'
@@ -273,6 +276,12 @@ def change(root, primary_id, acceleration, render_device=None, gfx_override=None
         # before the container is stopped and changed.
         for record in found.values():
             transaction.refuse_high_availability(record['vmid'])
+        # What was changed in Proxmox goes into the records first, as the
+        # update does: the change records each member as it is now.
+        for record in found.values():
+            oci_instance_reconcile.refuse_pending(record['vmid'])
+        for record in found.values():
+            oci_stack_modify.adopt(root, record['vmid'])
         was_running = oci_stack_modify.is_running(vmid)
         try:
             if was_running:

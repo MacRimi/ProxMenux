@@ -10224,6 +10224,7 @@
   "These settings were changed in Proxmox and wait for the container to restart: {settings}. Restart the container, or revert the pending changes in Proxmox, and try again; nothing was changed.": "Diese Einstellungen wurden in Proxmox geändert und warten auf einen Neustart des Containers: {settings}. Starten Sie den Container neu oder machen Sie die ausstehenden Änderungen in Proxmox rückgängig und versuchen Sie es erneut; es wurde nichts geändert.",
   "These snapshots were removed in Proxmox, as agreed, before the operation stopped:": "Diese Snapshots wurden wie vereinbart in Proxmox entfernt, bevor der Vorgang anhielt:",
   "These values are asked during the installation:": "Diese Werte werden während der Installation abgefragt:",
+  "These variables are set in Proxmox with an lxc.environment line. Change or remove that line in Proxmox; nothing was changed:": "Diese Variablen sind in Proxmox mit einer lxc.environment-Zeile gesetzt. Ändern oder entfernen Sie diese Zeile in Proxmox; es wurde nichts geändert:",
   "These virtual GPUs are assigned to VMs and would no longer exist. Unassign them first:": "Diese virtuellen GPUs sind VMs zugewiesen und würden nicht mehr existieren. Hebe die Zuweisung zuerst auf:",
   "They are applied without recreating the container. Settings you changed yourself are kept.": "Sie werden angewendet, ohne den Container neu zu erstellen. Selbst geänderte Einstellungen bleiben erhalten.",
   "They are described in the image documentation:": "Sie sind in der Dokumentation des Images beschrieben:",
