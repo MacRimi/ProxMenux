@@ -22,7 +22,9 @@
               "Lo stato della archiviazione come rilevato da Proxmox VE.",
               "La cronologia disponibile dei backup e delle verifiche.",
               "Dati SMART e gli eventi che il Monitor ha raccolto.",
-              "Lo stato dei servizi, cluster, HA e fonti locali."
+              "Lo stato dei servizi, cluster, HA e fonti locali.",
+              "Per ogni LXC selezionato, il rapporto a schermo mostra il numero di processi terminati per memoria insufficiente nel cgroup attuale. Confronta le impronte della configurazione e l’istanza con lo stesso VMID nel rapporto di riferimento. Una verifica facoltativa legge il certificato TLS predefinito su 127.0.0.1:443 nel container e segnala le scadenze entro 30 giorni. Non verifica la catena di fiducia né i certificati di singoli domini.",
+              "Se entrambi i rapporti includono le impronte delle singole impostazioni, vengono elencate quelle aggiunte, rimosse o modificate senza mostrarne i valori. L’opzione firewall riguarda l’interfaccia di rete. Non indica se il traffico viene effettivamente filtrato."
             ]
           }
         }

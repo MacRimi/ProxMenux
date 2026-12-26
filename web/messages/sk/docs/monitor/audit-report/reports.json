@@ -209,7 +209,7 @@
               ],
               [
                 "Porovnanie",
-                "Ak nie sú vybrané dve spustenia, porovnanie použije referenčné a vybrané alebo najnovšie spustenie."
+                "Ak nie sú vybrané dve spustenia, porovnanie použije referenčné a vybrané alebo najnovšie spustenie. Porovnanie zobrazí disky a prípojné body vylúčené v nastaveniach, ktoré neboli medzi referenčnými výnimkami. Porovnáva typ stroja, VMID, pozíciu a zdroj na tom istom hostiteľovi. Nekontroluje obsah zálohy ani opätovné použitie VMID."
               ],
               [
                 "Uchovávanie spustení",

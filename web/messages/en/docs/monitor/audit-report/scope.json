@@ -22,7 +22,9 @@
               "The state of the storage as Proxmox VE knows it.",
               "The available history of backups and verifications.",
               "SMART data and the events the Monitor has collected.",
-              "The state of services, cluster, HA and local sources."
+              "The state of services, cluster, HA and local sources.",
+              "For each selected LXC, the live report shows the current cgroup’s OOM kill count. It compares configuration fingerprints and the container instance with the same VMID in the reference run. An optional check reads the default TLS certificate on 127.0.0.1:443 inside the container and highlights expiry within 30 days. It does not check trust or certificates for named sites.",
+              "When both runs include fingerprints for individual settings, the report names the settings added, removed or modified without showing their values. The firewall flag belongs to the network interface. It does not confirm whether traffic is filtered."
             ]
           }
         }

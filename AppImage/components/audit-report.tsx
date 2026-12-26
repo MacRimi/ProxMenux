@@ -18,7 +18,7 @@ import { useT } from "../lib/i18n/provider"
 import { AuditPolicy } from "./audit-policy"
 import { AuditLxc, type LxcTarget } from "./audit-lxc"
 import { AuditChanges } from "./audit-changes"
-import { AuditComparison } from "./audit-comparison"
+import { AuditComparison, type LxcActivity } from "./audit-comparison"
 import { Label } from "./ui/label"
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
@@ -68,7 +68,7 @@ interface Run {
   is_baseline?: number | boolean
   // Recorded by the engine: the sources it read and the declaration it
   // judged against. The document states the latter in its scope.
-  metadata?: { policy?: {
+  metadata?: { lxc_activity?: LxcActivity; policy?: {
     declared?: boolean; guests_declared?: number
     storages_declared?: number; thresholds_declared?: string[]
   } } | null
@@ -600,6 +600,8 @@ export function AuditReport() {
             {/* What changed since a reference run: context for the
                 assessment being read, not a place of its own. */}
             <AuditComparison
+              key={latest.run_id}
+              activity={latest.metadata?.lxc_activity}
               runId={latest.run_id}
               isBaseline={Boolean(latest.is_baseline)}
               onBaselineSet={refresh}

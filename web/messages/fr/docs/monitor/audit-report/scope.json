@@ -22,7 +22,9 @@
               "L'état du stockage tel que Proxmox VE le connaît.",
               "L'historique disponible des sauvegardes et des vérifications.",
               "Les données SMART et les événements que le moniteur a recueillis.",
-              "État des services, cluster, HA et sources locales."
+              "État des services, cluster, HA et sources locales.",
+              "Pour chaque LXC sélectionné, le rapport à l’écran indique le nombre de processus arrêtés faute de mémoire dans le cgroup actuel. Il compare les empreintes et l’instance à celles du même VMID dans le rapport de référence. Un contrôle facultatif lit le certificat TLS par défaut sur 127.0.0.1:443 dans le conteneur et signale une expiration dans les 30 jours. Il ne valide ni la chaîne de confiance ni les certificats de domaines précis.",
+              "Si les deux rapports contiennent des empreintes par paramètre, les paramètres ajoutés, supprimés ou modifiés sont indiqués sans leurs valeurs. L’option de pare-feu concerne l’interface réseau. Elle ne confirme pas que le trafic est filtré."
             ]
           }
         }

@@ -18,6 +18,7 @@ import audit_checks_pve as checks
 import audit_policy
 import audit_profiles
 import audit_lxc
+import audit_lxc_activity as activity
 import audit_store
 
 NOW = 1788700000
@@ -229,6 +230,7 @@ class CatalogTests(unittest.TestCase):
     @patch.object(audit_lxc, "_inspect", return_value={})
     def test_every_check_has_a_real_fixture(self, inspect):
         self.ctx.lxc_targets = {101: "a" * 64}
+        self.ctx.lxc_activity = {}
         self.ctx._once = engine.AuditContext()._once
         self.assertEqual({c.check_id for c in engine.registered_checks()}, set(EXPECTED))
         for c in engine.registered_checks():
@@ -236,7 +238,7 @@ class CatalogTests(unittest.TestCase):
                 result = self.result(c.evaluate)
                 self.assertIsNotNone(result, 'This fixture must exercise the check, not skip it')
                 self.assertEqual(result['classification'], EXPECTED[c.check_id])
-        inspect.assert_called_once_with(self.ctx, 101, "a" * 64)
+        inspect.assert_called_once_with(self.ctx, 101, "a" * 64, {})
 
     def test_archive_review_follows_cluster_membership_without_touching_backups(self):
         self.ctx.responses[VM_CMD] = (0, '[{"vmid":200,"node":"other","template":1}]')
@@ -968,6 +970,146 @@ class LxcKernelTests(unittest.TestCase):
                 self.assertEqual(result["classification"], "unverified")
                 self.assertTrue(result["incomplete"])
                 self.assertNotIn("<script>", json.dumps(result))
+
+    def test_activity_discarded_if_an_oci_registration_appears_during_tls(self):
+        self.ctx.lxc_activity = {"101": None}
+        self.ctx.lxc_tls = {101}
+
+        def register(*args):
+            instance = audit_lxc.native.OCI_ROOT / "101"
+            instance.mkdir(parents=True)
+            (instance / "oci-compose.json").write_text("{}")
+            return {"kills": 1}
+
+        with patch.object(activity, "sample", side_effect=register):
+            self.assertEqual(checks._lxc_kernel_images(self.ctx)["classification"], "unverified")
+        self.assertIsNone(self.ctx.lxc_activity["101"])
+
+    def test_activity_tls_is_optional_and_only_accepts_a_boolean(self):
+        target = {"vmid": 101, "identity": self.ctx.lxc_targets[101]}
+        for extra in ({"tls": 1}, {"tls": "443"}, {"tls": None}, {"address": "localhost"}):
+            with self.assertRaises(ValueError):
+                audit_lxc.selection([{**target, **extra}], "full", None)
+        for flag in (True, False):
+            self.assertEqual(audit_lxc.selection([{**target, "tls": flag}], "full", None),
+                             self.ctx.lxc_targets)
+        self.ctx.lxc_activity = {"101": None}
+        self.ctx.lxc_tls = set()
+        with patch.object(activity, "_instance", return_value="instance"), patch.object(
+                activity, "_kills", return_value=0):
+            checks._lxc_kernel_images(self.ctx)
+            checks._lxc_partial_packages(self.ctx)
+        self.assertNotIn("tls", self.ctx.lxc_activity["101"])
+        self.assertEqual(self.ctx.lxc_activity["101"]["kills"], 0)
+        self.assertEqual(len([v for v in self.argv if "/usr/bin/env" in v]), 2)
+
+    def test_activity_expiry_and_fixed_guest_command(self):
+        deadline = self.ctx._check_deadline
+        with patch.object(audit_lxc.native, "bounded_run") as call, patch.object(
+                activity.time, "time", return_value=1735689600):
+            for value, expected in (("Jan  1 00:00:00", "expired"), ("Jan 31 00:00:00", "soon"),
+                                    ("Jan 31 00:00:01", "later")):
+                call.return_value = f"notAfter={value} 2025 GMT\n"
+                result = activity._certificate(101, audit_lxc._read, deadline)
+                self.assertEqual(result["state"], expected)
+                self.assertRegex(result["date"], "^2025-01-[0-9]{2}$")
+            argv = call.call_args.args[0]
+            self.assertEqual(argv[:2], ["/usr/bin/env", "-i"])
+            self.assertTrue(audit_lxc.guest_exec.is_command(argv[2:]))
+            self.assertIn("-connect 127.0.0.1:443 -noservername", argv[-1])
+            for bad in ("notAfter=Feb 30 00:00:00 2025 GMT", "notAfter=Jan 31 00:00:00 2025 GMT\nsecret",
+                        "<script>", "notAfter=Jan 31 00:00:00 2025 PST", ""):
+                call.return_value = bad
+                self.assertIsNone(activity._certificate(101, audit_lxc._read, deadline))
+            call.side_effect = audit_lxc.native.ProbeError("timeout")
+            self.assertIsNone(activity._certificate(101, audit_lxc._read, deadline))
+
+    def test_activity_cgroup_and_instance_boundaries(self):
+        with patch.object(Path, "read_text") as read:
+            read.return_value = "oom 3\noom_kill 2\noom_group_kill 1\n"
+            self.assertEqual(activity._kills(101), 2)
+            for raw in ("oom 1", "oom_kill -1", "oom_kill 99x", "oom_kill 1\noom_kill 2"):
+                read.return_value = raw
+                self.assertIsNone(activity._kills(101))
+            read.side_effect = OSError
+            self.assertIsNone(activity._kills(101))
+        with patch.object(activity, "_instance", side_effect=["one", "two", None]), patch.object(
+                activity, "_kills", return_value=None):
+            for _ in range(2):
+                self.assertIsNone(activity.sample(101, "", self.fail, False, self.ctx._check_deadline))
+        with patch.object(activity.guest_exec, "status", return_value=(True, "123")), patch.object(
+                Path, "read_bytes", return_value=b"123 (a) b) S " + b"0 " * 18 + b"456 789"):
+            self.assertEqual(activity._instance(101, self.ctx._check_deadline),
+                             activity._digest("101:123:456"))
+
+    def test_activity_comparison_covers_only_the_same_node_and_readable_targets(self):
+        def run(config, session="first", host="node", boot="one"):
+            item = {"config": activity._config(audit_lxc._active(config)), "session": session}
+            return {"metadata": {"host": host, "boot_id": boot, "lxc_activity": {"101": item, "102": None}}}
+
+        def groups(base, other):
+            return activity.compare(base, other)["lxc_changes"]
+
+        base = run("memory: 256\nmp0: private-path\n[pending]\nnet0: ignored")
+        self.assertNotIn("private-path", json.dumps(base))
+        self.assertEqual(groups(base, run("mp0: private-path\nmemory: 256")), {})
+        other = run("net0: new\ndev0: device\nunprivileged: 1", "second")
+        self.assertEqual(groups(base, other),
+                         {"101": ["storage", "devices", "network", "resources", "access", "session"]})
+        self.assertEqual(groups(base, run("", host="other")), {})
+        self.assertEqual(groups(base, run("memory: 256\nmp0: private-path", "second", boot="two")),
+                         {"101": ["nodeBoot"]})
+        for old in (None, {}, {"metadata": {"host": "node"}},
+                    {"metadata": {"host": "node", "lxc_activity": {"101": {"session": "old"}}}}):
+            self.assertEqual(groups(old, base), {})
+
+    def test_activity_key_changes_disclose_only_tracked_keys_and_interface_flag(self):
+        def run(config, host="node"):
+            item = {"config": activity._config(audit_lxc._active(config)), "session": "same"}
+            return {"metadata": {"host": host, "lxc_activity": {"101": item}}}
+
+        original = "memory: 256\nnet0: name=eth0,firewall=1\nmp0: /private,mp=/data\n"
+        current = "memory: 512\nnet0: name=eth0\ndev1: /dev/private\n"
+        base = run(original + "description: ignored\n[PENDING]\nmp7: ignored")
+        after = run(current)
+        self.assertNotIn("private", json.dumps([base, after]))
+        self.assertNotIn("eth0", json.dumps([base, after]))
+        diff = activity.compare(base, after)
+        self.assertEqual(diff["lxc_changes"], {"101": ["storage", "devices", "network", "resources"]})
+        self.assertEqual(diff["lxc_keys"], {"101": {"added": ["dev1"], "removed": ["mp0"],
+                         "modified": ["memory", "net0"], "firewallOff": ["net0"]}})
+        inverse = activity.compare(after, base)["lxc_keys"]["101"]
+        self.assertEqual(inverse["firewallOn"], ["net0"])
+        self.assertEqual(inverse["added"], ["mp0"])
+        self.assertEqual(inverse["removed"], ["dev1"])
+        for other in (run(original), run(current, "elsewhere"), None):
+            self.assertEqual(activity.compare(base, other)["lxc_keys"], {})
+        self.assertEqual(activity.compare(run(""), after)["lxc_keys"],
+                         {"101": {"added": ["dev1", "memory", "net0"]}})
+        for flag in ("0", "bogus", "1,firewall=0"):
+            changes = activity.compare(after, run(current.replace("eth0", "eth0,firewall=" + flag)))
+            self.assertEqual(changes["lxc_keys"], {"101": {"modified": ["net0"]}})
+
+        # Reports predating key-level comparison retain the group change only.
+        data = base["metadata"]["lxc_activity"]["101"]["config"]
+        data.pop("firewall")
+        without_flags = activity.compare(base, after)
+        self.assertNotIn("firewallOff", without_flags["lxc_keys"]["101"])
+        self.assertEqual(without_flags["lxc_keys"]["101"]["modified"], ["memory", "net0"])
+        data.pop("keys")
+        self.assertEqual(activity.compare(base, after), {"lxc_changes": diff["lxc_changes"], "lxc_keys": {}})
+        self.assertEqual(activity.compare(after, base), {"lxc_changes": diff["lxc_changes"], "lxc_keys": {}})
+
+    def test_activity_detail_handles_repeated_entries_and_legacy_reports(self):
+        first = activity._config("lxc.mount.entry: one\nlxc.mount.entry: two")
+        reorder = activity._config("lxc.mount.entry: two\nlxc.mount.entry: one")
+        self.assertEqual(first, reorder)
+        second = activity._config("lxc.mount.entry: two")
+        self.assertEqual(activity._key_changes(first, second), {"modified": ["lxc.mount.entry"]})
+        for keys in (None, [], {"description": "a" * 64}, {"dev2": "broken"}):
+            self.assertEqual(activity._key_changes(dict(first, keys=keys), second), {})
+        first.pop("keys")
+        self.assertEqual(activity._key_changes(first, second), {})
 
     def test_missing_second_guest_preserves_first_warning_and_marks_partial(self):
         self.ctx.lxc_targets[102] = "a" * 64

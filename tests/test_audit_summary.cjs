@@ -104,3 +104,59 @@ for (const locale of ['en', 'es', 'de', 'fr', 'it', 'pt', 'ru', 'sk', 'sv']) {
     {checks: t('audit.checks.backup.guest_coverage.title')}))));
 }
 console.log('Audit summary: nine locales, uniform counters, labelled groups and partial/complete states passed.');
+
+// Changes in selected guests are supplemental, outside the finding and risk counts.
+const comparisonCode = ts.transpileModule(fs.readFileSync(path.join(app, 'components/audit-comparison.tsx'), 'utf8'), {
+  compilerOptions: {module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2020},
+}).outputText;
+for (const locale of ['en', 'es', 'de', 'fr', 'it', 'pt', 'ru', 'sk', 'sv']) {
+  const {t} = render(locale, []);
+  const comparison = {from: 'a', to: 'b', lxc_changes: {101: ['session', 'storage']},
+    lxc_keys: {101: {added: ['mp0'], removed: ['dev1'], modified: ['memory', 'net0', 'net1'],
+      firewallOff: ['net0'], firewallOn: ['net1']}, 102: {added: ['hidden']}}};
+  const activity = {
+    101: {kills: 0, tls: {date: '2027-01-03', state: 'soon'}},
+    102: {kills: 1, tls: null}, 103: null, 104: {kills: 3},
+  };
+  const compiledModule = {exports: {}};
+  const state = [comparison, {}, false, false, false, null];
+  const mocks = {
+    react: {...React, useState: () => [state.shift(), () => {}], useCallback: cb => cb, useEffect: () => {}},
+    './ui/badge': {Badge: ({children}) => React.createElement('span', null, children)},
+    './ui/button': {}, '../lib/api-config': {},
+    '../lib/access': {useAccess: () => ({capabilities: {admin: false}})},
+    '../lib/i18n/provider': {useT: () => t, useI18n: () => ({language: locale})},
+  };
+  new Function('require', 'module', 'exports', comparisonCode)(
+    name => mocks[name] || appRequire(name), compiledModule, compiledModule.exports);
+  const html = renderToStaticMarkup(React.createElement(compiledModule.exports.AuditComparison, {
+    activity, runId: 'b', isBaseline: false, onBaselineSet: () => {},
+  }));
+  for (const key of ['session', 'storage', 'noTls', 'unread', 'changed',
+    'added', 'removed', 'modified', 'firewallOff', 'firewallOn']) {
+    assert(html.includes(esc(t('audit.activity.' + key))));
+  }
+  assert(html.includes(esc(t('audit.activity.oom', {count: '0'}))));
+  assert(html.includes(esc(t('audit.activity.soon', {date: '2027-01-03'}))));
+  assert(!html.includes('audit.activity.'));
+  for (const key of ['mp0', 'dev1', 'memory, net0, net1']) assert(html.includes(key));
+  assert(!html.includes('>hidden<'));
+  assert(!html.includes(esc(t('audit.comparison.noChange'))));
+  assert(!html.includes('aria-expanded='));
+  assert(html.includes(esc(t('audit.activity.changed')) + ' · 1'));
+  const renderDelta = (delta, runId = 'b') => {
+    state.push(delta, {}, false, false, false, null);
+    return renderToStaticMarkup(React.createElement(compiledModule.exports.AuditComparison, {
+      runId, isBaseline: false, onBaselineSet: () => {},
+    }));
+  };
+  const delta = {from:'a', to:'b', backup_exclusions:[
+    {type:'lxc', vmid:101, volume:'mp1'}, {type:'qemu', vmid:102, volume:'scsi1'}]};
+  const backups = renderDelta(delta);
+  assert(backups.includes(esc(t('audit.comparison.exclusions'))));
+  assert(backups.includes('LXC 101 · mp1') && backups.includes('VM 102 · scsi1'));
+  assert(!backups.includes(esc(t('audit.comparison.noChange'))));
+  assert(!renderDelta(delta, 'other').includes('mp1'));
+  assert(renderDelta({...delta, backup_exclusions:[]}).includes(esc(t('audit.comparison.noChange'))));
+
+}
