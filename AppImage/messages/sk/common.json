@@ -1647,6 +1647,10 @@
     },
     "files": {
       "title": "Súbory",
+      "vmTitle": "Denník VM",
+      "vmHint": "Vyberte journalctl na čítanie systémového denníka Linuxu cez hosťovského agenta QEMU. Záznamy môžu obsahovať citlivé údaje.",
+      "vmSelect": "Denník VM sa ešte nečítal.",
+      "vmError": "Denník nie je dostupný. Skontrolujte, či VM beží, či hosťovský agent QEMU povoľuje guest-exec a či je nainštalovaný journalctl. Obnovte zobrazenie a skúste to znova.",
       "hint": "Vybrané systémové súbory a denníky sú dostupné len na čítanie.",
       "select": "Vyberte súbor.",
       "empty": "Nenašli sa žiadne podporované súbory.",

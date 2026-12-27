@@ -1958,6 +1958,10 @@
     },
     "files": {
       "title": "Files",
+      "vmTitle": "VM journal",
+      "vmHint": "Select journalctl to read the Linux system journal through the QEMU guest agent. Logs may contain sensitive data.",
+      "vmSelect": "No VM logs have been read.",
+      "vmError": "Journal unavailable. Check that the VM is running, the QEMU guest agent allows guest-exec and journalctl is installed. Refresh to try again.",
       "hint": "Read-only previews of selected system files and logs.",
       "select": "Choose a file.",
       "empty": "No supported files found.",

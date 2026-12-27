@@ -370,6 +370,11 @@
         "use": "Serie temporali di CPU, memoria e I/O disco di un ospite (RRD)."
       },
       {
+        "endpoint": "/api/qemu/<vmid>/journal",
+        "method": "GET",
+        "use": "Solo per amministratori autenticati. Ottieni il token di istanza dall’host e usalo in <code>?key=journal&instance=TOKEN</code> per leggere il registro della VM Linux tramite l’agente guest QEMU."
+      },
+      {
         "endpoint": "/api/vms/<vmid>/logs",
         "method": "GET",
         "use": "Log delle attività recenti di questo ospite."

@@ -370,6 +370,11 @@
         "use": "CPU / Speicher / Festplatte I/O Zeitreihe für einen Gast (RRD)."
       },
       {
+        "endpoint": "/api/qemu/<vmid>/journal",
+        "method": "GET",
+        "use": "Nur für angemeldete Administratoren. Rufen Sie das Instanz-Token vom Host ab und verwenden Sie es in <code>?key=journal&instance=TOKEN</code>, um das Journal der Linux-VM über den QEMU-Gastagenten zu lesen."
+      },
+      {
         "endpoint": "/api/vms/<vmid>/logs",
         "method": "GET",
         "use": "Aktuelle Task-Protokolle dieses Gastes."

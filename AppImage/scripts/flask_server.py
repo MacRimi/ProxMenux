@@ -16460,11 +16460,22 @@ def api_lxc_mount_points_runtime(vmid):
         return jsonify({"ok": False, "error": str(e)}), 500
 
 
+@app.route('/api/qemu/<int:vmid>/journal', methods=['GET'])
+@require_admin_scope
+def api_vm_journal(vmid):
+    import vm_journal
+    return _guest_preview(vmid, vm_journal)
+
+
 @app.route('/api/lxc/<int:vmid>/files', methods=['GET'])
 @require_admin_scope
 def api_lxc_files(vmid):
-    """Read-only file previews require an authenticated administrator, even in open mode."""
     import lxc_files
+    return _guest_preview(vmid, lxc_files)
+
+
+def _guest_preview(vmid, source):
+    """Read-only previews require an authenticated administrator, even in open mode."""
     if not (getattr(g, 'identity', None) or {}).get('username'):
         return jsonify({'error': 'Sign in as an administrator'}), 403
     args = request.args
@@ -16473,11 +16484,11 @@ def api_lxc_files(vmid):
             set(args) != {'key', 'instance'} or any(len(args.getlist(k)) != 1 for k in args)
         )):
             raise ValueError
-        response = jsonify(lxc_files.preview(vmid, args.get('key'), args.get('instance')))
+        response = jsonify(source.preview(vmid, args.get('key'), args.get('instance')))
     except ValueError:
         response = jsonify({'error': 'Invalid file selection'})
         response.status_code = 400
-    except lxc_files.Unavailable:
+    except source.Unavailable:
         response = jsonify({'error': 'File preview unavailable'})
         response.status_code = 409
     response.headers['Cache-Control'] = 'no-store'

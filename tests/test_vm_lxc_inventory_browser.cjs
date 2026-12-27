@@ -25,6 +25,7 @@ const failedInterceptions = []
 const canceledRequests = new Set()
 const lxcRequests = []
 const fileReads = []
+const vmJournalReads = []
 const firewallRequests = []
 const firewallWrites = []
 const firewallSettingsRequests = []
@@ -194,6 +195,20 @@ async function respond({ requestId, request }) {
   if (url.origin === origin && url.pathname === "/api/security/firewall/rules" && request.method === "POST") {
     hostFirewallWrites.push(JSON.parse(request.postData))
     return reply(200, JSON.stringify({ success: true }), "application/json")
+  }
+  if (url.origin === origin && url.pathname === "/api/qemu/202/journal") {
+    assert.equal(request.method, "GET")
+    assert.equal(accessMode, "password")
+    const key = url.searchParams.get("key")
+    vmJournalReads.push(key)
+    if (!key) return reply(200, JSON.stringify({
+      instance: "vm-session", files: [{ key: "journal", path: "journalctl" }],
+    }), "application/json")
+    assert.deepEqual(Object.fromEntries(url.searchParams), { key: "journal", instance: "vm-session" })
+    if (vmJournalReads.length > 2) return reply(409, '{"error":"private detail"}', "application/json")
+    return reply(200, JSON.stringify({
+      text: "job: <b>vm-literal</b>", journal: [{ service: "job", priority: "4" }],
+    }), "application/json")
   }
   if (url.origin === origin && url.pathname === "/api/lxc/100/files") {
     assert.equal(request.method, "GET")
@@ -480,7 +495,7 @@ async function respond({ requestId, request }) {
     "/api/backups/storages": [],
     "/api/security/firewall/status": { success: true, pve_firewall_installed: true, pve_firewall_active: true,
       cluster_fw_enabled: true, host_fw_enabled: true, rules_count: 0, rules: [], monitor_port_open: true },
-  }[url.pathname] ?? (guest && { ...guest, config: {} })
+  }[url.pathname] ?? (guest && { ...guest, config: guest.vmid === 202 ? { ostype: "l26", agent: 1 } : {} })
   if (url.pathname.startsWith("/api/")) return reply(data ? 200 : 404, JSON.stringify(data ?? {}), "application/json")
   const file = path.join(output, url.pathname === "/" ? "index.html" : url.pathname)
   if (!fs.existsSync(file) || !fs.statSync(file).isFile()) return reply(404, "", "text/plain")
@@ -762,6 +777,30 @@ async function verifyBackupComparison() {
   console.log("Backups: VM and LXC, current or protected target, same-minute snapshots, stale selection and Escape")
 }
 
+async function verifyVmJournal() {
+  const button = label => `[...${firewallDialog}.querySelectorAll('button')].find(el=>el.textContent.trim()===${JSON.stringify(label)})`
+  await click(labelled("View details for demo-running-vm"))
+  await waitFor(`Boolean(${labelled("VM journal")})`)
+  assert.deepEqual(vmJournalReads, [])
+  await openGuestDetailTab("VM journal")
+  await waitFor(`Boolean(${button("journalctl")})`)
+  assert.deepEqual(vmJournalReads, [null])
+  await click(button("journalctl"))
+  const journal = labelled("journalctl")
+  await waitFor(`${journal}?.textContent.includes("job: <b>vm-literal</b>")`)
+  assert.equal(await evaluate(`${journal}.querySelector("b")`), null)
+  assert.equal(await evaluate(`Boolean(${button("Edit copy")})`), false)
+  assert.deepEqual(vmJournalReads, [null, "journal"])
+  await click(button("Follow"))
+  await waitFor(firewallText("Journal unavailable."))
+  assert.equal(await evaluate(firewallText("vm-literal")), false)
+  assert.equal(await evaluate(firewallText("private detail")), false)
+  assert.deepEqual(vmJournalReads, [null, "journal", "journal"])
+  await send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 })
+  await waitFor(`!${firewallDialog}`)
+  console.log("VM journal: opt-in, escaped read-only preview, stale data cleared on follow failure")
+}
+
 async function verifyFilePreview() {
   const button = label => `[...${firewallDialog}.querySelectorAll('button')].find(el=>el.textContent.trim()===${JSON.stringify(label)})`
   await click(labelled("View details for demo-container-with-a-long-name"))
@@ -942,6 +981,7 @@ async function verifyGuestFirewall() {
   const button = label => `[...${firewallDialog}.querySelectorAll('button')].find(el=>el.textContent.trim()===${JSON.stringify(label)})`
   await click(labelled("View details for demo-running-vm"))
   await waitFor(`Boolean(${labelled("Firewall")})`)
+  assert.equal(await evaluate(`Boolean(${labelled("VM journal")})`), false)
   assert.deepEqual(firewallRequests, [], "Firewall must be lazy")
   await waitFor(`${firewallDialog}.getAnimations().length === 0`)
   const vmFrame = await guestDetailFrame()
@@ -1960,6 +2000,7 @@ async function run() {
   await openInventory()
   await verifyBackupComparison()
   await verifyFilePreview()
+  await verifyVmJournal()
   await verifyBackupInventory()
   await verifyPlainLxcWizard()
   await verifyPipelineReport()

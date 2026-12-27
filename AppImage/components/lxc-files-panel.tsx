@@ -139,7 +139,7 @@ const levels = ["emergency", "alert", "critical", "error", "warning", "notice", 
 const journalTones = ["error", "error", "error", "error", "warning", "info", "info", "muted"] as const
 
 // Never retain file contents across tabs, refreshes or guest changes.
-function Preview({ endpoint, file, vmid }: { endpoint: string, file: GuestFile, vmid: number }) {
+function Preview({ endpoint, file, vmid, vmJournal }: { endpoint: string, file: GuestFile, vmid: number, vmJournal: boolean }) {
   const t = useT()
   const [snapshot, setSnapshot] = useState<Snapshot>()
   const [service, setService] = useState("")
@@ -215,7 +215,7 @@ function Preview({ endpoint, file, vmid }: { endpoint: string, file: GuestFile, 
     }
   }, [endpoint, following, state])
 
-  if (state === "failed") return <p role="alert" className="p-4 text-sm text-destructive">{t("vmLxc.files.error")}</p>
+  if (state === "failed") return <p role="alert" className="p-4 text-sm text-destructive">{t(vmJournal ? "vmLxc.files.vmError" : "vmLxc.files.error")}</p>
   if (text === undefined) return <p role="status" className="p-4 text-sm">{t("app.loading")}</p>
   const visible = query && !context ? rows.filter(row => row.offsets.length) : rows
   function download(copy?: string) {
@@ -223,7 +223,7 @@ function Preview({ endpoint, file, vmid }: { endpoint: string, file: GuestFile, 
     const blob = new Blob([copy ?? visible.map(row => row.line).join("\n")], { type: "text/plain;charset=utf-8" })
     const link = document.createElement("a")
     link.href = URL.createObjectURL(blob)
-    link.download = `ct-${vmid}-${file.key.replace(/[^a-z0-9_-]/gi, "")}-${copy === undefined ? "preview" : "copy"}.txt`
+    link.download = `${vmJournal ? "vm" : "ct"}-${vmid}-${file.key.replace(/[^a-z0-9_-]/gi, "")}-${copy === undefined ? "preview" : "copy"}.txt`
     link.click()
     window.setTimeout(() => URL.revokeObjectURL(link.href), 1000)
   }
@@ -320,7 +320,7 @@ function Preview({ endpoint, file, vmid }: { endpoint: string, file: GuestFile, 
   )
 }
 
-export function LxcFilesPanel({ vmid }: { vmid: number }) {
+export function LxcFilesPanel({ vmid, vmJournal = false }: { vmid: number, vmJournal?: boolean }) {
   const t = useT()
   const [listing, setListing] = useState<Listing>()
   const [failed, setFailed] = useState(false)
@@ -328,7 +328,7 @@ export function LxcFilesPanel({ vmid }: { vmid: number }) {
   const activeTab = useRef<HTMLDivElement>(null)
   const [{ opened, active }, setTabs] = useState<FileTabs>({ opened: [], active: "" })
   const [revision, setRevision] = useState(0)
-  const base = `/api/lxc/${vmid}/files`
+  const base = vmJournal ? `/api/qemu/${vmid}/journal` : `/api/lxc/${vmid}/files`
 
   useEffect(() => {
     const controller = new AbortController()
@@ -368,12 +368,12 @@ export function LxcFilesPanel({ vmid }: { vmid: number }) {
   return (
     <div className="min-w-0 space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-sm text-muted-foreground">{t("vmLxc.files.hint")}</p>
+        <p className="text-sm text-muted-foreground">{t(vmJournal ? "vmLxc.files.vmHint" : "vmLxc.files.hint")}</p>
         <Button size="sm" variant="outline" onClick={refresh} disabled={!listing && !failed}>
           <RefreshCw className="mr-2 h-4 w-4" />{t("actions.refresh")}
         </Button>
       </div>
-      {failed ? <p role="alert" className="text-sm text-destructive">{t("vmLxc.files.error")}</p>
+      {failed ? <p role="alert" className="text-sm text-destructive">{t(vmJournal ? "vmLxc.files.vmError" : "vmLxc.files.error")}</p>
         : !listing ? <p role="status">{t("app.loading")}</p>
         : !listing.files.length ? <p className="text-sm">{t("vmLxc.files.empty")}</p>
         : <div className="grid overflow-hidden rounded-lg border md:grid-cols-[auto_minmax(0,1fr)]">
@@ -401,10 +401,10 @@ export function LxcFilesPanel({ vmid }: { vmid: number }) {
                 )
               })}
             </div>
-            {file ? <Preview key={file.key} file={file} vmid={vmid}
+            {file ? <Preview key={file.key} file={file} vmid={vmid} vmJournal={vmJournal}
               endpoint={`${base}?key=${file.key}&instance=${listing.instance}`} />
               : <div className="flex items-center justify-center gap-2 p-6 text-sm text-muted-foreground">
-                <FolderOpen className="h-4 w-4" />{t("vmLxc.files.select")}
+                <FolderOpen className="h-4 w-4" />{t(vmJournal ? "vmLxc.files.vmSelect" : "vmLxc.files.select")}
               </div>}
           </div>
         </div>}

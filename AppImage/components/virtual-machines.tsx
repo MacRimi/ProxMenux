@@ -331,6 +331,18 @@ interface VMData {
 const inventoryTypes = ["all", "lxc", "oci", "qemu"] as const
 type InventoryType = (typeof inventoryTypes)[number]
 const inventoryTypeOf = (vm: GuestTypeSource) => isOciGuest(vm) ? "oci" : vm.type
+
+// Same reading of the qemu-server `agent:` option as pve_mirror.agent_enabled.
+const agentEnabled = (value: unknown) => {
+  let enabled = ""
+  for (const part of String(value ?? "").split(",")) {
+    const [key, ...rest] = part.split("=")
+    if (!rest.length) enabled = key
+    else if (key.trim() === "enabled") enabled = rest.join("=")
+  }
+  return ["1", "on", "yes", "true"].includes(enabled.trim().toLowerCase())
+}
+
 const inventoryTypeKey = "proxmenux.vmListType"
 const inventoryFilterButton = "inline-flex w-full items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors md:w-auto"
 const inventoryFilterActive = "bg-blue-500 text-white shadow-sm"
@@ -1060,8 +1072,12 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
   
   // Tab state for modal
   const [activeModalTab, setActiveModalTab] = useState<"status" | "mounts" | "backups" | "app" | "updates" | "firewall" | "logs" | "files">("status")
+  const vmJournal = selectedVM?.type === "qemu"
   const canPreviewFiles = capabilities.admin && !isPbs && (accessMode === "password" || accessMode === "proxmox")
-    && selectedVM?.type === "lxc" && selectedVM.status === "running"
+    && guestStillPresent && selectedVM?.status === "running"
+    && (selectedVM.type === "lxc" || (vmJournal && vmDetails?.vmid === selectedVM.vmid && vmDetails.config?.ostype === "l26"
+      && agentEnabled(vmDetails.config.agent)))
+  const previewTitle = t(vmJournal ? "vmLxc.files.vmTitle" : "vmLxc.files.title")
 
   useEffect(() => {
     if (activeModalTab === "files" && !canPreviewFiles) setActiveModalTab("status")
@@ -4269,7 +4285,7 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
                 )}
                 {canPreviewFiles && (
                   <button
-                    aria-label={t("vmLxc.files.title")}
+                    aria-label={previewTitle}
                     onClick={() => setActiveModalTab("files")}
                     className={`flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2.5 text-sm font-medium transition-colors border-b-2 -mb-px whitespace-nowrap shrink-0 ${
                       activeModalTab === "files"
@@ -4279,7 +4295,7 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
                   >
                     <FolderOpen className="h-4 w-4" />
                     <span className={activeModalTab === "files" ? "" : "hidden sm:inline"}>
-                      {t("vmLxc.files.title")}
+                      {previewTitle}
                     </span>
                   </button>
                 )}
@@ -7913,7 +7929,7 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
                 )}
 
                 {activeModalTab === "files" && canPreviewFiles && selectedVM && (
-                  <LxcFilesPanel key={selectedVM.vmid} vmid={selectedVM.vmid} />
+                  <LxcFilesPanel key={listKey(selectedVM)} vmid={selectedVM.vmid} vmJournal={vmJournal} />
                 )}
                 {activeModalTab === "logs" && selectedVM?.type === "lxc" && capabilities.guests && (
                   <OciConsoleLogPanel

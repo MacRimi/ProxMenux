@@ -1426,6 +1426,10 @@
     },
     "files": {
       "title": "File",
+      "vmTitle": "Registro della VM",
+      "vmHint": "Seleziona journalctl per leggere il registro di sistema Linux tramite l’agente guest QEMU. I registri possono contenere dati sensibili.",
+      "vmSelect": "Non è stato ancora letto alcun registro della VM.",
+      "vmError": "Registro non disponibile. Verifica che la VM sia in esecuzione, che l’agente guest QEMU consenta guest-exec e che journalctl sia installato. Aggiorna per riprovare.",
       "hint": "Anteprima in sola lettura di alcuni file di sistema e registri.",
       "select": "Scegli un file.",
       "empty": "Nessun file supportato trovato.",

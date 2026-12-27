@@ -512,6 +512,7 @@ Below is a complete list of all API endpoints with descriptions and example resp
 | `/api/vms` | GET | Yes | List of all VMs and LXC containers |
 | `/api/vms/<vmid>` | GET | Yes | Detailed configuration for specific VM/LXC |
 | `/api/vms/<vmid>/metrics` | GET | Yes | Historical metrics (RRD) for specific VM/LXC |
+| `/api/qemu/<vmid>/journal` | GET | Signed-in admin | Get the local instance token, then pass `?key=journal&instance=TOKEN` for up to 200 Linux VM journal entries via QEMU Guest Agent |
 | `/api/vms/<vmid>/logs` | GET | Yes | Download real logs for specific VM/LXC |
 | `/api/vms/<vmid>/control` | POST | Yes | Control VM/LXC (start, stop, shutdown, reboot) |
 | `/api/vms/<vmid>/config` | PUT | Yes | Update VM/LXC configuration (description/notes) |
