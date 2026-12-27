@@ -50,7 +50,7 @@ def choices(ctx):
 
 
 def _matches(node, vmid, identity):
-    config = (Path(pve_mirror.PVE_DIR) / "qemu-server" / f"{vmid}.conf").read_text()
+    config = (Path(pve_mirror.PVE_DIR) / "qemu-server" / f"{vmid}.conf").read_text(errors="replace")
     target = _target(node, vmid, config)
     return target and target["identity"] == identity
 
