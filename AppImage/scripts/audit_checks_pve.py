@@ -29,6 +29,7 @@ from audit_checks import (
 )
 import audit_policy
 from guest_snapshots import snapshot_sections
+from guest_backup_archives import BUILTIN_BACKUP_TYPES
 
 CLASS_CRITICAL = audit_store.CLASS_CRITICAL
 CLASS_WARNING = audit_store.CLASS_WARNING
@@ -1265,9 +1266,6 @@ def _disk_service_life(ctx):
 # ---------------------------------------------------------------------------
 # Backup results
 # ---------------------------------------------------------------------------
-
-BUILTIN_BACKUP_TYPES = {"dir", "nfs", "cifs", "cephfs", "btrfs", "glusterfs", "pbs"}
-
 
 def _backup_storages(ctx) -> list[dict]:
     return [s for s in ctx.storages if "backup" in (s.get("content") or "").split(",")
