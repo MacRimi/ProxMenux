@@ -382,7 +382,7 @@
       {
         "endpoint": "/api/vms/<vmid>/backups/compare",
         "method": "GET",
-        "use": "Compara as configurações atuais com um backup. Requer permissão de backup e os parâmetros kind (lxc ou qemu), storage e volid. Retorna apenas os nomes das opções adicionadas, alteradas e removidas. A identidade é verificada por meta.uid ou, em sistemas antigos, pela data de criação (meta.ctime), que é menos confiável. Sem esses dados, a comparação fica indisponível."
+        "use": "Compara um backup com as configurações atuais ou com outro backup. Requer permissão de backup e os parâmetros kind (lxc ou qemu), storage e volid. Para comparar com outro backup em vez das configurações atuais, informe os dois parâmetros target_storage e target_volid. Retorna apenas os nomes das opções adicionadas, alteradas e removidas. A identidade é verificada por meta.uid ou, em sistemas antigos, pela data de criação (meta.ctime), que é menos confiável. Sem esses dados, a comparação fica indisponível."
       },
       {
         "endpoint": "/api/vms/<vmid>/control",

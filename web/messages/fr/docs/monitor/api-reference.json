@@ -382,7 +382,7 @@
       {
         "endpoint": "/api/vms/<vmid>/backups/compare",
         "method": "GET",
-        "use": "Compare les paramètres actuels avec une sauvegarde. Nécessite le droit de sauvegarde et les paramètres kind (lxc ou qemu), storage et volid. Renvoie uniquement les noms des paramètres ajoutés, modifiés et supprimés. L’identité est vérifiée avec meta.uid ou, sur les anciens systèmes, avec la date de création (meta.ctime), moins fiable. Sans ces informations, la comparaison est indisponible."
+        "use": "Compare une sauvegarde aux paramètres actuels ou à une autre sauvegarde. Nécessite le droit de sauvegarde et les paramètres kind (lxc ou qemu), storage et volid. Pour comparer avec une seconde sauvegarde plutôt qu’avec les paramètres actuels, renseignez à la fois target_storage et target_volid. Renvoie uniquement les noms des paramètres ajoutés, modifiés et supprimés. L’identité est vérifiée avec meta.uid ou, sur les anciens systèmes, avec la date de création (meta.ctime), moins fiable. Sans ces informations, la comparaison est indisponible."
       },
       {
         "endpoint": "/api/vms/<vmid>/control",

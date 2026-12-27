@@ -14,11 +14,19 @@ export interface GuestBackup {
 }
 
 export type BackupChanges = Record<"added" | "modified" | "removed", string[]>
+type BackupRef = Pick<GuestBackup, "storage" | "type" | "volid">
 
 export async function compareGuestBackup(
-  vmid: number, backup: Pick<GuestBackup, "storage" | "type" | "volid">, signal: AbortSignal,
+  vmid: number, backup: BackupRef, signal: AbortSignal, target?: BackupRef,
 ): Promise<BackupChanges> {
   const query = new URLSearchParams({ kind: backup.type, storage: backup.storage, volid: backup.volid })
+  if (target) {
+    if (!target.storage || !target.volid || target.type !== backup.type || target.volid === backup.volid) {
+      throw new Error("comparisonUnavailable")
+    }
+    query.set("target_storage", target.storage)
+    query.set("target_volid", target.volid)
+  }
   const result = await fetchApi<BackupChanges>(`/api/vms/${vmid}/backups/compare?${query}`, { signal })
   // An incomplete response must never appear as an unchanged configuration.
   for (const keys of [result.added, result.modified, result.removed]) {

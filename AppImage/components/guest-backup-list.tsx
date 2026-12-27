@@ -11,25 +11,26 @@ import { useT } from "@/lib/i18n/provider"
 import { useAccess } from "../lib/access"
 import { compareGuestBackup, deleteGuestBackups, type BackupChanges, type GuestBackup } from "../lib/guest-backup-archives"
 
-function ComparisonResult({ vmid, backup }: { vmid: number; backup: GuestBackup }) {
+function ComparisonResult({ vmid, backup, target }: { vmid: number; backup: GuestBackup; target?: GuestBackup }) {
   const t = useT()
-  const { storage, type, volid } = backup
   const [changes, setChanges] = useState<BackupChanges>()
   const [error, setError] = useState("")
   useEffect(() => {
+    setError("")
+    setChanges(undefined)
     const controller = new AbortController()
     const timer = window.setTimeout(() => {
       controller.abort()
       setError("compareFailed")
-    }, 75_000)
-    compareGuestBackup(vmid, { storage, type, volid }, controller.signal).then(result => {
+    }, target ? 90_000 : 75_000)
+    compareGuestBackup(vmid, backup, controller.signal, target).then(result => {
       if (!controller.signal.aborted) setChanges(result)
     }).catch(reason => {
       if (!controller.signal.aborted) setError(reason?.status === 409 ? "compareChanged" :
         reason?.status === 422 ? "compareIdentity" : "compareFailed")
     }).finally(() => window.clearTimeout(timer))
     return () => { controller.abort(); window.clearTimeout(timer) }
-  }, [vmid, storage, type, volid])
+  }, [vmid, backup, target])
 
   if (error) return <p role="alert" className="text-sm text-destructive">{t(`vmLxc.backups.${error}`)}</p>
   if (!changes) return <p role="status" className="text-sm text-muted-foreground">{t("app.loading")}</p>
@@ -43,14 +44,22 @@ function ComparisonResult({ vmid, backup }: { vmid: number; backup: GuestBackup 
   </dl>
 }
 
+function backupOption(item: GuestBackup) {
+  // The server formats the date in its local time zone, down to the minute.
+  const seconds = Number.isInteger(item.timestamp) ? ":" + String(item.timestamp % 60).padStart(2, "0") : ""
+  return { value: item.volid, label: `${item.date}${seconds} · ${item.storage}` }
+}
+
 function BackupComparison({ vmid, backups, disabled }: { vmid: number; backups: GuestBackup[]; disabled: boolean }) {
   const t = useT()
-  const [selected, setSelected] = useState("")
-  // The list is newest first. Selection here is independent of the delete checkboxes.
-  const backup = backups.find(item => item.volid === selected)
-  useEffect(() => { if (!backup) setSelected("") }, [backup])
+  const [selection, setSelection] = useState<{ from: string; to: string } | null>(null)
+  const backup = backups.find(item => item.volid === selection?.from)
+  const target = backups.find(item => item.volid === selection?.to)
+  // A disappearing target must not silently switch the comparison to live settings.
+  const open = !disabled && !!backup && (!selection?.to || !!target && target !== backup)
+  useEffect(() => { if (!open) setSelection(null) }, [open])
   if (!backups.length) return null
-  return <Dialog open={!!backup} onOpenChange={open => setSelected(open ? backups[0].volid : "")}>
+  return <Dialog open={open} onOpenChange={show => setSelection(show ? { from: backups[0].volid, to: "" } : null)}>
     <DialogTrigger asChild>
       <Button size="sm" variant="outline" className="h-7 text-xs gap-1" disabled={disabled}>
         <GitCompare className="h-3 w-3" />{t("vmLxc.backups.compare")}
@@ -59,11 +68,25 @@ function BackupComparison({ vmid, backups, disabled }: { vmid: number; backups: 
     <DialogContent className="max-h-[85dvh] overflow-y-auto grid-cols-1">
       <DialogHeader>
         <DialogTitle className="pr-6">{t("vmLxc.backups.compare")} · {vmid}</DialogTitle>
-        <DialogDescription>{t("vmLxc.backups.compareHint")}</DialogDescription>
+        <DialogDescription>{t(backups.length > 1 ? "vmLxc.backups.comparePairHint" : "vmLxc.backups.compareHint")}</DialogDescription>
       </DialogHeader>
-      <OptionSelect ariaLabel={t("vmLxc.backups.selectBackup")} value={selected} onChange={setSelected}
-        options={backups.map(item => ({ value: item.volid, label: `${item.date} · ${item.storage}` }))} />
-      {backup && <ComparisonResult key={backup.volid} vmid={vmid} backup={backup} />}
+      {open && selection && <>
+        <div className="space-y-1 min-w-0">
+          <div className="text-sm font-medium">{t("vmLxc.backups.compareFrom")}</div>
+          <OptionSelect ariaLabel={t("vmLxc.backups.compareFrom")} value={selection.from}
+            onChange={from => setSelection({ ...selection, from })}
+            options={backups.filter(item => item.volid !== selection.to).map(backupOption)} />
+        </div>
+        {backups.length > 1 && <div className="space-y-1 min-w-0">
+          <div className="text-sm font-medium">{t("vmLxc.backups.compareTo")}</div>
+          <OptionSelect ariaLabel={t("vmLxc.backups.compareTo")} value={selection.to}
+            onChange={to => setSelection({ ...selection, to })}
+            options={[{ value: "", label: t("vmLxc.backups.compareCurrent") },
+              ...backups.filter(item => item.volid !== selection.from).map(backupOption)]} />
+        </div>}
+        <ComparisonResult key={JSON.stringify([vmid, selection.from, selection.to])}
+          vmid={vmid} backup={backup} target={target} />
+      </>}
     </DialogContent>
   </Dialog>
 }

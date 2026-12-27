@@ -382,7 +382,7 @@
       {
         "endpoint": "/api/vms/<vmid>/backups/compare",
         "method": "GET",
-        "use": "Jämför de aktuella inställningarna med en säkerhetskopia. Kräver behörighet att säkerhetskopiera och parametrarna kind (lxc eller qemu), storage och volid. Returnerar bara namnen på inställningar som lagts till, ändrats eller tagits bort. Identiteten kontrolleras med meta.uid eller, på äldre system, med tidpunkten då maskinen skapades (meta.ctime), vilket är mindre tillförlitligt. Utan dessa uppgifter går det inte att jämföra."
+        "use": "Jämför en säkerhetskopia med aktuella inställningar eller en annan säkerhetskopia. Kräver behörighet att säkerhetskopiera och parametrarna kind (lxc eller qemu), storage och volid. Ange både target_storage och target_volid för att jämföra med en andra säkerhetskopia i stället för aktuella inställningar. Returnerar bara namnen på inställningar som lagts till, ändrats eller tagits bort. Identiteten kontrolleras med meta.uid eller, på äldre system, med tidpunkten då maskinen skapades (meta.ctime), vilket är mindre tillförlitligt. Utan dessa uppgifter går det inte att jämföra."
       },
       {
         "endpoint": "/api/vms/<vmid>/control",

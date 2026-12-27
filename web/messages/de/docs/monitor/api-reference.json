@@ -382,7 +382,7 @@
       {
         "endpoint": "/api/vms/<vmid>/backups/compare",
         "method": "GET",
-        "use": "Vergleicht die aktuellen Einstellungen mit einer Sicherung. Erfordert die Sicherungsberechtigung und die Parameter kind (lxc oder qemu), storage und volid. Gibt nur die Namen hinzugefügter, geänderter und entfernter Einstellungen zurück. Die Identität wird über meta.uid oder bei älteren Systemen über die weniger zuverlässige Erstellungszeit (meta.ctime) geprüft. Fehlen beide Angaben, ist kein Vergleich möglich."
+        "use": "Vergleicht eine Sicherung mit den aktuellen Einstellungen oder einer zweiten Sicherung. Erfordert die Sicherungsberechtigung und die Parameter kind (lxc oder qemu), storage und volid. Für den Vergleich mit einer zweiten Sicherung statt mit den aktuellen Einstellungen sind target_storage und target_volid zusammen anzugeben. Gibt nur die Namen hinzugefügter, geänderter und entfernter Einstellungen zurück. Die Identität wird über meta.uid oder bei älteren Systemen über die weniger zuverlässige Erstellungszeit (meta.ctime) geprüft. Fehlen beide Angaben, ist kein Vergleich möglich."
       },
       {
         "endpoint": "/api/vms/<vmid>/control",
