@@ -1942,8 +1942,10 @@ async function run() {
   await send("Emulation.setTouchEmulationEnabled", { enabled: false })
   await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 960, deviceScaleFactor: 1, mobile: false })
   const currentLayout = () => evaluate("JSON.parse(localStorage.getItem('proxmenux.vmListLayout.v1'))")
-  const added = ["imageOs", "state", "tags", "uptime", "net", "io"]
+  const added = ["state", "tags", "uptime", "net", "io"]
   assert.ok(added.every(column => (initialSettings.hidden).includes(column)))
+  assert.equal(initialSettings.hidden.includes("imageOs"), false)
+  assert.equal(initialSettings.order[initialSettings.order.indexOf("type") + 1], "imageOs")
 
   const legacy = { order: ["type","name","cpu","ip","memory","disk","updates"], hidden: ["ip"],
     widths: { type: 112 }, sort: { column: "cpu", direction: "desc" }, expanded: false, exceptions: ["qemu:201"] }
@@ -1952,7 +1954,7 @@ async function run() {
   await openInventory("VM a LXC", "Filtrovať podľa typu stroja")
   await waitFor("JSON.parse(localStorage.getItem('proxmenux.vmListLayout.v1')).order.length===13")
   const migrated = await currentLayout()
-  assert.deepEqual(migrated.order, [...legacy.order, ...added])
+  assert.deepEqual(migrated.order, ["type", "imageOs", ...legacy.order.slice(1), ...added])
   assert.deepEqual(new Set(migrated.hidden), new Set([...legacy.hidden, ...added]))
   assert.deepEqual(migrated.widths, legacy.widths)
   assert.deepEqual(migrated.sort, legacy.sort)
@@ -1977,7 +1979,8 @@ async function run() {
   const runningVm = "demo-running-vm"
   await click(labelled("Zbaliť všetky"))
   await click(settings)
-  for (const label of ["Obraz / OS", "Stav", "Značky", "Doba behu", "Sieť I/O", "Disk I/O"]) {
+  assert.ok(await evaluate(`(${input("Obraz / OS")}).checked`))
+  for (const label of ["Stav", "Značky", "Doba behu", "Sieť I/O", "Disk I/O"]) {
     assert.ok(await evaluate(`!(${input(label)}).checked`))
     await click(input(label))
   }

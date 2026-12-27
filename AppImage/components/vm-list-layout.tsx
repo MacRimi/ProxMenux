@@ -13,7 +13,7 @@ type SortDirection = "asc" | "desc"
 type ListSort = { column: Column; direction: SortDirection }
 const storageKey = "proxmenux.vmListLayout.v1"
 const identityColumns = ["name", "type"] as const
-const optionalColumns: Column[] = ["imageOs", "state", "tags", "uptime", "net", "io"]
+const optionalColumns: Column[] = ["state", "tags", "uptime", "net", "io"]
 const minimumWidth: Record<Column, number> = {
   name: 80, type: 66, imageOs: 96, state: 78, tags: 66, ip: 104, uptime: 94,
   cpu: 44, memory: 52, disk: 42, net: 144, io: 144, updates: 38,
@@ -72,6 +72,7 @@ const tracks: Record<Column, [string, string?, string?]> = {
 }
 
 type Layout = {
+  version: number
   order: Column[]
   hidden: Column[]
   widths: Partial<Record<Column, number>>
@@ -80,8 +81,9 @@ type Layout = {
   sort: ListSort | null
   phone: Column[]
 }
+const layoutVersion = 2
 const initialLayout: Layout = {
-  order: [...columns], hidden: optionalColumns, widths: {}, expanded: false, exceptions: [], sort: null, phone: phoneDefault,
+  version: layoutVersion, order: [...columns], hidden: optionalColumns, widths: {}, expanded: false, exceptions: [], sort: null, phone: phoneDefault,
 }
 
 function readLayout(): Layout {
@@ -89,9 +91,18 @@ function readLayout(): Layout {
     const raw = window.localStorage.getItem(storageKey)
     if (!raw) return initialLayout
     const saved = JSON.parse(raw) as Partial<Layout> | null
-    const order = Array.isArray(saved?.order) ? [...new Set(saved.order.filter((key) => columns.includes(key)))] : []
+    const savedVersion = typeof saved?.version === "number" ? saved.version : 0
+    let order = Array.isArray(saved?.order) ? [...new Set(saved.order.filter((key) => columns.includes(key)))] : []
+    let mergedOrder = [...order, ...columns.filter((key) => !order.includes(key))]
+    let hiddenKeys = Array.isArray(saved?.hidden) ? saved.hidden.filter((key) => columns.includes(key)) : []
+    if (savedVersion < layoutVersion) {
+      // Image / OS joined the default visible columns to the right of Type · ID.
+      mergedOrder = mergedOrder.filter((key) => key !== "imageOs")
+      mergedOrder.splice(mergedOrder.includes("type") ? mergedOrder.indexOf("type") + 1 : 0, 0, "imageOs")
+      hiddenKeys = hiddenKeys.filter((key) => key !== "imageOs")
+    }
     const hidden = columns.filter((key) => (
-      (Array.isArray(saved?.hidden) && saved.hidden.includes(key))
+      hiddenKeys.includes(key)
       || (optionalColumns.includes(key) && !order.includes(key))
     ))
     const widths: Layout["widths"] = {}
@@ -103,7 +114,8 @@ function readLayout(): Layout {
     }
     const sort = saved?.sort
     return {
-      order: [...order, ...columns.filter((key) => !order.includes(key))],
+      version: layoutVersion,
+      order: mergedOrder,
       hidden: identityColumns.every((key) => hidden.includes(key)) ? hidden.filter((key) => key !== "name") : hidden,
       widths,
       expanded: saved?.expanded === true,
