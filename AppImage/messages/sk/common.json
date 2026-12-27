@@ -4763,7 +4763,8 @@
     },
     "errors": {
       "connectFailed": "Nepodarilo sa pripojiť k serveru.",
-      "loadFailed": "Záznamy sa nepodarilo načítať. Skúste to znova."
+      "loadFailed": "Záznamy sa nepodarilo načítať. Skúste to znova.",
+      "eventsFailed": "Udalosti Proxmoxu sa nepodarilo načítať. Systémové záznamy sa zobrazujú bez nich."
     },
     "cards": {
       "totalEntries": "Všetky záznamy",

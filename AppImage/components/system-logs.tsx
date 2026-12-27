@@ -103,6 +103,7 @@ export function SystemLogs() {
   const [notifications, setNotifications] = useState<Notification[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [eventsError, setEventsError] = useState<string | null>(null)
 
   const [searchTerm, setSearchTerm] = useState("")
   // Texts whose entries are hidden (#781). The server leaves them out, so a
@@ -174,6 +175,7 @@ export function SystemLogs() {
     const loadData = async () => {
       setLoading(true)
       setError(null)
+      setEventsError(null)
       try {
         const [logsRes, backupsRes, eventsRes, notificationsRes, countsRes] = await Promise.all([
           fetchApi<{ logs?: SystemLog[]; error?: string } | SystemLog[]>(`/api/logs?since_days=${clampedDays}${exclusionQuery}`),
@@ -183,8 +185,11 @@ export function SystemLogs() {
           fetchApi<{ total: number; errors: number; warnings: number; info: number }>(`/api/logs/counts?since_days=${clampedDays}${exclusionQuery}`),
         ])
         if (cancelled) return
-        if ((!Array.isArray(logsRes) && logsRes.error) || eventsRes.error) {
+        if (!Array.isArray(logsRes) && logsRes.error) {
           setError(t("systemLogs.errors.loadFailed"))
+        }
+        if (eventsRes.error) {
+          setEventsError(t("systemLogs.errors.eventsFailed"))
         }
         setLogs(Array.isArray(logsRes) ? logsRes : logsRes.logs || [])
         setBackups(backupsRes.backups || [])
@@ -245,6 +250,7 @@ export function SystemLogs() {
         `- ${t("systemLogs.fields.service")}: ${serviceFilter === "all" ? t("systemLogs.filters.allServices") : serviceFilter}`,
         `- ${t("systemLogs.fields.search")}: ${searchTerm || t("systemLogs.fields.none")}`,
         `- ${t("systemLogs.filters.hiddenTexts")}: ${exclusions.length ? exclusions.join(" · ") : t("systemLogs.fields.none")}`,
+        ...(eventsError ? [``, eventsError] : []),
         ``,
         `${"=".repeat(80)}`,
         ``,
@@ -901,6 +907,7 @@ export function SystemLogs() {
               </div>
 
               {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+              {!error && eventsError && <p role="alert" className="text-sm text-amber-500">{eventsError}</p>}
               <ScrollArea className="h-[600px] w-full rounded-md border border-border overflow-hidden [&>[data-radix-scroll-area-viewport]>div]:!block">
                 <div className="space-y-2 p-4 w-full min-w-0">
                   {displayedLogs.map((log, index) => {
