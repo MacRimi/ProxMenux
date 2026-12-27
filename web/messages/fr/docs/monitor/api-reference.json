@@ -188,7 +188,7 @@
       {
         "endpoint": "/api/vms/<vmid>/backups",
         "method": "GET",
-        "use": "Liste les sauvegardes précédentes d’une VM ou d’un LXC sur les stockages accessibles."
+        "use": "Liste les sauvegardes précédentes d’une VM ou d’un LXC sur les stockages accessibles. Seules les sauvegardes PBS contiennent le champ verification (ok, failed ou unknown). Utilisez ?fresh=1 pour ignorer le cache."
       }
     ],
     "syncVsAsyncTitle": "Deux types d’actions",
@@ -378,6 +378,11 @@
         "endpoint": "/api/vms/<vmid>/backups",
         "method": "GET",
         "use": "Sauvegardes conservées pour cet invité. Si la réponse contient <code>incomplete: true</code>, des sauvegardes peuvent manquer même si <code>total</code> vaut zéro. Réessayez avec <code>?fresh=1</code>."
+      },
+      {
+        "endpoint": "/api/vms/<vmid>/backups/compare",
+        "method": "GET",
+        "use": "Compare les paramètres actuels avec une sauvegarde. Nécessite le droit de sauvegarde et les paramètres kind (lxc ou qemu), storage et volid. Renvoie uniquement les noms des paramètres ajoutés, modifiés et supprimés. L’identité est vérifiée avec meta.uid ou, sur les anciens systèmes, avec la date de création (meta.ctime), moins fiable. Sans ces informations, la comparaison est indisponible."
       },
       {
         "endpoint": "/api/vms/<vmid>/control",

@@ -1,4 +1,4 @@
-// Run the shipped deletion client with only its authenticated transport replaced.
+// Run the shipped archive client with only its authenticated transport replaced.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
@@ -7,9 +7,9 @@ const source = fs.readFileSync('AppImage/lib/guest-backup-archives.ts', 'utf8');
 const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
 const backup = { volid: 'local:backup/vzdump-lxc-100-fixture.tar.zst', storage: 'local' };
 
-async function run(responses) {
+async function run(responses, compare = false) {
   const calls = [];
-  const context = { exports: {}, AbortSignal, Date, setTimeout: callback => callback(), require: name => {
+  const context = { exports: {}, AbortSignal, URLSearchParams, Date, setTimeout: callback => callback(), require: name => {
     assert.equal(name, './api-config');
     return { fetchApi: async (path, options) => {
       calls.push({ path, options });
@@ -21,12 +21,59 @@ async function run(responses) {
   } };
   vm.runInNewContext(js, context);
   let results, error;
-  try { results = JSON.parse(JSON.stringify(await context.exports.deleteGuestBackups(100, [backup]))); }
+  try {
+    const response = compare
+      ? await context.exports.compareGuestBackup(100, { ...backup, type: 'lxc' }, AbortSignal.timeout(1000))
+      : await context.exports.deleteGuestBackups(100, [backup]);
+    results = JSON.parse(JSON.stringify(response));
+  }
   catch (caught) { error = caught; }
   return { calls, results, error };
 }
 
+// Render the shipped list with stand-ins for the Monitor layout and hooks.
+function checkVerification(component) {
+  const React = require('react');
+  const { renderToStaticMarkup } = require('react-dom/server');
+  const { outputText } = ts.transpileModule(component, { fileName: 'guest-backup-list.tsx',
+    compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } });
+  let messages;
+  const context = { exports: {}, require(name) {
+    if (name === 'react' || name === 'react/jsx-runtime') return require(name);
+    if (name === '@/lib/i18n/provider') return { useT: () => key => messages[key.split('.').pop()] };
+    if (name === '../lib/access') return { useAccess: () => ({ capabilities: { backup: false } }) };
+    if (name === './ui/dialog') return { Dialog: () => null };
+    if (name === '../lib/guest-backup-archives') return {};
+    return new Proxy({}, { get: () => ({ children }) => children ?? null });
+  } };
+  vm.runInNewContext(outputText, context);
+  const render = (verification) => renderToStaticMarkup(React.createElement(context.exports.GuestBackupList, {
+    vmid: 100, loading: false, backups: [{ ...backup, date: 'fixture date', protected: true, verification }],
+  }));
+  for (const locale of ['de', 'en', 'es', 'fr', 'it', 'pt', 'ru', 'sk', 'sv']) {
+    messages = JSON.parse(fs.readFileSync(`AppImage/messages/${locale}/common.json`)).vmLxc.backups;
+    for (const [state, key] of [['ok', 'verificationOk'], ['failed', 'verificationFailed'], ['unknown', 'verificationUnknown']]) {
+      const row = render(state);
+      assert.ok(messages[key] && row.includes(messages[key]), `${locale}: ${key}`);
+      assert.ok(row.includes(messages.protected));
+      if (state !== 'ok') assert.ok(!row.includes('green-') && !row.includes(messages.verificationOk));
+      assert.ok(!render(undefined).includes(messages[key]), 'non-PBS or older cached row');
+    }
+  }
+}
+
 (async () => {
+  const changes = { added: ['mp0'], modified: ['memory'], removed: [] };
+  const diff = await run([changes], true);
+  assert.deepEqual(diff.results, changes);
+  assert.equal(diff.calls.length, 1);
+  const url = new URL(diff.calls[0].path, 'https://fixture.invalid');
+  assert.equal(url.pathname, '/api/vms/100/backups/compare');
+  assert.deepEqual(Object.fromEntries(url.searchParams), { kind: 'lxc', ...backup });
+  assert.deepEqual(Object.keys(diff.calls[0].options), ['signal']);
+  for (const response of [{}, { ...changes, modified: null }, { ...changes, removed: [1] }]) {
+    assert.equal((await run([response], true)).error.message, 'comparisonUnavailable');
+  }
   const success = await run([{ results: [{ volid: backup.volid, status: 'deleted' }] }]);
   assert.equal(success.results[0].status, 'deleted');
   assert.deepEqual(JSON.parse(success.calls[0].options.body), { confirm: true, backups: [backup] });
@@ -93,6 +140,7 @@ async function run(responses) {
   }
 
   const component = fs.readFileSync('AppImage/components/guest-backup-list.tsx', 'utf8');
+  checkVerification(component);
   const english = JSON.parse(fs.readFileSync('AppImage/messages/en/common.json')).vmLxc.backups;
   for (const [, key] of component.matchAll(/t\("vmLxc\.backups\.([A-Za-z]+)"/g)) {
     assert.ok(typeof english[key] === 'string' && english[key].length, `English translation: ${key}`);

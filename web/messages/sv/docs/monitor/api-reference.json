@@ -188,7 +188,7 @@
       {
         "endpoint": "/api/vms/<vmid>/backups",
         "method": "GET",
-        "use": "Lista tidigare säkerhetskopior för en VM eller LXC över alla tillgängliga lager."
+        "use": "Lista tidigare säkerhetskopior för en VM eller LXC över alla tillgängliga lager. Endast PBS-säkerhetskopior innehåller fältet verification (ok, failed eller unknown). Använd ?fresh=1 för att kringgå cacheminnet."
       }
     ],
     "syncVsAsyncTitle": "Två typer av åtgärder",
@@ -378,6 +378,11 @@
         "endpoint": "/api/vms/<vmid>/backups",
         "method": "GET",
         "use": "Säkerhetskopior som sparats för den här gästen. Om svaret innehåller <code>incomplete: true</code> kan säkerhetskopior saknas i listan även om <code>total</code> är noll. Försök igen med <code>?fresh=1</code>."
+      },
+      {
+        "endpoint": "/api/vms/<vmid>/backups/compare",
+        "method": "GET",
+        "use": "Jämför de aktuella inställningarna med en säkerhetskopia. Kräver behörighet att säkerhetskopiera och parametrarna kind (lxc eller qemu), storage och volid. Returnerar bara namnen på inställningar som lagts till, ändrats eller tagits bort. Identiteten kontrolleras med meta.uid eller, på äldre system, med tidpunkten då maskinen skapades (meta.ctime), vilket är mindre tillförlitligt. Utan dessa uppgifter går det inte att jämföra."
       },
       {
         "endpoint": "/api/vms/<vmid>/control",

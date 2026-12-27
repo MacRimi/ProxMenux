@@ -188,7 +188,7 @@
       {
         "endpoint": "/api/vms/<vmid>/backups",
         "method": "GET",
-        "use": "Zoznam predchádzajúcich záloh pre VM alebo LXC vo všetkých dosiahnuteľných úložiskách."
+        "use": "Zoznam predchádzajúcich záloh pre VM alebo LXC vo všetkých dosiahnuteľných úložiskách. Iba zálohy PBS obsahujú pole verification (ok, failed alebo unknown). Ak chcete obísť vyrovnávaciu pamäť, použite ?fresh=1."
       }
     ],
     "syncVsAsyncTitle": "Dva typy akcií",
@@ -378,6 +378,11 @@
         "endpoint": "/api/vms/<vmid>/backups",
         "method": "GET",
         "use": "Zálohy uložené pre tohto hosťa. Ak odpoveď obsahuje <code>incomplete: true</code>, v zozname môžu chýbať zálohy, aj keď má <code>total</code> hodnotu nula. Zopakujte požiadavku s <code>?fresh=1</code>."
+      },
+      {
+        "endpoint": "/api/vms/<vmid>/backups/compare",
+        "method": "GET",
+        "use": "Porovná aktuálne nastavenia so zálohou. Vyžaduje oprávnenie na zálohovanie a parametre kind (lxc alebo qemu), storage a volid. Vráti iba názvy pridaných, zmenených a odstránených nastavení. Totožnosť sa overuje podľa meta.uid alebo v starších systémoch podľa času vytvorenia (meta.ctime), ktorý je menej spoľahlivý. Bez týchto údajov nie je porovnanie možné."
       },
       {
         "endpoint": "/api/vms/<vmid>/control",

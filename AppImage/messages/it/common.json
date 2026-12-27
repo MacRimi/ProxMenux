@@ -1494,6 +1494,12 @@
     "backups": {
       "title": "Backup",
       "create": "Crea backup",
+      "compare": "Confronta impostazioni",
+      "compareHint": "Modifiche alla configurazione attuale rispetto a questo backup. Il confronto riguarda alcune impostazioni di Proxmox. I file e il contenuto dei dischi sono esclusi.",
+      "compareSame": "Nessuna differenza tra le impostazioni confrontate.",
+      "compareChanged": "Il backup o la configurazione attuale sono cambiati oppure il backup appartiene a un’altra macchina. Aggiorna l’elenco e riprova.",
+      "compareIdentity": "Mancano i dati per confermare che il backup appartiene a questa VM o a questo LXC.",
+      "compareFailed": "Impossibile leggere il backup o la configurazione attuale. Controlla lo spazio di archiviazione e riprova.",
       "available": "Backup disponibili",
       "loading": "Caricamento backup...",
       "empty": "Nessun backup trovato",
@@ -1510,6 +1516,9 @@
       "selectHint": "Seleziona i backup non protetti (fino a 20 per gruppo)",
       "selectBackup": "Seleziona backup",
       "protected": "Protetto",
+      "verificationOk": "Ultima verifica PBS riuscita",
+      "verificationFailed": "Ultima verifica PBS fallita",
+      "verificationUnknown": "Nessun esito della verifica PBS",
       "confirmTitle": "Eliminare {count} backup?",
       "confirmDescription": "Questi archivi di backup della VM/CT {vmid} verranno eliminati definitivamente. I backup protetti sono esclusi. La VM/CT non viene eliminata.",
       "deleting": "In attesa che Proxmox termini l'eliminazione degli archivi selezionati…",
@@ -4838,8 +4847,8 @@
       "checkHostUpdates": "Controlla ora gli aggiornamenti dell'host — la riga Aggiornamenti disponibili della dashboard e l'elenco degli aggiornamenti ricaricano su richiesta gli elenchi dei pacchetti dell'host e ricontano gli aggiornamenti.",
       "intelIgpuSriov": "SR-IOV dell’iGPU Intel — un’iGPU Intel supportata diventa fino a 7 GPU virtuali per le VM con il driver del kernel, dal menu GPU o dalla scheda GPU del Monitor, mentre l’iGPU resta disponibile per l’host e i suoi container LXC.",
       "requireOidc": "Richiedi OpenID Connect — un amministratore che ha effettuato l’accesso con OpenID Connect può renderlo l’unico modo per accedere al Monitor, e il menu di ProxMenux sull’host può ripristinare l’accesso con password se il provider non funziona (contributo di @jcastro).",
-      "lxcFiles": "Scheda File dei container LXC — un amministratore può visualizzare in sola lettura log e file di sistema selezionati di un LXC in esecuzione e cercarvi con un contatore delle corrispondenze (contributo di @jcastro).",
-      "lxcPackageAudit": "Pacchetti degli LXC in Audit e report — un audit può controllare gli LXC Debian e Ubuntu in esecuzione selezionati per immagini del kernel installate e pacchetti installati solo in parte, e segnala Docker Engine in un LXC privilegiato (contributo di @jcastro).",
+      "lxcFiles": "Scheda File dei container LXC — un amministratore può visualizzare in sola lettura log e file di sistema selezionati e il registro di sistema di un LXC in esecuzione, cercarvi con evidenziazione e contatore delle corrispondenze, seguire un log, scaricare le righe visibili e modificare fino a 200 righe in una copia locale; nel container non viene scritto nulla (contributo di @jcastro).",
+      "lxcPackageAudit": "Controlli degli LXC in Audit e report — un audit può controllare in sola lettura gli LXC Debian e Ubuntu in esecuzione selezionati: pacchetti, supporto del sistema, servizi in errore o in riavvio, Fail2ban, accesso SSH come root, nftables, servizi TCP in ascolto su tutte le interfacce, password vuote e rapporti Lynis esistenti (contributo di @jcastro).",
       "ociImageTag": "Cambia il tag dell’immagine delle app OCI — in Gestisci le applicazioni OCI installate del menu di ProxMenux, un’applicazione autonoma compatibile passa a un altro tag della stessa immagine, come una versione fissa più recente, con un aggiornamento che include backup e ripristino (contributo di @jcastro)."
     }
   },
@@ -7299,6 +7308,10 @@
         "lxcFail2banUnknown": "Impossibile verificare lo stato del pacchetto o del servizio",
         "lxcSshUnknown": "Impossibile verificare il pacchetto o la regola del server OpenSSH",
         "lxcSshRootYes": "Il valore globale di PermitRootLogin è yes",
+        "lxcSshFailures": "Le voci contrassegnate come OpenSSH contengono messaggi di autenticazione non riuscita",
+        "lxcSshLimited": "Sono state esaminate solo le 200 voci più recenti contrassegnate come OpenSSH",
+        "lxcSshNoEntries": "Nessuna voce contrassegnata come OpenSSH in questo intervallo",
+        "lxcSshJournalUnknown": "Impossibile leggere o verificare le voci del registro contrassegnate come OpenSSH",
         "lxcTcpWildcard": "Un servizio TCP è in ascolto su tutte le interfacce IPv4 o IPv6",
         "lxcTcpWildcardUnknown": "Impossibile verificare i servizi TCP in ascolto",
         "lxcEmptyPassword": "Almeno un account non ha una password impostata",
@@ -7652,6 +7665,14 @@
           "rationale": "Legge PermitRootLogin con sshd -T se è installato il server OpenSSH. L’accesso dipende anche dai blocchi Match, dai metodi di autenticazione e dallo stato del servizio. Su Ubuntu con attivazione tramite socket, sshd -T non riesce finché la prima connessione non avvia il servizio, quindi il risultato resta non verificato.",
           "summary": {
             "result": "LXC {selected} · Sì (totale) {found} · Limitato {restricted} · No {disabled} · Pacchetto assente {absent} · Non verificato (totale) {unread}",
+            "evaluationFailed": "Non è stato possibile valutare il controllo"
+          }
+        },
+        "lxc_ssh_failures": {
+          "title": "Messaggi di autenticazione SSH non riuscita nei LXC",
+          "rationale": "Esamina fino a 200 delle voci più recenti contrassegnate come OpenSSH dall’ultimo avvio, limitandosi alle ultime 24 ore. L’etichetta non conferma l’origine. Un messaggio di errore da solo non dimostra che ci sia stato un attacco.",
+          "summary": {
+            "result": "LXC {selected} · LXC con messaggi di errore {found} · VMID (messaggi/voci esaminate) {counts} · LXC con risultato parziale o non verificato {unread}",
             "evaluationFailed": "Non è stato possibile valutare il controllo"
           }
         },
@@ -8442,6 +8463,7 @@
       "lynisReport": "Leggi i rapporti esistenti senza eseguire Lynis.",
       "nftInput": "Controlla anche le catene di ingresso di nftables.",
       "sshRoot": "Viene letta anche la regola globale di OpenSSH per root.",
+      "sshFailures": "Conta i messaggi di errore nelle voci del registro contrassegnate come OpenSSH.",
       "select": "Seleziona fino a {limit} container",
       "fail2ban": "Se Fail2ban è installato, verifica il servizio e conta le jail e i blocchi attivi.",
       "empty": "Nessun container Debian o Ubuntu idoneo su questo nodo.",

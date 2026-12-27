@@ -1494,6 +1494,12 @@
     "backups": {
       "title": "Sauvegardes",
       "create": "Créer une sauvegarde",
+      "compare": "Comparer les paramètres",
+      "compareHint": "Modifications de la configuration actuelle depuis cette sauvegarde. La comparaison porte sur certains paramètres de Proxmox. Les fichiers et le contenu des disques ne sont pas examinés.",
+      "compareSame": "Aucune différence entre les paramètres comparés.",
+      "compareChanged": "La sauvegarde ou la configuration actuelle a changé, ou la sauvegarde appartient à une autre machine. Actualisez la liste et réessayez.",
+      "compareIdentity": "Les informations disponibles ne permettent pas de confirmer que la sauvegarde appartient à cette VM ou à ce LXC.",
+      "compareFailed": "Impossible de lire la sauvegarde ou la configuration actuelle. Vérifiez le stockage et réessayez.",
       "available": "Sauvegardes disponibles",
       "loading": "Chargement des sauvegardes…",
       "empty": "Aucune sauvegarde trouvée",
@@ -1510,6 +1516,9 @@
       "selectHint": "Sélectionnez les sauvegardes non protégées (jusqu'à 20 par lot)",
       "selectBackup": "Sélectionner la sauvegarde",
       "protected": "Protégée",
+      "verificationOk": "Dernière vérification PBS réussie",
+      "verificationFailed": "Échec de la dernière vérification PBS",
+      "verificationUnknown": "Aucun résultat de vérification PBS",
       "confirmTitle": "Supprimer {count} sauvegarde(s) ?",
       "confirmDescription": "Ces archives de sauvegarde de la VM/CT {vmid} seront définitivement supprimées. Les sauvegardes protégées sont exclues. Cela ne supprime pas l'invité.",
       "deleting": "Attente de la fin de la suppression des archives sélectionnées par Proxmox…",
@@ -4838,8 +4847,8 @@
       "checkHostUpdates": "Vérifier maintenant les mises à jour de l'hôte — la ligne Mises à jour disponibles du tableau de bord et la liste des mises à jour rechargent à la demande les listes de paquets de l'hôte et recomptent les mises à jour.",
       "intelIgpuSriov": "SR-IOV de l’iGPU Intel — une iGPU Intel prise en charge devient jusqu’à 7 GPU virtuels pour les VM avec le pilote du noyau, depuis le menu GPU ou la carte GPU du Monitor, tandis que l’iGPU reste disponible pour l’hôte et ses conteneurs LXC.",
       "requireOidc": "Exiger OpenID Connect — un administrateur connecté avec OpenID Connect peut en faire le seul moyen de se connecter au Monitor, et le menu ProxMenux de l’hôte peut rétablir la connexion par mot de passe si le fournisseur tombe en panne (contribution de @jcastro).",
-      "lxcFiles": "Onglet Fichiers des conteneurs LXC — un administrateur peut consulter en lecture seule une sélection de journaux et de fichiers système d’un LXC en cours d’exécution, et y rechercher avec un compteur de correspondances (contribution de @jcastro).",
-      "lxcPackageAudit": "Paquets des LXC dans Audit et rapport — un audit peut vérifier les LXC Debian et Ubuntu en cours d’exécution sélectionnés à la recherche d’images de noyau installées et d’installations de paquets incomplètes, et signale Docker Engine dans un LXC privilégié (contribution de @jcastro).",
+      "lxcFiles": "Onglet Fichiers des conteneurs LXC — un administrateur peut consulter en lecture seule des journaux et fichiers système choisis ainsi que le journal système d’un LXC en cours d’exécution, y rechercher avec mise en évidence et compteur de correspondances, suivre un journal, télécharger les lignes visibles et modifier jusqu’à 200 lignes dans une copie locale ; rien n’est écrit dans le conteneur (contribution de @jcastro).",
+      "lxcPackageAudit": "Vérifications des LXC dans Audit et rapport — un audit peut vérifier en lecture seule les LXC Debian et Ubuntu en cours d’exécution sélectionnés : paquets, support du système, services en échec ou en redémarrage, Fail2ban, connexion SSH en tant que root, nftables, services TCP sur toutes les interfaces, mots de passe vides et rapports Lynis existants (contribution de @jcastro).",
       "ociImageTag": "Changer le tag de l’image des applications OCI — dans Gérer les applications OCI installées du menu ProxMenux, une application autonome compatible passe à un autre tag de la même image, comme une version fixe plus récente, par une mise à jour avec sa sauvegarde et sa récupération (contribution de @jcastro)."
     }
   },
@@ -7299,6 +7308,10 @@
         "lxcFail2banUnknown": "Impossible de vérifier l’état du paquet ou du service",
         "lxcSshUnknown": "Impossible de vérifier le paquet ou la règle du serveur OpenSSH",
         "lxcSshRootYes": "La valeur globale de PermitRootLogin est yes",
+        "lxcSshFailures": "Des entrées identifiées comme OpenSSH signalent des échecs d’authentification",
+        "lxcSshLimited": "Seules les 200 dernières entrées identifiées comme OpenSSH ont été examinées",
+        "lxcSshNoEntries": "Aucune entrée identifiée comme OpenSSH pour cette période",
+        "lxcSshJournalUnknown": "Impossible de lire ou de vérifier les entrées du journal identifiées comme OpenSSH",
         "lxcTcpWildcard": "Un service TCP écoute sur toutes les interfaces IPv4 ou IPv6",
         "lxcTcpWildcardUnknown": "Impossible de vérifier les services TCP en écoute",
         "lxcEmptyPassword": "Au moins un compte n’a pas de mot de passe",
@@ -7652,6 +7665,14 @@
           "rationale": "Lit PermitRootLogin avec sshd -T si le serveur OpenSSH est installé. La connexion dépend aussi des blocs Match, des méthodes d’authentification et de l’état du service. Sous Ubuntu avec activation par socket, sshd -T échoue tant que la première connexion n’a pas démarré le service ; le résultat reste alors non vérifié.",
           "summary": {
             "result": "LXC {selected} · Oui (total) {found} · Restreint {restricted} · Non {disabled} · Paquet absent {absent} · Non vérifié (total) {unread}",
+            "evaluationFailed": "La vérification n'a pas pu être évaluée"
+          }
+        },
+        "lxc_ssh_failures": {
+          "title": "Messages d’échec d’authentification SSH dans les LXC",
+          "rationale": "La vérification porte sur les 200 dernières entrées du journal identifiées comme OpenSSH depuis le démarrage, dans la limite des dernières 24 heures. Cette étiquette ne garantit pas l’origine du message. Un message d’échec ne suffit pas à prouver une attaque.",
+          "summary": {
+            "result": "LXC {selected} · LXC avec messages d’échec {found} · VMID (messages/entrées examinées) {counts} · LXC avec résultat partiel ou non vérifié {unread}",
             "evaluationFailed": "La vérification n'a pas pu être évaluée"
           }
         },
@@ -8442,6 +8463,7 @@
       "lynisReport": "Lire les rapports existants sans lancer Lynis.",
       "nftInput": "Vérifie aussi les chaînes d’entrée nftables.",
       "sshRoot": "La règle globale OpenSSH pour root est également vérifiée.",
+      "sshFailures": "Compte les messages d’échec dans les entrées du journal identifiées comme OpenSSH.",
       "select": "Sélectionnez jusqu’à {limit} conteneurs",
       "fail2ban": "Si Fail2ban est installé, vérifie le service et compte les jails et les blocages actifs.",
       "empty": "Aucun conteneur Debian ou Ubuntu compatible sur ce nœud.",

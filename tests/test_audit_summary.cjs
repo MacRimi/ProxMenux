@@ -99,6 +99,34 @@ for (const locale of ['en', 'es', 'de', 'fr', 'it', 'pt', 'ru', 'sk', 'sv']) {
   const sshPanel = render(locale, [ssh], 'complete', 'diagnostic').html;
   assert(sshPanel.includes(esc(t('audit.presentation.reasons.lxcSshRootYes'))));
   assert(sshPanel.includes(esc(t('audit.checks.guests.lxc_ssh_root.summary.result', ssh.summary_params))));
+  const failures = {...finding('guests.lxc_ssh_failures', 'unknown', 'INFO', true),
+    summary_key: 'result', summary_params: {
+      selected: '101, 102, 103, 104, 105', found: 2, counts: '101 (2/53), 102 (0/12), 103 (1/200)', unread: 3},
+    affected: [
+      {type: 'lxc', vmid: 101, classification: 'observation', reason_key: 'lxcSshFailures'},
+      {type: 'lxc', vmid: 103, classification: 'unverified', reason_key: 'lxcSshLimited'},
+      {type: 'lxc', vmid: 104, classification: 'unverified', reason_key: 'lxcSshNoEntries'},
+      {type: 'lxc', vmid: 105, classification: 'unverified', reason_key: 'lxcSshJournalUnknown'},
+    ]};
+  const failurePanel = render(locale, [failures], 'complete', 'diagnostic').html;
+  const failureSummary = t('audit.checks.guests.lxc_ssh_failures.summary.result', failures.summary_params);
+  assert(!failureSummary.includes('{'));
+  assert(failureSummary.includes(failures.summary_params.counts));
+  assert(failurePanel.includes(esc(failureSummary)));
+  assert(failurePanel.includes(esc(t('audit.checks.guests.lxc_ssh_failures.rationale'))));
+  for (const row of failures.affected) {
+    assert(failurePanel.includes(esc(t('audit.presentation.reasons.' + row.reason_key))));
+  }
+  assert(!failurePanel.includes('audit.presentation.reasons.lxcSsh'));
+  assert(!failurePanel.includes('audit.checks.guests.lxc_ssh_failures'));
+  // An empty journal cannot be presented as a sample with zero failures.
+  const noEntries = {...finding('guests.lxc_ssh_failures', 'unknown', 'INFO', true),
+    summary_key: 'result', summary_params: {selected: '104', found: '—', counts: '—', unread: 1},
+    affected: failures.affected.filter(row => row.vmid === 104)};
+  const emptyJournal = render(locale, [noEntries], 'complete', 'diagnostic').html;
+  assert(emptyJournal.includes(esc(t('audit.checks.guests.lxc_ssh_failures.summary.result', noEntries.summary_params))));
+  assert(emptyJournal.includes(esc(t('audit.presentation.reasons.lxcSshNoEntries'))));
+  assert(!emptyJournal.includes(esc(t('audit.presentation.reasons.lxcSshFailures'))));
   const tcp = {...finding('guests.lxc_wildcard_tcp', 'observation', 'INFO'),
     summary_key: 'result', summary_params: {selected: '101, 102', found: 1, unread: 0, none: '102'},
     affected: [{type: 'lxc', vmid: 101, classification: 'observation', reason_key: 'lxcTcpWildcard'}]};

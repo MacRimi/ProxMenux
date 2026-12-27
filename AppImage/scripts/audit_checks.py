@@ -529,7 +529,7 @@ class AuditContext:
                 "boot_id": local("/proc/sys/kernel/random/boot_id"),
                 "proxmenux_version": version, "pve_version": pve.strip() if rc == 0 else None,
                 "catalog_version": CATALOG_VERSION,
-                "scope": ("local node; selected LXC packages, release support, systemd services, OOM kills, wildcard TCP listeners, empty password statuses, nftables input and global SSH root policy" if self.lxc_targets
+                "scope": ("local node; selected LXC packages, release support, systemd services, OOM kills, wildcard TCP listeners, empty password statuses, nftables input, global SSH root policy and counts of recent failure messages tagged as OpenSSH" if self.lxc_targets
                           else "local node; no guest interior probes"),
                 **({"lxc_kernel_targets": {str(k): v for k, v in self.lxc_targets.items()}}
                    if self.lxc_targets else {}),

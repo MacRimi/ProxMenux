@@ -1,5 +1,6 @@
 """On-demand guest file previews. No host paths or real guests are used."""
 from pathlib import Path
+import json
 import os
 import subprocess
 import sys
@@ -80,14 +81,57 @@ class PreviewTests(unittest.TestCase):
         ])
         self.probe.assert_called_once()
         self.assertNotIn("--lines", self.probe.call_args.args[0])
-        self.probe.return_value = "<b>message</b>\x1b\u202e\n"
+        self.probe.return_value = json.dumps({
+            "__REALTIME_TIMESTAMP": "1000000", "__CURSOR": "private", "PRIORITY": "0",
+            "SYSLOG_IDENTIFIER": "job", "_SYSTEMD_UNIT": "job.service",
+            "MESSAGE": "<b>message</b>\x1b\u202e\nmore",
+        })
         with patch.object(files.time, "monotonic", return_value=10):
             response = self.client.get(URL + "?key=journal&instance=token")
         self.probe.assert_called_with([files.guest_exec.LXC_ATTACH, "-n", "301", "--clear-env", "--",
                                        "/usr/bin/journalctl", "--no-pager", "--quiet",
-                                       "--output=short-iso", "--lines=200"], 13)
+                                       "--output=json", "--lines=200",
+                                       "--output-fields=MESSAGE,PRIORITY,_SYSTEMD_UNIT,UNIT,SYSLOG_IDENTIFIER"],
+                                      13, output_bytes=192 * 1024)
         self.assertEqual(response.headers["Cache-Control"], "no-store")
-        self.assertEqual(response.json, {"text": "<b>message</b>��"})
+        self.assertEqual(response.json, {
+            "text": "1970-01-01T00:00:01Z job.service: <b>message</b>��\\nmore",
+            "journal": [{"service": "job.service", "priority": "0"}],
+        })
+
+    def test_journal_transport_allows_cursor_overhead_but_limits_the_preview(self):
+        record = json.dumps({"MESSAGE": "example", "PRIORITY": "4", "__CURSOR": "x" * 400})
+        self.probe.return_value = (record + "\n") * 200
+        self.assertGreater(len(self.probe.return_value), 65536)
+        result = self.client.get(URL + "?key=journal&instance=token").json
+        self.assertLess(len(self.probe.return_value), self.probe.call_args.kwargs["output_bytes"])
+        self.assertEqual(result["text"].splitlines(), ["example"] * 200)
+        self.assertEqual(len(result["journal"]), 200)
+        self.assertNotIn("__CURSOR", result)
+
+    def test_journal_filters_use_fields_not_message_text(self):
+        entries = [
+            {"SYSLOG_IDENTIFIER": "test", "PRIORITY": "6", "MESSAGE": "ERROR"},
+            {"_SYSTEMD_UNIT": "init.scope", "UNIT": "app.service", "MESSAGE": "notice"},
+            {"_SYSTEMD_UNIT": ["fake"], "PRIORITY": "8", "MESSAGE": [0, 27]},
+            {"PRIORITY": "2"},
+            {"SYSLOG_IDENTIFIER": "<b>fake</b>", "PRIORITY": ["3"], "MESSAGE": None},
+        ]
+        self.probe.return_value = "\n".join(map(json.dumps, entries))
+        result = self.client.get(URL + "?key=journal&instance=token").json
+        self.assertEqual(result["journal"], [
+            {"service": "test", "priority": "6"}, {"service": "app.service", "priority": ""},
+            {"service": "", "priority": ""}, {"service": "", "priority": "2"}, {"service": "", "priority": ""},
+        ])
+        self.assertEqual(result["text"].splitlines(), ["test: ERROR", "app.service: notice", "…", "…", "…"])
+
+    def test_invalid_or_oversized_journal_is_unavailable_without_partial_results(self):
+        for bad in ("{}", "[]", "private", "[" * 2000, '{"MESSAGE":"\\ud800"}',
+                    json.dumps({"MESSAGE": "é" * 32769}), '{"MESSAGE":"private"}\n' * 201):
+            self.probe.return_value = bad
+            response = self.client.get(URL + "?key=journal&instance=token")
+            self.assertEqual(response.status_code, 409)
+            self.assertNotIn(b"private", response.data)
 
     def test_journal_disappears_or_exceeds_limits_without_leaking_partial_logs(self):
         self.probe.side_effect = [files.ProbeError("timeout"), files.ProbeError("output_limit"),
@@ -97,7 +141,7 @@ class PreviewTests(unittest.TestCase):
             result = self.client.get(url)
             self.assertEqual(result.status_code, 409)
             self.assertEqual(result.json, {"error": "File preview unavailable"})
-        self.assertEqual(self.client.get(url).json, {"text": ""})
+        self.assertEqual(self.client.get(url).json, {"text": "", "journal": []})
 
     def test_stopped_restarted_or_replaced_guest_discards_content(self):
         self.probe.return_value = "discard"

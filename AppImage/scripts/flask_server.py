@@ -130,7 +130,7 @@ from flask_cloud_vm_routes import cloud_vm_bp  # noqa: E402
 from flask_zfs_boot_routes import zfs_boot_bp  # noqa: E402
 from flask_lxc_removal_routes import lxc_removal_bp, reconcile_link_detachments  # noqa: E402
 from flask_vm_backup_routes import active_vzdump  # noqa: E402
-from guest_backup_archives import (BackupArchiveError, delete_guest_backups,
+from guest_backup_archives import (BackupArchiveError, compare_guest_backup, delete_guest_backups,
                                    guest_backup_deletion_status)  # noqa: E402
 from notification_manager import notification_manager, resolve_notification_hostname  # noqa: E402
 from notification_templates import health_linked_event  # noqa: E402
@@ -13783,6 +13783,22 @@ def api_create_backup(vmid):
     except Exception as e:
         return jsonify({'error': str(e)}), 500
 
+@app.route('/api/vms/<int:vmid>/backups/compare', methods=['GET'])
+@require_auth
+def api_compare_vm_backup(vmid):
+    """Compare one restore point against the current local VM or LXC, on demand."""
+    try:
+        if (set(request.args) != {'kind', 'storage', 'volid'}
+                or any(len(request.args.getlist(key)) != 1 for key in request.args)):
+            raise BackupArchiveError("Select exactly one backup")
+        response = jsonify(compare_guest_backup(vmid, **request.args.to_dict()))
+    except BackupArchiveError as error:
+        response = jsonify({'error': str(error)})
+        response.status_code = error.code
+    response.headers['Cache-Control'] = 'no-store'
+    return response
+
+
 @app.route('/api/vms/<int:vmid>/backups/delete', methods=['POST'])
 @require_admin_scope
 def api_delete_vm_backups(vmid):
@@ -13809,7 +13825,7 @@ def api_vm_backup_deletion_status(vmid):
         return jsonify({'error': str(error)}), error.code
 
 
-def _backup_entry(item, storage_id):
+def _backup_entry(item, storage_id, storage_type):
     """One backup of `pvesh get .../content`, as the backups tab shows it."""
     backup_type = item.get('subtype', '')
     if not backup_type:
@@ -13820,7 +13836,7 @@ def _backup_entry(item, storage_id):
             backup_type = 'lxc'
     size = item.get('size', 0)
     ctime = item.get('ctime', 0)
-    return {
+    entry = {
         'volid': item.get('volid', ''),
         'storage': storage_id,
         'type': backup_type,
@@ -13831,6 +13847,13 @@ def _backup_entry(item, storage_id):
         'notes': item.get('notes', ''),
         'protected': item.get('protected', False) not in (False, 0, '0', '', None),
     }
+    if storage_type == 'pbs':
+        # The UPID includes the PBS account. Expose only the last known outcome.
+        verification = item.get('verification')
+        state = verification.get('state') if isinstance(verification, dict) else None
+        state = state.lower() if isinstance(state, str) else None
+        entry['verification'] = state if state in ('ok', 'failed') else 'unknown'
+    return entry
 
 
 def _scan_backup_storages(vmid=None):
@@ -13896,7 +13919,7 @@ def _scan_backup_storages(vmid=None):
                 owner = int(owner)
                 if vmid is not None and owner != vmid:
                     continue
-                found.append((owner, _backup_entry(item, storage_id)))
+                found.append((owner, _backup_entry(item, storage_id, storage.get('type'))))
         except Exception:
             incomplete = True
         return found, incomplete

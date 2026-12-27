@@ -94,7 +94,7 @@ class ProbeError(Exception):
     """Safe error code only; guest output must never become an API error."""
 
 
-def bounded_run(argv, deadline):
+def bounded_run(argv, deadline, *, output_bytes=OUTPUT_BYTES):
     """Cap combined stdout/stderr while reading, and kill/reap the process group."""
     remaining = min(PROBE_SECONDS, deadline - time.monotonic())
     if remaining <= 0:
@@ -120,7 +120,7 @@ def bounded_run(argv, deadline):
                     if not block:
                         poll.unregister(key.fileobj)
                         continue
-                    if sum(map(len, outputs)) + len(block) > OUTPUT_BYTES:
+                    if sum(map(len, outputs)) + len(block) > output_bytes:
                         raise ProbeError('output_limit')
                     outputs[key.data].extend(block)
             try:

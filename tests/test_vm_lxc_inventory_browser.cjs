@@ -107,6 +107,7 @@ function send(method, params = {}, targetSession = sessionId) {
 
 let protectedLxc = true
 let pendingProtectedLxc = true
+const backupComparisons = []
 
 async function respond({ requestId, request }) {
   const url = new URL(request.url)
@@ -124,6 +125,22 @@ async function respond({ requestId, request }) {
       assert.ok(!Object.keys(request.headers).some(key => key.toLowerCase() === "authorization"))
     }
     if (accessMode === "read_only") assert.equal(request.method, "GET")
+  }
+  const archive = /^\/api\/vms\/(100|202)\/backups(\/compare)?$/.exec(url.pathname)
+  if (url.origin === origin && archive) {
+    assert.equal(request.method, "GET")
+    const type = archive[1] === "100" ? "lxc" : "qemu"
+    const snapshots = ["foreign", "recent", "older"].map((id, i) => ({
+      volid: "store:backup/" + id, storage: "store", date: id, size_human: "1 GB", protected: i === 1,
+      type: i ? type : type === "qemu" ? "lxc" : "qemu",
+    }))
+    if (!archive[2]) return reply(200, JSON.stringify({ backups: snapshots }), "application/json")
+    const volid = url.searchParams.get("volid")
+    assert.deepEqual(Object.fromEntries(url.searchParams), { kind: type, storage: "store", volid })
+    assert.ok(volid === snapshots[1].volid || volid === snapshots[2].volid)
+    backupComparisons.push(volid)
+    if (volid === snapshots[2].volid) return reply(409, '{"error":"private detail"}', "application/json")
+    return reply(200, JSON.stringify({ added: [], modified: type === "lxc" ? ["memory"] : [], removed: [] }), "application/json")
   }
   if (url.origin === origin && url.pathname === "/api/vms/202/firewall/objects") {
     let selected = url.searchParams.get("selected") || ""
@@ -160,7 +177,18 @@ async function respond({ requestId, request }) {
     ] }), "application/json")
     assert.equal(url.searchParams.get("instance"), "fixture")
     if (key === "os") return reply(200, JSON.stringify({ text: "NAME=Example" }), "application/json")
-    if (key === "journal") return reply(200, JSON.stringify({ text: "service: <b>literal</b> " + fileReads.length }), "application/json")
+    if (key === "journal") {
+      assert.deepEqual([...url.searchParams.keys()].sort(), ["instance", "key"])
+      const n = fileReads.length
+      if (n === 9) return reply(200, JSON.stringify({
+        text: "other: rotated", journal: [{ service: "other", priority: "0" }],
+      }), "application/json")
+      return reply(200, JSON.stringify({
+        text: "service: <b>literal</b> " + n + "\nservice: ERROR in info\nother: literal",
+        journal: [{ service: "service", priority: "0" }, { service: "service", priority: "6" },
+          { service: "other", priority: "0" }],
+      }), "application/json")
+    }
     assert.equal(key, "syslog")
     if (fileReads.length > 6) return reply(409, "{}", "application/json")
     const text = "WARNING sample\nERROR literal <b>text</b>\nINFO sample " + fileReads.length
@@ -614,6 +642,35 @@ async function openFirewallSection(label) {
     (${tab}).parentElement.getAnimations({ subtree: true }).length === 0`)
 }
 
+async function verifyBackupComparison() {
+  const action = `[...${firewallDialog}.querySelectorAll('button')].find(el => el.textContent.trim() === 'Compare settings')`
+  const dialog = `document.querySelectorAll('[role=dialog]')[1]`
+  const escape = () => send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 })
+  for (const [name, expected] of [["demo-container-with-a-long-name", "Settings modified"], ["demo-running-vm", "No differences in the settings compared."]]) {
+    const previous = backupComparisons.length
+    await click(labelled("View details for " + name))
+    await waitFor(`Boolean(${firewallDialog})`)
+    await openGuestDetailTab("Backups")
+    await waitFor(`Boolean(${action})`)
+    assert.equal(backupComparisons.length, previous)
+    await click(action)
+    await waitFor(`${dialog}?.textContent.includes(${JSON.stringify(expected)})`)
+    await evaluate(`${dialog}.querySelector('[role=combobox]').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}))`)
+    const older = `[...document.querySelectorAll('[role=option]')].find(item => item.textContent.includes("older"))`
+    await waitFor(`Boolean(${older})`)
+    assert.equal(await evaluate("document.querySelectorAll('[role=option]').length"), 2)
+    await click(older)
+    await waitFor(`${dialog}.querySelector('[role=alert]')?.textContent.includes("Refresh the list")`)
+    assert.equal(await evaluate(`${dialog}.textContent.includes("private detail") || ${dialog}.textContent.includes(${JSON.stringify(expected)})`), false)
+    await escape()
+    await waitFor(`!${dialog}`)
+    assert.deepEqual(backupComparisons.slice(previous), ["store:backup/recent", "store:backup/older"])
+    await escape()
+    await waitFor(`!${firewallDialog}`)
+  }
+  console.log("Backups: VM and LXC, newest matching protected backup, changes, no changes, stale selection and Escape")
+}
+
 async function verifyFilePreview() {
   const button = label => `[...${firewallDialog}.querySelectorAll('button')].find(el=>el.textContent.trim()===${JSON.stringify(label)})`
   await click(labelled("View details for demo-container-with-a-long-name"))
@@ -704,10 +761,33 @@ async function verifyFilePreview() {
   await waitFor(`${journal}?.textContent.includes("service: <b>literal</b> 8")`)
   assert.equal(await evaluate(`${journal}.querySelector("b")`), null)
   assert.equal(await evaluate(`Boolean(${button("Edit copy")})`), false)
+  const chooseJournalFilter = async (label, choice) => {
+    await evaluate(`(${labelled(label)}).dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}))`)
+    const item = `[...document.querySelectorAll('[role=option]')].find(item => item.textContent.trim() === ${JSON.stringify(choice)})`
+    await waitFor(`Boolean(${item})`)
+    await click(item)
+    await waitFor(`!${labelled(label)}.getAttribute('data-state').includes('open')`)
+  }
+  await chooseJournalFilter("Filter by level", "Emergency")
+  await waitFor(`${journal}.children.length === 2 && !${journal}.textContent.includes("ERROR")`)
+  await chooseJournalFilter("Filter by service", "service")
+  await waitFor(`${journal}.children.length === 1`)
+  await filter("literal")
+  await click(button("Show context"))
+  await waitFor(`${journal}.querySelector("mark")?.textContent === "literal" && ${journal}.children.length === 1`)
+  await captureDownload()
+  await click(labelled("Download visible lines"))
+  await waitFor('typeof window.previewText === "string"')
+  assert.equal(await evaluate("window.previewText"), "service: <b>literal</b> 8")
+  assert.equal(fileReads.length, 8)
   await click(button("Follow"))
-  await waitFor(`${journal}?.textContent.includes("service: <b>literal</b> 9")`)
+  await waitFor(`${journal}?.textContent.includes("No lines to show.")`)
+  await waitFor(`${journal}?.textContent.includes("service: <b>literal</b> 10") && ${journal}.children.length === 1`)
   await click(button("Pause"))
-  assert.deepEqual(fileReads.slice(7), ["journal", "journal"])
+  assert.deepEqual(fileReads.slice(7), ["journal", "journal", "journal"])
+  await chooseJournalFilter("Filter by level", "All levels")
+  await chooseJournalFilter("Filter by service", "All services")
+  await waitFor(`${journal}.children.length === 3`)
   await send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 })
   await waitFor(`!${firewallDialog}`)
   console.log("LXC files: read-only syntax, severity, optional bounded follow, pause and identity change")
@@ -1733,6 +1813,7 @@ async function run() {
   ` })
   await send("Page.navigate", { url: origin + "/" })
   await openInventory()
+  await verifyBackupComparison()
   await verifyFilePreview()
   await verifyBackupInventory()
   await verifyPlainLxcWizard()

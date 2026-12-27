@@ -188,7 +188,7 @@
       {
         "endpoint": "/api/vms/<vmid>/backups",
         "method": "GET",
-        "use": "Listar backups anteriores de una VM o LXC en todos los storages accesibles."
+        "use": "Listar backups anteriores de una VM o LXC en todos los storages accesibles. Solo los backups de PBS incluyen el campo verification (ok, failed o unknown). Usa ?fresh=1 para omitir la caché."
       }
     ],
     "syncVsAsyncTitle": "Dos tipos de acción",
@@ -378,6 +378,11 @@
         "endpoint": "/api/vms/<vmid>/backups",
         "method": "GET",
         "use": "Backups conservados de esta VM o este LXC. Si la respuesta incluye <code>incomplete: true</code>, pueden faltar backups aunque <code>total</code> sea cero. Vuelve a intentarlo con <code>?fresh=1</code>."
+      },
+      {
+        "endpoint": "/api/vms/<vmid>/backups/compare",
+        "method": "GET",
+        "use": "Compara la configuración actual con un backup. Requiere permiso de backup y los parámetros kind (lxc o qemu), storage y volid. Devuelve únicamente los nombres de las opciones añadidas, modificadas y eliminadas. Se comprueba la identidad mediante meta.uid o, en sistemas antiguos, la fecha de creación (meta.ctime), que es menos fiable. Sin ninguno de estos datos no se puede comparar."
       },
       {
         "endpoint": "/api/vms/<vmid>/control",

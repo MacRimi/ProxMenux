@@ -104,10 +104,11 @@
     "backupsIntro": "Os backups da VM ou do LXC aparecem do mais recente ao mais antigo. Se algum armazenamento não responder, a lista pode ficar incompleta e o contador fica oculto. Se a solicitação falhar, a lista anterior continua visível com um aviso e a exclusão fica desativada. Clique em Atualizar para tentar novamente. Cada linha mostra:",
     "backupsItems": [
       "<strong>Data e hora</strong> — momento da execução.",
-      "<strong>Destino</strong> — armazenamento (PBS-Cloud, PBS-Local, NFS-Backup, …), colorido conforme o estado.",
-      "<strong>Tamanho</strong> — tamanho final em disco da cópia."
+      "<strong>Armazenamento</strong> indica o destino do backup. A cor depende do nome do armazenamento e não indica o resultado da verificação.",
+      "<strong>Tamanho</strong> — tamanho final em disco da cópia.",
+      "<strong>Verificação do PBS</strong> mostra o último resultado informado pelo Proxmox, se disponível. Atualizar consulta o resultado novamente sem iniciar uma verificação."
     ],
-    "backupsOutro": "O botão <strong>+ Criar backup</strong>, no canto superior direito, abre uma janela para escolher o armazenamento, o modo (snapshot / suspend / stop), a proteção e as notas antes de iniciar um vzdump. A restauração faz-se na interface web Proxmox; o Monitor mostra se o sistema tem cópias recentes, mas não o fluxo de recuperação.",
+    "backupsOutro": "Com permissão de backup, clique em <strong>Comparar configurações</strong> para ver quais opções do Proxmox foram adicionadas, removidas ou alteradas desde o backup. O backup mais recente do mesmo tipo vem selecionado. Você também pode escolher um backup protegido. Apenas os nomes das opções são exibidos. Os arquivos e o conteúdo dos discos ficam fora da comparação. O botão <strong>+ Criar backup</strong>, no canto superior direito, abre uma janela para escolher o armazenamento, o modo (snapshot / suspend / stop), a proteção e as notas antes de iniciar um vzdump. A restauração faz-se na interface web Proxmox; o Monitor mostra se o sistema tem cópias recentes, mas não o fluxo de recuperação.",
     "firewallTitle": "Página 7 — Firewall",
     "actionBarTitle": "Barra de ação inferior",
     "actionBarIntro": "Sempre visível no pé do modal, independentemente da aba ativa:",
@@ -169,7 +170,7 @@
       {
         "section": "Arquivos",
         "endpoint": "/api/lxc/<vmid>/files",
-        "source": "Administradores autenticados podem consultar alguns arquivos e registros do sistema nos contêineres locais em execução. Para visualizar arquivos comuns (até 200 linhas), o contêiner precisa de um shell e de head ou tail. Se estiver disponível, journalctl só lê as últimas 200 entradas do registro do sistema quando você o seleciona. Respostas acima de 64 KiB são rejeitadas. Editar cópia abre uma cópia local da visualização sem filtros de um arquivo do sistema, com até 200 linhas, para editar, substituir texto exato e baixar. Os logs continuam somente leitura e o LXC permanece inalterado. Ao fechar uma cópia alterada, é pedida confirmação antes de descartá-la; apenas um arquivo baixado é mantido. A busca se limita à visualização atual. Pressione Enter ou Shift+Enter para navegar pelos resultados e ative Mostrar contexto para ver as linhas ao redor. A numeração das linhas começa em 1 na visualização. As cores destacam as configurações e os níveis de log mais comuns. Seguir atualiza o log a cada cinco segundos até você pausar, ocultar a aba do navegador, sair da prévia ou ocorrer um erro. Baixar linhas visíveis salva apenas as linhas exibidas em texto simples."
+        "source": "Administradores autenticados podem consultar alguns arquivos e registros do sistema nos contêineres locais em execução. Para visualizar arquivos comuns (até 200 linhas), o contêiner precisa de um shell e de head ou tail. Se estiver disponível, journalctl só lê as últimas 200 entradas do registro do sistema quando você o seleciona. O navegador filtra essas entradas por serviço e pelo nível exato do registro, mesmo durante o acompanhamento em tempo real. Os horários são exibidos em UTC. As reticências (…) substituem mensagens ausentes, binárias ou muito longas. O texto da visualização é rejeitado se exceder 64 KiB. Editar cópia abre uma cópia local da visualização sem filtros de um arquivo do sistema, com até 200 linhas, para editar, substituir texto exato e baixar. Os logs continuam somente leitura e o LXC permanece inalterado. Ao fechar uma cópia alterada, é pedida confirmação antes de descartá-la; apenas um arquivo baixado é mantido. A busca se limita à visualização atual. Pressione Enter ou Shift+Enter para navegar pelos resultados e ative Mostrar contexto para ver as linhas ao redor. A numeração das linhas começa em 1 na visualização. As cores destacam as configurações e os níveis de log mais comuns. Seguir atualiza o log a cada cinco segundos até você pausar, ocultar a aba do navegador, sair da prévia ou ocorrer um erro. Baixar linhas visíveis salva apenas as linhas exibidas em texto simples."
       },
       {
         "section": "Registro de console OCI (aba Logs)",
@@ -179,7 +180,7 @@
       {
         "section": "Backups disponíveis para hóspedes",
         "endpoint": "/api/vms/<vmid>/backups",
-        "source": "<code>pvesm list &lt;storage&gt;</code> filtrado por VMID."
+        "source": "<code>pvesh get /nodes/&lt;node&gt;/storage/&lt;storage&gt;/content --content backup</code> filtrado por VMID."
       },
       {
         "section": "Registro do firewall do sistema convidado (aba Firewall)",

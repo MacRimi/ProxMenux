@@ -48,6 +48,7 @@ EXPECTED = {
     "system.update_chain": "conformant", "system.notification_delivery": "conformant",
     "guests.lxc_fail2ban": "conformant",
     "guests.lxc_ssh_root": "conformant",
+    "guests.lxc_ssh_failures": "conformant",
     "guests.lxc_wildcard_tcp": "unverified",
     "guests.lxc_empty_passwords": "unverified",
     "guests.lxc_nft_input": "unverified",
@@ -236,7 +237,8 @@ class CatalogTests(unittest.TestCase):
 
     def result(self, fn): return evaluate(fn, self.ctx)
 
-    @patch.object(audit_lxc, "_inspect", return_value={audit_lxc.FAIL2BAN: "absent", audit_lxc.LYNIS: (NOW, 80, 0)})
+    @patch.object(audit_lxc, "_inspect", return_value={audit_lxc.FAIL2BAN: "absent", audit_lxc.LYNIS: (NOW, 80, 0),
+                                                       audit_lxc.SSH_FAILURES: (0, 3)})
     def test_every_check_has_a_real_fixture(self, inspect):
         self.ctx.lxc_targets = {101: "a" * 64}
         self.ctx.lxc_activity = {}
@@ -586,6 +588,88 @@ class CatalogTests(unittest.TestCase):
                 c.check_id for c in all_checks if c.area in spec['areas'] or c.check_id in spec['include']}
             self.assertEqual(actual, expected, name)
 
+    def test_backup_age_needs_the_current_kind_after_vmid_reuse(self):
+        stamp = time.strftime("%Y_%m_%d-%H_%M_%S", time.localtime(NOW - 60))
+        iso = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(NOW - 60))
+        for vmid, other, ext, pbs in ((101, "qemu", "vma", "vm"), (200, "lxc", "tar", "ct")):
+            for storage_type, archive in (("dir", f"vzdump-{other}-{vmid}-{stamp}.{ext}.zst {ext}.zst"),
+                                          ("pbs", f"{pbs}/{vmid}/{iso} pbs-{pbs}")):
+                self.ctx.storages[0]["type"] = storage_type
+                for column in ("", f" {vmid}"):
+                    with self.subTest(archive=archive, column=column):
+                        inventory = HEADER + f"backups:backup/{archive} backup 1024{column}\n"
+                        self.ctx.responses[("pvesm", "list", "backups")] = (0, inventory)
+                        result = self.result(checks._last_backup_age)
+                        self.assertEqual({row["vmid"] for row in result["affected"]}, {101, 200})
+                        self.assertFalse(result["incomplete"])
+
+    def test_backup_age_rejects_disagreement_and_keeps_the_older_matching_copy(self):
+        cmd = ("pvesm", "list", "backups")
+        self.ctx.storages[0]["type"] = "pbs"
+        self.ctx.qemu_configs = {}
+        def line(group, vmid, age):
+            stamp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(NOW - age))
+            return f"backups:backup/{group}/{vmid}/{stamp} pbs-{group} backup 1024 101\n"
+        for invalid in (line("ct", 102, 60), line("ct", 101, 60).split()[0] + "\n"):
+            self.ctx.responses[cmd] = (0, HEADER + invalid)
+            self.assertEqual(self.result(checks._last_backup_age)["classification"], "unverified")
+        self.ctx.responses[cmd] = (0, HEADER + line("vm", 101, 60) + line("ct", 101, 7 * 86400))
+        row = self.result(checks._last_backup_age)["affected"][0]
+        self.assertEqual(row["reason_key"], "olderThanSchedule")
+        self.ctx.responses[cmd] = (0, HEADER + line("ct", 101, 60))
+        self.assertEqual(self.result(checks._last_backup_age)["classification"], "conformant")
+
+    def test_backup_age_rejects_other_storage_or_incompatible_volume_type(self):
+        self.ctx.qemu_configs = {}
+        iso = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(NOW - 60))
+        stamp = time.strftime("%Y_%m_%d-%H_%M_%S", time.localtime(NOW - 60))
+        local = f"vzdump-lxc-101-{stamp}.tar.zst tar.zst"
+        snapshot = f"ct/101/{iso} pbs-ct"
+        for kind, other, wrong_type in (("dir", local, snapshot), ("pbs", snapshot, local)):
+            self.ctx.storages[0]["type"] = kind
+            for row in (f"other:backup/{other}", f"backups:backup/{wrong_type}"):
+                for column in ("", " 101"):
+                    with self.subTest(row=row, column=column):
+                        inventory = HEADER + f"{row} backup 1024{column}\n"
+                        self.ctx.responses[("pvesm", "list", "backups")] = (0, inventory)
+                        self.assertEqual(self.result(checks._last_backup_age)["classification"], "unverified")
+
+    def test_pbs_verification_rejects_other_storage_and_local_archives(self):
+        for volid in ("other:backup/ct/101/date", "pbs:backup/vzdump-lxc-101-date.tar.zst"):
+            with self.subTest(volid=volid):
+                other = self.snapshot(volid=volid)
+                self.ctx.responses[PBS_CMD] = (0, json.dumps([other]))
+                self.assertEqual(self.result(checks._backup_verification)["classification"], "unverified")
+                self.ctx.responses[PBS_CMD] = (0, json.dumps([other, self.snapshot("failed", ctime=NOW-10)]))
+                result = self.result(checks._backup_verification)
+                self.assertTrue(result["incomplete"])
+                self.assertEqual(result["affected"][0]["reason_key"], "verificationFailedOnly")
+
+    def test_pbs_verification_and_fallback_stay_with_the_same_guest_kind(self):
+        def grade(*entries):
+            self.ctx.responses[PBS_CMD] = (0, json.dumps(entries))
+            return self.result(checks._backup_verification)
+
+        for vmid, own, other in ((101, "ct", "vm"), (200, "vm", "ct")):
+            def sample(kind, state, age):
+                return self.snapshot(state, vmid=vmid, ctime=NOW - age,
+                                     volid=f"pbs:backup/{kind}/{vmid}/date-{age}")
+            self.assertIsNone(grade(sample(other, "ok", 1)))
+            failure = sample(own, "failed", 10)
+            for old in (sample(other, "ok", 1), sample(other, "ok", 20)):
+                self.assertEqual(grade(failure, old)["affected"][0]["reason_key"],
+                                 "verificationFailedOnly")
+            self.assertEqual(grade(failure, sample(own, "ok", 20))["affected"][0]["reason_key"],
+                             "verificationFailedWithFallback")
+            self.assertEqual(grade(sample(own, "ok", 20), sample(other, "failed", 1))["classification"],
+                             "conformant")
+        for bad in (self.snapshot(subtype="qemu"), self.snapshot(volid="pbs:backup/ct/200/date"),
+                    self.snapshot(volid=None), self.snapshot(ctime=NOW+600)):
+            self.assertEqual(grade(bad)["classification"], "unverified")
+            result = grade(bad, self.snapshot("failed", ctime=NOW-10))
+            self.assertEqual(result["affected"][0]["reason_key"], "verificationFailedOnly")
+            self.assertTrue(result["incomplete"])
+
     def test_backup_verification_newest_not_oldest_and_each_destination(self):
         """The newest copy is what is graded, and never as critical.
 
@@ -753,6 +837,7 @@ class LxcKernelTests(unittest.TestCase):
         self.status = "status: running"
         self.packages = "installed dpkg\n"
         self.lynis = "absent\n"
+        self.ssh_counts = "0 1\n"
         self.argv = []
         run = patch.object(audit_lxc.native, "bounded_run", side_effect=self.probe)
         run.start()
@@ -783,6 +868,10 @@ class LxcKernelTests(unittest.TestCase):
             if isinstance(self.lynis, Exception):
                 raise self.lynis
             return self.lynis
+        if args == list(audit_lxc._SSH_FAILURES):
+            if isinstance(self.ssh_counts, Exception):
+                raise self.ssh_counts
+            return self.ssh_counts
         if args == ["/usr/sbin/sshd", "-T"]:
             if isinstance(self.ssh, Exception):
                 raise self.ssh
@@ -1021,7 +1110,7 @@ class LxcKernelTests(unittest.TestCase):
             if check.check_id in audit_lxc.CHECKS:
                 check.evaluate(self.ctx)
         self.assertEqual(self.argv.count(["pct", "status", "101"]), 2)
-        self.assertEqual(len(self.argv), 11)
+        self.assertEqual(len(self.argv), 12)
         self.status = "status: stopped"
         self.assertEqual(self.result(checks._lxc_nft_input)["affected"][0]["reason_key"], "lxcStopped")
 
@@ -1041,7 +1130,7 @@ class LxcKernelTests(unittest.TestCase):
         checks._lxc_kernel_images(self.ctx)
         self.assertEqual(check(self.ctx)["affected"][0]["reason_key"], "lxcSshRootYes")
         self.assertEqual(check(self.ctx)["classification"], "observation")
-        self.assertEqual(len(self.argv), 6)
+        self.assertEqual(len(self.argv), 7)
 
     def test_invalid_ssh_policy_does_not_leak_or_pass(self):
         self.packages += "installed openssh-server\n"
@@ -1060,6 +1149,62 @@ class LxcKernelTests(unittest.TestCase):
         self.argv.clear()
         self.assertEqual(checks._lxc_ssh_root(self.ctx)["classification"], "unverified")
         self.assertEqual(self.argv, [])
+
+    def test_ssh_failure_observations_require_opt_in_and_share_the_guarded_inventory(self):
+        check = checks._lxc_ssh_failures
+        self.assertIsNone(self.result(check))
+        self.assertFalse(any(args[-1] == audit_lxc._SSH_FAILURES[-1] for args in self.argv))
+        self.packages += "installed openssh-server\n"
+        self.ssh = "permitrootlogin no\n"
+        self.ssh_counts = "2 4\n"
+        checks._lxc_ssh_root(self.ctx)
+        result = check(self.ctx)
+        self.assertEqual(result["summary_params"]["counts"], "101 (2/4)")
+        self.assertEqual(result["classification"], "observation")
+        self.assertEqual(result["affected"][0]["reason_key"], "lxcSshFailures")
+        self.assertEqual(sum(cmd[-1] == audit_lxc._SSH_FAILURES[-1] for cmd in self.argv), 1)
+        self.ssh_counts = "0 200\n"
+        self.assertEqual(self.result(check)["classification"], "conformant")
+        self.status = "status: stopped"
+        self.assertEqual(self.result(check)["affected"][0]["reason_key"], "lxcStopped")
+        self.ctx.lxc_targets = {}
+        self.argv.clear()
+        self.assertIsNone(self.result(check))
+        self.assertEqual(self.argv, [])
+
+    def test_ssh_failure_empty_limited_and_unreadable_samples_cannot_pass(self):
+        self.packages += "installed openssh-server\n"
+        self.ssh = "permitrootlogin no\n"
+        for self.ssh_counts, reason in (("0 0\n", "lxcSshNoEntries"), ("0 201\n", "lxcSshLimited"),
+                                        ("1 201\n", "lxcSshFailures")):
+            result = self.result(checks._lxc_ssh_failures)
+            self.assertEqual(result["affected"][0]["reason_key"], reason)
+            self.assertTrue(result["incomplete"])
+            self.assertNotEqual(result["classification"], "conformant")
+        self.assertEqual(result["summary_params"]["counts"], "101 (1/200)")
+        for self.ssh_counts in ("", "1 0\n", "201 201\n", "1 202\n", "0 1", "0 1\nprivate\n",
+                                audit_lxc.native.ProbeError("timeout"), audit_lxc.native.ProbeError("private")):
+            result = self.result(checks._lxc_ssh_failures)
+            self.assertEqual(result["classification"], "unverified")
+            self.assertEqual(result["affected"][0]["reason_key"], "lxcSshJournalUnknown")
+            self.assertNotIn("private", str(result))
+        self.file.write_text("ostype: debian\nhostname: replaced\n")
+        self.argv.clear()
+        self.assertEqual(self.result(checks._lxc_ssh_failures)["classification"], "unverified")
+        self.assertEqual(self.argv, [])
+
+    def test_ssh_failure_summary_reports_partial_guests_separately(self):
+        samples = ((3, 201), (0, 9), (0, 0), "absent", "lxcStopped")
+        for vmid, sample in enumerate(samples, 101):
+            self.ctx.lxc_targets[vmid] = "a" * 64
+            self.ctx._cache[f"lxc:{vmid}:packages"] = {audit_lxc.SSH_FAILURES: sample}
+        result = checks._lxc_ssh_failures(self.ctx)
+        self.assertEqual(result["summary_params"], {"selected": "101, 102, 103, 105",
+                         "counts": "101 (3/200), 102 (0/9)", "found": 1, "unread": 3})
+        self.assertEqual(result["classification"], "observation")
+        self.assertEqual([(row["vmid"], row["classification"]) for row in result["affected"]],
+                         [(101, "observation"), (103, "unverified"), (105, "unverified")])
+        self.assertTrue(result["incomplete"])
 
     def test_tcp_listener_local_endpoints_only(self):
         check = checks._lxc_wildcard_tcp

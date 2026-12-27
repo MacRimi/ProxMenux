@@ -1494,6 +1494,12 @@
     "backups": {
       "title": "Säkerhetskopieringar",
       "create": "Skapa säkerhetskopia",
+      "compare": "Jämför inställningar",
+      "compareHint": "Ändringar i den aktuella konfigurationen sedan säkerhetskopian skapades. Jämförelsen gäller utvalda Proxmox-inställningar. Filer och diskinnehåll kontrolleras inte.",
+      "compareSame": "Inga skillnader i de jämförda inställningarna.",
+      "compareChanged": "Säkerhetskopian eller den aktuella konfigurationen har ändrats, eller så tillhör säkerhetskopian en annan maskin. Uppdatera listan och försök igen.",
+      "compareIdentity": "Det saknas uppgifter för att bekräfta att säkerhetskopian tillhör den här virtuella maskinen eller LXC-containern.",
+      "compareFailed": "Det gick inte att läsa säkerhetskopian eller den aktuella konfigurationen. Kontrollera lagringen och försök igen.",
       "available": "Tillgängliga säkerhetskopior",
       "loading": "Laddar säkerhetskopior...",
       "empty": "Inga säkerhetskopior hittades",
@@ -1510,6 +1516,9 @@
       "selectHint": "Välj oskyddade säkerhetskopior (upp till 20 per omgång)",
       "selectBackup": "Välj säkerhetskopia",
       "protected": "Skyddad",
+      "verificationOk": "Senaste PBS-verifieringen lyckades",
+      "verificationFailed": "Senaste PBS-verifieringen misslyckades",
+      "verificationUnknown": "Inget resultat från PBS-verifieringen",
       "confirmTitle": "Ta bort {count} säkerhetskopior?",
       "confirmDescription": "Dessa säkerhetskopieringsarkiv för VM/CT {vmid} kommer att tas bort permanent. Skyddade säkerhetskopior är undantagna. Detta tar inte bort gästen.",
       "deleting": "Väntar på att Proxmox ska slutföra borttagningen av de valda arkiven…",
@@ -4838,8 +4847,8 @@
       "checkHostUpdates": "Kontrollera nu efter värduppdateringar — raden Tillgängliga uppdateringar på instrumentpanelen och uppdateringslistan läser vid behov in värdens paketlistor igen och räknar om uppdateringarna.",
       "intelIgpuSriov": "SR-IOV för Intel-iGPU — en Intel-iGPU som stöds blir upp till 7 virtuella GPU:er för VM:ar med kärnans drivrutin, från GPU-menyn eller GPU-kortet i Monitor, medan iGPU:n finns kvar för värden och dess LXC-containrar.",
       "requireOidc": "Kräv OpenID Connect — en administratör som loggat in med OpenID Connect kan göra det till det enda sättet att logga in på Monitor, och ProxMenux-menyn på värden kan återställa inloggning med lösenord om leverantören slutar fungera (bidraget av @jcastro).",
-      "lxcFiles": "Fliken Filer för LXC-containrar — en administratör kan förhandsgranska utvalda logg- och systemfiler i en körande LXC, skrivskyddat, och söka i dem med en träffräknare (bidraget av @jcastro).",
-      "lxcPackageAudit": "LXC-paket i Granskning och rapporter — en granskning kan kontrollera utvalda körande Debian- och Ubuntu-LXC:er efter installerade kärnavbilder och ofullständiga paketinstallationer, och noterar Docker Engine i en privilegierad LXC (bidraget av @jcastro).",
+      "lxcFiles": "Fliken Filer för LXC-containrar — en administratör kan förhandsgranska utvalda logg- och systemfiler samt systemjournalen i en körande LXC, skrivskyddat, söka i dem med markering och träffräknare, följa en logg, hämta de synliga raderna och redigera upp till 200 rader i en lokal kopia; inget skrivs till containern (bidraget av @jcastro).",
+      "lxcPackageAudit": "LXC-kontroller i Granskning och rapporter — en granskning kan kontrollera utvalda körande Debian- och Ubuntu-LXC:er, skrivskyddat, efter paket, OS-support, misslyckade eller omstartande tjänster, Fail2ban, SSH-inloggning som root, nftables, TCP-tjänster på alla gränssnitt, tomma lösenord och befintliga Lynis-rapporter (bidraget av @jcastro).",
       "ociImageTag": "Byt avbildningstagg för OCI-appar — under Hantera installerade OCI-program i ProxMenux-menyn flyttas en fristående applikation som stöds till en annan tagg av samma avbildning, till exempel en nyare fast version, som en uppdatering med backup och återställning (bidraget av @jcastro)."
     }
   },
@@ -7299,6 +7308,10 @@
         "lxcFail2banUnknown": "Det gick inte att verifiera paketets eller tjänstens status",
         "lxcSshUnknown": "Kunde inte verifiera OpenSSH-serverns paket eller policy",
         "lxcSshRootYes": "PermitRootLogin är globalt satt till yes",
+        "lxcSshFailures": "Poster märkta med OpenSSH innehåller meddelanden om misslyckade inloggningar",
+        "lxcSshLimited": "Endast de senaste 200 posterna märkta med OpenSSH granskades",
+        "lxcSshNoEntries": "Inga poster märkta med OpenSSH hittades för perioden",
+        "lxcSshJournalUnknown": "Det gick inte att läsa eller verifiera journalposter märkta med OpenSSH",
         "lxcTcpWildcard": "En TCP-tjänst lyssnar på alla IPv4- eller IPv6-gränssnitt",
         "lxcTcpWildcardUnknown": "Kunde inte kontrollera lyssnande TCP-tjänster",
         "lxcEmptyPassword": "Minst ett konto saknar lösenord",
@@ -7652,6 +7665,14 @@
           "rationale": "Läser PermitRootLogin med sshd -T när OpenSSH-servern är installerad. Inloggning beror också på Match-block, autentiseringsmetoder och tjänstens status. På Ubuntu med socketaktivering misslyckas sshd -T tills den första anslutningen startar tjänsten, så resultatet förblir ej verifierat.",
           "summary": {
             "result": "LXC {selected} · Ja (antal) {found} · Begränsad {restricted} · Nej {disabled} · Paket saknas {absent} · Ej verifierat (antal) {unread}",
+            "evaluationFailed": "Kontrollen kunde inte utvärderas"
+          }
+        },
+        "lxc_ssh_failures": {
+          "title": "Meddelanden om misslyckade SSH-inloggningar i LXC",
+          "rationale": "Granskar upp till 200 av de senaste journalposterna märkta med OpenSSH sedan senaste start, högst 24 timmar bakåt. Märkningen bekräftar inte ursprunget. Ett enstaka felmeddelande är inget bevis för en attack.",
+          "summary": {
+            "result": "LXC {selected} · LXC med felmeddelanden {found} · VMID (meddelanden/granskade poster) {counts} · LXC med ofullständigt eller ej verifierat resultat {unread}",
             "evaluationFailed": "Kontrollen kunde inte utvärderas"
           }
         },
@@ -8442,6 +8463,7 @@
       "lynisReport": "Läs befintliga rapporter utan att köra Lynis.",
       "nftInput": "Kontrollerar även indatakedjor i nftables.",
       "sshRoot": "Läser även den globala OpenSSH-policyn för root.",
+      "sshFailures": "Räknar felmeddelanden i journalposter märkta med OpenSSH.",
       "select": "Välj högst {limit} containrar",
       "fail2ban": "Om Fail2ban är installerat kontrolleras tjänsten och antalet jails och aktiva blockeringar.",
       "empty": "Inga lämpliga Debian- eller Ubuntu-containrar på den här noden.",

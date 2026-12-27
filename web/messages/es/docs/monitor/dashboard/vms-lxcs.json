@@ -116,10 +116,11 @@
     "backupsIntro": "Los backups de esta VM o este LXC se muestran del más reciente al más antiguo. Si algún almacenamiento no responde, la lista puede estar incompleta y se oculta el contador. Si falla la solicitud, la lista anterior se conserva con un aviso y se desactiva la eliminación. Pulsa Actualizar para reintentarlo. Cada fila muestra:",
     "backupsItems": [
       "<strong>Fecha y hora</strong>: momento de la ejecución.",
-      "<strong>Etiqueta de destino</strong> — el almacenamiento donde vive (PBS-Cloud, PBS-Local, NFS-Backup, …) coloreada por estado.",
-      "<strong>Tamaño</strong>: tamaño final en disco del backup."
+      "<strong>Almacenamiento</strong> indica el destino del backup. El color depende del nombre del almacenamiento y es independiente de la verificación.",
+      "<strong>Tamaño</strong>: tamaño final en disco del backup.",
+      "<strong>Verificación de PBS</strong> muestra el último resultado que comunica Proxmox, si lo hay. Actualizar vuelve a consultar el resultado sin iniciar una verificación."
     ],
-    "backupsOutro": "<strong>+ Crear backup</strong> abre un diálogo para elegir el almacenamiento, el modo (snapshot / suspend / stop), la protección y las notas antes de iniciar un vzdump. Para restaurar usa la interfaz web de Proxmox; Monitor muestra los backups recientes del invitado y permite crearlos.",
+    "backupsOutro": "Si tienes permiso de backup, pulsa <strong>Comparar configuración</strong> para ver qué opciones de Proxmox se han añadido, eliminado o modificado desde el backup. Se selecciona el más reciente del mismo tipo. También puedes elegir un backup protegido. Solo se muestran los nombres de las opciones. No se comparan archivos ni el contenido de los discos. <strong>+ Crear backup</strong> abre un diálogo para elegir el almacenamiento, el modo (snapshot / suspend / stop), la protección y las notas antes de iniciar un vzdump. Para restaurar un backup, usa la interfaz web de Proxmox. El Monitor permite crear backups y consultar los más recientes de la VM o del LXC.",
     "firewallTitle": "Pestaña 7 — Cortafuegos",
     "fwIntro": "El firewall de Proxmox de la VM o LXC: su estado, sus reglas y su registro. El Monitor lo lee y lo escribe a través de la API de Proxmox, así que la interfaz web de Proxmox muestra siempre las mismas reglas. Tres secciones:",
     "fwSections": [
@@ -192,7 +193,7 @@
       {
         "section": "Archivos",
         "endpoint": "/api/lxc/<vmid>/files",
-        "source": "Los administradores con sesión iniciada pueden consultar algunos archivos y registros del sistema de los contenedores locales en ejecución. Para consultar archivos normales (hasta 200 líneas), el contenedor necesita un intérprete de comandos y head o tail. Si aparece journalctl, selecciónalo para consultar las últimas 200 entradas del registro del sistema. Abrir la lista no lee el registro. Se rechazan las respuestas de más de 64 KiB. Editar copia abre una copia local de la vista previa sin filtros de un archivo del sistema, hasta 200 líneas, para editarla, reemplazar texto exacto y descargarla. Los logs son de solo lectura y el LXC no cambia. Al cerrar una copia modificada se pide confirmación antes de descartarla; solo se conserva el archivo descargado. La búsqueda se limita a la vista previa actual. Pulsa Intro o Mayús+Intro para pasar de una coincidencia a otra y activa Mostrar contexto para ver las líneas de alrededor. La numeración empieza en 1 en la vista previa. Los colores resaltan los ajustes y los niveles habituales de los logs. Seguir actualiza el log cada cinco segundos hasta que pauses el seguimiento, ocultes la pestaña del navegador, salgas de la vista previa o se produzca un error. Descargar líneas visibles guarda en texto plano solo las líneas que se muestran."
+        "source": "Los administradores con sesión iniciada pueden consultar algunos archivos y registros del sistema de los contenedores locales en ejecución. Para consultar archivos normales (hasta 200 líneas), el contenedor necesita un intérprete de comandos y head o tail. Si aparece journalctl, selecciónalo para consultar las últimas 200 entradas del registro del sistema. Abrir la lista no lee el registro. El navegador filtra esas entradas por servicio y nivel exacto del registro, incluso durante el seguimiento. Las horas se muestran en UTC. Los mensajes ausentes, binarios o demasiado largos se indican con puntos suspensivos (…). Se rechaza el texto de la vista previa si supera los 64 KiB. Editar copia abre una copia local de la vista previa sin filtros de un archivo del sistema, hasta 200 líneas, para editarla, reemplazar texto exacto y descargarla. Los logs son de solo lectura y el LXC no cambia. Al cerrar una copia modificada se pide confirmación antes de descartarla; solo se conserva el archivo descargado. La búsqueda se limita a la vista previa actual. Pulsa Intro o Mayús+Intro para pasar de una coincidencia a otra y activa Mostrar contexto para ver las líneas de alrededor. La numeración empieza en 1 en la vista previa. Los colores resaltan los ajustes y los niveles habituales de los logs. Seguir actualiza el log cada cinco segundos hasta que pauses el seguimiento, ocultes la pestaña del navegador, salgas de la vista previa o se produzca un error. Descargar líneas visibles guarda en texto plano solo las líneas que se muestran."
       },
       {
         "section": "Log de consola OCI (pestaña Logs)",
@@ -202,7 +203,7 @@
       {
         "section": "Backups disponibles para el guest",
         "endpoint": "/api/vms/<vmid>/backups",
-        "source": "<code>pvesm list &lt;storage&gt;</code> filtrado por VMID."
+        "source": "<code>pvesh get /nodes/&lt;node&gt;/storage/&lt;storage&gt;/content --content backup</code> filtrado por VMID."
       },
       {
         "section": "Log de firewall por guest (pestaña Firewall)",

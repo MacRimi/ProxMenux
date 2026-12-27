@@ -116,10 +116,11 @@
     "backupsIntro": "Backups for this VM or LXC appear newest first. If a storage cannot be read, the list may be incomplete. The count is hidden until all storages respond. If the request fails, any previous list stays visible with a warning and deletion is disabled. Choose Refresh to retry. Per row:",
     "backupsItems": [
       "<strong>Timestamp</strong> — date and time of the run.",
-      "<strong>Destination tag</strong> — the storage where it lives (PBS-Cloud, PBS-Local, NFS-Backup, …) coloured by status.",
-      "<strong>Size</strong> — final on-disk size of the backup."
+      "<strong>Storage</strong> identifies the backup destination. Its color depends on the storage name, not the verification result.",
+      "<strong>Size</strong> — final on-disk size of the backup.",
+      "<strong>PBS verification</strong> shows the last result reported by Proxmox, if available. Refresh reads the result again without starting a verification."
     ],
-    "backupsOutro": "The <strong>+ Create Backup</strong> button at the top right opens a dialog to choose the storage, mode (snapshot / suspend / stop), protection and notes before starting a vzdump. Restore lives in the Proxmox web UI — the Monitor exposes the \"is this guest backed up recently?\" view, not the recovery flow.",
+    "backupsOutro": "With backup permission, choose <strong>Compare settings</strong> to see which Proxmox settings were added, removed or changed since a backup. The newest backup of the same type is selected first. You can also choose a protected backup. Only setting names are shown. Files and disk contents are not compared. The <strong>+ Create Backup</strong> button at the top right opens a dialog to choose the storage, mode (snapshot / suspend / stop), protection and notes before starting a vzdump. Restore lives in the Proxmox web UI — the Monitor exposes the \"is this guest backed up recently?\" view, not the recovery flow.",
     "firewallTitle": "Tab 7 — Firewall",
     "fwIntro": "The Proxmox firewall of the guest: its state, its rules and its log. The Monitor reads and writes it through the Proxmox API, so the Proxmox web interface always shows the same rules. Three sections:",
     "fwSections": [
@@ -192,7 +193,7 @@
       {
         "section": "Files",
         "endpoint": "/api/lxc/<vmid>/files",
-        "source": "Signed-in administrators can preview selected system files and logs in running local containers. Previewing regular files (up to 200 lines) requires a shell and head or tail in the container. When available, select journalctl to read up to 200 recent system journal entries. Opening the list does not read the journal. Responses over 64 KiB are rejected. Edit copy opens a local copy of the unfiltered preview of a system file, up to 200 lines, to edit, replace exact text and download. Logs stay read-only and the LXC stays unchanged. Closing a changed copy asks before discarding it; only a downloaded file is kept. Search stays in the current preview. Press Enter or Shift+Enter to move between matches and turn on Show context to see the surrounding lines. Line numbers start at 1 in the preview. Colors highlight settings and common log levels. Follow refreshes the log every five seconds until you pause, hide the browser tab, leave the preview or encounter an error. Download visible lines saves only the lines shown as plain text."
+        "source": "Signed-in administrators can preview selected system files and logs in running local containers. Previewing regular files (up to 200 lines) requires a shell and head or tail in the container. When available, select journalctl to read up to 200 recent system journal entries. Opening the list does not read the journal. The browser filters those entries by service and exact journal level, even while following. Times are in UTC. An ellipsis (…) replaces missing, binary or oversized messages. Preview text over 64 KiB is rejected. Edit copy opens a local copy of the unfiltered preview of a system file, up to 200 lines, to edit, replace exact text and download. Logs stay read-only and the LXC stays unchanged. Closing a changed copy asks before discarding it; only a downloaded file is kept. Search stays in the current preview. Press Enter or Shift+Enter to move between matches and turn on Show context to see the surrounding lines. Line numbers start at 1 in the preview. Colors highlight settings and common log levels. Follow refreshes the log every five seconds until you pause, hide the browser tab, leave the preview or encounter an error. Download visible lines saves only the lines shown as plain text."
       },
       {
         "section": "OCI console log (Logs tab)",
@@ -202,7 +203,7 @@
       {
         "section": "Backups available for guest",
         "endpoint": "/api/vms/<vmid>/backups",
-        "source": "<code>pvesm list &lt;storage&gt;</code> filtered by VMID."
+        "source": "<code>pvesh get /nodes/&lt;node&gt;/storage/&lt;storage&gt;/content --content backup</code> filtered by VMID."
       },
       {
         "section": "Per-guest firewall log (Firewall tab)",
