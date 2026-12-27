@@ -7802,6 +7802,8 @@
         "replicationOverdue": "Older than the job's own schedule allows",
         "retentionNotDeclared": "No retention declared; every copy is kept",
         "retentionOnServer": "Pruned on the backup server, under jobs this node cannot read",
+        "lxcFail2banRunning": "Service running",
+        "lxcFail2banAbsent": "Package not installed",
         "lxcFail2banInactive": "Fail2ban is installed but its service is inactive",
         "lxcFail2banFailed": "The Fail2ban service has failed",
         "lxcFail2banCountsUnknown": "The service is running but jail and ban counts could not be verified",
@@ -7846,6 +7848,8 @@
         "verificationFailedWithFallback": "Verification read the newest copy and it was not intact; an earlier copy did verify",
         "verificationNotRun": "No verification job has read this copy back"
       },
+      "fail2banJails": "Jails",
+      "fail2banBans": "Active bans",
       "lynisTest": "Test",
       "lynisWarning": "Warning",
       "couldNotRead": "Could not be read"

@@ -7339,6 +7339,8 @@
         "replicationOverdue": "Più vecchia di quanto consenta la pianificazione dell’attività",
         "retentionNotDeclared": "Nessuna conservazione dichiarata; tutte le copie sono mantenute",
         "retentionOnServer": "Ripulita sul server di backup da attività che questo nodo non può leggere",
+        "lxcFail2banRunning": "Servizio in esecuzione",
+        "lxcFail2banAbsent": "Pacchetto non installato",
         "lxcFail2banInactive": "Fail2ban è installato ma il servizio è inattivo",
         "lxcFail2banFailed": "Il servizio Fail2ban è in errore",
         "lxcFail2banCountsUnknown": "Il servizio è in esecuzione, ma non è stato possibile verificare il numero di jail e blocchi",
@@ -7383,6 +7385,8 @@
         "verificationFailedWithFallback": "La verifica ha letto la copia più recente e non era integra; una copia precedente è stata verificata",
         "verificationNotRun": "Nessuna attività di verifica ha riletto questa copia"
       },
+      "fail2banJails": "Jail",
+      "fail2banBans": "Blocchi attivi",
       "lynisTest": "Test",
       "lynisWarning": "Avviso",
       "couldNotRead": "Non è stato possibile leggere",

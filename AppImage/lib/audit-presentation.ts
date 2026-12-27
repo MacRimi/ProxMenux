@@ -130,6 +130,13 @@ export function presentFinding(f: PresentedFinding, t: AuditTranslate, locale: s
                  cells: (o: Record<string, unknown>) => string[]): AuditGroup => ({
     title, columns, rows: objects.map(o => ({ cells: cells(o), classification: status(o) })),
   })
+  // Older assessments have only a summary and affected items. Keep
+  // their original presentation rather than parsing the summary.
+  if (f.check_id === "guests.lxc_fail2ban" && records.length) {
+    return [group(label("records"), ["LXC", t("audit.document.state"),
+      label("fail2banJails"), label("fail2banBans")], records,
+      o => [clean(o.vmid), reason(o), clean(o.jails) || "—", clean(o.bans) || "—"])]
+  }
   if (f.check_id === "storage.connected_storage") {
     const storages = Array.isArray(evidenceObject?.storages)
       ? evidenceObject!.storages.filter((o: unknown) => o && typeof o === "object") : []

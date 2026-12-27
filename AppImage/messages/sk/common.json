@@ -7491,6 +7491,8 @@
         "replicationOverdue": "Staršia, než pripúšťa vlastný kalendár úlohy",
         "retentionNotDeclared": "Bez deklarovanej retencie; uchovávajú sa všetky kópie",
         "retentionOnServer": "Čistí sa na zálohovacom serveri, úlohami, ktoré tento uzol nevidí",
+        "lxcFail2banRunning": "Služba je spustená",
+        "lxcFail2banAbsent": "Balík nie je nainštalovaný",
         "lxcFail2banInactive": "Fail2ban je nainštalovaný, ale služba je neaktívna",
         "lxcFail2banFailed": "Služba Fail2ban zlyhala",
         "lxcFail2banCountsUnknown": "Služba je spustená, ale počet pravidiel jail a blokovaní sa nepodarilo overiť",
@@ -7535,6 +7537,8 @@
         "verificationFailedWithFallback": "Overenie prečítalo najnovšiu kópiu a nebola neporušená; staršia kópia overená bola",
         "verificationNotRun": "Túto kópiu nespätne neprečítala žiadna overovacia úloha"
       },
+      "fail2banJails": "Jaily",
+      "fail2banBans": "Aktívne blokovania",
       "lynisTest": "Test",
       "lynisWarning": "Upozornenie",
       "couldNotRead": "Nepodarilo sa prečítať"

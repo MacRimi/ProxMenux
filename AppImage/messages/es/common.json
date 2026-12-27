@@ -7492,6 +7492,8 @@
         "replicationOverdue": "Más antigua de lo que permite el calendario del propio trabajo",
         "retentionNotDeclared": "Sin retención declarada; se conservan todas las copias",
         "retentionOnServer": "Se poda en el servidor de backup, con trabajos que este nodo no puede leer",
+        "lxcFail2banRunning": "Servicio en ejecución",
+        "lxcFail2banAbsent": "Paquete sin instalar",
         "lxcFail2banInactive": "Fail2ban está instalado, pero el servicio está inactivo",
         "lxcFail2banFailed": "El servicio de Fail2ban ha fallado",
         "lxcFail2banCountsUnknown": "El servicio está en ejecución, pero no se pudo verificar el número de jails y bloqueos",
@@ -7536,6 +7538,8 @@
         "verificationFailedWithFallback": "La verificación leyó la copia más reciente y no resultó íntegra; una copia anterior sí se verificó",
         "verificationNotRun": "Ningún trabajo de verificación ha leído esta copia"
       },
+      "fail2banJails": "Jails",
+      "fail2banBans": "Bloqueos activos",
       "lynisTest": "Test",
       "lynisWarning": "Aviso",
       "couldNotRead": "No se pudo leer",
