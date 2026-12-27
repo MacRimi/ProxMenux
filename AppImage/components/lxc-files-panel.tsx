@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { ChevronDown, ChevronUp, Download, FolderOpen, Pause, Play, RefreshCw, X } from "lucide-react"
 import { useT } from "@/lib/i18n/provider"
 import { fetchApi } from "../lib/api-config"
-import { copyMatches, keepTabs, replaceInCopy, previewPrefix, previewTone, searchPreview, stepMatch, type FileTabs } from "../lib/lxc-file-search"
+import { copyChanges, copyMatches, keepTabs, replaceInCopy, previewPrefix, previewTone, searchPreview, stepMatch, type FileTabs } from "../lib/lxc-file-search"
 import { OptionSelect } from "./option-select"
 import { Button } from "./ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "./ui/dialog"
@@ -17,6 +17,7 @@ function CopyEditor({ text, path, download }: {
   text: string, path: string, download: (copy: string) => void
 }) {
   const t = useT()
+  const [comparing, setComparing] = useState(false)
   const [copy, setCopy] = useState<string>()
   const [find, setFind] = useState("")
   const [replacement, setReplacement] = useState("")
@@ -24,6 +25,7 @@ function CopyEditor({ text, path, download }: {
   const editor = useRef<HTMLTextAreaElement>(null)
   const replaced = useRef<[number, number] | undefined>(undefined)
   const numbers = useRef<HTMLPreElement>(null)
+  const changes = useMemo(() => comparing && copy !== undefined ? copyChanges(text, copy) : undefined, [comparing, text, copy])
   const matches = useMemo(() => copyMatches(copy ?? "", find), [copy, find])
   const result = copy === undefined ? undefined : replaceInCopy(copy, find, replacement)
   const at = matches[current]
@@ -62,6 +64,7 @@ function CopyEditor({ text, path, download }: {
   return (
     <Dialog open={copy !== undefined} onOpenChange={open => {
       if (!open && copy !== text && !window.confirm(t("vmLxc.files.discard"))) return
+      setComparing(false)
       setCopy(open ? text : undefined)
       setCurrent(-1)
       replaced.current = undefined
@@ -74,7 +77,7 @@ function CopyEditor({ text, path, download }: {
       <DialogContent className="max-h-[95dvh] w-[96vw] max-w-3xl overflow-auto">
         <DialogTitle className="break-all pr-6">{path}</DialogTitle>
         <DialogDescription>{t("vmLxc.files.copyHint")}</DialogDescription>
-        <div className="flex flex-wrap gap-2">
+        <div className={comparing ? "hidden" : "flex flex-wrap gap-2"}>
           <Input className="min-w-32 flex-1" value={find} onChange={e => { setFind(e.target.value); setCurrent(-1); replaced.current = undefined }}
             onKeyDown={e => {
               if (e.key === "Enter" && !e.nativeEvent.isComposing) {
@@ -97,7 +100,7 @@ function CopyEditor({ text, path, download }: {
               t("vmLxc.files.match", { current: current + 1, total: matches.length }))}
           </span>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className={comparing ? "hidden" : "flex flex-wrap gap-2"}>
           <Input className="min-w-32 flex-1" value={replacement} onChange={e => setReplacement(e.target.value)}
             aria-label={t("vmLxc.files.with")} placeholder={t("vmLxc.files.with")}
             autoComplete="off" autoCapitalize="off" spellCheck={false} maxLength={256} />
@@ -106,8 +109,22 @@ function CopyEditor({ text, path, download }: {
           <Button variant="outline" disabled={result == null || result === copy}
             onClick={() => { if (result != null) changeCopy(result) }}>{t("vmLxc.files.replace")}</Button>
         </div>
-        {result === null && <p role="alert">{t("vmLxc.files.replace")} · {t("vmLxc.files.tooLong")}</p>}
-        <div className="flex h-[42dvh] min-w-0 overflow-hidden rounded border font-mono text-sm leading-6">
+        {!comparing && result === null && <p role="alert">{t("vmLxc.files.replace")} · {t("vmLxc.files.tooLong")}</p>}
+        {changes === null && <p role="alert">{t("vmLxc.files.compareLimit")}</p>}
+        {changes && (
+          <div className="min-w-0 space-y-2">
+            <p className="text-sm">{t("vmLxc.files.compareHint")}</p>
+            <pre tabIndex={0} aria-label={t("vmLxc.files.compare")}
+              className="h-[42dvh] overflow-auto rounded border bg-card p-2 text-sm leading-6">
+              {changes.map(({ added, number, line }, index) => (
+                <span key={index} className={added ? "text-green-700 dark:text-green-300" : "text-red-700 dark:text-red-300"}>
+                  {added ? "+" : "-"}{number} {line}{"\n"}
+                </span>
+              ))}
+            </pre>
+          </div>
+        )}
+        <div className={comparing ? "hidden" : "flex h-[42dvh] min-w-0 overflow-hidden rounded border font-mono text-sm leading-6"}>
           <pre aria-hidden ref={numbers} className="overflow-hidden bg-muted px-2 py-2 text-right text-muted-foreground">
             {copy?.split("\n").map((_, i) => i + 1).join("\n")}
           </pre>
@@ -120,7 +137,12 @@ function CopyEditor({ text, path, download }: {
             }}
             onChange={e => changeCopy(e.target.value)} />
         </div>
-        <Button onClick={() => { if (copy !== undefined) download(copy) }}>{t("vmLxc.files.saveCopy")}</Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" disabled={copy === text} onClick={() => setComparing(!comparing)}>
+            {t(comparing ? "vmLxc.files.editCopy" : "vmLxc.files.compare")}
+          </Button>
+          <Button onClick={() => { if (copy !== undefined) download(copy) }}>{t("vmLxc.files.saveCopy")}</Button>
+        </div>
       </DialogContent>
     </Dialog>
   )

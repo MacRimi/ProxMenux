@@ -816,6 +816,9 @@ async function verifyFilePreview() {
   await click(button("Edit copy"))
   const draft = labelled("Edit copy")
   await waitFor(`${draft}?.value === "NAME=Example"`)
+  const copyButton = name => `[...${draft}.closest('[role=dialog]').querySelectorAll('button')].find(el => el.textContent === ${JSON.stringify(name)})`
+  const comparison = labelled("Compare changes")
+  assert.equal(await evaluate(`${copyButton("Compare changes")}.disabled`), true)
   const setDraftField = (label, value) => evaluate(`(() => {
     const field = ${labelled(label)}
     Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), "value").set.call(field, ${JSON.stringify(value)})
@@ -871,6 +874,22 @@ async function verifyFilePreview() {
   await setDraftField("Replace with", "$&<b>copy</b>")
   await click(`[...document.querySelectorAll("button")].find(b => b.textContent === "Replace all")`)
   await waitFor(`${draft}.value === "NAME=$&<b>copy</b>"`)
+  // The comparison is local, renders markup literally and never replaces
+  // the editor contents, the download or the underlying guest preview.
+  await click(copyButton("Compare changes"))
+  await waitFor(`Boolean(${comparison})`)
+  assert.equal(await evaluate(`${comparison}.textContent`), "-1 NAME=Example\n+1 NAME=$&<b>copy</b>\n")
+  assert.equal(await evaluate(`${comparison}.querySelector("b")`), null)
+  await click(copyButton("Edit copy"))
+  await waitFor(`!${comparison} && ${draft}.value === "NAME=$&<b>copy</b>"`)
+  await setDraftField("Edit copy", "\n".repeat(1000))
+  await click(copyButton("Compare changes"))
+  await waitFor(`${draft}.closest('[role=dialog]').textContent.includes("1,000 lines") && !${comparison}`)
+  await click(copyButton("Edit copy"))
+  await setDraftField("Edit copy", "NAME=$&<b>copy</b>")
+  await click(copyButton("Compare changes"))
+  await waitFor(`Boolean(${comparison})`)
+  console.log("LXC copy comparison: unchanged, escaped changes, line limit, return to editing and download")
   const captureDownload = () => evaluate(`(() => {
     delete window.previewText
     const click = HTMLAnchorElement.prototype.click
