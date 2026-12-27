@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from "react"
 import useSWR from "swr"
 import { Card, CardContent, CardHeader, CardTitle } from "./ui/card"
 import { Progress } from "./ui/progress"
+import { ZfsPoolSummary, type ZfsPoolTotals } from "./zfs-pool-totals"
 import { Badge } from "./ui/badge"
 import { Cpu, MemoryStick, Thermometer, Server, Zap, AlertCircle, HardDrive, Network, ChevronRight, Database } from "lucide-react"
 import { DatastoreUsageRow, type PBSDatastore } from "./pbs-datastore-usage"
@@ -14,12 +15,15 @@ import { NetworkTrafficChart } from "./network-traffic-chart"
 import { TemperatureDetailModal } from "./temperature-detail-modal"
 import { ProcessDetailModal } from "./process-detail-modal"
 import { AvailableUpdatesModal } from "./available-updates-modal"
+import { CheckHostUpdatesButton, HostUpdatesCheckMessage, useHostUpdatesCheck } from "./check-host-updates"
+import type { HostUpdatesCheckResult } from "../lib/host-updates-check"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select"
 import { fetchApi } from "../lib/api-config"
 import { formatNetworkTraffic, getNetworkUnit } from "../lib/format-network"
 import { formatStorage } from "../lib/utils"
-import { getCountFormKey, useI18n, useT } from "../lib/i18n/provider"
+import { getCountFormKey, getDiskCountKey, useI18n } from "../lib/i18n/provider"
 import { isOciGuest } from "../lib/guest-type"
+import { cpuTempLevel, TEMP_LEVEL_HEX } from "../lib/health-thresholds"
 import { Area, AreaChart, ResponsiveContainer } from "recharts"
 
 interface TempDataPoint {
@@ -39,6 +43,7 @@ interface SystemData {
   // The sensor the temperature comes from, and the module that would give
   // the CPU's own sensor when it is not loaded (k10temp, coretemp).
   temperature_sensor?: string | null
+  temperature_packages?: number[] // one per processor, when there are several
   temperature_driver_hint?: string | null
   temperature_sparkline?: TempDataPoint[]
   uptime: string
@@ -68,6 +73,7 @@ interface VMData {
 }
 
 interface StorageData {
+  zfs_pool_totals?: ZfsPoolTotals | null
   total: number
   total_bytes?: number
   used: number
@@ -190,8 +196,7 @@ interface PBSOverviewStatus {
 }
 
 export function SystemOverview({ product = "pve", active = true }: { product?: "pve" | "pbs"; active?: boolean } = {}) {
-  const t = useT()
-  const { language } = useI18n()
+  const { language, t } = useI18n()
   const isPbs = product === "pbs"
   // On Proxmox Backup Server the datastores take the place of guests and PVE storage.
   const { data: pbsStatus, error: pbsError } = useSWR<PBSOverviewStatus>(
@@ -220,6 +225,9 @@ export function SystemOverview({ product = "pve", active = true }: { product?: "
   const [cpuProcModalOpen, setCpuProcModalOpen] = useState(false)
   const [memProcModalOpen, setMemProcModalOpen] = useState(false)
   const [updatesModalOpen, setUpdatesModalOpen] = useState(false)
+  const applyCheckedUpdates = (result: HostUpdatesCheckResult) =>
+    setSystemData((current) => current ? { ...current, available_updates: result.count } : current)
+  const updatesCheck = useHostUpdatesCheck(applyCheckedUpdates)
 
   useEffect(() => {
     const fetchAllData = async () => {
@@ -349,8 +357,8 @@ export function SystemOverview({ product = "pve", active = true }: { product?: "
 
   const getTemperatureStatus = (temp: number) => {
     if (temp === 0) return { status: t("app.notAvailable"), color: "bg-gray-500/10 text-gray-500 border-gray-500/20" }
-    if (temp < 60) return { status: t("status.normal"), color: "bg-green-500/10 text-green-500 border-green-500/20" }
-    if (temp < 75) return { status: t("status.warm"), color: "bg-yellow-500/10 text-yellow-500 border-yellow-500/20" }
+    if (cpuTempLevel(temp) === "normal") return { status: t("status.normal"), color: "bg-green-500/10 text-green-500 border-green-500/20" }
+    if (cpuTempLevel(temp) === "warm") return { status: t("status.warm"), color: "bg-yellow-500/10 text-yellow-500 border-yellow-500/20" }
     return { status: t("status.hot"), color: "bg-red-500/10 text-red-500 border-red-500/20" }
   }
 
@@ -641,20 +649,26 @@ export function SystemOverview({ product = "pve", active = true }: { product?: "
                 {tempStatus.status}
               </Badge>
             </div>
+            {/* Several processors: the figure is the hottest one's; each one below. */}
+            {systemData.temperature > 0 && (systemData.temperature_packages?.length ?? 0) > 1 && (
+              <p className="mt-1 text-xs text-muted-foreground">
+                {systemData.temperature_packages!.map((value, index) => `CPU ${index + 1} ${Math.round(value)}°C`).join(" · ")}
+              </p>
+            )}
             {systemData.temperature > 0 && systemData.temperature_sparkline && systemData.temperature_sparkline.length > 1 ? (
               <div className="mt-2 h-10">
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart data={systemData.temperature_sparkline} margin={{ top: 0, right: 0, left: 0, bottom: 0 }}>
                     <defs>
                       <linearGradient id="tempSparkGradient" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor={systemData.temperature >= 75 ? "#ef4444" : systemData.temperature >= 60 ? "#f59e0b" : "#22c55e"} stopOpacity={0.3} />
-                        <stop offset="100%" stopColor={systemData.temperature >= 75 ? "#ef4444" : systemData.temperature >= 60 ? "#f59e0b" : "#22c55e"} stopOpacity={0} />
+                        <stop offset="0%" stopColor={TEMP_LEVEL_HEX[cpuTempLevel(systemData.temperature)]} stopOpacity={0.3} />
+                        <stop offset="100%" stopColor={TEMP_LEVEL_HEX[cpuTempLevel(systemData.temperature)]} stopOpacity={0} />
                       </linearGradient>
                     </defs>
                     <Area
                       type="monotone"
                       dataKey="value"
-                      stroke={systemData.temperature >= 75 ? "#ef4444" : systemData.temperature >= 60 ? "#f59e0b" : "#22c55e"}
+                      stroke={TEMP_LEVEL_HEX[cpuTempLevel(systemData.temperature)]}
                       strokeWidth={1.5}
                       fill="url(#tempSparkGradient)"
                       dot={false}
@@ -699,7 +713,7 @@ export function SystemOverview({ product = "pve", active = true }: { product?: "
         sort="mem"
       />
 
-      <AvailableUpdatesModal open={updatesModalOpen} onOpenChange={setUpdatesModalOpen} />
+      <AvailableUpdatesModal open={updatesModalOpen} onOpenChange={setUpdatesModalOpen} updatesCheck={updatesCheck} />
 
       <NodeMetricsCharts />
 
@@ -759,6 +773,8 @@ export function SystemOverview({ product = "pve", active = true }: { product?: "
                   ) : null
                 })()}
 
+                <ZfsPoolSummary totals={storageData.zfs_pool_totals} overview />
+
                 <div className="space-y-2 pb-3 border-b border-border">
                   <div className="flex justify-between items-center">
                     <span className="text-sm text-muted-foreground">{t("overview.totalCapacity")}</span>
@@ -771,7 +787,7 @@ export function SystemOverview({ product = "pve", active = true }: { product?: "
                   <div className="flex justify-between items-center">
                     <span className="text-sm text-muted-foreground">{t("overview.physicalDisks")}</span>
                     <span className="text-sm font-semibold text-foreground">
-                      {storageData.disk_count} {storageData.disk_count === 1 ? t("overview.diskSingular") : t("overview.diskPlural")}
+                      {storageData.disk_count} {t(getDiskCountKey(language, "overview", storageData.disk_count))}
                     </span>
                   </div>
                 </div>
@@ -987,21 +1003,35 @@ export function SystemOverview({ product = "pve", active = true }: { product?: "
               <span className="text-muted-foreground">{t("overview.kernel")}</span>
               <span className="text-foreground font-mono text-sm">{systemData.kernel_version || "Linux"}</span>
             </div>
-            {systemData.available_updates !== undefined && systemData.available_updates > 0 && (
-              <div className="flex justify-between">
+            {systemData.available_updates !== undefined && (systemData.available_updates > 0 || updatesCheck.canCheck) && (
+              <div className="flex justify-between items-center gap-2">
                 <span className="text-muted-foreground">{t("overview.availableUpdates")}</span>
-                <button
-                  type="button"
-                  onClick={() => setUpdatesModalOpen(true)}
-                  title={t("overview.updates.title")}
-                  className="rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-yellow-500/40"
-                >
-                  <Badge variant="outline" className="cursor-pointer bg-yellow-500/10 text-yellow-500 border-yellow-500/20 hover:bg-yellow-500/20">
-                    {systemData.available_updates} {t("overview.packages")}
-                  </Badge>
-                </button>
+                <div className="flex items-center gap-2 min-w-0">
+                  {systemData.available_updates > 0 ? (
+                    <button
+                      type="button"
+                      onClick={() => setUpdatesModalOpen(true)}
+                      title={t("overview.updates.title")}
+                      className="rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-yellow-500/40"
+                    >
+                      <Badge variant="outline" className="cursor-pointer bg-yellow-500/10 text-yellow-500 border-yellow-500/20 hover:bg-yellow-500/20">
+                        {systemData.available_updates} {t("overview.packages")}
+                      </Badge>
+                    </button>
+                  ) : (
+                    <span className="text-sm text-muted-foreground">{t("overview.updates.noneShort")}</span>
+                  )}
+                  {updatesCheck.canCheck && (
+                    <CheckHostUpdatesButton
+                      checking={updatesCheck.checking}
+                      onClick={updatesCheck.check}
+                      className="h-7 px-2.5 text-xs"
+                    />
+                  )}
+                </div>
               </div>
             )}
+            <HostUpdatesCheckMessage error={updatesCheck.error} className="text-right" />
           </CardContent>
         </Card>
 

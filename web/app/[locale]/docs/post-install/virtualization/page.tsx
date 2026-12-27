@@ -33,7 +33,6 @@ export default async function PostInstallVirtualizationPage({
       vfio: {
         whoItems: string[]
         bootRows: BootRow[]
-        pathItems: string[]
       }
       related: { items: RelatedItem[] }
     } } }
@@ -42,7 +41,6 @@ export default async function PostInstallVirtualizationPage({
   const guestRows = v.guestAgent.rows
   const whoItems = v.vfio.whoItems
   const bootRows = v.vfio.bootRows
-  const pathItems = v.vfio.pathItems
   const relatedItems = v.related.items
 
   const code = (chunks: React.ReactNode) => <code>{chunks}</code>
@@ -140,14 +138,13 @@ export default async function PostInstallVirtualizationPage({
       <CopyableCode
         code={`# Intel CPU → intel_iommu=on
 # AMD CPU   → amd_iommu=on
-# Plus these in both cases:
-iommu=pt
-pcie_acs_override=downstream,multifunction`}
+# Plus this in both cases:
+iommu=pt`}
         className="my-4"
       />
 
-      <Callout variant="warning" title={t("vfio.acsTitle")}>
-        {t.rich("vfio.acsBody", { code, strong })}
+      <Callout variant="info" title={t("vfio.acsNoteTitle")}>
+        {t.rich("vfio.acsNoteBody", { code })}
       </Callout>
 
       <p className="mb-3 text-gray-800 leading-relaxed">
@@ -161,31 +158,12 @@ vfio_virqfd   # only on kernels < 6.2 (merged into vfio in 6.2+)`}
         className="my-4"
       />
 
-      <p className="mb-3 text-gray-800 leading-relaxed">
-        {t.rich("vfio.blacklistIntro", { code })}
-      </p>
-      <CopyableCode
-        code={`nouveau
-lbm-nouveau
-radeon
-nvidia
-nvidiafb
-options nouveau modeset=0`}
-        className="my-4"
-      />
-
-      <Callout variant="warning" title={t("vfio.blacklistTitle")}>
-        {t.rich("vfio.blacklistBody", { em, strong, link: nvidiaHostLink })}
+      <Callout variant="info" title={t("vfio.driversTitle")}>
+        {t.rich("vfio.driversBody", { code, link: nvidiaHostLink })}
       </Callout>
 
-      <ul className="list-disc pl-6 space-y-1 text-gray-800 mb-4">
-        {pathItems.map((_, idx) => (
-          <li key={idx}>{t.rich(`vfio.pathItems.${idx}`, { strong, code })}</li>
-        ))}
-      </ul>
-
       <Callout variant="warning" title={t("vfio.rebootTitle")}>
-        {t.rich("vfio.rebootBody", { code })}
+        {t.rich("vfio.rebootBodyModules", { code })}
       </Callout>
 
       <h3 className="text-lg font-semibold mt-6 mb-2 text-gray-900">{t("vfio.verifyTitle")}</h3>

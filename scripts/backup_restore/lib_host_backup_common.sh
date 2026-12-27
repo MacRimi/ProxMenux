@@ -167,7 +167,14 @@ hb_boot_config_files() {
 # Proxmox writes the files of /etc/pve to "<name>.tmp.<pid>" and renames
 # them: those files come and go while rsync runs and hold nothing to restore.
 hb_pmxcfs_excludes() {
-    printf '%s\n' '--exclude=*.tmp.[0-9]*'
+    # In rsync globs * also matches non-digits (e.g. nas.tmp.1.pw).
+    # Keep directories and match only numeric Linux PIDs (up to 7 digits).
+    local digits='' width
+    printf '%s\n' '--include=*/'
+    for width in {1..7}; do
+        digits+='[0-9]'
+        printf '%s\n' "--exclude=*.tmp.$digits"
+    done
 }
 
 # Copies a directory of the payload. A file deleted while rsync reads the
@@ -721,6 +728,9 @@ hb_prepare_staging() {
     : > "$missing_file"
     : > "$failed_file"
 
+    # Keep the snapshot outside rootfs until all directory copies finish:
+    # hb_copy_dir clears the destination on every attempt, including the first.
+    local snapshot_dir="$staging_root/pmxcfs" snapshot_name=''
     # pmxcfs (/etc/pve) is served from this SQLite DB with pve-cluster
     # running. A plain rsync of the raw file can catch it mid-WAL
     # checkpoint. sqlite3's `.backup` is the canonical way to grab a
@@ -728,28 +738,16 @@ hb_prepare_staging() {
     # documented advice. The raw file is also kept as `.raw-fallback`
     # for environments without sqlite3.
     if [[ -f /var/lib/pve-cluster/config.db ]]; then
-        mkdir -p "$staging_root/rootfs/var/lib/pve-cluster"
-        if command -v sqlite3 >/dev/null 2>&1; then
-            if sqlite3 /var/lib/pve-cluster/config.db \
-                ".backup '$staging_root/rootfs/var/lib/pve-cluster/config.db'" 2>/dev/null; then
-                echo "pmxcfs_config_db=sqlite_backup" >> "$staging_root/metadata/run_info.env.tmp"
-            else
-                if cp -a /var/lib/pve-cluster/config.db \
-                    "$staging_root/rootfs/var/lib/pve-cluster/config.db.raw-fallback"; then
-                    echo "pmxcfs_config_db=raw_fallback" >> "$staging_root/metadata/run_info.env.tmp"
-                else
-                    echo "/var/lib/pve-cluster/config.db" >> "$failed_file"
-                    copy_failed=1
-                fi
-            fi
+        mkdir -p "$snapshot_dir" || return 1
+        if command -v sqlite3 >/dev/null 2>&1 &&
+            sqlite3 /var/lib/pve-cluster/config.db \
+                ".backup '$snapshot_dir/config.db'" 2>/dev/null; then
+            snapshot_name=config.db
+        elif cp -a /var/lib/pve-cluster/config.db "$snapshot_dir/config.db.raw-fallback"; then
+            snapshot_name=config.db.raw-fallback
         else
-            if cp -a /var/lib/pve-cluster/config.db \
-                "$staging_root/rootfs/var/lib/pve-cluster/config.db.raw-fallback"; then
-                echo "pmxcfs_config_db=raw_fallback" >> "$staging_root/metadata/run_info.env.tmp"
-            else
-                echo "/var/lib/pve-cluster/config.db" >> "$failed_file"
-                copy_failed=1
-            fi
+            echo "/var/lib/pve-cluster/config.db" >> "$failed_file"
+            copy_failed=1
         fi
     fi
 
@@ -790,7 +788,7 @@ hb_prepare_staging() {
             )
 
             # /var/lib/pve-cluster: skip the raw config.db and its WAL/SHM
-            # sidecars — they were already captured atomically above via
+            # sidecars — the snapshot is staged separately via
             # sqlite3 .backup (or as raw-fallback when sqlite3 isn't
             # available). Everything else in the directory (backup subdir,
             # auxiliary state) is safe to rsync live.
@@ -865,6 +863,19 @@ hb_prepare_staging() {
             fi
         fi
     done
+
+    if (( ! copy_failed )) && [[ -n "$snapshot_name" ]]; then
+        target="$staging_root/rootfs/var/lib/pve-cluster"
+        local snapshot_kind=sqlite_backup
+        [[ "$snapshot_name" == config.db ]] || snapshot_kind=raw_fallback
+        if mkdir -p "$target" && mv -fT "$snapshot_dir/$snapshot_name" "$target/$snapshot_name" &&
+            rm -rf "$snapshot_dir"; then
+            echo "pmxcfs_config_db=$snapshot_kind" >> "$staging_root/metadata/run_info.env.tmp"
+        else
+            echo "/var/lib/pve-cluster/config.db" >> "$failed_file"
+            copy_failed=1
+        fi
+    fi
 
     if ! hb_snapshot_backup_job_states "$staging_root"; then
         echo "$HB_BACKUP_JOBS_DIR (timer state)" >> "$failed_file"
@@ -1209,9 +1220,19 @@ hb_configure_pbs_manual() {
             "$HB_UI_INPUT_H" "$HB_UI_INPUT_W" "PBS-$(date +%m%d)" 3>&1 1>&2 2>&3) || return 1
         [[ -z "$name" ]] && return 1
         # Same rule as the Monitor, so jobs can always refer to it.
-        [[ "$name" =~ ^[A-Za-z0-9_-]+$ ]] && break
-        dialog --backtitle "ProxMenux" \
-            --msgbox "$(hb_translate "Invalid name. Use only letters, numbers, hyphens and underscores.")" 8 74
+        if [[ ! "$name" =~ ^[A-Za-z0-9_-]+$ ]]; then
+            dialog --backtitle "ProxMenux" \
+                --msgbox "$(hb_translate "Invalid name. Use only letters, numbers, hyphens and underscores.")" 8 74
+            continue
+        fi
+        # The secret and the fingerprint are kept under the name: a name
+        # already in use would join them to another destination.
+        if hb_pbs_destinations | awk -F'|' -v n="$name" '$2 == n { found = 1 } END { exit !found }'; then
+            dialog --backtitle "ProxMenux" \
+                --msgbox "$(hb_translate "This name is already in use. Choose another one.")" 8 74
+            continue
+        fi
+        break
     done
 
     user=$(dialog --backtitle "ProxMenux" --title "$(hb_translate "Add PBS")" \
@@ -1280,12 +1301,18 @@ hb_configure_pbs_manual() {
     local cfg_line="${name}|${repo}"
     local manual_cfg="$HB_STATE_DIR/pbs-manual-configs.txt"
     touch "$manual_cfg"
-    grep -Fxq "$cfg_line" "$manual_cfg" || echo "$cfg_line" >> "$manual_cfg"
+    # One line per name, as the Monitor writes it.
+    awk -F'|' -v n="$name" '$1 != n' "$manual_cfg" > "${manual_cfg}.tmp.$$" \
+        && echo "$cfg_line" >> "${manual_cfg}.tmp.$$" \
+        && chmod 600 "${manual_cfg}.tmp.$$" && mv -f "${manual_cfg}.tmp.$$" "$manual_cfg"
     printf '%s' "$secret" > "$HB_STATE_DIR/pbs-pass-${name}.txt"
     chmod 600 "$HB_STATE_DIR/pbs-pass-${name}.txt"
     if [[ -n "$fingerprint" ]]; then
         printf '%s' "$fingerprint" > "$HB_STATE_DIR/pbs-fingerprint-${name}.txt"
         chmod 600 "$HB_STATE_DIR/pbs-fingerprint-${name}.txt"
+    else
+        # A pin saved before never stays with a new secret.
+        rm -f "$HB_STATE_DIR/pbs-fingerprint-${name}.txt"
     fi
     if [[ -n "$namespace" ]]; then
         printf '%s' "$namespace" > "$HB_STATE_DIR/pbs-namespace-${name}.txt"
@@ -1342,9 +1369,21 @@ hb_select_pbs_repository() {
                 dialog --backtitle "ProxMenux" \
                     --msgbox "$(hb_translate "Password cannot be empty.")" 8 50
             done
-            mkdir -p "$HB_STATE_DIR"
-            printf '%s' "$HB_PBS_SECRET" > "$HB_STATE_DIR/pbs-pass-${HB_PBS_NAME}.txt"
-            chmod 600 "$HB_STATE_DIR/pbs-pass-${HB_PBS_NAME}.txt"
+            # Kept for next time under the name of the destination. The file
+            # belongs to a destination added in ProxMenux: a storage that
+            # shares its name uses the password for this run only.
+            local other shared=0
+            if [[ "${HB_PBS_SOURCES[$sel]}" == "proxmox" ]]; then
+                for other in "${!HB_PBS_NAMES[@]}"; do
+                    [[ "$other" != "$sel" && "${HB_PBS_NAMES[$other]}" == "$HB_PBS_NAME" \
+                       && "${HB_PBS_SOURCES[$other]}" == "manual" ]] && shared=1
+                done
+            fi
+            if (( ! shared )); then
+                mkdir -p "$HB_STATE_DIR"
+                printf '%s' "$HB_PBS_SECRET" > "$HB_STATE_DIR/pbs-pass-${HB_PBS_NAME}.txt"
+                chmod 600 "$HB_STATE_DIR/pbs-pass-${HB_PBS_NAME}.txt"
+            fi
         fi
     fi
 }
@@ -2271,6 +2310,31 @@ hb_ask_pbs_encryption() {
 # ==========================================================
 # BORG
 # ==========================================================
+# A job .env value is evaluated only when it is one shell word quoted the way
+# shlex.quote (Monitor) and printf %q (menu) write it: quoted runs, escaped
+# characters, $'...' and characters that cannot start an expansion, a command
+# or a split ('#', '~' and non-ASCII letters included, as printf %q leaves
+# them). Anything else is kept as it is written, never run.
+HB_QUOTED_WORD=$'^(\'[^\']*\'|"\'"|\\\\.|\\$\'([^\'\\\\]|\\\\.)*\'|[^][[:cntrl:][:space:]!"$&\'()*;<>?\\\\^`{|}])*$'
+
+hb_unquote_env_value() {
+    local raw="$1" value
+    if [[ "$raw" =~ $HB_QUOTED_WORD ]] && eval "value=$raw" 2>/dev/null; then
+        printf '%s\n' "$value"
+    else
+        printf '%s\n' "$raw"
+    fi
+}
+
+# BORG_RSH for an SSH key and port. borg splits it as a shell would, so the
+# key is quoted to stay one argument and a port that is not a number is left out.
+hb_borg_rsh() {
+    local key="$1" port="${2:-}" apostrophe="'\\''"
+    printf "ssh -i '%s' -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new" "${key//\'/$apostrophe}"
+    [[ "$port" =~ ^[0-9]+$ && "$port" != "22" ]] && printf ' -p %s' "$port"
+    return 0
+}
+
 hb_ensure_borg() {
     # Borg is intentionally NOT a base dep of install_proxmenux.sh —
     # operators who only ever use PBS or local archives shouldn't carry
@@ -2983,10 +3047,9 @@ hb_configure_borg_manual() {
 
     _borg_repo_ref_new="$repo"
     if [[ -n "$ssh_key" ]]; then
-        local rsh_cmd="ssh -i $ssh_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
-        [[ -n "${port:-}" && "$port" != "22" ]] && rsh_cmd="$rsh_cmd -p $port"
-        export BORG_RSH="$rsh_cmd"
-    elif [[ -n "${port:-}" && "$port" != "22" ]]; then
+        BORG_RSH=$(hb_borg_rsh "$ssh_key" "${port:-}")
+        export BORG_RSH
+    elif [[ "${port:-}" =~ ^[0-9]+$ && "$port" != "22" ]]; then
         # No custom key but non-default port — still need to tell ssh
         # which port to hit so `borg` doesn't fall back to 22.
         export BORG_RSH="ssh -o StrictHostKeyChecking=accept-new -p $port"
@@ -3090,7 +3153,8 @@ hb_select_borg_repo() {
     _borg_repo_ref="${HB_BORG_REPOS[$sel]}"
     local key="${HB_BORG_KEYS[$sel]}"
     if [[ -n "$key" && -f "$key" ]]; then
-        export BORG_RSH="ssh -i $key -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
+        BORG_RSH=$(hb_borg_rsh "$key")
+        export BORG_RSH
     else
         unset BORG_RSH
     fi

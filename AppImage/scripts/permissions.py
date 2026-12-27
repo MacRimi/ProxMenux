@@ -94,6 +94,7 @@ _READING = {
     "/api/audit/exceptions": "admin",
     "/api/audit/inventory": "admin",
     "/api/audit/lynis-readiness": "admin",
+    "/api/audit/lxc-targets": "admin",
     "/api/audit/policy": "admin",
     "/api/audit/profiles": "admin",
     "/api/audit/runs": "admin",
@@ -108,6 +109,7 @@ _READING = {
     "/api/terminal/search-command": "terminal",
     "/api/host-update-jobs": "update",
     "/api/host-update-jobs/<run_id>/result": "update",
+    "/api/system/updates/refresh-check/<job_id>": "update",
     "/api/lxc-update-jobs": "update",
     "/api/health/reboot-after-update/status": "update",
     "/api/health/reboot-context": "update",
@@ -122,12 +124,16 @@ _READING = {
     "/api/vms/<int:vmid>/remove-preview": "admin",
     "/api/vms/<int:vmid>/remove-operation": "admin",
     "/api/vms/<int:vmid>/backups/delete-status": "backup",
+    "/api/vms/<int:vmid>/backups/compare": "backup",
     # What an application prints may include its passwords, or a login link.
+    "/api/lxc/<int:vmid>/files": "admin",
     "/api/lxc/<int:vmid>/console-log": "guests",
     "/api/oci/installed/<app_id>/logs": "guests",
-    "/api/host-backups/archives/<path:archive_id>/download": "backup",
-    "/api/host-backups/pbs-encryption/download-keyfile": "backup",
-    "/api/host-backups/remote-archives/export/<task_id>/download": "backup",
+    # A host backup holds the secrets of the host, as the encryption key
+    # of PBS does: taking one away administers the Monitor.
+    "/api/host-backups/archives/<path:archive_id>/download": "admin",
+    "/api/host-backups/pbs-encryption/download-keyfile": "admin",
+    "/api/host-backups/remote-archives/export/<task_id>/download": "admin",
 }
 
 # The areas whose pages read a route, by rule prefix: the longest one that
@@ -230,6 +236,12 @@ _ACTION = {
     "/api/storage/smart/": "execute",
     "/api/managed-installs/refresh": "execute",
     "/api/oci/deploy": "execute",
+    # Logging a Secure Gateway in joins the host's network to a tailnet, as
+    # deploying the LXC one does (admin, enforced in /api/oci/deploy).
+    "/api/oci/oci-gateway/<int:vmid>/connect": "admin",
+    "/api/oci/oci-gateway/<int:vmid>/update-auth-key": "admin",
+    "/api/oci/oci-gateway/<int:vmid>/apply-settings": "admin",
+    "/api/oci/installed/<app_id>/update-auth-key": "admin",
     # VMs, LXC and their apps.
     "/api/vms/<int:vmid>/remove": "admin",
     "/api/vms/<int:vmid>/disable-removal-protection": "admin",
@@ -245,15 +257,38 @@ _ACTION = {
     "/api/oci/installed/<app_id>/adopt": "guests",
     # Backups.
     "/api/host-backups/": "backup",
+    # An export is only there to be downloaded.
+    "/api/host-backups/remote-archives/export": "admin",
+    # Where backups go and the PBS key they are encrypted with are chosen
+    # by an administrator: a backup holds the secrets of the host.
+    "/api/host-backups/destinations/local": "admin",
+    "/api/host-backups/destinations/borg": "admin",
+    "/api/host-backups/destinations/pbs": "admin",
+    "/api/host-backups/ssh-keys/generate": "admin",
+    "/api/host-backups/usb-drives/format": "admin",
+    "/api/host-backups/pbs-encryption/import": "admin",
+    "/api/host-backups/pbs-encryption/remove": "admin",
+    "/api/host-backups/pbs-encryption/set-escrow-mode": "admin",
+    "/api/host-backups/pbs-encryption/passphrase": "admin",
+    "/api/host-backups/pbs-recovery/setup": "admin",
+    "/api/host-backups/pbs-recovery/restore": "admin",
+    # Restoring a host backup rewrites the host as root, whatever it holds.
+    "/api/host-backups/restore/prepare": "admin",
+    "/api/host-backups/restore/cleanup": "admin",
+    "/api/host-backups/archives/<path:archive_id>/preflight": "admin",
+    "/api/host-backups/archives/<path:archive_id>/prepare-restore": "admin",
     "/api/vm-backup-jobs": "backup",
     "/api/vm-backup-storages/": "backup",
-    "/api/pbs/servers": "backup",
+    # A saved connection carries its API token.
+    "/api/pbs/servers": "admin",
     "/api/vms/<int:vmid>/backup": "backup",
     "/api/vms/<int:vmid>/backups/": "backup",
     # Updates.
     "/api/system/pve-update": "update",
+    "/api/system/updates/refresh-check": "update",
     "/api/proxmenux/self-update/": "update",
     "/api/lxc-updates/": "update",
+    "/api/lxc/<int:vmid>/oci-update-protection": "update",
     "/api/lxc-apps/dockerhub-tag-preview": "update",
     "/api/vms/<int:vmid>/updates/": "update",
     "/api/vms/<int:vmid>/bulk-update": "update",

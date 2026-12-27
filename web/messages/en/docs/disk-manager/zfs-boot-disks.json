@@ -1,0 +1,95 @@
+{
+  "meta": {
+    "title": "Proxmox boot disks (ZFS) — replace, mirror and grow the root pool | ProxMenux",
+    "description": "Replace a disk of the ZFS root pool of Proxmox VE, add a mirror to a single-disk pool or grow the pool after larger disks, keeping every disk bootable with proxmox-boot-tool.",
+    "ogTitle": "ProxMenux — Proxmox boot disks (ZFS)",
+    "ogDescription": "Replace, mirror and grow the ZFS root pool of a Proxmox host so that every disk can boot it."
+  },
+  "header": {
+    "title": "Proxmox boot disks (ZFS)",
+    "description": "Keeps the ZFS root pool of a Proxmox host bootable from every disk: replaces a failed or smaller disk, adds a mirror to a single-disk pool and grows the pool after larger disks.",
+    "section": "Disk Manager · Utilities"
+  },
+  "intro": {
+    "title": "Why a boot disk is not replaced with zpool alone",
+    "body": "On a Proxmox host installed on ZFS, every disk of the root pool carries its own boot partition next to the ZFS partition. <code>zpool replace</code> copies the data but not that partition, so the new disk cannot start the host when the other one fails. This tool follows the procedure of the Proxmox VE documentation: it copies the partition table of a healthy disk, replaces or attaches the ZFS partition, and prepares the boot partition with <code>proxmox-boot-tool</code>, in UEFI and in legacy BIOS (GRUB)."
+  },
+  "opening": {
+    "heading": "Opening the tool",
+    "body": "In the ProxMenux main menu, open <strong>Disk Manager</strong> and, under <strong>Utilities</strong>, select <strong>Proxmox boot disks (ZFS)</strong>. The first screen shows the root pool, its layout (mirror or single disk) and state, how the host boots, and every disk of the pool with its serial number, size and boot partition. A missing disk is listed with the name it had, and a resilver in progress shows its percentage.",
+    "imageAlt": "Proxmox boot disks (ZFS) menu: rpool as a single-disk pool, ONLINE, booting with UEFI, its NVMe disk with serial number, size and boot partition, and the options Replace a disk of the pool, Add a mirror disk and Return",
+    "imageCaption": "A single-disk root pool: the tool offers to replace its disk or add a mirror.",
+    "notNeeded": "On a host not installed on ZFS, or one that boots with GRUB reading ZFS directly without <code>proxmox-boot-tool</code>, the tool says that it is not needed and closes."
+  },
+  "operations": {
+    "heading": "Operations",
+    "intro": "The menu offers only the operations the pool allows at that moment:",
+    "colOperation": "Operation",
+    "colWhen": "Offered when",
+    "colWhat": "What it does",
+    "rows": [
+      {
+        "operation": "Replace a disk of the pool",
+        "when": "The pool has at least one disk.",
+        "what": "Replaces a failed, missing or smaller disk with a new one. The partitions are copied from a healthy disk of the pool."
+      },
+      {
+        "operation": "Add a mirror disk",
+        "when": "The pool is a single disk and that disk is online.",
+        "what": "Turns the pool into a mirror with a new disk, so the host keeps running and booting if one disk fails."
+      },
+      {
+        "operation": "Grow the pool to its disks",
+        "when": "Every disk of the pool is larger than the pool.",
+        "what": "Grows the pool to the size of its smallest disk, after all of them have been replaced with larger ones."
+      }
+    ]
+  },
+  "newDisk": {
+    "heading": "Choosing the new disk",
+    "body": "Only empty disks are offered: no partitions, no file system and no use in Proxmox. A disk in use can be emptied first with <wipeLink>Format / Wipe Physical Disk (Safe)</wipeLink>. The new disk must be at least as large as the disk it copies its partitions from, and its logical sectors cannot be larger than the pool allows (ashift). A disk with larger physical sectors works, with lower write performance, and the review says so."
+  },
+  "review": {
+    "heading": "Review and confirmation",
+    "body": "Before anything is written, the tool checks the plan against the current state of the pool and shows it: the new disk, the disk it replaces, the disk the partitions are copied from and the steps:",
+    "steps": [
+      "Copy the partition table and, when the new disk is larger, stretch the ZFS partition to the end of the disk.",
+      "Replace the disk in the pool (<code>zpool replace</code>) or add it as a mirror (<code>zpool attach</code>).",
+      "Prepare its boot partition with <code>proxmox-boot-tool</code>, for UEFI or GRUB.",
+      "Copy the pool to the new disk (resilver), with its progress.",
+      "Remove the boot entries of disks no longer in the pool.",
+      "Grow the pool, when the disks it ends up with are larger."
+    ],
+    "confirm": "To confirm a replacement or a mirror, type the serial number of the new disk. All its content is replaced. If the pool changes between the review and the confirmation, the operation stops and asks to check it again.",
+    "oldDisk": "A replaced disk that was still online keeps its data until it is wiped."
+  },
+  "monitor": {
+    "heading": "From ProxMenux Monitor",
+    "body": "In the Storage tab, the details of the root pool in the ZFS Pools card include <strong>Boot disks</strong>: every disk of the pool with its boot mode, or a note when it has no boot partition, and the space the pool can grow by. Administrators have the same three operations, with the same review and serial number confirmation. The operation runs on the host, so closing the browser does not stop it."
+  },
+  "failure": {
+    "title": "When a step fails",
+    "body": "The tool stops at that step and leaves the pool and its disks as they are, then shows <code>zpool status</code> and <code>proxmox-boot-tool status</code> so you can review them before trying again. Only one boot disk operation runs at a time, from the menu or from the Monitor."
+  },
+  "credit": "The idea comes from the Proxmox scripts of <a>kneutron</a>.",
+  "related": {
+    "heading": "Related",
+    "items": [
+      {
+        "href": "/docs/disk-manager/format-disk",
+        "label": "Format / Wipe Physical Disk",
+        "tail": " — empty a disk before using it as a new boot disk."
+      },
+      {
+        "href": "/docs/disk-manager/smart-disk-test",
+        "label": "SMART Disk Health & Test",
+        "tail": " — check the health of the disks of the pool."
+      },
+      {
+        "href": "/docs/monitor/dashboard/storage",
+        "label": "Monitor — Storage",
+        "tail": " — ZFS pools and the state of each disk."
+      }
+    ]
+  }
+}

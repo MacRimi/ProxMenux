@@ -1,0 +1,19 @@
+{
+  "catalog_ui": {
+    "tagline": {
+      "en_US": "Searches several sources for a single track and files it, tagged, into an existing music library."
+    },
+    "description": {
+      "en_US": "MusicGrabber downloads single tracks instead of whole discographies. A search asks YouTube, SoundCloud, JioSaavn, Zarz and other sources at once and ranks the original recording first. The chosen copy is checked, fingerprinted with AcoustID, tagged from MusicBrainz, given cover art and lyrics and then moved into the music library. Playlists from Spotify, Apple Music, YouTube and other services can be imported once or watched for new tracks, watched artists bring in new singles, and whole albums can come from Soulseek, or from Usenet and torrents through Prowlarr, SABnzbd and qBittorrent. It also has a web player, duplicate checks, format conversion, rescans for Navidrome, Jellyfin and Plex, and user accounts with roles."
+    },
+    "screenshots": [
+      "https://gitlab.com/g33kphr33k/musicgrabber/-/raw/b049ae73c37c1f872da2404614f36b3a706a117a/assets/SearchAndResults.png",
+      "https://gitlab.com/g33kphr33k/musicgrabber/-/raw/b049ae73c37c1f872da2404614f36b3a706a117a/assets/AlbumMode.png",
+      "https://gitlab.com/g33kphr33k/musicgrabber/-/raw/b049ae73c37c1f872da2404614f36b3a706a117a/assets/Queue.png",
+      "https://gitlab.com/g33kphr33k/musicgrabber/-/raw/b049ae73c37c1f872da2404614f36b3a706a117a/assets/WatchedPlaylists.png",
+      "https://gitlab.com/g33kphr33k/musicgrabber/-/raw/b049ae73c37c1f872da2404614f36b3a706a117a/assets/BulkImport.png",
+      "https://gitlab.com/g33kphr33k/musicgrabber/-/raw/b049ae73c37c1f872da2404614f36b3a706a117a/assets/NativePlayer.png",
+      "https://gitlab.com/g33kphr33k/musicgrabber/-/raw/b049ae73c37c1f872da2404614f36b3a706a117a/assets/SettingsTab.png"
+    ]
+  }
+}

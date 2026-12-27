@@ -470,7 +470,7 @@ class Stack(ConfigurationFile):
         self.assertLess(source.index("adapter.prepare_changed_stack(state)"), check)
         self.assertLess(check, source.index("msg_info(translate('Stopping the stack...'))"))
         native = (ROOT / "remote/oci_stack_native.py").read_text()
-        self.assertIn("member_tx.preflight(record, record, config, coordinated=True, snapshots=None)", native)
+        self.assertIn("member_tx.preflight(checked, checked, config, coordinated=True, snapshots=None)", native)
         self.assertIn("acknowledge_snapshots=self.snapshots.get(vmid, ()),", native)
 
 
@@ -524,7 +524,7 @@ class Menu(ConfigurationFile):
         self.assertLess(stack.index("_snapshots_consent(project, ui, [member['vmid'] for member in members]"),
                         stack.index("_work_backup_ready(project, ui, primary_id)"))
         self.assertIn("command.extend(consent)", stack)
-        self.assertIn("else translate('Update OCI stack'), replaced=action == 'recreate')", stack)
+        self.assertIn("else update_title, replaced=action == 'recreate')", stack)
 
     def test_an_update_says_its_snapshots_may_be_lost_and_a_replacement_that_they_will(self):
         # An update replaces only the containers with a newer image; its

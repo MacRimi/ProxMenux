@@ -1,0 +1,15 @@
+{
+  "catalog_ui": {
+    "tagline": {
+      "en_US": "Personal finance manager with accounts, budgets, categories, recurring transactions, rules and reports."
+    },
+    "description": {
+      "en_US": "Firefly III is a self-hosted personal finance manager. It records transactions between asset, expense, revenue and liability accounts with double-entry bookkeeping, in several currencies. Budgets, categories, tags, piggy banks and subscriptions organise the money, recurring transactions are created on their schedule, and rules sort and edit new transactions automatically. Reports and charts show income, spending and net worth over time, accounts can be protected with two-factor authentication, and a REST API is available for other tools. This installation runs Firefly III with a MariaDB database and a small container that calls its daily cron job, which recurring transactions, auto-budgets, subscription warnings and exchange rates depend on."
+    },
+    "screenshots": [
+      "https://raw.githubusercontent.com/firefly-iii/firefly-iii/main/.github/assets/img/imac-complete.png",
+      "https://raw.githubusercontent.com/firefly-iii/firefly-iii/main/.github/assets/img/ipad-complete.png",
+      "https://raw.githubusercontent.com/firefly-iii/firefly-iii/main/.github/assets/img/iphone-complete.png"
+    ]
+  }
+}

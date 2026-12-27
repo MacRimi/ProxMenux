@@ -1,5 +1,30 @@
 {
+  "container_contract": {
+    "volumes": [
+      {
+        "id": "volume-0",
+        "container_path": "/var/lib/tailscale",
+        "compose_source_example": "/DATA/AppData/$AppID",
+        "read_only": false,
+        "required": true,
+        "installation_choice": [
+          "managed-volume",
+          "host-bind"
+        ],
+        "default": "managed-volume",
+        "managed_volume": {
+          "backup": true,
+          "default_size_gb": 1
+        }
+      }
+    ]
+  },
   "proxmox": {
+    "defaults": {
+      "cores": 1,
+      "memory_mb": 512,
+      "rootfs_size_gb": 2
+    },
     "installer_profile": {
       "volume_preparations": [
         {

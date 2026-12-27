@@ -40,7 +40,8 @@
     "utilitiesBody": "Herramientas del lado del host que operan sobre los propios discos, independientemente de cualquier VM o contenedor.",
     "utilitiesItems": [
       "Formatear / borrar disco físico",
-      "Salud y test SMART de disco"
+      "Salud y test SMART de disco",
+      "Discos de arranque de Proxmox (ZFS)"
     ]
   },
   "vm": {
@@ -94,6 +95,12 @@
         "href": "/docs/disk-manager/smart-disk-test",
         "title": "Salud y test SMART de disco",
         "description": "Ejecuta chequeos de salud SMART y self-tests cortos / largos en unidades SATA, SAS y NVMe. Exporta JSON para el Monitor."
+      },
+      {
+        "icon": "HardDrive",
+        "href": "/docs/disk-manager/zfs-boot-disks",
+        "title": "Discos de arranque de Proxmox (ZFS)",
+        "description": "Reemplaza un disco del pool raíz ZFS, añade un espejo a un pool de un solo disco o amplía el pool, con todos los discos capaces de arrancar."
       }
     ]
   },

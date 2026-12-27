@@ -19,6 +19,7 @@ REMOVE = ROOT / 'oci/remote/oci_remove.py'
 INSTALL = ROOT / 'oci/remote/install_oci.sh'
 PREVIEW = 'Private network targeted for release if no other guest uses it:'
 CONFIRM = 'Remove the application? Its container disks are deleted, and only a backup can bring them back.'
+MEMBER_CONFIRM = 'Remove the container? Its disks are deleted, and only a backup can bring them back.'
 RESULT = 'Removal command finished; review any warnings above.'
 BRIDGE = 'Private network of the application released:'
 BRIDGE_FAILURE = 'Could not complete private network release:'
@@ -31,7 +32,8 @@ WHOLE = ('It cannot be removed on its own, because the application would stop '
          'working: continuing targets the whole application for removal.')
 TARGETS = 'Containers targeted for removal:'
 DATA = 'Container data targeted for deletion:'
-KEYS = (PREVIEW, CONFIRM, RESULT, BRIDGE, BRIDGE_FAILURE, SUCCESS, FIREWALL, PORT, OPTIONAL, MEMBERS, WHOLE, TARGETS, DATA)
+KEYS = (PREVIEW, CONFIRM, MEMBER_CONFIRM, RESULT, BRIDGE, BRIDGE_FAILURE, SUCCESS, FIREWALL,
+        PORT, OPTIONAL, MEMBERS, WHOLE, TARGETS, DATA)
 
 
 def extract(path, name, scope):
@@ -59,7 +61,7 @@ def removal_scope(path, scope):
             exec(compile(ast.Module(body=[node], type_ignores=[]), str(path), 'exec'), scope)
     scope.setdefault('host_directories_of', lambda records: scope['host_directories'](None, []))
     scope.setdefault('granted_directories_of', lambda records: scope['granted_directories'](None, []))
-    scope.setdefault('private_network', lambda primary: (
+    scope.setdefault('private_network', lambda primary, config=None: (
         (scope['private_bridge'](primary), '10.77.9.0/24') if scope['private_bridge'](primary) else None))
     scope.setdefault('foreign_bridge', lambda bridge, subnet: False)
     scope.setdefault('extra_network', SimpleNamespace(release_unused=lambda *args, **kwargs: True,
@@ -72,6 +74,8 @@ def removal_scope(path, scope):
     if fake is not None:
         for name, value in (('has_contract', lambda root, vmid: False), ('other_guest', lambda record, config: False),
                             ('guest_exists', lambda vmid: False), ('retire', lambda root, vmid, record: None),
+                            ('unpublished_member', lambda record: False),
+                            ('pending_assembly_members', lambda root: set()),
                             ('await_watchdog_start', lambda vmids, timeout=None: None)):
             if not hasattr(fake, name):
                 setattr(fake, name, value)
@@ -79,7 +83,7 @@ def removal_scope(path, scope):
 
 def summary_planner(primary_id, primary, members, records):
     """A removal plan for the summary, from the configurations its reader returns."""
-    def plan(root, vmid, reader, answers=None):
+    def plan(root, vmid, reader, answers=None, incomplete=None):
         rows = []
         for member in members:
             config = reader(member)
@@ -99,7 +103,7 @@ class RemovalWordings(unittest.TestCase):
         remover.guest_config = lambda member: None
         remover.current_settings = extract(REMOVE, 'current_settings', {})
         remover.host_directories_of = lambda records: []
-        remover.private_network = lambda primary: (bridge, '10.77.9.0/24') if bridge else None
+        remover.private_network = lambda primary, config=None: (bridge, '10.77.9.0/24') if bridge else None
         remover.leftover_member = lambda primary: False
         remover.bridge_in_use = lambda bridge, removed: False
         state = ModuleType('oci_installation_state')
@@ -131,7 +135,7 @@ class RemovalWordings(unittest.TestCase):
         remover.guest_config = lambda member: None
         remover.current_settings = extract(REMOVE, 'current_settings', {})
         remover.host_directories_of = lambda records: []
-        remover.private_network = lambda primary: None
+        remover.private_network = lambda primary, config=None: None
         remover.leftover_member = lambda primary: False
         state = ModuleType('oci_installation_state')
         state.parse_config = lambda raw: {}
@@ -147,7 +151,7 @@ class RemovalWordings(unittest.TestCase):
         calls = []
         ui = SimpleNamespace(review=lambda message, title, **kw: calls.append((message, kw)) or False,
                              message=lambda *args: self.fail('unexpected error'))
-        scope = {'_removal_summary': lambda project, vmid, answers=None, targeted=None: targeted.append(101) or 'Preview',
+        scope = {'_removal_summary': lambda project, vmid, answers=None, targeted=None, incomplete=None: targeted.append(101) or 'Preview',
                  '_run_lifecycle': lambda *args: self.fail('must not run'),
                  'translate': lambda value: value, 'sys': SimpleNamespace(executable='python3'),
                  'Path': Path, 'OSError': OSError, 'ValueError': ValueError, 'KeyError': KeyError}
@@ -395,6 +399,8 @@ class RemovalWordings(unittest.TestCase):
         for path in sorted((ROOT / 'lang').glob('*.json')):
             cache = json.loads(path.read_text())
             module._language, module._cache = path.stem, cache
+            self.assertTrue(cache.get(MEMBER_CONFIRM), path)
+            self.assertNotEqual(module.translate(MEMBER_CONFIRM), module.translate(CONFIRM), path)
             for key in KEYS:
                 self.assertEqual(module.translate(key), cache.get(key) or key)
             module._cache = {}

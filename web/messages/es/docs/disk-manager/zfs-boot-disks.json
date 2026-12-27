@@ -1,0 +1,95 @@
+{
+  "meta": {
+    "title": "Discos de arranque de Proxmox (ZFS): reemplazar, añadir espejo y ampliar el pool raíz | ProxMenux",
+    "description": "Reemplaza un disco del pool raíz ZFS de Proxmox VE, añade un espejo a un pool de un solo disco o amplía el pool tras poner discos más grandes, con todos los discos capaces de arrancar gracias a proxmox-boot-tool.",
+    "ogTitle": "ProxMenux: discos de arranque de Proxmox (ZFS)",
+    "ogDescription": "Reemplaza, duplica y amplía el pool raíz ZFS de un host Proxmox para que cualquier disco pueda arrancarlo."
+  },
+  "header": {
+    "title": "Discos de arranque de Proxmox (ZFS)",
+    "description": "Mantiene el pool raíz ZFS de un host Proxmox arrancable desde todos sus discos: reemplaza un disco averiado o más pequeño, añade un espejo a un pool de un solo disco y amplía el pool tras poner discos más grandes.",
+    "section": "Disk Manager · Utilidades"
+  },
+  "intro": {
+    "title": "Por qué un disco de arranque no se reemplaza solo con zpool",
+    "body": "En un host Proxmox instalado sobre ZFS, cada disco del pool raíz lleva su propia partición de arranque junto a la partición ZFS. <code>zpool replace</code> copia los datos pero no esa partición, así que el disco nuevo no puede arrancar el host cuando falla el otro. Esta herramienta sigue el procedimiento de la documentación de Proxmox VE: copia la tabla de particiones de un disco sano, reemplaza o añade la partición ZFS y prepara la partición de arranque con <code>proxmox-boot-tool</code>, tanto en UEFI como en BIOS heredada (GRUB)."
+  },
+  "opening": {
+    "heading": "Abrir la herramienta",
+    "body": "En el menú principal de ProxMenux, abre <strong>Administrador de discos</strong> y, en <strong>Utilidades</strong>, elige <strong>Discos de arranque de Proxmox (ZFS)</strong>. La primera pantalla muestra el pool raíz, su disposición (espejo o un solo disco) y su estado, cómo arranca el host y cada disco del pool con su número de serie, su tamaño y su partición de arranque. Un disco que falta aparece con el nombre que tenía, y un resilver en curso muestra su porcentaje.",
+    "imageAlt": "Menú Discos de arranque de Proxmox (ZFS): rpool como pool de un solo disco, ONLINE, arrancando con UEFI, su disco NVMe con número de serie, tamaño y partición de arranque, y las opciones Replace a disk of the pool, Add a mirror disk y Return",
+    "imageCaption": "Un pool raíz de un solo disco: la herramienta ofrece reemplazar su disco o añadir un espejo.",
+    "notNeeded": "En un host que no está instalado sobre ZFS, o que arranca con GRUB leyendo ZFS directamente sin <code>proxmox-boot-tool</code>, la herramienta indica que no hace falta y se cierra."
+  },
+  "operations": {
+    "heading": "Operaciones",
+    "intro": "El menú ofrece solo las operaciones que el pool admite en ese momento:",
+    "colOperation": "Operación",
+    "colWhen": "Se ofrece cuando",
+    "colWhat": "Qué hace",
+    "rows": [
+      {
+        "operation": "Reemplazar un disco del pool",
+        "when": "El pool tiene al menos un disco.",
+        "what": "Reemplaza un disco averiado, ausente o más pequeño por uno nuevo. Las particiones se copian de un disco sano del pool."
+      },
+      {
+        "operation": "Añadir un disco espejo",
+        "when": "El pool es de un solo disco y ese disco está en línea.",
+        "what": "Convierte el pool en un espejo con un disco nuevo, para que el host siga funcionando y arrancando si falla un disco."
+      },
+      {
+        "operation": "Ampliar el pool al tamaño de sus discos",
+        "when": "Todos los discos del pool son más grandes que el pool.",
+        "what": "Amplía el pool al tamaño de su disco más pequeño, después de reemplazarlos todos por otros más grandes."
+      }
+    ]
+  },
+  "newDisk": {
+    "heading": "Elegir el disco nuevo",
+    "body": "Solo se ofrecen discos vacíos: sin particiones, sin sistema de archivos y sin uso en Proxmox. Un disco en uso se puede vaciar antes con <wipeLink>Formatear/borrar disco físico (seguro)</wipeLink>. El disco nuevo debe ser al menos tan grande como el disco del que copia las particiones, y sus sectores lógicos no pueden ser mayores de lo que admite el pool (ashift). Un disco con sectores físicos más grandes funciona, con menos rendimiento de escritura, y la revisión lo indica."
+  },
+  "review": {
+    "heading": "Revisión y confirmación",
+    "body": "Antes de escribir nada, la herramienta comprueba el plan con el estado actual del pool y lo muestra: el disco nuevo, el disco al que reemplaza, el disco del que se copian las particiones y los pasos:",
+    "steps": [
+      "Copiar la tabla de particiones y, cuando el disco nuevo es más grande, extender la partición ZFS hasta el final del disco.",
+      "Reemplazar el disco en el pool (<code>zpool replace</code>) o añadirlo como espejo (<code>zpool attach</code>).",
+      "Preparar su partición de arranque con <code>proxmox-boot-tool</code>, para UEFI o GRUB.",
+      "Copiar el pool al disco nuevo (resilver), con su progreso.",
+      "Eliminar las entradas de arranque de los discos que ya no están en el pool.",
+      "Ampliar el pool, cuando los discos con los que queda son más grandes."
+    ],
+    "confirm": "Para confirmar un reemplazo o un espejo, escribe el número de serie del disco nuevo. Todo su contenido se sustituye. Si el pool cambia entre la revisión y la confirmación, la operación se detiene y pide comprobarlo de nuevo.",
+    "oldDisk": "Un disco reemplazado que seguía en línea conserva sus datos hasta que se borra."
+  },
+  "monitor": {
+    "heading": "Desde ProxMenux Monitor",
+    "body": "En la pestaña Storage, los detalles del pool raíz en la tarjeta ZFS Pools incluyen <strong>Boot disks</strong>: cada disco del pool con su modo de arranque, o un aviso cuando no tiene partición de arranque, y el espacio que puede ganar el pool. Los administradores tienen las mismas tres operaciones, con la misma revisión y la confirmación con el número de serie. La operación se ejecuta en el host, así que cerrar el navegador no la detiene."
+  },
+  "failure": {
+    "title": "Cuando falla un paso",
+    "body": "La herramienta se detiene en ese paso y deja el pool y sus discos como estén; después muestra <code>zpool status</code> y <code>proxmox-boot-tool status</code> para revisarlos antes de volver a intentarlo. Solo se ejecuta una operación de discos de arranque a la vez, desde el menú o desde el Monitor."
+  },
+  "credit": "La idea viene de los scripts de Proxmox de <a>kneutron</a>.",
+  "related": {
+    "heading": "Relacionado",
+    "items": [
+      {
+        "href": "/docs/disk-manager/format-disk",
+        "label": "Formatear / borrar disco físico",
+        "tail": ": vaciar un disco antes de usarlo como nuevo disco de arranque."
+      },
+      {
+        "href": "/docs/disk-manager/smart-disk-test",
+        "label": "Salud y test SMART de disco",
+        "tail": ": comprobar la salud de los discos del pool."
+      },
+      {
+        "href": "/docs/monitor/dashboard/storage",
+        "label": "Monitor: Storage",
+        "tail": ": los pools ZFS y el estado de cada disco."
+      }
+    ]
+  }
+}

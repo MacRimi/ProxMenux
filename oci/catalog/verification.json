@@ -13,6 +13,14 @@
         "scenario": "Advanced configuration · Volume on Proxmox storage · Static address · No GPU · Proxmox VE 9.3.1 · image OCI · ghcr.io/martinbjeldbak/acestream-http-proxy:latest"
       }
     },
+    "actualbudget": {
+      "community_tested": {
+        "by": "jcastro",
+        "date": "2026-12-26",
+        "digest": "01c6e43e806705c96289b46b8ce91cfc1536766585483d4240517906dea5a366",
+        "scenario": "PVE 9.3.1 amd64, OCI defaults with isolated static IPv4, unprivileged LXC, managed ZFS volume, no GPU. Chrome sign-in page over localhost. Set a test password via API and verified login after restart and vzdump restore to another VMID with OCI registration."
+      }
+    },
     "adguard-home": {
       "status": "laboratory-validated"
     },
@@ -42,6 +50,15 @@
         "scenario": "PVE 9.2 amd64/ZFS; default/advanced static IPv4; browser login/workspace; 256 MiB upload SHA, no OOM; 512 MiB /tmp; delayed restarts/Modify; managed 3-CT backup/restore/Manage; host data. Tested with #619/#620; other architectures/storage untested."
       }
     },
+    "beszel": {
+      "community_tested": {
+        "by": "WRCAs",
+        "date": "2026-12-23",
+        "report": "https://github.com/MacRimi/ProxMenux/issues/847",
+        "digest": "d436e1a3fd53cb781df5e06aed6647242ce3fb57b95665cd1ee6923ca45c58a2",
+        "scenario": "Advanced configuration · Volume on Proxmox storage · Static address · No GPU · Proxmox VE 9.3.1 · image henrygd/beszel:latest (v0.21.2)"
+      }
+    },
     "bookorbit": {
       "status": "laboratory-validated"
     },
@@ -59,6 +76,23 @@
     },
     "chromium": {
       "status": "laboratory-validated"
+    },
+    "cloudflared": {
+      "community_tested": {
+        "by": "WRCAs",
+        "date": "2026-12-25",
+        "report": "https://github.com/MacRimi/ProxMenux/issues/845",
+        "digest": "ea4bf825a1e270c16d4d154e6a8914e7f13ae8e42a57f31e585a4ee8a654a08d",
+        "scenario": "Advanced configuration · Volume on Proxmox storage · Static address · No GPU · Proxmox VE 9.3.1 · image wisdomsky/cloudflared-web:latest (2026.12.2)"
+      }
+    },
+    "cloudreve": {
+      "community_tested": {
+        "by": "jcastro",
+        "date": "2026-12-26",
+        "digest": "5d48be31e9d8ea03468f00121e33dc6b66fceee469893de4c5f4a83000557e18",
+        "scenario": "PVE 9.3.1 amd64, OCI defaults, unprivileged LXC, managed volume, DHCP, no GPU. Cloudreve sign-in screen in Chrome, HTTP 200 after restart. Restored a vzdump backup and verified the volume marker and OCI registration."
+      }
     },
     "codeproject-ai": {
       "status": "laboratory-validated"
@@ -105,6 +139,9 @@
     "filebrowser-quantum": {
       "status": "laboratory-validated"
     },
+    "firefly-iii": {
+      "status": "laboratory-validated"
+    },
     "flaresolverr": {
       "status": "laboratory-validated"
     },
@@ -129,6 +166,14 @@
         "report": "https://github.com/MacRimi/ProxMenux/discussions/392#discussioncomment-18623868"
       }
     },
+    "gotify": {
+      "community_tested": {
+        "by": "jcastro",
+        "date": "2026-12-26",
+        "digest": "52ef667159da66e0af71b53f080ed7ebbb4690a5e828c78b3b78a9074f0ded5c",
+        "scenario": "PVE 9.3.1 amd64, OCI defaults with isolated static IPv4, unprivileged LXC, managed ZFS volume, no GPU. Chrome login page. Generated admin password and test notification verified via API after restart and vzdump restore to another VMID with OCI registration."
+      }
+    },
     "grafana": {
       "status": "laboratory-validated"
     },
@@ -140,11 +185,28 @@
         "scenario": "PVE 9.2 amd64/ZFS; default/advanced; browser login and real SSH; private guacd/DB; restart/Modify; 1.6 refresh and controlled rollback; four-member backup/restore/Manage; Remove/PBS cleanup; official image mirror verified."
       }
     },
+    "halogen-flash-server": {
+      "community_tested": {
+        "by": "casa-72",
+        "date": "2026-12-14",
+        "report": "https://github.com/MacRimi/ProxMenux/discussions/440#discussioncomment-20375607",
+        "scenario": "Tested by the requester on Proxmox VE 9 with an AMD Ryzen AI Max (Strix Halo, gfx1151) GPU."
+      }
+    },
     "haos-one": {
       "status": "laboratory-validated"
     },
     "hedgedoc-official": {
       "status": "laboratory-validated"
+    },
+    "hermes": {
+      "community_tested": {
+        "by": "WRCAs",
+        "date": "2026-12-23",
+        "report": "https://github.com/MacRimi/ProxMenux/issues/849",
+        "digest": "fd346b664ce077cc69e570571663e3ecf9608cc0427d9da5f3714cd62602ecb5",
+        "scenario": "Advanced configuration · Volume on Proxmox storage · Static address · No GPU · Proxmox VE 9.3.1 · image nousresearch/hermes-agent:latest"
+      }
     },
     "holyarrs": {
       "community_tested": {
@@ -177,6 +239,15 @@
     "jdownloader": {
       "status": "laboratory-validated"
     },
+    "jellyfin-official": {
+      "community_tested": {
+        "by": "WRCAs",
+        "date": "2026-12-23",
+        "report": "https://github.com/MacRimi/ProxMenux/issues/850",
+        "digest": "3d818f19fe1156fb778f5b880b9b0af860cbedef0b85337ece7e825395f301f8",
+        "scenario": "Advanced configuration · Both · Static address · Intel · Proxmox VE 9.3.1 · image jellyfin/jellyfin:latest (12.4.0)"
+      }
+    },
     "jellystat": {
       "community_tested": {
         "by": "jcastro",
@@ -198,6 +269,14 @@
     },
     "karakeep": {
       "status": "laboratory-validated"
+    },
+    "kitchenowl": {
+      "community_tested": {
+        "by": "jcastro",
+        "date": "2026-12-20",
+        "digest": "3176b208cb0f74b5db3f344e76a60081a0b996b8181dbb70305fbb8f6745681d",
+        "scenario": "PVE 9.3.1 amd64, directory storage. KitchenOwl v0.9.1 on two unprivileged CTs. HTTP 8080, Chrome login and shopping list. Managed volume and advanced host path, restart, RAM edit, unchanged-image Update, Recreate, backup and restore to new IDs, removal."
+      }
     },
     "kutt": {
       "community_tested": {
@@ -234,8 +313,25 @@
         "scenario": "PVE 9.2 Intel amd64/ZFS; Sequoia Recovery, KVM/browser, guest HTTPS and APFS file; default/advanced, managed/host storage; restart/CPU-RAM Modify; 3.11 to 3.12, backup/restore/Manage and readiness rollback. Full desktop installation/login, AMD and GPU not tested."
       }
     },
+    "mailpit": {
+      "community_tested": {
+        "by": "jcastro",
+        "date": "2026-12-26",
+        "digest": "c77114b22db59fa1ce39612a85f000fd078fc518d8f75283310b7b08a54ade77",
+        "scenario": "PVE 9.3.1 amd64, OCI defaults with isolated static IPv4, unprivileged LXC, managed ZFS volume, no GPU. Captured a local SMTP message in Chrome. Verified it via API after restart and vzdump restore to another VMID with OCI registration."
+      }
+    },
     "mariadb": {
       "status": "laboratory-validated"
+    },
+    "may": {
+      "status": "laboratory-validated",
+      "community_tested": {
+        "by": "aly-06",
+        "date": "2026-12-15",
+        "report": "https://github.com/MacRimi/ProxMenux/discussions/440#discussioncomment-20429396",
+        "scenario": "Checked by the requester on Proxmox VE 9."
+      }
     },
     "memos": {
       "status": "laboratory-validated"
@@ -265,8 +361,26 @@
         "scenario": "PVE 9.3.1 amd64/ZFS: default and advanced installs; Chrome setup and admin login; managed data and three host binds; reboot and in-place CPU/RAM Modify; restore to another VMID in OCI Manage; 0.52.3 to 0.52.4 update, forced startup failure and automatic recovery. ARM64 manifest only; GPU untested."
       }
     },
+    "musicgrabber": {
+      "status": "laboratory-validated",
+      "community_tested": {
+        "by": "aly-06",
+        "date": "2026-12-15",
+        "report": "https://github.com/MacRimi/ProxMenux/discussions/440#discussioncomment-20429379",
+        "scenario": "Checked by the requester on Proxmox VE 9."
+      }
+    },
     "navidrome": {
       "status": "laboratory-validated"
+    },
+    "netalertx": {
+      "community_tested": {
+        "by": "WRCAs",
+        "date": "2026-12-23",
+        "report": "https://github.com/MacRimi/ProxMenux/issues/846",
+        "digest": "484e54dbbcbceafd4ba391f0bae851bf8ec0d1e1cf9129abdbfa706e423a6eb2",
+        "scenario": "Advanced configuration · Volume on Proxmox storage · Static address · No GPU · Proxmox VE 9.3.1 · image ghcr.io/netalertx/netalertx:latest"
+      }
     },
     "netbootxyz": {
       "community_tested": {
@@ -281,6 +395,14 @@
     },
     "nextcloud-stack": {
       "status": "laboratory-validated"
+    },
+    "nextdash": {
+      "community_tested": {
+        "by": "jcastro",
+        "date": "2026-12-25",
+        "digest": "3119b51f901983273a26a187fff2cb0cb3047185de64014ccd4fefdce7ec3337",
+        "scenario": "Advanced configuration · Volume on Proxmox storage · DHCP · No GPU · Proxmox VE 9.3.1 amd64 · ghcr.io/jordibrouwer/nextdash:latest · Verified the dashboard in Chrome. A bookmark persisted across a restart and an update from 1.37.0 to 1.38.0."
+      }
     },
     "omada-controller": {
       "status": "laboratory-validated",
@@ -322,6 +444,15 @@
     "openlist": {
       "status": "laboratory-validated"
     },
+    "opennutrition": {
+      "status": "laboratory-validated",
+      "community_tested": {
+        "by": "aly-06",
+        "date": "2026-12-15",
+        "report": "https://github.com/MacRimi/ProxMenux/discussions/440#discussioncomment-20429607",
+        "scenario": "Checked by the requester on Proxmox VE 9."
+      }
+    },
     "openproject": {
       "community_tested": {
         "by": "jcastro",
@@ -332,6 +463,22 @@
     },
     "openssh-server": {
       "status": "laboratory-validated"
+    },
+    "opentodo": {
+      "community_tested": {
+        "by": "jcastro",
+        "date": "2026-12-25",
+        "digest": "98cea7764c9f8d76e22c3615afd654bfdd327553afa6bc4e62bc989f890cc99e",
+        "scenario": "Advanced configuration · Volume on Proxmox storage · DHCP · No GPU · Proxmox VE 9.3.1 amd64 · ghcr.io/opentodoapp/opentodo:stable · Registered with the generated setup token. Login and a saved task survived a restart and an update from 1.28.0 to 1.29.0."
+      }
+    },
+    "paperless-gpt": {
+      "community_tested": {
+        "by": "jcastro",
+        "date": "2026-12-26",
+        "digest": "e87a91b709083ee5bbb22f757c42f269f8755d3751b5b252cfc9c3d9d6b4079b",
+        "scenario": "Default and advanced · Proxmox VE 9.3.1 amd64 · DHCP · Three managed volumes · No GPU · ghcr.io/icereed/paperless-gpt:latest · Verified in Chrome. Read a synthetic document and tag via Paperless-ngx, generated a title with local Ollama and saved settings and a prompt."
+      }
     },
     "paperless-ngx": {
       "status": "laboratory-validated"
@@ -359,6 +506,15 @@
     "planka-official": {
       "status": "laboratory-validated"
     },
+    "plex-official": {
+      "community_tested": {
+        "by": "WRCAs",
+        "date": "2026-12-23",
+        "report": "https://github.com/MacRimi/ProxMenux/issues/851",
+        "digest": "e7066a01f80f57c78e13271c2419504fbff18c0dad140fbf1e11e7100402c829",
+        "scenario": "Advanced configuration · Volume on Proxmox storage · Static address · AMD · Proxmox VE 9.3.1 · image plexinc/pms-docker:latest (1.43.6.11212-fa660d0cd)"
+      }
+    },
     "plik": {
       "community_tested": {
         "by": "jcastro",
@@ -372,6 +528,14 @@
         "by": "Vaso73",
         "date": "2026-09-27",
         "report": "https://github.com/MacRimi/ProxMenux/discussions/392#discussioncomment-18623868"
+      }
+    },
+    "poznote": {
+      "community_tested": {
+        "by": "jcastro",
+        "date": "2026-12-26",
+        "digest": "6ea680d508d0aef301af407d5e3e8c43c31a24f8413030e311fc0dc069c98454",
+        "scenario": "PVE 9.3.1 amd64, OCI defaults, unprivileged LXC, managed volume, DHCP, no GPU. HTTP 200 after restart, signed in to Poznote in Chrome. Restored a vzdump backup and verified the volume marker and OCI registration."
       }
     },
     "privatebin": {
@@ -496,6 +660,12 @@
         "scenario": "PVE 9.2 amd64/ZFS; UniFi dry-run authentication/health; default/advanced, managed data, restart/Modify, 0.1.29 to 0.1.30, rollback, backup/restore/Manage and removal. No router writes or arm64 runtime test."
       }
     },
+    "strata": {
+      "status": "laboratory-validated"
+    },
+    "subsyncarr": {
+      "status": "laboratory-validated"
+    },
     "sure": {
       "status": "laboratory-validated"
     },
@@ -550,6 +720,15 @@
     "vikunja": {
       "status": "laboratory-validated"
     },
+    "wealthfolio": {
+      "community_tested": {
+        "by": "WRCAs",
+        "date": "2026-12-23",
+        "report": "https://github.com/MacRimi/ProxMenux/issues/848",
+        "digest": "631a1fec9ce37fa5a16d0368fcc91f076389d852b57faf4d4eed2d550f989e39",
+        "scenario": "Advanced configuration · Volume on Proxmox storage · Static address · No GPU · Proxmox VE 9.3.1 · image docker.io/wealthfolio/wealthfolio:latest"
+      }
+    },
     "wg-easy": {
       "status": "laboratory-validated"
     },
@@ -566,6 +745,9 @@
         "digest": "5e1b78572088a4b79dc784aa4847f82a0387b5d5538ecd16d3af49bf5b5bb4b2",
         "scenario": "PVE 9.2/amd64/ZFS: default and advanced OCI-compose; browser admin login; managed/host data, UID/GID, restart, Modify; 2026.10.0 to 2026.10.1 update/no-op/rollback; managed backup/restore to new VMID/Manage; Remove. ARM64 manifest only; media integrations untested."
       }
+    },
+    "yamtrack": {
+      "status": "laboratory-validated"
     },
     "yourls": {
       "community_tested": {

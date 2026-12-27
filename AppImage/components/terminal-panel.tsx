@@ -1,7 +1,7 @@
 "use client"
 
 import type React from "react"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { API_PORT, fetchApi } from "@/lib/api-config" // Unificando importaciones de api-config en una sola línea con alias @/
 import { getTicketedWsUrl } from "@/lib/terminal-ws"
 import {
@@ -16,20 +16,11 @@ import {
   AlignJustify,
   Grid2X2,
   GripHorizontal,
-  ChevronDown,
-  Copy,
-  Clipboard,
   RotateCw,
 } from "lucide-react"
-import { copyTerminalSelection, pasteFromClipboard } from "@/lib/terminal-clipboard"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-  DropdownMenuSeparator,
-  DropdownMenuLabel,
-} from "@/components/ui/dropdown-menu"
+import { TerminalKeyBar } from "./terminal-key-bar"
+import { useTerminalDevice } from "../hooks/use-terminal-device"
+import { terminalKeyActions } from "../lib/terminal-keys"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
@@ -111,8 +102,7 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({ websocketUrl, onCl
   const [terminals, setTerminals] = useState<TerminalInstance[]>([])
   const [activeTerminalId, setActiveTerminalId] = useState<string>("")
   const [layout, setLayout] = useState<"single" | "grid">("grid")
-  const [isMobile, setIsMobile] = useState(false)
-  const [isTablet, setIsTablet] = useState(false)
+  const { isMobile, isTablet, showKeyBar } = useTerminalDevice()
   const [terminalHeight, setTerminalHeight] = useState<number>(500) // altura por defecto en px
   const [viewportHeight, setViewportHeight] = useState(0)
   const [portrait, setPortrait] = useState(false)
@@ -133,6 +123,7 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({ websocketUrl, onCl
   const [useOnline, setUseOnline] = useState(true)
 
   const containerRefs = useRef<{ [key: string]: HTMLDivElement | null }>({})
+  const initializing = useRef(new WeakSet<TerminalInstance>())
   // Per-terminal reconnect attempt count + last-fired timestamp for the
   // exponential backoff in the visibilitychange handler.
   const reconnectAttemptsRef = useRef<{ [key: string]: { attempts: number; lastAt: number } }>({})
@@ -140,11 +131,6 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({ websocketUrl, onCl
   useEffect(() => {
     const updateDeviceType = () => {
       const width = window.innerWidth
-      const isTouchDevice = "ontouchstart" in window || navigator.maxTouchPoints > 0
-      const isTabletSize = width >= 768 && width <= 1366 // iPads Pro pueden llegar a 1366px
-
-      setIsMobile(width < 768)
-      setIsTablet(isTouchDevice && isTabletSize)
       setViewportHeight(window.innerHeight)
       setPortrait(window.innerHeight > width)
     }
@@ -182,7 +168,7 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({ websocketUrl, onCl
       if (document.visibilityState !== 'visible') return
       const now = Date.now()
       terminals.forEach((terminal) => {
-        if (!(terminal.ws && terminal.ws.readyState !== WebSocket.OPEN && terminal.term)) {
+        if (terminal.ws?.readyState !== WebSocket.CLOSED || !terminal.term) {
           return
         }
         const state = reconnectAttemptsRef.current[terminal.id] || { attempts: 0, lastAt: 0 }
@@ -242,8 +228,12 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({ websocketUrl, onCl
     document.addEventListener("touchend", handleEnd)
   }
 
+  // Strict Mode can replay the mount effect before the first state update.
+  // A second session here would leave the bar targeting a different shell.
+  const openedInitialTerminal = useRef(false)
   useEffect(() => {
-    if (terminals.length === 0) {
+    if (!openedInitialTerminal.current && terminals.length === 0) {
+      openedInitialTerminal.current = true
       addNewTerminal()
     }
   }, [])
@@ -387,10 +377,11 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({ websocketUrl, onCl
     })
   }
 
+  const nextTerminalId = useRef(0)
   const addNewTerminal = () => {
     if (terminals.length >= 4) return
 
-    const newId = `terminal-${Date.now()}`
+    const newId = `terminal-${++nextTerminalId.current}`
     setTerminals((prev) => [
       ...prev,
       {
@@ -510,6 +501,11 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({ websocketUrl, onCl
     // WebSocket. Audit Tier 6 — `import("xterm")` sin cancelación.
     if (containerRefs.current[terminal.id] !== container) return
 
+    // A second tab or a layout change can rerun the effect while we wait
+    // for a ticket. Only one xterm and PTY may claim this pending instance.
+    if (initializing.current.has(terminal)) return
+    initializing.current.add(terminal)
+
     const fontSize = window.innerWidth < 768 ? 12 : 16
 
     const term = new TerminalClass({
@@ -564,8 +560,16 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({ websocketUrl, onCl
     let connectionTimedOut = false
 
     // Single-use auth ticket appended as ?ticket=... — see lib/terminal-ws.ts.
-    const ws = new WebSocket(await getTicketedWsUrl(wsUrl))
-    
+    const ticketedUrl = await getTicketedWsUrl(wsUrl)
+    if (!containerRefs.current[terminal.id]) {
+      term.dispose()
+      return
+    }
+    const ws = new WebSocket(ticketedUrl)
+    // Let closeTerminal cancel a connecting socket and the layout effect
+    // move this xterm if the phone rotated while the ticket was pending.
+    setTerminals(prev => prev.map(item => item.id === terminal.id ? { ...item, term, ws, fitAddon } : item))
+
     // Set connection timeout
     const timeoutId = setTimeout(() => {
       if (ws.readyState !== WebSocket.OPEN) {
@@ -610,7 +614,7 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({ websocketUrl, onCl
       }, 25000)
       
       setTerminals((prev) =>
-        prev.map((t) => (t.id === terminal.id ? { ...t, isConnected: true, term, ws, fitAddon, pingInterval } : t)),
+        prev.map((t) => (t.id === terminal.id ? { ...t, isConnected: true, pingInterval } : t)),
       )
       syncSizeWithBackend()
     }
@@ -682,49 +686,6 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({ websocketUrl, onCl
     }
   }
 
-  const handleKeyButton = (key: string, e?: React.MouseEvent | React.TouchEvent) => {
-    // Stop the browser default for this key
-    if (e) {
-      e.preventDefault()
-      e.stopPropagation()
-    }
-
-    const activeTerminal = terminals.find((t) => t.id === activeTerminalId)
-    if (!activeTerminal || !activeTerminal.ws || activeTerminal.ws.readyState !== WebSocket.OPEN) return
-
-    let seq = ""
-    switch (key) {
-      case "UP":
-        seq = "\x1bOA"
-        break
-      case "DOWN":
-        seq = "\x1bOB"
-        break
-      case "RIGHT":
-        seq = "\x1bOC"
-        break
-      case "LEFT":
-        seq = "\x1bOD"
-        break
-      case "ESC":
-        seq = "\x1b"
-        break
-      case "TAB":
-        seq = "\t"
-        break
-      case "CTRL_C":
-        seq = "\x03"
-        break
-      case "ENTER":
-        seq = "\r"
-        break
-      default:
-        break
-    }
-
-    activeTerminal.ws.send(seq)
-  }
-
   const handleClear = () => {
     const activeTerminal = terminals.find((t) => t.id === activeTerminalId)
     if (activeTerminal?.term) {
@@ -754,41 +715,6 @@ const handleClose = () => {
     }
   }
 
-  const sendSequence = (seq: string, e?: React.MouseEvent | React.TouchEvent) => {
-    if (e) {
-      e.preventDefault()
-      e.stopPropagation()
-    }
-
-    const activeTerminal = terminals.find((t) => t.id === activeTerminalId)
-    if (activeTerminal?.ws && activeTerminal.ws.readyState === WebSocket.OPEN) {
-      activeTerminal.ws.send(seq)
-    }
-  }
-
-  // Mobile clipboard helpers — desktop users have ctrl/cmd shortcuts via xterm,
-  // but on touch devices xterm's selection / clipboard isn't reachable from the
-  // OS clipboard manager so we expose explicit Copy / Paste buttons.
-  const handleCopy = async (e?: React.MouseEvent | React.TouchEvent) => {
-    if (e) {
-      e.preventDefault()
-      e.stopPropagation()
-    }
-    const activeTerminal = terminals.find((t) => t.id === activeTerminalId)
-    await copyTerminalSelection(activeTerminal?.term)
-  }
-
-  const handlePaste = async (e?: React.MouseEvent | React.TouchEvent) => {
-    if (e) {
-      e.preventDefault()
-      e.stopPropagation()
-    }
-    const activeTerminal = terminals.find((t) => t.id === activeTerminalId)
-    if (!activeTerminal?.ws || activeTerminal.ws.readyState !== WebSocket.OPEN) return
-    const ws = activeTerminal.ws
-    await pasteFromClipboard((text) => ws.send(text))
-  }
-  
   const getLayoutClass = () => {
     const count = terminals.length
     if (isMobile || count === 1) return "grid grid-cols-1"
@@ -809,6 +735,13 @@ const handleClose = () => {
   }
 
   const activeTerminal = terminals.find((t) => t.id === activeTerminalId)
+
+  // A clipboard read may finish after a different terminal was selected.
+  const activeSocket = useRef<WebSocket | null>(null)
+  useLayoutEffect(() => {
+    activeSocket.current = activeTerminal?.ws ?? null
+    return () => { activeSocket.current = null }
+  }, [activeTerminal?.ws])
 
   const dismissRotateHint = () => {
     setRotateHintHidden(true)
@@ -983,6 +916,7 @@ const handleClose = () => {
                 </div>
                 <div
                   ref={(el) => (containerRefs.current[terminal.id] = el)}
+                  onFocus={() => setActiveTerminalId(terminal.id)}
                   onClick={() => setActiveTerminalId(terminal.id)}
                   className="flex-1 w-full max-w-full bg-black overflow-hidden cursor-pointer"
                   translate="no"
@@ -1005,135 +939,11 @@ const handleClose = () => {
         </div>
       )}
 
-      {(isMobile || isTablet) && (
-        <div className="flex gap-1.5 justify-center items-center px-1 bg-zinc-900 text-sm rounded-b-md border-t border-zinc-700 py-1.5">
-          <Button
-            onPointerDown={(e) => {
-              e.preventDefault()
-              e.stopPropagation()
-              sendSequence("\x1b", e)
-            }}
-            variant="outline"
-            size="sm"
-            className="h-8 px-2.5 text-xs"
-          >
-            ESC
-          </Button>
-          <Button
-            onPointerDown={(e) => {
-              e.preventDefault()
-              e.stopPropagation()
-              sendSequence("\t", e)
-            }}
-            variant="outline"
-            size="sm"
-            className="h-8 px-2.5 text-xs"
-          >
-            TAB
-          </Button>
-          <Button
-            onPointerDown={(e) => {
-              e.preventDefault()
-              e.stopPropagation()
-              handleKeyButton("UP", e)
-            }}
-            variant="outline"
-            size="sm"
-            className="h-8 px-3 text-xs"
-          >
-            ↑
-          </Button>
-          <Button
-            onPointerDown={(e) => {
-              e.preventDefault()
-              e.stopPropagation()
-              handleKeyButton("DOWN", e)
-            }}
-            variant="outline"
-            size="sm"
-            className="h-8 px-3 text-xs"
-          >
-            ↓
-          </Button>
-          <Button
-            onPointerDown={(e) => {
-              e.preventDefault()
-              e.stopPropagation()
-              handleKeyButton("LEFT", e)
-            }}
-            variant="outline"
-            size="sm"
-            className="h-8 px-3 text-xs"
-          >
-            ←
-          </Button>
-          <Button
-            onPointerDown={(e) => {
-              e.preventDefault()
-              e.stopPropagation()
-              handleKeyButton("RIGHT", e)
-            }}
-            variant="outline"
-            size="sm"
-            className="h-8 px-3 text-xs"
-          >
-            →
-          </Button>
-          <Button
-            onPointerDown={(e) => {
-              e.preventDefault()
-              e.stopPropagation()
-              handleKeyButton("ENTER", e)
-            }}
-            variant="outline"
-            size="sm"
-            className="h-8 px-2 text-xs bg-blue-600/20 hover:bg-blue-600/30 border-blue-600/50 text-blue-400"
-          >
-            ↵ Enter
-          </Button>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-8 px-2 text-xs gap-1 bg-transparent"
-              >
-                Ctrl
-                <ChevronDown className="h-3 w-3" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-56">
-              <DropdownMenuLabel className="text-xs text-muted-foreground">{t("scriptTerminal.controlSequences")}</DropdownMenuLabel>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onSelect={() => sendSequence("\x03")}>
-                <span className="font-mono text-xs mr-2">Ctrl+C</span>
-                <span className="text-muted-foreground text-xs">{t("scriptTerminal.cancelInterrupt")}</span>
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => sendSequence("\x04")}>
-                <span className="font-mono text-xs mr-2">Ctrl+D</span>
-                <span className="text-muted-foreground text-xs">{t("scriptTerminal.endOfInput")}</span>
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => sendSequence("\x18")}>
-                <span className="font-mono text-xs mr-2">Ctrl+X</span>
-                <span className="text-muted-foreground text-xs">{t("scriptTerminal.exitNano")}</span>
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => sendSequence("\x12")}>
-                <span className="font-mono text-xs mr-2">Ctrl+R</span>
-                <span className="text-muted-foreground text-xs">{t("scriptTerminal.searchHistory")}</span>
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuLabel className="text-xs text-muted-foreground">{t("scriptTerminal.clipboard")}</DropdownMenuLabel>
-              <DropdownMenuItem onSelect={() => { void handleCopy() }}>
-                <Copy className="h-3.5 w-3.5 mr-2" />
-                <span className="text-xs">{t("scriptTerminal.copySelection")}</span>
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => { void handlePaste() }}>
-                <Clipboard className="h-3.5 w-3.5 mr-2" />
-                <span className="text-xs">{t("scriptTerminal.paste")}</span>
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
+      {showKeyBar && (
+        <TerminalKeyBar
+          disabled={!activeTerminal?.isConnected}
+          {...terminalKeyActions(() => activeSocket.current, () => activeTerminal?.term)}
+        />
       )}
 
       <Dialog open={searchModalOpen} onOpenChange={setSearchModalOpen}>

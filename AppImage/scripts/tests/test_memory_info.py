@@ -47,6 +47,12 @@ Memory Device
 \tType: Unknown
 """
 
+# A desktop board that names its channels in Bank Locator.
+TWO_CHANNELS = '\nHandle 0x0, DMI type 16, 23 bytes\nPhysical Memory Array\n\tUse: System Memory\n\tError Correction Type: None\n\tMaximum Capacity: 96 GB\n\tNumber Of Devices: 2\n\nHandle 0x1, DMI type 17, 92 bytes\nMemory Device\n\tSize: 16 GB\n\tForm Factor: SODIMM\n\tLocator: DIMM 0\n\tBank Locator: P0 CHANNEL A\n\tType: DDR5\n\tType Detail: Synchronous\n\tSpeed: 4800 MT/s\n\tManufacturer: A-DATA Technology\n\tPart Number:                     \n\tRank: 1\n\tConfigured Memory Speed: 4800 MT/s\n\tConfigured Voltage: 1.1 V\n\nHandle 0x1, DMI type 17, 92 bytes\nMemory Device\n\tSize: 16 GB\n\tForm Factor: SODIMM\n\tLocator: DIMM 0\n\tBank Locator: P0 CHANNEL B\n\tType: DDR5\n\tType Detail: Synchronous\n\tSpeed: 4800 MT/s\n\tManufacturer: A-DATA Technology\n\tPart Number: \n\tRank: 1\n\tConfigured Memory Speed: 4800 MT/s\n\tConfigured Voltage: 1.1 V\n'
+
+# A server with two processors and four slots each, half of them empty.
+TWO_CPUS = '\nHandle 0x0, DMI type 16, 23 bytes\nPhysical Memory Array\n\tUse: System Memory\n\tError Correction Type: Multi-bit ECC\n\tMaximum Capacity: 512 GB\n\tNumber Of Devices: 4\n\nHandle 0x0, DMI type 16, 23 bytes\nPhysical Memory Array\n\tUse: System Memory\n\tError Correction Type: Multi-bit ECC\n\tMaximum Capacity: 512 GB\n\tNumber Of Devices: 4\n\nHandle 0x1, DMI type 17, 92 bytes\nMemory Device\n\tSize: No Module Installed\n\tForm Factor: DIMM\n\tLocator: PROC 1 DIMM 1\n\tBank Locator: Not Specified\n\tType: DDR4\n\tType Detail: Synchronous\n\nHandle 0x1, DMI type 17, 92 bytes\nMemory Device\n\tSize: No Module Installed\n\tForm Factor: DIMM\n\tLocator: PROC 1 DIMM 2\n\tBank Locator: Not Specified\n\tType: DDR4\n\tType Detail: Synchronous\n\nHandle 0x1, DMI type 17, 92 bytes\nMemory Device\n\tSize: 32 GB\n\tForm Factor: DIMM\n\tLocator: PROC 1 DIMM 3\n\tBank Locator: Not Specified\n\tType: DDR4\n\tType Detail: Synchronous Registered (Buffered)\n\tSpeed: 2133 MT/s\n\tManufacturer: HP\n\tPart Number: 752370-091\n\tRank: 2\n\tConfigured Memory Speed: 2133 MT/s\n\tConfigured Voltage: 1.2 V\n\nHandle 0x1, DMI type 17, 92 bytes\nMemory Device\n\tSize: 32 GB\n\tForm Factor: DIMM\n\tLocator: PROC 1 DIMM 4\n\tBank Locator: Not Specified\n\tType: DDR4\n\tType Detail: Synchronous Registered (Buffered)\n\tSpeed: 2133 MT/s\n\tManufacturer: HP\n\tPart Number: 752370-091\n\tRank: 2\n\tConfigured Memory Speed: 2133 MT/s\n\tConfigured Voltage: 1.2 V\n\nHandle 0x1, DMI type 17, 92 bytes\nMemory Device\n\tSize: 32 GB\n\tForm Factor: DIMM\n\tLocator: PROC 2 DIMM 1\n\tBank Locator: Not Specified\n\tType: DDR4\n\tType Detail: Synchronous Registered (Buffered)\n\tSpeed: 2133 MT/s\n\tManufacturer: HP\n\tPart Number: 752370-091\n\tRank: 2\n\tConfigured Memory Speed: 2133 MT/s\n\tConfigured Voltage: 1.2 V\n\nHandle 0x1, DMI type 17, 92 bytes\nMemory Device\n\tSize: 32 GB\n\tForm Factor: DIMM\n\tLocator: PROC 2 DIMM 2\n\tBank Locator: Not Specified\n\tType: DDR4\n\tType Detail: Synchronous Registered (Buffered)\n\tSpeed: 2133 MT/s\n\tManufacturer: HP\n\tPart Number: 752370-091\n\tRank: 2\n\tConfigured Memory Speed: 2133 MT/s\n\tConfigured Voltage: 1.2 V\n\nHandle 0x1, DMI type 17, 92 bytes\nMemory Device\n\tSize: No Module Installed\n\tForm Factor: DIMM\n\tLocator: PROC 2 DIMM 3\n\tBank Locator: Not Specified\n\tType: DDR4\n\tType Detail: Synchronous\n\nHandle 0x1, DMI type 17, 92 bytes\nMemory Device\n\tSize: No Module Installed\n\tForm Factor: DIMM\n\tLocator: PROC 2 DIMM 4\n\tBank Locator: Not Specified\n\tType: DDR4\n\tType Detail: Synchronous\n'
+
 NO_SMBIOS = "# dmidecode 3.6\n# No SMBIOS nor DMI entry point found, sorry.\n"
 
 # A board with 8 GiB, of which the firmware keeps 4 MiB: three ranges with
@@ -108,6 +114,34 @@ class MemoryInfoTests(unittest.TestCase):
         self.assertEqual(module["manufacturer"], "Micron Technology")
         self.assertEqual(module["serial"], "EB4CD78D")
         self.assertEqual(module["voltage"], "1.1 V")
+
+    def test_channels_come_from_the_bank_locator(self):
+        memory = memory_info.read_memory(TWO_CHANNELS, self.root)
+        self.assertEqual([(m["slot"], m["channel"], m["cpu"]) for m in memory["modules"]],
+                         [("DIMM 0", "A", 1), ("DIMM 0", "B", 1)])
+        # A part number of spaces is no part number.
+        self.assertNotIn("part_number", memory["modules"][0])
+        # Unbuffered (Unregistered) is not an RDIMM.
+        self.assertNotIn("registered", memory["modules"][0])
+        self.assertEqual(memory["max_capacity_bytes"], 96 * 1024 ** 3)
+
+    def test_a_server_groups_its_slots_by_processor(self):
+        memory = memory_info.read_memory(TWO_CPUS, self.root)
+        self.assertEqual([(s["slot"], s["cpu"], s["channel"], s["size"] > 0) for s in memory["slots"]], [
+            ("PROC 1 DIMM 1", 1, None, False), ("PROC 1 DIMM 2", 1, None, False),
+            ("PROC 1 DIMM 3", 1, None, True), ("PROC 1 DIMM 4", 1, None, True),
+            ("PROC 2 DIMM 1", 2, None, True), ("PROC 2 DIMM 2", 2, None, True),
+            ("PROC 2 DIMM 3", 2, None, False), ("PROC 2 DIMM 4", 2, None, False)])
+        module = memory["modules"][0]
+        self.assertEqual((module["registered"], module["rank"], module["part_number"]), (True, 2, "752370-091"))
+        self.assertEqual(memory["max_capacity_bytes"], 1024 ** 4)
+        self.assertEqual((memory["slots_total"], memory["slots_empty"]), (8, 4))
+
+    def test_intel_controllers_keep_their_channels_apart(self):
+        place = memory_info._location
+        self.assertEqual(place("Controller0-ChannelA-DIMM0", "BANK 0")["channel"], "0A")
+        self.assertEqual(place("Controller1-ChannelA-DIMM0", "BANK 0")["channel"], "1A")
+        self.assertEqual(place("DIMM1", "BANK 1"), {"cpu": None, "channel": None})
 
     def test_unknown_module_voltage_is_left_out(self):
         text = DMIDECODE.replace("Configured Voltage: 1.1 V", "Configured Voltage: Unknown")

@@ -45,6 +45,7 @@ import shlex
 import shutil
 import socket
 import sqlite3
+import stat
 import subprocess
 import sys
 import tempfile
@@ -59,8 +60,12 @@ import memory_info
 import hardware_monitor
 import hardware_sysfs
 import soc_gpu_stats
+import intel_gpu_stats
+import igpu_sriov_status
 import cpu_sensors
 import net_if_status
+import journal_search
+import borg_safety
 from health_persistence import health_persistence
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta
@@ -83,6 +88,7 @@ if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
 
 import pve_mirror  # noqa: E402
+import vm_os_cache  # noqa: E402
 import guest_exec  # noqa: E402
 import vital_signs  # noqa: E402
 import guest_firewall_reads  # noqa: E402
@@ -125,7 +131,7 @@ from flask_cloud_vm_routes import cloud_vm_bp  # noqa: E402
 from flask_zfs_boot_routes import zfs_boot_bp  # noqa: E402
 from flask_lxc_removal_routes import lxc_removal_bp, reconcile_link_detachments  # noqa: E402
 from flask_vm_backup_routes import active_vzdump  # noqa: E402
-from guest_backup_archives import (BackupArchiveError, delete_guest_backups,
+from guest_backup_archives import (BUILTIN_BACKUP_TYPES, BackupArchiveError, compare_guest_backup, delete_guest_backups,
                                    guest_backup_deletion_status)  # noqa: E402
 from notification_manager import notification_manager, resolve_notification_hostname  # noqa: E402
 from notification_templates import health_linked_event  # noqa: E402
@@ -484,7 +490,7 @@ def identify_gpu_type(name, vendor=None, bus=None, driver=None):
 
     intel_igpu_words = ['uhd graphics', 'iris', 'integrated graphics controller']
     if v == 'intel' or 'intel corporation' in n:
-        if d == 'i915' or any(w in n for w in intel_igpu_words):
+        if d in ('i915', 'xe') or any(w in n for w in intel_igpu_words):
             return 'Integrated'
         if b.startswith('0000:00:02.0') or b.startswith('00:02.0'):
             return 'Integrated'
@@ -1446,6 +1452,11 @@ def get_current_latency(target='gateway'):
         return {'target': target, 'latency_avg': None, 'status': 'error'}
 
 
+_HEALTH_JOURNAL_NOISE = re.compile(
+    r'AppRun\[|proxmenux-auth|\[HealthPersistence\]|\[ProxMenux\]|\[NotificationManager\]|\[AIEnhancer\]'
+    r'|proxmenux-monitor\.service|SMART (Usage|Prefailure) Attribute: .* changed from')
+
+
 def _capture_health_journal_context(categories: list, reason: str = '') -> str:
     """Capture journal context relevant to health issues.
     
@@ -1506,45 +1517,12 @@ def _capture_health_journal_context(categories: list, reason: str = '') -> str:
     if not keywords:
         return ""
     
-    try:
-        # Build grep pattern
-        pattern = "|".join(re.escape(k) for k in keywords if k)
-        if not pattern:
-            return ""
-        
-        # Capture recent journal entries matching keywords.
-        # Use -b 0 to only include logs from the current boot.
-        # Filter out the Monitor's own stdout (AppRun, [HealthPersistence],
-        # proxmenux-auth, etc.) BEFORE keyword matching — otherwise a startup
-        # line like "[HealthPersistence] Database initialized with 13 tables"
-        # leaks into the AI context because grep -iE 'ata' matches the
-        # substring "ata" in "dATAbase". Self-logs are never system evidence.
-        #
-        # Also exclude systemd actions on the proxmenux-monitor unit itself
-        # (e.g. "proxmenux-monitor.service: Killed process 2010621 with
-        # signal SIGKILL"). When a kernel event fires within the same
-        # 10-min window as one of our own watchdog kills, the SIGKILL
-        # line would otherwise leak into the journal_context and the AI
-        # would paste it under the unrelated event as "📝 Log: …".
-        cmd = (
-            f"journalctl -b 0 --since='10 minutes ago' --no-pager -n 500 2>/dev/null | "
-            f"grep -vE 'AppRun\\[|proxmenux-auth|\\[HealthPersistence\\]|\\[ProxMenux\\]|\\[NotificationManager\\]|\\[AIEnhancer\\]|proxmenux-monitor\\.service|SMART (Usage|Prefailure) Attribute: .* changed from' | "
-            f"grep -iE '{pattern}' | tail -n 30"
-        )
-        
-        result = subprocess.run(
-            cmd,
-            shell=True,
-            capture_output=True,
-            text=True,
-            timeout=5
-        )
-        
-        if result.returncode == 0 and result.stdout.strip():
-            return result.stdout.strip()
-        return ""
-    except Exception:
-        return ""
+    # The Monitor's own output (AppRun, [HealthPersistence], proxmenux-auth...)
+    # is never system evidence: a line like "[HealthPersistence] Database
+    # initialized" would otherwise match "ata" in "dATAbase". Systemd actions
+    # on the Monitor's own unit, such as a watchdog SIGKILL, are left out too,
+    # or the AI would quote them under an unrelated event.
+    return journal_search.matching_lines(keywords, '10 minutes ago', 30, exclude=_HEALTH_JOURNAL_NOISE)
 
 
 def _health_collector_loop():
@@ -1917,7 +1895,7 @@ _VM_DISK_PROBE_SPACING = 2.0   # seconds between two probe starts
 # own edit. Guest lifecycle actions still invalidate because their new
 # state must be probed rather than inferred from an API response.
 _vm_details_cache: dict = {}      # vmid -> (ts, payload)
-_vm_backups_cache: dict = {}      # vmid -> (ts, payload)
+_vm_backups_cache: dict = {}      # vmid -> (ts, {guest_type: payload}) (VMIDs can be reused)
 # Registered apps use lxc_apps' shared, file-versioned snapshot cache.
 _vm_app_suggestions_cache: dict = {}  # vmid -> (ts, payload)
 _vm_schedule_cache: dict = {}     # vmid -> (ts, payload)
@@ -2281,6 +2259,16 @@ def _refresh_started_guest(vmid: int, vm_type: str) -> None:
         print(f'[ProxMenux] lifecycle refresh {vm_type} {vmid}: core ready '
               f'in {time.monotonic() - started_at:.1f}s', flush=True)
 
+        if vm_type == 'qemu':
+            # Outside the in-flight slot: a later start or reboot of this VM
+            # must still rebuild its cache while the agent retries run.
+            threading.Thread(
+                target=vm_os_cache.refresh_started,
+                args=(vmid, get_proxmox_node_name()),
+                daemon=True,
+                name=f'vm-os-refresh-{vmid}',
+            ).start()
+
         if vm_type == 'lxc':
             # Catalog-based suggestion probing is the slowest part of a full
             # CT rebuild. It is deliberately a second published stage: the
@@ -2388,6 +2376,8 @@ def _handle_guest_lifecycle(vmid: str, vm_type: str, action: str) -> None:
     _pvesh_cache['cluster_resources_vm_time'] = 0
     _vm_cache_invalidate(guest_id)
     _vm_disk_cache.pop(guest_id, None)
+    if guest_type == 'qemu':
+        vm_os_cache.invalidate(guest_id, keep=action != 'destroy')
     # LXC IP can only change when the CT restarts (fresh DHCP lease)
     # or stops; drop the cached IP so the next /api/vms poll re-reads
     # it via `lxc-info`. QEMU guests do not touch this cache.
@@ -2397,6 +2387,8 @@ def _handle_guest_lifecycle(vmid: str, vm_type: str, action: str) -> None:
         if action == 'destroy':
             native_app_discovery.forget(guest_id)
             docker_app_discovery.forget(guest_id)
+            import managed_installs
+            managed_installs.forget_lxc_os_display(guest_id)
         else:
             native_app_discovery.mark_stale(guest_id)
             docker_app_discovery.mark_stale(guest_id)
@@ -2584,12 +2576,14 @@ def _vm_guest_agent_enabled(vmid, node):
     return pve_mirror.agent_enabled(value)
 
 
-def _vm_disk_refresh_one(vmid):
+def _vm_disk_refresh_one(vmid, node, os_only=False):
     """Refresh a single VMID's cache entry. Runs in a worker thread of
     the refresher pool — never on the request path."""
-    fsinfo = _fetch_vm_guest_fsinfo(vmid)
-    computed = _compute_vm_disk_from_fsinfo(fsinfo)
-    _vm_disk_cache[vmid] = (time.time(), computed)
+    if not os_only:
+        fsinfo = _fetch_vm_guest_fsinfo(vmid)
+        computed = _compute_vm_disk_from_fsinfo(fsinfo)
+        _vm_disk_cache[vmid] = (time.time(), computed)
+    vm_os_cache.refresh(vmid, node)
 
 
 def _vm_disk_refresher_loop():
@@ -2602,18 +2596,26 @@ def _vm_disk_refresher_loop():
     always a dict lookup. Also drops entries for VMs that no longer
     exist so the cache doesn't leak.
 
+    Manual and scheduled update checks can wake the same pool early
+    to update OS reports only, leaving filesystem queries on their cadence.
+
     Robust to transient exceptions in the resources probe — a single
     bad cycle just delays the next one, it never crashes the thread.
     """
     # Small stagger so we don't compete with the request that started
     # us for the very first cluster-resources fetch.
     time.sleep(2)
+    next_disk_sweep = 0
     while True:
-        cycle_started = time.time()
+        vm_os_cache.refresh_requested.clear()
+        os_only = time.monotonic() < next_disk_sweep
+        if not os_only:
+            next_disk_sweep = time.monotonic() + _VM_DISK_REFRESH_PERIOD
         try:
             resources = get_cached_pvesh_cluster_resources_vm() or []
             local_node = get_proxmox_node_name()
             live_vmids = set()
+            local_vmids = set()
             targets = []
             for r in resources:
                 if r.get('type') not in ('qemu', 'vm'):
@@ -2623,18 +2625,21 @@ def _vm_disk_refresher_loop():
                 # operations, so never probe a VM currently owned elsewhere.
                 if r.get('node') != local_node:
                     continue
-                if r.get('status') != 'running':
-                    continue
                 vmid = r.get('vmid')
                 if vmid is None:
+                    continue
+                local_vmids.add(vmid)
+                if r.get('status') != 'running':
                     continue
                 live_vmids.add(vmid)
                 # Without the agent enabled `qm guest cmd` can only fail.
                 if not _vm_guest_agent_enabled(vmid, local_node):
+                    vm_os_cache.invalidate(vmid)
                     _vm_disk_cache[vmid] = (time.time(), None)
                     continue
                 targets.append(vmid)
 
+            vm_os_cache.retain(local_vmids)
             if targets:
                 # Bounded parallelism — fsinfo calls per VM are IO-bound
                 # (waiting on the guest agent), so a small pool wins big
@@ -2648,13 +2653,13 @@ def _vm_disk_refresher_loop():
                         for index, v in enumerate(targets):
                             if index:
                                 time.sleep(_VM_DISK_PROBE_SPACING)
-                            futures.append(ex.submit(_vm_disk_refresh_one, v))
+                            futures.append(ex.submit(_vm_disk_refresh_one, v, local_node, os_only))
                         wait(futures, timeout=_VM_DISK_GA_TIMEOUT * 2)
                 except Exception:
                     # Fallback to serial if the executor itself fails
                     for v in targets:
                         try:
-                            _vm_disk_refresh_one(v)
+                            _vm_disk_refresh_one(v, local_node, os_only)
                         except Exception:
                             pass
 
@@ -2670,9 +2675,7 @@ def _vm_disk_refresher_loop():
         # Sleep the remainder of the cycle — never less than 5s even if
         # the refresh took longer, to avoid a busy loop when everything
         # times out at once.
-        elapsed = time.time() - cycle_started
-        remaining = _VM_DISK_REFRESH_PERIOD - elapsed
-        time.sleep(max(remaining, 5.0))
+        vm_os_cache.refresh_requested.wait(max(next_disk_sweep - time.monotonic(), 5.0))
 
 
 _VM_DISK_REFRESHER_STARTED = False
@@ -2997,12 +3000,13 @@ def get_cached_pvesh_cluster_resources_vm():
 _PVESH_STORAGE_LIST_TTL = 30
 
 
-def get_cached_pvesh_storage_list():
+def get_cached_pvesh_storage_list(*, allow_stale=True):
     """Get the cluster-wide list of configured storages with 30s cache.
     Returns the `pvesh get /storage` rows (a list of dicts with storage,
     type, content, etc.), read from storage.cfg when that answers them
-    exactly. Returns [] if pvesh is unavailable
-    rather than raising — callers iterate the list and tolerate empty.
+    exactly. Best-effort callers keep their previous list on failure.
+    A guest inventory needs to distinguish an unavailable list (None)
+    from a successful read with no backup storages ([]).
     """
     global _pvesh_cache
     now = time.time()
@@ -3011,25 +3015,23 @@ def get_cached_pvesh_storage_list():
        now - _pvesh_cache['storage_list_time'] < _PVESH_STORAGE_LIST_TTL:
         return _pvesh_cache['storage_list']
 
-    data = pve_mirror.storage_list()
-    if data is not None:
-        _pvesh_cache['storage_list'] = data
-        _pvesh_cache['storage_list_time'] = now
-        return data
-
     try:
-        result = subprocess.run(
-            ['pvesh', 'get', '/storage', '--output-format', 'json'],
-            capture_output=True, text=True, timeout=10,
-        )
-        if result.returncode == 0:
-            data = json.loads(result.stdout)
+        data = pve_mirror.storage_list()
+        if data is None:
+            result = subprocess.run(
+                ['pvesh', 'get', '/storage', '--output-format', 'json'],
+                capture_output=True, text=True, timeout=10,
+            )
+            if result.returncode == 0:
+                data = json.loads(result.stdout)
+        if isinstance(data, list) and all(isinstance(s, dict) and isinstance(s.get('storage'), str)
+                                          and s['storage'] for s in data):
             _pvesh_cache['storage_list'] = data
             _pvesh_cache['storage_list_time'] = now
             return data
     except Exception:
         pass
-    return _pvesh_cache['storage_list'] or []
+    return (_pvesh_cache['storage_list'] or []) if allow_stale else None
 
 
 def get_cached_sensors_output():
@@ -4610,6 +4612,38 @@ def get_system_disks():
     return system_disks
 
 
+def _zfs_pool_usage(output):
+    """Read both storage views' zpool list -Hp rows before display rounding.
+
+    A pool can back several Proxmox storages, or none. Count only the pool
+    itself and never publish a partial sum when one row has no capacity.
+    """
+    rows = []
+    names = set()
+    complete = True
+    for line in output.splitlines():
+        if not line.strip():
+            continue
+        parts = line.split('\t')
+        name = parts[0]
+        if len(parts) < 4 or not name or '/' in name or name in names:
+            complete = False
+            continue
+        names.add(name)
+        size, allocated, free = (int(value) if value.isdecimal() else None for value in parts[1:4])
+        if not size or allocated is None or free is None or allocated + free > size:
+            complete = False
+        rows.append((parts, size, allocated, free))
+
+    if not rows or not complete:
+        return rows, None
+    return rows, {
+        'size_bytes': sum(size for _, size, _, _ in rows),
+        'allocated_bytes': sum(allocated for _, _, allocated, _ in rows),
+        'free_bytes': sum(free for _, _, _, free in rows),
+    }
+
+
 def get_storage_info():
     """Get storage and disk information"""
     try:
@@ -4904,56 +4938,50 @@ def get_storage_info():
                 if result.returncode == 0:
                     # One `zpool status` for all pools; None on ZFS < 2.3 (no -j)
                     zpool_details = get_zpool_status_details()
-                    for line in result.stdout.strip().split('\n'):
-                        if line:
-                            parts = line.split('\t')
-                            if len(parts) >= 5:
-                                pool_name = parts[0]
-                                pool_size_bytes = int(parts[1])
-                                pool_alloc_bytes = int(parts[2])
-                                pool_free_bytes = int(parts[3])
-                                pool_health = parts[4]
-                                # frag is '-' on pools without spacemap histograms
-                                extra = parts[5:8] + ['-'] * (8 - len(parts))
-                                fragmentation = int(extra[0]) if extra[0].isdigit() else None
-                                capacity = int(extra[1]) if extra[1].isdigit() else None
-                                try:
-                                    dedup_ratio = float(extra[2])
-                                except ValueError:
-                                    dedup_ratio = None
-                                
-                                total_used += pool_alloc_bytes
-                                total_available += pool_free_bytes
-                                
-                                # print(f"[v0] ZFS Pool {pool_name}: allocated={pool_alloc_bytes / (1024**3):.2f}GB, free={pool_free_bytes / (1024**3):.2f}GB")
+                    rows, storage_data['zfs_pool_totals'] = _zfs_pool_usage(result.stdout)
+                    for parts, pool_size_bytes, pool_alloc_bytes, pool_free_bytes in rows:
+                        pool_name = parts[0]
+                        pool_health = parts[4] if len(parts) > 4 else 'UNKNOWN'
+                        # frag is '-' on pools without spacemap histograms
+                        extra = parts[5:8] + ['-'] * (8 - len(parts))
+                        fragmentation = int(extra[0]) if extra[0].isdigit() else None
+                        capacity = int(extra[1]) if extra[1].isdigit() else None
+                        try:
+                            dedup_ratio = float(extra[2])
+                        except ValueError:
+                            dedup_ratio = None
+
+                        total_used += pool_alloc_bytes or 0
+                        total_available += pool_free_bytes or 0
+
+                        def format_zfs_size(size_bytes):
+                            if size_bytes is None:
+                                return '—'
+                            size_tb = size_bytes / (1024**4)
+                            size_gb = size_bytes / (1024**3)
+                            if size_tb >= 1:
+                                return f"{size_tb:.1f}T"
+                            else:
+                                return f"{size_gb:.1f}G"
+
+                        pool_info = {
+                            'name': pool_name,
+                            'size': format_zfs_size(pool_size_bytes),
+                            'allocated': format_zfs_size(pool_alloc_bytes),
+                            'free': format_zfs_size(pool_free_bytes),
+                            'health': pool_health,
+                            'fragmentation': fragmentation,
+                            'capacity': capacity,
+                            'dedup_ratio': dedup_ratio,
+                            'details_available': False,
+                        }
+                        if zpool_details and pool_name in zpool_details:
+                            try:
+                                pool_info.update(_zfs_pool_details(zpool_details[pool_name]))
+                                pool_info['details_available'] = True
+                            except Exception:
                                 pass
-                                
-                                def format_zfs_size(size_bytes):
-                                    size_tb = size_bytes / (1024**4)
-                                    size_gb = size_bytes / (1024**3)
-                                    if size_tb >= 1:
-                                        return f"{size_tb:.1f}T"
-                                    else:
-                                        return f"{size_gb:.1f}G"
-                                
-                                pool_info = {
-                                    'name': pool_name,
-                                    'size': format_zfs_size(pool_size_bytes),
-                                    'allocated': format_zfs_size(pool_alloc_bytes),
-                                    'free': format_zfs_size(pool_free_bytes),
-                                    'health': pool_health,
-                                    'fragmentation': fragmentation,
-                                    'capacity': capacity,
-                                    'dedup_ratio': dedup_ratio,
-                                    'details_available': False,
-                                }
-                                if zpool_details and pool_name in zpool_details:
-                                    try:
-                                        pool_info.update(_zfs_pool_details(zpool_details[pool_name]))
-                                        pool_info['details_available'] = True
-                                    except Exception:
-                                        pass
-                                storage_data['zfs_pools'].append(pool_info)
+                        storage_data['zfs_pools'].append(pool_info)
 
             except FileNotFoundError:
                 # print("[v0] Note: ZFS not installed")
@@ -6250,14 +6278,10 @@ def api_storage_summary():
             result = subprocess.run(['zpool', 'list', '-H', '-p', '-o', 'name,size,alloc,free'], 
                                   capture_output=True, text=True, timeout=5)
             if result.returncode == 0:
-                for line in result.stdout.strip().split('\n'):
-                    if line:
-                        parts = line.split()
-                        if len(parts) >= 4:
-                            pool_alloc = int(parts[2])
-                            pool_free = int(parts[3])
-                            total_used += pool_alloc
-                            total_available += pool_free
+                rows, storage_data['zfs_pool_totals'] = _zfs_pool_usage(result.stdout)
+                for _, _, pool_alloc, pool_free in rows:
+                    total_used += pool_alloc or 0
+                    total_available += pool_free or 0
         except Exception:
             pass
         
@@ -7207,11 +7231,12 @@ def _get_lxc_update_status_map() -> dict:
             # the generic runner is blind to.
             'managed_oci_app': it.get('_managed_oci_app'),
             'os_family': it.get('_os_family'),
+            'os_display': managed_installs.lxc_os_display(it),
         }
         if os.path.exists(f'/run/lock/proxmenux-lxc-check-invalid-{int(vmid)}'):
-            # Read-only projection: a failed/pending explicit check must not
-            # re-expose a former positive count after a persistence failure.
-            out[str(vmid)].update(available=False, count=0, packages=[],
+            # The combined app/Docker badge can still be visible. Hide the old
+            # OS counts and their fingerprint without changing the registry.
+            out[str(vmid)].update(available=False, count=0, security_count=0, packages=[], latest=None,
                 error='Latest explicit package check is running or failed; check again')
     return out
 
@@ -7466,6 +7491,21 @@ def get_proxmox_vms():
                         if computed is not None:
                             vm_data['disk'], vm_data['maxdisk'] = computed
 
+                    vm_data['image_os'] = None
+                    if vm_type == 'qemu':
+                        vm_data['image_os'] = vm_os_cache.cached(revision_vmid, local_node)
+                    elif (upd or {}).get('is_oci_lxc') or any(
+                        app.get('installed_via') == 'oci_image' for app in app_list
+                        if isinstance(app, dict)
+                    ):
+                        try:
+                            import lxc_apps
+                            vm_data['image_os'] = lxc_apps.oci_image_reference(revision_vmid)
+                        except Exception:
+                            # An unreadable record should not hide the rest of the inventory.
+                            pass
+                    else:
+                        vm_data['image_os'] = (upd or {}).get('os_display')
                     all_vms.append(vm_data)
 
                 return all_vms
@@ -7834,39 +7874,22 @@ def identify_temperature_sensor(sensor_name, adapter, chip_name=None, device_tre
         return "SATA Drive"
     
     # GPU - Enhanced detection using both adapter and chip name
-    if any(gpu_driver in (adapter_lower + " " + chip_lower) for gpu_driver in ["nouveau", "amdgpu", "radeon", "i915"]):
-        gpu_vendor = None
-        
-        # Determine GPU vendor from driver
-        if "nouveau" in adapter_lower or "nouveau" in chip_lower:
-            gpu_vendor = "NVIDIA"
-        elif "amdgpu" in adapter_lower or "amdgpu" in chip_lower or "radeon" in adapter_lower or "radeon" in chip_lower:
-            gpu_vendor = "AMD"
-        elif "i915" in adapter_lower or "i915" in chip_lower:
-            gpu_vendor = "Intel"
-        
-        # Try to get detailed GPU name from lspci if possible
-        if gpu_vendor:
-            # Extract PCI address from chip name or adapter
-            pci_match = re.search(r'pci-([0-9a-f]{4})', adapter_lower + " " + chip_lower)
-            
-            if pci_match:
-                pci_code = pci_match.group(1)
-                pci_address = f"{pci_code[0:2]}:{pci_code[2:4]}.0"
-                
-                # Try to get detailed GPU name from hardware_monitor
-                try:
-                    gpu_map = hardware_monitor.get_pci_gpu_map()
-                    if pci_address in gpu_map:
-                        gpu_info = gpu_map[pci_address]
-                        return f"GPU {gpu_info['vendor']} {gpu_info['name']}"
-                except Exception:
-                    pass
-            
-            # Fallback: return vendor name only
-            return f"GPU {gpu_vendor}"
-        
-        return "GPU"
+    gpu_vendor = hardware_sysfs.gpu_hwmon_vendor(adapter_lower, chip_lower)
+    if gpu_vendor:
+        # PCI address from the chip name (i915-pci-0010 -> 00:02.0)
+        full_address = hardware_sysfs.sensor_chip_pci_address(chip_lower)
+        if full_address:
+            pci_address = full_address[5:] if full_address.startswith("0000:") else full_address
+            # Try to get detailed GPU name from hardware_monitor
+            try:
+                gpu_map = hardware_monitor.get_pci_gpu_map()
+                if pci_address in gpu_map:
+                    gpu_info = gpu_map[pci_address]
+                    return f"GPU {gpu_info['vendor']} {gpu_info['name']}"
+            except Exception:
+                pass
+        # Fallback: return vendor name only
+        return f"GPU {gpu_vendor}"
     
     # Network adapters and other PCI devices
     if "pci" in adapter_lower and "temp" in sensor_lower:
@@ -7903,9 +7926,7 @@ def classify_temperature_sensor(sensor_name, adapter, chip_name=None, identified
         cpu_label in sensor_lower for cpu_label in ["cpu", "package", "tctl", "tccd", "core"]
     ):
         return "cpu"
-    if identified_lower.startswith("gpu") or any(
-        gpu_driver in combined for gpu_driver in ["nouveau", "amdgpu", "radeon", "i915"]
-    ):
+    if identified_lower.startswith("gpu") or hardware_sysfs.gpu_hwmon_vendor(combined):
         return "gpu"
     if identified_lower.startswith("pci") or ("pci" in adapter_lower and "temp" in sensor_lower):
         return "pci"
@@ -7919,26 +7940,16 @@ def identify_fan(sensor_name, adapter, chip_name=None):
     chip_lower = chip_name.lower() if chip_name else ""  # Add chip name
 
     # GPU fans - Check both adapter and chip name for GPU drivers
-    if "pci adapter" in adapter_lower or "pci adapter" in chip_lower or any(gpu_driver in adapter_lower + chip_lower for gpu_driver in ["nouveau", "amdgpu", "radeon", "i915"]):
-        gpu_vendor = None
-        
-        # Determine GPU vendor from driver
-        if "nouveau" in adapter_lower or "nouveau" in chip_lower:
-            gpu_vendor = "NVIDIA"
-        elif "amdgpu" in adapter_lower or "amdgpu" in chip_lower or "radeon" in adapter_lower or "radeon" in chip_lower:
-            gpu_vendor = "AMD"
-        elif "i915" in adapter_lower or "i915" in chip_lower:
-            gpu_vendor = "Intel"
+    gpu_vendor = hardware_sysfs.gpu_hwmon_vendor(adapter_lower, chip_lower)
+    if "pci adapter" in adapter_lower or "pci adapter" in chip_lower or gpu_vendor:
         
         # Try to get detailed GPU name from lspci if possible
         if gpu_vendor:
-            # Extract PCI address from adapter string
-            # Example: "nouveau-pci-0200" -> "02:00.0"
-            pci_match = re.search(r'pci-([0-9a-f]{4})', adapter_lower + " " + chip_lower)
+            # PCI address from the chip name (nouveau-pci-0200 -> 02:00.0)
+            full_address = hardware_sysfs.sensor_chip_pci_address(chip_lower)
             
-            if pci_match:
-                pci_code = pci_match.group(1)
-                pci_address = f"{pci_code[0:2]}:{pci_code[2:4]}.0"
+            if full_address:
+                pci_address = full_address[5:] if full_address.startswith("0000:") else full_address
                 
                 # Try to get detailed GPU name from hardware_monitor
                 try:
@@ -8111,6 +8122,26 @@ def get_hardware_live_info():
     return result
 
 
+def _number_processors(temperatures):
+    """With several processors, each CPU reading says which one it belongs
+    to (1, 2...): every processor has its own sensor chip, such as
+    coretemp-isa-0000 and coretemp-isa-0001, and the readings repeat the same
+    names ("Core 0") on each."""
+    chips = {}
+    for entry in temperatures:
+        chip = entry.get('_chip') or ''
+        driver = chip.split('-', 1)[0]
+        if entry.get('type') == 'cpu' and driver in vital_signs.PER_PROCESSOR_DRIVERS:
+            chips.setdefault(driver, [])
+            if chip not in chips[driver]:
+                chips[driver].append(chip)
+    for entry in temperatures:
+        chip = entry.pop('_chip', None) or ''
+        found = chips.get(chip.split('-', 1)[0], [])
+        if entry.get('type') == 'cpu' and len(found) > 1:
+            entry['processor'] = found.index(chip) + 1
+
+
 def get_temperature_info():
     """Get detailed temperature information from sensors command"""
     temperatures = []
@@ -8184,6 +8215,7 @@ def get_temperature_info():
                             entry = {
                                 'name': identified_name,
                                 'original_name': sensor_name,
+                                '_chip': current_chip,
                                 'current': temp_value,
                                 'high': high_value,
                                 'critical': crit_value,
@@ -8208,6 +8240,8 @@ def get_temperature_info():
     except Exception as e:
         # print(f"[v0] Error getting temperature info: {e}")
         pass
+
+    _number_processors(temperatures)
 
     # lm-sensors already prints hwmon power inputs; read sysfs only without it.
     if not sensors_output:
@@ -8270,341 +8304,132 @@ def get_detailed_gpu_info(gpu):
     
     amd_gtt = None  # (used, total) in MB, when amdgpu_top reports the GTT
 
-    # Intel GPU monitoring with intel_gpu_top
+    # Intel GPU monitoring: intel_gpu_top for i915, the kernel for xe
     if 'intel' in vendor:
-        # print(f"[v0] Intel GPU detected, checking for intel_gpu_top...", flush=True)
-        pass
-        
-        intel_gpu_top_path = None
-        system_paths = ['/usr/bin/intel_gpu_top', '/usr/local/bin/intel_gpu_top']
-        for path in system_paths:
-            if os.path.exists(path):
-                intel_gpu_top_path = path
-                # print(f"[v0] Found system intel_gpu_top at: {path}", flush=True)
-                pass
-                break
-        
-        # Fallback to shutil.which if not found in system paths
-        if not intel_gpu_top_path:
-            intel_gpu_top_path = shutil.which('intel_gpu_top')
-            if intel_gpu_top_path:
-                # print(f"[v0] Using intel_gpu_top from PATH: {intel_gpu_top_path}", flush=True)
-                pass
-        
-        if intel_gpu_top_path:
-            # print(f"[v0] intel_gpu_top found, executing...", flush=True)
-            pass
-            try:
-                # print(f"[v0] Current user: {os.getenv('USER', 'unknown')}, UID: {os.getuid()}, GID: {os.getgid()}", flush=True)
-                pass
-                # print(f"[v0] Current working directory: {os.getcwd()}", flush=True)
-                pass
-                
-                drm_devices = ['/dev/dri/card0', '/dev/dri/renderD128']
-                for drm_dev in drm_devices:
-                    if os.path.exists(drm_dev):
-                        stat_info = os.stat(drm_dev)
-                        readable = os.access(drm_dev, os.R_OK)
-                        writable = os.access(drm_dev, os.W_OK)
-                        # print(f"[v0] {drm_dev}: mode={oct(stat_info.st_mode)}, uid={stat_info.st_uid}, gid={stat_info.st_gid}, readable={readable}, writable={writable}", flush=True)
-                        pass
-                
-                # Prepare environment with all necessary variables
-                env = os.environ.copy()
-                env['TERM'] = 'xterm'  # Ensure terminal type is set
-                
-                # Without a shell: the signal has to reach intel_gpu_top itself.
-                cmd = [intel_gpu_top_path, '-J']
-                # print(f"[v0] Executing command: {cmd}", flush=True)
-                pass
-                
-                process = subprocess.Popen(
-                    cmd,
-                    stdout=subprocess.PIPE,
-                    stderr=subprocess.PIPE,
-                    text=True,
-                    bufsize=1,
-                    env=env,
-                    cwd='/'  # Ejecutar desde root en lugar de dentro del AppImage
-                )
-                
-                # print(f"[v0] Process started with PID: {process.pid}", flush=True)
-                pass
-                
-                # intel_gpu_top needs a small warmup for the first JSON
-                # object to hit stdout. 300 ms is enough on every host
-                # tested — the previous 1 s was tuned when the tool was
-                # slower to boot and doubled the modal open latency for
-                # no gain. Combined with the shorter read timeout below
-                # this halves the worst-case blocking time.
-                time.sleep(0.3)
+        intel_address = intel_gpu_stats.pci_address(slot)
+        intel_driver = (gpu.get('pci_driver') or _sriov_pci_driver(intel_address) or '').lower()
 
-                start_time = time.time()
-                timeout = 1.5
-                json_objects = []
-                buffer = ""
-                brace_count = 0
-                in_json = False
-                
-                # print(f"[v0] Reading output from intel_gpu_top...", flush=True)
-                pass
-                
-                while time.time() - start_time < timeout:
-                    if process.poll() is not None:
-                        # print(f"[v0] Process terminated early with code: {process.poll()}", flush=True)
-                        pass
-                        break
-                    
-                    try:
-                        # Use non-blocking read with select to avoid hanging
-                        ready, _, _ = select.select([process.stdout], [], [], 0.1)
-                        if process.stdout in ready:
+        if intel_driver == 'vfio-pci':
+            pass  # In a VM: the host has nothing to read.
+        elif intel_driver == 'xe':
+            # intel_gpu_top refuses xe devices; fdinfo and sysfs give the
+            # same data, and the package RAPL counter the power.
+            package_power = None
+            try:
+                rapl = hardware_monitor.get_power_info()
+                package_power = rapl.get('watts') if rapl else None
+            except Exception:
+                package_power = None
+            try:
+                detailed_info.update(intel_gpu_stats.xe_realtime(intel_address, package_power))
+            except Exception:
+                import traceback
+                traceback.print_exc()
+        else:
+            intel_gpu_top_path = None
+            for path in ('/usr/bin/intel_gpu_top', '/usr/local/bin/intel_gpu_top'):
+                if os.path.exists(path):
+                    intel_gpu_top_path = path
+                    break
+            if not intel_gpu_top_path:
+                intel_gpu_top_path = shutil.which('intel_gpu_top')
+
+            if intel_gpu_top_path:
+                try:
+                    env = os.environ.copy()
+                    env['TERM'] = 'xterm'
+
+                    # Without a shell: the signal has to reach intel_gpu_top itself.
+                    cmd = [intel_gpu_top_path, '-J', '-s', '500']
+                    # With more than one GPU, the card of this one.
+                    card_link = f'/dev/dri/by-path/pci-{intel_address}-card'
+                    if os.path.islink(card_link):
+                        cmd += ['-d', f'drm:{os.path.realpath(card_link)}']
+
+                    process = subprocess.Popen(
+                        cmd,
+                        stdout=subprocess.PIPE,
+                        stderr=subprocess.PIPE,
+                        text=True,
+                        bufsize=1,
+                        env=env,
+                        cwd='/'
+                    )
+
+                    # The first object comes at once and covers a few ms;
+                    # samples of 500 ms follow.
+                    time.sleep(0.3)
+                    start_time = time.time()
+                    timeout = 1.5
+                    json_objects = []
+                    buffer = ""
+                    brace_count = 0
+                    in_json = False
+
+                    while time.time() - start_time < timeout and len(json_objects) < 5:
+                        if process.poll() is not None:
+                            break
+                        try:
+                            ready, _, _ = select.select([process.stdout], [], [], 0.1)
+                            if process.stdout not in ready:
+                                continue
                             line = process.stdout.readline()
                             if not line:
                                 time.sleep(0.01)
                                 continue
-                        else:
-                            time.sleep(0.01)
-                            continue
-
+                        except Exception:
+                            break
                         for char in line:
                             if char == '{':
                                 if brace_count == 0:
                                     in_json = True
-                                    buffer = char
-                                else:
-                                    buffer += char
+                                    buffer = ''
+                                buffer += char
                                 brace_count += 1
-                            elif char == '}':
+                            elif char == '}' and in_json:
                                 buffer += char
                                 brace_count -= 1
-                                if brace_count == 0 and in_json:
+                                if brace_count == 0:
                                     try:
-                                        json_data = json.loads(buffer)
-                                        json_objects.append(json_data)
-
-                                        
-                                        if 'clients' in json_data:
-                                            client_count = len(json_data['clients'])
-   
-                                            for client_id, client_data in json_data['clients']:
-                                                client_name = client_data.get('name', 'Unknown')
-                                                client_pid = client_data.get('pid', 'Unknown')
-
-                                        else:
-                                            # print(f"[v0] No 'clients' key in this JSON object", flush=True)
-                                            pass
-                                        
-                                        if len(json_objects) >= 5:
-                                            # print(f"[v0] Collected 5 JSON objects, stopping...", flush=True)
-                                            pass
-                                            break
-                                    except json.JSONDecodeError:
+                                        json_objects.append(json.loads(buffer))
+                                    except ValueError:
                                         pass
                                     buffer = ""
                                     in_json = False
                             elif in_json:
                                 buffer += char
-                    except Exception as e:
-                        # print(f"[v0] Error reading line: {e}", flush=True)
-                        pass
-                        break
-                
-                # Terminate process
-                try:
-                    process.terminate()
-                    _, stderr_output = process.communicate(timeout=0.5) 
-                    if stderr_output:
-                        # print(f"[v0] intel_gpu_top stderr: {stderr_output}", flush=True)
-                        pass
-                except subprocess.TimeoutExpired:
-                    process.kill()
-                    # print("[v0] Process killed after terminate timeout.", flush=True)
-                    pass
-                except Exception as e:
-                    # print(f"[v0] Error during process termination: {e}", flush=True)
-                    pass
 
-                # print(f"[v0] Collected {len(json_objects)} JSON objects total", flush=True)
-                pass
-                
-                best_json = None
-                
-                # First priority: Find JSON with populated clients
-                for json_obj in reversed(json_objects):
-                    if 'clients' in json_obj:
-                        clients_data = json_obj['clients']
-                        if clients_data and len(clients_data) > 0:
-
-                            best_json = json_obj
-                            break
-                
-                # Second priority: Use most recent JSON
-                if not best_json and json_objects:
-                    best_json = json_objects[-1]
-
-
-                if best_json:
-
-                    data_retrieved = False
-                    
-                    # Initialize engine totals
-                    engine_totals = {
-                        'Render/3D': 0.0,
-                        'Blitter': 0.0,
-                        'Video': 0.0,
-                        'VideoEnhance': 0.0
-                    }
-                    client_engine_totals = {
-                        'Render/3D': 0.0,
-                        'Blitter': 0.0,
-                        'Video': 0.0,
-                        'VideoEnhance': 0.0
-                    }
-                    
-                    # Parse clients section (processes using GPU)
-                    if 'clients' in best_json:
-                        # print(f"[v0] Parsing clients section...", flush=True)
-                        pass
-                        clients = best_json['clients']
-                        processes = []
-                        
-                        for client_id, client_data in clients.items():
-                            process_info = {
-                                'name': client_data.get('name', 'Unknown'),
-                                'pid': client_data.get('pid', 'Unknown'),
-                                'memory': {
-                                    'total': client_data.get('memory', {}).get('system', {}).get('total', 0),
-                                    'shared': client_data.get('memory', {}).get('system', {}).get('shared', 0),
-                                    'resident': client_data.get('memory', {}).get('system', {}).get('resident', 0)
-                                },
-                                'engines': {}
-                            }
-                            
-                            # Parse engine utilization for this process
-                            engine_classes = client_data.get('engine-classes', {})
-                            for engine_name, engine_data in engine_classes.items():
-                                busy_value = float(engine_data.get('busy', 0))
-                                process_info['engines'][engine_name] = f"{busy_value:.1f}%"
-                                
-                                # Sum up engine utilization across all processes
-                                if engine_name in client_engine_totals:
-                                    client_engine_totals[engine_name] += busy_value
-                            
-                            processes.append(process_info)
-                            # print(f"[v0] Added process: {process_info['name']} (PID: {process_info['pid']})", flush=True)
-                            pass
-                        
-                        detailed_info['processes'] = processes
-                        # print(f"[v0] Total processes found: {len(processes)}", flush=True)
-                        pass
-                    else:
-                        # print(f"[v0] WARNING: No 'clients' section in selected JSON", flush=True)
-                        pass
-                    
-                    # Parse global engines section
-                    if 'engines' in best_json:
-                        # print(f"[v0] Parsing engines section...", flush=True)
-                        pass
-                        engines = best_json['engines']
-                        
-                        for engine_name, engine_data in engines.items():
-                            # Remove the /0 suffix if present
-                            clean_name = engine_name.replace('/0', '')
-                            busy_value = float(engine_data.get('busy', 0))
-                            
-                            if clean_name in engine_totals:
-                                engine_totals[clean_name] = busy_value
-                    
-                    # Use client engine totals if available, otherwise use global engines
-                    final_engines = client_engine_totals if any(v > 0 for v in client_engine_totals.values()) else engine_totals
-                    
-                    detailed_info['engine_render'] = f"{final_engines['Render/3D']:.1f}%"
-                    detailed_info['engine_blitter'] = f"{final_engines['Blitter']:.1f}%"
-                    detailed_info['engine_video'] = f"{final_engines['Video']:.1f}%"
-                    detailed_info['engine_video_enhance'] = f"{final_engines['VideoEnhance']:.1f}%"
-                    
-                    # Calculate overall GPU utilization (max of all engines)
-                    max_utilization = max(final_engines.values())
-                    detailed_info['utilization_gpu'] = f"{max_utilization:.1f}%"
-                    
-                    # Parse frequency
-                    if 'frequency' in best_json:
-                        freq_data = best_json['frequency']
-                        actual_freq = freq_data.get('actual', 0)
-                        detailed_info['clock_graphics'] = f"{actual_freq} MHz"
-                        data_retrieved = True
-                    
-                    # Parse power
-                    if 'power' in best_json:
-                        power_data = best_json['power']
-                        gpu_power = power_data.get('GPU', 0)
-                        package_power = power_data.get('Package', 0)
-                        # Use Package power as the main power draw since GPU is always 0.0 for integrated GPUs
-                        detailed_info['power_draw'] = f"{package_power:.2f} W"
-                        # Keep power_limit as a separate field (could be used for TDP limit in the future)
-                        detailed_info['power_limit'] = f"{package_power:.2f} W"
-                        data_retrieved = True
-                    
-                    if data_retrieved:
-                        detailed_info['has_monitoring_tool'] = True
-                        # print(f"[v0] Intel GPU monitoring successful", flush=True)
-                        pass
-                        # print(f"[v0] - Utilization: {detailed_info['utilization_gpu']}", flush=True)
-                        pass
-                        # print(f"[v0] - Engines: R={detailed_info['engine_render']}, B={detailed_info['engine_blitter']}, V={detailed_info['engine_video']}, VE={detailed_info['engine_video_enhance']}", flush=True)
-                        pass
-                        # print(f"[v0] - Processes: {len(detailed_info['processes'])}", flush=True)
-                        pass
-                        
-                        if len(detailed_info['processes']) == 0:
-                            # print(f"[v0] No processes found in JSON, trying text output...", flush=True)
-                            pass
-                            text_processes = get_intel_gpu_processes_from_text()
-                            if text_processes:
-                                detailed_info['processes'] = text_processes
-                                # print(f"[v0] Found {len(text_processes)} processes from text output", flush=True)
-                                pass
-                    else:
-                        # print(f"[v0] WARNING: No data retrieved from intel_gpu_top", flush=True)
-                        pass
-                else:
-                    # print(f"[v0] WARNING: No valid JSON objects found", flush=True)
-                    pass
-                    # communicate() with a timeout: reading stderr directly blocks
                     try:
-                        # Use communicate() with timeout instead of read() to avoid blocking
-                        _, stderr_output = process.communicate(timeout=0.5)
-                        if stderr_output:
-                            # print(f"[v0] intel_gpu_top stderr: {stderr_output}", flush=True)
-                            pass
+                        process.terminate()
+                        process.communicate(timeout=0.5)
                     except subprocess.TimeoutExpired:
                         process.kill()
-                        # print(f"[v0] Process killed after timeout", flush=True)
+                    except Exception:
                         pass
-                    except Exception as e:
-                        # print(f"[v0] Error reading stderr: {e}", flush=True)
-                        pass
-            
-            except Exception as e:
-                # print(f"[v0] Error running intel_gpu_top: {e}", flush=True)
-                pass
-                import traceback
-                traceback.print_exc()
-        else:
-            # print(f"[v0] intel_gpu_top not found in PATH", flush=True)
-            pass
-            # Fallback to text parsing if JSON parsing fails or -J is not available
-            # print("[v0] Trying intel_gpu_top text output for process parsing...", flush=True)
-            pass
-            detailed_info['processes'] = get_intel_gpu_processes_from_text()
-            if detailed_info['processes']:
-                detailed_info['has_monitoring_tool'] = True
-                # print(f"[v0] Intel GPU process monitoring (text mode) successful.", flush=True)
-                pass
+
+                    best_json = intel_gpu_stats.pick_intel_gpu_top_sample(json_objects)
+                    if best_json:
+                        parsed = intel_gpu_stats.parse_intel_gpu_top(best_json)
+                        intel_gpu_stats.apply_engine_data(detailed_info, parsed['engines'], parsed['processes'])
+                        if parsed['clock_mhz'] is not None:
+                            detailed_info['clock_graphics'] = f"{round(parsed['clock_mhz'])} MHz"
+                        if parsed['power_w'] is not None:
+                            # Package power: the GPU rail reads 0 on an iGPU.
+                            detailed_info['power_draw'] = f"{parsed['power_w']:.2f} W"
+                            detailed_info['power_limit'] = f"{parsed['power_w']:.2f} W"
+                        if parsed['engines'] or parsed['clock_mhz'] is not None or parsed['power_w'] is not None:
+                            detailed_info['has_monitoring_tool'] = True
+                            if not detailed_info['processes']:
+                                text_processes = get_intel_gpu_processes_from_text()
+                                if text_processes:
+                                    detailed_info['processes'] = text_processes
+                except Exception:
+                    import traceback
+                    traceback.print_exc()
             else:
-                # print(f"[v0] Intel GPU process monitoring (text mode) failed.", flush=True)
-                pass
+                detailed_info['processes'] = get_intel_gpu_processes_from_text()
+                if detailed_info['processes']:
+                    detailed_info['has_monitoring_tool'] = True
 
     # NVIDIA GPU monitoring with nvidia-smi
     elif 'nvidia' in vendor:
@@ -9388,27 +9213,40 @@ def _get_sriov_info(slot):
 
         totalvfs_path = os.path.join(base, 'sriov_totalvfs')
         if not os.path.isfile(totalvfs_path):
-            return {'sriov_role': 'none'}
+            return _with_igpu_sriov(bdf, {'sriov_role': 'none'})
 
         try:
             totalvfs = int((open(totalvfs_path).read() or '0').strip() or 0)
         except (ValueError, OSError):
             totalvfs = 0
         if totalvfs <= 0:
-            return {'sriov_role': 'none'}
+            return _with_igpu_sriov(bdf, {'sriov_role': 'none'})
 
         try:
             numvfs = int((open(os.path.join(base, 'sriov_numvfs')).read() or '0').strip() or 0)
         except (ValueError, OSError):
             numvfs = 0
 
-        return {
+        return _with_igpu_sriov(bdf, {
             'sriov_role': 'pf-active' if numvfs > 0 else 'pf-idle',
             'sriov_vf_count': numvfs,
             'sriov_totalvfs': totalvfs,
-        }
+        })
     except Exception:
         return {}
+
+
+def _with_igpu_sriov(bdf, fields):
+    """Add the ProxMenux SR-IOV state of the Intel iGPU PF (sriov_intel):
+    managed, supported, health, configured and active VFs. Files and sysfs
+    only; other devices are returned unchanged."""
+    try:
+        intel = igpu_sriov_status.status(bdf, is_pbs=is_pbs_host())
+    except Exception:
+        intel = None
+    if intel:
+        fields['sriov_intel'] = intel
+    return fields
 
 
 def _sriov_list_vfs_of_pf(pf_bdf):
@@ -9475,30 +9313,28 @@ def _sriov_guest_running(guest_type, gid):
 def _sriov_find_guest_consumer(bdf):
     """Find the VM or LXC that consumes a given VF (or PF) on the host.
 
-    VMs: scan /etc/pve/qemu-server/*.conf for a `hostpci<N>: ` line that
-         references the BDF (short or full form, possibly alongside other
-         ids separated by ';' and trailing options after ',').
+    VMs: scan /etc/pve/qemu-server/*.conf for a `hostpci<N>: ` entry that
+         passes the BDF itself or a PCI resource mapping whose path on this
+         node is the BDF (current config and pending changes, not snapshots).
     LXCs: resolve the BDF to its DRM render node (if any) and scan
          /etc/pve/lxc/*.conf for `dev<N>:` or `lxc.mount.entry:` lines that
          reference that node.
 
     Returns {type, id, name, running} or None.
     """
-    short_bdf = bdf[5:] if bdf.startswith('0000:') else bdf
-    full_bdf = bdf if bdf.startswith('0000:') else f'0000:{bdf}'
+    full_bdf = bdf.lower() if bdf.count(':') >= 2 else f'0000:{bdf.lower()}'
 
     # ── VM scan ──
     try:
+        maps = {f'map:{name}' for name in igpu_sriov_status.mappings_of(full_bdf, exact=True)}
         for conf in sorted(glob.glob('/etc/pve/qemu-server/*.conf')):
             try:
                 with open(conf, 'r') as f:
                     text = f.read()
             except OSError:
                 continue
-            if re.search(
-                rf'^hostpci\d+:\s*[^\n]*(?:0000:)?{re.escape(short_bdf)}(?:[,;\s]|$)',
-                text, re.MULTILINE,
-            ):
+            if any(full_bdf in devices or maps.intersection(devices)
+                   for devices in igpu_sriov_status.hostpci_entries(text)):
                 vmid = os.path.basename(conf)[:-5]  # strip '.conf'
                 nm = re.search(r'^name:\s*(\S+)', text, re.MULTILINE)
                 name = nm.group(1) if nm else ''
@@ -9568,6 +9404,15 @@ def _sriov_enrich_detail(gpu):
     elif role == 'vf':
         gpu['sriov_consumer'] = _sriov_find_guest_consumer(full_bdf)
 
+    intel = gpu.get('sriov_intel')
+    if isinstance(intel, dict):
+        # SR-IOV and passing the whole iGPU to a VM exclude each other.
+        vmid = igpu_sriov_status.vm_using_bdf(full_bdf)
+        intel['pf_passthrough_vmid'] = vmid
+        intel['pf_passthrough'] = bool(vmid) or intel.get('pf_driver') == 'vfio-pci'
+        # The VF picker leaves out templates, as the menu does.
+        intel['template_vmids'] = igpu_sriov_status.template_vmids() if intel.get('managed') else []
+
 
 def get_gpu_info():
     """Detect and return information about GPUs in the system"""
@@ -9634,16 +9479,21 @@ def get_gpu_info():
         sensors_output = get_cached_sensors_output()
         if sensors_output:
             current_adapter = None
+            current_chip = ''
+            previous_line = ''
             
             for line in sensors_output.split('\n'):
                 line = line.strip()
                 if not line:
                     continue
                 
-                # Detect adapter line
+                # Detect adapter line; the line before it names the chip
+                # after its driver (i915-pci-0010, xe-pci-0300).
                 if line.startswith('Adapter:'):
                     current_adapter = line.replace('Adapter:', '').strip()
+                    current_chip = previous_line
                     continue
+                previous_line = line
                 
                 # Look for GPU-related sensors (nouveau, amdgpu, radeon, i915)
                 if ':' in line and not line.startswith(' '):
@@ -9652,34 +9502,35 @@ def get_gpu_info():
                     value_part = parts[1].strip()
                     
                     # Check if this is a GPU sensor
-                    gpu_sensor_keywords = ['nouveau', 'amdgpu', 'radeon', 'i915']
-                    is_gpu_sensor = any(keyword in current_adapter.lower() if current_adapter else False for keyword in gpu_sensor_keywords)
+                    sensor_vendor = hardware_sysfs.gpu_hwmon_vendor(current_chip, current_adapter)
                     
-                    if is_gpu_sensor:
-                        # Try to match this sensor to a GPU
-                        for gpu in gpus:
-                            # Match nouveau to NVIDIA, amdgpu/radeon to AMD, i915 to Intel
-                            if (('nouveau' in current_adapter.lower() and gpu['vendor'] == 'NVIDIA') or
-                                (('amdgpu' in current_adapter.lower() or 'radeon' in current_adapter.lower()) and gpu['vendor'] == 'AMD') or
-                                ('i915' in current_adapter.lower() and gpu['vendor'] == 'Intel')):
-                                
-                                # Parse temperature (only if not already set by nvidia-smi)
-                                if 'temperature' not in gpu or gpu['temperature'] is None:
-                                    if '°C' in value_part or 'C' in value_part:
-                                        temp_match = re.search(r'([+-]?[\d.]+)\s*°?C', value_part)
-                                        if temp_match:
-                                            gpu['temperature'] = float(temp_match.group(1))
-                                            # print(f"[v0] GPU {gpu['name']}: Temperature = {gpu['temperature']}°C")
-                                            pass
-                                
-                                # Parse fan speed
-                                elif 'RPM' in value_part:
-                                    rpm_match = re.search(r'([\d.]+)\s*RPM', value_part)
-                                    if rpm_match:
-                                        gpu['fan_speed'] = int(float(rpm_match.group(1)))
-                                        gpu['fan_unit'] = 'RPM'
-                                        # print(f"[v0] GPU {gpu['name']}: Fan = {gpu['fan_speed']} RPM")
+                    if sensor_vendor:
+                        # The chip name carries the PCI address (xe-pci-0300
+                        # -> 0000:03:00.0): it picks the GPU when the host
+                        # has more than one of the same vendor.
+                        chip_address = hardware_sysfs.sensor_chip_pci_address(current_chip)
+                        candidates = [g for g in gpus if g.get('vendor') == sensor_vendor]
+                        if chip_address and len(candidates) > 1:
+                            candidates = [g for g in candidates
+                                          if hardware_sysfs.full_pci_address(g.get('slot', '')) == chip_address]
+                        for gpu in candidates:
+                            # Parse temperature (only if not already set by nvidia-smi)
+                            if 'temperature' not in gpu or gpu['temperature'] is None:
+                                if '°C' in value_part or 'C' in value_part:
+                                    temp_match = re.search(r'([+-]?[\d.]+)\s*°?C', value_part)
+                                    if temp_match:
+                                        gpu['temperature'] = float(temp_match.group(1))
+                                        # print(f"[v0] GPU {gpu['name']}: Temperature = {gpu['temperature']}°C")
                                         pass
+                            
+                            # Parse fan speed
+                            elif 'RPM' in value_part:
+                                rpm_match = re.search(r'([\d.]+)\s*RPM', value_part)
+                                if rpm_match:
+                                    gpu['fan_speed'] = int(float(rpm_match.group(1)))
+                                    gpu['fan_unit'] = 'RPM'
+                                    # print(f"[v0] GPU {gpu['name']}: Fan = {gpu['fan_speed']} RPM")
+                                    pass
     except Exception as e:
         # print(f"[v0] Error enriching GPU data from sensors: {e}")
         pass
@@ -10283,6 +10134,50 @@ def api_system_updates():
     return jsonify({'count': count, 'packages': _system_info_cache.get('available_updates_list', [])})
 
 
+def _publish_refreshed_updates(packages):
+    """Every holder of the update count sees the plan of the refreshed lists."""
+    _system_info_cache['available_updates'] = len(packages)
+    _system_info_cache['available_updates_list'] = packages
+    try:
+        from health_monitor import health_monitor
+        health_monitor.last_check_times.pop('updates_check', None)
+        health_monitor.cached_results.pop('updates_check', None)
+        updates = health_monitor._check_updates()
+        snapshot = health_monitor.cached_results.get('_bg_detailed')
+        # The Health snapshot keeps its own date; only its updates block changes.
+        if isinstance(updates, dict) and isinstance(snapshot, dict) and isinstance(snapshot.get('details'), dict):
+            snapshot['details']['updates'] = updates
+    except Exception:
+        pass
+
+
+@app.route('/api/system/updates/refresh-check', methods=['POST'])
+@require_auth
+def api_system_updates_refresh_check():
+    """Refresh the package lists of the host now and count its updates again.
+    Runs in the background; nothing is installed."""
+    import host_updates_check
+    try:
+        job_id = host_updates_check.start(on_refresh=_publish_refreshed_updates)
+    except host_updates_check.Running:
+        retry = str(host_updates_check.RETRY_AFTER)
+        return jsonify({'error': 'A check is already running', 'retry_after': host_updates_check.RETRY_AFTER}), \
+            429, {'Retry-After': retry}
+    except host_updates_check.Busy:
+        return jsonify({'error': 'Another package operation is running on the host'}), 409
+    return jsonify({'job_id': job_id}), 202
+
+
+@app.route('/api/system/updates/refresh-check/<job_id>', methods=['GET'])
+@require_auth
+def api_system_updates_refresh_check_status(job_id):
+    import host_updates_check
+    result = host_updates_check.get(job_id)
+    if result is None:
+        return jsonify({'error': 'Check not found; check again'}), 404
+    return jsonify(result)
+
+
 @app.route('/api/system', methods=['GET'])
 @require_auth
 def api_system():
@@ -10307,8 +10202,10 @@ def api_system():
         try:
             temp_sensor = vital_signs.cpu_sensor()[0]
             temp_driver_hint = vital_signs.missing_cpu_driver()
+            # With several processors the temperature is the hottest one's.
+            temp_packages = vital_signs.cpu_packages()
         except Exception:
-            temp_sensor, temp_driver_hint = None, None
+            temp_sensor, temp_driver_hint, temp_packages = None, None, []
         
         # Get uptime
         uptime = get_uptime()
@@ -10344,6 +10241,7 @@ def api_system():
             'temperature': temp,
             'temperature_sensor': temp_sensor,
             'temperature_driver_hint': temp_driver_hint,
+            'temperature_packages': temp_packages if len(temp_packages) > 1 else [],
             'temperature_sparkline': temp_sparkline,
             'uptime': uptime,
             'load_average': list(load_avg),
@@ -12969,6 +12867,35 @@ def _node_metrics_prewarmer_loop():
         time.sleep(90)
 
 
+def _begin_backup_read(vmid, kind, *, fresh=False, prewarm=False):
+    """Reserve this VMID until publication, invalidation or a newer read."""
+    with _vm_modal_cache_lock:
+        hit = _vm_backups_cache.get(vmid)
+        if hit and not fresh:
+            if hit[1] is None and prewarm:
+                return None, None  # An on-demand read already owns the slot.
+            if hit[1] and kind in hit[1] and time.time() - hit[0] < _VM_BACKUPS_TTL:
+                return None, hit[1][kind]
+        # A normal cache miss to bulk readers. Compare this tuple by identity,
+        # not timestamp, so two requests in the same clock tick stay distinct.
+        marker = (time.time(), None)
+        _vm_backups_cache[vmid] = marker
+        return marker, None
+
+
+def _finish_backup_read(vmid, kind, marker, payload):
+    """An earlier scan must never resurrect deleted backups or cancel a retry."""
+    with _vm_modal_cache_lock:
+        current = _vm_backups_cache.get(vmid)
+        if current is not marker:
+            return current[1].get(kind) if current and current[1] else None
+        if payload and not payload.get('incomplete'):
+            _vm_backups_cache[vmid] = (time.time(), {kind: payload})
+        else:
+            _vm_backups_cache.pop(vmid, None)
+        return payload
+
+
 def _vm_modal_prewarmer_pass():
     """One full sweep of every guest's modal caches. Called both
     from the startup warm-up and from the recurring loop. Returns
@@ -12989,16 +12916,24 @@ def _vm_modal_prewarmer_pass():
         print(f'[ProxMenux] could not check the applications of removed guests: {exc}', flush=True)
     resources = get_cached_pvesh_cluster_resources_vm() or []
     # One read of each backup storage fills the backups of every guest.
-    missing = [r['vmid'] for r in resources if r.get('vmid') is not None
-               and _vm_cache_get(_vm_backups_cache, r['vmid'], _VM_BACKUPS_TTL) is None]
-    if missing:
-        try:
+    missing = {}
+    try:
+        for guest in resources:
+            vmid, kind = guest.get('vmid'), guest.get('type')
+            if vmid is not None and kind in ('qemu', 'lxc'):
+                marker, _ = _begin_backup_read(vmid, kind, prewarm=True)
+                if marker is not None:
+                    missing[vmid] = (kind, marker)
+        if missing:
             found = _scan_backup_storages()
-            for vmid in missing:
-                _vm_cache_put(_vm_backups_cache, vmid,
-                              _guest_backups_payload(vmid, found.get(int(vmid), [])))
-        except Exception as e:
-            print(f"[ProxMenux] vm-modal prewarmer backups: {e}", file=sys.stderr, flush=True)
+            # A failed sweep stays cold. Retry on demand, never once per guest.
+            for vmid, (kind, marker) in missing.items():
+                payload = None if found.incomplete else _guest_backups_payload(vmid, found, kind)
+                _finish_backup_read(vmid, kind, marker, payload)
+    except Exception:
+        for vmid, (kind, marker) in missing.items():
+            _finish_backup_read(vmid, kind, marker, None)
+        print("[ProxMenux] vm-modal prewarmer: backup inventory unavailable", file=sys.stderr, flush=True)
     for r in resources:
         vmid = r.get('vmid')
         vm_type = r.get('type')  # 'qemu' or 'lxc'
@@ -13008,8 +12943,6 @@ def _vm_modal_prewarmer_pass():
         endpoints = [
             (_vm_details_cache, _VM_DETAILS_TTL, get_vm_config,
              f'/api/vms/{vmid}', 'details'),
-            (_vm_backups_cache, _VM_BACKUPS_TTL, api_vm_backups,
-             f'/api/vms/{vmid}/backups', 'backups'),
         ]
         if vm_type == 'lxc':
             import lxc_apps
@@ -13892,6 +13825,23 @@ def api_create_backup(vmid):
     except Exception as e:
         return jsonify({'error': str(e)}), 500
 
+@app.route('/api/vms/<int:vmid>/backups/compare', methods=['GET'])
+@require_auth
+def api_compare_vm_backup(vmid):
+    """Compare a restore point with this local guest or a second restore point."""
+    try:
+        required = {'kind', 'storage', 'volid'}
+        if (set(request.args) not in (required, required | {'target_storage', 'target_volid'})
+                or any(len(request.args.getlist(key)) != 1 for key in request.args)):
+            raise BackupArchiveError("Invalid backup comparison parameters")
+        response = jsonify(compare_guest_backup(vmid, **request.args.to_dict()))
+    except BackupArchiveError as error:
+        response = jsonify({'error': str(error)})
+        response.status_code = error.code
+    response.headers['Cache-Control'] = 'no-store'
+    return response
+
+
 @app.route('/api/vms/<int:vmid>/backups/delete', methods=['POST'])
 @require_admin_scope
 def api_delete_vm_backups(vmid):
@@ -13918,7 +13868,7 @@ def api_vm_backup_deletion_status(vmid):
         return jsonify({'error': str(error)}), error.code
 
 
-def _backup_entry(item, storage_id):
+def _backup_entry(item, storage_id, storage_type):
     """One backup of `pvesh get .../content`, as the backups tab shows it."""
     backup_type = item.get('subtype', '')
     if not backup_type:
@@ -13929,7 +13879,7 @@ def _backup_entry(item, storage_id):
             backup_type = 'lxc'
     size = item.get('size', 0)
     ctime = item.get('ctime', 0)
-    return {
+    entry = {
         'volid': item.get('volid', ''),
         'storage': storage_id,
         'type': backup_type,
@@ -13940,6 +13890,13 @@ def _backup_entry(item, storage_id):
         'notes': item.get('notes', ''),
         'protected': item.get('protected', False) not in (False, 0, '0', '', None),
     }
+    if storage_type == 'pbs':
+        # The UPID includes the PBS account. Expose only the last known outcome.
+        verification = item.get('verification')
+        state = verification.get('state') if isinstance(verification, dict) else None
+        state = state.lower() if isinstance(state, str) else None
+        entry['verification'] = state if state in ('ok', 'failed') else 'unknown'
+    return entry
 
 
 def _scan_backup_storages(vmid=None):
@@ -13950,49 +13907,120 @@ def _scan_backup_storages(vmid=None):
     client, so warming all guests reads each storage once, not once per guest.
     """
     node = get_proxmox_node_name() or 'localhost'
-    candidate_storages = [
-        s for s in (get_cached_pvesh_storage_list() or [])
-        if 'backup' in s.get('content', '') or s.get('type') == 'pbs'
-    ]
+    grouped = _BackupScan()
+    storages = get_cached_pvesh_storage_list(allow_stale=False)
+    if storages is None:
+        grouped.incomplete = True
+        return grouped
+
+    candidate_storages = []
+    for storage in storages:
+        if storage.get('disable') not in (None, '', 0, '0'):
+            continue
+        nodes = storage.get('nodes') or ''
+        content = storage.get('content') or ''
+        if not isinstance(nodes, str) or not isinstance(content, str):
+            grouped.incomplete = True
+            continue
+        if nodes and node not in (part.strip() for part in nodes.split(',')):
+            continue
+        if storage.get('type') == 'pbs' or 'backup' in content.split(','):
+            candidate_storages.append(storage)
+    grouped.pbs = {s['storage'] for s in candidate_storages if s.get('type') == 'pbs'}
 
     def _scan_storage(storage):
         storage_id = storage.get('storage')
         command = ['pvesh', 'get', f'/nodes/{node}/storage/{storage_id}/content', '--content', 'backup']
         if vmid is not None:
             command += ['--vmid', str(vmid)]
-        found = []
+        found, incomplete = [], False
         try:
             result = subprocess.run(command + ['--output-format', 'json'],
                                     capture_output=True, text=True, timeout=15)
-            if result.returncode != 0:
-                return found
-            for item in json.loads(result.stdout):
-                if item.get('content') != 'backup':
+            items = json.loads(result.stdout) if result.returncode == 0 else None
+            if not isinstance(items, list):
+                return found, True
+            latest = datetime(9999, 12, 31).timestamp()
+            for item in items:
+                if not isinstance(item, dict) or not item.get('content'):
+                    incomplete = True
                     continue
-                try:
-                    owner = int(item.get('vmid') if vmid is None else vmid)
-                except (TypeError, ValueError):
+                volname = str(item.get('volid', '')).partition(':backup/')[2]
+                if item['content'] != 'backup' or volname.startswith('host/'):
                     continue
-                found.append((owner, _backup_entry(item, storage_id)))
+                guest_name = volname.startswith(('vzdump-', 'ct/', 'vm/'))
+                if item.get('vmid') in (None, '') and not guest_name:
+                    continue
+                # Never assign unfiltered or malformed rows to the caller's VMID.
+                owner = str(item.get('vmid'))
+                ctime, size = item.get('ctime', 0), item.get('size', 0)
+                if (not re.fullmatch(r'[1-9][0-9]{2,8}', owner) or not isinstance(item.get('volid', ''), str)
+                        or type(ctime) not in (int, float) or not 0 <= ctime <= latest
+                        or size is not None and (type(size) is not int or not 0 <= size < 2**64)):
+                    incomplete = True
+                    continue
+                owner = int(owner)
+                if vmid is not None and owner != vmid:
+                    continue
+                # PVE can infer a VMID from -NNN- in a host archive filename.
+                # Keep unrecognised plugin names and malformed guest rows visible as incomplete.
+                if (not guest_name and storage.get('type') in BUILTIN_BACKUP_TYPES
+                        and item.get('subtype') in (None, '', 'unknown')
+                        and item.get('volid', '').startswith(f'{storage_id}:backup/')
+                        and '/' not in volname and f'-{owner}-' in volname):
+                    continue
+                found.append((owner, _backup_entry(item, storage_id, storage.get('type'))))
         except Exception:
-            pass
-        return found
+            incomplete = True
+        return found, incomplete
 
-    grouped = {}
     if candidate_storages:
         from concurrent.futures import ThreadPoolExecutor
         # Backup scans wait on disks and the network; at most 8 at once.
         workers = min(8, len(candidate_storages))
         with ThreadPoolExecutor(max_workers=workers, thread_name_prefix='vmbkp') as pool:
-            for result in pool.map(_scan_storage, candidate_storages):
+            for result, incomplete in pool.map(_scan_storage, candidate_storages):
+                grouped.incomplete |= incomplete
                 for owner, entry in result:
                     grouped.setdefault(owner, []).append(entry)
     return grouped
 
 
-def _guest_backups_payload(vmid, backups):
-    backups = sorted(backups, key=lambda x: x['timestamp'], reverse=True)
-    return {'backups': backups, 'vmid': vmid, 'total': len(backups)}
+class _BackupScan(dict):
+    """Current rows by VMID, including whether any source failed to answer."""
+    incomplete = False
+    pbs = ()
+
+
+def _guest_backups_payload(vmid, found, kind):
+    rows = []
+    incomplete = found.incomplete
+    for entry in found.get(int(vmid), []):
+        # A VMID can have been reused. Check the volume against its storage,
+        # owner and subtype before showing either a bulk or a single-guest read.
+        storage, volume = entry['storage'], entry['volid']
+        prefix = f'{storage}:backup/'
+        name = volume[len(prefix):] if isinstance(volume, str) and volume.startswith(prefix) else ''
+        if storage in found.pbs:
+            match = re.fullmatch(r'(ct|vm)/(\d+)/[^/]+', name)
+        else:
+            match = re.fullmatch(r'vzdump-(lxc|openvz|qemu)-(\d+)-.+\.(?:tgz|(tar|vma)(?:\.(?:gz|lzo|zst|bz2))?)', name)
+            if match and (match[1] == 'qemu') != (match[3] == 'vma'):
+                match = None
+        if not match or match[2] != str(vmid) or entry['timestamp'] <= 0:
+            incomplete = True
+            continue
+        source_kind = 'qemu' if match[1] in ('qemu', 'vm') else 'lxc'
+        if entry['type'] and entry['type'] not in (source_kind, match[1]):
+            incomplete = True
+            continue
+        if kind == source_kind:
+            rows.append(dict(entry, type=kind))
+    rows.sort(key=lambda x: x['timestamp'], reverse=True)
+    payload = {'backups': rows, 'vmid': vmid, 'total': len(rows)}
+    if incomplete:
+        payload['incomplete'] = True
+    return payload
 
 
 @app.route('/api/vms/<int:vmid>/backups', methods=['GET'])
@@ -14008,29 +14036,41 @@ def api_vm_backups(vmid):
     To reconcile that without a background poll, the client tracks
     the age of its own copy and, when older than its 6-hour gate,
     calls this endpoint with `?fresh=1`. Server ignores the cached
-    entry for that call, re-scans every storage, writes the result
-    back into the cache and returns it. Subsequent openings within
-    the next 6 hours hit the freshened cache instantly.
+    entry for that call. Only a complete read replaces the cache.
+    Partial results stay visible for this request and retry on next open.
     """
+    unavailable = {'vmid': vmid, 'backups': [], 'total': 0, 'incomplete': True}
+    kind = _detect_vm_type_local(vmid)
+    if not kind:
+        _vm_cache_invalidate(vmid, _vm_backups_cache)
+        return jsonify(unavailable)
+    force_fresh = request.args.get('fresh') in ('1', 'true', 'yes')
+    marker, cached = _begin_backup_read(vmid, kind, fresh=force_fresh)
+    if cached is not None:
+        return jsonify(cached)
     try:
-        force_fresh = request.args.get('fresh') in ('1', 'true', 'yes')
-        if not force_fresh:
-            cached = _vm_cache_get(_vm_backups_cache, vmid, _VM_BACKUPS_TTL)
-            if cached is not None:
-                return jsonify(cached)
-
-        payload = _guest_backups_payload(vmid, _scan_backup_storages(vmid).get(int(vmid), []))
-        _vm_cache_put(_vm_backups_cache, vmid, payload)
-        return jsonify(payload)
-
-    except Exception as e:
-        return jsonify({'error': str(e), 'backups': [], 'total': 0})
+        payload = _guest_backups_payload(vmid, _scan_backup_storages(vmid), kind)
+        if _detect_vm_type_local(vmid) != kind:
+            payload = unavailable
+    except Exception:
+        payload = unavailable
+    return jsonify(_finish_backup_read(vmid, kind, marker, payload) or unavailable)
 
 @app.route('/api/events', methods=['GET'])
 @require_auth
 def api_events():
     """Get recent Proxmox events and tasks"""
     try:
+        # Filter Proxmox task timestamps before formatting them in host local
+        # time. Callers without a range keep the original recent-task list.
+        since_days = request.args.get('since_days')
+        cutoff = None
+        if since_days is not None:
+            try:
+                days = max(1, min(int(since_days), 90))
+            except (TypeError, ValueError):
+                days = 1
+            cutoff = int(time.time()) - days * 86400
         limit = request.args.get('limit', '50')
         events = []
         
@@ -14038,9 +14078,17 @@ def api_events():
             result = subprocess.run(['pvesh', 'get', '/cluster/tasks', '--output-format', 'json'], 
                                   capture_output=True, text=True, timeout=10)
             
+            if result.returncode != 0 and cutoff is not None:
+                return jsonify({'error': 'Could not load Proxmox events', 'events': [], 'total': 0})
+
             if result.returncode == 0:
                 tasks = json.loads(result.stdout)
                 
+                if cutoff is not None:
+                    tasks = [task for task in tasks
+                             if isinstance(task.get('starttime'), (int, float))
+                             and task['starttime'] >= cutoff]
+
                 for task in tasks[:int(limit)]:
                     upid = task.get('upid', '')
                     task_type = task.get('type', 'unknown')
@@ -14085,9 +14133,9 @@ def api_events():
                         'endtime': datetime.fromtimestamp(endtime).strftime('%Y-%m-%d %H:%M:%S') if endtime else 'Running',
                         'duration': duration
                     })
-        except Exception as e:
-            # print(f"Error getting events: {e}")
-            pass
+        except Exception:
+            if cutoff is not None:
+                return jsonify({'error': 'Could not load Proxmox events', 'events': [], 'total': 0})
         
         return jsonify({
             'events': events,
@@ -14876,6 +14924,44 @@ def api_catalog_items():
         return jsonify({'error': str(e)}), 500
 
 
+@app.route('/api/catalog/installed-oci', methods=['GET'])
+@require_auth
+def api_catalog_installed_oci():
+    """Installation actions need both the Menux area and execution rights."""
+    from jwt_middleware import permission_error
+    error = permission_error('execute')
+    if error is not None:
+        return error
+    try:
+        import catalog_tab
+        response = jsonify(catalog_tab.installed_oci())
+        response.headers['Cache-Control'] = 'no-store'
+        return response
+    except Exception:
+        return jsonify({'error': 'OCI inventory unavailable'}), 503
+
+
+@app.route('/api/catalog/oci-install-plan', methods=['GET'])
+@require_auth
+def api_catalog_oci_install_plan():
+    """Preview the selected OCI keys without saving answers or starting a job."""
+    from jwt_middleware import permission_error
+    error = permission_error('execute')
+    if error is not None:
+        return error
+    try:
+        import catalog_tab
+        keys = request.args.getlist('item')
+        if set(request.args) != {'item'} or not catalog_tab.valid_oci_selection(keys):
+            return jsonify({'error': 'Expected 1 to 50 OCI catalog keys'}), 400
+        response = jsonify(catalog_tab.oci_install_plan(keys))
+    except Exception:
+        response = jsonify({'error': 'OCI inventory unavailable'})
+        response.status_code = 503
+    response.headers['Cache-Control'] = 'no-store'
+    return response
+
+
 @app.route('/api/catalog/items/<kind>/<item_id>', methods=['GET'])
 @require_auth
 def api_catalog_item(kind, item_id):
@@ -15308,7 +15394,12 @@ def _lxc_update_details(
         for old_image in before_docker.get('images') or []:
             reference = str(old_image.get('reference') or '')
             new_image = after_by_ref.get(reference) or {}
-            if reference and old_image.get('local_digest') != new_image.get('local_digest'):
+            # local_digest follows the registry match and can move for the same image.
+            if old_image.get('image_id') and new_image.get('image_id'):
+                changed = old_image.get('image_id') != new_image.get('image_id')
+            else:
+                changed = old_image.get('local_digest') != new_image.get('local_digest')
+            if reference and changed:
                 changed_images.append(reference)
         if changed_images:
             lines.append('Docker images changed: ' + ', '.join(changed_images[:8]))
@@ -16152,6 +16243,7 @@ def api_gpu_realtime(slot):
             'power_draw': gpu.get('power_draw'),
             'power_limit': gpu.get('power_limit'),
             'clock_graphics': gpu.get('clock_graphics'),
+            'clock_graphics_max': gpu.get('clock_graphics_max'),
             'clock_memory': gpu.get('clock_memory'),
             'processes': gpu.get('processes', []),
             # Intel/AMD specific engine utilization
@@ -16171,6 +16263,8 @@ def api_gpu_realtime(slot):
             'sriov_totalvfs': gpu.get('sriov_totalvfs'),
             'sriov_vfs': gpu.get('sriov_vfs'),
             'sriov_consumer': gpu.get('sriov_consumer'),
+            # ProxMenux SR-IOV state of the Intel iGPU PF.
+            'sriov_intel': gpu.get('sriov_intel'),
         }
 
         with _gpu_realtime_cache_lock:
@@ -16230,7 +16324,7 @@ def api_vms_modal_cache_all():
                 'type': vm_type,
                 'details': _guest_details_for_reader(
                     _vm_conf_cache_get(_vm_details_cache, 'details', vmid, _VM_DETAILS_TTL)),
-                'backups': _vm_cache_get(_vm_backups_cache, vmid, _VM_BACKUPS_TTL),
+                'backups': (_vm_cache_get(_vm_backups_cache, vmid, _VM_BACKUPS_TTL) or {}).get(vm_type),
             }
             if vm_type == 'lxc':
                 import lxc_apps
@@ -16396,6 +16490,30 @@ def api_lxc_mount_points_runtime(vmid):
         return jsonify({"ok": False, "error": str(e)}), 500
 
 
+@app.route('/api/lxc/<int:vmid>/files', methods=['GET'])
+@require_admin_scope
+def api_lxc_files(vmid):
+    """Read-only file previews require an authenticated administrator, even in open mode."""
+    import lxc_files
+    if not (getattr(g, 'identity', None) or {}).get('username'):
+        return jsonify({'error': 'Sign in as an administrator'}), 403
+    args = request.args
+    try:
+        if request.method != 'GET' or (args and (
+            set(args) != {'key', 'instance'} or any(len(args.getlist(k)) != 1 for k in args)
+        )):
+            raise ValueError
+        response = jsonify(lxc_files.preview(vmid, args.get('key'), args.get('instance')))
+    except ValueError:
+        response = jsonify({'error': 'Invalid file selection'})
+        response.status_code = 400
+    except lxc_files.Unavailable:
+        response = jsonify({'error': 'File preview unavailable'})
+        response.status_code = 409
+    response.headers['Cache-Control'] = 'no-store'
+    return response
+
+
 @app.route('/api/lxc/<int:vmid>/console-log', methods=['GET'])
 @require_auth
 def api_lxc_console_log(vmid):
@@ -16448,6 +16566,50 @@ def api_lxc_oci_restore_mark(vmid):
         return jsonify({"ok": False, "error": "Another OCI operation is in progress"}), 409
     except Exception as e:
         return jsonify({"ok": False, "error": str(e)}), 500
+
+
+@app.route('/api/lxc/<int:vmid>/oci-update-protection', methods=['PUT'])
+@require_auth
+def api_lxc_oci_update_protection(vmid):
+    """Edit a single application's or a stack's update protection. The OCI
+    engine checks both the installation and the previous value under lock."""
+    data = request.get_json(silent=True)
+    if (not isinstance(data, dict) or set(data) != {'installation_id', 'blocked', 'expected_blocked'}
+            or not isinstance(data['blocked'], bool) or not isinstance(data['expected_blocked'], bool)
+            or not isinstance(data['installation_id'], str)
+            or not re.fullmatch(r'[0-9a-f-]{36}', data['installation_id'])):
+        return jsonify({'error': 'invalid'}), 400
+    try:
+        import oci_instance_info
+        script = oci_instance_info.update_protection_script()
+        if not os.path.isfile(script):
+            return jsonify({'error': 'unavailable'}), 503
+        current = oci_instance_info.info(vmid)
+        if (not current.get('oci_instance') or current['primary_vmid'] != vmid
+                or current.get('installation_id') != data['installation_id']
+                or current.get('updates_blocked') is not data['expected_blocked']):
+            return jsonify({'error': 'changed'}), 409
+        result = subprocess.run(
+            [sys.executable, script, 'set', str(vmid), 'on' if data['blocked'] else 'off',
+             '--installation-id', data['installation_id'], '--expected', 'on' if data['expected_blocked'] else 'off'],
+            capture_output=True, text=True, timeout=60,
+            env={k: v for k, v in os.environ.items() if k not in ('PYTHONPATH', 'LD_LIBRARY_PATH')})
+        if result.returncode == 3:
+            return jsonify({'error': 'busy'}), 409
+        if result.returncode == 1:
+            return jsonify({'error': 'changed'}), 409
+        if result.returncode:
+            return jsonify({'error': 'unavailable'}), 503
+        saved = oci_instance_info.info(vmid)
+        if (not saved.get('oci_instance') or saved['primary_vmid'] != vmid
+                or saved.get('installation_id') != data['installation_id']
+                or saved.get('updates_blocked') is not data['blocked']):
+            return jsonify({'error': 'changed'}), 409
+        return jsonify({'ok': True, **saved})
+    except subprocess.TimeoutExpired:
+        return jsonify({'error': 'timeout'}), 504
+    except Exception:
+        return jsonify({'error': 'unavailable'}), 503
 
 
 @app.route('/api/lxc/<int:vmid>/oci-watchdog', methods=['POST'])
@@ -18142,6 +18304,9 @@ _BACKUP_DEFAULT_DUMP_DIRS = ('/var/lib/vz/dump',)
 _BACKUP_FILENAME_RE = re.compile(r'^([A-Za-z0-9._-]+)-(\d{8}_\d{6})\.tar(\.zst|\.gz)?$')
 
 
+_ENV_VALUE_UNSAFE = re.compile(r'[\n\r\x00]')
+
+
 def _shell_env_line(line: str) -> str:
     """Turn a raw ``KEY=value`` pair into a shell-safe assignment.
 
@@ -18154,7 +18319,19 @@ def _shell_env_line(line: str) -> str:
     if not line or line.startswith('#') or '=' not in line:
         return line
     key, val = line.split('=', 1)
+    if _ENV_VALUE_UNSAFE.search(val):
+        raise ValueError(f'invalid characters in {key}')
     return f'{key}={shlex.quote(val)}'
+
+
+def _job_env_problem(lines: list) -> str | None:
+    """Why a job .env cannot be written, or None. The runner reads it one
+    line at a time, so a value never spans lines."""
+    for line in lines:
+        key, equals, val = line.partition('=')
+        if equals and _ENV_VALUE_UNSAFE.search(val):
+            return f'invalid characters in {key}'
+    return None
 
 
 def _parse_job_env(file_path: str) -> dict:
@@ -18991,20 +19168,54 @@ def _pbs_destination_line(dest) -> list:
     return []
 
 
-def _pbs_destination_password(dest) -> str:
-    """Secret of the destination a job was pointed at. A storage reads
-    its own `.pw` first, so a manual destination with the same name never
-    supplies it."""
-    if dest.get('source') == 'proxmox':
-        try:
-            with open(f"/etc/pve/priv/storage/{dest['name']}.pw") as f:
-                pw = f.read().strip()
-            if pw:
-                return pw
-        except OSError:
-            pass
-    return _resolve_pbs_password(dest['name'])
+def _pbs_name_safe(name: str) -> bool:
+    """A destination name that can be part of a file name: any name the
+    menu or the Monitor saved, never a path."""
+    return bool(name) and name not in ('.', '..') and '/' not in name and not any(
+        ord(c) < 32 or ord(c) == 127 for c in name)
 
+
+def _read_secret_file(path: str) -> str:
+    try:
+        with open(path) as f:
+            return f.read().strip()
+    except OSError:
+        return ''
+
+
+def _pbs_manual_names() -> set:
+    """Every name in pbs-manual-configs.txt, as written: also those the list
+    of destinations folds into a storage with the same repository."""
+    try:
+        with open(f'{_BACKUP_STATE_DIR}/pbs-manual-configs.txt') as f:
+            return {line.split('|', 1)[0].strip() for line in f if '|' in line}
+    except OSError:
+        return set()
+
+
+def _pbs_destination_secret(dest) -> tuple:
+    """(password, fingerprint) of a saved destination, by the rule the
+    scheduled runner follows, so a secret only ever goes to the server it
+    was saved for. A Proxmox storage uses its own `.pw` and the fingerprint
+    of storage.cfg; a password the menu saved for it in ProxMenux counts only
+    while no destination added in ProxMenux has the same name. A destination
+    added in ProxMenux uses its own files."""
+    name = (dest or {}).get('name') or ''
+    if not _pbs_name_safe(name):
+        return '', ''
+    sidecar_pw = f'{_BACKUP_STATE_DIR}/pbs-pass-{name}.txt'
+    sidecar_fp = f'{_BACKUP_STATE_DIR}/pbs-fingerprint-{name}.txt'
+    if dest.get('source') == 'proxmox':
+        # Its fingerprint is the one of storage.cfg, which only root writes.
+        password = _read_secret_file(f'/etc/pve/priv/storage/{name}.pw')
+        if not password and name not in _pbs_manual_names():
+            password = _read_secret_file(sidecar_pw)
+        return password, dest.get('fingerprint') or ''
+    return _read_secret_file(sidecar_pw), dest.get('fingerprint') or _read_secret_file(sidecar_fp)
+
+
+def _pbs_destination_password(dest) -> str:
+    return _pbs_destination_secret(dest)[0]
 
 def _pbs_destinations_raw() -> list:
     """PBS repos available: from /etc/pve/storage.cfg + the proxmenux
@@ -19093,7 +19304,8 @@ def _pbs_destinations_raw() -> list:
                             # A manual destination never reaches
                             # storage.cfg, so the sidecar is the only
                             # place its fingerprint exists.
-                            'fingerprint': _resolve_pbs_fingerprint(name) or None,
+                            'fingerprint': (_read_secret_file(f'{_BACKUP_STATE_DIR}/pbs-fingerprint-{name}.txt')
+                                            if _pbs_name_safe(name) else '') or None,
                             'source': 'manual',
                         })
                         seen.add((name, repo))
@@ -19443,6 +19655,10 @@ def _capacity_borg_ssh(host: str, user: str, remote_path: str, key_path: str = '
     NAS-style hosts that expose SSH on a custom port."""
     if not host or not user or not remote_path:
         return {'error': 'incomplete ssh target'}
+    problem = (borg_safety.user_problem(user) or borg_safety.host_problem(host)
+               or borg_safety.path_problem(remote_path) or borg_safety.key_problem(key_path))
+    if problem:
+        return {'error': problem}
     ssh_target = f'{user}@{host}'
     cmd = ['ssh', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=5',
            '-o', 'StrictHostKeyChecking=accept-new']
@@ -19450,7 +19666,7 @@ def _capacity_borg_ssh(host: str, user: str, remote_path: str, key_path: str = '
         cmd += ['-p', str(int(port))]
     if key_path:
         cmd += ['-i', key_path]
-    cmd += [ssh_target, f'df -B1 --output=size,used,avail {shlex.quote(remote_path)}']
+    cmd += ['--', ssh_target, f'df -B1 --output=size,used,avail {shlex.quote(remote_path)}']
     try:
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=10)
     except (subprocess.TimeoutExpired, OSError) as e:
@@ -19947,6 +20163,9 @@ def api_pbs_recovery_status():
 _RESTORE_STATE_FILE = '/var/lib/proxmenux/restore-state.json'
 _RESTORE_HISTORY_DIR = '/var/lib/proxmenux/restore-history'
 _RESTORE_LOG_DIR = '/var/log/proxmenux'
+# Names the restore and postboot scripts give their logs.
+_RESTORE_LOG_NAME_RE = re.compile(
+    r'^(proxmenux-cluster-postboot|proxmenux-restore-onboot|restore-datapools)-\d{8}_\d{6}\.log$')
 
 
 def _read_restore_state(path):
@@ -20037,8 +20256,8 @@ def api_host_backups_restore_history():
 def api_host_backups_restore_log():
     """Return a tail of the postboot log — optionally filtered to just
     error/warning lines. Path is taken from the state file's log_path
-    (or from ?path=… for a history entry) and validated to live under
-    /var/log/proxmenux so an operator can't read arbitrary files."""
+    (or from ?path=… for a history entry). A ?path= must name a restore
+    or postboot log directly inside the restore log directory."""
     path = request.args.get('path')
     filter_mode = request.args.get('filter', 'all')  # all | issues
     try:
@@ -20046,7 +20265,14 @@ def api_host_backups_restore_log():
     except ValueError:
         tail_lines = 400
 
-    if not path:
+    if path:
+        if '\x00' in path:
+            return jsonify({'error': 'not a restore log'}), 400
+        real_override = os.path.realpath(path)
+        if (os.path.dirname(real_override) != _RESTORE_LOG_DIR
+                or not _RESTORE_LOG_NAME_RE.match(os.path.basename(real_override))):
+            return jsonify({'error': 'not a restore log'}), 400
+    else:
         state = _read_restore_state(_RESTORE_STATE_FILE) or {}
         path = state.get('log_path')
     if not path:
@@ -20078,6 +20304,18 @@ def api_host_backups_restore_log():
         'lines': [ln.rstrip('\n') for ln in data[-tail_lines:]],
         'filter': filter_mode,
     })
+
+
+def _pbs_keyfile_content_ok(content):
+    """Whether `content` is a keyfile of proxmox-backup-client: a JSON object
+    with its `kdf` and its `data`. Nothing else is installed as the key."""
+    try:
+        key = json.loads(content.decode('utf-8'))
+    except (UnicodeDecodeError, ValueError):
+        return False
+    return (isinstance(key, dict) and 'kdf' in key
+            and (key['kdf'] is None or isinstance(key['kdf'], dict))
+            and isinstance(key.get('data'), str) and bool(key['data']))
 
 
 @app.route('/api/host-backups/pbs-encryption/import', methods=['POST'])
@@ -20234,6 +20472,9 @@ def api_pbs_encryption_import():
             return jsonify({'error': 'PVE keyfile out of expected size range (1..8192 bytes)'}), 400
         # PVE-managed keyfiles are always --kdf none by construction.
         keyfile_pass = ''
+
+    if not _pbs_keyfile_content_ok(content):
+        return jsonify({'error': 'not a PBS encryption keyfile'}), 400
 
     # ── Atomic install to _PBS_KEYFILE_PATH ────────────────────────
     tmp_fd, tmp_path = tempfile.mkstemp(prefix='pbs-key.import.', dir=_BACKUP_STATE_DIR)
@@ -20499,13 +20740,13 @@ def api_pbs_recovery_available():
     errors: list = []
     dests = _list_pbs_destinations()
     for repo in dests:
-        pwd = _resolve_pbs_password(repo['name'])
+        pwd = _pbs_destination_password(repo)
         if not pwd:
             errors.append({'repo_name': repo['name'], 'error': 'no password available'})
             continue
         env = dict(os.environ)
         env['PBS_PASSWORD'] = pwd
-        fp = _resolve_pbs_fingerprint(repo['name'])
+        fp = _pbs_destination_secret(repo)[1]
         if fp:
             env['PBS_FINGERPRINT'] = fp
         listed: list = []
@@ -20590,12 +20831,12 @@ def api_pbs_recovery_restore():
     repo = _pbs_dest_at(repo, payload)
     if not repo:
         return jsonify({'error': 'invalid namespace for this PBS destination'}), 400
-    pwd = _resolve_pbs_password(repo_name)
+    pwd = _pbs_destination_password(repo)
     if not pwd:
         return jsonify({'error': f'no password available for PBS "{repo_name}"'}), 400
     env = dict(os.environ)
     env['PBS_PASSWORD'] = pwd
-    fp = _resolve_pbs_fingerprint(repo_name)
+    fp = _pbs_destination_secret(repo)[1]
     if fp:
         env['PBS_FINGERPRINT'] = fp
     # Download the blob to a temp file (NOT --keyfile; the blob is
@@ -20653,32 +20894,59 @@ def api_pbs_recovery_teardown():
     return jsonify({'status': 'ok'})
 
 
-def _resolve_pbs_password(repo_name: str) -> str:
-    """Return the PBS password for `repo_name`, looking in both the
-    proxmenux manual sidecar (`pbs-pass-<name>.txt`) and Proxmox's
-    own per-storage password file (`/etc/pve/priv/storage/<name>.pw`).
+def _pbs_job_secret(typed_pass: str, typed_fp: str, dest, repo: str, kept=None) -> tuple:
+    """(password, fingerprint, error) a PBS job sends to `repo`, always one
+    pair from one source, so a secret never meets a certificate pin chosen
+    for another server: what the request typed; else what the job already
+    sends (`kept`), with its own fingerprint, or the pair of its destination
+    while that one still holds the same secret; else the destination it
+    names; else the first destination with that repository that has a
+    secret."""
+    typed_fp = (typed_fp or '').strip()
+    if typed_fp and not _PBS_FINGERPRINT_RE.fullmatch(typed_fp):
+        return '', '', 'invalid pbs_fingerprint'
+    if typed_pass:
+        return typed_pass, typed_fp or (dest and _pbs_destination_secret(dest)[1]) or \
+            _fingerprint_for_repository(repo), None
+    if kept and kept[0]:
+        # The kept secret travels with the kept fingerprint. A destination
+        # replaces both only while it still holds that very secret.
+        if dest:
+            password, fingerprint = _pbs_destination_secret(dest)
+            if password == kept[0]:
+                return password, fingerprint, None
+        return kept[0], kept[1] or '', None
+    if dest:
+        password, fingerprint = _pbs_destination_secret(dest)
+        if password:
+            return password, fingerprint, None
+    for other in _list_pbs_destinations():
+        if other.get('repository') == repo:
+            password, fingerprint = _pbs_destination_secret(other)
+            if password:
+                return password, fingerprint, None
+    return '', '', None
 
-    Manual configs win because they're explicitly typed by the operator;
-    Proxmox-managed PBS storages fall back to the second location which
-    is where `pvesm` and `pbs-client` write the credential for an
-    auto-discovered repo. Returns "" if neither file exists."""
-    sidecar = f'{_BACKUP_STATE_DIR}/pbs-pass-{repo_name}.txt'
-    if os.path.isfile(sidecar):
-        try:
-            with open(sidecar) as f:
-                pw = f.read().strip()
-                if pw:
-                    return pw
-        except OSError:
-            pass
-    pve_pw = f'/etc/pve/priv/storage/{repo_name}.pw'
-    if os.path.isfile(pve_pw):
-        try:
-            with open(pve_pw) as f:
-                return f.read().strip()
-        except OSError:
-            pass
-    return ''
+
+def _pbs_update_source(existing: dict, dest, named: str, repo: str) -> tuple:
+    """(destination, kept pair) an edited PBS job takes its secret from.
+    The secret a job keeps belongs to the destination that still holds that
+    very secret; only that one may refresh the kept fingerprint. Another
+    destination the request names brings its own pair, the job's own
+    destination re-saved with another secret leaves the kept pair as it is,
+    and a new repository drops the kept one."""
+    old_dest = (existing.get('PBS_DESTINATION') or '').strip()
+    kept = (existing.get('PBS_PASSWORD', ''), existing.get('PBS_FINGERPRINT', ''))
+    if repo != (existing.get('PBS_REPOSITORY') or '').strip():
+        return dest, None
+    if not dest:
+        return None, kept
+    secret = _pbs_destination_secret(dest)[0]
+    if kept[0] and secret == kept[0]:
+        return dest, kept
+    if named and secret and dest.get('name') != old_dest:
+        return dest, None
+    return None, kept
 
 
 def _fingerprint_for_repository(repo: str) -> str:
@@ -20686,7 +20954,7 @@ def _fingerprint_for_repository(repo: str) -> str:
     repository string rather than a destination *name*.
 
     Job payloads carry the repository, so this maps it back to the
-    destination before delegating to `_resolve_pbs_fingerprint`. A job
+    destination and takes its own fingerprint. A job
     written without a `PBS_FINGERPRINT=` line fails on every run against
     a self-signed PBS — the client refuses the connection instead of
     trusting the certificate.
@@ -20696,7 +20964,7 @@ def _fingerprint_for_repository(repo: str) -> str:
     try:
         for dest in _list_pbs_destinations():
             if dest.get('repository') == repo:
-                fp = dest.get('fingerprint') or _resolve_pbs_fingerprint(dest.get('name') or '')
+                fp = _pbs_destination_secret(dest)[1]
                 if fp:
                     return fp
     except Exception:
@@ -20704,58 +20972,20 @@ def _fingerprint_for_repository(repo: str) -> str:
     return ''
 
 
-def _resolve_pbs_fingerprint(repo_name: str) -> str:
-    """Return the PBS fingerprint for `repo_name`. Symmetric to
-    _resolve_pbs_password: first the proxmenux manual sidecar
-    (`pbs-fingerprint-<name>.txt`), then the `fingerprint` line in
-    the matching `pbs:` block of /etc/pve/storage.cfg. Without this
-    fallback, `proxmox-backup-client` rejects the TLS handshake for
-    auto-discovered PBS storages with "Certificate fingerprint was
-    not confirmed."""
-    sidecar = f'{_BACKUP_STATE_DIR}/pbs-fingerprint-{repo_name}.txt'
-    if os.path.isfile(sidecar):
-        try:
-            with open(sidecar) as f:
-                fp = f.read().strip()
-                if fp:
-                    return fp
-        except OSError:
-            pass
-    # Walk storage.cfg looking for a `pbs: <repo_name>` block.
-    cfg_path = '/etc/pve/storage.cfg'
-    if not os.path.isfile(cfg_path):
-        return ''
-    try:
-        with open(cfg_path) as f:
-            in_block = False
-            for raw in f:
-                line = raw.rstrip('\n')
-                m = re.match(r'^([a-z]+):\s+(\S+)', line)
-                if m:
-                    in_block = (m.group(1) == 'pbs' and m.group(2) == repo_name)
-                    continue
-                if not in_block:
-                    continue
-                fm = re.match(r'^\s+fingerprint\s+(\S+)', line)
-                if fm:
-                    return fm.group(1).strip()
-    except OSError:
-        pass
-    return ''
-
-
 def _capacity_pbs(repo_name: str, repository: str) -> dict:
     """`proxmox-backup-client status --output-format json` against the
-    datastore. Password resolution walks both the proxmenux sidecar
-    AND Proxmox's own `/etc/pve/priv/storage/<name>.pw` so PBS storages
-    auto-discovered from the Datacenter work out of the box."""
+    datastore of a saved destination: its secret only ever goes to its
+    own repository, whatever the request names."""
     if not repository:
         return {'error': 'no repository'}
+    dest = _pbs_destination_for(repo_name, repository) if repo_name else None
+    if not dest:
+        return {'error': 'unknown PBS destination'}
+    repository = dest['repository']
     env = dict(os.environ)
-    pw = _resolve_pbs_password(repo_name)
+    pw, fp = _pbs_destination_secret(dest)
     if pw:
         env['PBS_PASSWORD'] = pw
-    fp = _resolve_pbs_fingerprint(repo_name)
     if fp:
         env['PBS_FINGERPRINT'] = fp
     try:
@@ -20791,6 +21021,20 @@ def _capacity_pbs(repo_name: str, repository: str) -> dict:
     }
 
 
+def _borg_ssh_probe_saved(target: dict) -> bool:
+    """Whether a Borg-over-SSH capacity probe goes where an administrator
+    saved a destination: root connects there with its own identity."""
+    if has_full_access():
+        return True
+    wanted = ((target.get('user') or '').strip(), (target.get('host') or '').strip(),
+              (target.get('remote_path') or '').strip(), (target.get('key_path') or '').strip())
+    for dest in _list_borg_destinations():
+        m = re.match(r'^ssh://([^@]+)@([^/]+)/(.+)$', dest.get('repository') or '')
+        if m and (m.group(1), m.group(2), '/' + m.group(3), dest.get('ssh_key_path') or '') == wanted:
+            return True
+    return False
+
+
 @app.route('/api/host-backups/destinations/capacity', methods=['POST'])
 @require_auth
 def api_host_backups_dest_capacity():
@@ -20821,8 +21065,10 @@ def api_host_backups_dest_capacity():
         cap: dict
         if kind == 'local' or kind == 'borg-local':
             cap = _capacity_local((t.get('path') or '').strip())
+        elif kind == 'borg-ssh' and not _borg_ssh_probe_saved(t):
+            cap = {'error': 'only an administrator can use a destination that is not saved'}
         elif kind == 'borg-ssh':
-            port_raw = t.get('port')
+            port_raw = t.get('port') if has_full_access() else None
             try:
                 port = int(port_raw) if port_raw not in (None, '', 0, '0') else 22
             except (TypeError, ValueError):
@@ -20901,6 +21147,9 @@ def _validate_on_calendar(expr: str) -> str | None:
     or an error message describing why systemd rejected it."""
     if not expr:
         return 'on_calendar is required'
+    # The expression is written into the timer unit, one setting per line.
+    if re.search(r'[\x00-\x1f\x7f]', expr):
+        return 'invalid OnCalendar expression'
     try:
         r = subprocess.run(
             ['systemd-analyze', 'calendar', expr],
@@ -20951,6 +21200,32 @@ def _write_systemd_units(job_id: str, on_calendar: str) -> tuple[bool, str]:
         return True, ''
     except OSError as e:
         return False, str(e)
+
+
+def _job_destination_problem(backend: str, where: str, kept: str = ''):
+    """None when the caller may send backups `where`: an administrator
+    anywhere; anyone else only to a destination an administrator saved, or
+    where the job already writes. A backup holds the secrets of the host."""
+    if has_full_access() or (kept and where == kept):
+        return None
+    if backend == 'pbs':
+        saved = any(d.get('repository') == where for d in _pbs_destinations_raw())
+    elif backend == 'borg':
+        saved = _resolve_borg_destination_for_repo(where) is not None
+    else:
+        saved = (where.rstrip('/') or '/') in {
+            p.rstrip('/') or '/' for p in [_LOCAL_DEFAULT_PATH, *_read_local_target_paths()]}
+    return None if saved else 'only an administrator can use a destination that is not saved'
+
+
+def _pbs_key_create_problem():
+    """The response refusing a backup that would create the PBS encryption
+    key, or None. Every encrypted backup depends on that key, so an
+    administrator sets it up; other profiles use the installed one."""
+    if has_full_access() or os.path.isfile(_PBS_KEYFILE_PATH):
+        return None
+    from jwt_middleware import permission_error
+    return permission_error('admin')
 
 
 @app.route('/api/host-backups/jobs', methods=['POST'])
@@ -21095,30 +21370,20 @@ def api_host_backups_job_create():
             pbs_repo = pbs_dest['repository']
         if not pbs_repo:
             return jsonify({'error': 'pbs_repository is required'}), 400
-        if not pbs_pass and pbs_dest:
-            pbs_pass = _pbs_destination_password(pbs_dest)
-        # When the operator picked an existing PBS destination from the
-        # dropdown the password isn't typed again — auto-resolve it from
-        # the saved configs (proxmenux manual sidecar OR /etc/pve/priv/
-        # storage/<name>.pw for PVE-managed PBS storages). Without this
-        # the runner ends up calling proxmox-backup-client with no
-        # PBS_PASSWORD and dies with "no password input mechanism".
-        if not pbs_pass:
-            for dest in _list_pbs_destinations():
-                if dest.get('repository') == pbs_repo:
-                    pbs_pass = _resolve_pbs_password(dest.get('name') or '')
-                    if pbs_pass:
-                        break
+        problem = _job_destination_problem('pbs', pbs_repo)
+        if problem:
+            return jsonify({'error': problem}), 403
+        # A destination picked from the list brings its own secret and
+        # fingerprint; without one the runner has no password to give.
+        pbs_pass, pbs_fingerprint, problem = _pbs_job_secret(
+            pbs_pass, payload.get('pbs_fingerprint') if pbs_pass and has_full_access() else '',
+            pbs_dest, pbs_repo)
+        if problem:
+            return jsonify({'error': problem}), 400
         pbs_backup_id = (payload.get('pbs_backup_id') or '').strip()
         if not pbs_backup_id:
             import socket
             pbs_backup_id = f'hostcfg-{socket.gethostname()}'
-        pbs_fingerprint = (payload.get('pbs_fingerprint') or '').strip()
-        if not pbs_fingerprint and pbs_dest:
-            pbs_fingerprint = (pbs_dest.get('fingerprint')
-                               or _resolve_pbs_fingerprint(pbs_dest['name']))
-        if not pbs_fingerprint:
-            pbs_fingerprint = _fingerprint_for_repository(pbs_repo)
         # Client-side encryption. Three modes:
         #   - "none"     — no --keyfile flag, plain backup
         #   - "new"      — generate a fresh per-host keyfile (default,
@@ -21144,6 +21409,9 @@ def api_host_backups_job_create():
             lines.append(f'PBS_FINGERPRINT={pbs_fingerprint}')
 
         if pbs_encrypt_mode == 'new':
+            refused = _pbs_key_create_problem()
+            if refused:
+                return refused
             kf = _pbs_keyfile_get_or_create(True)
             if not kf:
                 return jsonify({'error': 'failed to create PBS encryption keyfile (is proxmox-backup-client installed?)'}), 500
@@ -21166,6 +21434,9 @@ def api_host_backups_job_create():
         explicit = (payload.get('local_dest_dir') or '').strip()
         if explicit:
             dest_dir = explicit.rstrip('/')
+            problem = _job_destination_problem('local', dest_dir)
+            if problem:
+                return jsonify({'error': problem}), 403
         elif attached:
             # Derive from the parent PVE storage path
             dest_dir = None
@@ -21204,6 +21475,11 @@ def api_host_backups_job_create():
         borg_repo = (payload.get('borg_repo') or '').strip()
         if not borg_repo:
             return jsonify({'error': 'borg_repo is required'}), 400
+        if borg_safety.repo_problem(borg_repo):
+            return jsonify({'error': borg_safety.repo_problem(borg_repo)}), 400
+        problem = _job_destination_problem('borg', borg_repo)
+        if problem:
+            return jsonify({'error': problem}), 403
         dest = _resolve_borg_destination_for_repo(borg_repo)
         borg_pass = payload.get('borg_passphrase') or ''
         if not borg_pass and dest:
@@ -21221,6 +21497,9 @@ def api_host_backups_job_create():
         lines.append(f'BORG_PASSPHRASE={borg_pass}')
         lines.append(f'BORG_ENCRYPT_MODE={borg_encrypt}')
 
+    problem = _job_env_problem(lines)
+    if problem:
+        return jsonify({'error': problem}), 400
     # Persist .env (rwx --- ---) and .paths
     try:
         os.makedirs(_BACKUP_JOBS_DIR, exist_ok=True)
@@ -21394,8 +21673,8 @@ def api_host_backups_job_log(job_id):
     """Return the full log of the most recent run for this job. The
     detail endpoint already ships an 80-line tail; this one is for the
     operator who needs the whole thing (debugging a fail). Accepts
-    ?path=<override> to read a non-default log path so the same handler
-    can serve the running-task log polled by the Run flow."""
+    ?path=<override> naming one of this job's run logs
+    (<job_id>-<YYYYmmdd_HHMMSS>.log in the backup log directory)."""
     if not _JOB_ID_RE.match(job_id):
         return jsonify({'error': 'invalid job id'}), 400
     env_file = f'{_BACKUP_JOBS_DIR}/{job_id}.env'
@@ -21405,11 +21684,15 @@ def api_host_backups_job_log(job_id):
     override = (request.args.get('path') or '').strip()
     log_path: str | None = None
     if override:
-        # Constrain to /var/log/proxmenux to keep this from being an
-        # arbitrary-file-read primitive.
-        abs_o = os.path.abspath(override)
-        if abs_o.startswith('/var/log/proxmenux/') and os.path.isfile(abs_o):
-            log_path = abs_o
+        if '\x00' in override:
+            return jsonify({'error': 'not a log of this job'}), 400
+        real_o = os.path.realpath(override)
+        if (os.path.dirname(real_o) != _BACKUP_LOG_DIR
+                or not re.fullmatch(re.escape(job_id) + r'-\d{8}_\d{6}\.log',
+                                    os.path.basename(real_o))):
+            return jsonify({'error': 'not a log of this job'}), 400
+        if os.path.isfile(real_o):
+            log_path = real_o
     if not log_path:
         import glob as _glob
         cands = sorted(
@@ -21603,41 +21886,29 @@ def api_host_backups_job_update(job_id):
             pbs_repo = pbs_dest['repository']
         if not pbs_repo:
             return jsonify({'error': 'pbs_repository is required'}), 400
+        problem = _job_destination_problem(
+            'pbs', pbs_repo, existing.get('PBS_REPOSITORY', '') if existing_backend == 'pbs' else '')
+        if problem:
+            return jsonify({'error': problem}), 403
         # Empty-string password means "keep the existing one"; missing
         # password key also means keep. Replacement only happens when
         # the operator typed something new. If the stored password is
         # ALSO empty (e.g. job created against a PVE-managed PBS where
         # the password lives in /etc/pve/priv/storage/<name>.pw), fall
-        # through to _resolve_pbs_password so the runner doesn't choke.
+        # through to the secret of the destination so the runner does not choke.
         # A job moved to another repository never keeps the old secret
         # or fingerprint: they belong to the previous server.
-        moved = pbs_repo != (existing.get('PBS_REPOSITORY') or '').strip()
         new_pass = payload.get('pbs_password')
-        if new_pass:
-            pbs_pass = new_pass
-        elif moved:
-            pbs_pass = ''
-        else:
-            pbs_pass = existing.get('PBS_PASSWORD', '')
-        if not pbs_pass and pbs_dest:
-            pbs_pass = _pbs_destination_password(pbs_dest)
-        if not pbs_pass:
-            for dest in _list_pbs_destinations():
-                if dest.get('repository') == pbs_repo:
-                    pbs_pass = _resolve_pbs_password(dest.get('name') or '')
-                    if pbs_pass:
-                        break
+        source, kept = _pbs_update_source(existing, pbs_dest, pbs_dest_name, pbs_repo)
+        pbs_pass, pbs_fingerprint, problem = _pbs_job_secret(
+            new_pass or '', payload.get('pbs_fingerprint') if new_pass and has_full_access() else '',
+            source, pbs_repo, kept)
+        if problem:
+            return jsonify({'error': problem}), 400
         pbs_backup_id = (payload.get('pbs_backup_id') or existing.get('PBS_BACKUP_ID') or '').strip()
         if not pbs_backup_id:
             import socket
             pbs_backup_id = f'hostcfg-{socket.gethostname()}'
-        pbs_fingerprint = (payload.get('pbs_fingerprint')
-                           or ('' if moved else existing.get('PBS_FINGERPRINT')) or '').strip()
-        if not pbs_fingerprint and pbs_dest:
-            pbs_fingerprint = (pbs_dest.get('fingerprint')
-                               or _resolve_pbs_fingerprint(pbs_dest['name']))
-        if not pbs_fingerprint:
-            pbs_fingerprint = _fingerprint_for_repository(pbs_repo)
         # Encryption: matches job-create + manual-run. The Web sends
         # `pbs_encrypt_mode` ("none" / "new" / "existing"); older
         # clients may still send the legacy `pbs_encrypt` bool.
@@ -21660,6 +21931,9 @@ def api_host_backups_job_update(job_id):
         lines.append(f'PBS_PASSWORD={pbs_pass}')
         lines.append(f'PBS_BACKUP_ID={pbs_backup_id}')
         if pbs_encrypt_mode == 'new':
+            refused = _pbs_key_create_problem()
+            if refused:
+                return refused
             kf = _pbs_keyfile_get_or_create(True)
             if not kf:
                 return jsonify({'error': 'failed to create PBS encryption keyfile'}), 500
@@ -21681,6 +21955,10 @@ def api_host_backups_job_update(job_id):
         explicit = (payload.get('local_dest_dir') or '').strip()
         if explicit:
             dest_dir = explicit.rstrip('/')
+            problem = _job_destination_problem(
+                'local', dest_dir, existing.get('LOCAL_DEST_DIR', '') if existing_backend == 'local' else '')
+            if problem:
+                return jsonify({'error': problem}), 403
         else:
             dest_dir = existing.get('LOCAL_DEST_DIR') or _get_local_target()['effective']
         archive_ext = (payload.get('local_archive_ext') or existing.get('LOCAL_ARCHIVE_EXT') or 'tar.zst').strip()
@@ -21690,6 +21968,14 @@ def api_host_backups_job_update(job_id):
         borg_repo = (payload.get('borg_repo') or existing.get('BORG_REPO') or '').strip()
         if not borg_repo:
             return jsonify({'error': 'borg_repo is required'}), 400
+        problem = (borg_safety.repo_problem(borg_repo) if payload.get('borg_repo')
+                   else None if borg_safety.usable_repo(borg_repo) else 'invalid repository')
+        if problem:
+            return jsonify({'error': problem}), 400
+        problem = _job_destination_problem(
+            'borg', borg_repo, existing.get('BORG_REPO', '') if existing_backend == 'borg' else '')
+        if problem:
+            return jsonify({'error': problem}), 403
         dest = _resolve_borg_destination_for_repo(borg_repo)
         # Encryption mode: payload > existing .env > destination > "none".
         borg_encrypt = (payload.get('borg_encrypt_mode')
@@ -21711,6 +21997,9 @@ def api_host_backups_job_update(job_id):
         lines.append(f'BORG_PASSPHRASE={borg_pass}')
         lines.append(f'BORG_ENCRYPT_MODE={borg_encrypt}')
 
+    problem = _job_env_problem(lines)
+    if problem:
+        return jsonify({'error': problem}), 400
     # Atomically rewrite .env (rwx --- ---) and .paths
     try:
         tmp_env = f'{env_file}.tmp.{os.getpid()}'
@@ -21845,9 +22134,15 @@ def api_host_backups_manual_run():
             pbs_repo = pbs_dest['repository']
         if not pbs_repo:
             return jsonify({'error': 'pbs_repository is required'}), 400
-        pbs_pass = payload.get('pbs_password') or ''
-        if not pbs_pass and pbs_dest:
-            pbs_pass = _pbs_destination_password(pbs_dest)
+        problem = _job_destination_problem('pbs', pbs_repo)
+        if problem:
+            return jsonify({'error': problem}), 403
+        pbs_pass, pbs_fingerprint, problem = _pbs_job_secret(
+            payload.get('pbs_password') or '',
+            payload.get('pbs_fingerprint') if payload.get('pbs_password') and has_full_access() else '',
+            pbs_dest, pbs_repo)
+        if problem:
+            return jsonify({'error': problem}), 400
         pbs_backup_id = (payload.get('pbs_backup_id') or '').strip()
         if not pbs_backup_id:
             import socket
@@ -21858,12 +22153,6 @@ def api_host_backups_manual_run():
             # check both groups. Operators can still override the id in the
             # form when they need a separate retention bucket.
             pbs_backup_id = f'hostcfg-{socket.gethostname()}'
-        pbs_fingerprint = (payload.get('pbs_fingerprint') or '').strip()
-        if not pbs_fingerprint and pbs_dest:
-            pbs_fingerprint = (pbs_dest.get('fingerprint')
-                               or _resolve_pbs_fingerprint(pbs_dest['name']))
-        if not pbs_fingerprint:
-            pbs_fingerprint = _fingerprint_for_repository(pbs_repo)
         # Encryption mode: matches the job-create endpoint exactly.
         # Reads the modern `pbs_encrypt_mode` string ("none"/"new"/
         # "existing") first, falls back to legacy `pbs_encrypt` bool
@@ -21885,6 +22174,9 @@ def api_host_backups_manual_run():
         if pbs_fingerprint:
             lines.append(f'PBS_FINGERPRINT={pbs_fingerprint}')
         if pbs_encrypt_mode == 'new':
+            refused = _pbs_key_create_problem()
+            if refused:
+                return refused
             kf = _pbs_keyfile_get_or_create(True)
             if not kf:
                 return jsonify({'error': 'failed to create PBS encryption keyfile'}), 500
@@ -21902,6 +22194,9 @@ def api_host_backups_manual_run():
     elif backend == 'local':
         explicit = (payload.get('local_dest_dir') or '').strip()
         dest_dir = explicit.rstrip('/') if explicit else _get_local_target()['effective']
+        problem = _job_destination_problem('local', dest_dir) if explicit else None
+        if problem:
+            return jsonify({'error': problem}), 403
         archive_ext = (payload.get('local_archive_ext') or 'tar.zst').strip()
         lines.append(f'LOCAL_DEST_DIR={dest_dir}')
         lines.append(f'LOCAL_ARCHIVE_EXT={archive_ext}')
@@ -21909,6 +22204,11 @@ def api_host_backups_manual_run():
         borg_repo = (payload.get('borg_repo') or '').strip()
         if not borg_repo:
             return jsonify({'error': 'borg_repo is required'}), 400
+        if borg_safety.repo_problem(borg_repo):
+            return jsonify({'error': borg_safety.repo_problem(borg_repo)}), 400
+        problem = _job_destination_problem('borg', borg_repo)
+        if problem:
+            return jsonify({'error': problem}), 403
         dest = _resolve_borg_destination_for_repo(borg_repo)
         borg_encrypt_raw = payload.get('borg_encrypt_mode')
         if borg_encrypt_raw is None or borg_encrypt_raw == '':
@@ -21926,6 +22226,9 @@ def api_host_backups_manual_run():
         lines.append(f'BORG_PASSPHRASE={borg_pass}')
         lines.append(f'BORG_ENCRYPT_MODE={borg_encrypt}')
 
+    problem = _job_env_problem(lines)
+    if problem:
+        return jsonify({'error': problem}), 400
     env_file = f'{_BACKUP_JOBS_DIR}/{job_id}.env'
     paths_file = f'{_BACKUP_JOBS_DIR}/{job_id}.paths'
     try:
@@ -22082,6 +22385,10 @@ def api_host_backups_dest_borg_add():
         rpath = (payload.get('ssh_remote_path') or '').strip().lstrip('/')
         if not user or not host or not rpath:
             return jsonify({'error': 'ssh_user, ssh_host and ssh_remote_path are required for ssh mode'}), 400
+        problem = (borg_safety.user_problem(user) or borg_safety.host_problem(host)
+                   or borg_safety.path_problem(rpath))
+        if problem:
+            return jsonify({'error': problem}), 400
         # Optional custom SSH port — NAS-style hosts often expose SSH on
         # a non-standard port to reduce noise from bots. Empty / missing
         # means default 22, which we leave out of the URL so existing
@@ -22107,6 +22414,9 @@ def api_host_backups_dest_borg_add():
         ssh_key = (payload.get('ssh_key') or '').strip()
     else:
         return jsonify({'error': 'mode must be "local" or "ssh"'}), 400
+    problem = borg_safety.repo_problem(repo) or borg_safety.key_problem(ssh_key)
+    if problem:
+        return jsonify({'error': problem}), 400
 
     # Encryption + passphrase live on the DESTINATION, not on each job.
     # `encrypt_mode` is one of: none, repokey, keyfile, authenticated
@@ -22205,6 +22515,13 @@ def api_host_backups_dest_borg_remove(name):
     return jsonify({'status': 'ok', 'name': safe, 'jobs_removed': cascaded})
 
 
+_PBS_SERVER_RE = re.compile(r'(?:[A-Za-z0-9][A-Za-z0-9._-]*|\[[0-9A-Fa-f:.]+\])(?::[0-9]{1,5})?')
+_PBS_DATASTORE_RE = re.compile(r'[A-Za-z0-9_][A-Za-z0-9._-]*')
+_PBS_USER_RE = re.compile(r'[^\s\x00-\x1f\x7f|:!/-][^\s\x00-\x1f\x7f|:!/]*@[A-Za-z0-9_][A-Za-z0-9._-]*'
+                          r'(?:![A-Za-z0-9_][A-Za-z0-9._-]*)?')
+_PBS_FINGERPRINT_RE = re.compile(r'[0-9A-Fa-f]{2}(?::[0-9A-Fa-f]{2}){31}|[0-9A-Fa-f]{64}')
+
+
 @app.route('/api/host-backups/destinations/pbs', methods=['POST'])
 @require_auth
 def api_host_backups_dest_pbs_add():
@@ -22225,27 +22542,36 @@ def api_host_backups_dest_pbs_add():
     namespace = (payload.get('namespace') or '').strip()
     if not server or not datastore:
         return jsonify({'error': 'server and datastore are required'}), 400
+    # Each value goes into one line of pbs-manual-configs.txt and into the
+    # repository the client is given: no blanks, control characters or '|'.
+    if (not _PBS_SERVER_RE.fullmatch(server) or not _PBS_DATASTORE_RE.fullmatch(datastore)
+            or not _PBS_USER_RE.fullmatch(username)
+            or (fingerprint and not _PBS_FINGERPRINT_RE.fullmatch(fingerprint))):
+        return jsonify({'error': 'invalid server, datastore, user or fingerprint'}), 400
     if not _valid_pbs_namespace(namespace):
         return jsonify({'error': 'invalid namespace: up to 7 levels separated by /, '
                                  'each made of letters, digits, _, - or .'}), 400
-    # POST is upsert-by-name: if `name` already exists and password
-    # is omitted, keep the saved one (the edit-destination flow uses
-    # this to update server/datastore/fingerprint without forcing
-    # the operator to re-type the password).
+    repo = f'{username}@{server}:{datastore}'
+    if not password.strip():
+        password = ''
+    saved = [d for d in _pbs_destinations_raw() if d.get('name') == name]
+    manual = next((d for d in saved if d.get('source') != 'proxmox'), None)
+    # The files of a destination are named after it: one added or saved here
+    # never has the name of a Proxmox storage, whose secret ProxMenux may keep.
+    if any(d.get('source') == 'proxmox' for d in saved):
+        return jsonify({'error': 'a Proxmox PBS storage already uses this name'}), 400
+    # POST is upsert-by-name: the edit flow may leave the password empty to
+    # keep the saved one, but only while it still goes to the same server.
     existing_pw = ''
     pass_file = f'{_BACKUP_STATE_DIR}/pbs-pass-{name}.txt'
-    if os.path.isfile(pass_file):
-        try:
-            with open(pass_file) as f:
-                existing_pw = f.read()
-        except OSError:
-            pass
+    if manual and manual.get('repository') == repo and fingerprint == (manual.get('fingerprint') or ''):
+        existing_pw = _read_secret_file(pass_file)
     if not password and not existing_pw:
-        return jsonify({'error': 'password is required'}), 400
+        return jsonify({'error': 'password is required' if not manual else
+                        'password is required when the server, datastore, user or fingerprint changes'}), 400
     if not password:
         password = existing_pw
 
-    repo = f'{username}@{server}:{datastore}'
     cfg_line = f'{name}|{repo}'
     cfg = f'{_BACKUP_STATE_DIR}/pbs-manual-configs.txt'
     try:
@@ -22359,16 +22685,21 @@ def api_host_backups_ssh_key_generate():
     payload = request.get_json(silent=True) or {}
     key_path = (payload.get('key_path') or '/root/.ssh/proxmenux_borg').strip()
     remote_path = (payload.get('remote_path') or '').strip()
-    if not key_path.startswith('/'):
-        return jsonify({'error': 'key_path must be absolute'}), 400
+    existing = os.path.exists(key_path)
+    problem = borg_safety.key_problem(key_path) or (
+        None if existing else borg_safety.new_key_problem(key_path))
+    if problem:
+        return jsonify({'error': problem}), 400
+    if existing and not os.path.isfile(key_path):
+        return jsonify({'error': 'not an SSH key'}), 400
 
     pub_path = f'{key_path}.pub'
 
-    if not os.path.exists(key_path):
+    if not existing:
         try:
-            ssh_dir = os.path.dirname(key_path) or '/'
-            os.makedirs(ssh_dir, exist_ok=True)
-            os.chmod(ssh_dir, 0o700)
+            # Only the directories created here are made private; one that
+            # already exists keeps its permissions.
+            os.makedirs(os.path.dirname(key_path), mode=0o700, exist_ok=True)
         except OSError as e:
             return jsonify({'error': f'cannot prepare ssh dir: {e}'}), 500
         try:
@@ -22384,13 +22715,18 @@ def api_host_backups_ssh_key_generate():
             return jsonify({'error': str(e)}), 500
 
     if not os.path.exists(pub_path):
+        if existing:
+            return jsonify({'error': 'not an SSH key'}), 400
         return jsonify({'error': f'public key not found after generation: {pub_path}'}), 500
 
     try:
         with open(pub_path) as f:
-            pub_text = f.read().strip()
+            pub_text = f.read(16384).strip()
     except OSError as e:
         return jsonify({'error': str(e)}), 500
+    # Only the public half of a key is handed back, never another file.
+    if not re.fullmatch(r'(?:ssh|ecdsa|sk)-[\w@.-]+ [A-Za-z0-9+/=]+(?: [^\n]*)?', pub_text):
+        return jsonify({'error': 'not an SSH key'}), 400
 
     # Build a restricted authorized_keys line if we know the remote path.
     # Mirrors the line `hb_borg_generate_and_install_key` emits in the shell.
@@ -22418,21 +22754,15 @@ def api_host_backups_ssh_key_generate():
 _USB_DEVICE_RE = re.compile(r'^/dev/[a-zA-Z0-9]+$')
 
 
-@app.route('/api/host-backups/usb-drives', methods=['GET'])
-@require_auth
-def api_host_backups_usb_drives():
-    """List USB partitions (mounted + unmounted with a filesystem) and
-    raw USB disks with no partition table. Each entry has a `state` of
-    "mounted", "unmounted" or "empty"."""
+def _usb_drive_rows() -> list:
+    """The USB partitions and disks hb_list_usb_partitions sees. Raises
+    subprocess.TimeoutExpired or OSError when it cannot run."""
     if not os.path.exists(_BACKUP_LIB_SH):
-        return jsonify({'drives': []})
-    try:
-        r = subprocess.run(
-            ['bash', '-c', f'source {_BACKUP_LIB_SH}; hb_list_usb_partitions'],
-            capture_output=True, text=True, timeout=10
-        )
-    except (subprocess.TimeoutExpired, OSError) as e:
-        return jsonify({'error': str(e)}), 500
+        return []
+    r = subprocess.run(
+        ['bash', '-c', f'source {_BACKUP_LIB_SH}; hb_list_usb_partitions'],
+        capture_output=True, text=True, timeout=10
+    )
     drives: list = []
     for line in r.stdout.splitlines():
         parts = line.split('\t')
@@ -22453,6 +22783,32 @@ def api_host_backups_usb_drives():
             'fstype': fstype,
             'uuid': uuid,
         })
+    return drives
+
+
+def _usb_drive_row(state: str, path_or_device: str):
+    """The USB row in `state` for a device or mountpoint, or None: only a
+    USB drive is mounted or unmounted here, never a disk of the host or of
+    a guest."""
+    try:
+        rows = _usb_drive_rows()
+    except (subprocess.TimeoutExpired, OSError):
+        return None
+    wanted = os.path.realpath(path_or_device)
+    return next((row for row in rows if row['state'] == state
+                 and os.path.realpath(row['path_or_device']) == wanted), None)
+
+
+@app.route('/api/host-backups/usb-drives', methods=['GET'])
+@require_auth
+def api_host_backups_usb_drives():
+    """List USB partitions (mounted + unmounted with a filesystem) and
+    raw USB disks with no partition table. Each entry has a `state` of
+    "mounted", "unmounted" or "empty"."""
+    try:
+        drives = _usb_drive_rows()
+    except (subprocess.TimeoutExpired, OSError) as e:
+        return jsonify({'error': str(e)}), 500
     return jsonify({'drives': drives})
 
 
@@ -22467,8 +22823,12 @@ def api_host_backups_usb_mount():
         return jsonify({'error': 'invalid device path'}), 400
     if not os.path.exists(device):
         return jsonify({'error': f'device does not exist: {device}'}), 404
-    label = (payload.get('label') or '').strip()
-    uuid = (payload.get('uuid') or '').strip()
+    row = _usb_drive_row('unmounted', device)
+    if not row:
+        return jsonify({'error': 'not a USB drive'}), 400
+    # The mountpoint follows the drive itself, never a name of the request.
+    label = row['label']
+    uuid = row['uuid']
     try:
         r = subprocess.run(
             ['bash', '-c',
@@ -22502,7 +22862,9 @@ def api_host_backups_usb_unmount():
         return jsonify({'error': 'absolute mountpoint required'}), 400
     if not os.path.ismount(mountpoint):
         return jsonify({'error': f'not a mountpoint: {mountpoint}'}), 400
-    r = subprocess.run(['umount', mountpoint], capture_output=True, text=True, timeout=15)
+    if not _usb_drive_row('mounted', mountpoint):
+        return jsonify({'error': 'not a USB drive'}), 400
+    r = subprocess.run(['umount', '--', mountpoint], capture_output=True, text=True, timeout=15)
     if r.returncode != 0:
         return jsonify({'error': f'umount failed: {r.stderr.strip()}'}), 500
     try:
@@ -22661,51 +23023,11 @@ _remote_export_tasks: dict = {}
 _remote_export_lock = threading.Lock()
 
 
-def _pbs_secret_for(repo_name: str) -> tuple[str, str]:
-    """Return (password, fingerprint) for the named PBS repo, looking
-    first in the manual sidecars and falling back to /etc/pve/storage.cfg."""
-    pass_text = ''
-    fp_text = ''
-    pass_file = f'{_BACKUP_STATE_DIR}/pbs-pass-{repo_name}.txt'
-    if os.path.exists(pass_file):
-        try:
-            with open(pass_file) as f:
-                pass_text = f.read().strip()
-        except OSError:
-            pass
-    fp_file = f'{_BACKUP_STATE_DIR}/pbs-fingerprint-{repo_name}.txt'
-    if os.path.exists(fp_file):
-        try:
-            with open(fp_file) as f:
-                fp_text = f.read().strip()
-        except OSError:
-            pass
-    # If we don't have a sidecar, the manual config screen could have
-    # left only the storage.cfg entry — pull whatever PVE has.
-    if not pass_text or not fp_text:
-        for r in _list_pbs_destinations():
-            if r.get('name') == repo_name:
-                if not fp_text:
-                    fp_text = r.get('fingerprint') or ''
-                # PVE storage.cfg keeps the password in a separate file
-                # under /etc/pve/priv/storage/<name>.pw — read it if we
-                # have permission.
-                pw_path = f'/etc/pve/priv/storage/{repo_name}.pw'
-                if not pass_text and os.path.exists(pw_path):
-                    try:
-                        with open(pw_path) as f:
-                            pass_text = f.read().strip()
-                    except OSError:
-                        pass
-                break
-    return pass_text, fp_text
-
-
 def _list_pbs_snapshots_for_repo(repo: dict, timeout: int = 15, dests=None) -> tuple[list, str | None]:
     """Run proxmox-backup-client snapshot list for one PBS config and
     return (snapshots, error). Snapshots come back as the raw JSON the
     client emits, with the source repo name attached for the UI."""
-    pwd, fp = _pbs_secret_for(repo['name'])
+    pwd, fp = _pbs_destination_secret(repo)
     if not pwd:
         return [], f"no password available for PBS repo \"{repo['name']}\""
     env = {**os.environ, 'PBS_PASSWORD': pwd}
@@ -22861,7 +23183,7 @@ def api_host_backups_remote_archive_delete():
         repo = _pbs_dest_at(repo, payload)
         if not repo:
             return jsonify({'error': 'invalid namespace for this PBS destination'}), 400
-        pwd, fp = _pbs_secret_for(repo_nm)
+        pwd, fp = _pbs_destination_secret(repo)
         if not pwd:
             return jsonify({'error': f"no password available for PBS repo '{repo_nm}'"}), 400
         env = {**os.environ, 'PBS_PASSWORD': pwd}
@@ -22894,7 +23216,7 @@ def api_host_backups_remote_archive_delete():
     env = _borg_env_for(target)
     try:
         r = subprocess.run(
-            ['borg', 'delete', f'{repo}::{snapshot}'],
+            ['borg', 'delete', '--', f'{repo}::{snapshot}'],
             capture_output=True, text=True, timeout=120, env=env,
         )
     except (subprocess.TimeoutExpired, OSError) as e:
@@ -22935,8 +23257,7 @@ def _borg_env_for(target: dict, extra: dict | None = None) -> dict:
         # IdentitiesOnly keeps ssh from offering root's default keys first:
         # a server that only accepts the ProxMenux key can hit MaxAuthTries
         # before it is ever tried. borg adds `-p <port>` from the ssh:// URL.
-        env['BORG_RSH'] = (f'ssh -i {ssh_key} -o IdentitiesOnly=yes '
-                           '-o StrictHostKeyChecking=accept-new')
+        env['BORG_RSH'] = borg_safety.rsh(ssh_key)
     # Non-interactive: if borg would prompt about a relocated repo, take
     # the safe answer instead of hanging the request.
     env['BORG_RELOCATED_REPO_ACCESS_IS_OK'] = 'yes'
@@ -22956,7 +23277,7 @@ def _list_borg_archives_for_target(target: dict, timeout: int = 30) -> tuple[lis
     env = _borg_env_for(target)
     try:
         r = subprocess.run(
-            ['borg', 'list', '--json', repo],
+            ['borg', 'list', '--json', '--', repo],
             capture_output=True, text=True, timeout=timeout, env=env,
         )
     except (subprocess.TimeoutExpired, OSError) as e:
@@ -22984,7 +23305,7 @@ def _list_borg_archives_for_target(target: dict, timeout: int = 30) -> tuple[lis
             return 0
         try:
             ri = subprocess.run(
-                ['borg', 'info', '--json', f'{repo}::{name}'],
+                ['borg', 'info', '--json', '--', f'{repo}::{name}'],
                 capture_output=True, text=True, timeout=15, env=env,
             )
         except (subprocess.TimeoutExpired, OSError):
@@ -23071,7 +23392,7 @@ def _run_borg_export(task_id: str, target: dict, archive_name: str, output_path:
         os.makedirs(target_tree, exist_ok=True)
         _update(state='restoring', message='Extracting from Borg repo')
         r = subprocess.run(
-            ['borg', 'extract', f'{target["repository"]}::{archive_name}'],
+            ['borg', 'extract', '--', f'{target["repository"]}::{archive_name}'],
             capture_output=True, text=True, timeout=3600, env=env,
             cwd=target_tree,
         )
@@ -23168,7 +23489,7 @@ def _run_pbs_export(task_id: str, repo: dict, snapshot: str, output_path: str):
         os.makedirs(staging, exist_ok=True)
         os.chmod(staging, 0o700)
 
-        pwd, fp = _pbs_secret_for(repo['name'])
+        pwd, fp = _pbs_destination_secret(repo)
         if not pwd:
             _update(state='failed', error=f"no password for PBS repo \"{repo['name']}\"")
             return
@@ -23455,11 +23776,11 @@ def _inspect_extract_to_staging(source: str, repo_dict: dict, snapshot: str, sta
     paths, the wrapped tree is normalized by _inspect_normalize_layout.
     Local: tar/zst/gz extract into staging."""
     if source == 'pbs':
-        pwd = _resolve_pbs_password(repo_dict['name'])
+        pwd = _pbs_destination_password(repo_dict)
         if not pwd:
             return False, f"no password for PBS repo \"{repo_dict['name']}\""
         env = {**os.environ, 'PBS_PASSWORD': pwd}
-        fp = _resolve_pbs_fingerprint(repo_dict['name'])
+        fp = _pbs_destination_secret(repo_dict)[1]
         if fp:
             env['PBS_FINGERPRINT'] = fp
         cmd = ['proxmox-backup-client', 'restore',
@@ -23478,7 +23799,7 @@ def _inspect_extract_to_staging(source: str, repo_dict: dict, snapshot: str, sta
 
     if source == 'borg':
         env = _borg_env_for(repo_dict)
-        cmd = ['borg', 'extract', f"{repo_dict['repository']}::{snapshot}"]
+        cmd = ['borg', 'extract', '--', f"{repo_dict['repository']}::{snapshot}"]
         try:
             r = subprocess.run(cmd, cwd=staging, capture_output=True, text=True, timeout=900, env=env)
         except (subprocess.TimeoutExpired, OSError) as e:
@@ -23513,48 +23834,65 @@ def _inspect_extract_to_staging(source: str, repo_dict: dict, snapshot: str, sta
 def _inspect_normalize_layout(staging: str) -> bool:
     """Coerce arbitrary backup layouts into the canonical
     rootfs/+metadata/ structure that parse_manifest.sh / run_restore.sh
-    expect. Mirrors backup_host.sh::_rs_check_layout without the dialogs."""
-    if os.path.isdir(os.path.join(staging, 'rootfs')):
+    expect. Mirrors backup_host.sh::_rs_check_layout without the dialogs.
+    The layout is made of real directories only: an archive may hold links
+    to anywhere on the host, and following one would move, read or delete
+    host files."""
+    def real_dir(path):
+        return os.path.isdir(path) and not os.path.islink(path)
+
+    def drop_metadata_link():
+        metadata = os.path.join(staging, 'metadata')
+        if os.path.islink(metadata):
+            os.unlink(metadata)
+
+    rootfs = os.path.join(staging, 'rootfs')
+    if os.path.islink(rootfs):
+        return False
+    if os.path.isdir(rootfs):
+        drop_metadata_link()
         return True
     # Case 2: rootfs/ nested one level deep (Borg with absolute paths).
     try:
         for entry in os.listdir(staging):
             sub = os.path.join(staging, entry)
-            if not os.path.isdir(sub):
-                continue
             inner_rootfs = os.path.join(sub, 'rootfs')
-            if os.path.isdir(inner_rootfs):
-                shutil.move(inner_rootfs, os.path.join(staging, 'rootfs'))
-                inner_meta = os.path.join(sub, 'metadata')
-                if os.path.isdir(inner_meta):
-                    shutil.move(inner_meta, os.path.join(staging, 'metadata'))
-                return True
+            if not real_dir(sub) or not real_dir(inner_rootfs):
+                continue
+            os.rename(inner_rootfs, rootfs)
+            inner_meta = os.path.join(sub, 'metadata')
+            drop_metadata_link()
+            if real_dir(inner_meta) and not os.path.lexists(os.path.join(staging, 'metadata')):
+                os.rename(inner_meta, os.path.join(staging, 'metadata'))
+            return True
     except OSError:
         return False
     # Case 3: flat layout — etc/, var/, root/, usr/ extracted at top.
     flat_indicators = ('etc', 'var', 'root', 'usr')
-    if any(os.path.isdir(os.path.join(staging, x)) for x in flat_indicators):
+    if any(real_dir(os.path.join(staging, x)) for x in flat_indicators):
         import tempfile
         tmp = tempfile.mkdtemp(prefix='.rootfs_wrap.', dir=staging)
         for entry in os.listdir(staging):
             src = os.path.join(staging, entry)
-            if src == tmp:
+            if src == tmp or os.path.islink(src):
                 continue
             try:
-                shutil.move(src, os.path.join(tmp, entry))
+                os.rename(src, os.path.join(tmp, entry))
             except OSError:
                 pass
-        shutil.move(tmp, os.path.join(staging, 'rootfs'))
+        os.rename(tmp, rootfs)
         os.makedirs(os.path.join(staging, 'metadata'), exist_ok=True)
         return True
     return False
 
 
-def _inspect_compose_json(staging: str) -> dict:
+def _inspect_compose_json(staging: str, restore_plan: bool = True) -> dict:
     """Run the restore-aware scripts against the normalized staging and
     merge their JSON outputs into one dict the UI can render. Best-
     effort: a failure in one section reports an error in that section
-    only, the rest of the report still comes back."""
+    only, the rest of the report still comes back. The restore plan and
+    the rollback plan read the archive as a restore would, so they are
+    left out for whoever may not restore."""
     scripts_dir = f'{_PROXMENUX_SCRIPTS_DIR}/backup_restore/restore'
     out: dict = {}
 
@@ -23587,7 +23925,7 @@ def _inspect_compose_json(staging: str) -> dict:
     # Only run when a manifest is actually present — run_restore.sh
     # uses it as input, and without one the report is just a repeat
     # of the parse_manifest failure (already surfaced above).
-    if out.get('manifest'):
+    if out.get('manifest') and restore_plan:
         run_script = f'{scripts_dir}/run_restore.sh'
         try:
             r = subprocess.run(['bash', run_script, staging, '--mode', 'full', '--json'],
@@ -23621,7 +23959,7 @@ def _inspect_compose_json(staging: str) -> dict:
             for fn in fnames:
                 full = os.path.join(root, fn)
                 try:
-                    sz = os.path.getsize(full)
+                    sz = os.lstat(full).st_size
                 except OSError:
                     sz = 0
                 files.append({
@@ -23644,7 +23982,7 @@ def _inspect_compose_json(staging: str) -> dict:
     # actual rollback is executed by apply_cluster_postboot.sh after
     # the operator confirms in the Restore flow.
     rollback_script = f'{scripts_dir}/compute_rollback_plan.sh'
-    if os.path.isfile(rollback_script):
+    if restore_plan and os.path.isfile(rollback_script):
         try:
             r = subprocess.run(['bash', rollback_script, staging],
                                capture_output=True, text=True, timeout=20)
@@ -23654,17 +23992,25 @@ def _inspect_compose_json(staging: str) -> dict:
             pass
 
     # ── Bundle the loose metadata sidecars for quick reference ──
-    if os.path.isdir(metadata):
+    if os.path.isdir(metadata) and not os.path.islink(metadata):
         meta_view: dict = {}
         for fname in ('run_info.env', 'pveversion.txt', 'selected_paths.txt',
                       'missing_paths.txt', 'sha256sums.txt'):
             fp = os.path.join(metadata, fname)
-            if os.path.isfile(fp):
-                try:
-                    with open(fp, encoding='utf-8', errors='replace') as f:
-                        meta_view[fname] = f.read()
-                except OSError:
-                    pass
+            try:
+                fd = os.open(fp, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+            except OSError:
+                continue
+            try:
+                if stat.S_ISREG(os.fstat(fd).st_mode):
+                    with os.fdopen(fd, encoding='utf-8', errors='replace') as f:
+                        fd = None
+                        meta_view[fname] = f.read(1024 * 1024)
+            except OSError:
+                pass
+            finally:
+                if fd is not None:
+                    os.close(fd)
         out['metadata_files'] = meta_view
 
     return out
@@ -23712,9 +24058,10 @@ def api_host_backups_inspect_archive():
             return jsonify({'error': f'Borg repo "{repo_name}" not configured'}), 404
     else:  # local
         path = (payload.get('path') or '').strip()
-        if not path or not os.path.isfile(path):
+        known = _find_backup_archive_path(os.path.basename(path)) if path else None
+        if not known or os.path.realpath(known) != os.path.realpath(path):
             return jsonify({'error': f'local archive not found: {path}'}), 404
-        repo_dict = {'path': path}
+        repo_dict = {'path': known}
 
     import tempfile
     staging = tempfile.mkdtemp(prefix='pmnx-inspect-')
@@ -23724,7 +24071,7 @@ def api_host_backups_inspect_archive():
             return jsonify({'error': err}), 500
         if not _inspect_normalize_layout(staging):
             return jsonify({'error': 'archive layout not recognized — no rootfs/ found'}), 500
-        return jsonify(_inspect_compose_json(staging))
+        return jsonify(_inspect_compose_json(staging, restore_plan=has_full_access()))
     finally:
         try:
             shutil.rmtree(staging, ignore_errors=True)
@@ -24318,6 +24665,9 @@ def api_system_pve_update_run():
     if not os.path.exists(_PVE_UPDATE_SCRIPT):
         return jsonify({'error': 'PVE update script not installed',
                         'path': _PVE_UPDATE_SCRIPT}), 500
+    import host_update_jobs
+    if host_update_jobs.package_check_running():
+        return jsonify({'error': host_update_jobs.CHECK_RUNNING}), 409
     ok, err = _action_run(
         'proxmenux-action-pve-update',
         ['/bin/bash', _PVE_UPDATE_SCRIPT],
@@ -24971,6 +25321,14 @@ def _run_scheduled_update(vmid: int, sched: dict) -> dict:
                     reason_code = 'stopped_container'
                     reasons.append('container was stopped before scheduled update could begin')
                     return finish('skipped', 'oci_image', [])
+                # A backup can bring a protected application to a host still
+                # running an engine that does not know exit code 15.
+                import oci_instance_info
+                if (not os.path.isfile(oci_instance_info.update_protection_script())
+                        and oci_instance_info.info(vmid).get('updates_blocked')):
+                    reason_code = 'oci_updates_blocked'
+                    reasons.append('OCI image updates are blocked for this application')
+                    return finish('skipped', 'oci_image', [], notify=False)
                 command = ['bash', '/usr/local/share/proxmenux/scripts/oci/oci_manager_apps.sh',
                            'manage', str(vmid), '--action', 'update', '--unattended']
                 storage = (sched.get('backup_storage') or '').strip()
@@ -25001,6 +25359,10 @@ def _run_scheduled_update(vmid: int, sched: dict) -> dict:
             return finish('success', 'oci_image', ['oci_image'])
         if proc.returncode == 11:
             reasons.append('the image is already up to date')
+            return finish('skipped', 'oci_image', [], notify=False)
+        if proc.returncode == 15:
+            reason_code = 'oci_updates_blocked'
+            reasons.append('OCI image updates are blocked for this application')
             return finish('skipped', 'oci_image', [], notify=False)
         if proc.returncode in (5, 8, 13):
             deferred_targets.append('oci_image')
@@ -25730,6 +26092,17 @@ if __name__ == '__main__':
     except Exception as e:
         print(f"[ProxMenux] Plugin collectors not started: {e}")
 
+    import monitor_listen
+    listen = monitor_listen.addresses()
+    print(f"[ProxMenux] Listening on {', '.join(listen)} port 8008", flush=True)
+
+    def _extra_listeners_werkzeug(ssl_context=None):
+        # The Flask fallback serves one address; the rest get their own thread.
+        from werkzeug.serving import make_server
+        for address in listen[1:]:
+            srv = make_server(address, 8008, app, threaded=True, ssl_context=ssl_context)
+            threading.Thread(target=srv.serve_forever, daemon=True).start()
+
     try:
         if ssl_ctx and ssl_loaded:
             # Try gevent with SSL for proper WebSocket (WSS) support
@@ -25797,11 +26170,14 @@ if __name__ == '__main__':
                 # net.ipv6.bindv6only=0 (the default). Issue #192 — IPv4-only
                 # listening broke ProxMenux on dual-stack / v6-only hosts.
                 server = pywsgi.WSGIServer(
-                    ('::', 8008),
+                    (listen[0], 8008),
                     app,
                     handler_class=gevent_websocket_handler(),
                     ssl_context=ssl_context
                 )
+                for address in listen[1:]:
+                    pywsgi.WSGIServer((address, 8008), app, handler_class=gevent_websocket_handler(),
+                                      ssl_context=ssl_context).start()
                 gevent_available = True
                 try:
                     webhook_server = pywsgi.WSGIServer(
@@ -25824,7 +26200,8 @@ if __name__ == '__main__':
                 except Exception as _e:
                     print(f"[ProxMenux] WARN: PVE webhook listener could not start ({_e})", flush=True)
                 print("[ProxMenux] Starting Flask server with SSL (using flask-sock for WebSockets)...")
-                app.run(host='::', port=8008, debug=False, ssl_context=ssl_context, threaded=True)
+                _extra_listeners_werkzeug(ssl_context)
+                app.run(host=listen[0], port=8008, debug=False, ssl_context=ssl_context, threaded=True)
         else:
             # HTTP mode: gevent as well. Werkzeug's development server writes
             # an HTTP response onto the stream after a WebSocket closes, and
@@ -25835,17 +26212,22 @@ if __name__ == '__main__':
                 from gevent import pywsgi
                 print("[ProxMenux] Starting gevent server with HTTP...")
                 server = pywsgi.WSGIServer(
-                    ('::', 8008), app, handler_class=gevent_websocket_handler(), log=None
+                    (listen[0], 8008), app, handler_class=gevent_websocket_handler(), log=None
                 )
+                for address in listen[1:]:
+                    pywsgi.WSGIServer((address, 8008), app, handler_class=gevent_websocket_handler(),
+                                      log=None).start()
                 gevent_available = True
                 server.serve_forever()
             except ImportError as e:
                 print(f"[ProxMenux] gevent not available ({e})")
                 print("[ProxMenux] Starting Flask server with HTTP...")
-                app.run(host='::', port=8008, debug=False, threaded=True)
+                _extra_listeners_werkzeug()
+                app.run(host=listen[0], port=8008, debug=False, threaded=True)
     except Exception as e:
         if ssl_ctx and not gevent_available:
             print(f"[ProxMenux] SSL startup failed ({e}), falling back to HTTP")
-            app.run(host='::', port=8008, debug=False, threaded=True)
+            _extra_listeners_werkzeug()
+            app.run(host=listen[0], port=8008, debug=False, threaded=True)
         else:
             raise e

@@ -27,6 +27,7 @@ class RemovalSlovakTests(unittest.TestCase):
         self.records = {}
         self.make_records(2)
         self.read = self.start(instances, 'read', side_effect=lambda root, vmid: self.records[vmid])
+        self.pending = self.start(instances, 'pending_assembly_members', return_value=set())
         self.start(management, '_selected_configuration', side_effect=self.config)
         self.bridge = self.start(removal, 'bridge_in_use', return_value=False)
         self.ui = Mock()
@@ -77,6 +78,21 @@ class RemovalSlovakTests(unittest.TestCase):
         self.assertEqual(self.records, self.original)
         for effect in self.forbidden:
             effect.assert_not_called()
+
+    def test_unpublished_member_explains_the_single_target_and_pending_registration_blocks_it(self):
+        self.make_records(1)
+        record = self.records[999990]
+        record.update(status='assembling')
+        record['deployment']['stack_managed'] = True
+        self.original = copy.deepcopy(self.records)
+        token = removal.incomplete_token(record, self.config(999990))
+        with patch.object(removal, '_assembling', return_value=False), \
+                patch.object(removal, '_required_by', return_value=None):
+            text = management._removal_summary(ROOT / 'oci', 999990, incomplete=token)
+            self.assertIn('Odstráni sa iba vybraný kontajner.', text)
+            self.pending.return_value = {999990}
+            with self.assertRaisesRegex(ValueError, 'Registrácia zostavy'):
+                management._removal_summary(ROOT / 'oci', 999990, incomplete=token)
 
     def test_single_summary_separates_deleted_disks_and_retained_host_paths(self):
         self.make_records(1)

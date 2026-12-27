@@ -42,7 +42,7 @@
       "The initial access-control policy is one_factor. Add explicit access-control rules before attaching Authelia to protected proxy hosts."
     ],
     "mini_changelog": [],
-    "display_version": "4.39.28",
+    "display_version": null,
     "updated_at": "2026-09-17"
   },
   "source": {
@@ -60,10 +60,10 @@
     "service_name": "authelia",
     "container_name": "authelia",
     "image": {
-      "reference": "docker.io/authelia/authelia:4.39.28",
+      "reference": "docker.io/authelia/authelia:latest",
       "registry": "docker.io",
       "repository": "docker.io/authelia/authelia",
-      "tag": "4.39.28",
+      "tag": "latest",
       "digest": null,
       "pull_policy": "resolve-selected-tag-to-architecture-digest-at-install"
     },

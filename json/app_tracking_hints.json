@@ -12,6 +12,32 @@
     "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
     "website": "https://2fauth.app/"
   },
+  "8mblocal": {
+    "default_ports": [
+      8001
+    ],
+    "file_path": "/root/.8mblocal",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/8mb-local.webp",
+    "repo": "JMS1717/8mb.local",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://github.com/JMS1717/8mb.local"
+  },
+  "activepieces": {
+    "default_ports": [
+      80
+    ],
+    "file_path": "/root/.activepieces",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/activepieces.webp",
+    "repo": "activepieces/activepieces",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://www.activepieces.com/"
+  },
   "actualbudget": {
     "default_ports": [
       5006
@@ -83,6 +109,42 @@
     "tag_regex": "v?(\\d+(?:\\.\\d+){3})",
     "website": "https://www.ispyconnect.com/"
   },
+  "agentgateway": {
+    "default_ports": [
+      4000
+    ],
+    "file_path": "/root/.agentgateway",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/agentgateway.webp",
+    "repo": "agentgateway/agentgateway",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://agentgateway.dev/"
+  },
+  "aiostreams": {
+    "default_ports": [
+      3000
+    ],
+    "file_path": "/root/.aiostreams",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/aiostreams.webp",
+    "repo": "Viren070/AIOStreams",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://aiostreams.org"
+  },
+  "airconnect": {
+    "file_path": "/root/.airconnect",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://avatars.githubusercontent.com/u/9712599?v=4",
+    "repo": "philippe44/AirConnect",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://github.com/philippe44/AirConnect"
+  },
   "airtrail": {
     "default_ports": [
       3000
@@ -95,6 +157,19 @@
     "repo": "johanohly/AirTrail",
     "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
     "website": "https://airtrail.johan.ohly.dk/"
+  },
+  "alexandrie": {
+    "default_ports": [
+      80
+    ],
+    "file_path": "/root/.alexandrie",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/alexandrie.webp",
+    "repo": "Smaug6739/Alexandrie",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://alexandrie-hub.fr/"
   },
   "alpine-cinny": {
     "default_ports": [
@@ -169,6 +244,19 @@
     "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
     "website": "https://apps.ankiweb.net/"
   },
+  "anubis": {
+    "default_ports": [
+      8923
+    ],
+    "file_path": "/root/.anubis",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/anubis.webp",
+    "repo": "TecharoHQ/anubis",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://anubis.techaro.lol/"
+  },
   "anythingllm": {
     "default_ports": [
       3001
@@ -207,6 +295,19 @@
     "repo": "caronc/apprise-api",
     "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
     "website": "https://appriseit.com/api/"
+  },
+  "archivebox": {
+    "default_ports": [
+      8000
+    ],
+    "file_path": "/root/.archivebox",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/archivebox.webp",
+    "repo": "ArchiveBox/ArchiveBox",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://archivebox.io/"
   },
   "audiobookshelf": {
     "default_ports": [
@@ -428,6 +529,19 @@
     "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
     "website": "https://github.com/rustmailer/bichon"
   },
+  "bifrost": {
+    "default_ports": [
+      8080
+    ],
+    "file_path": "/root/.bifrost",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://raw.githubusercontent.com/maximhq/bifrost/dev/docs/media/bifrost-logo.png",
+    "repo": "maximhq/bifrost",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://www.getmaxim.ai/bifrost"
+  },
   "birdnet-go": {
     "default_ports": [
       8080
@@ -453,6 +567,19 @@
     "repo": "bitmagnet-io/bitmagnet",
     "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
     "website": "https://bitmagnet.io/"
+  },
+  "blinko": {
+    "default_ports": [
+      1111
+    ],
+    "file_path": "/root/.blinko",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/blinko.webp",
+    "repo": "blinkospace/blinko",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://blinko.space/"
   },
   "blocky": {
     "default_ports": [
@@ -519,6 +646,55 @@
     "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
     "website": "https://budgetboard.net"
   },
+  "budibase": {
+    "default_ports": [
+      80
+    ],
+    "file_path": "/root/.budibase",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/budibase.webp",
+    "repo": "Budibase/budibase",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://budibase.com/"
+  },
+  "bugsink": {
+    "default_ports": [
+      8000
+    ],
+    "file_path": "/root/.bugsink",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/bugsink.webp",
+    "repo": "bugsink/bugsink",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://www.bugsink.com/"
+  },
+  "bulwark": {
+    "default_ports": [
+      3000
+    ],
+    "file_path": "/root/.bulwark",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/bulwark.webp",
+    "repo": "bulwarkmail/webmail",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://bulwarkmail.org/"
+  },
+  "bunkerweb": {
+    "file_path": "/root/.bunkerweb",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/bunkerweb.webp",
+    "repo": "bunkerity/bunkerweb",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://www.bunkerweb.io/"
+  },
   "byparr": {
     "default_ports": [
       8191
@@ -531,6 +707,19 @@
     "repo": "ThePhaseless/Byparr",
     "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
     "website": "https://github.com/ThePhaseless/Byparr"
+  },
+  "bytechef": {
+    "default_ports": [
+      8080
+    ],
+    "file_path": "/root/.bytechef",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/bytechef.webp",
+    "repo": "bytechefhq/bytechef",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://www.bytechef.io/"
   },
   "bytestash": {
     "default_ports": [
@@ -634,9 +823,36 @@
     "github_source": "releases",
     "installed_regex": "v?(\\d+\\.\\d+\\.\\d+)",
     "installed_via": "command",
+    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/changedetection.webp",
     "repo": "dgtlmoon/changedetection.io",
     "tag_regex": "v?(\\d+\\.\\d+\\.\\d+)",
     "website": "https://changedetection.io/"
+  },
+  "chartdb": {
+    "default_ports": [
+      443
+    ],
+    "file_path": "/root/.chartdb",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/chartdb.webp",
+    "repo": "chartdb/chartdb",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://chartdb.io/"
+  },
+  "chatto": {
+    "default_ports": [
+      4000
+    ],
+    "file_path": "/root/.chatto",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/chatto.webp",
+    "repo": "chattocorp/chatto",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://chatto.run"
   },
   "chatwoot": {
     "default_ports": [
@@ -747,6 +963,32 @@
     "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
     "website": "https://cockpit-project.org/"
   },
+  "coder": {
+    "default_ports": [
+      3000
+    ],
+    "file_path": "/root/.coder",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/coder.webp",
+    "repo": "coder/coder",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://coder.com/"
+  },
+  "colanode": {
+    "default_ports": [
+      4000
+    ],
+    "file_path": "/root/.colanode",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/colanode.webp",
+    "repo": "colanode/colanode",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://colanode.com/"
+  },
   "commafeed": {
     "default_ports": [
       8082
@@ -785,6 +1027,19 @@
     "repo": "C4illin/ConvertX",
     "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
     "website": "https://github.com/C4illin/ConvertX"
+  },
+  "convex": {
+    "default_ports": [
+      6791
+    ],
+    "file_path": "/root/.convex",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://cdn.jsdelivr.net/gh/get-convex/convex-backend@main/npm-packages/dashboard-self-hosted/public/convex-logo-only.svg",
+    "repo": "get-convex/convex-backend",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://www.convex.dev/"
   },
   "cookcli": {
     "default_ports": [
@@ -848,6 +1103,19 @@
     "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
     "website": "https://gchq.github.io/CyberChef"
   },
+  "cypht": {
+    "default_ports": [
+      80
+    ],
+    "file_path": "/root/.cypht",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/cypht.webp",
+    "repo": "cypht-org/cypht",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://www.cypht.org/"
+  },
   "dagu": {
     "default_ports": [
       8080
@@ -873,6 +1141,19 @@
     "repo": "Lissy93/dashy",
     "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
     "website": "https://dashy.to/"
+  },
+  "databasement": {
+    "default_ports": [
+      80
+    ],
+    "file_path": "/root/.databasement",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/databasement.webp",
+    "repo": "David-Crty/databasement",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://david-crty.github.io/databasement/"
   },
   "databasus": {
     "default_ports": [
@@ -935,6 +1216,19 @@
     "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
     "website": "https://github.com/sirrobot01/decypharr"
   },
+  "deemix": {
+    "default_ports": [
+      6595
+    ],
+    "file_path": "/root/.deemix",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/deemix.webp",
+    "repo": "bambanah/deemix",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://github.com/bambanah/deemix"
+  },
   "degoog": {
     "default_ports": [
       4444
@@ -946,7 +1240,7 @@
     "logo": "https://raw.githubusercontent.com/fccview/degoog/main/src/public/images/degoog-logo.png",
     "repo": "fccview/degoog",
     "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
-    "website": "https://github.com/fccview/degoog"
+    "website": "https://github.com/degoog-org/degoog"
   },
   "directus": {
     "default_ports": [
@@ -999,6 +1293,19 @@
     "tag_regex": "v?(\\d+\\.\\d+\\.\\d+)",
     "website": "https://www.docker.com/"
   },
+  "docling-serve": {
+    "default_ports": [
+      5001
+    ],
+    "file_path": "/root/.docling-serve",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://cdn.jsdelivr.net/gh/docling-project/docling@main/docs/assets/logo.svg",
+    "repo": "docling-project/docling-serve",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://www.docling.ai/"
+  },
   "docmost": {
     "default_ports": [
       3000
@@ -1043,6 +1350,19 @@
     "repo": "docusealco/docuseal",
     "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
     "website": "https://www.docuseal.com/"
+  },
+  "dokuwiki": {
+    "default_ports": [
+      80
+    ],
+    "file_path": "/root/.dokuwiki",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/dokuwiki.webp",
+    "repo": "dokuwiki/dokuwiki",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://www.dokuwiki.org/"
   },
   "domain-locker": {
     "default_ports": [
@@ -1161,6 +1481,19 @@
     "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
     "website": "https://github.com/Panonim/dynacat"
   },
+  "easyappointments": {
+    "default_ports": [
+      80
+    ],
+    "file_path": "/root/.easyappointments",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/easy-appointments.webp",
+    "repo": "alextselegidis/easyappointments",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://easyappointments.org/"
+  },
   "ebusd": {
     "file_path": "/root/.ebusd",
     "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
@@ -1170,6 +1503,19 @@
     "repo": "john30/ebusd",
     "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
     "website": "https://github.com/john30/ebusd"
+  },
+  "edgeever": {
+    "default_ports": [
+      8787
+    ],
+    "file_path": "/root/.edgeever",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://cdn.jsdelivr.net/gh/tianma-if/edgeever@main/assets/brand/edgeever-icon.svg",
+    "repo": "tianma-if/edgeever",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://edgeever.org"
   },
   "emby": {
     "default_ports": [
@@ -1210,6 +1556,19 @@
     "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
     "website": "https://codeberg.org/endurain-project/endurain"
   },
+  "engram": {
+    "default_ports": [
+      443
+    ],
+    "file_path": "/root/.engram",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://cdn.jsdelivr.net/gh/Gentleman-Programming/engram@main/assets/branding/engram-logo-only.png",
+    "repo": "Gentleman-Programming/engram",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://engram.gentlemanprogramming.com/"
+  },
   "ersatztv": {
     "default_ports": [
       8409
@@ -1236,6 +1595,19 @@
     "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
     "website": "https://github.com/thelastoutpostworkshop/ESPConnect"
   },
+  "espocrm": {
+    "default_ports": [
+      80
+    ],
+    "file_path": "/root/.espo-crm",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/espocrm.webp",
+    "repo": "espocrm/espocrm",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://www.espocrm.com/"
+  },
   "etherpad": {
     "default_ports": [
       9001
@@ -1248,6 +1620,19 @@
     "repo": "ether/etherpad",
     "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
     "website": "https://etherpad.org"
+  },
+  "euro-office": {
+    "default_ports": [
+      80
+    ],
+    "file_path": "/root/.euro-office",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://cdn.jsdelivr.net/gh/Euro-Office/documentation@main/docs/assets/favicon.svg",
+    "repo": "Euro-Office/DocumentServer",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://github.com/Euro-Office"
   },
   "evcc": {
     "default_ports": [
@@ -1300,6 +1685,19 @@
     "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
     "website": "https://ezbookkeeping.mayswind.net"
   },
+  "faraday": {
+    "default_ports": [
+      5985
+    ],
+    "file_path": "/root/.faraday",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://cdn.jsdelivr.net/gh/infobyte/faraday@master/docs/images/faraday_logo.svg",
+    "repo": "infobyte/faraday",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://faradaysec.com/"
+  },
   "feishin": {
     "default_ports": [
       9180
@@ -1338,6 +1736,19 @@
     "repo": "firefly-iii/firefly-iii",
     "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
     "website": "https://firefly-iii.org/"
+  },
+  "firefox-syncserver": {
+    "default_ports": [
+      8000
+    ],
+    "file_path": "/root/.firefox-syncserver",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/firefox.webp",
+    "repo": "mozilla-services/syncstorage-rs",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://www.mozilla.org/firefox/features/sync/"
   },
   "fireshare": {
     "default_ports": [
@@ -1417,6 +1828,19 @@
     "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
     "website": "https://fleetdm.com/"
   },
+  "floppy": {
+    "default_ports": [
+      8000
+    ],
+    "file_path": "/root/.floppy",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/floppy.webp",
+    "repo": "dannyvfilms/Floppy",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://github.com/dannyvfilms/Floppy"
+  },
   "fluid-calendar": {
     "default_ports": [
       3000
@@ -1430,6 +1854,19 @@
     "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
     "website": "https://github.com/dotnetfactory/fluid-calendar"
   },
+  "fluxer": {
+    "default_ports": [
+      443
+    ],
+    "file_path": "/root/.fluxer",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/fluxer.webp",
+    "repo": "fluxerapp/fluxer",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://fluxer.com/"
+  },
   "foldergram": {
     "default_ports": [
       4141
@@ -1442,6 +1879,32 @@
     "repo": "foldergram/foldergram",
     "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
     "website": "https://foldergram.github.io/"
+  },
+  "formbricks": {
+    "default_ports": [
+      3000
+    ],
+    "file_path": "/root/.formbricks",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/formbricks.webp",
+    "repo": "formbricks/formbricks",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://formbricks.com/"
+  },
+  "freescout": {
+    "default_ports": [
+      80
+    ],
+    "file_path": "/root/.freescout",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/freescout.webp",
+    "repo": "freescout-help-desk/freescout",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://freescout.net/"
   },
   "freshrss": {
     "default_ports": [
@@ -1601,6 +2064,19 @@
     "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
     "website": "https://github.com/AlexxIT/go2rtc"
   },
+  "goatcounter": {
+    "default_ports": [
+      8080
+    ],
+    "file_path": "/root/.goatcounter",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/goatcounter.webp",
+    "repo": "arp242/goatcounter",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://www.goatcounter.com/"
+  },
   "godoxy": {
     "default_ports": [
       443
@@ -1640,6 +2116,19 @@
     "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
     "website": "https://github.com/Forceu/Gokapi"
   },
+  "gopeed": {
+    "default_ports": [
+      9999
+    ],
+    "file_path": "/root/.gopeed",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/gopeed.webp",
+    "repo": "GopeedLab/gopeed",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://gopeed.com/"
+  },
   "gotenberg": {
     "default_ports": [
       3000
@@ -1665,6 +2154,19 @@
     "repo": "gotify/server",
     "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
     "website": "https://gotify.net/"
+  },
+  "gowa": {
+    "default_ports": [
+      443
+    ],
+    "file_path": "/root/.gowa",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://cdn.jsdelivr.net/gh/aldinokemal/go-whatsapp-web-multidevice@main/gallery/gowa.svg",
+    "repo": "aldinokemal/go-whatsapp-web-multidevice",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://github.com/aldinokemal/go-whatsapp-web-multidevice"
   },
   "grafana": {
     "alt_detectors": [
@@ -1714,6 +2216,19 @@
     "repo": "getgrav/grav",
     "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
     "website": "https://getgrav.org/"
+  },
+  "grimmory": {
+    "default_ports": [
+      6060
+    ],
+    "file_path": "/root/.grimmory",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/grimmory.webp",
+    "repo": "grimmory-tools/grimmory",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://grimmory.org/"
   },
   "grist": {
     "default_ports": [
@@ -1767,6 +2282,19 @@
     "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
     "website": "https://hammer.ink/"
   },
+  "hatchet": {
+    "default_ports": [
+      8888
+    ],
+    "file_path": "/root/.hatchet",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://cdn.jsdelivr.net/gh/hatchet-dev/hatchet@main/frontend/app/public/favicon.svg",
+    "repo": "hatchet-dev/hatchet",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://hatchet.run/"
+  },
   "headscale": {
     "file_path": "/root/.headscale",
     "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
@@ -1789,6 +2317,19 @@
     "repo": "healthchecks/healthchecks",
     "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
     "website": "https://healthchecks.io/"
+  },
+  "hedgedoc": {
+    "default_ports": [
+      3000
+    ],
+    "file_path": "/root/.hedgedoc",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/hedgedoc.webp",
+    "repo": "hedgedoc/hedgedoc",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://hedgedoc.org/"
   },
   "heimdall-dashboard": {
     "default_ports": [
@@ -1815,6 +2356,19 @@
     "repo": "heiher/hev-socks5-server",
     "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
     "website": "https://github.com/heiher/hev-socks5-server"
+  },
+  "hindsight": {
+    "default_ports": [
+      8888
+    ],
+    "file_path": "/root/.hindsight",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/hindsight.webp",
+    "repo": "vectorize-io/hindsight",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://hindsight.vectorize.io/"
   },
   "hister": {
     "default_ports": [
@@ -1977,6 +2531,19 @@
     "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
     "website": "https://hyperion-project.org/forum/"
   },
+  "ideon": {
+    "default_ports": [
+      3000
+    ],
+    "file_path": "/root/.ideon",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/ideon.webp",
+    "repo": "3xpyth0n/ideon",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://www.theideon.com/"
+  },
   "ignis": {
     "default_ports": [
       443
@@ -2004,6 +2571,13 @@
     "website": "https://github.com/androidseb25/iGotify-Notification-Assistent"
   },
   "immich": {
+    "alt_detectors": [
+      {
+        "container_name": "immich_server",
+        "installed_via": "docker_label",
+        "label": "org.opencontainers.image.version"
+      }
+    ],
     "default_ports": [
       2283
     ],
@@ -2051,6 +2625,19 @@
     "repo": "influxdata/influxdb",
     "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
     "website": "https://www.influxdata.com/"
+  },
+  "inngest": {
+    "default_ports": [
+      8288
+    ],
+    "file_path": "/root/.inngest",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://cdn.jsdelivr.net/gh/inngest/inngest@main/ui/apps/dashboard/public/favicon.svg",
+    "repo": "inngest/inngest",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://www.inngest.com/"
   },
   "inspircd": {
     "default_ports": [
@@ -2189,6 +2776,19 @@
     "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
     "website": "https://www.jenkins.io/"
   },
+  "joomla": {
+    "default_ports": [
+      80
+    ],
+    "file_path": "/root/.joomla",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/joomla.webp",
+    "repo": "joomla/joomla-cms",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://www.joomla.org/"
+  },
   "joplin-server": {
     "default_ports": [
       22300
@@ -2227,6 +2827,19 @@
     "repo": "journiv/journiv-app",
     "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
     "website": "https://journiv.com/"
+  },
+  "jumpserver": {
+    "default_ports": [
+      80
+    ],
+    "file_path": "/root/.jumpserver",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/jumpserver.webp",
+    "repo": "jumpserver/jumpserver",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://www.jumpserver.org/"
   },
   "kaneo": {
     "default_ports": [
@@ -2416,6 +3029,19 @@
     "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
     "website": "https://komga.org/"
   },
+  "kopia": {
+    "default_ports": [
+      51515
+    ],
+    "file_path": "/root/.kopia",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/kopia.webp",
+    "repo": "kopia/kopia",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://kopia.io/"
+  },
   "kubo": {
     "default_ports": [
       5001
@@ -2441,6 +3067,65 @@
     "repo": "thedevs-network/kutt",
     "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
     "website": "https://kutt.to"
+  },
+  "kyoo": {
+    "default_ports": [
+      443
+    ],
+    "file_path": "/root/.kyoo",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/kyoo.webp",
+    "repo": "zoriya/Kyoo",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://kyoo.zoriya.dev/"
+  },
+  "langflow": {
+    "default_ports": [
+      7860
+    ],
+    "file_path": "/root/.langflow",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/langflow.webp",
+    "repo": "langflow-ai/langflow",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://www.langflow.org/"
+  },
+  "langfuse": {
+    "default_ports": [
+      3000
+    ],
+    "file_path": "/root/.langfuse",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/langfuse.webp",
+    "repo": "langfuse/langfuse",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://langfuse.com/"
+  },
+  "lazylibrarian": {
+    "command_argv": [
+      "git",
+      "-C",
+      "/opt/LazyLibrarian",
+      "rev-parse",
+      "HEAD"
+    ],
+    "default_ports": [
+      5299
+    ],
+    "installed_regex": "([0-9a-fA-F]{40})",
+    "installed_via": "command",
+    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/lazylibrarian.webp",
+    "tag_regex": "([0-9a-fA-F]{40})",
+    "upstream_json_path": "id",
+    "upstream_type": "http_json",
+    "upstream_url": "https://gitlab.com/api/v4/projects/LazyLibrarian%2FLazyLibrarian/repository/commits/master",
+    "website": "https://gitlab.com/LazyLibrarian/LazyLibrarian"
   },
   "leafwiki": {
     "default_ports": [
@@ -2480,6 +3165,19 @@
     "repo": "lemonade-sdk/lemonade",
     "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
     "website": "https://lemonade-server.ai/"
+  },
+  "libredbstudio": {
+    "default_ports": [
+      3000
+    ],
+    "file_path": "/root/.libredb-studio",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/libredb-studio.webp",
+    "repo": "libredb/libredb-studio",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://libredb.org/"
   },
   "librenms": {
     "default_ports": [
@@ -2532,6 +3230,19 @@
     "repo": "Lidarr/Lidarr",
     "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
     "website": "https://lidarr.audio/"
+  },
+  "lidify": {
+    "default_ports": [
+      5000
+    ],
+    "file_path": "/root/.lidify",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/lidify.webp",
+    "repo": "TheWicklowWolf/Lidify",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://github.com/TheWicklowWolf/Lidify"
   },
   "lingarr": {
     "default_ports": [
@@ -2791,6 +3502,32 @@
     "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
     "website": "https://manyfold.app/"
   },
+  "marimo": {
+    "default_ports": [
+      2718
+    ],
+    "file_path": "/root/.marimo",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://cdn.jsdelivr.net/gh/marimo-team/marimo@main/frontend/public/apple-touch-icon.png",
+    "repo": "marimo-team/marimo",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://marimo.io/"
+  },
+  "martin": {
+    "default_ports": [
+      3000
+    ],
+    "file_path": "/root/.martin",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://cdn.jsdelivr.net/gh/maplibre/martin@main/graphics/m.svg",
+    "repo": "maplibre/martin",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://maplibre.org/martin/"
+  },
   "mastodon": {
     "default_ports": [
       80
@@ -2803,6 +3540,19 @@
     "repo": "mastodon/mastodon",
     "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
     "website": "https://joinmastodon.org"
+  },
+  "mathesar": {
+    "default_ports": [
+      8000
+    ],
+    "file_path": "/root/.mathesar",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/mathesar.webp",
+    "repo": "mathesar-foundation/mathesar",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://mathesar.org/"
   },
   "matomo": {
     "default_ports": [
@@ -3072,6 +3822,26 @@
     "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
     "website": "https://neo4j.com/product/neo4j-graph-database/"
   },
+  "netalertx": {
+    "container_name": "netalertx",
+    "default_ports": [
+      20211
+    ],
+    "file_fallbacks": [
+      {
+        "path": "/root/.netalertx",
+        "regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+        "source": "helper_marker"
+      }
+    ],
+    "github_source": "releases",
+    "installed_via": "docker_label",
+    "label": "org.opencontainers.image.version",
+    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/netalertx.webp",
+    "repo": "netalertx/NetAlertX",
+    "tag_regex": "v?(\\d+(?:\\.\\d+){1,3})",
+    "website": "https://netalertx.com/"
+  },
   "netbird": {
     "github_source": "releases",
     "installed_via": "dpkg",
@@ -3132,6 +3902,19 @@
     "repo": "Ozark-Connect/NetworkOptimizer",
     "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
     "website": "https://ozarkconnect.net/network-optimizer"
+  },
+  "new-api": {
+    "default_ports": [
+      3000
+    ],
+    "file_path": "/root/.new-api",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/new-api.webp",
+    "repo": "QuantumNous/new-api",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://www.newapi.ai/"
   },
   "newt": {
     "file_path": "/root/.newt",
@@ -3205,6 +3988,19 @@
     "tag_regex": "v?(\\d+\\.\\d+\\.\\d+)",
     "website": "https://nginxproxymanager.com/"
   },
+  "nightingale": {
+    "default_ports": [
+      17000
+    ],
+    "file_path": "/root/.nightingale",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://cdn.jsdelivr.net/gh/n9e/n9e.github.io@main/static/apple-touch-icon.png",
+    "repo": "ccfos/nightingale",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://n9e.github.io/"
+  },
   "nightscout": {
     "default_ports": [
       1337
@@ -3256,6 +4052,14 @@
     "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
     "website": "https://github.com/technomancer702/nodecast-tv"
   },
+  "nogon": {
+    "file_path": "/root/.nogon",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "repo": "asciimoo/nogon",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)"
+  },
   "norish": {
     "default_ports": [
       3000
@@ -3281,6 +4085,19 @@
     "repo": "gamosoft/NoteDiscovery",
     "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
     "website": "https://www.notediscovery.com"
+  },
+  "notemark": {
+    "default_ports": [
+      8080
+    ],
+    "file_path": "/root/.notemark",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/note-mark.webp",
+    "repo": "enchant97/note-mark",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://notemark.docs.enchantedcode.co.uk/"
   },
   "notifiarr": {
     "default_ports": [
@@ -3486,6 +4303,32 @@
     "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
     "website": "https://opengym.ch/"
   },
+  "openlist": {
+    "default_ports": [
+      5244
+    ],
+    "file_path": "/root/.openlist",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/openlist.webp",
+    "repo": "OpenListTeam/OpenList",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://oplist.org/"
+  },
+  "openobserve": {
+    "default_ports": [
+      5080
+    ],
+    "file_path": "/root/.openobserve",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/openobserve.webp",
+    "repo": "openobserve/openobserve",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://openobserve.ai/"
+  },
   "openproject": {
     "default_ports": [
       80
@@ -3497,6 +4340,19 @@
     "repo": "opf/openproject",
     "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
     "website": "https://www.openproject.org"
+  },
+  "openwa": {
+    "default_ports": [
+      2785
+    ],
+    "file_path": "/root/.openwa",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/openwa.webp",
+    "repo": "rmyndharis/OpenWA",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://github.com/rmyndharis/OpenWA"
   },
   "openwebui": {
     "default_ports": [
@@ -3734,6 +4590,27 @@
     "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
     "website": "https://paymenter.org/"
   },
+  "peanut": {
+    "default_ports": [
+      8080
+    ],
+    "file_fallbacks": [
+      {
+        "path": "/root/.peanut",
+        "regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+        "source": "helper_marker"
+      }
+    ],
+    "file_path": "/opt/peanut/package.json",
+    "file_regex": "\"version\"\\s*:\\s*\"v?(\\d+\\.\\d+\\.\\d+)\"",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/peanut.webp",
+    "repo": "Brandawg93/PeaNUT",
+    "tag_regex": "v?(\\d+\\.\\d+\\.\\d+)",
+    "upstream_type": "github",
+    "website": "https://github.com/Brandawg93/PeaNUT/"
+  },
   "peertube": {
     "default_ports": [
       9000
@@ -3816,9 +4693,35 @@
     "github_source": "releases",
     "installed_via": "file",
     "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/pinchflat.webp",
-    "repo": "kieraneglin/pinchflat",
+    "repo": "TheBadFella/Pinchflat-NGX",
     "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
-    "website": "https://github.com/kieraneglin/pinchflat"
+    "website": "https://github.com/TheBadFella/Pinchflat-NGX"
+  },
+  "pinepods": {
+    "default_ports": [
+      8040
+    ],
+    "file_path": "/root/.pinepods",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/pinepods.webp",
+    "repo": "madeofpendletonwool/PinePods",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://www.pinepods.online/"
+  },
+  "pixelfed": {
+    "default_ports": [
+      80
+    ],
+    "file_path": "/root/.pixelfed",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/pixelfed.webp",
+    "repo": "pixelfed/pixelfed",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://pixelfed.org/"
   },
   "plane": {
     "default_ports": [
@@ -3856,8 +4759,7 @@
     "installed_via": "file",
     "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/plant-it.webp",
     "repo": "MDeLuise/plant-it",
-    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
-    "website": "https://plant-it.org/"
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)"
   },
   "plex": {
     "default_ports": [
@@ -4256,6 +5158,32 @@
     "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
     "website": "https://radicale.org/"
   },
+  "rauthy": {
+    "default_ports": [
+      8443
+    ],
+    "file_path": "/root/.rauthy",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/rauthy.webp",
+    "repo": "sebadob/rauthy",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://github.com/sebadob/rauthy"
+  },
+  "razzia": {
+    "default_ports": [
+      3000
+    ],
+    "file_path": "/root/.razzia",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://cdn.jsdelivr.net/gh/Ralex91/Razzia@main/packages/web/public/icon.svg",
+    "repo": "Ralex91/Razzia",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://github.com/Ralex91/Razzia"
+  },
   "rclone": {
     "default_ports": [
       3000
@@ -4307,6 +5235,19 @@
     "repo": "kikootwo/ReadMeABook",
     "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
     "website": "https://github.com/kikootwo/ReadMeABook"
+  },
+  "reconya": {
+    "default_ports": [
+      3008
+    ],
+    "file_path": "/root/.reconya",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/reconya.webp",
+    "repo": "Dyneteq/reconya",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://reconya.com/"
   },
   "recyclarr": {
     "file_path": "/root/.recyclarr",
@@ -4365,6 +5306,19 @@
     "repo": "rommapp/romm",
     "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
     "website": "https://romm.app/"
+  },
+  "roundcube": {
+    "default_ports": [
+      80
+    ],
+    "file_path": "/root/.roundcube",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/roundcube.webp",
+    "repo": "roundcube/roundcubemail",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://roundcube.net/"
   },
   "rss-bridge": {
     "default_ports": [
@@ -4466,6 +5420,19 @@
     "repo": "scanopy/scanopy",
     "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
     "website": "https://scanopy.net"
+  },
+  "scrutiny": {
+    "default_ports": [
+      8080
+    ],
+    "file_path": "/root/.scrutiny",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/scrutiny.webp",
+    "repo": "AnalogJ/scrutiny",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://github.com/AnalogJ/scrutiny"
   },
   "seanime": {
     "default_ports": [
@@ -4659,6 +5626,19 @@
     "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
     "website": "https://silverbullet.md"
   },
+  "simplelogin": {
+    "default_ports": [
+      80
+    ],
+    "file_path": "/root/.simplelogin",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/simplelogin.webp",
+    "repo": "simple-login/app",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://simplelogin.io/"
+  },
   "slskd": {
     "default_ports": [
       5030
@@ -4785,6 +5765,19 @@
     "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
     "website": "https://github.com/Dodelidoo-Labs/sonobarr"
   },
+  "soulbeet": {
+    "default_ports": [
+      9765
+    ],
+    "file_path": "/root/.soulbeet",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/soulbeet.webp",
+    "repo": "terry90/soulbeet",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://github.com/terry90/soulbeet"
+  },
   "soulsync": {
     "default_ports": [
       8008
@@ -4797,6 +5790,19 @@
     "repo": "Nezreka/SoulSync",
     "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
     "website": "https://github.com/Nezreka/SoulSync"
+  },
+  "spacebot": {
+    "default_ports": [
+      19898
+    ],
+    "file_path": "/root/.spacebot",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://cdn.jsdelivr.net/gh/spacedriveapp/spacebot@main/.github/Ball.png",
+    "repo": "spacedriveapp/spacebot",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://spacebot.sh/"
   },
   "speedtest-tracker": {
     "default_ports": [
@@ -4978,6 +5984,19 @@
     "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
     "website": "https://github.com/mmastrac/stylus"
   },
+  "subwave": {
+    "default_ports": [
+      80
+    ],
+    "file_path": "/root/.subwave",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/sub-wave.webp",
+    "repo": "perminder-klair/subwave",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://getsubwave.com/"
+  },
   "suggestarr": {
     "default_ports": [
       5000
@@ -5016,6 +6035,19 @@
     "repo": "we-promise/sure",
     "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
     "website": "https://sure.am"
+  },
+  "surfsense": {
+    "default_ports": [
+      80
+    ],
+    "file_path": "/root/.surfsense",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/surfsense.webp",
+    "repo": "MODSetter/SurfSense",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://www.surfsense.com/"
   },
   "sync-in": {
     "default_ports": [
@@ -5113,6 +6145,19 @@
     "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
     "website": "https://teable.io/"
   },
+  "technitiumdns": {
+    "default_ports": [
+      5380
+    ],
+    "file_path": "/root/.technitium",
+    "file_regex": "(\\d+(?:\\.\\d+){1,3})",
+    "installed_via": "file",
+    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/technitium.webp",
+    "upstream_json_path": "updateVersion",
+    "upstream_type": "http_json",
+    "upstream_url": "https://go.technitium.com/?id=42",
+    "website": "https://technitium.com/dns/"
+  },
   "teddycloud": {
     "default_ports": [
       80
@@ -5146,6 +6191,19 @@
     "repo": "gravitational/teleport",
     "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
     "website": "https://goteleport.com/"
+  },
+  "temporal": {
+    "default_ports": [
+      8080
+    ],
+    "file_path": "/root/.temporal",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://cdn.jsdelivr.net/gh/temporalio/ui@main/src/lib/vendor/apple-touch-icon.png",
+    "repo": "temporalio/temporal",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://temporal.io/"
   },
   "termix": {
     "default_ports": [
@@ -5313,6 +6371,19 @@
     "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
     "website": "https://traefik.io/"
   },
+  "trailbase": {
+    "default_ports": [
+      4000
+    ],
+    "file_path": "/root/.trailbase",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://cdn.jsdelivr.net/gh/trailbaseio/trailbase@main/assets/logo.svg",
+    "repo": "trailbaseio/trailbase",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://trailbase.io/"
+  },
   "transmute": {
     "default_ports": [
       3313
@@ -5365,6 +6436,19 @@
     "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
     "website": "https://github.com/itskovacs/TRIP"
   },
+  "trypost": {
+    "default_ports": [
+      80
+    ],
+    "file_path": "/root/.trypost",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://cdn.jsdelivr.net/gh/trypostit/trypost@main/public/favicon.svg",
+    "repo": "trypostit/trypost",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://trypost.it/"
+  },
   "tubearchivist": {
     "default_ports": [
       8000
@@ -5416,6 +6500,19 @@
     "repo": "twentyhq/twenty",
     "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
     "website": "https://twenty.com/"
+  },
+  "typecho": {
+    "default_ports": [
+      80
+    ],
+    "file_path": "/root/.typecho",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://avatars.githubusercontent.com/u/2030842?v=4",
+    "repo": "typecho/typecho",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://typecho.org/"
   },
   "uhf": {
     "default_ports": [
@@ -5529,6 +6626,19 @@
     "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
     "website": "https://www.urbackup.org/"
   },
+  "usesend": {
+    "default_ports": [
+      3000
+    ],
+    "file_path": "/root/.usesend",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://cdn.jsdelivr.net/gh/usesend/useSend@main/apps/web/public/logo-squircle.png",
+    "repo": "usesend/useSend",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://usesend.com/"
+  },
   "valhalla": {
     "default_ports": [
       8002
@@ -5573,6 +6683,15 @@
         "file_path": "/root/.vaultwarden",
         "file_regex": "v?(\\d+\\.\\d+\\.\\d+)",
         "installed_via": "file"
+      },
+      {
+        "binary_args": [
+          "--version"
+        ],
+        "binary_path": "/vaultwarden",
+        "container_name": "vaultwarden",
+        "installed_regex": "(?im)^Vaultwarden\\s+v?(\\d+\\.\\d+\\.\\d+)",
+        "installed_via": "docker_exec"
       }
     ],
     "binary_path": "/opt/vaultwarden/bin/vaultwarden",
@@ -5605,6 +6724,19 @@
     "repo": "versity/versitygw",
     "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
     "website": "https://www.versity.com/"
+  },
+  "victorialogs": {
+    "default_ports": [
+      9428
+    ],
+    "file_path": "/root/.victorialogs",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/victoriametrics.webp",
+    "repo": "VictoriaMetrics/VictoriaLogs",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://victoriametrics.com/products/victorialogs/"
   },
   "victoriametrics": {
     "default_ports": [
@@ -5670,6 +6802,19 @@
     "repo": "open-wanderer/wanderer",
     "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
     "website": "https://wanderer.to"
+  },
+  "warpgate": {
+    "default_ports": [
+      8888
+    ],
+    "file_path": "/root/.warpgate",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/warpgate.webp",
+    "repo": "warp-tech/warpgate",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://warpgate.null.page/"
   },
   "warracker": {
     "default_ports": [
@@ -5762,6 +6907,19 @@
     "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
     "website": "https://wealthfolio.app/"
   },
+  "weaviate": {
+    "default_ports": [
+      8080
+    ],
+    "file_path": "/root/.weaviate",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/weaviate.webp",
+    "repo": "weaviate/weaviate",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://weaviate.io/"
+  },
   "web-check": {
     "default_ports": [
       3000
@@ -5836,9 +6994,22 @@
     "github_source": "releases",
     "installed_via": "file",
     "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/wiki-js.webp",
-    "repo": "requarks/wiki-v2",
+    "repo": "requarks/wiki",
     "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
     "website": "https://js.wiki/"
+  },
+  "windmill": {
+    "default_ports": [
+      8000
+    ],
+    "file_path": "/root/.windmill",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/windmill.webp",
+    "repo": "windmill-labs/windmill",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://www.windmill.dev/"
   },
   "wireguard": {
     "installed_via": "dpkg",
@@ -5873,6 +7044,19 @@
     "repo": "wizarrrr/wizarr",
     "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
     "website": "https://docs.wizarr.dev/"
+  },
+  "woodpecker-ci": {
+    "default_ports": [
+      8000
+    ],
+    "file_path": "/root/.woodpecker-server",
+    "file_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "github_source": "releases",
+    "installed_via": "file",
+    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/woodpecker-ci.webp",
+    "repo": "woodpecker-ci/woodpecker",
+    "tag_regex": "(?i)(?:v|release[-_/]?)?(\\d+(?:\\.\\d+){1,3}(?:[-+._][0-9A-Za-z.-]+)?)",
+    "website": "https://woodpecker-ci.org/"
   },
   "writefreely": {
     "default_ports": [

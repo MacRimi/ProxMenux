@@ -324,23 +324,30 @@ function run_gpu_passthrough_wizard() {
 
 
 # Download beside the destination, publishing only a complete non-empty file.
-function download_vm_iso() {
-  local iso_url="$1" iso_path="$2"
-  local staging_dir download_status=1
+function download_vm_iso() (
+  local iso_url="$1" iso_path="$2" volid="$3" previous=""
+  local staging_dir
   local -a wget_options=(--no-verbose --show-progress)
   [[ "$iso_url" == *"sourceforge.net"* ]] && wget_options+=(--content-disposition)
 
-  staging_dir=$(mktemp -d "${iso_path}.part.XXXXXX") || return 1
-  if wget "${wget_options[@]}" -O "$staging_dir/media.iso" "$iso_url" \
-    && [[ -s "$staging_dir/media.iso" ]] \
-    && { [[ ! -f "$iso_path" ]] || chmod --reference="$iso_path" "$staging_dir/media.iso"; } \
-    && mv -fT -- "$staging_dir/media.iso" "$iso_path"; then
-    download_status=0
+  iso_check_destination "$volid" "$iso_path" || return 1
+  if [[ -f "$iso_path" ]]; then
+    previous=$(stat -c '%d:%i:%s:%y:%z' -- "$iso_path") || return 1
   fi
-  rm -f -- "$staging_dir/media.iso"
-  rmdir -- "$staging_dir" || return 1
-  return "$download_status"
-}
+  staging_dir=$(mktemp -d "${iso_path}.part.XXXXXX") || return 1
+  trap 'rm -f -- "$staging_dir/media.iso"; rmdir -- "$staging_dir"' EXIT
+  wget "${wget_options[@]}" -O "$staging_dir/media.iso" "$iso_url" || return 1
+  [[ -s "$staging_dir/media.iso" ]] || return 1
+  iso_check_destination "$volid" "$iso_path" || return 1
+  if [[ -n "$previous" ]]; then
+    [[ "$(stat -c '%d:%i:%s:%y:%z' -- "$iso_path")" == "$previous" ]] || return 1
+    chmod --reference="$iso_path" "$staging_dir/media.iso" || return 1
+    mv -fT -- "$staging_dir/media.iso" "$iso_path"
+  else
+    # mv -n succeeds even when another download won the race.
+    mv -nT -- "$staging_dir/media.iso" "$iso_path" && [[ ! -e "$staging_dir/media.iso" ]]
+  fi
+)
 
 # ==========================================================
 # Create VM
@@ -349,13 +356,10 @@ function create_vm() {
   local BOOT_ORDER=""
   local DISK_INFO=""
   local DISK_INDEX=0
-  local ISO_DIR="/var/lib/vz/template/iso"
-
-
-  if [[ -n "$ISO_PATH" && -n "$ISO_URL" ]] && [[ ! -f "$ISO_PATH" || ! -s "$ISO_PATH" ]]; then
-  
-    if download_vm_iso "$ISO_URL" "$ISO_PATH"; then
-      ISO_VOLID="${ISO_VOLID:-local:iso/$(basename "$ISO_PATH")}"
+  if [[ -n "${ISO_URL:-}" ]]; then
+    if [[ -s "$ISO_PATH" ]]; then
+      iso_check_destination "$ISO_VOLID" "$ISO_PATH" || return 1
+    elif download_vm_iso "$ISO_URL" "$ISO_PATH" "$ISO_VOLID"; then
       msg_ok "$(translate "ISO image downloaded")"
     else
       msg_error "$(translate "Failed to download ISO image")"
@@ -721,7 +725,6 @@ fi
 
   
   if [[ "$OS_TYPE" == "2" ]]; then
-    local VIRTIO_DIR="/var/lib/vz/template/iso"
     local VIRTIO_SELECTED=""
     local VIRTIO_VOLID=""
     local VIRTIO_DOWNLOAD_URL="https://fedorapeople.org/groups/virt/virtio-win/direct-downloads/stable-virtio/virtio-win.iso"
@@ -736,9 +739,10 @@ fi
       case "$VIRTIO_OPTION" in
         1)
 
-          if [[ ! -f "$VIRTIO_DIR/virtio-win.iso" || ! -s "$VIRTIO_DIR/virtio-win.iso" ]] \
+          iso_select_download "virtio-win.iso" VIRTIO_VOLID VIRTIO_SELECTED || continue
+          if [[ ! -s "$VIRTIO_SELECTED" ]] \
             || whiptail --title "ProxMenux" --yesno "$(translate "A VirtIO ISO already exists. Do you want to overwrite it?")" 10 60; then
-            if download_vm_iso "$VIRTIO_DOWNLOAD_URL" "$VIRTIO_DIR/virtio-win.iso"; then
+            if download_vm_iso "$VIRTIO_DOWNLOAD_URL" "$VIRTIO_SELECTED" "$VIRTIO_VOLID"; then
               msg_ok "$(translate "VirtIO driver ISO downloaded successfully.")"
             else
               msg_error "$(translate "Failed to download VirtIO driver ISO.")"
@@ -746,8 +750,6 @@ fi
             fi
           fi
 
-          VIRTIO_SELECTED="$VIRTIO_DIR/virtio-win.iso"
-          VIRTIO_VOLID="local:iso/virtio-win.iso"
           ;;
         2)
 

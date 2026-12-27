@@ -494,14 +494,77 @@ toggle_monitor_service() {
     fi
 }
 
+# Where the Monitor accepts connections, kept in config.json as monitor_listen:
+# absent for every interface, "localhost", or one IP address of this host. The
+# Monitor keeps 127.0.0.1 too, which the ProxMenux scripts on the host call.
+set_monitor_listen() {
+    local current choice address label
+    current=$(jq -r '.monitor_listen // empty' "$CONFIG_FILE" 2>/dev/null)
+    case "$current" in
+        "") label="$(translate "All interfaces")" ;;
+        localhost) label="$(translate "This host only")" ;;
+        *) label="$current" ;;
+    esac
+    choice=$(dialog --clear --backtitle "$BACKTITLE" \
+                    --title "$(translate "Monitor Listen Address")" \
+                    --menu "\n$(translate "Where ProxMenux Monitor accepts connections.") $(translate "Current:") $label" 14 76 3 \
+                    "all" "$(translate "All interfaces (default)")" \
+                    "address" "$(translate "One address of this host")" \
+                    "localhost" "$(translate "This host only (behind a reverse proxy)")" \
+                    3>&1 1>&2 2>&3) || return
+    case "$choice" in
+        all) address="" ;;
+        localhost) address="localhost" ;;
+        address)
+            local options=() ip iface
+            while read -r ip iface; do
+                options+=("$ip" "$iface")
+            done < <(ip -o addr show scope global 2>/dev/null | awk '{split($4, a, "/"); print a[1], $2}' | sort -u)
+            if [[ ${#options[@]} -eq 0 ]]; then
+                dialog --clear --backtitle "$BACKTITLE" \
+                       --title "$(translate "Monitor Listen Address")" \
+                       --msgbox "\n\n$(translate "No network address found on this host.")" 10 60
+                return
+            fi
+            address=$(dialog --clear --backtitle "$BACKTITLE" \
+                             --title "$(translate "Monitor Listen Address")" \
+                             --menu "\n$(translate "Select the address:")" 18 70 8 \
+                             "${options[@]}" 3>&1 1>&2 2>&3) || return
+            ;;
+        *) return ;;
+    esac
+
+    local tmp
+    tmp=$(mktemp) || return
+    if [[ -f "$CONFIG_FILE" ]]; then
+        jq --arg value "$address" 'if $value == "" then del(.monitor_listen) else .monitor_listen = $value end' \
+            "$CONFIG_FILE" > "$tmp" && mv "$tmp" "$CONFIG_FILE"
+    else
+        jq -n --arg value "$address" 'if $value == "" then {} else {monitor_listen: $value} end' > "$tmp" \
+            && mv "$tmp" "$CONFIG_FILE"
+    fi
+    rm -f "$tmp"
+
+    systemctl is-active --quiet "$MONITOR_SERVICE" && systemctl restart "$MONITOR_SERVICE" 2>/dev/null
+    case "$address" in
+        "") label="$(translate "All interfaces")" ;;
+        localhost) label="$(translate "This host only")" ;;
+        *) label="$address" ;;
+    esac
+    dialog --clear --backtitle "$BACKTITLE" \
+           --title "$(translate "Monitor Listen Address")" \
+           --msgbox "\n$(translate "ProxMenux Monitor now listens on:") $label" 9 60
+}
+
 MONITOR_SETUP_CODE_FILE="$BASE_DIR/monitor-setup-code"
 
 # How the Monitor is reached, as the Monitor reads its auth.json: undecided,
-# password, proxmox, read_only or open.
+# password, proxmox, read_only or open; unreadable when the file exists but
+# cannot be read, which keeps the Monitor closed.
 monitor_access_mode() {
     local auth_file="$MONITOR_CONFIG_DIR/auth.json"
-    [ -f "$auth_file" ] || { echo "undecided"; return; }
-    python3 - "$auth_file" <<'PY' 2>/dev/null || echo "undecided"
+    [ -e "$auth_file" ] || [ -L "$auth_file" ] || { echo "undecided"; return; }
+    python3 - "$auth_file" <<'PY' 2>/dev/null || echo "unreadable"
 import json, sys
 config = json.load(open(sys.argv[1]))
 if config.get("enabled"):
@@ -543,6 +606,12 @@ show_monitor_setup_code() {
                    --msgbox "\n$(translate "ProxMenux Monitor is open without a password: no setup code is needed to add one.")" 10 70
             return
             ;;
+        unreadable)
+            dialog --clear --backtitle "$BACKTITLE" \
+                   --title "$(translate "Show Monitor Setup Code")" \
+                   --msgbox "\n$(translate "The authentication file of ProxMenux Monitor cannot be read, so nobody can sign in.")\n\n$(translate "To start again without an account, use:") $(translate "Reset ProxMenux Monitor Password")" 12 70
+            return
+            ;;
     esac
 
     if [ ! -s "$MONITOR_SETUP_CODE_FILE" ]; then
@@ -567,6 +636,26 @@ show_monitor_setup_code() {
            --msgbox "\n$(translate "Setup code:")  $code\n\n$(translate "Enter it in ProxMenux Monitor to create its account or choose how it is reached. It can be used once.")\n\nhttp://${server_ip:-<IP>}:8008" 14 74
 }
 
+# The Monitor reads this marker on each request. Keep credentials, OIDC,
+# 2FA, tokens and sessions untouched, even if the provider is offline.
+restore_monitor_password_sign_in() {
+    local marker="$MONITOR_CONFIG_DIR/oidc-only" title message
+    title=$(translate "Restore Monitor password sign-in")
+    if [[ ! -e "$marker" && ! -L "$marker" ]]; then
+        message=$(translate "The Monitor does not require OpenID Connect.")
+    elif dialog --clear --backtitle "$BACKTITLE" --title "$title" --defaultno \
+                --yesno "$(translate "Allow password sign-in again without resetting the local account? Previously enabled Proxmox accounts will also work again.")" 11 72; then
+        if [[ -f "$marker" && ! -L "$marker" && ! -s "$marker" ]] && rm -- "$marker"; then
+            message=$(translate "Password sign-in restored. Reload the Monitor login page.")
+        else
+            message=$(translate "Could not restore password sign-in.")
+        fi
+    else
+        return 0
+    fi
+    dialog --clear --backtitle "$BACKTITLE" --title "$title" --msgbox "$message" 10 72
+}
+
 reset_monitor_password() {
     # Recovery path for operators who lost the Monitor login credentials.
     # Wipes only the identity claims from auth.json (username / password /
@@ -579,21 +668,31 @@ reset_monitor_password() {
     # username + password on the next visit.
 
     local auth_file="$MONITOR_CONFIG_DIR/auth.json"
+    local unreadable=0
 
-    if [ ! -f "$auth_file" ]; then
+    if [ ! -e "$auth_file" ] && [ ! -L "$auth_file" ]; then
         dialog --clear --backtitle "$BACKTITLE" \
                --title "$(translate "Reset Monitor Password")" \
                --msgbox "\n\n$(translate "ProxMenux Monitor authentication is not configured on this host — there is no password to reset.")" 11 70
         return
     fi
 
-    if ! dialog --clear --backtitle "$BACKTITLE" \
+    # A file the Monitor cannot read is set aside whole: there is nothing in
+    # it to keep.
+    if [ "$(monitor_access_mode)" = "unreadable" ]; then
+        unreadable=1
+        if ! dialog --clear --backtitle "$BACKTITLE" \
+                    --title "$(translate "Reset Monitor Password")" \
+                    --yesno "\n$(translate "The authentication file of ProxMenux Monitor cannot be read, so nobody can sign in.")\n\n  • $(translate "It will be set aside as a backup and the Monitor will start again without an account.")\n  • $(translate "API tokens (Home Assistant, scripts) will have to be created again.")\n  • $(translate "The next visit to the dashboard will show the initial setup wizard.")\n\n$(translate "Continue?")" 16 78; then
+            return
+        fi
+    elif ! dialog --clear --backtitle "$BACKTITLE" \
                 --title "$(translate "Reset Monitor Password")" \
                 --yesno "\n$(translate "This will RESET the ProxMenux Monitor login credentials on this host:")\n\n  • $(translate "Username and password will be cleared.")\n  • $(translate "Two-factor authentication and backup codes will be removed.")\n  • $(translate "API tokens (Home Assistant, scripts) will keep working.")\n  • $(translate "The next visit to the dashboard will show the initial setup wizard.")\n\n$(translate "Continue?")" 16 78; then
         return
     fi
 
-    if ! command -v jq >/dev/null 2>&1; then
+    if [ "$unreadable" = 0 ] && ! command -v jq >/dev/null 2>&1; then
         dialog --clear --backtitle "$BACKTITLE" \
                --title "$(translate "Reset Monitor Password")" \
                --msgbox "\n\n$(translate "jq is required for this operation but is not installed.")" 10 60
@@ -624,9 +723,12 @@ reset_monitor_password() {
     msg_info "$(translate "Clearing login credentials...")"
     local tmp
     tmp=$(mktemp)
+    if [ "$unreadable" = 1 ]; then
+        rm -f "$tmp" "$auth_file"
+        msg_ok "$(translate "Unreadable authentication file set aside.")"
     # The next account set up takes over the main administrator's uid, so
     # its API tokens keep working (auth_manager.PREVIOUS_ADMIN).
-    if jq '
+    elif jq '
             .previous_admin = ((([.users[]? | select(.legacy == true)] + [.users[]? | select(.profile == "admin")])
                                 | map(select(.uid)) | first
                                 | if . then {uid: .uid, session_version: (.session_version // 0)} else null end)
@@ -656,6 +758,9 @@ reset_monitor_password() {
         return
     fi
 
+    # A full account reset must not enforce the previous sign-in policy
+    # when the next administrator completes setup.
+    rm -f -- "$MONITOR_CONFIG_DIR/oidc-only" || msg_warn "$(translate "Could not restore password sign-in.")"
     msg_info "$(translate "Restarting ProxMenux Monitor service...")"
     if systemctl start "$MONITOR_SERVICE" >/dev/null 2>&1; then
         msg_ok "$(translate "Service restarted.")"
@@ -754,8 +859,18 @@ show_config_menu() {
             option_actions[$option_num]="reset_monitor_password"
             ((option_num++))
 
+            if [[ -e "$MONITOR_CONFIG_DIR/oidc-only" || -L "$MONITOR_CONFIG_DIR/oidc-only" ]]; then
+                menu_options+=("$option_num" "$(translate "Restore Monitor password sign-in")")
+                option_actions[$option_num]="restore_monitor_password_sign_in"
+                ((option_num++))
+            fi
+
             menu_options+=("$option_num" "$(translate "Show Monitor Setup Code")")
             option_actions[$option_num]="show_monitor_setup_code"
+            ((option_num++))
+
+            menu_options+=("$option_num" "$(translate "Monitor Listen Address")")
+            option_actions[$option_num]="set_monitor_listen"
             ((option_num++))
         fi
 
@@ -807,8 +922,14 @@ show_config_menu() {
             "reset_monitor_password")
                 reset_monitor_password
                 ;;
+            "restore_monitor_password_sign_in")
+                restore_monitor_password_sign_in
+                ;;
             "show_monitor_setup_code")
                 show_monitor_setup_code
+                ;;
+            "set_monitor_listen")
+                set_monitor_listen
                 ;;
             "change_release_channel")
                 change_release_channel
@@ -984,6 +1105,18 @@ print(", ".join(pending))
         dialog --msgbox "$(translate "An update or recovery of these OCI applications stopped halfway. Before uninstalling ProxMenux, open each one in the OCI management menu and recover it:")\n\n$oci_pending" 14 70
         return 1
     fi
+    # The optimizations stay after the uninstall, and so does nothing that reverts them.
+    local tools_json="$BASE_DIR/installed_tools.json" applied_tools=""
+    if [[ -f "$tools_json" ]] && command -v jq >/dev/null 2>&1; then
+        applied_tools=$(jq -r 'to_entries | map(select(.value==true or .value.installed?==true)) | .[].key' \
+            "$tools_json" 2>/dev/null | paste -sd, - | sed 's/,/, /g')
+    fi
+    if [[ -n "$applied_tools" ]] && ! dialog --clear --backtitle "$BACKTITLE" \
+                --title "Uninstall ProxMenux" \
+                --yesno "\n$(translate "These optimizations are still applied:")\n\n$applied_tools\n\n$(translate "Uninstalling ProxMenux leaves them in place, with no menu left to revert them. To revert them first, use Post-Install > Uninstall optimizations.")\n\n$(translate "Uninstall ProxMenux anyway?")" 18 76; then
+        return
+    fi
+
     pmx_journal_context "uninstall_proxmenu" "$FUNC_VERSION"
     if ! dialog --clear --backtitle "$BACKTITLE" \
                 --title "Uninstall ProxMenux" \

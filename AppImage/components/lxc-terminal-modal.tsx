@@ -6,31 +6,17 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import {
   Activity,
-  ArrowUp,
-  ArrowDown,
-  ArrowLeft,
-  ArrowRight,
-  CornerDownLeft,
   GripHorizontal,
-  ChevronDown,
   Search,
   Send,
   Lightbulb,
   Terminal,
   Trash2,
   X,
-  Copy,
-  Clipboard,
 } from "lucide-react"
-import { copyTerminalSelection, pasteFromClipboard } from "@/lib/terminal-clipboard"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-  DropdownMenuSeparator,
-  DropdownMenuLabel,
-} from "@/components/ui/dropdown-menu"
+import { TerminalKeyBar } from "./terminal-key-bar"
+import { useTerminalDevice } from "../hooks/use-terminal-device"
+import { terminalKeyActions } from "../lib/terminal-keys"
 import { DialogHeader, DialogDescription } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Dialog as SearchDialog, DialogContent as SearchDialogContent, DialogTitle as SearchDialogTitle } from "@/components/ui/dialog"
@@ -38,6 +24,7 @@ import "xterm/css/xterm.css"
 import { API_PORT, fetchApi } from "@/lib/api-config"
 import { getTicketedWsUrl } from "@/lib/terminal-ws"
 import { useT } from "@/lib/i18n/provider"
+import { classifyLxcEnter, lastOutputLine, outputAfterPctEnter } from "@/lib/lxc-terminal-prompt"
 
 interface LxcTerminalModalProps {
   open: boolean
@@ -82,6 +69,8 @@ const LXC_COMMANDS = [
 
 type LocalCommand = { cmd: string; desc: string }
 
+const LXC_ENTER_FALLBACK_MS = 2000
+
 function getWebSocketUrl(): string {
   if (typeof window === "undefined") {
     return "ws://localhost:8008/ws/terminal"
@@ -112,10 +101,16 @@ export function LxcTerminalModal({
   const pingIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
   const [connectionStatus, setConnectionStatus] = useState<"connecting" | "online" | "offline">("connecting")
-  const [isMobile, setIsMobile] = useState(false)
-  const [isTablet, setIsTablet] = useState(false)
+  const { showKeyBar } = useTerminalDevice()
   const isInsideLxcRef = useRef(false)
   const outputBufferRef = useRef<string>("")
+  const enterFallbackRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const clearEnterFallback = useCallback(() => {
+    if (enterFallbackRef.current) {
+      clearTimeout(enterFallbackRef.current)
+      enterFallbackRef.current = null
+    }
+  }, [])
 
   const [modalHeight, setModalHeight] = useState(500)
   const [isResizing, setIsResizing] = useState(false)
@@ -138,18 +133,6 @@ export function LxcTerminalModal({
     setFilteredCommands(localCommands)
   }, [localCommands])
 
-  // Detect mobile/tablet
-  useEffect(() => {
-    const checkDevice = () => {
-      const width = window.innerWidth
-      setIsMobile(width < 640)
-      setIsTablet(width >= 640 && width < 1024)
-    }
-    checkDevice()
-    window.addEventListener("resize", checkDevice)
-    return () => window.removeEventListener("resize", checkDevice)
-  }, [])
-
   // Cleanup on close
   useEffect(() => {
     if (!isOpen) {
@@ -165,11 +148,12 @@ export function LxcTerminalModal({
         termRef.current.dispose()
         termRef.current = null
       }
+      clearEnterFallback()
       setConnectionStatus("connecting")
       isInsideLxcRef.current = false
       outputBufferRef.current = ""
     }
-  }, [isOpen])
+  }, [isOpen, clearEnterFallback])
 
   // Initialize terminal
   useEffect(() => {
@@ -249,9 +233,10 @@ export function LxcTerminalModal({
       const ws = new WebSocket(await getTicketedWsUrl(wsUrl))
       wsRef.current = ws
       
-// Reset state for new connection
-  isInsideLxcRef.current = false
-  outputBufferRef.current = ""
+      // Reset state for new connection
+      clearEnterFallback()
+      isInsideLxcRef.current = false
+      outputBufferRef.current = ""
 
       ws.onopen = () => {
         setConnectionStatus("online")
@@ -300,6 +285,7 @@ export function LxcTerminalModal({
       }
 
       ws.onclose = () => {
+        clearEnterFallback()
         setConnectionStatus("offline")
         if (pingIntervalRef.current) {
           clearInterval(pingIntervalRef.current)
@@ -318,95 +304,70 @@ export function LxcTerminalModal({
         if (event.data === '{"type": "pong"}' || event.data === '{"type":"pong"}') {
           return
         }
-        
-        // Helper to strip ANSI escape codes for pattern matching
-        const stripAnsi = (str: string) => str.replace(/\x1b\[[0-9;]*[a-zA-Z]/g, '')
-        
-        // Buffer output until we detect we're inside the LXC
-        // pct enter always enters directly without login prompt when run as root
-        if (!isInsideLxcRef.current) {
-          outputBufferRef.current += event.data
-          
-          const buffer = outputBufferRef.current
-          const cleanBuffer = stripAnsi(buffer)
-          
-          // Look for pct enter command followed by a new prompt
-          const pctEnterMatch = cleanBuffer.match(/pct enter (\d+)\r?\n/)
-          
-          if (pctEnterMatch) {
-            const afterPctEnter = cleanBuffer.substring(cleanBuffer.indexOf(pctEnterMatch[0]) + pctEnterMatch[0].length)
-            
-            // Extract the host name from the prompt BEFORE pct enter (e.g., "root@amd").
-            // Charset widened to accept dotted FQDNs (`proxmox.lan`) and unicode
-            // letters/numbers (host names like `próxmox` or non-Latin scripts).
-            // The previous `[a-zA-Z0-9_-]` truncated the hostname and the
-            // "are we inside the LXC?" comparison then misfired.
-            const hostPromptMatch = cleanBuffer.match(/@([\p{L}\p{N}._-]+).*pct enter/u)
-            const hostName = hostPromptMatch ? hostPromptMatch[1] : null
 
-            // Look for a new prompt after pct enter that ends with # or $
-            // This works for both bash (user@host:~#) and ash/Alpine ([user@host /]#)
-            const promptMatch = afterPctEnter.match(/[@\[]([\p{L}\p{N}._-]+)[^\r\n]*[#$]\s*$/u)
-            
-            if (promptMatch) {
-              const lxcHostname = promptMatch[1]
-              
-              // If we found a prompt with a DIFFERENT hostname than the Proxmox host,
-              // we're inside the LXC container
-              if (!hostName || lxcHostname !== hostName) {
-                isInsideLxcRef.current = true
-                
-                // Find the original prompt with ANSI codes to display it properly
-                const afterPctEnterWithAnsi = buffer.substring(buffer.indexOf('pct enter') + pctEnterMatch[0].length)
-                
-                // Write the LXC prompt (last line with # or $)
-                const lastPromptMatch = afterPctEnterWithAnsi.match(/[^\r\n]*[#$]\s*$/)
-                if (lastPromptMatch) {
-                  term.write(lastPromptMatch[0])
-                }
-                
-                // Detect if this is Alpine/ash shell by checking prompt format
-                // Alpine uses: [root@hostname ~]# or [root@hostname /]#
-                // Other distros use: root@hostname:/# or root@hostname:~#
-                const isAlpine = afterPctEnter.match(/\[[^\]]+@[^\]]+\s+[^\]]*\][#$]/)
-                
-                if (isAlpine) {
-                  // Send an extra Enter ONLY for Alpine containers (ash shell)
-                  // This forces the prompt to refresh properly
-                  setTimeout(() => {
-                    if (ws.readyState === WebSocket.OPEN) {
-                      ws.send('\r')
-                    }
-                  }, 100)
-                }
-                
-                return
-              }
-
-              // The host prompt came back: pct enter could not enter the
-              // container. Show why and close, so the session is never left
-              // on the host shell under the container's name.
-              const reason = afterPctEnter.split(/\r?\n/).slice(0, -1)
-                .map((line) => line.trim()).filter(Boolean).join("\r\n")
-              if (reason) term.writeln(`\x1b[31m${reason}\x1b[0m`)
-              term.writeln(`\r\n\x1b[33m${/Failed to exec/.test(reason)
-                ? t("lxcTerminal.errors.noShell")
-                : t("lxcTerminal.errors.enterFailed")}\x1b[0m`)
-              isInsideLxcRef.current = true
-              ws.close()
-              return
-            }
-          }
-        } else {
-          // Already inside LXC, write directly
+        if (isInsideLxcRef.current) {
           term.write(event.data)
+          return
         }
+
+        // Buffer the host output until the container shell answers after
+        // `pct enter`, so the host prompt is never shown as the container's.
+        outputBufferRef.current += event.data
+        const buffer = outputBufferRef.current
+        const state = classifyLxcEnter(buffer)
+
+        if (state.kind === "pending") return
+
+        if (state.kind === "entering") {
+          // Unknown prompt styles: show the output anyway once it has been
+          // quiet for a short wait, instead of leaving the terminal blank.
+          // With no output yet pct is still starting, so keep waiting.
+          if (!state.hasOutput) return
+          clearEnterFallback()
+          enterFallbackRef.current = setTimeout(() => {
+            enterFallbackRef.current = null
+            if (cancelled || isInsideLxcRef.current || ws.readyState !== WebSocket.OPEN) return
+            isInsideLxcRef.current = true
+            const pending = outputAfterPctEnter(outputBufferRef.current)
+            if (pending) term.write(pending)
+          }, LXC_ENTER_FALLBACK_MS)
+          return
+        }
+
+        clearEnterFallback()
+        isInsideLxcRef.current = true
+
+        if (state.kind === "inside") {
+          const prompt = lastOutputLine(outputAfterPctEnter(buffer))
+          if (prompt) term.write(prompt)
+
+          if (state.bracketPrompt) {
+            // The bracketed ash prompt needs one Enter to redraw properly.
+            setTimeout(() => {
+              if (ws.readyState === WebSocket.OPEN) {
+                ws.send('\r')
+              }
+            }, 100)
+          }
+          return
+        }
+
+        // The host prompt came back: pct enter could not enter the
+        // container. Show why and close, so the session is never left
+        // on the host shell under the container's name.
+        const reason = state.reason
+        if (reason) term.writeln(`\x1b[31m${reason}\x1b[0m`)
+        term.writeln(`\r\n\x1b[33m${/Failed to exec/.test(reason)
+          ? t("lxcTerminal.errors.noShell")
+          : t("lxcTerminal.errors.enterFailed")}\x1b[0m`)
+        ws.close()
       }
     }
 
     return () => {
       cancelled = true
       clearTimeout(initTimeout)
+      clearEnterFallback()
       if (pingIntervalRef.current) {
         clearInterval(pingIntervalRef.current)
       }
@@ -417,12 +378,12 @@ export function LxcTerminalModal({
         termRef.current.dispose()
       }
     }
-  }, [isOpen, vmid, t])
+  }, [isOpen, vmid, t, clearEnterFallback])
 
   // Resize handling
   useEffect(() => {
     if (termRef.current && fitAddonRef.current && isOpen) {
-      setTimeout(() => {
+      const timer = setTimeout(() => {
         fitAddonRef.current?.fit()
         if (wsRef.current?.readyState === WebSocket.OPEN) {
           wsRef.current.send(JSON.stringify({
@@ -432,8 +393,9 @@ export function LxcTerminalModal({
           }))
         }
       }, 100)
+      return () => clearTimeout(timer)
     }
-  }, [modalHeight, isOpen])
+  }, [modalHeight, isOpen, showKeyBar])
 
   // Resize bar handlers
   const handleResizeStart = useCallback((e: React.MouseEvent | React.TouchEvent) => {
@@ -470,30 +432,6 @@ export function LxcTerminalModal({
       document.removeEventListener("touchend", handleEnd)
     }
   }, [isResizing])
-
-  // Send key helpers for mobile/tablet
-  const sendKey = useCallback((key: string) => {
-    if (wsRef.current?.readyState === WebSocket.OPEN) {
-      wsRef.current.send(key)
-    }
-  }, [])
-
-  const sendEsc = useCallback(() => sendKey("\x1b"), [sendKey])
-  const sendTab = useCallback(() => sendKey("\t"), [sendKey])
-  const sendArrowUp = useCallback(() => sendKey("\x1b[A"), [sendKey])
-  const sendArrowDown = useCallback(() => sendKey("\x1b[B"), [sendKey])
-  const sendArrowLeft = useCallback(() => sendKey("\x1b[D"), [sendKey])
-  const sendArrowRight = useCallback(() => sendKey("\x1b[C"), [sendKey])
-  const sendEnter = useCallback(() => sendKey("\r"), [sendKey])
-  const sendCtrlC = useCallback(() => sendKey("\x03"), [sendKey]) // Ctrl+C
-
-  // Mobile clipboard helpers — see lib/terminal-clipboard.ts for the rationale.
-  const handleCopy = useCallback(async () => {
-    await copyTerminalSelection(termRef.current)
-  }, [])
-  const handlePaste = useCallback(async () => {
-    await pasteFromClipboard(sendKey)
-  }, [sendKey])
 
   // Search effect - debounced search with cheat.sh
   useEffect(() => {
@@ -565,8 +503,6 @@ export function LxcTerminalModal({
     }
   }, [])
 
-  const showMobileControls = isMobile || isTablet
-
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <DialogContent
@@ -622,111 +558,15 @@ export function LxcTerminalModal({
           />
         </div>
 
-        {/* Mobile/Tablet control buttons */}
-        {showMobileControls && (
-          <div className="px-2 py-2 bg-zinc-900 border-t border-zinc-800">
-            <div className="flex items-center justify-center gap-1.5">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={sendEsc}
-                className="h-8 px-2 text-xs bg-zinc-800 border-zinc-700 text-zinc-300"
-              >
-                ESC
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={sendTab}
-                className="h-8 px-2 text-xs bg-zinc-800 border-zinc-700 text-zinc-300"
-              >
-                TAB
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={sendArrowUp}
-                className="h-8 w-8 p-0 bg-zinc-800 border-zinc-700"
-              >
-                <ArrowUp className="h-4 w-4" />
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={sendArrowDown}
-                className="h-8 w-8 p-0 bg-zinc-800 border-zinc-700"
-              >
-                <ArrowDown className="h-4 w-4" />
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={sendArrowLeft}
-                className="h-8 w-8 p-0 bg-zinc-800 border-zinc-700"
-              >
-                <ArrowLeft className="h-4 w-4" />
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={sendArrowRight}
-                className="h-8 w-8 p-0 bg-zinc-800 border-zinc-700"
-              >
-                <ArrowRight className="h-4 w-4" />
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={sendEnter}
-                className="h-8 px-2 text-xs bg-blue-600/20 border-blue-600/50 text-blue-400 hover:bg-blue-600/30"
-              >
-                <CornerDownLeft className="h-4 w-4 mr-1" />
-                Enter
-              </Button>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="h-8 px-2 text-xs bg-zinc-800 border-zinc-700 text-zinc-300 gap-1"
-                  >
-                    Ctrl
-                    <ChevronDown className="h-3 w-3" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-56">
-                  <DropdownMenuLabel className="text-xs text-muted-foreground">{t("scriptTerminal.controlSequences")}</DropdownMenuLabel>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem onSelect={() => sendKey("\x03")}>
-                    <span className="font-mono text-xs mr-2">Ctrl+C</span>
-                    <span className="text-muted-foreground text-xs">{t("scriptTerminal.cancelInterrupt")}</span>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => sendKey("\x04")}>
-                    <span className="font-mono text-xs mr-2">Ctrl+D</span>
-                    <span className="text-muted-foreground text-xs">{t("scriptTerminal.endOfInput")}</span>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => sendKey("\x18")}>
-                    <span className="font-mono text-xs mr-2">Ctrl+X</span>
-                    <span className="text-muted-foreground text-xs">{t("scriptTerminal.exitNano")}</span>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => sendKey("\x12")}>
-                    <span className="font-mono text-xs mr-2">Ctrl+R</span>
-                    <span className="text-muted-foreground text-xs">{t("scriptTerminal.searchHistory")}</span>
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuLabel className="text-xs text-muted-foreground">{t("scriptTerminal.clipboard")}</DropdownMenuLabel>
-                  <DropdownMenuItem onSelect={() => { void handleCopy() }}>
-                    <Copy className="h-3.5 w-3.5 mr-2" />
-                    <span className="text-xs">{t("scriptTerminal.copySelection")}</span>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => { void handlePaste() }}>
-                    <Clipboard className="h-3.5 w-3.5 mr-2" />
-                    <span className="text-xs">{t("scriptTerminal.paste")}</span>
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-          </div>
+        {showKeyBar && (
+          <TerminalKeyBar
+            disabled={connectionStatus !== "online"}
+            {...terminalKeyActions(
+              // The host socket opens before pct enter has reached the guest.
+              () => isInsideLxcRef.current ? wsRef.current : null,
+              () => termRef.current,
+            )}
+          />
         )}
 
         {/* Status bar at bottom */}

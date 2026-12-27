@@ -20,6 +20,7 @@ import oci_remove  # noqa: E402
 import oci_watchdog  # noqa: E402
 import oci_work_backup as work_backup  # noqa: E402
 from proxmenux_oci import management  # noqa: E402
+import host_isolation  # noqa: E402
 
 STACK = '11111111-1111-4111-8111-111111111111'
 MEMBER = '22222222-2222-4222-8222-222222222222'
@@ -38,6 +39,7 @@ def config(identity=None, hostname='app', extra=''):
 
 class Fixture(unittest.TestCase):
     def setUp(self):
+        host_isolation.isolate(self)
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.base = Path(folder.name)
@@ -122,6 +124,312 @@ class Fixture(unittest.TestCase):
 
     def retired(self, vmid, identity):
         return (self.root / str(vmid) / f'retired-{identity}.json').exists()
+
+
+class UnpublishedStack(Fixture):
+    def setUp(self):
+        super().setUp()
+        self.net_leg = 'net0: name=eth0,bridge=vmbr12,ip=10.77.2.31/24\n'
+        self.live = {150: config(OTHER, extra=self.net_leg + 'mp0: /srv/test,mp=/data\n'),
+                     151: config(MEMBER, extra=self.net_leg)}
+        self.deployment = {'stack_managed': True, 'network': {'bridge': 'vmbr12', 'ipv4': '10.77.2.31/24'}}
+        self.on_bridge = {150, 151}
+        self.save()
+        self.record(151, MEMBER, status='assembling', deployment=self.deployment,
+                    observed={'config': self.live[151].decode()})
+        self.ui = Mock(unattended=False)
+        self.ui.choose.return_value = 'remove'
+        self.ui.review.return_value = True
+        for stub in (patch.object(instances, 'ROOT', self.root),
+                     patch('oci_operation_notice.PROC', self.base / 'empty'),
+                     patch.object(management, 'carry_records', return_value={150: 'current'}),
+                     patch.object(management, '_selected_configuration', side_effect=self.live.get),
+                     patch.object(work_backup, 'unreleased', return_value=[])):
+            stub.start()
+            self.addCleanup(stub.stop)
+
+    def save(self, status='assembling', identity=OTHER, **extra):
+        self.record(150, identity, status=status, deployment=self.deployment,
+                    observed={'config': self.live[150].decode()}, **extra)
+
+    def manage(self, action=None):
+        with patch.object(management, '_run_lifecycle', return_value=True) as launch:
+            result = management.manage_instance(ROOT, self.ui, {'vmid': 150}, action)
+        if not result:
+            launch.assert_not_called()
+            return None
+        args = launch.call_args.args[0]
+        self.assertIn('--incomplete', args)
+        return args[args.index('--incomplete') + 1]
+
+    def test_menu_removes_only_the_selected_member_and_releases_the_last_bridge(self):
+        token = self.manage()
+        self.assertTrue(token)
+        preview = self.ui.review.call_args
+        self.assertFalse(preview.kwargs['default'])
+        self.assertIn('CT 150', preview.args[0])
+        self.assertIn('/srv/test', preview.args[0])
+        self.assertNotIn('CT 151', preview.args[0])
+        oci_remove.remove(self.root, 150, incomplete=token)
+        self.assertEqual(self.destroyed(), [150])
+        self.assertFalse(self.exists(150))
+        self.assertTrue(self.exists(151))
+        self.assertFalse(self.released)
+        self.on_bridge.discard(150)
+        last = oci_remove.incomplete_token(instances.read(self.root, 151), self.live[151])
+        oci_remove.remove(self.root, 151, incomplete=last)
+        self.assertEqual(self.released, ['vmbr12'])
+
+    def test_decline_check_and_unattended_do_not_launch(self):
+        self.ui.review.return_value = False
+        self.assertIsNone(self.manage('remove'))
+        self.ui.review.assert_called_once()
+        self.assertIsNone(self.manage('check'))
+        self.assertIsNone(self.manage('update'))
+        self.ui.unattended = True
+        self.assertIsNone(self.manage('remove'))
+        self.ui.review.assert_called_once()
+
+    def test_confirmed_menu_removal_passes_the_approval_through_the_locked_cli(self):
+        token = self.manage('remove')
+        with patch.object(oci_remove.os, 'geteuid', return_value=0), \
+                patch.object(instances, 'private_directory'), \
+                patch.object(sys, 'argv', ['oci_remove.py', '150', '--root', str(self.root),
+                                           '--incomplete', token]):
+            self.assertEqual(oci_remove.main(), 0)
+        oci_remove.msg_info.assert_any_call('Removing the container...')
+        self.assertEqual(oci_remove.msg_ok.call_args.args[0], 'The selected container was removed')
+        self.assertEqual(self.destroyed(), [150])
+        self.assertTrue(self.exists(151))
+
+    def test_approval_expires_if_the_container_is_replaced_published_or_edited(self):
+        token = self.manage('remove')
+        self.assertTrue(token)
+        for identity, status, extra in ((OTHER_MEMBER, 'assembling', ''), (OTHER, 'installed', ''),
+                                        (OTHER, 'assembling', 'mp1: tank:disk,mp=/other\n')):
+            with self.subTest(identity=identity, status=status, extra=extra):
+                self.live[150] = config(identity, extra=self.net_leg + 'mp0: /srv/test,mp=/data\n' + extra)
+                self.save(status, identity)
+                with self.assertRaises(ValueError):
+                    oci_remove.remove(self.root, 150, incomplete=token)
+                self.assertFalse(self.destroyed())
+                self.assertTrue(self.exists(150))
+
+    def test_absent_or_foreign_mark_cannot_be_restored_or_overridden(self):
+        token = self.manage('remove')
+        self.assertTrue(token)
+        with patch.object(instances, 'restore_mark') as restore:
+            for value in (config(), config(OTHER_MEMBER), None):
+                self.live[150] = value
+                if value:
+                    self.assertIsNone(self.manage('remove'))
+                with self.assertRaises(ValueError):
+                    oci_remove.remove(self.root, 150, {150: True}, incomplete=token)
+                restore.assert_not_called()
+        self.assertFalse(self.destroyed())
+        self.assertTrue(self.exists(150))
+
+    def test_publishing_primary_and_pending_work_protect_the_member(self):
+        token = self.manage('remove')
+        self.assertTrue(token)
+        for key in ('pending_transaction', 'pending_stack_transaction'):
+            self.save(**{key: 'active'})
+            with self.assertRaises(ValueError):
+                oci_remove.remove(self.root, 150, incomplete=token)
+        self.save()
+        instances.save_assembly(self.root, 151, {}, {}, [{'vmid': 150}, {'vmid': 151}])
+        self.assertEqual(instances.pending_assembly_members(self.root), {150, 151})
+        self.assertIsNone(self.manage('remove'))
+        with self.assertRaises(ValueError):
+            oci_remove.remove(self.root, 150, incomplete=token)
+        self.assertFalse(self.destroyed())
+        self.assertTrue(self.exists(150))
+
+    def test_a_reassigned_private_network_is_left_alone(self):
+        self.on_bridge.clear()
+        self.live[150] = config(OTHER, extra=self.net_leg.replace('vmbr12', 'vmbr9'))
+        token = self.manage('remove')
+        oci_remove.remove(self.root, 150, incomplete=token)
+        self.assertEqual(self.destroyed(), [150])
+        self.assertFalse(self.released)
+
+    def test_first_start_failed_before_observation_releases_only_the_last_members_bridge(self):
+        for vmid, marker, status in ((150, OTHER, 'failed'), (151, MEMBER, 'installing')):
+            self.record(vmid, marker, status=status, deployment=self.deployment, observed=None)
+        token = self.manage('remove')
+        self.assertIn('vmbr12', self.ui.review.call_args.args[0])
+        oci_remove.remove(self.root, 150, incomplete=token)
+        self.assertFalse(self.released)
+        self.on_bridge.discard(150)
+        last = oci_remove.incomplete_token(instances.read(self.root, 151), self.live[151])
+        oci_remove.remove(self.root, 151, incomplete=last)
+        self.assertEqual(self.released, ['vmbr12'])
+
+    def test_unobserved_member_needs_a_matching_private_allocation_and_live_attachment(self):
+        record = self.record(150, OTHER, status='failed', deployment=self.deployment, observed=None)
+        self.assertIsNone(oci_remove.private_network(record))
+        for leg in ('', self.net_leg.replace('vmbr12', 'vmbr9'), self.net_leg.replace('31/', '32/'),
+                    self.net_leg.replace('/24', '/16'), '[snapshot]\n' + self.net_leg,
+                    self.net_leg + 'net1: name=eth1,bridge=vmbr13,ip=10.77.3.40/24\n'):
+            with self.subTest(leg=leg):
+                self.assertIsNone(oci_remove.private_network(record, config(OTHER, extra=leg)))
+        for bridge, address in (('vmbr0', '10.77.2.31/24'), ('vmbr12', '192.168.2.31/24'),
+                                ('vmbr12', '10.77.2.31/16'), ('vmbr11', '10.77.2.31/24')):
+            self.deployment['network'] = {'bridge': bridge, 'ipv4': address}
+            live = config(OTHER, extra=f'net0: name=eth0,bridge={bridge},ip={address}\n')
+            self.assertIsNone(oci_remove.private_network(record, live))
+
+    def test_a_conflicting_observation_never_falls_back_to_the_plan(self):
+        self.on_bridge.clear()
+        self.record(150, OTHER, status='failed', deployment=self.deployment,
+                    observed={'config': self.net_leg.replace('vmbr12', 'vmbr13')})
+        oci_remove.remove(self.root, 150, incomplete=self.manage('remove'))
+        self.assertFalse(self.released)
+
+    def test_dedicated_install_only_records_a_bridge_it_created_before_observation(self):
+        import oci_native_stack
+        network = dict(NETWORK, private_allocation='allocated', server_address='10.77.2.31/24',
+                       machine_learning_address='10.77.2.32/24')
+        members = [('server', 160, 'server', '/image'), ('machine-learning', 161, 'ml', '/image')]
+        for created in (None, 'vmbr9', 'vmbr12'):
+            root = self.base / f'native-{created}'
+            with patch.object(oci_native_stack, 'command', return_value=b'[]'), \
+                    patch.object(oci_native_stack, 'image_from_archive', return_value={}):
+                oci_native_stack.begin(root, 160, {'id': 'immich'}, {'network': network}, members,
+                                       ROOT / 'remote/install_immich_stack.sh', created_bridge=created)
+            for vmid, end in ((160, '31'), (161, '32')):
+                record = instances.read(root, vmid)
+                leg = self.net_leg.replace('31/', end + '/').replace('net0:', 'net1:')
+                live = config(record['installation_id'], extra='net0: name=eth0,bridge=vmbr0,ip=dhcp\n' + leg)
+                expected = ('vmbr12', '10.77.2.0/24') if created == 'vmbr12' else None
+                self.assertEqual(oci_remove.private_network(record, live), expected)
+
+    def test_unobserved_network_rechecked_after_confirmation(self):
+        self.on_bridge.clear()
+        self.record(150, OTHER, status='failed', deployment={'stack_managed': True}, observed=None)
+        token = self.manage('remove')
+        self.assertNotIn('vmbr12', self.ui.review.call_args.args[0])
+        self.record(150, OTHER, status='failed', deployment=self.deployment, observed=None)
+        with self.assertRaises(ValueError):
+            oci_remove.remove(self.root, 150, incomplete=token)
+        self.assertFalse(self.destroyed())
+        self.assertFalse(self.released)
+
+    def test_broken_assembly_identifies_the_journal_without_disclosing_its_contents(self):
+        token = self.manage('remove')
+        journal = self.root / '151/stack-assembly.json'
+        missing_member = json.dumps({'schema_version': 1, 'primary_vmid': 151, 'template': {}, 'deployment': {},
+                                     'services': [{'vmid': 150}, {'vmid': 151}],
+                                     'expected_installation_ids': {'151': MEMBER}})
+        for content in ('{"secret":', '[]', '{"schema_version":1,"expected_installation_ids":{"secret":1}}',
+                        missing_member):
+            with self.subTest(content=content):
+                journal.write_text(content)
+                self.assertIsNone(self.manage('remove'))
+                message = self.ui.message.call_args.args[0]
+                self.assertIn(str(journal), message)
+                self.assertNotIn('secret', message)
+                with self.assertRaisesRegex(ValueError, r'151/stack-assembly\.json'):
+                    oci_remove.remove(self.root, 150, incomplete=token)
+                with self.assertRaisesRegex(ValueError, r'151/stack-assembly\.json'):
+                    instances.resume_assembly(self.root, 151)
+                self.assertFalse(self.destroyed())
+                self.assertTrue(self.exists(150))
+        journal.unlink()
+        self.assertTrue(self.manage('remove'))
+
+    def test_unsafe_assembly_points_to_the_link_and_keeps_the_container(self):
+        journal = self.root / '151/stack-assembly.json'
+        journal.symlink_to(self.base / 'missing')
+        self.assertIsNone(self.manage('remove'))
+        self.assertIn(str(journal), self.ui.message.call_args.args[0])
+        self.assertTrue(self.exists(150))
+
+    def test_manage_reports_a_blocked_sweep_once_without_retiring_absent_members(self):
+        journal = self.root / '151/stack-assembly.json'
+        journal.write_text('{"secret":')
+        with patch.object(instances, 'cluster_guests', return_value={}), \
+                patch.object(oci_remove, '_sweep_absent') as sweep:
+            management._clean_orphans(ROOT, self.ui)
+            sweep.assert_not_called()
+        self.ui.message.assert_called_once()
+        self.assertIn(str(journal), self.ui.message.call_args.args[0])
+        self.assertNotIn('secret', self.ui.message.call_args.args[0])
+
+    def test_invalid_registration_or_hook_is_a_refusal_not_a_crash(self):
+        journal = self.root / '151/stack-assembly.json'
+        hook = self.contracts / 'proxmenux-stack-151.json'
+        for path, content in ((journal, []), (journal, {'schema_version': 1, 'expected_installation_ids': None}),
+                              (hook, []), (hook, {'dependencies': 7})):
+            with self.subTest(path=path, content=content):
+                path.write_text(json.dumps(content))
+                try:
+                    self.assertIsNone(self.manage('remove'))
+                    self.assertTrue(self.exists(150))
+                finally:
+                    path.unlink()
+        self.ui.review.assert_not_called()
+
+    def test_an_active_start_hook_requires_removing_its_main_container_first(self):
+        token = self.manage('remove')
+        hook = self.contracts / 'proxmenux-stack-151.json'
+        config_with_hook = 'hookscript: local:snippets/proxmenux-stack-dependencies.sh\n'
+        with patch.object(instances, 'guest_config', return_value=config_with_hook):
+            hook.write_text(json.dumps({'dependencies': [{'vmid': 150, 'installation_id': OTHER}]}))
+            self.assertIsNone(self.manage('remove'))
+            with self.assertRaisesRegex(ValueError, '151'):
+                oci_remove.remove(self.root, 150, incomplete=token)
+            self.assertTrue(hook.exists())
+            hook.write_text(json.dumps({'dependencies': [{'vmid': 150, 'installation_id': MEMBER}]}))
+            self.assertTrue(self.manage('remove'))
+        self.assertFalse(self.destroyed())
+
+    def test_replacement_during_watchdog_wait_is_not_touched(self):
+        token = self.manage('remove')
+        with patch.object(instances, 'await_watchdog_start',
+                          side_effect=lambda *a: self.live.update({150: config(OTHER_MEMBER)})):
+            with self.assertRaises(ValueError):
+                oci_remove.remove(self.root, 150, incomplete=token)
+        self.assertFalse(self.destroyed())
+
+    def test_legacy_coordinator_and_reused_pid(self):
+        proc = self.base / 'proc'
+        (proc / '700').mkdir(parents=True)
+        command = proc / '700' / 'cmdline'
+        with patch('oci_operation_notice.PROC', proc):
+            command.write_bytes(b'python3\0/tmp/project/install_generic_stack.py\0plan.json\0')
+            self.assertIsNone(self.manage('remove'))
+            command.write_bytes(b'python3\0/tmp/project/other.py\0install_generic_stack.py\0')
+            self.assertTrue(self.manage('remove'))
+
+    def test_failed_destroy_is_retryable_and_the_same_approval_cannot_delete_a_replacement(self):
+        token = self.manage('remove')
+        self.destroy_result = subprocess.CompletedProcess([], 1, '', 'busy')
+        with self.assertRaisesRegex(RuntimeError, 'busy'):
+            oci_remove.remove(self.root, 150, incomplete=token)
+        self.assertTrue(self.exists(150))
+        self.assertFalse(self.released)
+        self.destroy_result = subprocess.CompletedProcess([], 0, '', '')
+        oci_remove.remove(self.root, 150, incomplete=self.manage('remove'))
+        self.assertFalse(self.exists(150))
+        self.live[150] = config(OTHER_MEMBER)
+        self.save(identity=OTHER_MEMBER)
+        with self.assertRaises(ValueError):
+            oci_remove.remove(self.root, 150, incomplete=token)
+        self.assertTrue(self.exists(150))
+
+    def test_parent_still_working_between_children_and_failed_native_intent(self):
+        with patch('oci_operation_notice.alive', side_effect=lambda owner: owner == {'pid': 7, 'start': 12}):
+            self.deployment['stack_installer'] = {'pid': 7, 'start': 12}
+            self.save()
+            self.assertIsNone(self.manage('remove'))
+            self.deployment['stack_installer']['start'] = 1
+            self.save(status='failed', native_stack_intent={'members': [{'vmid': 151}]})
+            token = self.manage('remove')
+            self.assertTrue(token)
+            oci_remove.remove(self.root, 150, incomplete=token)
+            self.assertEqual(self.destroyed(), [150])
+            self.assertTrue(self.exists(151))
 
 
 class StackPrimaryIdentity(Fixture):
@@ -732,7 +1040,7 @@ class OwnershipByConfiguration(Fixture):
         result, ui, run = self.pick(150, ['remove'])
         self.assertTrue(result)
         # It is the application: every operation is offered, update and modify too.
-        self.assertEqual([tag for tag, _ in ui.choose.call_args.args[1]], ['update', 'modify', 'watchdog', 'remove'])
+        self.assertEqual([tag for tag, _ in ui.choose.call_args.args[1]], ['update', 'modify', 'protection', 'watchdog', 'remove'])
         self.assertEqual(self.marks(), [(150, f'edited\n<!-- proxmenux-instance={OTHER} -->')])
         self.assertEqual(run.call_args.args[0][-1], '150')
         self.assertIn('CT 150', ui.review.call_args.args[0])

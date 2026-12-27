@@ -12,7 +12,7 @@ import tempfile
 
 from . import images
 from .i18n import N_, source_text, translate
-from .ui import menu_size
+from .ui import UserCancelled, menu_size
 
 STATUS_LABELS = {'installed': N_('installed'), 'failed': N_('failed'), 'updating': N_('updating'),
                  'recovering': N_('recovering'), 'installing': N_('installing'),
@@ -96,6 +96,9 @@ def saved_inventory(project, wait=True):
                 continue
             record = instances.read(instances.ROOT, int(directory.name))
             row = public_row(record, {'reason': 'not-yet-checked'})
+            primary = instances.stack_primary(instances.ROOT, record)
+            if primary and instances.updates_blocked(primary):
+                row['updates_blocked'] = True
             row['title'] = _row_title(instances, record, row)
             if row['hostname'] == f"OCI {record['vmid']}":
                 row['hostname'] = _config_hostname(record['vmid']) or row['hostname']
@@ -171,6 +174,13 @@ def check_selected(project, row):
         record = instances.read(instances.ROOT, row['vmid'])
         config = _selected_configuration(row['vmid'])
         marker = instances.identity(config)
+        if instances.unpublished_member(record):
+            # There is no published stack contract yet. Never infer ownership
+            # from a missing mark, a service name or an intended VMID.
+            import oci_remove
+            reason = 'matched' if marker == record['installation_id'] else 'identity-unconfirmed'
+            return dict(public_row(record, {'reason': reason}),
+                        incomplete=oci_remove.incomplete_token(record, config))
         if marker == record['installation_id']:
             reason = 'matched'
         elif marker is None:
@@ -439,16 +449,19 @@ def _records_unread(project):
                if row.get('status') == 'installed' and not row.get('pending'))
 
 
-def _clean_orphans(project):
-    """Remove, silently, what is left of containers that exist on no node of the cluster."""
+def _clean_orphans(project, ui):
+    """Report a blocked sweep after releasing the registry lock."""
     sys.path.insert(0, str(project / 'remote'))
     import oci_instances as instances
     import oci_remove
+    warnings = []
     try:
         with instances.locked(instances.ROOT):
-            oci_remove.sweep_orphans(instances.ROOT)
+            oci_remove.sweep_orphans(instances.ROOT, warnings=warnings)
     except (BlockingIOError, OSError, ValueError):
         pass
+    if warnings:
+        ui.message('\n'.join(warnings), translate('OCI management'))
 
 
 def _move_legacy_seccomp(project):
@@ -470,7 +483,7 @@ def _interactive_management(project, ui):
     if os.geteuid() != 0 or not shutil.which('pct'):
         ui.message(translate('This interface runs on the Proxmox node as root. Open OCI manager Apps from the ProxMenux menu on the Proxmox host.'), translate('OCI management'))
         return
-    _clean_orphans(project)
+    _clean_orphans(project, ui)
     recover_automatically(project)
     _move_legacy_seccomp(project)
     offer_recovery(project, ui)
@@ -671,20 +684,52 @@ def _toggle_watchdog(project, ui, vmid, enabled):
     return True
 
 
+def _blocked_update(ui):
+    if getattr(ui, 'unattended', False):
+        ui.updates_blocked = True
+    ui.message(translate('Image updates are blocked for this application.'), translate('OCI management'))
+    return False
+
+
+def _protection_option(blocked):
+    return ('protection', translate('Unblock image updates') if blocked else translate('Block image updates'))
+
+
+def _toggle_protection(ui, record, blocked):
+    import oci_instances as instances
+    import oci_update_protection
+    question = (translate('Allow image updates again? Scheduled updates will resume.')
+                if blocked else translate('Block manual and scheduled image updates for the entire application? You will still receive update notifications.'))
+    if not ui.confirm(question, default=False):
+        return False
+    try:
+        oci_update_protection.set_blocked(instances.ROOT, record['vmid'], not blocked,
+                                          record['installation_id'], blocked)
+    except BlockingIOError:
+        raise
+    except (OSError, ValueError, KeyError, TypeError, RuntimeError, subprocess.SubprocessError) as error:
+        ui.message(str(error), translate('OCI management'))
+        return False
+    ui.message(translate('Image updates are allowed again.') if blocked else
+               translate('Image updates are blocked for this application.'), translate('OCI management'))
+    return True
+
+
 def _manage_incomplete(project, ui, row, action=None, runner=None):
     """An installation that did not complete keeps its container, which still
     carries its mark: it can be removed, with the checks of any removal, and
     one kept when its start check ran out of time can be checked again. Only
-    a person does either. A running installation holds the registry lock the
-    check of the container waited for."""
+    a person does either. A stack child cannot complete on its own."""
     if runner is None and not getattr(ui, 'unattended', False) and action in (None, 'remove', 'check'):
         sys.path.insert(0, str(project / 'remote'))
         import oci_instances as instances
-        resumable = instances.resume_state(instances.ROOT, row['vmid']) is not None
+        token = row.get('incomplete')
+        resumable = not token and instances.resume_state(instances.ROOT, row['vmid']) is not None
         if action is None:
             options = [('check', translate('Check again: whether the application answers now, and finish the installation'))] \
                 if resumable else []
-            options.append(('remove', translate('Remove: delete the application and its containers')))
+            options.append(('remove', translate('Remove only this container') if token else
+                            translate('Remove: delete the application and its containers')))
             action = ui.choose(translate('The installation of this application did not complete; its container was kept.'),
                                options, options[0][0])
         if action == 'check':
@@ -694,6 +739,8 @@ def _manage_incomplete(project, ui, row, action=None, runner=None):
                 return False
             return _check_again(project, ui, row['vmid'])
         if action == 'remove':
+            if token:
+                return _remove(project, ui, row['vmid'], incomplete=token)
             return _remove(project, ui, row['vmid'])
         return False
     _unmatched(ui)
@@ -757,6 +804,46 @@ def _check_again(project, ui, vmid):
     return True
 
 
+def _select_update_tag(ui, record, config):
+    """Review a specific platform manifest without changing the saved image."""
+    import oci_installation_state as state
+
+    source = state.manual_tag_source(record)
+    if not source:
+        ui.message(translate('The application changed. Open it again and retry.'), translate('Manage OCI'))
+        return False
+    title = translate('Change image tag')
+    try:
+        tag = ui.ask(f"{title}\n\n{source}", state.image_tag(source))
+    except UserCancelled:
+        return CANCELLED
+    if tag == state.image_tag(source):
+        return CANCELLED
+    try:
+        target = state.manual_tag_reference(record, tag)
+        architecture = state.parse_config(config)['arch']
+        ui.info(translate('Checking the image in the registry...'))
+        candidate = state.resolve_candidate(target, architecture)
+        installed = record['observed']['image']
+        state.validate_database_transition(installed, candidate)
+    except (RuntimeError, ValueError, OSError, subprocess.SubprocessError, KeyError) as error:
+        ui.message(str(error), title)
+        return False
+    if state.same_image(candidate, installed):
+        ui.message(translate('This tag points to the installed image. The saved tag has not changed.'), title)
+        return CANCELLED
+    digest = candidate['manifest_digest']
+    summary = '\n'.join([
+        f"CT {record['vmid']}   {translate('Architecture:')} {architecture}",
+        source, '→ ' + target, digest, '',
+        translate('Check that this version supports your data. ProxMenux will back up the container before replacing it. Future updates will follow the new tag.'),
+        translate('Host directories are not included in the backup and are not reverted by a recovery.'),
+    ])
+    if not ui.review(summary, title, question=translate('Update now?'), default=False):
+        return CANCELLED
+    return ['--pinned-digest', digest, '--tag-selection', state.tag_selection_base(record, config), tag]
+
+
 def manage_instance(project, ui, row, action=None, lifecycle_args=(), heading=None, runner=None):
     """What the menu does with one instance once it is selected. `action`
     skips the choice of operation, as ProxMenux Monitor does; the extra
@@ -781,7 +868,7 @@ def manage_instance(project, ui, row, action=None, lifecycle_args=(), heading=No
     row = check_selected(project, row)
     if row['reason'] != 'matched':
         if (action in (None, 'remove') and runner is None and not getattr(ui, 'unattended', False)
-                and not (row.get('pending') or row.get('stack_pending'))):
+                and not (row.get('pending') or row.get('stack_pending') or row.get('incomplete'))):
             if row['reason'] == 'unmarked':
                 return _manage_unmarked(project, ui, row, action)
             # A container of a stack is never forgotten alone: the other
@@ -793,12 +880,17 @@ def manage_instance(project, ui, row, action=None, lifecycle_args=(), heading=No
         return False
     import oci_work_backup
     import oci_instances as instances
+    if action == 'tag' and (runner is not None or lifecycle_args or getattr(ui, 'unattended', False)
+                            or row['stack'] or row['pending'] or row.get('incomplete') or row['status'] != 'installed'):
+        return False
     retained = oci_work_backup.unreleased(instances.ROOT, row['vmid'])
     if retained:
         ui.message(translate('The final cleanup did not complete:') + '\n' + '\n'.join(retained), translate('OCI management'))
     if runner is not None and (row.get('pending') or row.get('stack_pending')):
         ui.message(translate('Finish or recover pending OCI operations before preparing a batch.'), translate('OCI management'))
         return False
+    if row.get('incomplete'):
+        return _manage_incomplete(project, ui, row, action, runner)
     # Checking again is for an installation kept when its start check ran out of time.
     if action == 'check' and (row['stack'] or row['pending'] or row['status'] not in ('failed', 'installing')):
         ui.message(translate('Only an installation that did not complete can be checked again.'), translate('OCI management'))
@@ -821,20 +913,29 @@ def manage_instance(project, ui, row, action=None, lifecycle_args=(), heading=No
         import oci_instances as instances
         record = instances.read(instances.ROOT, row['vmid'])
         watched = record.get('deployment', {}).get('watchdog') is True
+        blocked = instances.updates_blocked(record)
         watchdog_label = (translate('Watchdog (on): restart the application when it crashes') if watched
                           else translate('Watchdog (off): restart the application when it crashes'))
         if action is None:
-            action = ui.choose(translate('Manage OCI'), [('update', translate('Update the image with the saved configuration')),
-                                                         ('modify', translate('Modify: edit resources, network, paths and GPU')),
-                                                         ('watchdog', watchdog_label),
-                                                         ('remove', translate('Remove: delete the application and its containers'))], 'update')
+            options = [] if blocked else [('update', translate('Update the image with the saved configuration'))]
+            import oci_installation_state as state
+            if not blocked and state.manual_tag_source(record):
+                options.append(('tag', translate('Change image tag')))
+            options.extend([('modify', translate('Modify: edit resources, network, paths and GPU')),
+                            _protection_option(blocked), ('watchdog', watchdog_label),
+                            ('remove', translate('Remove: delete the application and its containers'))])
+            action = ui.choose(translate('Manage OCI'), options, options[0][0])
         if action is None:
             return False
+        if action == 'protection':
+            return _toggle_protection(ui, record, blocked)
         if action == 'watchdog':
             return _toggle_watchdog(project, ui, row['vmid'], watched)
         if action == 'remove':
             return _remove(project, ui, row['vmid'])
         record = instances.read(instances.ROOT, row['vmid'])
+        if action in ('update', 'tag') and instances.updates_blocked(record):
+            return _blocked_update(ui)
         import oci_instance_reconcile as reconcile
         try:
             current_config = _selected_configuration(row['vmid'])
@@ -871,15 +972,23 @@ def manage_instance(project, ui, row, action=None, lifecycle_args=(), heading=No
                 return True
             if proposal is None:
                 return False
+        elif action == 'tag':
+            lifecycle_args = _select_update_tag(ui, record, current_config)
+            if not lifecycle_args:
+                return lifecycle_args
         else:
             recommended = (_apply_recommended(project, ui, row['vmid'], record, runner=runner)
                            if runner is not None else _apply_recommended(project, ui, row['vmid'], record))
             if not recommended:
                 return False
-        if proposal is None and not ui.review(translate('If a newer application image is available, the container is stopped and backed up, and the backup integrity is verified. The container is then updated using the new image.\n\nIf the update fails after the container was changed, ProxMenux attempts to restore the previous installation from the backup. If the operation remains incomplete, select the application in OCI management and choose "Recover the previous installation".\n\nHost directories mounted in the container are not restored by the container backup.'),
-                           translate('Update OCI'), question=translate('Update now?'), default=True):
+        update_title = translate('Update OCI')
+        application = (row.get('title') or row.get('hostname') or '').strip()
+        if application:
+            update_title = f"{update_title} - {application}"
+        if action != 'tag' and proposal is None and not ui.review(translate('If a newer application image is available, the container is stopped and backed up, and the backup integrity is verified. The container is then updated using the new image.\n\nIf the update fails after the container was changed, ProxMenux attempts to restore the previous installation from the backup. If the operation remains incomplete, select the application in OCI management and choose "Recover the previous installation".\n\nHost directories mounted in the container are not restored by the container backup.'),
+                           update_title, question=translate('Update now?'), default=True):
             return CANCELLED
-        title = translate('Modify OCI') if proposal else translate('Update OCI')
+        title = translate('Modify OCI') if proposal else update_title
         # A change Proxmox applies in place keeps the container and its snapshots.
         consent = (_snapshots_consent(project, ui, [row['vmid']], title, replaced=proposal is not None)
                    if _replaces_container(project, row['vmid'], proposal, current_config) else [])
@@ -928,7 +1037,7 @@ def manage_instance(project, ui, row, action=None, lifecycle_args=(), heading=No
                           translate('Recover OCI') if action == 'recover' else translate('OCI management'))
 
 
-def _removal_summary(project, vmid, answers=None, targeted=None):
+def _removal_summary(project, vmid, answers=None, targeted=None, incomplete=None):
     """What the removal deletes and what it keeps, read from the containers
     themselves. A container of a multi-container application is never removed
     on its own, unless the main container of its application is gone.
@@ -944,7 +1053,7 @@ def _removal_summary(project, vmid, answers=None, targeted=None):
             return _selected_configuration(member)
         except (OSError, RuntimeError, subprocess.SubprocessError):
             return None
-    primary_id, primary, plan = oci_remove.removal_plan(instances.ROOT, vmid, reader, answers)
+    primary_id, primary, plan = oci_remove.removal_plan(instances.ROOT, vmid, reader, answers, incomplete)
     members = [member for member, *_ in plan]
     # In a stack the main container's own template is that of its service.
     titles = [((primary.get(key) or {}).get('template') or {}).get('catalog_ui', {}).get('title')
@@ -979,14 +1088,16 @@ def _removal_summary(project, vmid, answers=None, targeted=None):
     for path in oci_remove.host_directories_of([record for _, record, _, _ in plan if record]):
         if path not in kept:
             kept.append(path)
-    network = oci_remove.private_network(primary)
+    network = oci_remove.private_network(primary, plan[0][2] if incomplete else None)
     bridge = network[0] if network else None
     removed = {member for member, _, _, state in plan if state not in ('other', 'kept')}
     if targeted is not None:
         targeted[:] = sorted(removed)
     partial = len(removed) < len(members)
     text = []
-    if oci_remove.leftover_member(primary) and not partial:
+    if incomplete:
+        text += [translate('This installation did not finish. Only the selected container will be removed. Review the other containers separately.'), '']
+    elif oci_remove.leftover_member(primary) and not partial:
         text += [translate('The main container of the application this container belonged to no longer exists: '
                            'only this container is targeted for removal.'), '']
     elif len(members) > 1 and partial:
@@ -1053,11 +1164,11 @@ def _unmatched(ui):
         ui.unmatched = True
 
 
-def _remove(project, ui, vmid):
+def _remove(project, ui, vmid, incomplete=None):
     answers, targeted = {}, []
     while True:
         try:
-            summary = _removal_summary(project, vmid, answers, targeted)
+            summary = _removal_summary(project, vmid, answers, targeted, incomplete)
             break
         except (OSError, ValueError, KeyError) as error:
             unconfirmed = getattr(error, 'members', None)
@@ -1077,14 +1188,20 @@ def _remove(project, ui, vmid):
                 return False
             if alone and answers.get(vmid) is False:
                 return _offer_forget(project, ui, vmid)
-    question = (translate('Remove the application? Its container disks are deleted, '
-                          'and only a backup can bring them back.') if targeted else
-                translate('Release the application? No container is deleted: its saved records and '
-                          'what it added to the host, such as its private network and host firewall rule, are released.'))
+    if not targeted:
+        question = translate('Release the application? No container is deleted: its saved records and '
+                             'what it added to the host, such as its private network and host firewall rule, are released.')
+    elif incomplete:
+        question = translate('Remove the container? Its disks are deleted, and only a backup can bring them back.')
+    else:
+        question = translate('Remove the application? Its container disks are deleted, '
+                             'and only a backup can bring them back.')
     if not ui.review(summary, translate('Remove OCI'), question=question, default=False):
         return False
     choices = [argument for member, answer in sorted(answers.items())
                for argument in ('--confirmed' if answer else '--kept', str(member))]
+    if incomplete:
+        choices.extend(['--incomplete', incomplete])
     return _run_lifecycle([sys.executable, str(project / 'remote/oci_remove.py'), str(vmid), *choices],
                           translate('Remove OCI'))
 
@@ -1123,16 +1240,18 @@ def _manage_stack(project, ui, row, action=None, lifecycle_args=(), runner=None)
             ui.message(translate('This stack has no saved members to update.'), translate('OCI stack management'))
             return False
         updatable = not needs_replay or oci_stack_adapters.menu_ready(primary)
+        blocked = instances.updates_blocked(primary)
         if not updatable and action in (None, 'update'):
             ui.message(translate('This stack needs rootfs adaptations that coordinated updates cannot replay yet.'), translate('OCI stack management'))
             if action == 'update':
                 return False
         if action is None:
             # A stack that cannot be updated can still be removed.
-            options = [('update', translate('Update every container of the application'))] if updatable else []
+            options = [('update', translate('Update every container of the application'))] if updatable and not blocked else []
             options.append(('modify', translate('Modify: resources, variables, paths and devices of a container')))
             if updatable:
                 options.append(('recreate', translate('Recreate every container with its saved configuration')))
+            options.append(_protection_option(blocked))
             watched = primary.get('deployment', {}).get('watchdog') is True
             options.append(('watchdog', translate('Watchdog (on): restart the application when it crashes') if watched
                             else translate('Watchdog (off): restart the application when it crashes')))
@@ -1140,6 +1259,10 @@ def _manage_stack(project, ui, row, action=None, lifecycle_args=(), runner=None)
             action = ui.choose(translate('Manage OCI stack'), options, options[0][0])
         if action is None:
             return False
+        if action == 'protection':
+            return _toggle_protection(ui, record, blocked)
+        if action == 'update' and blocked:
+            return _blocked_update(ui)
         if action == 'watchdog':
             return _toggle_watchdog(project, ui, primary_id, primary.get('deployment', {}).get('watchdog') is True)
         if action == 'remove':
@@ -1148,6 +1271,13 @@ def _manage_stack(project, ui, row, action=None, lifecycle_args=(), runner=None)
             from .stack_recreation import modify_stack
             return modify_stack(project, ui, primary, _run_lifecycle,
                                 member_vmid=row['vmid'] if row['vmid'] != primary_id else None)
+        update_title = translate('Update OCI stack')
+        # The template of a container of a stack only names its Compose
+        # service ("web", "db"): the stack carries the application's name.
+        application = (_stack_title(instances, primary)
+                       or primary.get('deployment', {}).get('hostname') or '').strip()
+        if application:
+            update_title = f"{update_title} - {application}"
         if action == 'recreate':
             if not ui.review(translate('All {count} containers of the application will be recreated from their saved '
                                        'image digests (main CT: {vmid}). The stack is stopped, every container is '
@@ -1164,7 +1294,7 @@ def _manage_stack(project, ui, row, action=None, lifecycle_args=(), runner=None)
                                        "the operation fails after a container was changed, the whole application's backups are restored. "
                                        'Interrupted operations can be recovered from the OCI management menu.').format(count=len(members), vmid=primary_id)
                              + notice,
-                    translate('Update OCI stack'), question=translate('Update the whole stack?'), default=True):
+                    update_title, question=translate('Update the whole stack?'), default=True):
                 return CANCELLED
     else:
         if not ui.review(translate('A coordinated operation has a saved journal. Continuing attempts to recover the previous stack where needed, or finish cleanup for a completed operation. Recovery or cleanup can fail.')
@@ -1200,7 +1330,7 @@ def _manage_stack(project, ui, row, action=None, lifecycle_args=(), runner=None)
         # and a rollback restores every member from its backup.
         consent = _snapshots_consent(project, ui, [member['vmid'] for member in members],
                                      translate('Recreate OCI stack') if action == 'recreate'
-                                     else translate('Update OCI stack'), replaced=action == 'recreate')
+                                     else update_title, replaced=action == 'recreate')
         if consent is None:
             return CANCELLED
     if not pending and not _work_backup_ready(project, ui, primary_id):
@@ -1218,7 +1348,7 @@ def _manage_stack(project, ui, row, action=None, lifecycle_args=(), runner=None)
     if '--acknowledge-external-data' not in command:
         command.append('--acknowledge-external-data')
     title = (translate('Recover OCI stack') if pending else translate('Recreate OCI stack')
-             if action == 'recreate' else translate('Update OCI stack'))
+             if action == 'recreate' else update_title)
     completed = (runner or _run_lifecycle)(command, title)
     if completed and not pending and runner is None and not getattr(ui, 'unattended', False):
         images.offer_removal(ui, [int(member['vmid']) for member in members])
@@ -1233,6 +1363,7 @@ class UnattendedUI:
     def __init__(self):
         self.declined = None
         self.unmatched = False
+        self.updates_blocked = False
 
     def message(self, text, title=None):
         print(f"{title}: {text}" if title else text, flush=True)
@@ -1267,6 +1398,7 @@ EXIT_UP_TO_DATE = 11  # No newer image; nothing was changed.
 EXIT_RESTORED = 12  # The update failed and the previous installation was restored.
 EXIT_TAG_CHANGING = 13  # The tag moved again before any new image reached the minimum age.
 EXIT_SNAPSHOTS = 14  # The container has snapshots in Proxmox, which only a person agrees to lose; nothing was changed.
+EXIT_UPDATES_BLOCKED = 15  # Still report the available image; leave the schedule intact.
 RELEASE_DELAY_FILE = 'release-delay.json'
 
 
@@ -1442,6 +1574,8 @@ def _unattended_result(project, vmid, ui, completed, outcome):
         return EXIT_NOT_MATCHED
     if outcome == 'busy':
         return EXIT_BUSY
+    if ui.updates_blocked or outcome == 'updates-blocked':
+        return EXIT_UPDATES_BLOCKED
     if completed:
         return EXIT_UP_TO_DATE if outcome == 'up-to-date' else EXIT_DONE
     try:
@@ -1467,6 +1601,20 @@ def direct_management(project, vmid, action, lifecycle_args=(), unattended=False
         ui.message(translate('Only the update of the image runs unattended.'), translate('OCI management'))
         return EXIT_FAILED
     try:
+        if action in ('block-updates', 'unblock-updates'):
+            sys.path.insert(0, str(project / 'remote'))
+            import oci_instances as instances
+            import oci_update_protection
+            try:
+                oci_update_protection.set_blocked(instances.ROOT, vmid, action == 'block-updates')
+            except BlockingIOError:
+                raise
+            except (OSError, ValueError, KeyError, TypeError, RuntimeError, subprocess.SubprocessError) as error:
+                print(str(error), file=sys.stderr)
+                return EXIT_FAILED
+            print(translate('Image updates are blocked for this application.') if action == 'block-updates'
+                  else translate('Image updates are allowed again.'))
+            return EXIT_DONE
         recover_automatically(project)
         _move_legacy_seccomp(project)
         row = next((r for r in saved_inventory(project) if r['vmid'] == vmid), None)
@@ -1479,6 +1627,10 @@ def direct_management(project, vmid, action, lifecycle_args=(), unattended=False
             ui.message(translate('An interrupted operation of this application needs recovery. Open it in OCI management and recover it; a scheduled update does not recover it, and nothing was changed.'),
                        translate('OCI management'))
             return EXIT_PENDING
+        if (action == 'update' and row.get('updates_blocked')
+                and not (row.get('pending') or row.get('stack_pending'))):
+            ui.message(translate('Image updates are blocked for this application.'), translate('OCI management'))
+            return EXIT_UPDATES_BLOCKED
         if min_image_age_days > 0 and action == 'update':
             pins = {}
             try:

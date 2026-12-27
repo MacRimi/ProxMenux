@@ -12,6 +12,7 @@ sys.path.insert(0, str(ROOT / 'remote'))
 import oci_host_mounts as host_mounts
 import oci_instance_transaction as transaction
 import oci_runtime_settings as runtime_settings
+import host_isolation
 
 INSTALLER = (ROOT / 'remote/install_oci.sh').read_text()
 GLANCES = json.loads((ROOT / 'catalog/apps/glances.json').read_text())
@@ -162,6 +163,9 @@ class IncludeTests(TestCase):
 
 
 class RemovalTests(TestCase):
+    def setUp(self):
+        host_isolation.isolate(self)
+
     def test_the_seccomp_profile_of_a_removed_container_is_deleted(self):
         import oci_remove
         with tempfile.TemporaryDirectory() as tmp:

@@ -236,8 +236,15 @@ _remove_gpu_blacklist() {
         -e '/^blacklist amdgpu$/d'
       ;;
     intel)
-      grep -qE '^blacklist i915$' "$blacklist_file" 2>/dev/null && changed=true
-      pmx_edit_file "$blacklist_file" '/^blacklist i915$/d'
+      grep -qE '^blacklist (i915|xe)$' "$blacklist_file" 2>/dev/null && changed=true
+      pmx_edit_file "$blacklist_file" \
+        -e '/^blacklist i915$/d' \
+        -e '/^blacklist xe$/d'
+      local vfio_conf="/etc/modprobe.d/vfio.conf"
+      if grep -qxF 'softdep xe pre: vfio-pci' "$vfio_conf" 2>/dev/null; then
+        pmx_edit_file "$vfio_conf" '/^softdep xe pre: vfio-pci$/d'
+        changed=true
+      fi
       ;;
   esac
   $changed && HOST_CONFIG_CHANGED=true
@@ -259,8 +266,24 @@ _add_gpu_blacklist() {
       ;;
     intel)
       _add_line_if_missing "blacklist i915" "$blacklist_file"
+      _add_intel_xe_vfio_lines
       ;;
   esac
+}
+
+# xe drives newer Intel GPUs and the iGPU in SR-IOV mode: keep it off the
+# selected Intel GPU(s) too (see _pci_intel_xe_vfio_line).
+_add_intel_xe_vfio_lines() {
+  declare -F _pci_intel_xe_vfio_line >/dev/null 2>&1 || return 0
+  local idx line
+  for idx in "${SELECTED_GPU_IDX[@]}"; do
+    [[ "${ALL_GPU_TYPES[$idx]}" == "intel" ]] || continue
+    line=$(_pci_intel_xe_vfio_line "${ALL_GPU_PCIS[$idx]}" "${SELECTED_GPU_BDFS[@]}")
+    case "$line" in
+      "blacklist xe") _add_line_if_missing "$line" /etc/modprobe.d/blacklist.conf ;;
+      softdep*)       _add_line_if_missing "$line" /etc/modprobe.d/vfio.conf ;;
+    esac
+  done
 }
 
 _sanitize_nvidia_host_stack_for_vfio() {
@@ -426,9 +449,24 @@ check_sriov_and_block_if_needed() {
   local idx pci role first_word pf_bdf active_count
   local -a vf_list=()
   local -a pf_list=()
+  local -a managed_list=()
+  local -a managed_vf_list=()
 
   for idx in "${SELECTED_GPU_IDX[@]}"; do
     pci="${ALL_GPU_PCIS[$idx]}"
+    # A PF managed by intel_igpu_sriov.sh stays on its native driver: VM
+    # mode would leave it without a driver and remove every virtual GPU,
+    # even before the VFs exist. Its VFs are assigned from that script.
+    if declare -F _pci_sriov_managed >/dev/null 2>&1; then
+      if _pci_sriov_managed "$pci"; then
+        [[ "$TARGET_MODE" == "vm" ]] && managed_list+=("$pci")
+        continue
+      fi
+      if _pci_sriov_managed_vf "$pci"; then
+        managed_vf_list+=("$pci")
+        continue
+      fi
+    fi
     role=$(_pci_sriov_role "$pci")
     first_word="${role%% *}"
     case "$first_word" in
@@ -443,10 +481,21 @@ check_sriov_and_block_if_needed() {
     esac
   done
 
-  [[ ${#vf_list[@]} -eq 0 && ${#pf_list[@]} -eq 0 ]] && return 0
+  [[ ${#vf_list[@]} -eq 0 && ${#pf_list[@]} -eq 0 && ${#managed_list[@]} -eq 0 && ${#managed_vf_list[@]} -eq 0 ]] && return 0
 
   local msg entry bdf parent cnt
   msg="<div style='color:#f0ad4e;font-weight:bold;margin-bottom:10px;'>$(translate 'SR-IOV Configuration Detected')</div>"
+
+  if [[ ${#managed_list[@]} -gt 0 || ${#managed_vf_list[@]} -gt 0 ]]; then
+    msg+="<p>$(translate 'ProxMenux manages SR-IOV on this iGPU.')</p><ul>"
+    for entry in "${managed_list[@]}" "${managed_vf_list[@]}"; do
+      msg+="<li><code>${entry}</code></li>"
+    done
+    msg+="</ul>"
+    [[ ${#managed_list[@]} -gt 0 ]] \
+      && msg+="<p>$(translate 'Switching it to VM mode would remove every virtual GPU.')</p>"
+    msg+="<p>$(translate 'To give a VM a virtual GPU, or to turn SR-IOV off, use Intel iGPU SR-IOV.')</p>"
+  fi
 
   if [[ ${#vf_list[@]} -gt 0 ]]; then
     msg+="<p>$(translate 'The following selected device(s) are SR-IOV Virtual Functions (VFs):')</p><ul>"
@@ -468,7 +517,8 @@ check_sriov_and_block_if_needed() {
     msg+="</ul>"
   fi
 
-  msg+="<p>$(translate 'To assign VFs to VMs or LXCs, edit the configuration manually via the Proxmox web interface. The Physical Function will remain bound to the native driver.')</p>"
+  [[ ${#vf_list[@]} -gt 0 || ${#pf_list[@]} -gt 0 ]] \
+    && msg+="<p>$(translate 'To assign VFs to VMs or LXCs, edit the configuration manually via the Proxmox web interface. The Physical Function will remain bound to the native driver.')</p>"
 
   hybrid_msgbox "$(translate 'SR-IOV Configuration Detected')" "$msg"
   return 1

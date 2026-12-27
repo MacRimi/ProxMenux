@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils"
 import { Progress } from "./ui/progress"
 import { Button } from "./ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "./ui/dialog"
-import { Server, Play, Square, Cpu, MemoryStick, HardDrive, Network, Power, RotateCcw, StopCircle, Container, ChevronDown, ChevronUp, ChevronRight, Terminal, Archive, Plus, PlusCircle, Loader2, Database, Shield, FileText, Settings2, Activity, Package, RefreshCw, EthernetPort, ArrowUpCircle, Info, CheckCircle2, EyeOff, Eye, Trash2, Check, X, AlertTriangle, AlertCircle, Search, Pin, Tag as TagIcon } from 'lucide-react'
+import { Server, Play, Square, Cpu, MemoryStick, HardDrive, Network, Power, RotateCcw, StopCircle, Container, ChevronDown, ChevronUp, ChevronRight, Terminal, Archive, Plus, PlusCircle, Loader2, Database, Shield, FileText, FolderOpen, Settings2, Activity, Package, RefreshCw, EthernetPort, ArrowUpCircle, Info, CheckCircle2, EyeOff, Eye, Trash2, Check, X, AlertTriangle, AlertCircle, Search, Pin, Tag as TagIcon } from 'lucide-react'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select"
 import { Checkbox } from "./ui/checkbox"
 import { Switch } from "./ui/switch"
@@ -38,7 +38,9 @@ import { GuestBackupList } from "./guest-backup-list"
 import { GuestSnapshotList, type GuestSnapshot } from "./guest-snapshot-list"
 import { GuestFirewallPanel } from "./guest-firewall-panel"
 import type { GuestBackup } from "../lib/guest-backup-archives"
+import { LxcFilesPanel } from "./lxc-files-panel"
 import { OciConsoleLogPanel } from "./oci-console-log-panel"
+import { OciUpdateProtection } from "./oci-update-protection"
 import { AppUpdaterEditor, type AppUpdateMethod } from "./app-updater-editor"
 import { formatStorage } from "../lib/utils"
 import { formatNetworkTraffic, getNetworkUnit } from "../lib/format-network"
@@ -47,7 +49,7 @@ import { useAccess } from "../lib/access"
 import { useIsPbs } from "../lib/use-platform"
 import { waitForVmControlTask } from "../lib/vm-control"
 import { matchesVmSearch, normalizeVmSearchValue } from "../lib/vm-search"
-import { isOciGuest, type GuestTypeSource } from "../lib/guest-type"
+import { guestImageOs, isOciGuest, type GuestTypeSource } from "../lib/guest-type"
 import { refreshCheckLxcUpdates, getLxcOsUpdateState, isLxcUpdateStale } from "../lib/lxc-update-observation"
 import DOMPurify from "dompurify"
 import { marked } from "marked"
@@ -105,6 +107,8 @@ interface OciInstanceInfo {
   // Its disks, mount points, network or image differ from its record.
   mark_other_guest?: boolean
   installation_id?: string
+  // Absent or null on installations without update protection.
+  updates_blocked?: boolean | null
   // Its second network device (net1) is not host-managed, so Proxmox does
   // not give it its address.
   unmanaged_network?: boolean
@@ -306,6 +310,7 @@ interface VMData {
   // address for backwards compatibility and compact card rendering.
   ips?: string[]
   update_check?: LxcUpdateCheck
+  image_os?: string | null
   // Proxmox tags as a raw string ("prod;web;monitoring" — PVE
   // separator is ';' but ',' is also accepted). Rendered as
   // coloured dots next to the ID in the list cards and as full
@@ -451,6 +456,8 @@ interface BackupStorage {
 }
 
 type VMBackup = GuestBackup
+type BackupInventory = { backups: VMBackup[]; warning?: "partial" | "stale" | "unavailable" }
+type BackupResponse = { vmid?: number; backups: VMBackup[]; incomplete?: boolean; error?: string }
 
 // Sprint 13.29: shape returned by /api/lxc/<vmid>/mount-points. Lives
 // next to VMBackup since both are LXC-modal data structures.
@@ -889,7 +896,7 @@ function MountPointCard({ mp }: { mp: LxcMountPoint }) {
 
 export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () => void } = {}) {
   // The profile of the session decides which actions are offered.
-  const { capabilities } = useAccess()
+  const { capabilities, mode: accessMode } = useAccess()
   const isPbs = useIsPbs()
   const t = useT()
   const { language } = useI18n()
@@ -926,7 +933,8 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
     // ("scheduled/cron backups can appear anywhere in the day, but a
     // 6-hour visibility lag is acceptable"). If a modal reopens
     // within 6 h of the last fetch, no re-scan on the server.
-    backups: new Map<number, { backups: VMBackup[]; fetchedAt: number }>(),
+    backups: new Map<number, BackupInventory & { fetchedAt: number; kind: string }>(),
+    backupReads: new Map<number, symbol>(),
     // NOTE: apps payload lives in the shared module `lxc-apps-cache`
     // (dedup between this parent and LxcAppPanel — see fetchLxcApps).
     schedule: new Map<number, any>(),
@@ -954,6 +962,7 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
     void revalidate("/api/apps/custom-links")
     vmModalCacheRef.current.details.delete(vmid)
     vmModalCacheRef.current.backups.delete(vmid)
+    vmModalCacheRef.current.backupReads.delete(vmid)
     vmModalCacheRef.current.schedule.delete(vmid)
     vmModalCacheRef.current.mountPoints.delete(vmid)
     void mutate(current => current?.filter(vm => vm.vmid !== vmid), { revalidate: true })
@@ -1029,7 +1038,7 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
   const [networkUnit, setNetworkUnit] = useState<"Bytes" | "Bits">("Bytes")
   
   // Backup states
-  const [vmBackups, setVmBackups] = useState<VMBackup[]>([])
+  const [{ backups: vmBackups, warning: backupWarning }, setBackupInventory] = useState<BackupInventory>({ backups: [] })
   const [backupStorages, setBackupStorages] = useState<BackupStorage[]>([])
   const [selectedBackupStorage, setSelectedBackupStorage] = useState<string>("")
   const [loadingBackups, setLoadingBackups] = useState(false)
@@ -1037,13 +1046,25 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
   
   // Backup modal states
   const [showBackupModal, setShowBackupModal] = useState(false)
+  const guestStillPresent = !!selectedVM && !!vmData?.some(vm =>
+    vm.vmid === selectedVM.vmid && vm.node === selectedVM.node && vm.type === selectedVM.type
+  )
+  useEffect(() => {
+    if (!guestStillPresent) setShowBackupModal(false)
+  }, [guestStillPresent])
   const [backupMode, setBackupMode] = useState<string>("snapshot")
   const [backupProtected, setBackupProtected] = useState(false)
   const [backupNotes, setBackupNotes] = useState<string>("{{guestname}}")
   const [backupPbsChangeMode, setBackupPbsChangeMode] = useState<string>("default")
   
   // Tab state for modal
-  const [activeModalTab, setActiveModalTab] = useState<"status" | "mounts" | "backups" | "app" | "updates" | "firewall" | "logs">("status")
+  const [activeModalTab, setActiveModalTab] = useState<"status" | "mounts" | "backups" | "app" | "updates" | "firewall" | "logs" | "files">("status")
+  const canPreviewFiles = capabilities.admin && !isPbs && (accessMode === "password" || accessMode === "proxmox")
+    && selectedVM?.type === "lxc" && selectedVM.status === "running"
+
+  useEffect(() => {
+    if (activeModalTab === "files" && !canPreviewFiles) setActiveModalTab("status")
+  }, [activeModalTab, canPreviewFiles])
   const closeGuestDetails = () => {
     setSelectedVM(null)
     setControlWarning(null)
@@ -1062,6 +1083,7 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
   // Set when the open container was installed by OCI manager Apps: its
   // Updates tab replaces the image instead of updating packages.
   const [ociInstance, setOciInstance] = useState<OciInstanceInfo | null>(null)
+  const [savingOciProtection, setSavingOciProtection] = useState(false)
   // A container restored from a backup carries the mark of its installation
   // and has no record on this host until it is recovered from the menu.
   const [ociRestored, setOciRestored] = useState(false)
@@ -1276,6 +1298,9 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
       const cache = vmModalCacheRef.current
       cache.details.delete(vm.vmid)
       cache.backups.delete(vm.vmid)
+      if (cache.backupReads.delete(vm.vmid) && selectedVMRef.current?.vmid === vm.vmid) {
+        void fetchVmBackups(vm.vmid)
+      }
       cache.mountPoints.delete(vm.vmid)
       if (vm.type === "lxc") reseedMountPoints(vm.vmid)
       cache.schedule.delete(vm.vmid)
@@ -1380,6 +1405,7 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
 
   const handleVMClick = async (vm: VMData, trigger?: HTMLElement) => {
     infoTriggerRef.current = trigger ?? null
+    selectedVMRef.current = vm
     setSelectedVM(vm)
     setOsCheckError(null)
     setBulkLoaded(null)
@@ -1416,10 +1442,11 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
     // in the background right after.
     const cache = vmModalCacheRef.current
     const seedDetails = cache.details.get(vm.vmid) as VMDetails | undefined
+    if (cache.backups.get(vm.vmid)?.kind !== vm.type) cache.backups.delete(vm.vmid)
     const seedBackups = cache.backups.get(vm.vmid)
     const seedMounts = cache.mountPoints.get(vm.vmid)
     setVMDetails(seedDetails ?? null)
-    setVmBackups(seedBackups?.backups ?? [])
+    setBackupInventory(seedBackups ?? { backups: [] })
     setMountPoints(seedMounts?.mount_points ?? [])
     // Seed the ad-hoc hint from the static payload so the Mount
     // Points tab header renders instantly even when the CT only
@@ -1519,7 +1546,7 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
         vmid: number
         type: "qemu" | "lxc"
         details: any | null
-        backups: { backups?: VMBackup[] } | null
+        backups: BackupResponse | null
         apps?: { apps?: any[] } | null
         suggestions?: any | null
         schedule?: any | null
@@ -1535,8 +1562,12 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
         if (pending && attempt < 3) retryTimer = setTimeout(() => hydrate(attempt + 1), 20000)
         for (const g of payload.guests) {
           if (g.details) cache.details.set(g.vmid, g.details)
-          if (g.backups?.backups) {
-            cache.backups.set(g.vmid, { backups: g.backups.backups, fetchedAt: Date.now() })
+          // A delayed bulk response must not overwrite an individual refresh.
+          if (Array.isArray(g.backups?.backups) && !g.backups.incomplete && !g.backups.error &&
+              (g.backups.vmid == null || g.backups.vmid === g.vmid) &&
+              g.backups.backups.every(backup => backup?.type === g.type) &&
+              !cache.backupReads.has(g.vmid) && !cache.backups.has(g.vmid)) {
+            cache.backups.set(g.vmid, { backups: g.backups.backups, fetchedAt: Date.now(), kind: g.type })
           }
           if (g.type === "lxc") {
             if (g.apps) {
@@ -1720,28 +1751,40 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
     //    PBS retention) that don't invalidate our cache.
     // 3. Loading spinner only on the true first load.
     const GATE_MS = 6 * 60 * 60 * 1000
-    const seed = vmModalCacheRef.current.backups.get(vmid)
-    const isStale = force || !seed || (Date.now() - seed.fetchedAt) > GATE_MS
-    if (!seed) setLoadingBackups(true)
+    const kind = selectedVMRef.current?.vmid === vmid ? selectedVMRef.current.type :
+      vmData?.find(vm => vm.vmid === vmid)?.type
+    if (!kind) return
+    const cache = vmModalCacheRef.current
+    const cached = cache.backups.get(vmid)
+    const seed = cached?.kind === kind ? cached : undefined
+    const isStale = force || !seed || !!seed.warning || (Date.now() - seed.fetchedAt) > GATE_MS
+    const read = Symbol()
+    cache.backupReads.set(vmid, read)
+    const isOpen = () => selectedVMRef.current?.vmid === vmid && selectedVMRef.current.type === kind
+    if (!seed && isOpen()) setLoadingBackups(true)
+    let inventory: BackupInventory
     try {
       const url = isStale
         ? `/api/vms/${vmid}/backups?fresh=1`
         : `/api/vms/${vmid}/backups`
-      const response = await fetchApi<{ backups?: VMBackup[]; error?: string }>(url)
-      if (response.error || !Array.isArray(response.backups)) throw new Error(response.error || "Backup inventory unavailable")
-      if (response.backups) {
-        if (selectedVMRef.current?.vmid === vmid) setVmBackups(response.backups)
-        vmModalCacheRef.current.backups.set(vmid, { backups: response.backups, fetchedAt: Date.now() })
-      }
-    } catch (error) {
-      console.error("Error fetching VM backups:", error)
-      // Only clear the visible list if we had nothing to show
-      // in the first place — a transient network hiccup must not
-      // wipe the stale-but-useful view the user is looking at.
-      if (!seed && selectedVMRef.current?.vmid === vmid) setVmBackups([])
-      if (force) throw error
-    } finally {
-      if (!seed && selectedVMRef.current?.vmid === vmid) setLoadingBackups(false)
+      const response = await fetchApi<BackupResponse>(url)
+      if (response.error || !Array.isArray(response.backups)) throw new Error("Backup inventory unavailable")
+      const backups = response.backups.filter(backup => backup?.type === kind)
+      const partial = response.incomplete || backups.length !== response.backups.length
+      inventory = response.vmid != null && response.vmid !== vmid
+        ? { backups: [], warning: "unavailable" }
+        : { backups, warning: partial ? (backups.length ? "partial" : "unavailable") : undefined }
+    } catch {
+      // Keep old rows clearly marked. Do not mix them into a partial response.
+      inventory = seed?.backups.length ? { backups: seed.backups, warning: "stale" }
+        : { backups: [], warning: "unavailable" }
+    }
+    if (cache.backupReads.get(vmid) !== read) return
+    cache.backupReads.delete(vmid)
+    cache.backups.set(vmid, { ...inventory, kind, fetchedAt: isStale ? Date.now() : seed.fetchedAt })
+    if (isOpen()) {
+      setBackupInventory(inventory)
+      setLoadingBackups(false)
     }
   }
 
@@ -1760,7 +1803,7 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
   }
 
   const handleCreateBackup = async () => {
-    if (!selectedVM || !selectedBackupStorage) return
+    if (!selectedVM || !guestStillPresent || !selectedBackupStorage) return
     
     setCreatingBackup(true)
     setShowBackupModal(false)
@@ -1883,6 +1926,9 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
       const cache = vmModalCacheRef.current
       cache.details.delete(vmid)
       cache.backups.delete(vmid)
+      if (cache.backupReads.delete(vmid) && selectedVMRef.current?.vmid === vmid) {
+        void fetchVmBackups(vmid)
+      }
       cache.mountPoints.delete(vmid)
       cache.schedule.delete(vmid)
       invalidateLxcApps(vmid)
@@ -2519,7 +2565,9 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
         : t("vmLxc.scheduled.reasonStoppedContainerHistorical")
       : scheduleLastRunReasonCode === "oci_snapshots"
         ? t("vmLxc.scheduled.reasonOciSnapshots")
-        : scheduleLastRunReason
+        : scheduleLastRunReasonCode === "oci_updates_blocked"
+          ? t("vmLxc.scheduled.reasonOciUpdatesBlocked")
+          : scheduleLastRunReason
     return (
       <div className={`space-y-1.5 ${spacing}`}>
         <div className="text-xs text-muted-foreground">
@@ -3254,6 +3302,7 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
     return { vm, lxcIP, tags, net, diskIo, statusLabel, values: {
       name: vm.name,
       type: vm.vmid,
+      imageOs: guestImageOs(vm),
       state: statusLabel,
       tags: tags.join(", ") || undefined,
       ip,
@@ -3678,6 +3727,9 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
                     layout={listLayout} onOpen={(trigger) => handleVMClick(vm, trigger)} onPreview={() => prefetchVM(vm)} cells={{
                     name: <span className="font-semibold">{vm.name}</span>,
                     type: <span className={typeBadge.text}>{typeBadge.label} · {vm.vmid}</span>,
+                    imageOs: values.imageOs
+                      ? <VmCardTooltip label={vm.image_os || values.imageOs}><span className="block truncate">{values.imageOs}</span></VmCardTooltip>
+                      : "—",
                     state: <span className={getStatusColor(vm.status)}>{statusLabel}</span>,
                     tags: tags.length > 0 ? <span className="flex items-center gap-1.5" role="img" aria-label={values.tags}>{tagDots("size-2")}</span> : null,
                     ip: values.ip
@@ -4217,6 +4269,22 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
                     </Badge>
                   </button>
                 )}
+                {canPreviewFiles && (
+                  <button
+                    aria-label={t("vmLxc.files.title")}
+                    onClick={() => setActiveModalTab("files")}
+                    className={`flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2.5 text-sm font-medium transition-colors border-b-2 -mb-px whitespace-nowrap shrink-0 ${
+                      activeModalTab === "files"
+                        ? "border-sky-500 text-sky-500"
+                        : "border-transparent text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    <FolderOpen className="h-4 w-4" />
+                    <span className={activeModalTab === "files" ? "" : "hidden sm:inline"}>
+                      {t("vmLxc.files.title")}
+                    </span>
+                  </button>
+                )}
                 {/* Logs tab — native OCI containers only: the console
                     output of the image's main process, read live from
                     the host on every open. */}
@@ -4247,7 +4315,7 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
                   <span className={activeModalTab === "backups" ? "" : "hidden sm:inline"}>
                     {t("vmLxc.tabs.backups")}
                   </span>
-                  {vmBackups.length > 0 && (
+                  {guestStillPresent && !backupWarning && vmBackups.length > 0 && (
                     <Badge variant="secondary" className="text-xs h-5 ml-0.5 sm:ml-1">{vmBackups.length}</Badge>
                   )}
                 </button>
@@ -5710,6 +5778,21 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
                                   <span>{t("vmLxc.ociUpdates.installedImage")} <code className="text-foreground/80">{installedLabel || "—"}</code></span>
                                 </div>
                               )}
+                              {typeof ociInstance.updates_blocked === "boolean" && (
+                                <OciUpdateProtection
+                                  key={`${selectedVM.vmid}:${ociInstance.installation_id}:${ociInstance.updates_blocked}`}
+                                  vmid={selectedVM.vmid}
+                                  installationId={ociInstance.installation_id}
+                                  blocked={ociInstance.updates_blocked}
+                                  canEdit={capabilities.update && !stackMember && !ociInstance.pending && !ociInstance.incomplete}
+                                  saving={savingOciProtection}
+                                  onSavingChange={setSavingOciProtection}
+                                  onSaved={(blocked) => setOciInstance((current) =>
+                                    current?.vmid === selectedVM.vmid && current.installation_id === ociInstance.installation_id
+                                      ? { ...current, updates_blocked: blocked } : current
+                                  )}
+                                />
+                              )}
                               {stackMember ? (
                                 <div className="mt-4 pt-4 border-t border-border/50 space-y-3">
                                   <div className="text-sm text-muted-foreground flex items-start gap-2 leading-relaxed">
@@ -5808,6 +5891,7 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
                                 {capabilities.update && (<Button
                                   size="sm"
                                   className={updateBtnCls}
+                                  disabled={!ociInstance.pending && (ociInstance.updates_blocked === true || savingOciProtection)}
                                   onClick={() => setOciAction({ vmid: selectedVM.vmid, action: "update", recoverPrevious: !!ociInstance.pending })}
                                 >
                                   {hasUpdate
@@ -7753,7 +7837,10 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
                 )}
 
                 {/* Backups Tab */}
-                {activeModalTab === "backups" && selectedVM && (
+                {activeModalTab === "backups" && selectedVM && !guestStillPresent && (
+                  <p role="alert" className="text-sm text-muted-foreground">{t("vmLxc.firewall.guestChanged")}</p>
+                )}
+                {activeModalTab === "backups" && selectedVM && guestStillPresent && (
                   /* Backups tab layout: the Card fills the whole tab
                      body so the backup list can scroll inside its
                      bordered card instead of leaving empty space
@@ -7789,12 +7876,13 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
                         <div className="border-t border-border/50 mb-4 shrink-0" />
 
                         <GuestBackupList
-                          key={selectedVM.vmid}
+                          key={`${selectedVM.type}:${selectedVM.vmid}`}
                           vmid={selectedVM.vmid}
+                          kind={selectedVM.type === "lxc" ? "lxc" : "qemu"}
                           backups={vmBackups}
+                          warning={backupWarning}
                           loading={loadingBackups}
                           onRefresh={async () => {
-                            vmModalCacheRef.current.backups.delete(selectedVM.vmid)
                             await fetchVmBackups(selectedVM.vmid, true)
                           }}
                           storageColor={getStorageColor}
@@ -7805,9 +7893,7 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
                 )}
 
                 {activeModalTab === "firewall" && selectedVM && (
-                  selectedVM.node && vmData?.some(vm =>
-                    vm.vmid === selectedVM.vmid && vm.node === selectedVM.node && vm.type === selectedVM.type
-                  ) ? (
+                  selectedVM.node && guestStillPresent ? (
                     <GuestFirewallPanel
                       key={`${selectedVM.node}:${selectedVM.type}:${selectedVM.vmid}`}
                       guest={{ vmid: selectedVM.vmid, node: selectedVM.node, type: selectedVM.type }}
@@ -7819,6 +7905,9 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
                   ) : <p className="text-sm text-muted-foreground">{t("vmLxc.firewall.guestChanged")}</p>
                 )}
 
+                {activeModalTab === "files" && canPreviewFiles && selectedVM && (
+                  <LxcFilesPanel key={selectedVM.vmid} vmid={selectedVM.vmid} />
+                )}
                 {activeModalTab === "logs" && selectedVM?.type === "lxc" && capabilities.guests && (
                   <OciConsoleLogPanel
                     key={selectedVM.vmid}

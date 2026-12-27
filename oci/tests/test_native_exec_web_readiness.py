@@ -1,7 +1,6 @@
 """A passing exec check cannot commit an update whose published web service fails."""
 import http.server
 from pathlib import Path
-import subprocess
 import sys
 import threading
 import unittest
@@ -36,14 +35,11 @@ class NativeExecWebReadinessTests(unittest.TestCase):
         thread.start()
         adapter = self.adapter(f'http://127.0.0.1:{server.server_port}/')
         probes = []
+        elapsed = []
         def execute(*args):
             probes.append(args[0])
-            if args[0] == 'pct':
-                return b''  # The custom CMD succeeded; web readiness is independent.
-            result = subprocess.run(args, capture_output=True, timeout=5)
-            if result.returncode:
-                raise RuntimeError('HTTP endpoint is not ready')
-            return result.stdout
+            self.assertIn(args[0], ('pct', 'lxc-info'))
+            return b''
         real_probe = native.member_tx.probe_http
         def probe(args):
             probes.append(args[0])
@@ -53,8 +49,9 @@ class NativeExecWebReadinessTests(unittest.TestCase):
                  patch.object(native.member_tx.gpu_devices, 'validate_runtime'), \
                  patch.object(native.member_tx, 'run', side_effect=execute), \
                  patch.object(native.member_tx, 'probe_http', side_effect=probe), \
-                 patch.object(native.time, 'monotonic', side_effect=[0, 0, 0, 2]), \
-                 patch.object(native.time, 'sleep'):
+                 patch.object(adapter, 'exec_ready', side_effect=lambda *_: probes.append('exec') or True), \
+                 patch.object(native.time, 'monotonic', side_effect=lambda: sum(elapsed)), \
+                 patch.object(native.time, 'sleep', side_effect=elapsed.append):
                 if status >= 400:
                     with self.assertRaisesRegex(ValueError, 'service check'):
                         adapter.healthcheck(4800)
@@ -62,7 +59,7 @@ class NativeExecWebReadinessTests(unittest.TestCase):
                     adapter.healthcheck(4800)
             # A failed check asks LXC whether the member is stopping, then
             # reads the disk usage of the stack to name a full volume.
-            self.assertEqual(probes, ['pct', 'pct', 'curl'] + (['lxc-info', 'pct'] if status >= 400 else []))
+            self.assertEqual(probes, ['exec', 'pct', 'curl'] + (['lxc-info', 'pct'] if status >= 400 else []))
         finally:
             server.shutdown(); server.server_close(); thread.join(timeout=2)
 
@@ -76,9 +73,12 @@ class NativeExecWebReadinessTests(unittest.TestCase):
         adapter = self.adapter(frontend=False)
         with patch.object(adapter, 'is_running', return_value=True), \
              patch.object(native.member_tx.gpu_devices, 'validate_runtime'), \
-             patch.object(native.member_tx, 'run', return_value=b'') as run:
+             patch.object(adapter, 'exec_ready', return_value=True) as ready, \
+             patch.object(adapter, 'web_answers') as web:
             adapter.healthcheck(4800)
-        run.assert_called_once_with('pct', 'exec', '4800', '--', 'true')
+        ready.assert_called_once()
+        self.assertEqual(ready.call_args.args[:2], (4800, ['true']))
+        web.assert_not_called()
 
 
 if __name__ == '__main__':

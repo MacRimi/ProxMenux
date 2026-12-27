@@ -37,7 +37,6 @@
     "intro": "AI-inställningarna finns längst ned i panelen Aviseringar under fliken Inställningar, i det hopfällbara blocket <em>Avancerat: AI-förbättring</em>. Klicka på rubriken för att öppna det:",
     "collapsedAlt": "Hopfälld rubrik för avancerade AI-inställningar med pilsymbol",
     "collapsedCaption": "Hopfällt som standard; ett klick öppnar panelen.",
-    "panelAlt": "Utökad panel för AI-förbättringar med huvudreglage för AI-förbättrade meddelanden, leverantören Google Gemini, dold API-nyckel, modellen gemini-2.5-flash, standardläge för prompten, engelska som språk, detaljnivå per kanal för Telegram, Discord, Gotify och e-post samt reglage för AI-förslag och knappen Testa anslutning",
     "panelCaption": "Hela AI-panelen: varje reglage som beskrivs på sidan motsvarar ett av fälten ovan.",
     "outro": "Uppifrån: huvudreglaget <em>AI-förbättrade meddelanden</em>, leverantör med informationsruta, API-nyckel eller Ollama-URL, modellista hämtad efter nyckeln, läget <em>Standard</em> / <em>Anpassat</em>, språk, detaljnivå per kanal, <em>AI-förslag</em> och <em>Testa anslutning</em>, som skickar ett testmeddelande för att kontrollera inloggningsuppgifterna."
   },

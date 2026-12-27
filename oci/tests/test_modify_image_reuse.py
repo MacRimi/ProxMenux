@@ -281,8 +281,10 @@ class CachedArchiveTests(unittest.TestCase):
 
 
 class UpdateRoutingTests(unittest.TestCase):
-    def run_update(self, new_image=False, resource_edit=True, reject_recreation=False):
+    def run_update(self, new_image=False, resource_edit=True, reject_recreation=False, blocked=False):
         saved = record()
+        if blocked:
+            saved['deployment']['updates_blocked'] = True
         candidate = copy.deepcopy(saved)
         candidate['deployment']['resources']['memory_mb'] = 768
         if not resource_edit:
@@ -298,10 +300,20 @@ class UpdateRoutingTests(unittest.TestCase):
                 patch.object(update.transaction, 'preflight', side_effect=ValueError('advanced Proxmox settings') if reject_recreation else None), \
                 patch.object(update, 'resolve_archive', return_value=(Path('/new.tar') if new_image or not resource_edit else None, NEW if new_image else DIGEST)) as resolve, \
                 patch.object(resources, 'apply') as apply_resources, \
-                patch.object(update.transaction, 'apply') as apply_image, \
+                patch.object(update.transaction, 'apply', autospec=True) as apply_image, \
                 patch.object(oci_operation_notice, 'operation', return_value=contextlib.nullcontext()):
             update.update(115, proposal=proposal)
         return resolve, apply_resources, apply_image
+
+    def test_protected_modify_uses_installed_digest_only_when_recreation_is_needed(self):
+        resolve, native, image = self.run_update(resource_edit=False, blocked=True)
+        self.assertEqual(resolve.call_args.kwargs['required_digest'], DIGEST)
+        native.assert_not_called()
+        image.assert_called_once()
+        resolve, native, image = self.run_update(blocked=True)
+        resolve.assert_not_called()
+        native.assert_called_once()
+        image.assert_not_called()
 
     def test_unchanged_image_routes_cpu_ram_edits_to_the_existing_guest(self):
         resolve, native, image = self.run_update()

@@ -33,7 +33,7 @@ import oci_instances as instances
 import oci_native_reads as native_reads
 from oci_installation_state import (container_curl, disk_size_gb, existing_disk_size, follow_moved_image,
                                     follow_catalog_volume_files,
-                                    image_from_archive, parse_config, private_directory, proxmox_mount_options, sha,
+                                    image_from_archive, parse_config, private_directory, proxmox_mount_options, same_image, sha,
                                     stated_image_volumes, transient_image_volumes, unmounted_image_volumes,
                                     guest_identity_override, without_guest_identity, is_port_variable, told_port,
                                     with_image_reference, listed_snapshots)
@@ -67,6 +67,8 @@ BASIC = {'arch', 'cmode', 'console', 'tty', 'cores', 'cpulimit', 'cpuunits', 'de
          'ostype', 'rootfs', 'swap', 'tags', 'unprivileged',
          'lxc.init.cwd', 'lxc.init.uid', 'lxc.init.gid', 'lxc.init.groups',
          'lxc.signal.halt', 'lxc.environment.runtime',
+         # A variable written as a plain line; the NVIDIA profile checks its own.
+         'lxc.environment',
          # Creation time and identity, written and renewed by Proxmox VE.
          'meta',
          # The container's console log, set by the installer on every
@@ -76,8 +78,8 @@ BASIC = {'arch', 'cmode', 'console', 'tty', 'cores', 'cpulimit', 'cpuunits', 'de
          'lxc.hook.pre-start'}
 # Their output is data (and may hold saved secrets); it is never logged.
 DATA_COMMANDS = {('pct', 'config'), ('pvesh', 'get'), ('pct', 'df')}
-# Kept across a modification: the watchdog and where the backups are made.
-HOST_PREFERENCES = ('watchdog', 'work_storage', 'stack_public_routes')
+# Host choices are independent of a Modify proposal prepared earlier.
+HOST_PREFERENCES = ('watchdog', 'work_storage', 'stack_public_routes', 'updates_blocked')
 LOG_DIR = Path(os.environ.get('OCI_LOG_DIR', '/var/log/proxmenux/oci'))
 # The configuration files of the containers of this node, snapshots included.
 CONFIG_DIR = Path('/etc/pve/lxc')
@@ -257,7 +259,7 @@ def journal_phase():
 
 def report_result(outcome):
     """Tell the caller that asked for it (OCI_RESULT_FILE) how the run ended:
-    busy, up-to-date, not-modified or restored."""
+    busy, updates-blocked, snapshots, up-to-date, not-modified or restored."""
     path = os.environ.get('OCI_RESULT_FILE')
     if path:
         try:
@@ -620,11 +622,11 @@ def plan_environment(deployment):
 
 def config_environment(config):
     """The variables the container runs with: Proxmox's env property, with its
-    entries separated by NUL, and the runtime lines of LXC. A variable set
-    twice takes its last value, as it does in LXC."""
+    entries separated by NUL, and the runtime and plain environment lines of
+    LXC. A variable set twice takes its last value, as it does in LXC."""
     values = {}
     for line in config.decode(errors='replace').splitlines():
-        if line.startswith('lxc.environment.runtime: '):
+        if line.startswith(('lxc.environment.runtime: ', 'lxc.environment: ')):
             entries = [line.split(': ', 1)[1]]
         elif line.startswith('env: '):
             entries = line.split(': ', 1)[1].split('\0')
@@ -787,7 +789,7 @@ def candidate_contract(record, operation, proposal=None):
     if operation == 'update':
         if proposal is not None:
             raise ValueError(translate('An update does not accept configuration changes'))
-        candidate = without_engine_lxc(with_usb_identity(with_default_healthcheck(with_own_address(copy.deepcopy(record), record))))
+        candidate = without_engine_lxc(with_sound_nodes(with_usb_identity(with_default_healthcheck(with_own_address(copy.deepcopy(record), record)))))
         follow_catalog_volumes(candidate, record)
         return candidate
     if not isinstance(proposal, dict) or proposal.get('operation') != 'recreate':
@@ -813,7 +815,7 @@ def candidate_contract(record, operation, proposal=None):
         else:
             result['deployment'].pop(key, None)
     with_catalog_rootfs_volumes(result, record)
-    return without_engine_lxc(with_usb_identity(with_default_healthcheck(with_own_address(result, record))))
+    return without_engine_lxc(with_sound_nodes(with_usb_identity(with_default_healthcheck(with_own_address(result, record)))))
 
 
 def with_own_address(candidate, record):
@@ -846,6 +848,17 @@ def with_usb_identity(candidate):
     deployment = candidate['deployment']
     if deployment.get('devices'):
         deployment['devices'] = usb_passthrough.migrated(deployment['devices'])
+    return candidate
+
+
+def with_sound_nodes(candidate):
+    """A /dev/snd passed as a whole from Compose is rebuilt as the ALSA nodes
+    the installer passed for it, one entry each, without the links under
+    /dev/snd; the check of the current container makes sure they are the
+    lines it has."""
+    deployment = candidate['deployment']
+    if deployment.get('devices'):
+        deployment['devices'] = gpu_devices.sound_nodes(deployment['devices'])
     return candidate
 
 
@@ -1238,7 +1251,7 @@ def configured_value(config, name):
     """The value Proxmox gives a variable in the container configuration."""
     value = None
     for line in config.splitlines():
-        if line.startswith('lxc.environment.runtime: ' + name + '='):
+        if line.startswith(('lxc.environment.runtime: ' + name + '=', 'lxc.environment: ' + name + '=')):
             value = line.split('=', 1)[1]
         elif line.startswith('env: '):
             for item in line[5:].split('\0'):
@@ -1416,6 +1429,12 @@ def external_changes(record, config, adopt=True):
         return {}
     before, now = settings(record['observed']['config'].encode()), settings(config)
     changed = sorted(key for key in before.keys() | now.keys() if before.get(key) != now.get(key))
+    # Plain lxc.environment lines are compared one by one: the settings keep
+    # only the last.
+    if 'lxc.environment' not in changed and (
+            gpu_devices.plain_environment_lines(record['observed']['config'], record.get('deployment'))
+            != gpu_devices.plain_environment_lines(config, record.get('deployment'))):
+        changed.append('lxc.environment')
     if ('description' in changed
             and instances.identity(record['observed']['config'].encode()) == record['installation_id']
             and instances.identity(config) == record['installation_id']):
@@ -3273,6 +3292,30 @@ def create_data_holder(vmid, storage, identity, directory, architecture='amd64')
         archive.unlink(missing_ok=True)
 
 
+def translated_differences(expected, current, keys=('vmid', 'installation_id', 'template', 'deployment')):
+    """Where the translation of a member made for the plan and the one made
+    just before replacing it differ: field paths only, never their values,
+    which can hold passwords."""
+    changed = []
+
+    def walk(a, b, path):
+        if isinstance(a, dict) and isinstance(b, dict):
+            for key in sorted(set(a) | set(b), key=str):
+                if key not in a or key not in b:
+                    changed.append(f'{path}.{key}')
+                else:
+                    walk(a[key], b[key], f'{path}.{key}')
+        elif isinstance(a, list) and isinstance(b, list) and len(a) == len(b):
+            for index, (x, y) in enumerate(zip(a, b)):
+                walk(x, y, f'{path}[{index}]')
+        elif a != b:
+            changed.append(path)
+
+    for key in keys:
+        walk(expected.get(key), current.get(key), key)
+    return changed
+
+
 def apply(root, vmid, archive, operation, proposal=None, registry_digest=None, interrupt_after=None,
           backup_compression='zstd', acknowledge_external_data=False, coordinated=None, progress=None,
           keep_backup=None, force_archive=False, reference=None, acknowledge_snapshots=()):
@@ -3288,14 +3331,19 @@ def apply(root, vmid, archive, operation, proposal=None, registry_digest=None, i
     if show:
         msg_info(translate('Preparing the update...') if update else translate('Preparing the changes...'))
     record = instances.read(root, vmid)
+    if update and not coordinated:
+        # A coordinated update was checked once, before stopping the stack.
+        instances.require_updates_allowed(root, record)
     import oci_stack_adapters
     adapter = oci_stack_adapters.flagged(coordinated) if coordinated else None
     if adapter:
         record = adapter['record'](record)
         expected = coordinated['effective_record']
-        if any(record.get(key) != expected.get(key) for key in
-               ('vmid', 'installation_id', 'template', 'deployment')):
-            raise ValueError(translate('The translated recipe changed during the preparation'))
+        changed = translated_differences(expected, record)
+        if changed:
+            log('translated recipe changed: ' + ', '.join(changed))
+            raise ValueError(f"{translate('The translated recipe changed during the preparation')} "
+                             f"(CT {vmid}: {', '.join(changed[:6])}{', ...' if len(changed) > 6 else ''})")
         if 'stack' in expected:
             record['stack'] = copy.deepcopy(expected['stack'])
     candidate = candidate_contract(record, operation, proposal)
@@ -3326,6 +3374,9 @@ def apply(root, vmid, archive, operation, proposal=None, registry_digest=None, i
     check_archive(archive)
     image = image_from_archive(str(archive))
     previous = record['observed']['image']
+    if (operation == 'recreate' and not coordinated and instances.updates_blocked(record)
+            and not same_image(image, previous)):
+        raise ValueError(translate('Image updates are blocked for this application.'))
     if image['architecture'] != previous['architecture'] or image['os'] != 'linux':
         raise ValueError(translate('Incompatible image platform'))
     if not coordinated and operation == 'update' and image['manifest_digest'] == previous['manifest_digest']:

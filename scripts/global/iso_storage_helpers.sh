@@ -88,6 +88,80 @@ iso_volid_to_path() {
   fi
 }
 
+# The picker of existing media and new downloads see the same active stores.
+# A store need not contain an ISO yet. pvesm reports available space in KiB.
+iso_active_storages() {
+  local status
+  status=$(pvesm status -content iso 2>/dev/null) || return 1
+  awk 'NR > 1 && $3 == "active" {print $1, $2, $6}' <<<"$status"
+}
+
+iso_choose_storage() {
+  local name type available selected details free_label
+  free_label=$(translate "Free:")
+  local -a choices=()
+  while read -r name type available; do
+    [[ -n "$name" ]] || continue
+    details="$type"
+    if [[ "$available" =~ ^[0-9]+$ ]]; then
+      details=$(awk -v type="$type" -v label="$free_label" -v kib="$available" \
+        'BEGIN {printf "%-10s %s %.1f GiB", type, label, kib / 1048576}')
+    fi
+    choices+=("$name" "$details")
+  done < <(iso_active_storages)
+
+  case "${#choices[@]}" in
+    0) dialog --backtitle "ProxMenux" --msgbox "$(translate "No active ISO storage is available.")" 8 70 >&2; return 1 ;;
+    2) printf '%s\n' "${choices[0]}"; return 0 ;;
+  esac
+
+  selected=$(dialog --backtitle "ProxMenux" --title "$(translate "ISO Storage")" \
+    --menu "$(translate "Where should the ISO be saved?")\n$1" \
+    19 76 9 "${choices[@]}" 3>&1 1>&2 2>&3) || return 1
+  local i
+  for ((i=0; i<${#choices[@]}; i+=2)); do
+    if [[ "$selected" == "${choices[i]}" ]]; then
+      printf '%s\n' "$selected"
+      return 0
+    fi
+  done
+  return 1
+}
+
+# For writes never guess a local directory from the storage name. An empty
+# store can use a custom path or content-dirs, and a mount can go offline.
+iso_download_path() {
+  local volid="$1" path file="${1#*:iso/}"
+  if [[ "$volid" == *:iso/* && "$file" != */* && "$file" == *.[iI][sS][oO] ]] \
+    && path=$(pvesm path "$volid" 2>/dev/null) \
+    && [[ "$path" == /* && "${path##*/}" == "$file" && -d "${path%/*}" \
+          && ! -L "$path" && ( ! -e "$path" || -f "$path" ) \
+          && ( -s "$path" || -w "${path%/*}" ) ]]; then
+    printf '%s\n' "$path"
+    return 0
+  fi
+  msg_error "$(translate "Could not determine a valid ISO storage directory.") $volid" >&2
+  return 1
+}
+
+iso_select_download() {
+  local store path
+  store=$(iso_choose_storage "$1") || return 1
+  path=$(iso_download_path "$store:iso/$1") || return 1
+  printf -v "$2" '%s' "$store:iso/$1"
+  printf -v "$3" '%s' "$path"
+}
+
+iso_check_destination() {
+  local store="${1%%:*}"
+  if iso_active_storages | awk -v id="$store" '$1 == id {found=1} END {exit !found}' \
+    && [[ "$(iso_download_path "$1")" == "$2" ]]; then
+    return 0
+  fi
+  msg_error "$(translate "ISO storage is unavailable or has changed.") $1" >&2
+  return 1
+}
+
 iso_list_volids() {
   local filter="${1:-all}"
   local storage volid path
@@ -102,7 +176,7 @@ iso_list_volids() {
           volids+=("$volid")
         fi
       done < <(pvesm list "$storage" --content iso 2>/dev/null | awk 'NR>1 {print $1}')
-    done < <(pvesm status -content iso 2>/dev/null | awk 'NR>1 && $3 == "active" {print $1}')
+    done < <(iso_active_storages | awk '{print $1}')
   fi
 
   if [[ ${#volids[@]} -eq 0 && -d "$ISO_FALLBACK_DIR" ]]; then

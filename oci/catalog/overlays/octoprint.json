@@ -7,7 +7,9 @@
       "en_US": "OctoPrint is a web-based interface designed to manage and monitor 3D printers. It provides tools to start, pause, and control printing jobs directly from a web browser. Users can also supervise printing progress with connected cameras and generate timelapses of their print jobs."
     },
     "screenshots": [
-      "https://octoprint.org/assets/img/screenshot-readme.png"
+      "https://raw.githubusercontent.com/OctoPrint/octoprint.org/hugo/assets/img/screenshots/temperature-tab.png",
+      "https://raw.githubusercontent.com/OctoPrint/octoprint.org/hugo/assets/img/screenshots/control-tab.png",
+      "https://raw.githubusercontent.com/OctoPrint/octoprint.org/hugo/assets/img/screenshots/gcode-viewer-tab.png"
     ]
   }
 }

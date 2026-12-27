@@ -26,7 +26,7 @@
           }
         },
         {
-          "p": "Con qualsiasi altra combinazione il menu PBS si apre comunque, ma l’aggiornamento dei pacchetti, il controllo dei repository e il backup della configurazione di PBS si fermano con <strong>Questa operazione supporta PBS 3 su Debian 12 e PBS 4 su Debian 13.</strong> L’installazione delle utilità di sistema si apre comunque, ma le sue installazioni si fermano con lo stesso messaggio."
+          "p": "Con qualsiasi altra combinazione puoi comunque aprire il menu PBS, ma l’aggiornamento dei pacchetti, il controllo dei repository e il backup della configurazione di PBS si interrompono con il messaggio <strong>Questa operazione supporta PBS 3 su Debian 12 e PBS 4 su Debian 13.</strong> Puoi anche aprire il menu Installazione utilità di sistema, ma se provi a installare un’utilità compare lo stesso messaggio e l’installazione si interrompe."
         }
       ]
     },

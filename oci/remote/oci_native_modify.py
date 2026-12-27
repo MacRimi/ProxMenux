@@ -18,7 +18,7 @@ import oci_resource_modify as resources
 import oci_gpu_devices as devices
 import oci_host_mounts as host_mounts
 import oci_mount_idmap as mount_idmap
-from oci_installation_state import parse_config, sha
+from oci_installation_state import image_environment, parse_config, sha
 from oci_ui import translate, msg_info, msg_ok, msg_warn
 
 PERL_UPDATE = r'''
@@ -63,9 +63,27 @@ def environment_values(items):
     return result
 
 
+def edited_environment(current, image, wanted, unset):
+    env = current.copy()
+    defaults = image_environment((image or {}).get('defaults', {}).get('Env'))
+    for name in unset:
+        # Removing an override reveals the image's value, if it has one.
+        if name in defaults:
+            env[name] = defaults[name]
+        else:
+            env.pop(name, None)
+    env.update(wanted)
+    return env
+
+
+def encode_environment(env):
+    return '\0'.join(f'{name}={value}' for name, value in env.items())
+
+
 def changes(record, candidate, config):
     """Only unchanged recipes and native settings; adapters keep their installer."""
-    old = transaction.with_default_healthcheck(copy.deepcopy(record))
+    # Compared in the form the candidate takes, as the CPU and RAM edit is.
+    old = transaction.with_sound_nodes(transaction.with_default_healthcheck(copy.deepcopy(record)))
     candidate = transaction.with_default_healthcheck(copy.deepcopy(candidate))
     # A derived check follows the variables, which this path applies itself.
     if (transaction.without_derived_healthcheck(old['template'])
@@ -83,6 +101,14 @@ def changes(record, candidate, config):
                      if before.get('resources', {}).get(k) != after.get('resources', {}).get(k)}
     if resource_keys - {'cores', 'memory_mb', 'swap_mb', 'cpu_units'}:
         return None
+    if 'environment' in changed:
+        # Proxmox cannot edit a plain lxc.environment line, which LXC applies
+        # after the env property: a rebuild writes that variable itself.
+        previous = {item['name']: item.get('value') for item in before.get('environment', [])}
+        wanted = {item['name']: item.get('value') for item in after.get('environment', [])}
+        edited = {name for name in previous.keys() | wanted.keys() if previous.get(name) != wanted.get(name)}
+        if edited & transaction.gpu_devices.plain_environment(config, record['deployment']).keys():
+            return None
     if 'devices' in changed:
         if any(d.get('kind', 'character-device') not in ('character-device', 'block-device')
                or d.get('append_host_device_gid_to_environment')
@@ -170,16 +196,17 @@ def plan(record, candidate, config):
             raise ValueError(translate('The MAC address of the container cannot be kept'))
         values['net0'] = ','.join(k+'='+v for k, v in fields.items())
     if 'environment' in changed:
-        env = environment(config)
-        previous = environment_values(old.get('environment', []))
-        wanted = environment_values(new.get('environment', []))
-        defaults = dict(item.split('=', 1) for item in record['observed']['image'].get('defaults', {}).get('Env', []) if '=' in item)
-        for name in previous.keys() - wanted.keys():
-            if name in defaults: env[name] = defaults[name]
-            else: env.pop(name, None)
-        env.update(wanted)
-        if env: values['env'] = '\0'.join(k+'='+v for k, v in env.items())
-        else: delete.append('env')
+        # A variable of a plain lxc.environment line stays in that line: it is
+        # unchanged here (see changes), and a copy in env would outlive it.
+        plain = transaction.gpu_devices.plain_environment(config, record['deployment'])
+        previous = {name: value for name, value in environment_values(old.get('environment', [])).items()
+                    if name not in plain}
+        wanted = {name: value for name, value in environment_values(new.get('environment', [])).items()
+                  if name not in plain}
+        current = environment(config)
+        env = edited_environment(current, record['observed']['image'], wanted, previous.keys() - wanted.keys())
+        if env: values['env'] = encode_environment(env)
+        elif current: delete.append('env')
     if 'devices' in changed:
         inventory = devices.planned(new)
         existing = {v['path']: k for k, v in ((k, devices.device_fields(v))
@@ -316,7 +343,7 @@ def restore_settings(root, record, before, now, operation):
     remove = [k for k in keys if k not in original and k != 'env' and k in parse_config(now)]
     if 'env' in keys:
         env = environment(before)
-        if env: restore['env'] = '\0'.join(k+'='+v for k, v in env.items())
+        if env: restore['env'] = encode_environment(env)
         elif environment(now): remove.append('env')
     if restore or remove:
         set_config(vmid, record['installation_id'], now, restore, remove)

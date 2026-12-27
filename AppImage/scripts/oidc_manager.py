@@ -1,7 +1,7 @@
 """OIDC authorization-code login with PKCE and explicit administrator subjects.
 
-Provider tokens never become Monitor API tokens. A verified, allowed subject is
-mapped to the existing local administrator; its password/2FA remains available.
+Provider tokens never become Monitor API tokens. Verified subjects have their
+own profiles. The local account is retained even when sign-in requires OIDC.
 """
 
 import base64
@@ -213,7 +213,10 @@ def save_config(data):
         with os.fdopen(descriptor, "w") as handle:
             os.fchmod(handle.fileno(), 0o600)
             json.dump(config, handle, indent=2)
-        os.replace(staging, _config_path())
+        with auth_manager.LOGIN_POLICY_LOCK:
+            if auth_manager.oidc_only():
+                raise OIDCError("Restore password sign-in before editing the provider.")
+            os.replace(staging, _config_path())
     finally:
         if os.path.exists(staging):
             os.unlink(staging)

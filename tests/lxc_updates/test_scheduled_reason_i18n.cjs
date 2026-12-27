@@ -95,8 +95,13 @@ for (const locale of ['en', 'sk']) {
   assert(historical.includes(expectedHistoricalReason), `${locale}: running CT must use historical wording for a past skipped run`)
   assert(!historical.includes(expectedCurrentReason), `${locale}: running CT must not claim it is currently stopped`)
 
+  context.scheduleLastRunReasonCode = 'oci_updates_blocked'
+  const protectedRun = flattenText(render())
+  assert(protectedRun.includes(t('vmLxc.scheduled.reasonOciUpdatesBlocked')))
+  assert(!protectedRun.includes(context.scheduleLastRunReason))
+
   context.scheduleLastRunReasonCode = 'unknown_reason'
   const fallback = flattenText(render(true))
   assert(fallback.includes(context.scheduleLastRunReason), `${locale}: unknown code must retain the raw diagnostic`)
 }
-console.log('PASS scheduled reason i18n: EN/SK structured stopped reason and raw fallback')
+console.log('PASS scheduled reason i18n: EN/SK stopped and OCI protection reasons and raw fallback')

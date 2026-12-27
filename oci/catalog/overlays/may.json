@@ -1,0 +1,17 @@
+{
+  "catalog_ui": {
+    "tagline": {
+      "en_US": "Vehicle manager for fuel and charging logs, expenses, maintenance and reminders."
+    },
+    "description": {
+      "en_US": "May keeps the running costs and service history of your vehicles. It records fuel fill-ups and EV charging, expenses with their receipts, trips and recurring payments, and schedules maintenance by date, mileage or engine hours, with reminders for renewals such as insurance or road tax. Vehicles can be shared with other users through garages with viewer or editor access. Records are imported from Fuelly, Hammond, Clarkson or another May installation, and exported as JSON, a full backup or a PDF report. It also offers a REST API, a calendar subscription, a Home Assistant integration, ntfy notifications and sign-in through an OpenID Connect provider, and can be added to the home screen of a phone as a web app. Data is kept in a SQLite database."
+    },
+    "screenshots": [
+      "https://raw.githubusercontent.com/dannymcc/may/c039d559b56528d181cfd0b7ef4e87c1d0bb75a1/screenshots/dashboard.png",
+      "https://raw.githubusercontent.com/dannymcc/may/c039d559b56528d181cfd0b7ef4e87c1d0bb75a1/screenshots/vehicles.png",
+      "https://raw.githubusercontent.com/dannymcc/may/c039d559b56528d181cfd0b7ef4e87c1d0bb75a1/screenshots/vehicle_details.png",
+      "https://raw.githubusercontent.com/dannymcc/may/c039d559b56528d181cfd0b7ef4e87c1d0bb75a1/screenshots/integrations.png",
+      "https://raw.githubusercontent.com/dannymcc/may/c039d559b56528d181cfd0b7ef4e87c1d0bb75a1/screenshots/import_export.png"
+    ]
+  }
+}

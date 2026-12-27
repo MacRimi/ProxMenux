@@ -1,4 +1,4 @@
-"""Guest archive deletion contract. No real Proxmox commands or backups."""
+"""Guest backup comparison and deletion. No real Proxmox commands or backups."""
 
 import ast
 import copy
@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
 import types
 import unittest
 from unittest.mock import Mock, patch
@@ -177,40 +178,213 @@ class DeletionTests(unittest.TestCase):
                 archives._pvesh(["delete", "/native/path"])
 
 
+class ComparisonTests(unittest.TestCase):
+    def setUp(self):
+        root = tempfile.TemporaryDirectory()
+        self.addCleanup(root.cleanup)
+        self.local = Path(root.name)
+        for folder in ("lxc", "qemu-server"):
+            (self.local / folder).mkdir()
+        local = patch.object(archives, "_LOCAL", self.local)
+        local.start()
+        self.addCleanup(local.stop)
+        self.path = self.local / "lxc/100.conf"
+        self.saved = "meta: ctime=123,uid=abcdefghijklmnopqrst\nmemory: 512\n"
+        self.path.write_text(self.saved)
+        self.row = {"vmid": 100, "content": "backup", "volid": VOLUME, "subtype": "lxc", "protected": 1}
+
+    def compare(self, entries=None, kind="lxc", volume=VOLUME):
+        with patch.object(archives, "_node", return_value="pve1"), patch.object(
+                archives, "_pvesh", side_effect=[entries if entries is not None else [self.row], self.saved]) as run:
+            self.run_pvesh = run
+            return archives.compare_guest_backup(100, kind, volume.split(":")[0], volume)
+
+    def test_compare_protected_archive_excludes_secrets_pending_snapshots_and_metadata(self):
+        self.saved += "mp1: old\nnet0: firewall=0\nargs: private\n#qmdump#map:scsi0:private\n[snap]\ncores: 2\n"
+        self.path.write_text("meta: uid=abcdefghijklmnopqrst,rtime=15\nnet0: firewall=1\nmemory: 1024\n"
+                             "dev0: /dev/private\nlxc.environment: PASSWORD=private\n[PENDING]\nmp1: later\n")
+        self.assertEqual(self.compare(), {"added": ["dev0"], "modified": ["memory", "net0"], "removed": ["mp1"]})
+        self.assertEqual([call.args[0] for call in self.run_pvesh.call_args_list], [
+            ["get", "/nodes/pve1/storage/local/content", "--content", "backup", "--vmid", "100"],
+            ["get", "/nodes/pve1/vzdump/extractconfig", "--volume", VOLUME],
+        ])
+
+    def test_vm_and_lxc_on_both_storages_without_changes_or_cache(self):
+        for kind, group, folder in (("lxc", "ct", "lxc"), ("qemu", "vm", "qemu-server")):
+            path = self.local / folder / "100.conf"
+            for volume in (VOLUME.replace("lxc", kind).replace("tar", "vma") if kind == "qemu" else VOLUME,
+                           f"pbs:backup/{group}/100/2026-10-16T12:00:00Z"):
+                with self.subTest(volume=volume):
+                    self.row.update(volid=volume, subtype=kind)
+                    path.write_text(self.saved)
+                    self.assertEqual(self.compare(kind=kind, volume=volume), {"added": [], "modified": [], "removed": []})
+                    path.write_text(self.saved + "cores: 2\n")
+                    self.assertEqual(self.compare(kind=kind, volume=volume)["added"], ["cores"])
+
+    def test_two_restore_points_use_the_selected_direction_and_one_inventory_per_storage(self):
+        target = self.saved.replace("512", "768") + "cores: 2\nargs: private\n"
+        source = self.saved + "swap: 16\n"
+        self.path.write_text(self.saved + "cpuunits: 101\n")
+        for volume in (OTHER, "pbs:backup/ct/100/2026-10-16T12:00:00Z"):
+            store = volume.split(":")[0]
+            row = dict(self.row, volid=volume)
+            inventories = [[self.row, row]] if store == "local" else [[self.row], [row]]
+            with self.subTest(volume=volume), patch.object(archives, "_node", return_value="pve1"), patch.object(
+                    archives, "_pvesh", side_effect=[*inventories, source, target]) as run:
+                diff = archives.compare_guest_backup(100, "lxc", "local", VOLUME,
+                                                     target_storage=store, target_volid=volume)
+                self.assertEqual(diff, {"added": ["cores"], "removed": ["swap"], "modified": ["memory"]})
+                self.assertEqual(run.call_count, len(inventories) + 2)
+                self.assertEqual([call.args[0][-1] for call in run.call_args_list[-2:]], [VOLUME, volume])
+
+    def test_invalid_or_duplicate_target_does_not_read_guest_data(self):
+        with patch.object(archives, "_pvesh") as run:
+            for store, volume in (("local", VOLUME), ("local", None), (None, OTHER), ("wrong", OTHER),
+                                  ("local", OTHER.replace("100", "101")), ("pbs", "pbs:backup/vm/100/x")):
+                with self.subTest(volume=volume), self.assertRaises(archives.BackupArchiveError):
+                    archives.compare_guest_backup(100, "lxc", "local", VOLUME,
+                                                  target_storage=store, target_volid=volume)
+            run.assert_not_called()
+
+    def test_both_backups_must_match_each_other_and_the_current_guest(self):
+        target = dict(self.row, volid=OTHER)
+        pair = [self.row, target]
+        foreign = self.saved.replace("abcdefghijklmnopqrst", "zzzzzzzzzzzzzzzzzzzz")
+        legacy = "meta: ctime=123\nmemory: 512\n"
+        for live, responses, code in (
+                (self.saved, [[self.row]], 409),
+                (self.saved, [[*pair, target]], 409),
+                (self.saved, [[self.row, dict(target, subtype="qemu")]], 409),
+                (self.saved, [pair, self.saved, "memory: 1024"], 422),
+                (self.saved, [pair, self.saved, foreign], 409),
+                (foreign, [pair, self.saved, self.saved], 409),
+                (legacy, [pair, self.saved, foreign], 409),
+                (self.saved, [pair, self.saved, archives.BackupArchiveError("private", 502)], 502)):
+            self.path.write_text(live)
+            with self.subTest(code=code), patch.object(archives, "_node", return_value="pve1"), patch.object(
+                    archives, "_pvesh", side_effect=responses) as run, self.assertRaises(archives.BackupArchiveError) as err:
+                archives.compare_guest_backup(100, "lxc", "local", VOLUME, target_storage="local", target_volid=OTHER)
+            self.assertEqual(err.exception.code, code)
+            self.assertEqual(run.call_count, len(responses))
+            self.assertNotIn("private", str(err.exception))
+
+    def test_unavailable_stale_or_ambiguous_backup_is_not_extracted(self):
+        for entries in ([], [self.row, self.row], [dict(self.row, content="images")], [dict(self.row, vmid=101)],
+                        [dict(self.row, subtype="qemu")], [dict(self.row, volid=OTHER)]):
+            with self.assertRaises(archives.BackupArchiveError) as error:
+                self.compare(entries)
+            self.assertEqual(error.exception.code, 409)
+            self.assertEqual(self.run_pvesh.call_count, 1)
+
+    def test_invalid_ids_kinds_paths_and_cross_guest_volumes_never_reach_proxmox(self):
+        with patch.object(archives, "_pvesh") as run:
+            for args in ((99, "lxc", "local", VOLUME), (100, "../", "local", VOLUME),
+                         (100, "qemu", "local", VOLUME), (100, "lxc", "local", VOLUME.replace("100", "1000")),
+                         (100, "lxc", "local", VOLUME + "/../config"), (100, "lxc", "pbs", VOLUME),
+                         (100, "qemu", "pbs", "pbs:backup/ct/100/x"), (100, "lxc", "pbs", "pbs:backup/vm/100/x")):
+                with self.assertRaises(archives.BackupArchiveError):
+                    archives.compare_guest_backup(*args)
+            run.assert_not_called()
+
+    def test_reused_id_legacy_identity_missing_config_and_command_errors(self):
+        self.saved = "meta: ctime=123\nmemory: 512\n"
+        self.assertEqual(self.compare()["modified"], [])
+        for self.saved, code in (("meta: ctime=124\nmemory: 512", 409),
+                                 ("meta: ctime=123,uid=zzzzzzzzzzzzzzzzzzzz\nmemory: 512", 409),
+                                 ("memory: 512", 422), ("meta: ctime=0\nmemory: 512", 422),
+                                 ("meta: ctime=123,ctime=123\nmemory: 512", 422),
+                                 ("meta: uid=broken,ctime=123\nmemory: 512", 422),
+                                 ("memory: 128\nmemory: 512", 502), ("", 502), (None, 502),
+                                 (archives.BackupArchiveError("private secret", 502), 502)):
+            with self.assertRaises(archives.BackupArchiveError) as error:
+                self.compare()
+            self.assertEqual(error.exception.code, code)
+            self.assertNotIn("private", str(error.exception))
+
+    def test_removed_or_concurrently_modified_guest_has_no_result(self):
+        for current in (FileNotFoundError(), self.saved + "cores: 2\n"):
+            with patch.object(Path, "read_text", side_effect=[self.saved, current]), self.assertRaises(
+                    archives.BackupArchiveError) as error:
+                self.compare()
+            self.assertEqual(error.exception.code, 409)
+
+
 class RouteTests(unittest.TestCase):
     """Compile the real route bodies/decorators without starting host services."""
     def setUp(self):
+        log = patch.dict(sys.modules, access_log=Mock())
+        log.start()
+        self.addCleanup(log.stop)
         auth = types.ModuleType("auth_manager")
         auth.load_auth_config = lambda: {"enabled": True}
         auth.access_mode = lambda config=None: "password"
         auth.verify_token = lambda token: "tester" if token == "admin" else None
-        auth.verify_token_full = lambda token: ("tester", "full_admin" if token == "admin" else "read_only")
-        auth.profile_for = lambda mode, username=None, scope=None: {"full_admin": "admin", "read_only": "observer"}.get(scope)
+        auth.verify_token_full = lambda token: ("tester", token)
+        auth.profile_for = lambda mode, username=None, scope=None: {
+            "admin": "admin", "reader": "observer", "backup": "custom:guests:backup", "operator": "custom:guests:guests"
+        }.get(scope)
         spec = importlib.util.spec_from_file_location("guest_backup_test_middleware", SCRIPTS / "jwt_middleware.py")
         middleware = importlib.util.module_from_spec(spec)
         with patch.dict(sys.modules, auth_manager=auth):
             spec.loader.exec_module(middleware)
         self.app = Flask(__name__)
         self.service = Mock(return_value={"results": []})
+        self.compare = Mock(return_value={"added": [], "removed": [], "modified": ["cores"]})
         self.status = Mock(return_value={"volid": VOLUME, "status": "deleted"})
         self.invalidate = Mock()
         self.namespace = {"app": self.app, "require_admin_scope": middleware.require_admin_scope,
+                          "require_auth": middleware.require_auth, "compare_guest_backup": self.compare,
                           "request": request, "jsonify": jsonify, "BackupArchiveError": archives.BackupArchiveError,
                           "delete_guest_backups": self.service, "guest_backup_deletion_status": self.status,
                           "_vm_cache_invalidate": self.invalidate, "_vm_backups_cache": {}}
         source = ast.parse((SCRIPTS / "flask_server.py").read_text())
-        wanted = {"api_delete_vm_backups", "api_vm_backup_deletion_status"}
+        wanted = {"api_delete_vm_backups", "api_vm_backup_deletion_status", "api_compare_vm_backup"}
         routes = [node for node in source.body if isinstance(node, ast.FunctionDef) and node.name in wanted]
-        self.assertEqual(len(routes), 2)
+        self.assertEqual(len(routes), 3)
         exec(compile(ast.Module(body=routes, type_ignores=[]), "flask_server.py", "exec"), self.namespace)
         self.client = self.app.test_client()
 
-    def test_both_routes_reject_unauthenticated_and_read_only_requests(self):
+    def test_routes_reject_unauthenticated_and_read_only_requests(self):
         for headers, status in (({}, 401), ({"Authorization": "Bearer reader"}, 403)):
             self.assertEqual(self.client.post("/api/vms/100/backups/delete", json={}, headers=headers).status_code, status)
             self.assertEqual(self.client.get("/api/vms/100/backups/delete-status?task=x", headers=headers).status_code, status)
+            self.assertEqual(self.client.get("/api/vms/100/backups/compare", headers=headers).status_code, status)
+        self.compare.assert_not_called()
         self.service.assert_not_called()
         self.status.assert_not_called()
+        self.invalidate.assert_not_called()
+
+    def test_second_volume_requires_both_parameters_and_backup_permission(self):
+        url = f"/api/vms/100/backups/compare?volid={VOLUME}&storage=local&kind=lxc"
+        pair = url + f"&target_storage=local&target_volid={OTHER}"
+        headers = {"Authorization": "Bearer backup"}
+        self.assertEqual(self.client.get(pair, headers={"Authorization": "Bearer operator"}).status_code, 403)
+        for invalid in (url + "&target_storage=local", url + f"&target_volid={OTHER}",
+                        pair + "&target_storage=local", pair + f"&target_volid={OTHER}"):
+            self.assertEqual(self.client.get(invalid, headers=headers).status_code, 400)
+        self.compare.assert_not_called()
+        response = self.client.get(pair, headers=headers)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.headers["Cache-Control"], "no-store")
+        self.compare.assert_called_once_with(100, volid=VOLUME, storage="local", kind="lxc",
+                                             target_storage="local", target_volid=OTHER)
+        self.invalidate.assert_not_called()
+
+    def test_comparison_requires_backup_permission_one_volume_and_no_cache(self):
+        url = f"/api/vms/100/backups/compare?volid={VOLUME}&storage=local&kind=lxc"
+        self.assertEqual(self.client.get(url, headers={"Authorization": "Bearer operator"}).status_code, 403)
+        headers = {"Authorization": "Bearer backup"}
+        for extra in ("&kind=qemu", "&path=/tmp", "&volid=other"):
+            self.assertEqual(self.client.get(url + extra, headers=headers).status_code, 400)
+        self.compare.assert_not_called()
+        response = self.client.get(url, headers=headers)
+        self.assertEqual(response.json, self.compare.return_value)
+        self.assertEqual(response.headers["Cache-Control"], "no-store")
+        self.compare.assert_called_once_with(100, volid=VOLUME, storage="local", kind="lxc")
+        self.compare.side_effect = archives.BackupArchiveError("Unavailable", 422)
+        response = self.client.get(url, headers=headers)
+        self.assertEqual(response.status_code, 422)
+        self.assertEqual(response.headers["Cache-Control"], "no-store")
         self.invalidate.assert_not_called()
 
     def test_admin_route_passes_payload_and_invalidates_even_after_errors(self):

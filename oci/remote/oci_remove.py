@@ -17,9 +17,11 @@ import socket
 import subprocess
 import sys
 
+from allocate_private_network import private_networks
 import oci_image_cache as image_cache
 import oci_work_backup as work_backup
 import oci_instances as instances
+import oci_operation_notice
 import oci_compose_jobs as compose_jobs
 import oci_stack_public_routes as public_routes
 from oci_installation_state import parse_config
@@ -121,11 +123,30 @@ def granted_directories_of(records):
     return paths
 
 
-def private_network(primary):
+def private_network(primary, config=None):
     """The private network the installation created, as (bridge, subnet), or
     None: the one allocated for its stack, or the one an application of the
     Arr suite or a member left without its stack is attached to. An ordinary
     application never created one, whatever its address."""
+    if instances.unpublished_member(primary):
+        # A plan alone is not evidence. The orphan sweep has no live member.
+        if not config:
+            return None
+        live = _private_interface(config.decode())
+        if not live:
+            return None
+        bridge, address = live
+        network = bridge, str(address.network)
+        deployment = primary.get('deployment') or {}
+        if primary.get('observed') or deployment.get('native_config'):
+            return network if _private_leg(primary) == network else None
+        # The installer saved the allocated bridge and member address before
+        # creating the CT. A failed first start can precede its first observation.
+        plan = deployment.get('network')
+        if (isinstance(plan, dict) and plan.get('bridge') == bridge and plan.get('ipv4') == str(address)
+                and (bridge, address.network) in private_networks()):
+            return network
+        return None
     network = ((primary.get('stack') or {}).get('deployment') or {}).get('network') or {}
     bridge = network.get('private_bridge')
     subnet = network.get('private_subnet')
@@ -156,31 +177,33 @@ def private_network(primary):
     return bridge, str(ipaddress.ip_network(subnet))
 
 
-def _private_leg(record):
-    """The leg a container has on a private network ProxMenux creates, as
-    (bridge, subnet), read from the configuration its record saw. None when
-    there is no such leg or more than one."""
-    legs = set()
-    for text in ((record.get('observed') or {}).get('config'), (record.get('deployment') or {}).get('native_config')):
-        if not isinstance(text, str):
-            continue
-        for line in text.splitlines():
-            if line.startswith('['):
-                break
-            key, separator, value = line.partition(': ')
-            if not (separator and re.fullmatch(r'net[0-9]+', key)):
-                continue
-            options = dict(item.split('=', 1) for item in value.split(',') if '=' in item)
-            try:
-                address = ipaddress.ip_interface(options.get('ip', ''))
-            except ValueError:
-                continue
-            if address.version == 4 and re.fullmatch(r'vmbr[0-9]+', options.get('bridge', '')) \
-                    and address.network.subnet_of(PRIVATE_STACK_NETWORK):
-                legs.add((options['bridge'], str(address.network)))
-        if legs:
+def _private_interface(text):
+    """The single private interface in the active configuration, if unambiguous."""
+    found = None
+    for line in text.splitlines():
+        if line.startswith('['):
             break
-    return legs.pop() if len(legs) == 1 else None
+        key, separator, value = line.partition(': ')
+        if not (separator and re.fullmatch(r'net[0-9]+', key)):
+            continue
+        options = dict(item.split('=', 1) for item in value.split(',') if '=' in item)
+        try:
+            address = ipaddress.ip_interface(options.get('ip', ''))
+        except ValueError:
+            continue
+        if address.version == 4 and re.fullmatch(r'vmbr[0-9]+', options.get('bridge', '')) \
+                and address.network.subnet_of(PRIVATE_STACK_NETWORK):
+            if found:
+                return None
+            found = options['bridge'], address
+    return found
+
+
+def _private_leg(record):
+    """The (bridge, subnet) the record observed, never inferred from a plan."""
+    text = (record.get('observed') or {}).get('config') or (record.get('deployment') or {}).get('native_config')
+    leg = _private_interface(text) if isinstance(text, str) else None
+    return (leg[0], str(leg[1].network)) if leg else None
 
 
 GUEST_LINK = re.compile(r'(?:veth|tap|fwpr|fwln)[0-9].*')
@@ -522,6 +545,8 @@ def _sweep_absent(root, vmid, node, hookscripts, hold=True):
     record = instances.read(root, vmid) if instances.has_contract(root, vmid) else None
     route_identity = None
     if record is not None:
+        if instances.unpublished_member(record) and _assembling(record):
+            return False
         if instances.operation_pending(record) or not release_host_resources(root, record, {vmid}, hold):
             return False
         if shared:
@@ -601,6 +626,8 @@ def _sweep_replaced(root, vmid, guests, hookscripts, unmarked=False):
     record = instances.read(root, vmid)
     if instances.operation_pending(record) or record.get('status') in instances.ACTIVE:
         return False
+    if instances.unpublished_member(record) and _assembling(record):
+        return False
     if _stack_bound(root, vmid, record):
         return False
     vm = guests.get(vmid) == 'qemu' or any(CLUSTER_NODES.glob(f'*/qemu-server/{int(vmid)}.conf'))
@@ -635,6 +662,8 @@ def retire_replaced(root, vmid):
     now: a container carrying another installation, or one without the mark
     whose disks, mount points, network or image differ from those it saw.
     What the sweep would is released with it. False when the record is kept."""
+    if vmid in instances.pending_assembly_members(root):
+        return False
     hookscripts = []
     if not _sweep_replaced(root, vmid, {}, hookscripts, unmarked=True):
         return False
@@ -652,6 +681,8 @@ def retire_absent(root, vmid):
         return False
     hookscripts = []
     try:
+        if vmid in instances.pending_assembly_members(root):
+            return False
         if _sweep_absent(root, vmid, this_node(), hookscripts, hold=False):
             release_shared_host_files(hookscripts)
     except (OSError, ValueError, KeyError, TypeError, RuntimeError, subprocess.SubprocessError):
@@ -659,7 +690,7 @@ def retire_absent(root, vmid):
     return not instances.has_contract(root, vmid)
 
 
-def sweep_orphans(root):
+def sweep_orphans(root, *, warnings=None):
     """Leftovers of containers that exist on no node of the cluster: the
     record of one deleted from the Proxmox interface, and files an earlier
     removal left behind; and records whose VMID another guest holds now. A
@@ -698,7 +729,13 @@ def sweep_orphans(root):
             found.add(int(path.stem))
     node = this_node()
     cleaned, hookscripts = [], []
-    for vmid in sorted(found):
+    try:
+        pending = instances.pending_assembly_members(root) if root.is_dir() else set()
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        if warnings is not None:
+            warnings.append(str(error))
+        return []
+    for vmid in sorted(found - pending):
         try:
             if vmid in guests or instances.guest_exists(vmid):
                 done = _sweep_replaced(root, vmid, guests, hookscripts)
@@ -909,7 +946,56 @@ def _role(member, primary_id, members, record):
     return translate('{name} container').format(name=name) if name else translate('container')
 
 
-def removal_plan(root, vmid, reader=None, answers=None):
+def incomplete_token(record, config):
+    """Tie confirmation to the member, its state, disks and private network."""
+    settings = {k: v for k, v in current_settings(config).items()
+                if re.fullmatch(r'rootfs|hostname|(?:mp|unused|net)[0-9]+', k)}
+    return instances.sha(json.dumps([record['vmid'], record['installation_id'], record['status'],
+                                     settings, private_network(record, config)], sort_keys=True).encode())
+
+
+def _assembling(record):
+    """The stack coordinator outlives each individual installer's registry lock."""
+    owner = record['deployment'].get('stack_installer')
+    if oci_operation_notice.alive(record.get('installer')) or oci_operation_notice.alive(owner):
+        return True
+    if isinstance(owner, dict) and owner.get('start') is not None:
+        return False
+    # Older generic installs did not save their coordinator. Wait for any
+    # such installer to finish rather than guessing which VMIDs it owns.
+    for path in oci_operation_notice.PROC.glob('[0-9]*/cmdline'):
+        try:
+            args = path.read_bytes().split(b'\0', 2)
+        except (FileNotFoundError, ProcessLookupError):
+            continue
+        if len(args) > 1 and os.path.basename(args[1]) == b'install_generic_stack.py':
+            return True
+    return False
+
+
+def _required_by(record):
+    """A startup hook may already be installed before the first health check."""
+    for path in STACK_CONTRACTS.glob('proxmenux-stack-*.json'):
+        match = re.fullmatch(r'proxmenux-stack-([0-9]+)\.json', path.name)
+        if not match or path.is_symlink():
+            continue
+        primary = int(match[1])
+        if primary == record['vmid']:
+            continue
+        contract = json.loads(path.read_text())
+        if not isinstance(contract, dict) or not isinstance(contract.get('dependencies'), list):
+            raise ValueError(translate('Invalid stack contract'))
+        dependencies = contract['dependencies']
+        if any(isinstance(item, dict) and item.get('vmid') == record['vmid']
+               and item.get('installation_id', record['installation_id']) == record['installation_id']
+               for item in dependencies):
+            config = instances.guest_config(primary)
+            if config and STACK_HOOK in current_settings(config.encode()).get('hookscript', ''):
+                return primary
+    return None
+
+
+def removal_plan(root, vmid, reader=None, answers=None, incomplete=None):
     """What a removal does with each container of the installation, checked
     before anything is touched: 'destroy' its container, 'gone' when no guest
     holds the VMID (or a VM does), 'other' when another container holds it
@@ -924,6 +1010,18 @@ def removal_plan(root, vmid, reader=None, answers=None):
     reader = reader or guest_config
     answers = answers or {}
     primary_id, primary, members = members_of(root, vmid)
+    unpublished = instances.unpublished_member(primary)
+    if incomplete is not None and (not unpublished or members != [vmid]):
+        raise ValueError(translate('The selected CT does not match its OCI record. Its configuration will not be modified or deleted.'))
+    if unpublished and _assembling(primary):
+        raise ValueError(translate('The OCI record was kept: an operation of this application is under way.'))
+    if unpublished or primary.get('stack') or primary.get('stack_member'):
+        if instances.pending_assembly_members(root).intersection(members):
+            raise ValueError(translate('Stack registration is pending. Its containers cannot be removed separately.'))
+    if unpublished:
+        required = _required_by(primary)
+        if required is not None:
+            raise ValueError(translate('CT {vmid} needs this container to start. Review that CT first.').format(vmid=required))
     plan, unconfirmed = [], []
     for member in members:
         record = member_record(root, member, primary_id, primary)
@@ -931,6 +1029,9 @@ def removal_plan(root, vmid, reader=None, answers=None):
             raise ValueError(translate('An operation of this installation has not finished; '
                                        'recover it from the management menu before removing it'))
         config = reader(member)
+        if unpublished and (not config or instances.identity(config) != primary['installation_id']
+                            or incomplete != incomplete_token(primary, config)):
+            raise ValueError(translate('The selected CT does not match its OCI record. Its configuration will not be modified or deleted.'))
         if record is None:
             if config is not None and member != primary_id and instances.identity(config) in _listed(primary, member):
                 raise ValueError(f"{translate('The container belongs to this application but its saved record is missing or unreadable; delete the container in Proxmox, or restore its record, to remove the application:')} "
@@ -1002,16 +1103,20 @@ def _remove_routes(member, identity):
         return False
 
 
-def remove(root, vmid, answers=None):
-    primary_id, primary, plan = removal_plan(root, vmid, answers=answers)
+def remove(root, vmid, answers=None, incomplete=None):
+    if incomplete is not None:
+        # The approval is for one VMID only. Re-read its configuration after
+        # waiting for the watchdog, not before a potentially long wait.
+        instances.await_watchdog_start([vmid])
+    primary_id, primary, plan = removal_plan(root, vmid, answers=answers, incomplete=incomplete)
     refuse_high_availability(plan)
-    instances.await_watchdog_start([member for member, _, _, _ in plan])
+    if incomplete is None:
+        instances.await_watchdog_start([member for member, _, _, _ in plan])
     owned = [record for _, record, _, _ in plan if record is not None]
     kept = host_directories_of(owned)
     granted = granted_directories_of(owned)
-    network = private_network(primary)
+    network = private_network(primary, plan[0][2] if incomplete else None)
     leftover = leftover_member(primary)
-    incomplete = False
     for member, record, config, state in plan:
         if state == 'destroy' and instances.identity(config) is None:
             # Its own container: it carries the mark again until it is gone.
@@ -1020,7 +1125,8 @@ def remove(root, vmid, answers=None):
                 msg_ok(f"{translate('ProxMenux mark restored in the Notes of the container:')} CT {member}")
             except (OSError, subprocess.SubprocessError):
                 msg_warn(f"{translate('Could not restore the ProxMenux mark in the Notes of the container:')} CT {member}")
-    msg_info(translate('Removing the containers...'))
+    msg_info(translate('Removing the container...') if incomplete else translate('Removing the containers...'))
+    incomplete = False
     hookscripts, removed = [], set()
     # The private networks created from Modify that these containers were on.
     own_bridges = set().union(*(extra_network.bridges_of(config) for _, _, config, state in plan
@@ -1133,6 +1239,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('vmid', type=int)
     parser.add_argument('--root', type=Path, default=instances.ROOT)
+    parser.add_argument('--incomplete', metavar='TOKEN')
     # Containers without the mark whose configuration changed, as a person
     # answered whether each one is still part of the application.
     parser.add_argument('--confirmed', type=int, action='append', default=[], metavar='VMID')
@@ -1145,15 +1252,22 @@ def main():
     try:
         with instances.locked(args.root, timeout=instances.OPERATION_WAIT):
             answers = {**dict.fromkeys(args.kept, False), **dict.fromkeys(args.confirmed, True)}
-            incomplete = remove(args.root, args.vmid, answers)
+            if args.incomplete is None:
+                incomplete = remove(args.root, args.vmid, answers)
+            else:
+                incomplete = remove(args.root, args.vmid, answers, incomplete=args.incomplete)
     except BlockingIOError as error:
         msg_error(instances.busy_reason(error, translate('Another OCI operation is using the instance registry')))
         return 1
     except (OSError, ValueError, KeyError, RuntimeError, subprocess.CalledProcessError) as error:
         msg_error(str(error) or type(error).__name__)
         return 1
-    msg_ok(translate('Removal command finished; review any warnings above.') if incomplete
-           else translate('The application was removed'))
+    if incomplete:
+        msg_ok(translate('Removal command finished; review any warnings above.'))
+    elif args.incomplete:
+        msg_ok(translate('The selected container was removed'))
+    else:
+        msg_ok(translate('The application was removed'))
     return 0
 
 

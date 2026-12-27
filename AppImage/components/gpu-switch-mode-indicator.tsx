@@ -17,6 +17,8 @@ interface GpuSwitchModeIndicatorProps {
   onToggle?: (e: React.MouseEvent) => void
   className?: string
   sriovInfo?: SriovInfo
+  // The Intel iGPU SR-IOV set up by ProxMenux: its PF and the VFs of that PF.
+  sriovManaged?: boolean
 }
 
 export function GpuSwitchModeIndicator({
@@ -26,6 +28,7 @@ export function GpuSwitchModeIndicator({
   onToggle,
   className,
   sriovInfo,
+  sriovManaged = false,
 }: GpuSwitchModeIndicatorProps) {
   const t = useT()
 
@@ -377,7 +380,9 @@ export function GpuSwitchModeIndicator({
         </span>
         <span className="text-sm text-muted-foreground">
           {isSriovActive
-            ? t("hardware.gpuSwitch.virtualFunctionsExternal")
+            ? sriovManaged
+              ? t("hardware.gpuSwitch.virtualFunctionsProxMenux")
+              : t("hardware.gpuSwitch.virtualFunctionsExternal")
             : isLxcActive
               ? t("hardware.gpuSwitch.nativeDriverActive")
               : isVmActive

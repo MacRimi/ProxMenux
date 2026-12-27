@@ -104,7 +104,6 @@
         "notes": "PNG, JPEG, WebP oder GIF bis 2 MB. Erscheint als Kreis im Kopfbereich und im Profil. Ohne Bild wird der erste Buchstabe des Anzeigenamens oder Benutzernamens auf farbigem Hintergrund gezeigt. Im Profil können Sie das Bild später hochladen, ersetzen oder entfernen."
       }
     ],
-    "createImageAlt": "Formular mit verpflichtendem Benutzernamen und Passwort sowie optionalem Anzeigenamen und Avatar-Upload",
     "createImageCaption": "Formular zur Ersteinrichtung. Anzeigename und Avatar sind optional. Ohne Angaben wird das Konto angelegt und im Kopfbereich ein Kreis mit einem Buchstaben angezeigt.",
     "saveCalloutTitle": "Einmal speichern, bis zu drei API-Aufrufe",
     "saveCalloutBody": "Zuerst sendet das Formular <code>POST /api/auth/setup</code> mit Benutzername und Passwort. Mit dem neuen JWT folgen gegebenenfalls <code>PUT /api/auth/profile</code> für den Anzeigenamen und <code>POST /api/auth/profile/avatar</code> für das Bild. Fehler beim Profil verhindern die Kontoerstellung nicht; das Profil lässt sich später ergänzen.",
@@ -147,7 +146,6 @@
       "<strong>Sitzungstoken zur Anmeldung:</strong> 24 Stunden gültig. Ausgestellt über <code>POST /api/auth/login</code>.",
       "<strong>API-Token für Integrationen:</strong> 365 Tage gültig. Ausgestellt über <code>POST /api/auth/generate-api-token</code>. Weitere Informationen im nächsten Abschnitt."
     ],
-    "loginImageAlt": "Anmeldebildschirm nach der Konfiguration der Authentifizierung angezeigt - Benutzername und Passwortfelder",
     "loginImageCaption": "Sobald die Authentifizierung konfiguriert ist, beginnt hier jeder Besuch des Dashboards. Wenn 2FA aktiviert ist, fragt der Bildschirm in einem zweiten Schritt nach dem akzeptierten Passwort nach dem 6-stelligen Code.",
     "loginFlowTitle": "Loginfluss",
     "twofaIntro": "Mit 2FA antwortet derselbe Aufruf zunächst mit <code>requires_totp: true</code>. Senden Sie ihn erneut mit dem sechsstelligen Code:",
@@ -232,7 +230,7 @@
     "actionItems": [
       "<strong>Skripte und Werkzeuge ausführen</strong>: ProxMenux scripts, Lynis, SMART-Tests, Prüfläufe und App-Bereitstellungen.",
       "<strong>VMs und LXC steuern</strong>: Gäste und ihre Apps starten, stoppen und bearbeiten.",
-      "<strong>Backups verwalten</strong>: Backup-Jobs des Hosts und der Gäste, PBS-Server, Wiederherstellungen und Archiv-Downloads.",
+      "<strong>Backups verwalten</strong>: Backup-Jobs des Hosts und der Gäste, gesendet an die Ziele, die ein Administrator eingerichtet hat. Ziele und PBS-Verbindungen hinzufügen oder entfernen, ein Host-Backup wiederherstellen oder herunterladen sowie den PBS-Verschlüsselungsschlüssel einrichten, ändern, entfernen oder herunterladen ist Administratoren vorbehalten.",
       "<strong>Aktualisieren</strong>: Updates des Hosts, von ProxMenux, von LXC und von Apps.",
       "<strong>Terminals öffnen</strong>: Terminals des Hosts, von LXC und von VMs."
     ],
@@ -429,7 +427,8 @@
     ],
     "flowBody": "Die Anmeldung verwendet den Autorisierungscodefluss mit PKCE (<code>S256</code>) und einer Nonce und akzeptiert ID-Token, die mit <code>RS256</code> oder <code>ES256</code> signiert sind. Der Rückruf übergibt dem Browser einen einmaligen Code, der 30 Sekunden lang gültig ist und den nur der Browser, der die Anmeldung gestartet hat, für eine Sitzung austauschen kann. Die Sitzung gehört zur Identität <code>oidc:&lt;sub&gt;</code> und hat das Profil ihres Betreffs. Das Zertifikat des Anbieters wird gegen den CA-Speicher des Hosts (<code>/etc/ssl/certs/ca-certificates.crt</code>) geprüft;Ein Anbieter mit einem Zertifikat von einer internen Zertifizierungsstelle muss diese Zertifizierungsstelle mit <code>update-ca-certificates</code> hinzufügen.",
     "saveTitle": "Durch das Speichern der Einstellungen werden die OIDC-Sitzungen beendet",
-    "saveBody": "Bei jedem Speichern der OpenID Connect-Einstellungen, einschließlich einer Profiländerung, werden alle offenen OIDC-Sitzungen beendet und die neuen Einstellungen gelten ab der nächsten Anmeldung. Durch das Entfernen eines Betreffs aus der Liste wird dessen Zugriff beendet."
+    "saveBody": "Bei jedem Speichern der OpenID Connect-Einstellungen, einschließlich einer Profiländerung, werden alle offenen OIDC-Sitzungen beendet und die neuen Einstellungen gelten ab der nächsten Anmeldung. Durch das Entfernen eines Betreffs aus der Liste wird dessen Zugriff beendet.",
+    "onlyBody": "Nach der Anmeldung als Administrator über OIDC kannst du <strong>OpenID Connect voraussetzen</strong> separat aktivieren. Das lokale Konto und dessen zweiter Faktor bleiben erhalten. Dadurch werden lokale Passwörter und die Anmeldung über Proxmox einschließlich Tickets gesperrt. API-Tokens bleiben gültig. Zum Bearbeiten des Anbieters oder zur Wiederherstellung des Zugangs diese Option hier deaktivieren oder auf dem Host unter Einstellungen → Passwortanmeldung am Monitor wiederherstellen wählen."
   },
   "https": {
     "heading": "HTTPS",
@@ -443,10 +442,10 @@
   },
   "gateway": {
     "heading": "Sicheres Gateway (Tailscale)",
-    "intro": "Ein Reverse-Proxy ermöglicht Fernzugriff. <strong>Secure Gateway</strong> bietet Zugriff ohne Veröffentlichung von TCP 8008: Ein Alpine-LXC führt <a>Tailscale</a> als Subnetz-Router aus. Die LAN-IP des Hosts ist über genehmigte Subnetzrouten und Tailnet-Zugriffsregeln erreichbar.",
+    "intro": "Ein Reverse-Proxy ermöglicht Fernzugriff. <strong>Secure Gateway</strong> bietet Zugriff ohne Veröffentlichung von TCP 8008: Ein Container führt <a>Tailscale</a> als Subnetz-Router aus, standardmäßig ein Alpine-LXC oder die offizielle Tailscale-OCI-App. Die LAN-IP des Hosts ist über genehmigte Subnetzrouten und Tailnet-Zugriffsregeln erreichbar.",
     "calloutTitle": "Warum dies bequem ist",
     "calloutBody": "Die LAN-URL <code>http://&lt;proxmox-lan-ip&gt;:8008</code> über die genehmigte Route verwenden. Tailscale-Subnetz-Router nutzen standardmäßig SNAT. Der Monitor sieht daher üblicherweise die LAN-IP des Gateways statt der Clientadresse <code>100.x.y.z</code>. Protokoll und Fail2Ban erkennen die tatsächlich am Host ankommende Quelladresse.",
-    "deployBody": "Auf einer Seite LXC-Speicher wählen, einen unter <a>login.tailscale.com/admin/settings/keys</a> erzeugten Tailscale-Schlüssel einfügen, Subnetze wählen und bereitstellen. Der LXC wird in etwa 30 Sekunden eingerichtet und im Tailnet registriert.",
+    "deployBody": "Der Assistent fragt nach einem unter <a>login.tailscale.com/admin/settings/keys</a> erzeugten Tailscale-Schlüssel, den anzukündigenden Subnetzen und dem Containertyp. Der standardmäßige Alpine-LXC wird auf dem gewählten Speicher angelegt, in etwa 30 Sekunden eingerichtet und im Tailnet registriert. Bei der offiziellen Tailscale-OCI-App läuft das Installationsprogramm von OCI manager in einem Terminal, danach verbindet Monitor den Knoten mit demselben Schlüssel und denselben Optionen.",
     "outro": "Bereitstellung, Subnetzrouten, Tailscale-ACLs und Exit-Node-Modus stehen unter <link>Dashboard → Sicherheit → Secure Gateway</link>. Dort befindet sich auch der Assistent. Diese Seite beschreibt den Zugriff."
   },
   "proxy": {

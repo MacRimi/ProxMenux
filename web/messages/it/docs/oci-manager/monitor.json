@@ -142,6 +142,10 @@
               [
                 "Aggiornamenti pianificati",
                 "L’immagine viene aggiornata all’ora scelta solo se il registro ne pubblica una nuova, con la possibilità di attendere che abbia 1, 3, 7 o 14 giorni. Le impostazioni modificate in Proxmox vengono conservate."
+              ],
+              [
+                "Blocca gli aggiornamenti",
+                "Modifica questa opzione nel container principale. Ogni container mantiene la propria immagine anche durante gli aggiornamenti pianificati. Continuerai a ricevere le notifiche."
               ]
             ]
           }

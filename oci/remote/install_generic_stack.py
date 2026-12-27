@@ -28,6 +28,7 @@ from allocate_private_network import allocate_network, existing_bridges, existin
 import oci_halt_relay
 import oci_instances
 import oci_nested_mounts
+import oci_operation_notice
 import oci_stack_public_routes
 from oci_ui import translate, msg_info, msg_ok, msg_warn, msg_error, msg_info2, stop_spinner, log
 import oci_mount_lock
@@ -204,6 +205,9 @@ def create_service(service, directory):
     child_plan = copy.deepcopy(service['deployment'])
     child_plan['mounts'] = []
     child_plan['stack_managed'] = True
+    # Between children and during the final health checks the child installer
+    # has released the registry. Publication replaces this temporary plan.
+    child_plan['stack_installer'] = oci_operation_notice.process()
     write_json(deployment, child_plan)
     # The child shares this run log; its steps are relayed as they are drawn
     # (spinner frames included) and its result line is kept (one stack result).

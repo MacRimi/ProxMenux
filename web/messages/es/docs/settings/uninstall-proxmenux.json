@@ -14,6 +14,10 @@
     "title": "Afecta solo a la instalación de ProxMenux — no a tus VMs / CTs / almacenamiento",
     "body": "Desinstalar ProxMenux elimina sus scripts, el lanzador del menú, el servicio Monitor y restaura las copias de /root/.bashrc y /etc/motd que hizo Post-Install, si existen. <strong>No modifica tus máquinas virtuales, contenedores, almacenamiento, configuración de red, Fail2Ban, el controlador NVIDIA ni nada más que hayas instalado mediante ProxMenux.</strong> Todo ello permanece como está."
   },
+  "optimizationsWarn": {
+    "title": "Revierte antes las optimizaciones",
+    "body": "Las optimizaciones post-instalación siguen aplicadas después de eliminar ProxMenux y ya no queda nada para revertirlas. Si hay alguna registrada, el desinstalador la muestra y vuelve a preguntar antes de seguir. Para revertirlas, usa primero <strong>Post-Install → Desinstalar optimizaciones</strong>."
+  },
   "flow": {
     "heading": "El proceso de desinstalación",
     "items": [

@@ -40,6 +40,8 @@ def configuration():
     local = auth_manager.load_auth_config()
     if not local.get("enabled") or not local.get("password_hash") or local.get("declined"):
         return jsonify(error="Configure and enable local password authentication first."), 409
+    if request.method == "PUT" and auth_manager.oidc_only():
+        return jsonify(error="Restore password sign-in before editing the provider."), 409
     try:
         data = oidc.save_config(request.get_json(silent=True)) if request.method == "PUT" else oidc.public_config()
         if request.method == "PUT":
@@ -47,11 +49,51 @@ def configuration():
             identity = getattr(g, "identity", None) or {}
             access_log.record("oidc.config", identity.get("username"),
                               detail={"enabled": data.get("enabled"), "subjects": len(data.get("allowed_subjects", []))})
-        return _private(jsonify(success=True, **data))
+        return _private(jsonify(success=True, oidc_only=auth_manager.oidc_only(),
+                                oidc_session=_oidc_session(), **data))
     except oidc.OIDCError as exc:
         return _private(jsonify(error=str(exc))), 400
     except OSError:
         return _private(jsonify(error="Could not save OIDC configuration.")), 500
+
+
+def _oidc_session():
+    # Prove this provider and this revision have actually signed in an
+    # administrator. A successful discovery request alone is not enough.
+    token = request.headers.get("Authorization", "").split()
+    username = (getattr(g, "identity", None) or {}).get("username") or ""
+    if len(token) != 2 or not username.startswith(auth_manager.OIDC_PREFIX):
+        return False
+    user, _ = auth_manager.verify_token_full(token[1], require_oidc=True)
+    return bool(user and user == g.identity["username"])
+
+
+@oidc_bp.route("/api/auth/oidc/login-policy", methods=["PUT"])
+@require_admin_scope
+def login_policy():
+    """Keep local users, their 2FA and their API tokens available for recovery."""
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or not isinstance(data.get("oidc_only"), bool):
+        return jsonify(error="An oidc_only flag is required."), 400
+    only = data["oidc_only"]
+    with auth_manager.LOGIN_POLICY_LOCK:
+        local = auth_manager.load_auth_config()
+        if not local.get("enabled") or not local.get("password_hash") or local.get("declined"):
+            return jsonify(error="Configure and enable local password authentication first."), 409
+        if only and not _oidc_session():
+            return jsonify(error="Sign in as an administrator through OpenID Connect first."), 403
+        if auth_manager.oidc_only() != only:
+            path = auth_manager.CONFIG_DIR / "oidc-only"
+            try:
+                if only:
+                    path.touch(mode=0o600, exist_ok=False)
+                else:
+                    path.unlink()
+            except OSError:
+                return jsonify(error="Could not save the sign-in policy."), 500
+            import access_log
+            access_log.record("oidc.config", g.identity["username"], detail={"oidc_only": only})
+    return _private(jsonify(success=True, oidc_only=only))
 
 
 @oidc_bp.route("/api/auth/oidc/start")

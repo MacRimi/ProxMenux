@@ -389,7 +389,7 @@
       "title": "Konzolový sprievodca",
       "blocks": [
         {
-          "p": "Konzola kladie rovnaké otázky vo forme dialógov v tomto poradí: systém, <strong>Virtuálny stroj</strong> alebo <strong>Šablóna</strong> a <strong>Predvolené nastavenia</strong> alebo <strong>Rozšírené nastavenia</strong>. S predvolenými nastaveniami používa nasledujúce voľné VM ID, 2 jadrá, 2048 MiB RAM, 16 GB disk, most <code>vmbr0</code> a model CPU <code>x86-64-v2-AES</code>; rozšírené nastavenia sa pýtajú na každé z nich, na VLAN a na to, či sa má stroj spustiť. Potom sa pýta na úložisko, používateľa, kľúč SSH, heslo a sieť."
+          "p": "Konzola kladie rovnaké otázky vo forme dialógov v tomto poradí: systém, <strong>Virtuálny stroj</strong> alebo <strong>Šablóna na klonovanie virtuálnych strojov</strong> a <strong>Predvolené nastavenia</strong> alebo <strong>Rozšírené nastavenia</strong>. S predvolenými nastaveniami používa nasledujúce voľné VM ID, 2 jadrá, 2048 MiB RAM, 16 GB disk a most <code>vmbr0</code>. Na amd64 je predvolený model CPU <code>x86-64-v2-AES</code>, ak obraz neurčuje iný model, napríklad x86-64-v3 pre Rocky Linux 10 a AlmaLinux 10. Na arm64 sprievodca model CPU nenastavuje. Rozšírené nastavenia umožňujú upraviť predvolené hodnoty, nastaviť VLAN a zvoliť, či sa má VM spustiť. Potom sa pýta na úložisko, používateľa, kľúč SSH, heslo a sieť."
         },
         {
           "table": {
@@ -414,7 +414,7 @@
           }
         },
         {
-          "p": "Ak žiadne úložisko nemá obsah Import alebo Snippets, konzola sa pýta, či ho pridať do lokálneho úložiska. Súhrn zobrazuje celý plán pred vytvorením a kroky sa zobrazujú počas behu. Na konci konzola zobrazí príkaz <code>ssh</code> na prihlásenie do virtuálneho stroja alebo príkaz <code>qm clone</code> na klonovanie šablóny. Konzola sa nepýta na servery DNS, ktoré sú servermi hostiteľa, ani na spustenie stroja pri štarte."
+          "p": "Ak žiadne úložisko nemá obsah Import alebo Snippets, konzola sa pýta, či ho pridať do lokálneho úložiska. Súhrn zobrazuje celý plán pred vytvorením a kroky sa zobrazujú počas behu. Na konci konzola zobrazí príkaz <code>ssh</code> na prihlásenie do virtuálneho stroja alebo pri šablóne cestu v menu, cez ktorú sa z nej vytvárajú virtuálne stroje, namiesto príkazu <code>qm clone</code>. Konzola sa nepýta na servery DNS, ktoré sú servermi hostiteľa, ani na spustenie stroja pri štarte."
         }
       ]
     },
@@ -423,7 +423,7 @@
       "title": "Prihlásenie do stroja",
       "blocks": [
         {
-          "p": "Prvé spustenie trvá o niekoľko minút dlhšie ako nasledujúce: cloud-init aktualizuje nainštalované balíky a nainštaluje agenta hosťa QEMU. Príkaz <code>cloud-init status --wait</code> spustený v stroji počká, kým sa dokončí."
+          "p": "Prvé spustenie môže trvať o niekoľko minút dlhšie, kým cloud-init aktualizuje nainštalované balíky. Nainštaluje aj agenta hosťa QEMU, ak táto možnosť zostane zapnutá a je dostupné úložisko pre snippety. Na dokončenie cloud-init sa dá počkať príkazom <code>cloud-init status --wait</code> spusteným vo VM."
         },
         {
           "table": {
@@ -457,7 +457,7 @@
       "title": "Neskoršia zmena konfigurácie",
       "blocks": [
         {
-          "p": "To, čo cloud-init použije, zostáva na karte <strong>Cloud-Init</strong> stroja v Proxmoxe: používateľ, heslo, doména a servery DNS, kľúče SSH, aktualizácia balíkov a konfigurácia IP. Ak sa niektoré z nich majú zmeniť, upravia sa tam, klikne sa na <strong>Regenerate Image</strong> a stroj sa reštartuje: cloud-init použije nové hodnoty pri nasledujúcom spustení."
+          "p": "To, čo cloud-init použije, zostáva na karte <strong>Cloud-Init</strong> stroja v Proxmoxe: používateľ, heslo, doména a servery DNS, kľúče SSH, aktualizácia balíkov a konfigurácia IP. Ak sa niektoré z nich majú zmeniť, upravia sa tam, klikne sa na <strong>Regenerate Image</strong> a stroj sa reštartuje: niektoré nastavenia sa uplatnia len pri prvom spustení, preto je vhodné zmeny overiť vo VM."
         },
         {
           "figure": {

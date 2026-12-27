@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / 'src'), str(ROOT / 'remote')]
 from proxmenux_oci import cli, management, updates
 from proxmenux_oci.ui import DialogUI, MenuRefresh, ReadableTags, UserCancelled
+import host_isolation
 
 AVAILABLE = [{'vmid': 110, 'title': 'First app'}, {'vmid': 111, 'title': 'Second app'}]
 
@@ -39,6 +40,27 @@ class SelectionTests(unittest.TestCase):
         self.assertEqual(ui.checklist.call_args.args[2], [])
         self.assertEqual(ui.checklist.call_args.args[1][0], ('all', 'Select all'))
         run.assert_not_called()
+
+    def test_select_all_excludes_blocked_app_even_if_its_id_is_submitted(self):
+        protected = {'vmid': 112, 'title': 'Protected', 'updates_blocked': True}
+        _, ui, run = self.select(['all', '112'], available=[*AVAILABLE, protected])
+        self.assertIn('Protected', ui.message.call_args.args[0])
+        self.assertNotIn('112', dict(ui.checklist.call_args.args[1]))
+        self.assertEqual([app['vmid'] for app in run.call_args.args[2]], [110, 111])
+        self.single.assert_not_called()
+
+    def test_all_blocked_still_shows_which_versions_are_available(self):
+        _, ui, run = self.select([], available=[dict(AVAILABLE[0], updates_blocked=True, version='2.0')])
+        self.assertIn('First app → 2.0', ui.message.call_args.args[0])
+        ui.checklist.assert_not_called()
+        run.assert_not_called()
+        self.single.assert_not_called()
+
+    def test_block_during_review_invalidates_selection(self):
+        _, ui, run = self.select(['110'], fresh=[dict(AVAILABLE[0], updates_blocked=True)])
+        self.assertIn('changed', ui.message.call_args.args[0])
+        run.assert_not_called()
+        self.single.assert_not_called()
 
     def test_one_selected_app_keeps_normal_lifecycle_and_image_cleanup(self):
         _, ui, run = self.select(['111'])
@@ -246,6 +268,9 @@ class DialogTests(unittest.TestCase):
 
 
 class MainMenuTests(unittest.TestCase):
+    def setUp(self):
+        host_isolation.isolate(self)
+
     def test_status_changes_in_the_same_main_menu_entry(self):
         class Checker:
             running = False

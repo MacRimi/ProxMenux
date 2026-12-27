@@ -54,12 +54,8 @@ def snapshot(root=instances.ROOT, configs=Path('/etc/pve/lxc')):
         try:
             record = instances.read(root, vmid)
             config = native.read_bytes()
-            # On disk, PVE stores the description in # comments, unlike
-            # `pct config`. Later [snapshot] and [PENDING] sections describe
-            # other configurations and must not supply this guest's identity.
             current = config.split(b'\n[', 1)[0]
-            description = '\n'.join(line[1:] for line in current.decode().splitlines() if line.startswith('#'))
-            identity = instances.identity(json.dumps({'description': description}).encode())
+            identity = instances.native_identity(current)
             architecture = parse_config(current).get('arch')
             reference = moved_reference(record['template']['container_contract']['image']['reference'])
             image = (record.get('observed') or {}).get('image') or {}
@@ -129,9 +125,21 @@ def cached(root=instances.ROOT, configs=Path('/etc/pve/lxc'), now=None, apps=APP
                     or type(state.get('update_available')) is not bool
                     or not DIGEST.fullmatch(str(state.get('latest_digest', '')))):
                 raise ValueError('Unusable result')
+            # The check of a stack read the image of every member too: once one
+            # of them changed, a dependencies-only update included, it no longer
+            # describes what is installed.
+            checked_members = state.get('members') if isinstance(state.get('members'), dict) else {}
+            for member in app['members']:
+                saved = checked_members.get(str(member['vmid']))
+                if (member['vmid'] != app['vmid'] and isinstance(saved, dict) and saved.get('installed_digest')
+                        and saved['installed_digest'] != member['image']['manifest_digest']):
+                    raise ValueError('Unusable result')
             result['checked'] = True
             if state['update_available']:
                 entry = {'vmid': app['vmid'], 'title': app['title']}
+                # Keep the notification. Only the choice to install changes.
+                if instances.updates_blocked(main['record']):
+                    entry['updates_blocked'] = True
                 # The release an image that follows its versions moves to.
                 if isinstance(state.get('latest_tag'), str) and TAG.fullmatch(state['latest_tag']):
                     entry['version'] = state['latest_tag']

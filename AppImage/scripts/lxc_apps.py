@@ -97,7 +97,7 @@ _VALID_UPSTREAM_TYPES = ("github", "http_json", "docker_hub")
 # `*/N` step, and comma lists — that covers every preset the UI
 # exposes and the freeform "custom" text field.
 _VALID_SCHEDULE_TARGETS = ("os", "app", "both")
-_SCHEDULE_REASON_CODES = frozenset({"stopped_container", "oci_snapshots"})
+_SCHEDULE_REASON_CODES = frozenset({"stopped_container", "oci_snapshots", "oci_updates_blocked"})
 _SCHEDULE_TARGET_ID_RE = re.compile(
     r"^(?:os|apps|oci_image|app:[A-Za-z0-9_-]{1,64}|docker-engine|docker-(?:compose|container):[A-Za-z0-9][A-Za-z0-9_.-]{0,127}|docker-unit:[a-f0-9]{20})$"
 )
@@ -2253,6 +2253,34 @@ def _docker_reference_identity(reference: str) -> Optional[tuple]:
     return (parsed['registry'], parsed['repository'], parsed['tag']) if parsed else None
 
 
+def _docker_local_repo_digests(parsed: dict, image_id: str, image_obj: dict,
+                               rows: list, primary: str = "") -> list[str]:
+    """Every manifest digest of one repository that resolved to ``image_id``.
+
+    Docker keeps old and new index digests in RepoDigests when a moving tag is
+    republished with the same platform image, so any of them may be the one
+    the registry serves now.
+    """
+    wanted = (parsed["registry"], parsed["repository"])
+    normalised_id = str(image_id or "").removeprefix("sha256:")
+    candidates = [primary]
+    for repo_digest in image_obj.get("RepoDigests") or []:
+        name, _, candidate_digest = str(repo_digest).partition("@")
+        candidate = _parse_docker_reference(name, parsed["tag"] or "latest")
+        if candidate and (candidate["registry"], candidate["repository"]) == wanted:
+            candidates.append(candidate_digest)
+    for repository, _tag, row_digest, row_id in rows:
+        if not normalised_id or str(row_id or "").removeprefix("sha256:") != normalised_id:
+            continue
+        candidate = _parse_docker_reference(repository, parsed["tag"] or "latest")
+        if candidate and (candidate["registry"], candidate["repository"]) == wanted:
+            candidates.append(row_digest)
+    return list(dict.fromkeys(
+        value for value in candidates
+        if isinstance(value, str) and re.fullmatch(r"sha256:[0-9a-f]{64}", value)
+    ))
+
+
 def _parse_bearer_challenge(value: str) -> Optional[dict]:
     if not isinstance(value, str) or not value.lower().startswith("bearer "):
         return None
@@ -3086,13 +3114,11 @@ def _docker_inventory_from_ct(vmid) -> dict:
         if actual_id:
             image_id = actual_id
             digest = ''
-            actual_image = inspected_images.get(actual_id) or {}
-            for repo_digest in actual_image.get('RepoDigests') or []:
-                repository_name, _, candidate_digest = repo_digest.partition('@')
-                candidate = _parse_docker_reference(repository_name, tag)
-                if candidate and (candidate['registry'], candidate['repository']) == (parsed['registry'], parsed['repository']):
-                    digest = candidate_digest
-                    break
+        local_digests = _docker_local_repo_digests(
+            parsed, image_id,
+            inspected_images.get(image_id) or inspected_images.get(image_id.removeprefix("sha256:")) or {},
+            raw_image_rows, digest,
+        )
         compose_targets: dict[str, dict] = {}
         standalone_containers: list[str] = []
         for container in used_containers:
@@ -3134,7 +3160,8 @@ def _docker_inventory_from_ct(vmid) -> dict:
         )
         images.append({
             **parsed,
-            "local_digest": digest if digest.startswith("sha256:") else None,
+            "local_digest": local_digests[0] if local_digests else None,
+            "local_digests": local_digests,
             "remote_digest": None,
             "image_id": image_id,
             "used_by": used_by,
@@ -3202,6 +3229,7 @@ def _docker_inventory_from_ct(vmid) -> dict:
         images.append({
             **parsed,
             "local_digest": pinned_digest,
+            "local_digests": [pinned_digest],
             "remote_digest": None,
             "image_id": image_id,
             "used_by": sorted({item["name"] for item in group}),
@@ -3238,8 +3266,13 @@ def _docker_inventory_from_ct(vmid) -> dict:
             remote, remote_error = by_ref.get(item["reference"], (None, None))
             item["remote_digest"] = remote
             item["error"] = remote_error
-            if item["local_digest"] and remote:
-                item["update_available"] = item["local_digest"] != remote
+            local_digests = item.get("local_digests") or (
+                [item["local_digest"]] if item.get("local_digest") else []
+            )
+            if local_digests and remote:
+                item["update_available"] = remote not in local_digests
+                if remote in local_digests:
+                    item["local_digest"] = remote
 
         # Docker Hub exposes the digest for each tag. Resolve versions only
         # when an explicit version tag has the exact local/remote digest;
@@ -3262,7 +3295,11 @@ def _docker_inventory_from_ct(vmid) -> dict:
             if not records:
                 continue
             if not item.get("installed_version"):
-                local_version = _docker_hub_version_for_digest(records, item.get("local_digest"))
+                local_version = None
+                for local_digest in dict.fromkeys([item.get("local_digest"), *(item.get("local_digests") or [])]):
+                    local_version = _docker_hub_version_for_digest(records, local_digest)
+                    if local_version:
+                        break
                 if local_version:
                     item["installed_version"] = local_version
                     item["installed_version_source"] = "docker_hub_digest_tag"
@@ -3614,8 +3651,16 @@ def test_config(vmid, payload: dict) -> tuple[bool, Any]:
 def load_sidecar(vmid) -> Optional[dict]:
     sidecar = _read_sidecar(vmid)
     if sidecar and any(app.get("installed_via") == "oci_image" for app in sidecar.get("apps") or []):
-        if _read_oci_record(vmid) is None:
+        record = _read_oci_record(vmid)
+        if record is None:
             sidecar["apps"] = [app for app in sidecar["apps"] if app.get("installed_via") != "oci_image"]
+        for app in sidecar["apps"]:
+            state = app.get("state")
+            if app.get("installed_via") == "oci_image" and not _oci_state_current(vmid, state, record):
+                # Updated outside the Monitor, from the OCI menu for example:
+                # nothing is said about an update until it is checked again.
+                app["state"] = {**state, "update_available": None, "changed_members": []}
+                _recheck_after_oci_operation(vmid, app.get("id"))
     return sidecar
 
 
@@ -4690,7 +4735,7 @@ def _check_oci_app(vmid, app_id, force=False, notify=True, max_age=None):
             if not app or app.get("installed_via") != "oci_image":
                 return sidecar
             state = app.get("state") or _empty_state()
-            if not force and state.get("checked_at"):
+            if not force and state.get("checked_at") and _oci_state_current(vmid, state):
                 try:
                     checked = datetime.datetime.strptime(state["checked_at"].rstrip("Z"), "%Y-%m-%dT%H:%M:%S")
                     age = (datetime.datetime.utcnow() - checked).total_seconds()
@@ -6080,6 +6125,23 @@ def _read_oci_record(vmid) -> Optional[dict]:
     return record if isinstance(record, dict) and oci_instance_info.belongs_to_guest(vmid, record) else None
 
 
+def oci_image_reference(vmid) -> Optional[str]:
+    """Read this member's image from its verified local installation record."""
+    import oci_instance_info
+
+    record = oci_instance_info.valid_record(vmid)
+    if (not record or record.get("status") != "installed"
+            or not oci_instance_info.belongs_to_guest(vmid, record)):
+        return None
+    try:
+        reference = record["template"]["container_contract"]["image"]["reference"]
+    except (KeyError, TypeError):
+        return None
+    if isinstance(reference, str) and reference.isprintable():
+        return reference.strip() or None
+    return None
+
+
 def _oci_dismissed() -> dict:
     try:
         with open(_OCI_DISMISSED_FILE, encoding="utf-8") as handle:
@@ -6744,6 +6806,10 @@ def _oci_image_versions(vmid, known: Optional[dict] = None, with_latest: bool = 
                                            if callable(stated) else None)
             result["image_created"] = saved.get("created")
             result["installed_registry_digest"] = None
+    # The tag of an image that follows its versions names its release.
+    tracked = _oci_tracked_release(module, meta)
+    if tracked:
+        result["installed_version"] = tracked
     if not result.get("installed_version"):
         # The container runs the installed digest, so what it states is the
         # version of that image; once read it is kept with the digest.
@@ -6850,10 +6916,40 @@ def _oci_image_versions(vmid, known: Optional[dict] = None, with_latest: bool = 
         return {**result, **failure}
     # The release an update moves to is named by its tag.
     latest_tag = module.image_tag(released) if released else None
-    result.update(latest_digest=latest.get("manifest_digest"), latest_version=latest_tag or latest.get("version"),
+    result.update(latest_digest=latest.get("manifest_digest"), latest_version=latest_tag or tracked or latest.get("version"),
                   latest_layers=latest.get("layers"), latest_image_created=latest.get("created"),
                   latest_reference=track, latest_tag=latest_tag, update_available=newer(latest))
     return result
+
+
+def _oci_record_digest(record) -> Optional[str]:
+    """The digest of the image a container runs, as its record saved it."""
+    if not isinstance(record, dict):
+        return None
+    image = (record.get("observed") or {}).get("image") or {}
+    return str(image.get("manifest_digest") or "").strip() or None
+
+
+def _oci_state_current(vmid, state, record=None) -> bool:
+    """Whether a saved check still describes what is installed. It compared
+    the main image and, in a stack, the image of every member: an update that
+    changed any of them, its dependencies alone included, leaves it naming
+    images that are gone."""
+    if not isinstance(state, dict) or not state.get("checked_at"):
+        return True
+    record = _read_oci_record(vmid) if record is None else record
+    current = _oci_record_digest(record)
+    if state.get("installed_digest") and current and current != state["installed_digest"]:
+        return False
+    members = state.get("members") if isinstance(state.get("members"), dict) else {}
+    for member in _oci_stack_members(record):
+        saved = members.get(str(member))
+        if not isinstance(saved, dict) or not saved.get("installed_digest"):
+            continue
+        now = _oci_record_digest(_read_oci_record(member))
+        if now and now != saved["installed_digest"]:
+            return False
+    return True
 
 
 def _oci_stack_members(record) -> list:
@@ -6922,6 +7018,20 @@ def _oci_next_release(module, meta: dict, after: Optional[str] = None) -> Option
         return None
     recipe = recipe if isinstance(recipe, dict) else {}
     return following(template, after=after, recipe=recipe) if after else following(template, recipe=recipe)
+
+
+def _oci_tracked_release(module, meta: dict) -> Optional[str]:
+    """The release the installed tag names, for an image that follows its
+    versions; None for any other image and for an older engine."""
+    tracked = getattr(module, "tracked_release", None)
+    template = meta.get("image_template")
+    if not callable(tracked) or not isinstance(template, dict) or not template:
+        return None
+    recipe = meta.get("image_recipe")
+    try:
+        return tracked(template, recipe if isinstance(recipe, dict) else {})
+    except Exception:
+        return None
 
 
 def _oci_guest_version(vmid, template_id) -> Optional[str]:

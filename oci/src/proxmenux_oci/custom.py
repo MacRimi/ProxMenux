@@ -994,7 +994,7 @@ def _explore(ui) -> None:
                     + ', '.join(secrets))
     heading = (translate('This is what the oci-compose installs:') if written
                else f"{translate('This is what ProxMenux understood from the')} {origin}:")
-    if not ui.review(f'{heading}\n\n{summary}', title, question=translate('Install this image?'), default=False):
+    if not ui.review(f'{heading}\n\n{summary}', title, question=translate('Install this image?')):
         return
     mode = ui.choose(translate('How is it installed?'),
                      [(DEFAULT_MODE, translate('Default: only what the application needs')),

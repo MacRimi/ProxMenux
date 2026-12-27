@@ -5,14 +5,18 @@ The routes are read from the modules as written, so a new one that is not
 listed fails here; profiles are then applied through the real decorators and
 the single-use tickets of the WebSockets and downloads."""
 import ast
+import json
+import os
 from pathlib import Path
+import re
+import subprocess
 import sys
 import tempfile
 import types
 import unittest
 from unittest import mock
 
-from flask import Flask, jsonify
+from flask import Flask, jsonify, request
 
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
@@ -87,6 +91,7 @@ class RouteClassification(unittest.TestCase):
     def test_some_readings_and_their_areas(self):
         for rule, areas in (("/api/vms", {"general", "guests", "apps"}),
                             ("/api/vms/<int:vmid>/backups", {"guests"}),
+                            ("/api/oci/oci-gateway", {"apps", "menux"}),
                             ("/api/host-backups/jobs", {"backup"}),
                             ("/api/storage/summary", {"general"}),
                             ("/api/storage/smart/<disk_name>", {"node", "datastores"}),
@@ -137,11 +142,28 @@ class RouteClassification(unittest.TestCase):
                 ("/api/vms/<int:vmid>/backup", "POST", "backup"),
                 ("/api/vms/<int:vmid>/backups/delete", "POST", "backup"),
                 ("/api/vms/<int:vmid>/bulk-update/plan", "POST", "update"),
+                ("/api/lxc/<int:vmid>/oci-update-protection", "PUT", "update"),
                 ("/api/oci/installed/<app_id>/update", "POST", "update"),
-                ("/api/oci/installed/<app_id>/update-auth-key", "POST", "guests"),
+                ("/api/oci/installed/<app_id>/update-auth-key", "POST", "admin"),
                 ("/api/oci/installed/<app_id>/adopt", "POST", "guests"),
                 ("/api/oci/deploy", "POST", "execute"),
-                ("/api/host-backups/pbs-encryption/download-keyfile", "GET", "backup"),
+                ("/api/oci/oci-gateway", "GET", "view"),
+                ("/api/oci/oci-gateway/<int:vmid>/connect", "POST", "admin"),
+                ("/api/oci/oci-gateway/<int:vmid>/update-auth-key", "POST", "admin"),
+                ("/api/oci/oci-gateway/<int:vmid>/apply-settings", "POST", "admin"),
+                ("/api/host-backups/pbs-encryption/download-keyfile", "GET", "admin"),
+                ("/api/host-backups/archives/<path:archive_id>/download", "GET", "admin"),
+                ("/api/host-backups/remote-archives/export/<task_id>/download", "GET", "admin"),
+                ("/api/host-backups/remote-archives/export", "POST", "admin"),
+                ("/api/host-backups/remote-archives/export/<task_id>", "GET", "view"),
+                ("/api/host-backups/archives/<path:archive_id>", "DELETE", "backup"),
+                ("/api/host-backups/manual-run", "POST", "backup"),
+                ("/api/host-backups/restore/prepare", "POST", "admin"),
+                ("/api/host-backups/restore/cleanup", "POST", "admin"),
+                ("/api/host-backups/archives/<path:archive_id>/preflight", "POST", "admin"),
+                ("/api/host-backups/archives/<path:archive_id>/prepare-restore", "POST", "admin"),
+                ("/api/host-backups/restore/status", "GET", "view"),
+                ("/api/host-backups/restore/dismiss", "POST", "backup"),
                 ("/api/notifications/settings", "GET", "admin"),
                 ("/api/system/power/reboot", "POST", "admin"),
                 ("/api/auth/profile", "PUT", permissions.SELF),
@@ -242,6 +264,158 @@ class Enforcement(unittest.TestCase):
         headers = {"Authorization": f"Bearer {self.token}"}
         return self.client.open(path, method=method, headers=headers, **kwargs).status_code
 
+    def test_installed_recipes_need_both_menux_and_execute(self):
+        import catalog_tab
+
+        endpoint = "/api/catalog/installed-oci"
+        name = "api_catalog_installed_oci"
+        route = functions(SCRIPTS / "flask_server.py", name, jsonify=jsonify)[name]
+        self.client.application.add_url_rule(endpoint, name, require_auth(route), methods=["GET"])
+        headers = {"Authorization": f"Bearer {self.token}"}
+        with mock.patch.object(catalog_tab, "installed_oci", return_value={"installed": ["gotify"]}) as read:
+            self.assertEqual(self.client.get(endpoint).status_code, 401)
+            for profile in ("observer", permissions.custom_profile(["menux"], []),
+                            permissions.custom_profile(["general"], ["execute"])):
+                with self.as_profile(profile):
+                    self.assertEqual(self.call("GET", endpoint), 403)
+            read.assert_not_called()
+            with self.as_profile(permissions.custom_profile(["menux"], ["execute"])):
+                response = self.client.get(endpoint, headers=headers)
+                self.assertEqual(response.get_json(), {"installed": ["gotify"]})
+                self.assertTrue(response.cache_control.no_store)
+                read.side_effect = OSError("private path")
+                response = self.client.get(endpoint, headers=headers)
+                self.assertEqual(response.status_code, 503)
+                self.assertNotIn(b"private path", response.data)
+
+    def test_oci_install_plan_is_read_only_and_needs_both_menux_and_execute(self):
+        import catalog_tab
+
+        endpoint = "/api/catalog/oci-install-plan"
+        name = "api_catalog_oci_install_plan"
+        route = functions(SCRIPTS / "flask_server.py", name, request=request, jsonify=jsonify)[name]
+        self.client.application.add_url_rule(endpoint, name, require_auth(route), methods=["GET"])
+        keys = ["oci:gotify", "oci:immich"]
+        headers = {"Authorization": f"Bearer {self.token}"}
+        with mock.patch.object(catalog_tab, "oci_install_plan", return_value={"interactive": keys}) as read:
+            self.assertEqual(self.client.get(endpoint).status_code, 401)
+            for profile in ("observer", permissions.custom_profile(["menux"], []),
+                            permissions.custom_profile(["general"], ["execute"])):
+                with self.as_profile(profile):
+                    self.assertEqual(self.call("GET", endpoint, query_string={"item": keys}), 403)
+            with self.as_profile(permissions.custom_profile(["menux"], ["execute"])):
+                self.assertEqual(self.call("POST", endpoint), 405)
+                for params in ({}, {"item": ["oci:gotify"] * 51}, {"item": ["oci:gotify", "cs:gotify"]},
+                               {"item": "oci:../path"}, {"item": "oci:a\n"}, {"item": "oci:"},
+                               {"item": "oci:gotify", "execute": "1"}):
+                    self.assertEqual(self.call("GET", endpoint, query_string=params), 400)
+                read.assert_not_called()
+                response = self.client.get(endpoint, query_string={"item": keys}, headers=headers)
+                self.assertEqual(response.get_json(), {"interactive": keys})
+                read.assert_called_once_with(keys)
+                self.assertTrue(response.cache_control.no_store)
+                self.assertEqual(self.call("GET", endpoint, query_string={"item": keys * 25}), 200)
+                read.side_effect = ValueError("private inventory data")
+                response = self.client.get(endpoint, query_string={"item": keys}, headers=headers)
+                self.assertEqual(response.status_code, 503)
+                self.assertTrue(response.cache_control.no_store)
+                self.assertNotIn(b"private", response.data)
+
+    def test_only_update_permission_can_edit_the_current_oci_installation(self):
+        import oci_instance_info
+
+        root = auth_manager.CONFIG_DIR
+        installation = "0f8fad5b-d9cb-469f-a165-70867728950e"
+        script = root / "oci_update_protection.py"
+        script.touch()
+        (root / "120.conf").write_text(f"# proxmenux-instance={installation}\n")
+        path = root / "120" / "oci-compose.json"
+        path.parent.mkdir()
+        record = {"schema_version": 1, "vmid": 120, "installation_id": installation,
+                  "status": "installed", "deployment": {}}
+        path.write_text(json.dumps(record))
+        self.enterContext(mock.patch.multiple(oci_instance_info, ROOT=str(root), ENGINE_REMOTE=str(root),
+                                              _conf_dir=lambda: root, _snapshots=lambda _: []))
+        runner = mock.Mock(TimeoutExpired=subprocess.TimeoutExpired)
+        routes = functions(SCRIPTS / "flask_server.py", "api_lxc_oci_instance", "api_lxc_oci_update_protection",
+                           request=request, jsonify=jsonify, sys=sys, os=os, re=re, subprocess=runner)
+        for suffix, name, method in (("oci-instance", "api_lxc_oci_instance", "GET"),
+                                     ("oci-update-protection", "api_lxc_oci_update_protection", "PUT")):
+            self.client.application.add_url_rule(f"/api/lxc/<int:vmid>/{suffix}", name,
+                                                 require_auth(routes[name]), methods=[method])
+        endpoint = "/api/lxc/120/oci-update-protection"
+        body = {"installation_id": installation, "blocked": True, "expected_blocked": False}
+        headers = {"Authorization": f"Bearer {self.token}"}
+        with self.as_profile("observer"):
+            info = self.client.get("/api/lxc/120/oci-instance", headers=headers).get_json()
+            self.assertEqual(info["installation_id"], installation)
+            self.assertIs(info["updates_blocked"], False)
+            self.assertEqual(self.call("PUT", endpoint, json=body), 403)
+        with self.as_profile(permissions.custom_profile(["guests"], ["guests"])):
+            self.assertEqual(self.call("PUT", endpoint, json=body), 403)
+        with self.as_profile(permissions.custom_profile(["guests"], ["update"])):
+            for invalid in ([], {}, dict(body, blocked=1), dict(body, expected_blocked="false")):
+                self.assertEqual(self.call("PUT", endpoint, json=invalid), 400)
+            for stale in (dict(body, installation_id="1" * 36), dict(body, expected_blocked=True)):
+                self.assertEqual(self.call("PUT", endpoint, json=stale), 409)
+            runner.run.assert_not_called()
+            for code, error in ((1, "changed"), (3, "busy"), (0, "changed")):
+                # Even exit 0 is not a success if the saved record disagrees.
+                runner.run.return_value = subprocess.CompletedProcess([], code, "", "private")
+                response = self.client.put(endpoint, json=body, headers=headers)
+                self.assertEqual((response.status_code, response.get_json()), (409, {"error": error}))
+
+            def save(command, **kwargs):
+                record["deployment"]["updates_blocked"] = True
+                path.write_text(json.dumps(record))
+                return subprocess.CompletedProcess(command, 0)
+
+            runner.run.side_effect = save
+            response = self.client.put(endpoint, json=body, headers=headers)
+            self.assertEqual(response.status_code, 200)
+            self.assertIs(response.get_json()["updates_blocked"], True)
+            self.assertEqual(runner.run.call_args.args[0], [sys.executable, str(script), "set", "120", "on",
+                                                           "--installation-id", installation, "--expected", "off"])
+            self.assertEqual(self.call("PUT", endpoint, json=body), 409)
+            script.unlink()
+            self.assertEqual(self.call("PUT", endpoint, json=body), 503)
+
+    def test_only_an_administrator_sets_up_a_secure_gateway(self):
+        # Deploying, logging in, changing the auth key and applying the
+        # settings of a gateway join the host's network to a tailnet; other
+        # apps keep their own need.
+        import flask_oci_routes
+        import oci_manager
+        import secure_gateway_oci
+
+        self.client.application.register_blueprint(flask_oci_routes.oci_bp)
+        key = "tskey-" + "auth-" + "test-placeholder"
+        gateway = (("/api/oci/deploy", {"app_id": "secure-gateway", "config": {}}),
+                   ("/api/oci/installed/secure-gateway/update-auth-key", {"auth_key": key}),
+                   ("/api/oci/oci-gateway/120/connect", {"auth_key": key}),
+                   ("/api/oci/oci-gateway/120/update-auth-key", {"auth_key": key}),
+                   ("/api/oci/oci-gateway/120/apply-settings", {}))
+        done = {"success": True}
+        with mock.patch.object(oci_manager, "deploy_app", return_value=done) as deploy, \
+                mock.patch.object(oci_manager, "update_auth_key", return_value=done) as update, \
+                mock.patch.object(secure_gateway_oci, "connect", return_value=done) as connect, \
+                mock.patch.object(secure_gateway_oci, "update_auth_key", return_value=done) as oci_update, \
+                mock.patch.object(secure_gateway_oci, "apply_settings", return_value=done) as apply_settings:
+            for profile in ("operator", permissions.custom_profile(["apps", "menux"], list(permissions.CUSTOM_ACTIONS))):
+                with self.subTest(profile=profile), self.as_profile(profile):
+                    for path, body in gateway:
+                        self.assertEqual(self.call("POST", path, json=body), 403, path)
+                    self.assertEqual(self.call("POST", "/api/oci/deploy", json={"app_id": "other", "config": {}}), 200)
+            for called in (update, connect, oci_update, apply_settings):
+                called.assert_not_called()
+            self.assertEqual([c.args[0] for c in deploy.call_args_list], ["other", "other"])
+            with self.as_profile("admin"):
+                for path, body in gateway:
+                    self.assertEqual(self.call("POST", path, json=body), 200, path)
+            for called in (update, connect, oci_update, apply_settings):
+                called.assert_called_once()
+            self.assertEqual(deploy.call_args.args[0], "secure-gateway")
+
     def test_each_profile_reaches_what_it_may(self):
         expected = {
             "admin": (200, 200, 200, 200, 200),
@@ -271,6 +445,27 @@ class Enforcement(unittest.TestCase):
             self.assertEqual((self.call("GET", "/api/host-backups/jobs"), self.call("GET", "/api/node/metrics"),
                               self.call("POST", "/api/terminal/ticket")), (403, 200, 403))
 
+    def test_optional_guest_assessment_needs_administrator_access(self):
+        import flask_audit_routes as audit
+
+        inventory, run = "/api/audit/lxc-targets", "/api/audit/run"
+        self.client.application.add_url_rule(inventory, "targets", audit.lxc_targets, methods=["GET"])
+        self.client.application.add_url_rule(run, "run", audit.run, methods=["POST"])
+        with mock.patch.object(audit.audit_checks, "AuditContext") as context, mock.patch.object(
+                audit.audit_store, "start_run") as start:
+            context.return_value._errors = {}
+            context.return_value.lxc_configs = {}
+            self.assertEqual(self.client.get(inventory).status_code, 401)
+            for role in ("observer", "operator", permissions.custom_profile(["guests"], ["execute"])):
+                with self.as_profile(role):
+                    self.assertEqual(self.call("GET", inventory), 403)
+                    self.assertEqual(self.call("POST", run, json={"lxc_targets": []}), 403)
+            context.assert_not_called()
+            with self.as_profile("admin"):
+                self.assertEqual(self.call("GET", inventory), 200)
+                self.assertEqual(self.call("POST", run, json={"lxc_targets": []}), 400)
+            start.assert_not_called()
+
     def test_a_ticket_carries_the_permissions_of_whoever_asked(self):
         with self.as_profile("operator_no_terminal"):
             ticket = lambda: self.client.post("/api/terminal/ticket",
@@ -279,12 +474,23 @@ class Enforcement(unittest.TestCase):
             self.assertFalse(consume(ticket(), "terminal"))
             self.assertTrue(consume(ticket(), "execute"))
             download = self.client.get(f"/api/host-backups/pbs-encryption/download-keyfile?ticket={ticket()}")
-            self.assertEqual(download.status_code, 200)
+            self.assertEqual(download.status_code, 401)
             once = ticket()
             self.assertTrue(consume(once, "update"))
             self.assertFalse(consume(once, "update"))  # single use
         with self.as_profile("observer"):
             self.assertEqual(self.call("POST", "/api/terminal/ticket"), 403)
+
+    def test_only_an_administrator_downloads_what_carries_the_secrets(self):
+        endpoint = "/api/host-backups/pbs-encryption/download-keyfile"
+        ticket = lambda: self.client.post("/api/terminal/ticket",
+                                          headers={"Authorization": f"Bearer {self.token}"}).json["ticket"]
+        for profile, statuses in (("admin", (200, 200)), ("operator", (403, 401)),
+                                  ("operator_no_terminal", (403, 401)),
+                                  (permissions.custom_profile(["backup"], ["backup"]), (403, 401))):
+            with self.subTest(profile=profile), self.as_profile(profile):
+                self.assertEqual((self.call("GET", endpoint),
+                                  self.client.get(f"{endpoint}?ticket={ticket()}").status_code), statuses)
 
 
 if __name__ == "__main__":

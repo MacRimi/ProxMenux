@@ -25,7 +25,7 @@
   "optimizations": [
     {
       "tool": "APT repositories + full upgrade",
-      "what": "Disables the enterprise repositories (pve-enterprise.sources / ceph.sources on PVE 9, the .list files on PVE 8), writes a clean no-subscription source for the host's Debian codename, then runs apt update && apt full-upgrade -y (dist-upgrade on PVE 8).",
+      "what": "Runs apt update && apt full-upgrade -y (dist-upgrade on PVE 8). A host without a subscription is first offered the switch to the no-subscription repository; an active subscription and the Debian sources are left as they are.",
       "category": "Basic Settings",
       "categorySlug": "basic-settings"
     },
@@ -49,25 +49,25 @@
     },
     {
       "tool": "Increase system limits",
-      "what": "Raises inotify watches, nofile/nproc limits, kernel keyring limits and fs.file-max across sysctl.d, limits.d, pam and systemd — high enough for container-heavy hosts.",
+      "what": "Raises inotify watches, nofile/nproc limits and kernel keyring limits across sysctl.d, limits.d, pam and systemd — high enough for container-heavy hosts.",
       "category": "System",
       "categorySlug": "system"
     },
     {
       "tool": "Memory tuning",
-      "what": "Sets vm.swappiness=10, balanced dirty ratios, vm.max_map_count=262144 and compaction proactiveness when supported. The kernel's memory-overcommit policy is left at the Proxmox default.",
+      "what": "Sets vm.swappiness=10, balanced dirty ratios and compaction proactiveness when supported. The kernel's memory-overcommit policy is left at the Proxmox default.",
       "category": "System",
       "categorySlug": "system"
     },
     {
       "tool": "Kernel panic behaviour",
-      "what": "Configures the host to reboot 10 seconds after a panic / oops / hardlockup instead of freezing indefinitely.",
+      "what": "Configures the host to reboot 10 seconds after a kernel panic instead of freezing indefinitely.",
       "category": "System",
       "categorySlug": "system"
     },
     {
       "tool": "Network stack tuning",
-      "what": "TCP buffer sizing, IPv4 hardening (redirects off, rp_filter=2, martian log off), local port range 1024-65535, TCP MTU probing, RFC 1337, plus a helper at /usr/local/sbin/proxmenux-fwbr-tune wired to a oneshot systemd unit and a udev rule, so rp_filter=0 / log_martians=0 are re-applied to fwbr*/fwln*/fwpr*/tap* interfaces every time Proxmox recreates them at VM start/stop, reboot or live migration.",
+      "what": "TCP buffer sizing, IPv4 hardening (redirects off, rp_filter=2, martian log off), TCP MTU probing, RFC 1337, plus a helper at /usr/local/sbin/proxmenux-fwbr-tune wired to a oneshot systemd unit and a udev rule, so rp_filter=0 / log_martians=0 are re-applied to fwbr*/fwln*/fwpr*/tap* interfaces every time Proxmox recreates them at VM start/stop, reboot or live migration.",
       "category": "Network",
       "categorySlug": "network"
     },
@@ -115,13 +115,13 @@
     "intro": "The very first step of the Automated bundle is the Proxmox upgrade. Proxmox's own upgrade guidance for a running host (within the same major version) is to run:",
     "after": "That single line is the official command on any current Proxmox release. The Automated script runs <strong>exactly</strong> that, and wraps it with the repo hygiene and post-upgrade cleanup the official upgrade guide also recommends — same steps as the standalone <link>Proxmox System Update</link> utility:",
     "items": [
-      "Disables the enterprise repositories (<code>pve-enterprise.sources</code> / <code>ceph.sources</code> on PVE 9, the <code>.list</code> files on PVE 8), removes legacy repo files, writes a clean no-subscription source for the host's codename.",
+      "Offers the switch to the no-subscription repository when the host has no subscription, through the Proxmox repository API and only if you accept. An active subscription keeps its enterprise repositories, and the Debian sources stay as they are.",
       "Runs the upgrade non-interactively with <code>DEBIAN_FRONTEND=noninteractive</code> and <code>--force-confdef --force-confold</code> — config files you customised stay yours when upstream also changed them.",
       "Installs essential Proxmox packages if missing (<code>zfsutils-linux</code>, <code>proxmox-backup-restore-image</code>, <code>chrony</code>).",
       "LVM metadata sanity check, <code>apt-get autoremove -y</code> + <code>apt-get autoclean -y</code>, and a reboot prompt only if the kernel actually changed."
     ],
     "sameTitle": "Same updater, two entry points",
-    "sameBody": "The Automated bundle and the standalone <link>Proxmox System Update</link> utility share the same underlying scripts (<code>update-pve8.sh</code> / <code>update-pve9_2.sh</code>). Use the utility on its own when you only want to upgrade the host without applying the rest of the optimizations."
+    "sameBodySafe": "The standalone <link>Proxmox System Update</link> utility runs the same repository check and upgrade through <code>update-pve-safe.sh</code>, which also leaves the time synchronization services alone and installs no extra packages. Use it when you only want to upgrade the host without applying the rest of the optimizations."
   },
   "endResult": {
     "heading": "Expected end result",

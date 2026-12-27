@@ -119,15 +119,29 @@ def _device(key, value):
     return device
 
 
-ENVIRONMENT_KEYS = ('env', 'lxc.environment.runtime')
+# A plain lxc.environment line the user wrote is a variable like the others
+# (see accelerators.plain_environment); the NVIDIA ones are the engine's.
+ENVIRONMENT_KEYS = ('env', 'lxc.environment.runtime', 'lxc.environment')
+
+
+def _variables(config, deployment):
+    return native_modify.environment(accelerators.with_plain_environment(config, deployment))
+
+
+def environment_changed(record, config, changed):
+    """Whether the variables were changed in Proxmox. Plain lxc.environment
+    lines are compared one by one: the settings keep only the last."""
+    return (any(key in ENVIRONMENT_KEYS for key in changed)
+            or accelerators.plain_environment_lines(record['observed']['config'], record['deployment'])
+            != accelerators.plain_environment_lines(config, record['deployment']))
 
 
 def _environment(record, config):
     """Variables changed in Proxmox since the last operation. Values are
     applied but never listed: they may be passwords. A variable the image
     defines and the user removed comes back with its value, as in Docker."""
-    before = native_modify.environment(record['observed']['config'].encode())
-    now = native_modify.environment(config)
+    before = _variables(record['observed']['config'].encode(), record['deployment'])
+    now = _variables(config, record['deployment'])
     removed = sorted(before.keys() - now.keys())
     changed = sorted(name for name in now if before.get(name) != now[name])
     return {name: now[name] for name in changed}, removed
@@ -243,7 +257,7 @@ def adopt_settings(record, config, deployment, owned=()):
     details = []
     # Detached disks are carried as they are (see propose).
     skipped = [key for key in changed if key in owned or re.fullmatch(r'unused[0-9]+', key)]
-    if any(key in ENVIRONMENT_KEYS for key in changed):
+    if environment_changed(record, config, changed):
         details += _adopt_environment(deployment, *_environment(record, config))
         skipped += ENVIRONMENT_KEYS
     custom = transaction.custom_lxc(record, config)
@@ -339,7 +353,7 @@ def propose(record, config, member=False):
     if 'description' in changed:
         changed.remove('description')
     environment = None
-    if any(key in ENVIRONMENT_KEYS for key in changed):
+    if environment_changed(record, config, changed):
         changed = [key for key in changed if key not in ENVIRONMENT_KEYS]
         environment = _environment(record, config)
     custom = transaction.custom_lxc(record, config)

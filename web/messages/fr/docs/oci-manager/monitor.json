@@ -142,6 +142,10 @@
               [
                 "Mises à jour programmées",
                 "L’image n’est mise à jour à l’heure choisie que si le registre en publie une nouvelle, avec la possibilité d’attendre qu’elle ait 1, 3, 7 ou 14 jours. Un conteneur modifié en dehors de ProxMenux est ignoré et signalé."
+              ],
+              [
+                "Bloquer les mises à jour",
+                "Modifiez cette option sur le conteneur principal. Tous les conteneurs conservent leur image, même lors des mises à jour planifiées. Vous recevez toujours les notifications."
               ]
             ]
           }

@@ -79,8 +79,7 @@
     },
     "repository": "https://github.com/FlowiseAI/Flowise",
     "screenshots": [
-      "https://flowiseai.com/_next/image?url=%2F_next%2Fstatic%2Fmedia%2Ffeature4.425d00e9.png&w=1080&q=75",
-      "https://flowiseai.com/_next/image?url=%2F_next%2Fstatic%2Fmedia%2Ffeature2b.08d7b79b.png&w=750&q=75"
+      "https://raw.githubusercontent.com/FlowiseAI/Flowise/main/images/flowise.png"
     ]
   }
 }

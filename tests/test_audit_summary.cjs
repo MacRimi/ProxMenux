@@ -13,7 +13,7 @@ const source = fs.readFileSync(path.join(app, 'components/audit-report.tsx'), 'u
 const compiled = ts.transpileModule(source, { compilerOptions: {
   module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2020,
 }}).outputText;
-function render(locale, findings, status = 'partial') {
+function render(locale, findings, status = 'partial', profile = 'full', admin = true) {
   const messages = JSON.parse(fs.readFileSync(path.join(app, 'messages', locale, 'common.json')));
   const t = (key, values = {}) => {
     let text = key.split('.').reduce((o, k) => o?.[k], messages) ?? key;
@@ -23,8 +23,8 @@ function render(locale, findings, status = 'partial') {
   const summary = findings.reduce((o, f) => ({...o, [f.classification]: (o[f.classification] || 0) + 1}), {});
   // Positional: one entry per useState in audit-report.tsx, in order.
   const states = ['assessment', false, {status, finished_at: Date.now()/1000}, findings, summary,
-    'all', new Set(findings.map(f=>f.check_id)), null, false, null, '', '', false,
-    {completed: 0, total: 36},'full',[],false];
+    'all', new Set(findings.map(f=>f.check_id)), null, false, null, '', '', '', false,
+    {completed: 0, total: 36}, profile, [], null, false, false];
   let index = 0;
   const ui = tag => ({children, ...props}) => React.createElement(tag, props, children);
   const imports = {
@@ -37,6 +37,7 @@ function render(locale, findings, status = 'partial') {
     '../lib/i18n/provider': {useT: () => t, useI18n:()=>({language:locale})},
     './audit-inventory': {AuditInventory:()=>null},
     './audit-policy': {AuditPolicy:()=>null},
+    './audit-lxc': {AuditLxc:()=>null},
     './audit-changes': {AuditChanges:()=>null},
     './audit-comparison': {AuditComparison:()=>null},
     './ui/label': {Label: ui('label')},
@@ -46,7 +47,7 @@ function render(locale, findings, status = 'partial') {
     './audit-evidence': load(path.join(app,'components/audit-evidence.tsx')),
     './audit-finding-data': load(path.join(app,'components/audit-finding-data.tsx')),
     '../lib/audit-presentation': load(path.join(app,'lib/audit-presentation.ts')),
-    '../lib/access': require('./access-fixture.cjs'),
+    '../lib/access': {useAccess: () => ({capabilities: require('./access-fixture.cjs').withAreas({admin})})},
   };
   const module = {exports: {}};
   new Function('require', 'module', 'exports', compiled)(name => imports[name] || appRequire(name), module, module.exports);
@@ -61,17 +62,112 @@ const finding = (check_id, state, severity, incomplete = false) => ({
   check_id, state, severity, classification: {fail:'critical',warn:'warning',unknown:'unverified'}[state] || state,
   incomplete, area: check_id.split('.')[0], affected: [], evidence:null, summary_key: null,
 });
-for (const locale of ['en', 'es', 'de', 'fr', 'it', 'pt', 'sk', 'sv']) {
+for (const locale of ['en', 'es', 'de', 'fr', 'it', 'pt', 'ru', 'sk', 'sv']) {
   const fixtures = [finding('backup.guest_coverage', 'fail', 'CRITICAL'),
     finding('system.pending_reboot', 'warn', 'WARNING'),
     finding('hardware.disk_service_life', 'unknown', 'INFO'),
     finding('security.lynis_warnings', 'unknown', 'WARNING')];
   const {html, t} = render(locale, fixtures);
+  const action = esc(t('audit.lxc.run'));
+  assert(html.includes(action));
+  assert(!render(locale, [], 'complete', 'security').html.includes(action));
+  assert(!render(locale, [], 'complete', 'full', false).html.includes(action));
+  const lxc = [
+    ['lxc_kernel_images', 'lxcKernelImage', 'warning'],
+    ['lxc_privileged_docker', 'lxcPrivilegedDocker', 'observation'],
+    ['lxc_failed_services', 'lxcServiceFailed', 'warning'],
+    ['lxc_restart_attempts', 'lxcRestartAttempts', 'warning'],
+    ['lxc_oom_kills', 'lxcOomKilled', 'warning'],
+    ['lxc_partial_packages', 'lxcPartialPackages', 'warning'],
+    ['lxc_release_support', 'lxcSupportSoon', 'warning'],
+  ].map(([check, reason, classification]) => ({
+    ...finding('guests.' + check, 'warn', classification === 'observation' ? 'INFO' : 'WARNING'),
+    classification, summary_key: 'result', summary_params: {selected: '101', found: 1, unread: 0},
+    affected: [{type: 'lxc', vmid: 101, classification, reason_key: reason,
+               ...(check === 'lxc_release_support' ? { release: 'Debian 12', support_end: '2026-07-11' } : {})}],
+  }));
+  const guest = render(locale, lxc, 'complete', 'diagnostic');
+  assert(guest.html.includes(action));
+  for (const item of lxc) {
+    assert(guest.html.includes(esc(t('audit.presentation.reasons.' + item.affected[0].reason_key,
+      { release: 'Debian 12', date: '2026-07-11' }))));
+    assert(guest.html.includes(esc(t('audit.checks.' + item.check_id + '.summary.result', item.summary_params))));
+  }
+  const ssh = {...finding('guests.lxc_ssh_root', 'observation', 'INFO'),
+    summary_key: 'result', summary_params: {selected: '101, 102, 103', found: 1, unread: 0, restricted: '102', disabled: '103', absent: '—'},
+    affected: [{type: 'lxc', vmid: 101, classification: 'observation', reason_key: 'lxcSshRootYes'}]};
+  const sshPanel = render(locale, [ssh], 'complete', 'diagnostic').html;
+  assert(sshPanel.includes(esc(t('audit.presentation.reasons.lxcSshRootYes'))));
+  assert(sshPanel.includes(esc(t('audit.checks.guests.lxc_ssh_root.summary.result', ssh.summary_params))));
+  const failures = {...finding('guests.lxc_ssh_failures', 'unknown', 'INFO', true),
+    summary_key: 'result', summary_params: {
+      selected: '101, 102, 103, 104, 105', found: 2, counts: '101 (2/53), 102 (0/12), 103 (1/200)', unread: 3},
+    affected: [
+      {type: 'lxc', vmid: 101, classification: 'observation', reason_key: 'lxcSshFailures'},
+      {type: 'lxc', vmid: 103, classification: 'unverified', reason_key: 'lxcSshLimited'},
+      {type: 'lxc', vmid: 104, classification: 'unverified', reason_key: 'lxcSshNoEntries'},
+      {type: 'lxc', vmid: 105, classification: 'unverified', reason_key: 'lxcSshJournalUnknown'},
+    ]};
+  const failurePanel = render(locale, [failures], 'complete', 'diagnostic').html;
+  const failureSummary = t('audit.checks.guests.lxc_ssh_failures.summary.result', failures.summary_params);
+  assert(!failureSummary.includes('{'));
+  assert(failureSummary.includes(failures.summary_params.counts));
+  assert(failurePanel.includes(esc(failureSummary)));
+  assert(failurePanel.includes(esc(t('audit.checks.guests.lxc_ssh_failures.rationale'))));
+  for (const row of failures.affected) {
+    assert(failurePanel.includes(esc(t('audit.presentation.reasons.' + row.reason_key))));
+  }
+  assert(!failurePanel.includes('audit.presentation.reasons.lxcSsh'));
+  assert(!failurePanel.includes('audit.checks.guests.lxc_ssh_failures'));
+  // An empty journal cannot be presented as a sample with zero failures.
+  const noEntries = {...finding('guests.lxc_ssh_failures', 'unknown', 'INFO', true),
+    summary_key: 'result', summary_params: {selected: '104', found: '—', counts: '—', unread: 1},
+    affected: failures.affected.filter(row => row.vmid === 104)};
+  const emptyJournal = render(locale, [noEntries], 'complete', 'diagnostic').html;
+  assert(emptyJournal.includes(esc(t('audit.checks.guests.lxc_ssh_failures.summary.result', noEntries.summary_params))));
+  assert(emptyJournal.includes(esc(t('audit.presentation.reasons.lxcSshNoEntries'))));
+  assert(!emptyJournal.includes(esc(t('audit.presentation.reasons.lxcSshFailures'))));
+  const tcp = {...finding('guests.lxc_wildcard_tcp', 'observation', 'INFO'),
+    summary_key: 'result', summary_params: {selected: '101, 102', found: 1, unread: 0, none: '102'},
+    affected: [{type: 'lxc', vmid: 101, classification: 'observation', reason_key: 'lxcTcpWildcard'}]};
+  const tcpPanel = render(locale, [tcp], 'complete', 'diagnostic').html;
+  assert(tcpPanel.includes(esc(t('audit.presentation.reasons.lxcTcpWildcard'))));
+  assert(tcpPanel.includes(esc(t('audit.checks.guests.lxc_wildcard_tcp.summary.result', tcp.summary_params))));
+  const empty = {...finding('guests.lxc_empty_passwords', 'observation', 'INFO'),
+    summary_key: 'result', summary_params: {selected: '101, 102', found: 1, unread: 0, none: '102'},
+    affected: [{type: 'lxc', vmid: 101, classification: 'observation', reason_key: 'lxcEmptyPassword'}]};
+  const emptyPanel = render(locale, [empty], 'complete', 'diagnostic').html;
+  assert(emptyPanel.includes(esc(t('audit.presentation.reasons.lxcEmptyPassword'))));
+  assert(emptyPanel.includes(esc(t('audit.checks.guests.lxc_empty_passwords.summary.result', empty.summary_params))));
+  const nft = {...finding('guests.lxc_nft_input', 'observation', 'INFO'),
+    summary_key: 'result', summary_params: {selected: '101, 102', found: 1, unread: 0, present: '102'},
+    affected: [{type: 'lxc', vmid: 101, classification: 'observation', reason_key: 'lxcNftEmpty'}]};
+  const nftPanel = render(locale, [nft], 'complete', 'diagnostic').html;
+  assert(nftPanel.includes(esc(t('audit.presentation.reasons.lxcNftEmpty'))));
+  assert(nftPanel.includes(esc(t('audit.checks.guests.lxc_nft_input.summary.result', nft.summary_params))));
+  const stored = {...finding('guests.lxc_lynis_report', 'warning', 'WARNING'),
+    summary_key: 'result', summary_params: {selected: '101', reports: '101 (64/3/2)', found: 1, unread: 0},
+    affected: [{type: 'lxc', vmid: 101, classification: 'warning', reason_key: 'lxcLynisWarnings'}]};
+  const storedPanel = render(locale, [stored], 'complete', 'diagnostic').html;
+  assert(storedPanel.includes(esc(t('audit.presentation.reasons.lxcLynisWarnings'))));
+  assert(storedPanel.includes(esc(t('audit.checks.guests.lxc_lynis_report.summary.result', stored.summary_params))));
+  const service = {...finding('guests.lxc_fail2ban', 'observation', 'INFO'),
+    summary_key: 'result', summary_params: {selected: '101, 102, 103', found: 1, unread: 0, running: '102', absent: '103'},
+    affected: [{type: 'lxc', vmid: 101, classification: 'observation', reason_key: 'lxcFail2banInactive'}]};
+  const panel = render(locale, [service], 'complete', 'diagnostic').html;
+  assert(panel.includes(esc(t('audit.presentation.reasons.lxcFail2banInactive'))));
+  assert(panel.includes(esc(t('audit.checks.guests.lxc_fail2ban.summary.result', service.summary_params))));
+  const counts = {...service, summary_key: 'counts',
+    summary_params: {...service.summary_params, running: '102 (2/3)'}};
+  const text = t('audit.checks.guests.lxc_fail2ban.summary.counts', counts.summary_params);
+  assert(text.includes('102 (2/3)'));
+  assert(render(locale, [counts], 'complete', 'diagnostic').html.includes(esc(text)));
   assert(html.includes(`aria-label="${t('audit.results')}"`));
   assert(html.includes(esc(t('audit.unverifiedChecks', {checks: [
     t('audit.checks.hardware.disk_service_life.title'), t('audit.checks.security.lynis_warnings.title'),
   ].join(' · ')}))));
   assert.equal((html.match(/h-6 gap-1.5 whitespace-nowrap px-2.5 py-0 text-xs/g) || []).length, 3);
+  assert(guest.html.includes('Debian 12') && guest.html.includes('2026-07-11'));
   assert(html.includes('flex max-w-full flex-wrap items-center gap-2'));
   assert(!render(locale, [], 'complete').html.includes('role="alert"'));
   assert(!render(locale, []).html.includes(`aria-label="${t('audit.severityGroup')}"`));
@@ -79,4 +175,74 @@ for (const locale of ['en', 'es', 'de', 'fr', 'it', 'pt', 'sk', 'sv']) {
   assert(partial.html.includes(esc(t('audit.unverifiedChecks',
     {checks: t('audit.checks.backup.guest_coverage.title')}))));
 }
-console.log('Audit summary: eight locales, uniform counters, labelled groups and partial/complete states passed.');
+console.log('Audit summary: nine locales, uniform counters, labelled groups and partial/complete states passed.');
+
+// Changes in selected guests are supplemental, outside the finding and risk counts.
+const comparisonCode = ts.transpileModule(fs.readFileSync(path.join(app, 'components/audit-comparison.tsx'), 'utf8'), {
+  compilerOptions: {module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2020},
+}).outputText;
+for (const locale of ['en', 'es', 'de', 'fr', 'it', 'pt', 'ru', 'sk', 'sv']) {
+  const {t} = render(locale, []);
+  const comparison = {from: 'a', to: 'b', lxc_changes: {101: ['session', 'storage']},
+    lxc_keys: {101: {added: ['mp0'], removed: ['dev1'], modified: ['memory', 'net0', 'net1'],
+      firewallOff: ['net0'], firewallOn: ['net1']}, 102: {added: ['hidden']}}};
+  const activity = {
+    101: {kills: 0, started: '2026-01-01 10:11:12 UTC', task: 'vzreboot', tls: {date: '2027-01-03', state: 'soon'}},
+    102: {kills: 1, tls: null}, 103: null, 104: {kills: 3, started: '2026-02-01 10:11:12 UTC', task: 'vzstart'},
+    105: {kills: 0, started: '2026-01-01 11:12:13 UTC'},
+  };
+  const compiledModule = {exports: {}};
+  const state = [comparison, {}, false, false, false, null];
+  const mocks = {
+    react: {...React, useState: () => [state.shift(), () => {}], useCallback: cb => cb, useEffect: () => {}},
+    './ui/badge': {Badge: ({children}) => React.createElement('span', null, children)},
+    './ui/button': {}, '../lib/api-config': {},
+    '../lib/access': {useAccess: () => ({capabilities: {admin: false}})},
+    '../lib/i18n/provider': {useT: () => t, useI18n: () => ({language: locale})},
+  };
+  new Function('require', 'module', 'exports', comparisonCode)(
+    name => mocks[name] || appRequire(name), compiledModule, compiledModule.exports);
+  const html = renderToStaticMarkup(React.createElement(compiledModule.exports.AuditComparison, {
+    activity, runId: 'b', isBaseline: false, onBaselineSet: () => {},
+  }));
+  assert(html.includes(esc(t('audit.activity.started', {date: activity[101].started}))));
+  for (const key of ['vzstart', 'vzreboot', 'session', 'storage', 'noTls', 'unread', 'changed',
+    'added', 'removed', 'modified', 'firewallOff', 'firewallOn']) {
+    assert(html.includes(esc(t('audit.activity.' + key))));
+  }
+  assert(html.includes(esc(t('audit.activity.oom', {count: '0'}))));
+  assert(html.includes(esc(t('audit.activity.soon', {date: '2027-01-03'}))));
+  assert(!html.includes('audit.activity.'));
+  for (const key of ['mp0', 'dev1', 'memory, net0, net1']) assert(html.includes(key));
+  assert(!html.includes('>hidden<'));
+  assert(!html.includes(esc(t('audit.comparison.noChange'))));
+  assert(!html.includes('aria-expanded='));
+  assert(html.includes(esc(t('audit.activity.changed')) + ' · 1'));
+  const renderDelta = (delta, runId = 'b') => {
+    state.push(delta, {}, false, false, false, null);
+    return renderToStaticMarkup(React.createElement(compiledModule.exports.AuditComparison, {
+      activity, runId, isBaseline: false, onBaselineSet: () => {},
+    }));
+  };
+  const oom = {from: 'a', to: 'b', lxc_oom_increases: {104: 2}};
+  const label = esc(t('audit.activity.oomIncrease', {count: '2'}));
+  const htmlWithIncrease = renderDelta(oom);
+  assert(htmlWithIncrease.includes(label));
+  assert(htmlWithIncrease.includes(esc(t('audit.activity.oom', {count: '3'}))));
+  assert(!htmlWithIncrease.includes('audit.activity.'));
+  assert(!htmlWithIncrease.includes(esc(t('audit.comparison.noChange'))));
+  assert(!renderDelta(oom, 'other').includes(label));
+  assert(!renderDelta({...oom, from: 'b'}).includes(label));
+  const both = renderDelta({...oom, lxc_changes: {104: ['resources']}});
+  assert(both.includes(esc(t('audit.activity.changed')) + ' · 1'));
+  assert(both.includes(esc(t('audit.activity.resources'))) && both.includes(label));
+  const delta = {from:'a', to:'b', backup_exclusions:[
+    {type:'lxc', vmid:101, volume:'mp1'}, {type:'qemu', vmid:102, volume:'scsi1'}]};
+  const backups = renderDelta(delta);
+  assert(backups.includes(esc(t('audit.comparison.exclusions'))));
+  assert(backups.includes('LXC 101 · mp1') && backups.includes('VM 102 · scsi1'));
+  assert(!backups.includes(esc(t('audit.comparison.noChange'))));
+  assert(!renderDelta(delta, 'other').includes('mp1'));
+  assert(renderDelta({...delta, backup_exclusions:[]}).includes(esc(t('audit.comparison.noChange'))));
+
+}

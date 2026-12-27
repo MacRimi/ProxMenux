@@ -63,21 +63,20 @@ confirm_automated_script() {
 
     if [[ "$PMX_ON_PBS" == true ]]; then
         script_info+="$(translate "This script will apply the following optimizations and advanced adjustments to your Proxmox Backup Server"):\n\n"
-        script_info+="• $(translate "Upgrade the system, offering the") \Z4$(translate "no-subscription repository")\Z0 $(translate "when the server has no subscription (you will be asked)")\n"
     else
         script_info+="$(translate "This script will apply the following optimizations and advanced adjustments to your Proxmox VE server"):\n\n"
-        script_info+="• $(translate "Configure") \Z4free repositories\Z0 $(translate "and upgrade the system (disables the enterprise repo)")\n"
     fi
+    script_info+="• $(translate "Upgrade the system, offering the") \Z4$(translate "no-subscription repository")\Z0 $(translate "when the server has no subscription (you will be asked)")\n"
     script_info+="• $(translate "Optionally remove") \Z4$(translate "subscription banner")\Z0 $(translate "from Proxmox web interface (you will be asked)")\n"
     script_info+="• $(translate "Optimize") \Z4$(translate "memory")\Z0, \Z4$(translate "kernel")\Z0, $(translate "and") \Z4$(translate "network")\Z0 $(translate "for better performance and stability")\n"
     script_info+="• $(translate "Install and configure") \Z4Log2RAM\Z0 $(translate "(only on SSD/NVMe) to protect your disk")\n"
     script_info+="• $(translate "Enable") \Z4ZFS autotrim\Z0 $(translate "on SSD/NVMe pools that support discard")\n"
     script_info+="• $(translate "Improve log rotation and limit log size to save space and extend disk life")\n"
     script_info+="• $(translate "Increase file and process limits for advanced workloads")\n"
-    script_info+="• $(translate "Set up time synchronization and entropy generation")\n"
+    script_info+="• $(translate "Keep network interface names tied to their MAC address")\n"
     script_info+="• $(translate "Add color prompts and useful aliases to the terminal environment")\n\n"
 
-    script_info+="\Zb$(translate "All changes are reversible using the ProxMenux uninstaller.")\Z0\n\n"
+    script_info+="\Zb$(translate "These optimizations can be reverted from Uninstall optimizations. Repository changes are kept.")\Z0\n\n"
     script_info+="$(translate "Do you want to apply these optimizations now?")"
 
     dialog --clear --colors \

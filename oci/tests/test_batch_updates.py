@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT/'src'), str(ROOT/'remote')]
 from proxmenux_oci import batch_updates as batch, management, recommended, host
 import oci_instances as instances
+import host_isolation
 
 OLD='sha256:'+'a'*64
 NEW='sha256:'+'b'*64
@@ -156,6 +157,16 @@ class BatchTests(unittest.TestCase):
         self.execute_hook=failure
         report=self.start();self.assertEqual(self.executed,[2401])
         self.assertEqual([r['status']for r in report['applications']],['recovery-required','skipped'])
+
+    def test_protection_enabled_before_execution_invalidates_the_prepared_batch(self):
+        def block():
+            record = instances.read(self.root, 2402)
+            record['deployment']['updates_blocked'] = True
+            instances.write(instances.location(self.root, 2402), record)
+        self.ui.before_start = block
+        report = self.start()
+        self.run.assert_not_called()
+        self.assertEqual([r['status'] for r in report['applications']], ['skipped', 'blocked'])
 
     def test_change_during_final_confirmation_blocks_the_entire_batch(self):
         self.ui.before_start=lambda:(self.configs/'2402.conf').write_text('replaced configuration')
@@ -324,6 +335,9 @@ class PreparationIntegrationTests(unittest.TestCase):
 
 
 class ProcessTests(unittest.TestCase):
+    def setUp(self):
+        host_isolation.isolate(self)
+
     def test_child_has_no_stdin_or_controlling_terminal(self):
         command=[sys.executable,'-c','import os,sys; assert sys.stdin.read()==""; '
                  '\ntry: os.open("/dev/tty",os.O_RDONLY)\nexcept OSError: sys.exit(0)\nsys.exit(1)']

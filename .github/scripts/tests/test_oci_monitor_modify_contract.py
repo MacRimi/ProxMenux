@@ -51,12 +51,19 @@ class MonitorModifyContractTests(TestCase):
                  'translate': lambda text: text, '_run_lifecycle': run_lifecycle, '_manage_stack': Mock()}
         exec(compile(ast.fix_missing_locations(ast.Module(body=[node], type_ignores=[])), str(MENU), 'exec'), scope)
         ui = Mock()
-        self.assertFalse(scope['manage_instance'](Path('/inert'), ui, row, action='recreate'))
+        with patch.dict(sys.modules, {'oci_work_backup': SimpleNamespace(unreleased=lambda *_: []),
+                                      'oci_instances': SimpleNamespace(ROOT=Path('/inert'))}):
+            self.assertFalse(scope['manage_instance'](Path('/inert'), ui, row, action='recreate'))
         self.assertEqual(ui.method_calls, [])
         run_lifecycle.assert_not_called()
 
     def test_cli_and_monitor_wrapper_accept_the_modify_action(self):
-        self.assertIn('choices=("update", "modify", "recreate", "remove", "check")', CLI.read_text(encoding='utf-8'))
+        parser = ast.parse(CLI.read_text(encoding='utf-8'))
+        choices = next(kw.value for node in ast.walk(parser) if isinstance(node, ast.Call)
+                       and ast.unparse(node.func) == 'manage_parser.add_argument'
+                       and node.args and ast.literal_eval(node.args[0]) == '--action'
+                       for kw in node.keywords if kw.arg == 'choices')
+        self.assertIn('modify', ast.literal_eval(choices))
         self.assertIn('${ACTION:-} != "modify"', WRAPPER.read_text(encoding='utf-8'))
 
     def test_modify_device_filter_matches_the_device_prompt_contract(self):
@@ -74,6 +81,7 @@ class MonitorModifyContractTests(TestCase):
         instances.ROOT = Path('/inert')
         instances.read = lambda _root, vmid: records[vmid]
         instances.stack_primary = lambda _root, _record: primary
+        instances.updates_blocked = lambda _primary: True  # Modify stays available while blocked.
         adapters = ModuleType('oci_stack_adapters')
         adapters.menu_ready = lambda _primary: True
         modify_stack = Mock(return_value=True)

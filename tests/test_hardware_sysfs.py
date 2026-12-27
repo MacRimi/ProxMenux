@@ -566,6 +566,17 @@ class FlaskSensorRuleTests(unittest.TestCase):
         self.assertEqual(identify("temp1", "ISA adapter", "nct6798-isa-0290"), "Motherboard/Chipset")
         self.assertEqual(identify("temp1", "ISA adapter", "rp1_adc-isa-c8000", device_tree=True), "temp1")
 
+    def test_gpu_chips_are_named_by_vendor_and_pci_address(self):
+        ns = flask_functions("identify_temperature_sensor", "classify_temperature_sensor", "identify_fan")
+        ns["hardware_monitor"] = type("Monitor", (), {"get_pci_gpu_map": staticmethod(
+            lambda: {"00:02.0": {"vendor": "Intel", "name": "UHD Graphics"}})})
+        self.assertEqual(ns["identify_temperature_sensor"]("temp1", "PCI adapter", "xe-pci-0010"),
+                         "GPU Intel UHD Graphics")
+        self.assertEqual(ns["identify_temperature_sensor"]("edge", "PCI adapter", "amdgpu-pci-0300"), "GPU AMD")
+        self.assertEqual(ns["classify_temperature_sensor"]("temp1", "PCI adapter", "xe-pci-0010"), "gpu")
+        self.assertEqual(ns["classify_temperature_sensor"]("temp1", "ISA adapter", "nct6798-isa-0290"), "other")
+        self.assertEqual(ns["identify_fan"]("fan1", "PCI adapter", "nouveau-pci-0100"), "GPU NVIDIA")
+
     def test_fans_of_a_chip_after_a_phy_keep_their_own_chip(self):
         parse = flask_functions("_parse_sensor_fans", "identify_fan")["_parse_sensor_fans"]
         output = PI_SENSORS + "\npwmfan-isa-0000\nAdapter: ISA adapter\nfan1:        2700 RPM\n"

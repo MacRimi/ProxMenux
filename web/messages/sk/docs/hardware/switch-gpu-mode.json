@@ -163,6 +163,11 @@
         "tail": " — časť Grafické karty s aktuálnym režimom a ovládaním prepnutia."
       },
       {
+        "label": "SR-IOV pre Intel iGPU",
+        "href": "/docs/hardware/igpu-sriov",
+        "tail": " — virtuálne GPU pre VM z Intel iGPU, alternatíva k presunu celej GPU."
+      },
+      {
         "label": "Príkazy priameho priradenia GPU",
         "href": "/docs/help-info/gpu-commands",
         "tail": " — stručný prehľad príkazov."

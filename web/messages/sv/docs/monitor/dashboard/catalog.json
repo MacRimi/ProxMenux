@@ -208,7 +208,7 @@
             "rows": [
               [
                 "OCI-program",
-                "Installationen i OCI manager Apps, i standardläge eller avancerat läge. Den kräver Proxmox VE 9.1 eller senare; på en äldre version stoppar installationen i terminalen med det meddelandet. Det installerade programmet hanteras sedan enligt beskrivningen i <ociMonitorLink>OCI manager Apps i ProxMenux Monitor</ociMonitorLink>."
+                "Installationen i OCI manager Apps, i standardläge eller avancerat läge. Den kräver Proxmox VE 9.1 eller senare; på en äldre version stoppar installationen i terminalen med det meddelandet. Det installerade programmet hanteras sedan enligt beskrivningen i <ociMonitorLink>OCI manager Apps i ProxMenux Monitor</ociMonitorLink>. Om du har behörighet att installera ser du vilka OCI-recept som redan är installerade på den här noden. Båda knapparna är då inaktiverade även när containern är stoppad. Ett program med flera containrar räknas bara en gång. Öppna OCI manager Apps i konsolmenyn om du vill installera en kopia till."
               ],
               [
                 "ProxMenux-verktyg eller VM",

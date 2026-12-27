@@ -24,7 +24,6 @@
   "topRow": {
     "heading": "Obere Reihe: Speicherübersicht",
     "intro": "Vier Karten fassen beim Öffnen Gesamtkapazität, lokale Nutzung, entfernte Nutzung und physische Laufwerke zusammen. Sie geben schnelle Antworten; die Karten darunter enthalten die Details. Als Administrator können Sie den Host über „Speicher analysieren“ oberhalb der Karten prüfen. Bei laufenden LXC-Containern und VMs finden Sie die Schaltfläche in der Detailansicht unter der Anzeige zur Festplattenbelegung.",
-    "imageAlt": "Registerkarte Speicher mit vier Karten: Gesamtspeicher, lokale Nutzung, entfernte Nutzung und physische Laufwerke",
     "imageCaption": "Obere Reihe: Gesamtkapazität und Laufwerksanzahl, lokal und entfernt belegte Bytes sowie physische Laufwerke nach Typ mit Zustandsübersicht.",
     "headerCard": "Karte",
     "headerWhat": "Was es zeigt",
@@ -68,7 +67,7 @@
   },
   "zfs": {
     "heading": "ZFS Poolkarte",
-    "intro": "Erscheint nur bei installiertem ZFS und mindestens einem Pool. Jede Zeile zeigt einen Pool mit Status, Größe, belegtem und freiem Platz sowie Statussymbol:",
+    "intro": "Erscheint nur bei installiertem ZFS und mindestens einem Pool. Die Speicherübersicht und diese Karte zeigen die Gesamtgröße sowie den belegten und freien Platz aller importierten ZFS-Pools, auch wenn sie in Proxmox nicht als Speicher eingerichtet sind. Die Summen erscheinen separat, sobald die Werte aller Pools vorliegen. Jede Zeile zeigt einen Pool mit Status, Größe, belegtem und freiem Platz sowie Statussymbol:",
     "items": [
       "<strong>ONLINE</strong> — grün. Alles gesund.",
       "<strong>DEGRADED</strong> — gelb. Der Pool liefert Daten, aber mindestens ein Gerät ist nicht verfügbar; ein Austausch muss geprüft werden.",

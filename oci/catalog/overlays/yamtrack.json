@@ -1,0 +1,20 @@
+{
+  "catalog_ui": {
+    "tagline": {
+      "en_US": "Media tracker for movies, TV shows, anime, manga, games, books, comics and board games, with Jellyfin, Plex and Emby integration."
+    },
+    "description": {
+      "en_US": "Yamtrack is a self-hosted media tracker for movies, TV shows, anime, manga, video games, books, comics and board games. Each entry keeps a score, status, progress, repeats, start and end dates and notes, with a history of every change; TV shows are tracked per season and per episode, and entries not found in the metadata sources can be created by hand. Personal lists can be shared with other users, a calendar of upcoming releases can be subscribed to as an iCalendar URL, and release notifications are sent through Apprise. Jellyfin, Plex and Emby can report what was watched, data can be imported from Trakt, Simkl, MyAnimeList, AniList and Kitsu, also on a schedule, and everything can be exported to CSV. Each user has a separate account, and sign-in through OIDC and other social providers is supported."
+    },
+    "screenshots": [
+      "https://cdn.fuzzygrim.com/file/fuzzygrim/yamtrack/homepage.png?v2",
+      "https://cdn.fuzzygrim.com/file/fuzzygrim/yamtrack/calendar.png",
+      "https://cdn.fuzzygrim.com/file/fuzzygrim/yamtrack/medialist_grid.png",
+      "https://cdn.fuzzygrim.com/file/fuzzygrim/yamtrack/media_details.png",
+      "https://cdn.fuzzygrim.com/file/fuzzygrim/yamtrack/tracking.png",
+      "https://cdn.fuzzygrim.com/file/fuzzygrim/yamtrack/season_details.png",
+      "https://cdn.fuzzygrim.com/file/fuzzygrim/yamtrack/lists.png",
+      "https://cdn.fuzzygrim.com/file/fuzzygrim/yamtrack/statistics.png"
+    ]
+  }
+}

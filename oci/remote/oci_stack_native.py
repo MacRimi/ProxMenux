@@ -8,6 +8,7 @@ import os
 import re
 from pathlib import Path
 import socket
+import signal
 import stat
 import subprocess
 import sys
@@ -37,7 +38,7 @@ from oci_installation_state import (container_curl, container_namespace, image_f
                                     installed_recipe, parse_config, private_directory, sha, transient_image_volumes,
                                     unmounted_image_volumes, update_reference, update_references,
                                     validate_database_transition)
-from oci_update_current import resolve_archive
+from oci_update_current import installed_digest, resolve_archive
 from oci_ui import translate, msg_info, msg_info2, msg_ok, msg_warn, msg_error
 import oci_mount_lock
 
@@ -145,6 +146,24 @@ def adapter_plan(script, primary, records, inventory, lifecycle, operation):
     plan = oci_stack_plan.build(parent, translated, inventory, operation)
     plan['original_members'] = copy.deepcopy(list(records.values()))
     plan[f"{adapter['name']}_replay"] = True
+    return plan
+
+
+def mixed_adapter_plan(primary, records, inventory, operation):
+    """A stack its adapter installed whose earlier update replaced only the
+    members with a new image: those are native now, and the others still keep
+    the layout of the installer. The others are translated by the adapter and
+    rebuilt with the next update; the native members are kept as they are."""
+    found = adapters.legacy_members(records)
+    if not found:
+        return None
+    adapter, legacy = found
+    translated = dict(records)
+    translated.update({vmid: adapter['record'](record) for vmid, record in legacy.items()})
+    plan = oci_stack_plan.build(primary, translated, inventory, operation)
+    plan['original_members'] = copy.deepcopy(list(records.values()))
+    plan[f"{adapter['name']}_replay"] = True
+    plan['replay_members'] = sorted(legacy)
     return plan
 
 
@@ -385,9 +404,13 @@ class NativeAdapter:
             # Reuse this read-only preflight snapshot, never destructive checks.
             config = checked_configs.get(vmid) or instances.command('pct', 'config', str(vmid))
             # Its snapshots matter once the members that are replaced are known.
-            member_tx.preflight(record, record, config, coordinated=True, snapshots=None)
-            member_tx.check_host_network(record['template'], record['deployment'])
-            member_tx.freeze_host_sources(record, record, self.acknowledge)
+            # The checks run on a copy: they fill in values such as the GID a
+            # device has inside the container, and the plan must stay the
+            # recipe each member is compared with before it is replaced.
+            checked = copy.deepcopy(record)
+            member_tx.preflight(checked, checked, config, coordinated=True, snapshots=None)
+            member_tx.check_host_network(checked['template'], checked['deployment'])
+            member_tx.freeze_host_sources(checked, checked, self.acknowledge)
             check = self.services[vmid].get('healthcheck', {})
             if check.get('type') not in ('exec', 'http', 'running', 'tcp', 'completed'):
                 raise ValueError(translate('A member has no reproducible service check'))
@@ -506,7 +529,7 @@ class NativeAdapter:
         local_archives = (record.get('observed', {}).get('archive_path'),)
         reference = None
         if operation == 'recreate':
-            digest = record.get('observed', {}).get('resolved_registry_digest')
+            digest = installed_digest(record)
             archive, digest = resolve_archive(record, config, required_digest=digest,
                                               local_archives=local_archives)
         else:
@@ -587,11 +610,27 @@ class NativeAdapter:
             msg_info2(f"{translate('Snapshots of the container that are removed after its backup:')} "
                       f"{names} ({self.describe(vmid)})")
 
+    def replays(self, vmid):
+        """Whether the stack adapter translates this member: every member of a
+        stack its adapter installed, or only the members of a mixed stack that
+        still keep the layout of the installer."""
+        if not any(self.plan.get(flag) for flag in adapters.REPLAY_FLAGS):
+            return False
+        members = self.plan.get('replay_members')
+        return members is None or int(vmid) in members
+
+    def keeps_installer_layout(self, vmid):
+        """A translated member still laid out by its installer. Once another
+        member of the stack takes a new image, it is rebuilt with its own
+        image too, so the whole stack is left in the native layout."""
+        original = self.original_records.get(vmid) or {}
+        return self.replays(vmid) and bool(original.get('deployment', {}).get('rootfs_adaptation_replay_required'))
+
     def prepare_changed_stack(self, state):
         self.check_job_monitor()
         for vmid in self.records:
             prepared = state['prepared'][str(vmid)]
-            if prepared.get('unchanged') is True and self.is_job(vmid):
+            if prepared.get('unchanged') is True and (self.is_job(vmid) or self.keeps_installer_layout(vmid)):
                 state['prepared'][str(vmid)] = self.prepare(self.records[vmid], 'update',
                     force=True, required_digest=prepared['digest'])
 
@@ -724,7 +763,7 @@ class NativeAdapter:
         if 'import_image' in prepared:
             context['import_image'] = prepared['import_image']
         for flag in adapters.REPLAY_FLAGS:
-            if self.plan.get(flag):
+            if self.plan.get(flag) and self.replays(vmid):
                 context.update({flag: True, 'effective_record': self.records[vmid]})
         if vmid in state.get('start_at_boot_held', []):
             context['start_at_boot_held'] = True
@@ -953,6 +992,31 @@ class NativeAdapter:
                 raise
             self.service_ready(vmid)
 
+    @staticmethod
+    def exec_ready(vmid, argv, deadline):
+        """Bound pct and the attached command together. Killing just pct
+        can leave the probe running inside the member after rollback starts.
+        Its own session is outside the operation's process group, so a
+        cancelled operation stops it here too."""
+        with subprocess.Popen(['pct', 'exec', str(vmid), '--', *argv],
+                              start_new_session=True, stdin=subprocess.DEVNULL,
+                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) as process:
+            status = None
+            try:
+                status = process.wait(timeout=max(0, deadline - time.monotonic()))
+            except subprocess.TimeoutExpired:
+                member_tx.log(f'CT {vmid}: exec probe timed out')
+                return False
+            finally:
+                if status is None:
+                    try:
+                        os.killpg(process.pid, signal.SIGKILL)
+                    except ProcessLookupError:
+                        pass
+            if status:
+                member_tx.log(f'CT {vmid}: exec probe exited with status {status}')
+            return status == 0
+
     def service_ready(self, vmid):
         if self.is_job(vmid):
             self._ensure_job(vmid)
@@ -976,11 +1040,18 @@ class NativeAdapter:
                 raise stopped()
             try:
                 if check['type'] == 'exec':
-                    member_tx.run('pct', 'exec', str(vmid), '--', *check['argv'])
+                    if time.monotonic() >= deadline:
+                        break
+                    if not self.exec_ready(vmid, check['argv'], deadline):
+                        raise RuntimeError('exec check did not succeed')
+                    if time.monotonic() >= deadline:
+                        break
                     # Main/custom web services retain both contracts: an exec
                     # check never replaces the advertised HTTP readiness probe.
                     if check.get('url') and (self.services[vmid].get('frontend') or check.get('endpoint')):
                         self.web_answers(vmid, check, deadline - time.monotonic())
+                        if time.monotonic() >= deadline:
+                            break
                 elif check['type'] == 'http':
                     self.web_answers(vmid, check, deadline - time.monotonic())
                 elif check['type'] == 'tcp':
@@ -1006,7 +1077,10 @@ class NativeAdapter:
             except (RuntimeError, OSError):
                 if member_tx.init_ended(vmid):
                     raise stopped() from None
-                time.sleep(2)
+                delay = 2
+                if check['type'] == 'exec':
+                    delay = min(delay, max(0, deadline - time.monotonic()))
+                time.sleep(delay)
         uncaught_log.report(vmid, member_tx.log)
         raise NotReady(f"{translate('A member did not pass its service check:')} {self.describe(vmid)}"
                        + member_tx.space_note(list(self.records), self.describe))
@@ -1274,7 +1348,7 @@ class NativeAdapter:
                     original['observed']['image'])
             if self.keep_current and record['observed']['config_sha256'] != sha(config):
                 raise ValueError(translate('The configuration evidence does not match'))
-            if any(self.plan.get(flag) for flag in adapters.REPLAY_FLAGS):
+            if self.replays(vmid):
                 record['deployment']['native_config'] = record['observed']['config']
                 record['deployment']['member_replay_projection'] = replay.normalize(record)
             if self.is_job(vmid) and self.state().get('replacement_intent'):
@@ -1446,6 +1520,8 @@ def run(vmid, recover=False, acknowledge_external_data=False, keep_backup=None, 
                    else translate('Checking the stack before the update...')))
     with native_reads.session(log=member_tx.log), instances.locked(root, timeout=instances.OPERATION_WAIT):
         selected = instances.read(root, vmid)
+        if not recover and operation == 'update':
+            instances.require_updates_allowed(root, selected)
         primary_id = selected.get('stack_member', {}).get('primary_vmid', vmid)
         primary = instances.read(root, primary_id)
         _current['primary'] = primary_id
@@ -1516,7 +1592,8 @@ def run(vmid, recover=False, acknowledge_external_data=False, keep_backup=None, 
                 raise ValueError(translate('Unsafe dependency contract'))
             plan = adapter_plan(adapter_name, primary, records, inventory, json.loads(lifecycle.read_text()), operation)
         else:
-            plan = oci_stack_plan.build(primary, records, inventory, operation)
+            plan = (mixed_adapter_plan(primary, records, inventory, operation)
+                    or oci_stack_plan.build(primary, records, inventory, operation))
         stack_tx.validate_plan(plan)
         directory = instances.location(root, primary_id).parent / 'stack-transactions' / uuid.uuid4().hex
         private_directory(directory)
@@ -1626,6 +1703,10 @@ def main():
         if not args.recover and isinstance(result, dict) and result.get('no_change'):
             member_tx.report_result('up-to-date')
         return 0
+    except instances.UpdatesBlocked as error:
+        msg_error(str(error))
+        member_tx.report_result('updates-blocked')
+        return 1
     except BlockingIOError as error:
         msg_error(instances.busy_reason(
             error, translate('Another OCI operation is using the registry. This operation was not started.')))

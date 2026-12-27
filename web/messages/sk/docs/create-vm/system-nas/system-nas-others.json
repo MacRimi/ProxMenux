@@ -132,7 +132,7 @@
     "efiTitle": "disk EFI",
     "efiBody": "Pri OVMF (UEFI) vytvorí ProxMenux automaticky 4 MB disk EFI na zvolenom úložisku vo vhodnom formáte; pri adresárovom úložisku použije raw.",
     "isoTitle": "Pripojenie ISO",
-    "isoBodyRich": "Inštalačné ISO sa podľa potreby stiahne a pripojí k <code>ide2</code> ako CD-ROM, pripravené na prvé spustenie.",
+    "isoBodyRich": "ProxMenux podľa potreby stiahne inštalačný obraz do vybraného úložiska obrazov ISO a pripojí ho ako CD-ROM na <code>ide2</code>. Ak je aktívne iba jedno vhodné úložisko, vyberie ho automaticky.",
     "guestTitle": "QEMU agent",
     "guestBody": "Kanál hosťovského agenta je zapnutý v konfigurácii VM. Po spustení systému NAS ešte treba agenta nainštalovať v hosťovi."
   },

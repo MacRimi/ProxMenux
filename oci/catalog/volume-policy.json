@@ -216,6 +216,9 @@
     ],
     "unsloth": [
       "/workspace"
+    ],
+    "strata": [
+      "/data"
     ]
   },
   "sizes": {
@@ -230,6 +233,11 @@
     },
     "opencloud": {
       "/etc/opencloud": 2
+    },
+    "paperless-gpt": {
+      "/app/config": 2,
+      "/app/db": 2,
+      "/app/prompts": 2
     },
     "papyra": {
       "/data": 8
@@ -273,6 +281,30 @@
     },
     "wallabag": {
       "/var/www/wallabag/data": 4
+    },
+    "firefly-iii": {
+      "/var/www/html/storage/upload": 8
+    },
+    "may": {
+      "/app/data": 8
+    },
+    "musicgrabber": {
+      "/data": 4
+    },
+    "opennutrition": {
+      "/data": 8
+    },
+    "subsyncarr": {
+      "/app/data": 2
+    },
+    "yamtrack": {
+      "/yamtrack/db": 8
+    },
+    "tailscale": {
+      "/var/lib/tailscale": 1
+    },
+    "tailscale-gateway": {
+      "/var/lib/tailscale": 1
     }
   }
 }

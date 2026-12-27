@@ -70,9 +70,37 @@ def converters():
     return {script: adapter['record'] for script, adapter in ADAPTERS.items()}
 
 
+def legacy_members(records):
+    """The members of a stack an earlier update left in the layout of its
+    installer, with the adapter that translates them, or None. That update
+    replaced only the members with a new image; the others are translated and
+    rebuilt with the next one."""
+    legacy = {vmid: record for vmid, record in records.items()
+              if record.get('deployment', {}).get('rootfs_adaptation_replay_required')}
+    scripts = {(record['deployment'].get('replay_profile') or {}).get('adapter') for record in legacy.values()}
+    if not legacy or len(legacy) == len(records) or len(scripts) != 1:
+        return None
+    adapter = ADAPTERS.get(scripts.pop())
+    return (adapter, legacy) if adapter else None
+
+
+def mixed_ready(primary):
+    """Whether the members an earlier update left behind can be translated."""
+    found = legacy_members({member.get('vmid'): member for member in primary.get('stack', {}).get('members', [])})
+    if not found:
+        return False
+    adapter, legacy = found
+    try:
+        for record in legacy.values():
+            adapter['record'](record)
+    except (ValueError, KeyError, TypeError, RuntimeError, OSError):
+        return False
+    return True
+
+
 def menu_ready(primary):
     """Whether one of the adapters can update this stack from the menu."""
-    return any(adapter['menu_ready'](primary) for adapter in ADAPTERS.values())
+    return any(adapter['menu_ready'](primary) for adapter in ADAPTERS.values()) or mixed_ready(primary)
 
 
 def flagged(plan):

@@ -92,4 +92,56 @@ async function results(){
  }
  console.log('PASS host/legacy/LXC transports and actual readonly result GET: success/error/cancel/invalid/late-response; zero WS/start callbacks')
 }
-results().catch(error=>{console.error(error);process.exitCode=1})
+
+// Exercise the real list effects, settling the opening request after Check now.
+async function updatesList() {
+  const source = fs.readFileSync(path.join(app, 'components/available-updates-modal.tsx'), 'utf8')
+  const modal = ts.createSourceFile('updates.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
+  const effects = new Map()
+  function visit(node) {
+    if (ts.isCallExpression(node) && node.expression.getText(modal) === 'useEffect')
+      effects.set(node.arguments[1].getText(modal), node.arguments[0].getText(modal))
+    ts.forEachChild(node, visit)
+  }
+  visit(modal)
+  const state = {}
+  let resolve, reject
+  const scope = {
+    open: true, checked: { current: null }, updatesCheck: { result: null }, t: key => key,
+    fetchApi: () => new Promise((ok, fail) => { resolve = ok; reject = fail }),
+    setData: data => { state.data = data },
+    setError: error => { state.error = error },
+    setLoading: loading => { state.loading = loading },
+  }
+  const load = compile(effects.get('[open]'), scope)
+  const checked = compile(effects.get('[updatesCheck.result]'), scope)
+  const settle = () => new Promise(done => setImmediate(done))
+  for (const fail of [true, false]) {
+    const close = load()
+    const fresh = { count: 1, packages: [{ name: 'fresh' }] }
+    scope.updatesCheck.result = fresh
+    checked()
+    if (fail) reject(new Error('late failure'))
+    else resolve({ count: 0, packages: [] })
+    await settle()
+    assert.equal(state.error, null, 'opening request must not hide a successful Check now')
+    assert.equal(state.data, fresh)
+    close()
+  }
+  const close = load()
+  scope.updatesCheck.result = { count: 0, packages: [] }
+  checked()
+  assert.equal(state.loading, false, 'show the empty result without waiting for the opening request')
+  close()
+  reject(new Error('closed'))
+  await settle()
+  assert.equal(state.error, null)
+  load()
+  reject(new Error('current failure'))
+  await settle()
+  assert.equal(state.error, 'overview.updates.loadFailed', 'a new opening still reports its own error')
+  assert.equal(state.loading, false)
+  console.log('PASS host updates list: stale success/error, empty manual result, close and reopen')
+}
+
+results().then(updatesList).catch(error=>{console.error(error);process.exitCode=1})

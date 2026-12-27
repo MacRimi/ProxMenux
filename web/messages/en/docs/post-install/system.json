@@ -52,7 +52,7 @@
       },
       {
         "file": "/etc/sysctl.d/99-fs.conf",
-        "sets": "<code>fs.nr_open / file-max = 2097152</code>, <code>fs.aio-max-nr = 1048576</code>"
+        "sets": "<code>fs.aio-max-nr = 1048576</code>"
       },
       {
         "file": "/etc/security/limits.d/99-limits.conf",
@@ -97,7 +97,8 @@
     "heading": "Enable restart on kernel panic",
     "intro": "Makes the kernel <strong>auto-reboot</strong> instead of sitting forever on a panic screen. Critical on headless/remote Proxmox hosts where a hung kernel means all your VMs are down until you can power-cycle the box.",
     "tipTitle": "Pair this with remote console access",
-    "tipBody": "Auto-reboot is a recovery mechanism, not a debug tool. If you want to <em>investigate</em> a panic rather than just come back up, use <link>the kexec option</link> above with the kernel kdump support (not configured by ProxMenux) or capture a serial console to another host before enabling auto-reboot."
+    "tipBody": "Auto-reboot is a recovery mechanism, not a debug tool. If you want to <em>investigate</em> a panic rather than just come back up, use <link>the kexec option</link> above with the kernel kdump support (not configured by ProxMenux) or capture a serial console to another host before enabling auto-reboot.",
+    "scope": "The Customizable option also reboots on a kernel oops and on a hard lockup. The Automated script writes only <code>kernel.panic = 10</code>, so an oops in a secondary driver does not restart the host and every VM on it."
   },
   "verify": {
     "heading": "Verification",

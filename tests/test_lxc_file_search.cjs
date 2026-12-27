@@ -1,0 +1,96 @@
+// The qualified offline lane runs the same helpers as the read-only Files panel.
+const assert = require('node:assert/strict')
+const { loadTypeScript } = require('./ts-fixture.cjs')
+const { searchPreview, keepTabs } = loadTypeScript('lib/lxc-file-search.ts')
+
+// Keep preview numbering, including blank lines, when matches span several rows.
+const text = 'first\n\nSecond SECOND\nİ second'
+const { rows, count } = searchPreview(text, 'SECOND')
+assert.equal(count, 3)
+assert.equal(rows.length, 4)
+assert.equal(rows[2].number, 3)
+assert.deepEqual([...rows[2].offsets], [0, 7])
+assert.equal(rows[3].first, 2)
+assert.equal(rows[3].line.slice(rows[3].offsets[0]), 'second')
+assert.equal(searchPreview(text, '').count, 0)
+assert.equal(searchPreview('', 'x').rows.length, 0)
+assert.equal(searchPreview('a'.repeat(65536), 'a').count, 65536)
+for (const literal of ['.*', '[', 'a+b', '\\', '<b>', '(1)', '$', '^', '😀']) {
+  const result = searchPreview('first\n' + literal + literal, literal)
+  assert.equal(result.count, 2, literal)
+  assert.equal(result.rows[1].offsets[1], literal.length)
+}
+
+// Retain the active tab when possible. A missing file never reopens itself.
+const tabs = { opened: ['hostname', 'hosts', 'syslog'], active: 'hosts' }
+const kept = keepTabs(tabs, key => key !== 'hosts')
+assert.deepEqual([...kept.opened], ['hostname', 'syslog'])
+assert.equal(kept.active, 'syslog')
+assert.equal(keepTabs(tabs, key => key !== 'hostname').active, 'hosts')
+assert.equal(keepTabs(kept, () => true).active, 'syslog')
+assert.equal(keepTabs(kept, () => false).active, '')
+
+const { previewPrefix } = loadTypeScript('lib/lxc-file-search.ts')
+function fieldText(key, line, service) {
+  const field = previewPrefix(key, line, service)
+  return field && line.slice(field.start, field.end)
+}
+assert.equal(fieldText('syslog', 'app[13]: {"<b>key</b>":"value","other":1}'), '"<b>key</b>"')
+assert.equal(fieldText('messages', '😀 { "a\\"b": true }'), '"a\\"b"')
+assert.equal(fieldText('daemon', '  - max-retries: 5'), 'max-retries')
+assert.equal(fieldText('journal', '2026-03-01T10:11:12Z app.service: port: 80', 'app.service'), 'port')
+assert.equal(fieldText('journal', 'app: db.host=localhost', 'app'), 'db.host')
+assert.equal(fieldText('journal', 'app: plain text', 'app'), undefined)
+assert.equal(fieldText('syslog', 'https://example.test/'), undefined)
+assert.equal(fieldText('syslog', 'ERROR: failed'), undefined)
+assert.equal(fieldText('syslog', '{"' + 'x'.repeat(65534)), undefined)
+assert.equal(fieldText('syslog', '{"x":0,'.repeat(9000)), '"x"')
+assert.equal(fieldText('hostname', '{"name":true}'), undefined)
+assert.equal(fieldText('os', 'ID="example"'), 'ID')
+
+const { previewTone } = loadTypeScript('lib/lxc-file-search.ts')
+for (const [line, tone] of [['app: [WARN] backlog', 'warning'], ['DEBUG: no error', 'muted'],
+  ['critical: stopped', 'error'], ['[info] ready', 'info'], ['uncritical', 'plain']]) {
+  assert.equal(previewTone(line, true), tone)
+  assert.equal(previewTone(line, false), 'plain')
+}
+assert.equal(previewTone(' # error', false), 'muted')
+assert.equal(fieldText('os', 'ID_LIKE="example"'), 'ID_LIKE')
+assert.equal(fieldText('os', '<b>example</b>'), undefined)
+assert.equal(fieldText('os', 'a'.repeat(65536)), undefined)
+assert.equal(fieldText('hosts', '::1 localhost'), '::1')
+assert.equal(fieldText('resolvers', 'nameserver 192.0.2.1'), 'nameserver')
+assert.equal(fieldText('apt', 'Start-Date: today'), 'Start-Date:')
+
+const { copyMatches, replaceInCopy, stepMatch } = loadTypeScript('lib/lxc-file-search.ts')
+assert.equal(replaceInCopy('a.a\nA.a', '.', '$&'), 'a$&a\nA$&a')
+assert.equal(replaceInCopy('aaa', 'aa', ''), 'a')
+assert.equal(replaceInCopy('x', '', 'other'), 'x')
+assert.equal(replaceInCopy('x'.repeat(65536), 'x', 'y'), 'y'.repeat(65536))
+assert.equal(replaceInCopy('x'.repeat(65536), 'x', 'y'.repeat(256)), null)
+
+// Draft search must select exactly the occurrences Replace all would change.
+for (const [draft, find, offsets] of [
+  ['😀aaAAaa\naa', 'aa', [2, 6, 9]],
+  ['aaaaa', 'aa', [0, 2]],
+  ['a.b.$&', '.', [1, 3]],
+  ['a', '', []],
+  ['', 'a', []],
+]) assert.deepEqual([...copyMatches(draft, find)], offsets)
+assert.equal(replaceInCopy('aa AA aa', 'aa', '$&', 6), 'aa AA $&')
+assert.equal(replaceInCopy('aa AA aa', 'aa', '', 0), ' AA aa')
+assert.equal(replaceInCopy('aa AA aa', 'aa', 'x', 3), 'aa AA aa')
+assert.equal(replaceInCopy('aa AA aa', 'aa', 'x', -2), 'aa AA aa')
+assert.equal(replaceInCopy('x'.repeat(65536), 'x', 'yy', 0), null)
+assert.equal(replaceInCopy('x'.repeat(65535), 'x', 'yy', 1).length, 65536)
+
+// Moving after a single replacement continues past the replaced text.
+assert.equal(stepMatch([], -1, 1), -1)
+assert.equal(stepMatch([0, 4, 8], -1, 1), 0)
+assert.equal(stepMatch([0, 4, 8], -1, -1), 2)
+assert.equal(stepMatch([0, 4, 8], 2, 1), 0)
+assert.equal(stepMatch([0, 4, 8], 0, -1), 2)
+assert.equal(stepMatch([0, 5, 9], -1, 1, [0, 3]), 1)
+assert.equal(stepMatch([0, 5, 9], -1, -1, [5, 8]), 0)
+assert.equal(stepMatch([0, 5, 9], -1, 1, [9, 12]), 0)
+assert.equal(stepMatch([0, 5, 9], -1, -1, [0, 3]), 2)

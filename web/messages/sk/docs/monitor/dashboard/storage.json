@@ -24,7 +24,6 @@
   "topRow": {
     "heading": "Horný riadok: prehľad úložísk",
     "intro": "Po otvorení štyri karty zhŕňajú celkovú kapacitu, miestne využitie, vzdialené využitie a zoznam fyzických diskov. Poskytujú rýchle odpovede; karty nižšie obsahujú podrobnosti. Ak chcete ako správca skontrolovať hostiteľa, vyberte možnosť „Analyzovať miesto“ nad kartami. Pri spustenom kontajneri LXC alebo virtuálnom počítači nájdete rovnaké tlačidlo v podrobnostiach pod ukazovateľom využitia disku.",
-    "imageAlt": "Karta Úložisko so štyrmi kartami: celková kapacita, miestne využitie, vzdialené využitie a fyzické disky",
     "imageCaption": "Horný riadok: celková kapacita a počet diskov, miestne a vzdialene použité bajty a fyzické disky podľa typu so súhrnom stavu.",
     "headerCard": "Karta",
     "headerWhat": "Čo ukazuje",
@@ -68,7 +67,7 @@
   },
   "zfs": {
     "heading": "ZFS Pools karta",
-    "intro": "Zobrazuje sa iba s nainštalovaným ZFS a aspoň jedným poolom. Každý riadok ukazuje pool so stavom, veľkosťou, prideleným a voľným miestom a ikonou stavu:",
+    "intro": "Zobrazuje sa iba s nainštalovaným ZFS a aspoň jedným poolom. Prehľad úložísk aj táto karta zobrazujú celkovú veľkosť, pridelené a voľné miesto všetkých importovaných poolov ZFS vrátane tých, ktoré v Proxmoxe nie sú nastavené ako úložiská. Súčty sa zobrazia samostatne, ak sú k dispozícii údaje zo všetkých poolov. Každý riadok ukazuje pool so stavom, veľkosťou, prideleným a voľným miestom a ikonou stavu:",
     "items": [
       "<strong>ONLINE</strong> — zelená. Všetko zdravé.",
       "<strong>DEGRADED</strong> — žltá. Pool poskytuje dáta, ale aspoň jedno zariadenie je nedostupné; treba riešiť jeho výmenu.",

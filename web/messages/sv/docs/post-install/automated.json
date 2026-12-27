@@ -25,7 +25,7 @@
   "optimizations": [
     {
       "tool": "APT-repositorier + full uppgradering",
-      "what": "Inaktiverar företagsförråden (pve-enterprise.sources / ceph.sources på PVE 9, .list-filerna på PVE 8), skriver en no-subscription-källa för värdens Debian-kodnamn och kör sedan apt update && apt full-upgrade -y (dist-upgrade på PVE 8).",
+      "what": "Kör apt update && apt full-upgrade -y (dist-upgrade på PVE 8). En värd utan prenumeration erbjuds först byte till no-subscription-förrådet; en aktiv prenumeration och Debians källor lämnas som de är.",
       "category": "Grundinställningar",
       "categorySlug": "basic-settings"
     },
@@ -49,25 +49,25 @@
     },
     {
       "tool": "Öka systemgränserna",
-      "what": "Höjer antalet inotify-bevakningar, nofile/nproc-gränser, kärnans nyckelringsgränser och fs.file-max via sysctl.d, limits.d, pam och systemd för värdar med många containrar.",
+      "what": "Höjer antalet inotify-bevakningar, nofile/nproc-gränser och kärnans nyckelringsgränser via sysctl.d, limits.d, pam och systemd för värdar med många containrar.",
       "category": "System",
       "categorySlug": "system"
     },
     {
       "tool": "Minnesjustering",
-      "what": "Sätter vm.swappiness=10, balanserade andelar ändrade men ännu inte skrivna minnessidor, vm.max_map_count=262144 och proaktiv minneskompaktering när det stöds. Kärnans policy för minnesöverallokering behåller Proxmox standardvärde.",
+      "what": "Sätter vm.swappiness=10, balanserade andelar ändrade men ännu inte skrivna minnessidor och proaktiv minneskompaktering när det stöds. Kärnans policy för minnesöverallokering behåller Proxmox standardvärde.",
       "category": "System",
       "categorySlug": "system"
     },
     {
       "tool": "Beteende vid kärnpanik",
-      "what": "Konfigurerar värden för att starta om 10 sekunder efter en panik / oops / hardlockup istället för att frysa på obestämd tid.",
+      "what": "Konfigurerar värden för att starta om 10 sekunder efter en kärnpanik istället för att frysa på obestämd tid.",
       "category": "System",
       "categorySlug": "system"
     },
     {
       "tool": "Justering av nätverksstacken",
-      "what": "TCP-buffertstorlekar, IPv4-härdning (omdirigeringar av, rp_filter=2, martian-loggning av), lokala portar 1024-65535, TCP MTU-avkänning, RFC 1337 och hjälpskriptet /usr/local/sbin/proxmenux-fwbr-tune kopplat till en engångsenhet i systemd och en udev-regel. Därmed återställs rp_filter=0 / log_martians=0 på fwbr*/fwln*/fwpr*/tap* varje gång Proxmox återskapar dem när VM:ar startas/stoppas, vid omstart eller livemigrering.",
+      "what": "TCP-buffertstorlekar, IPv4-härdning (omdirigeringar av, rp_filter=2, martian-loggning av), TCP MTU-avkänning, RFC 1337 och hjälpskriptet /usr/local/sbin/proxmenux-fwbr-tune kopplat till en engångsenhet i systemd och en udev-regel. Därmed återställs rp_filter=0 / log_martians=0 på fwbr*/fwln*/fwpr*/tap* varje gång Proxmox återskapar dem när VM:ar startas/stoppas, vid omstart eller livemigrering.",
       "category": "Nätverk",
       "categorySlug": "network"
     },
@@ -115,13 +115,12 @@
     "intro": "Det första steget i Automated-paketet är Proxmox-uppgraderingen. Proxmox egen uppgraderingsvägledning för en löpande värd (inom samma stora version) är att köra:",
     "after": "Denna rad är det officiella kommandot för aktuella Proxmox-versioner. Skriptet kör <strong>exakt</strong> detta och lägger till förrådsstädning och efterarbete enligt uppgraderingsguiden — samma steg som det fristående verktyget <link>Proxmox systemuppdatering</link>:",
     "items": [
-      "Inaktiverar företagsförråden (<code>pve-enterprise.sources</code> / <code>ceph.sources</code> på PVE 9, <code>.list</code>-filerna på PVE 8), tar bort äldre förrådsfiler och skriver en no-subscription-källa för värdens kodnamn.",
+      "Erbjuder byte till no-subscription-förrådet när värden saknar prenumeration, via Proxmox förråds-API och bara om du godkänner. En aktiv prenumeration behåller sina företagsförråd, och Debians källor lämnas som de är.",
       "Kör uppgraderingen utan interaktion med <code>DEBIAN_FRONTEND=noninteractive</code> och <code>--force-confdef --force-confold</code>. Anpassade konfigurationsfiler behålls även när de har ändrats i ursprungsprojektet.",
       "Installerar viktiga Proxmox-paket om de saknas (<code>zfsutils-linux</code>, <code>proxmox-backup-restore-image</code>, <code>chrony</code>).",
       "Kontroll av LVM-metadatas rimlighet, <code>apt-get autoremove -y</code> + <code>apt-get autoclean -y</code> och omstartsfråga bara om kärnan faktiskt ändrats."
     ],
-    "sameTitle": "Samma uppdaterare, två ingångspunkter",
-    "sameBody": "Automatiserad bunt och fristående <link>Proxmox System Update</link>-verktyget delar samma underliggande skript (<code>update-pve8.sh</code> / <code>update-pve9_2.sh</code>). Använd verktyget på egen hand när du bara vill uppgradera värden utan att tillämpa resten av optimeringarna."
+    "sameTitle": "Samma uppdaterare, två ingångspunkter"
   },
   "endResult": {
     "heading": "Förväntat slutresultat",

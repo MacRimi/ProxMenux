@@ -671,6 +671,9 @@ def build_deployment(
     from . import image_choice
     image_choice.ask(template, ui)
     installer_profile = image_choice.restrict(template["proxmox"].get("installer_profile", {}), template)
+    # An application that only runs on a GPU says so before any other question.
+    if missing_gpu := unmet_gpu_requirement(installer_profile):
+        raise InstallError(missing_gpu)
     security_profile = template["proxmox"].get("security_profile", {})
     host_monitor = installer_profile.get("host_monitor")
     monitor_scope = "host" if host_monitor else None
@@ -2354,6 +2357,36 @@ def _profile_usable(profile: dict[str, Any], found: dict[str, Any]) -> bool:
     return True
 
 
+def _gpu_profile(profile: dict[str, Any]) -> bool:
+    """An acceleration profile that needs a GPU: the CPU one passes no device."""
+    return bool(profile.get("device_requests"))
+
+
+def unmet_gpu_requirement(installer_profile: dict[str, Any], found: dict[str, Any] | None = None) -> str | None:
+    """Why this host cannot run an application that only runs on a GPU, or
+    None. Read from the recipe: acceleration profiles without a CPU one, or
+    a GPU device the application needs to start."""
+    hardware = installer_profile.get("hardware_acceleration") or {}
+    profiles = hardware.get("profiles") or []
+    required = [item for item in installer_profile.get("device_requests", []) if item.get("required_for_runtime")]
+    if not (profiles and all(_gpu_profile(item) for item in profiles)) and not required:
+        return None
+    found = found if found is not None else host.gpus()
+    if profiles and all(_gpu_profile(item) for item in profiles) and not any(
+            _profile_usable(item, found) for item in profiles):
+        warning = (hardware.get("unsupported_gpu") or {}).get("warning")
+        if warning:
+            return translate(warning)
+        return translate("This application only runs on a GPU, and this host has none of the ones it "
+                         "supports: {gpus}.").format(gpus=", ".join(translate(item["label"]) for item in profiles))
+    missing = [item for item in required if not _profile_usable({"device_requests": [item]}, found)]
+    if missing:
+        return translate("This application needs a device this host does not have: {devices}.").format(
+            devices=", ".join(f"{translate(item.get('path_prompt') or item['id'])} "
+                              f"({item.get('host_path_default') or item.get('kind')})" for item in missing))
+    return None
+
+
 def _profiles_for_other_architectures(profiles: list[dict[str, Any]], usable: list[dict[str, Any]],
                                       found: dict[str, Any]) -> list[str]:
     """The architectures of the profiles the GPU of the host could use but whose
@@ -2433,7 +2466,7 @@ def configure_acceleration(installer_profile, environment, unprivileged, ui, mod
         asked = (advanced or not installer_profile.get("selkies")
                  or installer_profile["selkies"].get("gpu_prompt") == "every-mode")
         too_old = nvidia_too_old_note(profiles, usable, found)
-        if asked and len(usable) < len(profiles) and len(usable) == 1:
+        if asked and len(usable) < len(profiles) and len(usable) == 1 and not _gpu_profile(usable[0]):
             # Nothing but the CPU is left: say why there is nothing to choose.
             # A recipe whose image cannot use the AMD or Intel GPU the host
             # has says so, and what to install for it instead.
@@ -2461,6 +2494,8 @@ def configure_acceleration(installer_profile, environment, unprivileged, ui, mod
             asked = False
         elif asked and too_old:
             ui.message(too_old)
+            # The one GPU option left is the one this host can run: nothing to choose.
+            asked = len(usable) > 1
         while True:
             selected_hardware_profile = (
                 ui.choose(

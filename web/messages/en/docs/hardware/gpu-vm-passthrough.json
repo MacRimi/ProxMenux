@@ -54,7 +54,7 @@
       "title": "Pick a GPU and run pre-flight checks",
       "intro": "Once you pick the GPU, the script runs a series of checks that can each block further progress:",
       "items": [
-        "<strong>SR-IOV guard.</strong> This assistant refuses VFs and PFs with active VFs because its full-device workflow is not an SR-IOV configuration flow. SR-IOV passthrough must be configured separately on supported hardware.",
+        "<strong>SR-IOV guard.</strong> This assistant refuses VFs and PFs with active VFs because its full-device workflow is not an SR-IOV configuration flow. SR-IOV passthrough must be configured separately on supported hardware. For a supported Intel iGPU, <sriovLink>Intel iGPU SR-IOV</sriovLink> creates and assigns the virtual GPUs; while it is configured, this assistant does not offer that iGPU.",
         "<strong>Single-GPU warning.</strong> If this is the only GPU in the host, you get a scary dialog reminding you that after reboot the console goes dark — make sure you have SSH or web-UI access from another machine.",
         "<strong>AMD reset policy.</strong> Reads <code>/sys/bus/pci/devices/&lt;pci&gt;/reset_method</code>. An APU or dedicated card without FLR is <em>blocked by this assistant’s policy</em>; an unknown subtype without FLR requires an explicit override. This does not establish universal hardware impossibility.",
         "<strong>Not in D3cold.</strong> Some AMD cards report <code>D3cold</code> power state while idle, which makes them invisible during VM startup. Blocked until you wake the GPU.",
@@ -128,7 +128,7 @@
     "amdHeading": "AMD",
     "amdBody": "Some AMD GPUs fail to reset after a VM stops. The assistant checks reported capabilities, not every real restart cycle. <vendorResetLink>vendor-reset</vendorResetLink> supports a limited device list and requires compatible kernel support and early loading; the script does not install it. The Windows <em>RadeonResetBugFix</em> project is another hardware-dependent workaround, not a guaranteed fix for all AMD GPUs.",
     "intelHeading": "Intel iGPU",
-    "intelBody": "Full Intel iGPU passthrough and SR-IOV are separate workflows. This assistant reserves the full device for one VM and omits <code>x-vga=1</code>. <sriovLink>i915-sriov-dkms</sriovLink> applies only to supported SR-IOV hardware/kernel combinations; a “UHD 630+” label is not a compatibility rule. Plan alternate host-console access."
+    "intelBody": "Full Intel iGPU passthrough and SR-IOV are separate workflows. This assistant reserves the full device for one VM and omits <code>x-vga=1</code>. To give virtual GPUs to several VMs while the host keeps the iGPU, use <sriovLink>Intel iGPU SR-IOV</sriovLink>. Plan alternate host-console access."
   },
   "verification": {
     "heading": "Verification"
@@ -167,6 +167,11 @@
         "label": "Switch GPU Mode (VM ↔ LXC)",
         "href": "/docs/hardware/switch-gpu-mode",
         "tail": " — flip the same GPU between modes without re-doing all the wiring."
+      },
+      {
+        "label": "Intel iGPU SR-IOV",
+        "href": "/docs/hardware/igpu-sriov",
+        "tail": " — virtual GPUs for several VMs from one Intel iGPU, while the host keeps it."
       },
       {
         "label": "GPU Passthrough commands",

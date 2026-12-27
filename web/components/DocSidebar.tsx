@@ -165,6 +165,7 @@ export const sidebarItems: MenuItem[] = [
           { title: "Add GPU to LXC", i18nKey: "addGpuLxc", href: "/docs/hardware/igpu-acceleration-lxc" },
           { title: "Add Coral TPU to LXC", i18nKey: "addCoralLxc", href: "/docs/hardware/coral-tpu-lxc" },
           { title: "Add GPU to VM (Passthrough)", i18nKey: "addGpuVm", href: "/docs/hardware/gpu-vm-passthrough" },
+          { title: "Intel iGPU SR-IOV", i18nKey: "igpuSriov", href: "/docs/hardware/igpu-sriov" },
           { title: "Switch GPU Mode (VM ↔ LXC)", i18nKey: "switchGpuMode", href: "/docs/hardware/switch-gpu-mode" },
         ],
       },
@@ -198,6 +199,7 @@ export const sidebarItems: MenuItem[] = [
           { title: "Import Disk to LXC", i18nKey: "diskImportLxc", href: "/docs/disk-manager/import-disk-lxc" },
           { title: "Format / Wipe Physical Disk", i18nKey: "diskFormat", href: "/docs/disk-manager/format-disk" },
           { title: "SMART Disk Health & Test", i18nKey: "diskSmart", href: "/docs/disk-manager/smart-disk-test" },
+          { title: "Proxmox Boot Disks (ZFS)", i18nKey: "diskZfsBoot", href: "/docs/disk-manager/zfs-boot-disks" },
         ],
       },
 

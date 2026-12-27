@@ -1,0 +1,11 @@
+{
+  "catalog_ui": {
+    "tagline": {
+      "en_US": "Scans media folders and synchronizes subtitle timing to the audio with ffsubsync, autosubsync and alass."
+    },
+    "description": {
+      "en_US": "Subsyncarr scans the configured media folders for SRT and ASS subtitles that sit next to a video file with the same name, and aligns their timing to the audio track with up to three sync engines: ffsubsync, autosubsync and alass. Each engine writes a new subtitle file with its own suffix, such as movie.en.ffsubsync.srt, so the original file is never changed and the player can switch between versions. Runs start on a cron schedule or by hand from the web interface, which shows live progress, the run history with logs and the current configuration. Files an engine fails on three times are skipped on later runs."
+    },
+    "screenshots": []
+  }
+}

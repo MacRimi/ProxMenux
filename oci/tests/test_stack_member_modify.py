@@ -53,6 +53,19 @@ class EngineSettingsTests(unittest.TestCase):
                                                                "unset": ["LANG", "EXTRA"]}})
         self.assertEqual(sorted(values["env"].split("\0")), ["LANG=C.UTF-8", "TZ=Europe/Madrid"])
 
+    def test_no_image_env_allows_derived_settings_and_explicit_edits(self):
+        member = record()
+        member["observed"]["image"]["defaults"]["Env"] = None
+        config = b"cores: 4\nenv: CPU_CORES=4\0KEEP=a=b\0DROP=1\n"
+        values = stack_modify.settings_values(member, config, {"resources": {"cores": 2}})
+        self.assertEqual(values, {"cores": 2, "env": "CPU_CORES=2\0KEEP=a=b\0DROP=1"})
+        values = stack_modify.settings_values(member, config, {"environment": {"set": {"ADD": ""}, "unset": ["DROP"]}})
+        self.assertEqual(values["env"], "CPU_CORES=4\0KEEP=a=b\0ADD=")
+
+    def test_unsetting_an_already_absent_variable_does_not_request_a_restart(self):
+        changes = {"environment": {"unset": ["GONE"]}}
+        self.assertEqual(stack_modify.settings_values(record(), b"cores: 2\n", changes), {})
+
     def test_invalid_values_are_refused_before_anything_changes(self):
         for changes in ({"resources": {"cores": 0}}, {"resources": {"memory_mb": "4096"}},
                         {"resources": {"disk": 8}}, {"environment": {"set": {"BAD NAME": "x"}}},

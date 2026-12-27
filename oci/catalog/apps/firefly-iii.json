@@ -1,0 +1,792 @@
+{
+  "schema_version": "0.5.0",
+  "kind": "proxmenux.oci-template",
+  "id": "image-firefly-iii",
+  "status": "generated-unvalidated",
+  "catalog_ui": {
+    "title": {
+      "en_US": "Firefly III"
+    },
+    "tagline": {
+      "en_US": "Personal finance manager with accounts, budgets, categories, recurring transactions, rules and reports."
+    },
+    "description": {
+      "en_US": "Firefly III is a self-hosted personal finance manager. It records transactions between asset, expense, revenue and liability accounts with double-entry bookkeeping, in several currencies. Budgets, categories, tags, piggy banks and subscriptions organise the money, recurring transactions are created on their schedule, and rules sort and edit new transactions automatically. Reports and charts show income, spending and net worth over time, accounts can be protected with two-factor authentication, and a REST API is available for other tools. This installation runs Firefly III with a MariaDB database and a small container that calls its daily cron job, which recurring transactions, auto-budgets, subscription warnings and exchange rates depend on."
+    },
+    "category": "finance",
+    "category_label": "Finance & Budgeting",
+    "author": "firefly-iii",
+    "developer": "firefly-iii",
+    "icon": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/firefly-iii.webp",
+    "thumbnail": null,
+    "screenshots": [
+      "https://raw.githubusercontent.com/firefly-iii/firefly-iii/main/.github/assets/img/imac-complete.png",
+      "https://raw.githubusercontent.com/firefly-iii/firefly-iii/main/.github/assets/img/ipad-complete.png",
+      "https://raw.githubusercontent.com/firefly-iii/firefly-iii/main/.github/assets/img/iphone-complete.png"
+    ],
+    "architectures": [
+      "amd64",
+      "arm64"
+    ],
+    "launch": {
+      "scheme": "http",
+      "port": 8080,
+      "path": "/"
+    },
+    "website": "https://firefly-iii.org",
+    "documentation": "https://docs.firefly-iii.org/how-to/firefly-iii/installation/docker/",
+    "repository": "https://github.com/firefly-iii/firefly-iii",
+    "tips": [
+      "The first account registered at the web address becomes the administrator. Registration closes after it (single user mode); it can be opened again in Administration, Configuration.",
+      "APP_URL is the address used in the links of e-mails. Set it with Modify to the address typed in the browser, for example http://192.168.1.20:8080 or https://money.example.com. Behind a reverse proxy, also set TRUSTED_PROXIES to ** so the forwarded address and scheme are used.",
+      "The cron container calls the cron address of Firefly III every day at 03:00 UTC with the first 32 characters of STATIC_CRON_TOKEN. To run it by hand, open http://<address>:8080/api/v1/cron/<those 32 characters>.",
+      "APP_KEY encrypts data kept in the database, the keys of the API among them. Keep the same APP_KEY when restoring or moving the installation: with another key that data cannot be read.",
+      "Attachments are kept in /var/www/html/storage/upload of the app container and the database in /var/lib/mysql of the db container, both volumes included in backups. Back up and restore the three containers together.",
+      "Imports from CSV files and bank connections use the Firefly III Data Importer, a separate application that this installation does not include."
+    ],
+    "mini_changelog": [],
+    "display_version": null,
+    "updated_at": null
+  },
+  "source": {
+    "provider": "official",
+    "repository": "https://github.com/firefly-iii/docker",
+    "revision": "45e9b2cabb378608a845a748735e468ceb4f4929",
+    "image_repository_url": "https://hub.docker.com/r/fireflyiii/core",
+    "readme_pushed_at": "",
+    "compose_sha256": "74a5c485d396cf132de46907d1441cbf81e65a074c7156c25d69a71849ac2e2e",
+    "generated_at": "2026-12-18T00:00:00+00:00",
+    "default_branch": "main",
+    "readme_raw_url": "https://raw.githubusercontent.com/firefly-iii/docker/45e9b2cabb378608a845a748735e468ceb4f4929/readme.md"
+  },
+  "container_contract": {
+    "service_name": "app",
+    "container_name": "app",
+    "image": {
+      "reference": "fireflyiii/core:latest",
+      "registry": "docker.io",
+      "repository": "fireflyiii/core",
+      "tag": "latest",
+      "digest": null,
+      "pull_policy": "resolve-written-reference-to-architecture-digest-at-install"
+    },
+    "environment": [
+      {
+        "name": "APP_ENV",
+        "example": "production",
+        "required": true,
+        "sensitive": false,
+        "source": "docker-compose"
+      },
+      {
+        "name": "APP_DEBUG",
+        "example": "false",
+        "required": true,
+        "sensitive": false,
+        "source": "docker-compose"
+      },
+      {
+        "name": "APP_KEY",
+        "example": "${GENERATED_APP_KEY}",
+        "required": true,
+        "sensitive": true,
+        "source": "docker-compose"
+      },
+      {
+        "name": "APP_URL",
+        "example": "http://localhost",
+        "required": true,
+        "sensitive": false,
+        "source": "docker-compose"
+      },
+      {
+        "name": "TZ",
+        "example": "${TZ}",
+        "required": true,
+        "sensitive": false,
+        "source": "docker-compose"
+      },
+      {
+        "name": "DEFAULT_LANGUAGE",
+        "example": "en_US",
+        "required": true,
+        "sensitive": false,
+        "source": "docker-compose"
+      },
+      {
+        "name": "DEFAULT_LOCALE",
+        "example": "equal",
+        "required": true,
+        "sensitive": false,
+        "source": "docker-compose"
+      },
+      {
+        "name": "DB_CONNECTION",
+        "example": "mysql",
+        "required": true,
+        "sensitive": false,
+        "source": "docker-compose"
+      },
+      {
+        "name": "DB_HOST",
+        "example": "db",
+        "required": true,
+        "sensitive": false,
+        "source": "docker-compose"
+      },
+      {
+        "name": "DB_PORT",
+        "example": "3306",
+        "required": true,
+        "sensitive": false,
+        "source": "docker-compose"
+      },
+      {
+        "name": "DB_DATABASE",
+        "example": "firefly",
+        "required": true,
+        "sensitive": false,
+        "source": "docker-compose"
+      },
+      {
+        "name": "DB_USERNAME",
+        "example": "firefly",
+        "required": true,
+        "sensitive": false,
+        "source": "docker-compose"
+      },
+      {
+        "name": "DB_PASSWORD",
+        "example": "${GENERATED_DB_PASSWORD}",
+        "required": true,
+        "sensitive": true,
+        "source": "docker-compose"
+      },
+      {
+        "name": "STATIC_CRON_TOKEN",
+        "example": "${GENERATED_STATIC_CRON_TOKEN}",
+        "required": true,
+        "sensitive": true,
+        "source": "docker-compose"
+      }
+    ],
+    "volumes": [
+      {
+        "id": "volume-0",
+        "container_path": "/var/www/html/storage/upload",
+        "compose_source_example": "firefly_iii_upload",
+        "read_only": false,
+        "required": true,
+        "installation_choice": [
+          "managed-volume"
+        ],
+        "default": "managed-volume",
+        "managed_volume": {
+          "backup": true,
+          "default_size_gb": 8
+        }
+      }
+    ],
+    "ports": [
+      {
+        "container_port": 8080,
+        "published_example": 8080,
+        "protocol": "tcp",
+        "required": true,
+        "proxmox_behavior": "listener-on-dedicated-lxc-address-no-nat"
+      }
+    ],
+    "related_services": [
+      {
+        "name": "db",
+        "image": "mariadb:lts"
+      },
+      {
+        "name": "cron",
+        "image": "alpine:latest"
+      }
+    ],
+    "restart": "always",
+    "stop_grace_period": null,
+    "original_compose": "name: firefly-iii\nservices:\n  app:\n    depends_on:\n    - db\n    entrypoint:\n    - /bin/sh\n    - -c\n    - STATIC_CRON_TOKEN=$(printf %.32s \"$STATIC_CRON_TOKEN\"); export STATIC_CRON_TOKEN; exec docker-php-serversideup-entrypoint\n      /init\n    environment:\n      APP_DEBUG: 'false'\n      APP_ENV: production\n      APP_KEY: ${GENERATED_APP_KEY}\n      APP_URL: http://localhost\n      DB_CONNECTION: mysql\n      DB_DATABASE: firefly\n      DB_HOST: db\n      DB_PASSWORD: ${GENERATED_DB_PASSWORD}\n      DB_PORT: '3306'\n      DB_USERNAME: firefly\n      DEFAULT_LANGUAGE: en_US\n      DEFAULT_LOCALE: equal\n      STATIC_CRON_TOKEN: ${GENERATED_STATIC_CRON_TOKEN}\n      TZ: ${TZ}\n    healthcheck:\n      interval: 10s\n      retries: 12\n      start_period: 300s\n      test:\n      - CMD\n      - curl\n      - -fsS\n      - http://127.0.0.1:8080/health\n      timeout: 5s\n    image: fireflyiii/core:latest\n    ports:\n    - 8080:8080\n    restart: always\n    stop_signal: SIGINT\n    tmpfs:\n    - /run:size=64m,uid=33,gid=33,mode=0755\n    volumes:\n    - read_only: false\n      source: firefly_iii_upload\n      target: /var/www/html/storage/upload\n  cron:\n    command:\n    - sh\n    - -c\n    - T=$(printf %.32s \"$STATIC_CRON_TOKEN\"); echo \"0 3 * * * wget -qO- http://app:8080/api/v1/cron/$T;\n      echo\" | crontab - || exit 1; crond -f -L /dev/stdout & c=$!; trap \"kill $c; exit 0\" TERM INT; wait\n      $c\n    environment:\n      STATIC_CRON_TOKEN: ${GENERATED_STATIC_CRON_TOKEN}\n    image: alpine:latest\n    init: true\n    restart: always\n    stop_signal: SIGTERM\n  db:\n    environment:\n      MARIADB_AUTO_UPGRADE: '1'\n      MARIADB_DATABASE: firefly\n      MARIADB_PASSWORD: ${GENERATED_DB_PASSWORD}\n      MARIADB_RANDOM_ROOT_PASSWORD: 'yes'\n      MARIADB_USER: firefly\n    image: mariadb:lts\n    restart: always\n    volumes:\n    - read_only: false\n      source: firefly_iii_db\n      target: /var/lib/mysql\nvolumes:\n  firefly_iii_db: null\n  firefly_iii_upload: null\n"
+  },
+  "compose_stack": {
+    "project_name": "firefly-iii",
+    "deployment_model": "one-native-oci-lxc-per-compose-service",
+    "user_experience": "single-application-install",
+    "main_service": "app",
+    "service_count": 3,
+    "services": [
+      {
+        "name": "db",
+        "image": "mariadb:lts",
+        "is_main": false,
+        "role": "dependency",
+        "vmid_offset": 1,
+        "depends_on": [],
+        "frontend_network": false,
+        "private_network": true,
+        "compose": {
+          "image": "mariadb:lts",
+          "restart": "always",
+          "environment": {
+            "MARIADB_RANDOM_ROOT_PASSWORD": "yes",
+            "MARIADB_DATABASE": "firefly",
+            "MARIADB_USER": "firefly",
+            "MARIADB_PASSWORD": "${GENERATED_DB_PASSWORD}",
+            "MARIADB_AUTO_UPGRADE": "1"
+          },
+          "volumes": [
+            {
+              "source": "firefly_iii_db",
+              "target": "/var/lib/mysql",
+              "read_only": false
+            }
+          ]
+        }
+      },
+      {
+        "name": "cron",
+        "image": "alpine:latest",
+        "is_main": false,
+        "role": "dependency",
+        "vmid_offset": 2,
+        "depends_on": [],
+        "frontend_network": false,
+        "private_network": true,
+        "compose": {
+          "image": "alpine:latest",
+          "restart": "always",
+          "stop_signal": "SIGTERM",
+          "init": true,
+          "command": [
+            "sh",
+            "-c",
+            "T=$(printf %.32s \"$STATIC_CRON_TOKEN\"); echo \"0 3 * * * wget -qO- http://app:8080/api/v1/cron/$T; echo\" | crontab - || exit 1; crond -f -L /dev/stdout & c=$!; trap \"kill $c; exit 0\" TERM INT; wait $c"
+          ],
+          "environment": {
+            "STATIC_CRON_TOKEN": "${GENERATED_STATIC_CRON_TOKEN}"
+          }
+        }
+      },
+      {
+        "name": "app",
+        "image": "fireflyiii/core:latest",
+        "is_main": true,
+        "role": "frontend",
+        "vmid_offset": 0,
+        "depends_on": [
+          "db"
+        ],
+        "frontend_network": true,
+        "private_network": true,
+        "compose": {
+          "image": "fireflyiii/core:latest",
+          "restart": "always",
+          "stop_signal": "SIGINT",
+          "depends_on": [
+            "db"
+          ],
+          "entrypoint": [
+            "/bin/sh",
+            "-c",
+            "STATIC_CRON_TOKEN=$(printf %.32s \"$STATIC_CRON_TOKEN\"); export STATIC_CRON_TOKEN; exec docker-php-serversideup-entrypoint /init"
+          ],
+          "environment": {
+            "APP_ENV": "production",
+            "APP_DEBUG": "false",
+            "APP_KEY": "${GENERATED_APP_KEY}",
+            "APP_URL": "http://localhost",
+            "TZ": "${TZ}",
+            "DEFAULT_LANGUAGE": "en_US",
+            "DEFAULT_LOCALE": "equal",
+            "DB_CONNECTION": "mysql",
+            "DB_HOST": "db",
+            "DB_PORT": "3306",
+            "DB_DATABASE": "firefly",
+            "DB_USERNAME": "firefly",
+            "DB_PASSWORD": "${GENERATED_DB_PASSWORD}",
+            "STATIC_CRON_TOKEN": "${GENERATED_STATIC_CRON_TOKEN}"
+          },
+          "healthcheck": {
+            "test": [
+              "CMD",
+              "curl",
+              "-fsS",
+              "http://127.0.0.1:8080/health"
+            ],
+            "interval": "10s",
+            "timeout": "5s",
+            "retries": 12,
+            "start_period": "300s"
+          },
+          "ports": [
+            "8080:8080"
+          ],
+          "tmpfs": [
+            "/run:size=64m,uid=33,gid=33,mode=0755"
+          ],
+          "volumes": [
+            {
+              "source": "firefly_iii_upload",
+              "target": "/var/www/html/storage/upload",
+              "read_only": false
+            }
+          ]
+        }
+      }
+    ],
+    "top_level": {
+      "name": "firefly-iii",
+      "volumes": {
+        "firefly_iii_upload": null,
+        "firefly_iii_db": null
+      }
+    },
+    "networking": {
+      "frontend": "selected-proxmox-bridge",
+      "private_required": true,
+      "private_creation": "automatic-create-if-missing",
+      "private_address_allocation": "automatic-static-address-per-service",
+      "service_discovery": "private-addresses-with-compose-service-host-aliases",
+      "dependency_external_access": "disabled-unless-service-publishes-ports",
+      "prompt_user_for_private_network": false
+    },
+    "storage": [
+      {
+        "id": "app-volume-0",
+        "service": "app",
+        "container_path": "/var/www/html/storage/upload",
+        "mode": "managed-volume",
+        "user_selectable": false,
+        "backup": true,
+        "shared_with_other_lxc": false,
+        "source_path": null,
+        "source_path_prompt": null
+      },
+      {
+        "id": "db-volume-0",
+        "service": "db",
+        "container_path": "/var/lib/mysql",
+        "mode": "managed-volume",
+        "user_selectable": false,
+        "backup": true,
+        "shared_with_other_lxc": false,
+        "source_path": null,
+        "source_path_prompt": null
+      }
+    ],
+    "orchestration": {
+      "reserve_vmids_atomically": 3,
+      "start_order": [
+        "db",
+        "cron",
+        "app"
+      ],
+      "stop_order": [
+        "app",
+        "cron",
+        "db"
+      ],
+      "dependency_readiness": "compose-healthcheck-then-port-or-process-fallback",
+      "rollback_on_failure": "remove-new-rootfs-preserve-created-persistent-volumes"
+    },
+    "installer_inputs": {
+      "prompted": [
+        "stack_name",
+        "base_vmid",
+        "rootfs_storage",
+        "persistent_data_destinations",
+        "frontend_bridge",
+        "frontend_ipv4_mode"
+      ],
+      "automatic": [
+        "dependent_vmids",
+        "private_bridge",
+        "private_subnet",
+        "private_service_addresses",
+        "compose_service_aliases",
+        "generated_secrets",
+        "dependency_start_and_stop_order"
+      ],
+      "generated_secrets": [
+        {
+          "id": "app-key",
+          "strategy": "generate-cryptographically-random-at-install",
+          "bindings": [
+            {
+              "service": "app",
+              "environment_variable": "APP_KEY"
+            }
+          ]
+        },
+        {
+          "id": "db-password",
+          "strategy": "generate-cryptographically-random-at-install",
+          "bindings": [
+            {
+              "service": "app",
+              "environment_variable": "DB_PASSWORD"
+            },
+            {
+              "service": "db",
+              "environment_variable": "MARIADB_PASSWORD"
+            }
+          ]
+        },
+        {
+          "id": "static-cron-token",
+          "strategy": "generate-cryptographically-random-at-install",
+          "bindings": [
+            {
+              "service": "app",
+              "environment_variable": "STATIC_CRON_TOKEN"
+            },
+            {
+              "service": "cron",
+              "environment_variable": "STATIC_CRON_TOKEN"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "first_run": {
+    "endpoints": [
+      {
+        "label": "Firefly III",
+        "scheme": "http",
+        "port": 8080,
+        "path": "/",
+        "source": "upstream-documentation"
+      }
+    ],
+    "credentials": []
+  },
+  "proxmox": {
+    "runtime": "native-oci-lxc",
+    "technology_status": "proxmox-technology-preview",
+    "defaults": {
+      "unprivileged": true,
+      "ostype": "auto-from-image",
+      "cores": 2,
+      "memory_mb": 1024,
+      "swap_mb": 512,
+      "rootfs_size_gb": 8,
+      "rootfs_storage": "local-lvm",
+      "volume_storage": "local-lvm",
+      "template_storage": "local",
+      "bridge": "vmbr0",
+      "ipv4": "dhcp",
+      "firewall": true,
+      "host_managed_network": true,
+      "onboot": false,
+      "features": [
+        "nesting=1"
+      ],
+      "shutdown_timeout_seconds": 30
+    },
+    "image_metadata_policy": {
+      "entrypoint": "import-from-oci-image",
+      "cmd": "import-from-oci-image",
+      "environment": "import-image-env-then-apply-compose-overrides",
+      "user": "import-from-oci-image",
+      "working_dir": "import-from-oci-image",
+      "stop_signal": "import-from-oci-image"
+    },
+    "installer_profile": {
+      "stack_driver": "generic-multi-lxc-stack",
+      "volume_preparations": [
+        {
+          "container_path": "/var/www/html/storage/upload",
+          "remove_lost_found": true,
+          "owner_strategy": "mapped-application-user",
+          "only_when_mount_type": "managed-volume"
+        }
+      ]
+    },
+    "adaptations": [
+      {
+        "id": "firefly-app-key-format",
+        "upstream_behavior": "The documentation asks for an APP_KEY of exactly 32 characters, the 32 bytes of the AES-256-CBC key.",
+        "native_lxc_behavior": "APP_KEY is generated once per installation as base64: followed by 32 random bytes in base64, the Laravel key format Firefly III also reads, and kept in the environment of the app LXC.",
+        "reason": "The stack installer generates secrets as 64 hexadecimal characters or in this Laravel format; Firefly III decodes the base64: form to the same 32-byte key.",
+        "behavioral_impact": "None expected. The key must stay the same for the life of the installation.",
+        "validation": "pending-per-application"
+      },
+      {
+        "id": "static-cron-token-length",
+        "upstream_behavior": "STATIC_CRON_TOKEN must be empty or exactly 32 characters; any other length is refused by the integrity check of Firefly III.",
+        "native_lxc_behavior": "The installer generates one 64-character value shared by the app and cron containers. Before the image entrypoint starts, the app container exports its first 32 characters as STATIC_CRON_TOKEN, and the cron container builds its crontab with the same 32 characters. A value of 32 characters or fewer set with Modify is used as it is.",
+        "reason": "The stack installer has no generator for a 32-character secret.",
+        "behavioral_impact": "The token Firefly III accepts is the first 32 characters of the value shown in Modify.",
+        "validation": "pending-per-application"
+      },
+      {
+        "id": "cron-container-without-packages",
+        "upstream_behavior": "The cron container installs tzdata with apk at every start and links the TZ zone, then runs busybox crond with a daily wget of /api/v1/cron/<token> at 03:00.",
+        "native_lxc_behavior": "The same busybox crond and wget run without installing packages; the job runs at 03:00 UTC. crond runs as a child of a shell that stops it on SIGTERM, the stop signal of the container, so Proxmox can shut the container down. The dependency on app is dropped: the start hook of the app starts the cron container before it, and the job only reaches app at 03:00.",
+        "reason": "Members without a LAN leg should not download packages at every start, busybox crond as PID 1 ignores the stop signal (upstream relies on init: true), and the stack driver does not support a member that depends on the main service.",
+        "behavioral_impact": "The daily job runs at 03:00 UTC instead of 03:00 local time.",
+        "validation": "pending-per-application"
+      },
+      {
+        "id": "unprivileged-web-port",
+        "upstream_behavior": "Compose publishes the container port 8080 on port 80 of the Docker host.",
+        "native_lxc_behavior": "nginx of the image listens on 8080 as www-data and the web interface is opened at port 8080 of the app LXC address.",
+        "reason": "A native LXC has its own address and no port NAT; the image does not bind ports below 1024.",
+        "behavioral_impact": "The address includes :8080.",
+        "validation": "native-equivalent"
+      },
+      {
+        "id": "s6-run-tmpfs",
+        "upstream_behavior": "The image runs s6-overlay as www-data (uid 33) and ships /run owned by www-data for its runtime state.",
+        "native_lxc_behavior": "A 64 MiB tmpfs owned by uid/gid 33 with mode 0755 is mounted at /run of the app LXC, so s6-overlay starts every time with an empty runtime directory it can write.",
+        "reason": "Same approach as other catalog images that run as a non-root user with their runtime state in /run.",
+        "behavioral_impact": "Up to 64 MiB of /run counts against the memory of the app LXC.",
+        "validation": "pending-per-application"
+      },
+      {
+        "id": "mariadb-rolling-lts-upgrade",
+        "upstream_behavior": "The Compose file uses mariadb:lts, a tag that moves to each new MariaDB LTS release.",
+        "native_lxc_behavior": "The db container uses mariadb:lts with MARIADB_AUTO_UPGRADE=1, so the official image upgrades the system tables when an update brings a newer MariaDB release.",
+        "reason": "Updates of the stack follow the rolling tag; a new major release reuses the existing data directory.",
+        "behavioral_impact": "The image backs up the system tables before it upgrades them.",
+        "validation": "pending-per-application"
+      },
+      {
+        "id": "firefly-health-endpoint",
+        "upstream_behavior": "The image declares a Docker HEALTHCHECK on /healthcheck of the web server.",
+        "native_lxc_behavior": "The first start is checked with curl on /health inside the app LXC, which answers OK only when Firefly III reaches its database.",
+        "reason": "Proxmox has no Docker health state; /health also covers the database connection.",
+        "behavioral_impact": "The check runs during installation and updates, not continuously.",
+        "validation": "pending-per-application"
+      },
+      {
+        "id": "optional-services-left-out",
+        "upstream_behavior": "The documentation offers the Firefly III Data Importer as an extra service in a second Compose file.",
+        "native_lxc_behavior": "The Data Importer is not installed.",
+        "reason": "It is optional and needs its own credentials and configuration.",
+        "behavioral_impact": "CSV and bank imports need the Data Importer installed separately.",
+        "validation": "native-equivalent"
+      },
+      {
+        "id": "imported-compose-source",
+        "upstream_behavior": "The source definition deploys the complete Docker Compose application model.",
+        "native_lxc_behavior": "The source model is preserved and remains blocked until every service option has a reviewed native Proxmox mapping.",
+        "reason": "Catalog import must not imply runtime compatibility.",
+        "behavioral_impact": "No automatic installation before review.",
+        "validation": "pending-per-application"
+      },
+      {
+        "id": "rolling-latest-image",
+        "upstream_behavior": "A discovered Compose may pin a release tag or digest.",
+        "native_lxc_behavior": "ProxMenux selects the same image repository with the latest tag for catalog installations.",
+        "reason": "The automatic catalog intentionally offers rolling latest images; pinned versions belong to the future manual installer.",
+        "behavioral_impact": "The installed release can be newer than the discovered Compose revision.",
+        "validation": "pending-per-application"
+      },
+      {
+        "id": "dedicated-lxc-network",
+        "upstream_behavior": "Docker publishes selected container ports on the Docker host.",
+        "native_lxc_behavior": "A reviewed native application will listen on its original container ports at a dedicated LXC address.",
+        "reason": "A native LXC has its own address and does not require Docker port NAT.",
+        "behavioral_impact": "Published ports are metadata; ProxMenux URLs use the matching container target port.",
+        "validation": "pending-per-application"
+      },
+      {
+        "id": "compose-shm-size",
+        "upstream_behavior": "Compose sets the size of the container /dev/shm tmpfs.",
+        "native_lxc_behavior": "ProxMenux mounts a native LXC tmpfs at /dev/shm with the same requested capacity.",
+        "reason": "The OCI image runs directly as an LXC and therefore needs the equivalent Proxmox mount entry.",
+        "behavioral_impact": "None expected.",
+        "validation": "not-requested-by-compose"
+      },
+      {
+        "id": "compose-command",
+        "upstream_behavior": "Compose replaces the image Cmd while retaining its Entrypoint.",
+        "native_lxc_behavior": "ProxMenux reads the official OCI Entrypoint and combines it with the Compose command as the native LXC init command.",
+        "reason": "Proxmox stores the effective OCI process as one entrypoint string.",
+        "behavioral_impact": "None expected.",
+        "validation": "not-requested-by-compose"
+      },
+      {
+        "id": "compose-privileged-mode",
+        "upstream_behavior": "Compose selects whether the container runs in privileged mode.",
+        "native_lxc_behavior": "ProxMenux keeps the LXC unprivileged by default and exposes the broad Compose privilege request only as an explicit compatibility option.",
+        "reason": "A Compose privilege request is source metadata, not proof that the image technically requires a privileged LXC.",
+        "behavioral_impact": "A privileged LXC has weaker isolation from the Proxmox host.",
+        "validation": "native-equivalent"
+      },
+      {
+        "id": "compose-process-runtime",
+        "upstream_behavior": "Compose can replace Entrypoint, User and WorkingDir and request an init process or interactive terminal.",
+        "native_lxc_behavior": "ProxMenux applies the process overrides through native LXC init directives; lxc-init provides PID 1 supervision and the CT console provides terminal access.",
+        "reason": "The OCI process must start with the same identity, command and working directory without Docker.",
+        "behavioral_impact": "Compose stdin_open and tty become access through the Proxmox LXC console.",
+        "validation": "pending-per-application"
+      },
+      {
+        "id": "compose-healthcheck",
+        "upstream_behavior": "Docker periodically executes the declared container healthcheck.",
+        "native_lxc_behavior": "For a single-service LXC, ProxMenux translates HTTP localhost checks into a mandatory first-start service check.",
+        "reason": "Proxmox has no persistent Docker health state, while the installer still must detect a failed first boot.",
+        "behavioral_impact": "The check runs during installation rather than continuously after installation.",
+        "validation": "not-requested-by-compose"
+      },
+      {
+        "id": "compose-cpu-priority",
+        "upstream_behavior": "Docker cpu_shares sets a relative scheduling weight with 1024 as its neutral value.",
+        "native_lxc_behavior": "ProxMenux converts the relative weight to Proxmox cpuunits with 100 as its neutral value and lets the user review it.",
+        "reason": "Both settings express relative CPU priority on different scales.",
+        "behavioral_impact": "Rounding and Proxmox minimum limits can slightly change very low weights.",
+        "validation": "not-requested-by-compose"
+      },
+      {
+        "id": "compose-resource-limits",
+        "upstream_behavior": "mem_limit sets the memory ceiling; ulimits sets process soft/hard resource limits.",
+        "native_lxc_behavior": "mem_limit supplies the editable Proxmox memory default, rounded up to MiB; ulimits maps to lxc.prlimit with -1 represented as unlimited.",
+        "reason": "Use native Proxmox memory and LXC prlimits, without a wrapper or changing the host kernel configuration.",
+        "behavioral_impact": "User-selected memory overrides Compose. Swap is a separate choice. Kernel restrictions still apply; nproc counts processes by real UID, not by container.",
+        "validation": "not-requested-by-compose"
+      },
+      {
+        "id": "compose-network-identity",
+        "upstream_behavior": "Compose can set hostname, MAC address, extra hosts and attach a service to Docker networks.",
+        "native_lxc_behavior": "ProxMenux applies hostname and MAC to net0, writes additional host aliases into the LXC and uses its dedicated bridge connection for single-service networks.",
+        "reason": "A dedicated LXC has its own network namespace and does not need a Docker bridge per service.",
+        "behavioral_impact": "host-gateway resolves to the IPv4 address of the selected Proxmox bridge.",
+        "validation": "not-requested-by-compose"
+      },
+      {
+        "id": "compose-network-mode",
+        "upstream_behavior": "Docker host mode removes Docker network isolation; bridge and default use a Docker-managed network.",
+        "native_lxc_behavior": "The OCI process uses the dedicated LXC network namespace directly, so host, bridge and default all listen on the LXC address without Docker NAT.",
+        "reason": "The LXC is the application host and already has its own address and port namespace.",
+        "behavioral_impact": "host means the LXC host, never the Proxmox host; this preserves Proxmox network isolation.",
+        "validation": "not-requested-by-compose"
+      },
+      {
+        "id": "compose-capabilities-and-sysctls",
+        "upstream_behavior": "Compose can add Linux capabilities and set kernel parameters in the container network namespace.",
+        "native_lxc_behavior": "ProxMenux validates requested capabilities against the native LXC capability set and writes namespaced network settings as lxc.sysctl directives.",
+        "reason": "A native OCI-LXC already starts with the namespaced capability set; lxc.cap.keep would incorrectly discard unrelated required capabilities.",
+        "behavioral_impact": "Host-global capabilities such as SYS_MODULE remain blocked until their host prerequisite is explicitly adapted.",
+        "validation": "not-requested-by-compose"
+      },
+      {
+        "id": "docker-engine-metadata",
+        "upstream_behavior": "Compose labels annotate Docker objects and the json-file logging driver rotates Docker-managed logs.",
+        "native_lxc_behavior": "Labels remain source metadata; Docker json-file settings are not applied because the OCI process runs directly under LXC.",
+        "reason": "There is no Docker object or Docker json-file log behind a native OCI-LXC application.",
+        "behavioral_impact": "Docker-only label consumers and Docker log-driver rotation do not exist in the native deployment.",
+        "validation": "not-requested-by-compose"
+      },
+      {
+        "id": "compose-device-passthrough",
+        "upstream_behavior": "Compose passes host character devices or requests an NVIDIA runtime GPU.",
+        "native_lxc_behavior": "ProxMenux converts recognized device declarations to native Proxmox dev resources; NVIDIA profiles also inject compatible host driver libraries read-only.",
+        "reason": "Native OCI-LXC does not execute Docker device or NVIDIA runtime hooks.",
+        "behavioral_impact": "Hardware is exposed only after explicit user confirmation and host-path validation.",
+        "validation": "not-requested-by-compose"
+      },
+      {
+        "id": "compose-host-ipc",
+        "upstream_behavior": "ipc: host shares the Docker host IPC namespace, commonly to avoid Docker's small default shared-memory allocation.",
+        "native_lxc_behavior": "The application keeps the LXC IPC namespace and receives a configurable 1 GiB /dev/shm instead of sharing Proxmox host IPC.",
+        "reason": "Processes in a single native LXC already share one IPC namespace; retaining isolation is safer than exposing host IPC.",
+        "behavioral_impact": "The application cannot exchange IPC objects with processes on the Proxmox host.",
+        "validation": "not-requested-by-compose"
+      }
+    ],
+    "custom_compose_stack": true,
+    "custom_compose_interpolated": false,
+    "stack_image_entrypoints": {},
+    "stack_completion_notes": [
+      "Open the address and register the first account: it becomes the administrator of Firefly III. The first start creates the database tables and can take a few minutes before the page answers."
+    ],
+    "stack_generators": {
+      "GENERATED_APP_KEY": {
+        "encoding": "base64",
+        "bytes": 32,
+        "prefix": "base64:"
+      }
+    },
+    "stack_references": [
+      "https://docs.firefly-iii.org/how-to/firefly-iii/installation/docker/",
+      "https://docs.firefly-iii.org/how-to/firefly-iii/advanced/cron/",
+      "https://github.com/firefly-iii/docker/blob/main/docker-compose.yml",
+      "https://github.com/MariaDB/mariadb-docker/blob/master/healthcheck.sh"
+    ]
+  },
+  "compatibility": {
+    "automatic_install_candidate": true,
+    "validated": false,
+    "supported_compose_keys": [
+      "cap_add",
+      "command",
+      "container_name",
+      "cpu_shares",
+      "deploy",
+      "devices",
+      "entrypoint",
+      "environment",
+      "extra_hosts",
+      "group_add",
+      "healthcheck",
+      "hostname",
+      "image",
+      "init",
+      "ipc",
+      "labels",
+      "logging",
+      "mac_address",
+      "mem_limit",
+      "network_mode",
+      "networks",
+      "ports",
+      "privileged",
+      "restart",
+      "runtime",
+      "security_opt",
+      "shm_size",
+      "stdin_open",
+      "stop_grace_period",
+      "stop_signal",
+      "sysctls",
+      "tmpfs",
+      "tty",
+      "ulimits",
+      "user",
+      "volumes",
+      "working_dir"
+    ],
+    "untranslated_blockers": [],
+    "policy": "The official three-service Compose stack (app, db and cron) is mapped to native Proxmox OCI LXCs. The optional Data Importer is left out."
+  },
+  "validation": {
+    "schema": "passed-at-generation",
+    "clean_install": "pending",
+    "service_health": "pending",
+    "restart_persistence": "pending",
+    "backup_restore": "pending",
+    "update_preserves_data": "pending"
+  },
+  "lifecycle": {
+    "update_strategy": "resolve-latest-image-then-apply-reviewed-native-lxc-update",
+    "registry_state": {
+      "resolved_architecture": null,
+      "resolved_digest": null,
+      "image_version_label": null,
+      "image_created": null
+    },
+    "change_detection": "compare-compose-sha256-and-resolved-latest-image-digest",
+    "automatic_unattended_updates": false,
+    "dependency_lifecycle": {
+      "implementation": "proxmox-hookscript",
+      "trigger": "main-lxc-pre-start",
+      "waits_for_dependency_healthchecks": true,
+      "stops_dependencies_with_main": false
+    }
+  }
+}

@@ -2,9 +2,8 @@
  * Clipboard helpers for the web terminals.
  *
  * Mobile browsers (iOS Safari, Android Chrome) don't expose xterm.js's text
- * selection / clipboard the same way desktop does, and the mobile toolbar
- * around our terminals doesn't include explicit copy/paste keys. The helpers
- * below give the toolbar a robust path that:
+ * selection / clipboard the same way desktop does. The shared terminal
+ * toolbar offers Copy selection and Paste in its Ctrl menu. These helpers:
  *   - Uses the modern async Clipboard API on HTTPS / localhost.
  *   - Falls back to a hidden <textarea> + document.execCommand on plain HTTP
  *     (where the async API is gated by the secure-context requirement).

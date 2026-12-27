@@ -18,8 +18,8 @@ import oci_native_reads as native_reads
 import oci_instance_transaction as transaction
 import oci_work_backup as work_backup
 import oci_layer_cache as layer_cache
-from oci_installation_state import (image_from_archive, image_tag, moved_reference, postgres_major, same_image,
-                                     same_major_reference, sha, update_reference, validate_database_transition)
+from oci_installation_state import (image_from_archive, image_tag, manual_tag_reference, moved_reference, postgres_major, same_image,
+                                     same_major_reference, sha, tag_selection_base, update_reference, validate_database_transition)
 from oci_ui import translate, msg_info, msg_ok, msg_warn, msg_error, msg_info2, msg_progress
 
 # A registry login saved by ProxMenux lets skopeo read private images.
@@ -469,9 +469,18 @@ def replaces_container(vmid, proposal=None, config=None):
         return True
 
 
+def installed_digest(record):
+    """A protected recreation must never fall back to a floating tag."""
+    observed = record.get('observed') or {}
+    digest = observed.get('resolved_registry_digest') or (observed.get('image') or {}).get('manifest_digest')
+    if not digest:
+        raise ValueError(translate('Invalid saved image digest'))
+    return digest
+
+
 def update(vmid, acknowledge_external_data=False, proposal=None, keep_backup=None, pinned=None,
-           acknowledge_snapshots=()):
-    """`pinned` is the image a scheduled update checked: its registry digest
+           acknowledge_snapshots=(), tag_selection=None):
+    """`pinned` is the image a scheduled update or a manual tag preview checked: its digest
     and, for an image that follows its versions, the release it belongs to.
     `acknowledge_snapshots`: the snapshots the user agreed to lose."""
     operation = 'recreate' if proposal is not None else 'update'
@@ -482,8 +491,16 @@ def update(vmid, acknowledge_external_data=False, proposal=None, keep_backup=Non
         record = instances.read(instances.ROOT, vmid)
         if record['status'] != 'installed' or record.get('pending_transaction') or record.get('pending_stack_transaction'):
             raise ValueError(translate('The instance is not ready to be updated'))
+        if operation == 'update':
+            instances.require_updates_allowed(instances.ROOT, record)
         instances.await_watchdog_start([vmid])
         config = instances.command('pct', 'config', str(vmid))
+        if tag_selection is not None:
+            base, tag = tag_selection
+            if not pinned or pinned[1] or tag_selection_base(record, config) != base:
+                raise ValueError(translate('The application changed. Open it again and retry.'))
+            # Recheck eligibility under the lock and derive the repository from the record.
+            pinned = pinned[0], manual_tag_reference(record, tag)
         if operation == 'update':
             # A Modify proposal was prepared on the record as it is; it is not
             # changed under it.
@@ -526,7 +543,7 @@ def update(vmid, acknowledge_external_data=False, proposal=None, keep_backup=Non
         check = lambda: backup_room(vmid, record, desired)
         published = {}
         if pinned:
-            # The image the scheduled run checked, never what the tag moved to since.
+            # The checked image, never what the tag moved to since.
             pinned_digest, target = pinned
             archive = None
             if pinned_digest not in (record['observed'].get('resolved_registry_digest'), current.get('manifest_digest')):
@@ -541,8 +558,10 @@ def update(vmid, acknowledge_external_data=False, proposal=None, keep_backup=Non
         while not pinned:
             moved = {'reference': target} if target else {}
             if cached:
-                archive, digest = resolve_archive(desired, config, current, check,
-                    local_archives=[record['observed'].get('archive_path')], **moved)
+                options = dict(moved, local_archives=[record['observed'].get('archive_path')])
+                if operation == 'recreate' and instances.updates_blocked(record):
+                    options['required_digest'] = installed_digest(record)
+                archive, digest = resolve_archive(desired, config, current, check, **options)
             else:
                 archive, digest = resolve_archive(desired, config, current, check, **moved)
             if archive is not None or not target:
@@ -603,6 +622,7 @@ def main():
     parser.add_argument('--keep-backup', metavar='STORAGE')
     parser.add_argument('--pinned-digest', metavar='DIGEST')
     parser.add_argument('--pinned-release', metavar='REFERENCE')
+    parser.add_argument('--tag-selection', nargs=2, metavar=('BASE', 'TAG'))
     args = parser.parse_args()
     if os.geteuid() != 0:
         parser.error(translate('Root privileges are required'))
@@ -612,8 +632,13 @@ def main():
             raise ValueError(translate('Invalid registry digest'))
         pinned = (args.pinned_digest, args.pinned_release) if args.pinned_digest else None
         snapshots = transaction.acknowledged_snapshots(args.acknowledge_snapshots).get(args.vmid, ())
-        update(args.vmid, args.acknowledge_external_data, proposal, args.keep_backup, pinned, snapshots)
+        selection = {'tag_selection': args.tag_selection} if args.tag_selection else {}
+        update(args.vmid, args.acknowledge_external_data, proposal, args.keep_backup, pinned, snapshots, **selection)
         return 0
+    except instances.UpdatesBlocked as error:
+        msg_error(str(error))
+        transaction.report_result('updates-blocked')
+        return 1
     except BlockingIOError as error:
         msg_error(instances.busy_reason(
             error, translate('Another OCI operation is using the registry. This operation was not started.')))

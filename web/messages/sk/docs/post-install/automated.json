@@ -25,7 +25,7 @@
   "optimizations": [
     {
       "tool": "Repozitáre APT + úplná aktualizácia",
-      "what": "Zakáže podnikové repozitáre (pve-enterprise.sources / ceph.sources na PVE 9, súbory .list na PVE 8), vytvorí čistý zdroj no-subscription pre kódový názov Debianu na hostiteľovi a spustí apt update && apt full-upgrade -y (dist-upgrade na PVE 8).",
+      "what": "Spustí apt update && apt full-upgrade -y (dist-upgrade v PVE 8). Hostiteľovi bez predplatného najprv ponúkne prechod na repozitár no-subscription; aktívne predplatné a zdroje Debianu zostanú bez zmeny.",
       "category": "Základné nastavenia",
       "categorySlug": "basic-settings"
     },
@@ -49,25 +49,25 @@
     },
     {
       "tool": "Zvýšiť systémové limity",
-      "what": "Zvýši počet sledovaní inotify, limity nofile/nproc, limity zväzku kľúčov jadra a fs.file-max cez sysctl.d, limits.d, pam a systemd na hodnoty vhodné pre hostiteľov s mnohými kontajnermi.",
+      "what": "Zvýši počet sledovaní inotify, limity nofile/nproc a limity zväzku kľúčov jadra cez sysctl.d, limits.d, pam a systemd na hodnoty vhodné pre hostiteľov s mnohými kontajnermi.",
       "category": "Systém",
       "categorySlug": "system"
     },
     {
       "tool": "Ladenie pamäte",
-      "what": "Nastaví vm.swappiness=10, vyvážené podiely zmenených nezapísaných stránok, vm.max_map_count=262144 a proaktívnu kompaktáciu, ak je podporovaná. Politika prideľovania pamäte nad dostupnú kapacitu zostáva na predvolenej hodnote Proxmoxu.",
+      "what": "Nastaví vm.swappiness=10, vyvážené podiely zmenených nezapísaných stránok a proaktívnu kompaktáciu, ak je podporovaná. Politika prideľovania pamäte nad dostupnú kapacitu zostáva na predvolenej hodnote Proxmoxu.",
       "category": "Systém",
       "categorySlug": "system"
     },
     {
       "tool": "Správanie pri panike jadra",
-      "what": "Nastaví reštart hostiteľa 10 sekúnd po panic / oops / hardlockup namiesto neobmedzeného zamrznutia.",
+      "what": "Nastaví reštart hostiteľa 10 sekúnd po kernel panic namiesto neobmedzeného zamrznutia.",
       "category": "Systém",
       "categorySlug": "system"
     },
     {
       "tool": "Ladenie sieťového zásobníka",
-      "what": "Veľkosti vyrovnávacích pamätí TCP, posilnenie IPv4 (vypnuté presmerovania, rp_filter=2, vypnuté logovanie martian), lokálne porty 1024-65535, zisťovanie MTU TCP, RFC 1337 a skript /usr/local/sbin/proxmenux-fwbr-tune spúšťaný jednorazovou jednotkou systemd a pravidlom udev. Tým sa rp_filter=0 / log_martians=0 opätovne nastavia na fwbr*/fwln*/fwpr*/tap* vždy, keď ich Proxmox znovu vytvorí pri štarte/zastavení VM, reštarte alebo živej migrácii.",
+      "what": "Veľkosti vyrovnávacích pamätí TCP, posilnenie IPv4 (vypnuté presmerovania, rp_filter=2, vypnuté logovanie martian), zisťovanie MTU TCP, RFC 1337 a skript /usr/local/sbin/proxmenux-fwbr-tune spúšťaný jednorazovou jednotkou systemd a pravidlom udev. Tým sa rp_filter=0 / log_martians=0 opätovne nastavia na fwbr*/fwln*/fwpr*/tap* vždy, keď ich Proxmox znovu vytvorí pri štarte/zastavení VM, reštarte alebo živej migrácii.",
       "category": "Sieť",
       "categorySlug": "network"
     },
@@ -115,13 +115,12 @@
     "intro": "Prvým krokom automatického postupu je aktualizácia Proxmoxu. Oficiálny návod pre bežiaci hostiteľ v rámci rovnakej hlavnej verzie odporúča spustiť:",
     "after": "Tento riadok je oficiálny príkaz pre aktuálne verzie Proxmoxu. Automatický skript vykoná <strong>presne</strong> tento príkaz a pridá čistenie repozitárov a kroky po aktualizácii podľa oficiálneho návodu — rovnako ako samostatný nástroj <link>Aktualizácia systému Proxmox</link>:",
     "items": [
-      "Zakáže podnikové repozitáre (<code>pve-enterprise.sources</code> / <code>ceph.sources</code> na PVE 9, súbory <code>.list</code> na PVE 8), odstráni staré súbory repozitárov a zapíše čistý zdroj bez predplatného pre kódový názov distribúcie hostiteľa.",
+      "Ponúkne prechod na repozitár no-subscription, keď hostiteľ nemá predplatné, cez API repozitárov Proxmoxu a len ak súhlasíte. Aktívne predplatné si ponechá podnikové repozitáre a zdroje Debianu zostanú bez zmeny.",
       "Spustí inováciu neinteraktívne pomocou <code>DEBIAN_FRONTEND=noninteractive</code> a <code>--force-confdef --force-confold</code> – konfiguračné súbory, ktoré ste si prispôsobili, zostanú vaše, aj keď ich upstream zmení.",
       "Nainštaluje základné balíky Proxmox, ak chýbajú (<code>zfsutils-linux</code>, <code>proxmox-backup-restore-image</code>, <code>chrony</code>).",
       "Kontrola konzistentnosti metadát LVM, <code>apt-get autoremove -y</code> + <code>apt-get autoclean -y</code> a výzva na reštart iba pri zmene jadra."
     ],
-    "sameTitle": "Rovnaká aktualizácia, dva vstupné body",
-    "sameBody": "Automatický postup a samostatný nástroj <link>Aktualizácia systému Proxmox</link> používajú rovnaké skripty (<code>update-pve8.sh</code> / <code>update-pve9_2.sh</code>). Samostatný nástroj použite, ak chcete iba aktualizovať hostiteľa bez ostatných optimalizácií."
+    "sameTitle": "Rovnaká aktualizácia, dva vstupné body"
   },
   "endResult": {
     "heading": "Očakávaný konečný výsledok",

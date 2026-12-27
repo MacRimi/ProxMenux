@@ -174,7 +174,7 @@
       "title": "Göra om den förberedda VM:en till en mall",
       "blocks": [
         {
-          "p": "En förberedd VM visas, när den är avstängd, under <strong>Windows-VM:ar förberedda som mallar</strong> i Monitor-guidens första steg, med en knapp <strong>Gör om till mall</strong> som kräver ett andra klick för att bekräfta. I konsolen är det <strong>Skapa VM System Windows</strong> → <strong>Gör om förberedd VM till mall</strong>. En VM som fortfarande körs listas men kan inte göras om förrän Sysprep har stängt av den."
+          "p": "Första steget i Monitor-guiden listar förberedda VM:ar under <strong>Windows-VM:ar förberedda som mallar</strong>, även medan de körs. När Sysprep har stängt av VM:en klickar du på <strong>Konvertera till mall</strong> och bekräftar sedan konverteringen. I konsolen väljer du <strong>Skapa VM System Windows</strong> → <strong>Gör om förberedd VM till mall</strong>."
         },
         {
           "table": {
@@ -248,7 +248,7 @@
         {
           "figure": {
             "src": "/vm/vm-from-template/vm-template-system.png",
-            "alt": "Steget System i guiden Skapa VM från mall med noden, VM ID 120, mallen 231 tpl-win2022 Windows, namnet win2022-1, Starta efter skapandet påslaget och en förberedd VM 239 win11-prep med knappen Gör om till mall",
+            "alt": "Steget System i guiden Skapa VM från mall med noden, VM ID 120, mallen 231 tpl-win2022 Windows, namnet win2022-1, Starta efter skapandet påslaget och en förberedd VM 239 win11-prep med knappen Konvertera till mall",
             "caption": "En vald Windows-mall och en förberedd VM som väntar på att göras om."
           }
         }
@@ -262,12 +262,12 @@
           "p": "Med en Linux-mall börjar <strong>Användare</strong> med mallens användare och kan ändras, och accessen är en SSH-nyckel, ett lösenord eller båda, som i <cloudImageLink>VM från molnavbildning</cloudImageLink>. Lösenordet når Proxmox som en SHA-512-hash."
         },
         {
-          "p": "Med en Windows-mall är användaren den som mallen förbereddes med och kan inte ändras. Windows kräver att lösenordet har minst 8 tecken med tre av dessa typer: gemener, versaler, siffror och symboler; guiden kontrollerar det innan klonen skapas. SSH-nycklar ges till användaren bara när OpenSSH Server är installerat i mallen."
+          "p": "Windows-kloner använder den användare som valdes när mallen förbereddes. I Monitor räcker det med enbart SSH-nycklar, medan konsolen kräver ett lösenord. Om du anger ett lösenord kontrollerar guiden att det har minst 8 tecken från minst tre av dessa typer: gemener, versaler, siffror och symboler. SSH-nycklar ges till användaren bara om mallen innehåller OpenSSH Server."
         },
         {
           "calloutWarning": {
             "title": "Lösenordet för en Windows-klon",
-            "body": "Cloudbase-Init behöver själva lösenordet, inte en hash, så Proxmox sparar det som det skrevs i VM:ens konfiguration, där Proxmox-administratörerna kan läsa det. Granskningen visar detta som en varning innan klonen skapas."
+            "body": "Om du anger ett lösenord behöver Cloudbase-Init själva lösenordet, inte en hash, så Proxmox sparar det som det skrevs i VM:ens konfiguration, där Proxmox-administratörerna kan läsa det. Granskningen visar detta som en varning innan klonen skapas."
           }
         },
         {

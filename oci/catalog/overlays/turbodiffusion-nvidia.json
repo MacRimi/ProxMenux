@@ -4,5 +4,15 @@
       "reference": "icewhaletech/turbodiffusion:20260312",
       "tag": "20260312"
     }
+  },
+  "lifecycle": {
+    "update_strategy": "resolve-selected-tag-and-architecture-digest-then-apply-reviewed-native-lxc-update",
+    "version_tracking": [
+      {
+        "repository": "icewhaletech/turbodiffusion",
+        "pattern": "^([0-9]{8})$"
+      }
+    ],
+    "change_detection": "compare-compose-sha256-and-resolved-image-digest"
   }
 }

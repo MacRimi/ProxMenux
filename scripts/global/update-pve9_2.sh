@@ -51,7 +51,6 @@ update_pve9() {
         echo "Host:    $(hostname)"
         echo "Running: $(pveversion 2>/dev/null | head -1)"
     } > "$log_file"
-    local changes_made=false
     local OS_CODENAME
     OS_CODENAME="$(grep "VERSION_CODENAME=" /etc/os-release | cut -d"=" -f 2 | xargs)"
     local TARGET_CODENAME="trixie"
@@ -98,93 +97,15 @@ update_pve9() {
         return 1
     fi
 
-    configure_upstream_repositories() {
-        disable_sources_repo() {
-            local file="$1"
-            if [[ -f "$file" ]]; then
-                pmx_edit_file "$file" ':a;/^\n*$/{$d;N;ba}'
-
-                if grep -q "^Enabled:" "$file"; then
-                    pmx_edit_file "$file" 's/^Enabled:.*$/Enabled: false/'
-                else
-                    echo "Enabled: false" | pmx_append_file "$file"
-                fi
-
-                if ! grep -q "^Types: " "$file"; then
-                    msg_warn "$(translate "Malformed .sources file detected, removing: $(basename "$file")")"
-                    pmx_remove_file "$file"
-                fi
-                return 0
-            fi
-            return 1
-        }
-
-        if disable_sources_repo "/etc/apt/sources.list.d/pve-enterprise.sources"; then
-            msg_ok "$(translate "Enterprise Proxmox repository disabled")" | tee -a "$screen_capture"
-            changes_made=true
-        fi
-
-        if disable_sources_repo "/etc/apt/sources.list.d/ceph.sources"; then
-            msg_ok "$(translate "Enterprise Proxmox Ceph repository disabled")" | tee -a "$screen_capture"
-            changes_made=true
-        fi
-
-        for legacy_file in /etc/apt/sources.list.d/pve-public-repo.list \
-                           /etc/apt/sources.list.d/pve-install-repo.list \
-                           /etc/apt/sources.list.d/debian.list; do
-            if [[ -f "$legacy_file" ]]; then
-                pmx_remove_file "$legacy_file"
-                msg_ok "$(translate "Removed legacy repository: $(basename "$legacy_file")")" | tee -a "$screen_capture"
-            fi
-        done
-
-        if [[ -f /etc/apt/sources.list.d/debian.sources ]]; then
-            pmx_remove_file /etc/apt/sources.list.d/debian.sources
-            msg_ok "$(translate "Old debian.sources file removed to prevent duplication")" | tee -a "$screen_capture"
-        fi
-
-        msg_info "$(translate "Creating Proxmox VE 9.x no-subscription repository...")"
-        pmx_write_file /etc/apt/sources.list.d/proxmox.sources << EOF
-Enabled: true
-Types: deb
-URIs: http://download.proxmox.com/debian/pve
-Suites: ${TARGET_CODENAME}
-Components: pve-no-subscription
-Signed-By: /usr/share/keyrings/proxmox-archive-keyring.gpg
-EOF
-        chmod 0644 /etc/apt/sources.list.d/proxmox.sources
-        msg_ok "$(translate "Proxmox VE 9.x no-subscription repository created")" | tee -a "$screen_capture"
-        changes_made=true
-
-        msg_info "$(translate "Creating Debian ${TARGET_CODENAME} sources file...")"
-        pmx_write_file /etc/apt/sources.list.d/debian.sources << EOF
-Types: deb
-URIs: http://deb.debian.org/debian/
-Suites: ${TARGET_CODENAME} ${TARGET_CODENAME}-updates
-Components: main contrib non-free non-free-firmware
-Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
-
-Types: deb
-URIs: http://security.debian.org/debian-security/
-Suites: ${TARGET_CODENAME}-security
-Components: main contrib non-free non-free-firmware
-Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
-EOF
-        chmod 0644 /etc/apt/sources.list.d/debian.sources
-
-        msg_ok "$(translate "Debian repositories configured for $TARGET_CODENAME")"
-
-        local firmware_conf="/etc/apt/apt.conf.d/no-firmware-warnings.conf"
-        if [ ! -f "$firmware_conf" ]; then
-            msg_info "$(translate "Disabling non-free firmware warnings...")"
-            echo 'APT::Get::Update::SourceListWarnings::NonFreeFirmware "false";' | pmx_write_file "$firmware_conf"
-            msg_ok "$(translate "Non-free firmware warnings disabled")"
-        fi
-
-    }
-
+    # Repositories go through the shared policy: an active subscription keeps its
+    # sources, and the no-subscription switch is made only with the user's consent.
+    # The Debian sources stay as the user has them.
     if [[ "$downstream_build" == false ]]; then
-        configure_upstream_repositories
+        if ! source "$LOCAL_SCRIPTS/global/utils-install-functions.sh" \
+            || ! declare -F ensure_repositories >/dev/null 2>&1 || ! ensure_repositories; then
+            msg_error "$(translate 'Repository check failed. Update stopped.')"
+            return 1
+        fi
     fi
 
     # UPDATE: no progress bar here (dpkg is not involved); capture output to parse errors
@@ -239,14 +160,6 @@ EOF
             echo "Error details: $update_output"
             return 1
         fi
-    fi
-
-    if [[ "$downstream_build" == true ]]; then
-        :
-    elif apt policy 2>/dev/null | grep -q "${TARGET_CODENAME}.*pve-no-subscription"; then
-        msg_ok "$(translate "Proxmox VE $pve_version repositories verified")" | tee -a "$screen_capture"
-    else
-        msg_warn "$(translate "Proxmox VE $pve_version repositories verification inconclusive, continuing...")"
     fi
 
     local current_pve_version

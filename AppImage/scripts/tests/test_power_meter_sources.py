@@ -7,6 +7,7 @@ import re
 import subprocess
 import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest import mock
 
@@ -253,6 +254,15 @@ class PowerSourceTests(unittest.TestCase):
         meter = hardware_monitor.primary_power_meter(sources)
         self.assertEqual((meter["watts"], meter["scope"], meter["source"]), (182.0, "system", "ipmi"))
 
+    def test_the_acpi_meter_of_a_bmc_is_not_a_second_machine(self):
+        acpi = [{"chip": "power_meter-acpi-0", "label": "power1", "watts": 191.0}]
+        sources = hardware_monitor.build_power_sources(readings=acpi, ipmi_meter=IPMI, rapl=RAPL)
+        self.assertEqual([(s["scope"], s["kind"], s["watts"]) for s in sources],
+                         [("system", "ipmi", 182.0), ("cpu", "rapl", 31.4)])
+        # Without a BMC reading the ACPI meter is the machine.
+        sources = hardware_monitor.build_power_sources(readings=acpi, rapl=RAPL)
+        self.assertEqual(hardware_monitor.primary_power_meter(sources)["watts"], 191.0)
+
     def test_the_ups_is_listed_but_never_the_machine(self):
         sources = hardware_monitor.build_power_sources(ups_list=[UPS], rapl=RAPL)
         ups = [s for s in sources if s["scope"] == "ups"]
@@ -333,10 +343,38 @@ class Monitor:
     build_power_sources = staticmethod(hardware_monitor.build_power_sources)
 
 
+class ProcessorNumbers(unittest.TestCase):
+    """Each processor has its own sensor chip and repeats the same reading
+    names: with several, every CPU reading says which processor it is."""
+
+    def number(self, temperatures):
+        namespace = flask_functions(("_number_processors",), {
+            "vital_signs": SimpleNamespace(PER_PROCESSOR_DRIVERS=("coretemp", "k10temp", "zenpower"))})
+        namespace["_number_processors"](temperatures)
+        return temperatures
+
+    def test_two_processors_are_numbered_by_their_chip(self):
+        readings = self.number([
+            {"name": "CPU Package", "type": "cpu", "_chip": "coretemp-isa-0000"},
+            {"name": "CPU Core 0", "type": "cpu", "_chip": "coretemp-isa-0000"},
+            {"name": "CPU Package", "type": "cpu", "_chip": "coretemp-isa-0001"},
+            {"name": "CPU Core 0", "type": "cpu", "_chip": "coretemp-isa-0001"},
+            {"name": "NVMe SSD", "type": "nvme", "_chip": "nvme-pci-0100"},
+        ])
+        self.assertEqual([r.get("processor") for r in readings], [1, 1, 2, 2, None])
+        self.assertFalse(any("_chip" in r for r in readings))
+
+    def test_one_processor_gets_no_number(self):
+        readings = self.number([{"name": "CPU Package", "type": "cpu", "_chip": "coretemp-isa-0000"},
+                                {"name": "CPU", "type": "cpu", "_chip": "acpitz-acpi-0"}])
+        self.assertEqual([r.get("processor") for r in readings], [None, None])
+
+
 class CollectionTests(unittest.TestCase):
     def temperature_info(self, monitor, sensors_output=""):
-        namespace = flask_functions(("get_temperature_info",), {
+        namespace = flask_functions(("get_temperature_info", "_number_processors"), {
             "re": re, "hardware_monitor": monitor, "hardware_sysfs": hardware_sysfs,
+            "vital_signs": SimpleNamespace(PER_PROCESSOR_DRIVERS=("coretemp", "k10temp", "zenpower")),
             "get_storage_temperatures": lambda: ([], set()),
             "get_cached_sensors_output": lambda: sensors_output,
             "_sensor_chip_facts": lambda chip: {},

@@ -335,6 +335,24 @@ def _host_dirs(record: dict) -> bool:
     return any(isinstance(m, dict) and m.get("type") == "host-bind" for m in mounts)
 
 
+def update_protection_script() -> str:
+    return os.path.join(ENGINE_REMOTE, "oci_update_protection.py")
+
+
+def _updates_blocked(record: dict, primary: dict, supported: bool) -> bool | None:
+    """Only the main record owns the setting. Never borrow it from an
+    unrelated installation that has taken the main container's VMID."""
+    member = record.get("stack_member") or {}
+    if not primary or member and member.get("stack_id") != primary.get("installation_id"):
+        return None
+    deployment = primary.get("deployment") or {}
+    if "updates_blocked" not in deployment and not supported:
+        # A newer Monitor can be used with an older OCI engine.
+        return None
+    # As in the engine, do not treat a damaged setting as permission to update.
+    return deployment.get("updates_blocked", False) is not False
+
+
 def unmanaged_network(record: dict, config: str | None) -> bool:
     """Whether the second network device (net1) of a standalone application
     is not host-managed: Proxmox does not give it its address then, and
@@ -403,8 +421,20 @@ def info(vmid: int) -> dict:
                if isinstance(m, dict) and str(m.get("vmid", "")).isdigit()]
     records = [record] if not members else [r for m in members
                                             if (r := _record(m)) and belongs_to_guest(m, r)]
+    # A restored block is visible but read-only until the host engine can
+    # edit it. The editor requires the installation ID for a guarded write.
+    supported = os.path.isfile(update_protection_script())
+    if supported:
+        result["installation_id"] = installation
+    unpublished = False
+    if record.get("status") in ("assembling", "installing", "failed"):
+        try:
+            unpublished = _engine().unpublished_member(record)
+        except (ImportError, AttributeError):
+            pass  # The host may still be running an older OCI engine.
     result.update(
         oci_instance=True,
+        updates_blocked=_updates_blocked(record, primary, supported),
         stack=bool(members) or bool(record.get("stack_member")),
         primary_vmid=primary_id,
         members=members,
@@ -413,8 +443,8 @@ def info(vmid: int) -> dict:
         watchdog=len(records) == (len(members) or 1)
         and all((r.get("deployment") or {}).get("watchdog") is True for r in records),
         # An installation that did not complete keeps its container.
-        incomplete=record.get("status") == "failed",
-        check_again=record.get("status") == "failed" and _check_again(vmid),
+        incomplete=record.get("status") == "failed" or unpublished,
+        check_again=record.get("status") == "failed" and not unpublished and _check_again(vmid),
         snapshots=_snapshots(vmid),
     )
     if not result["stack"] and unmanaged_network(record, _config(vmid)):

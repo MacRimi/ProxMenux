@@ -52,10 +52,10 @@
     "service_name": "loki",
     "container_name": "loki",
     "image": {
-      "reference": "grafana/loki:3.7.0",
+      "reference": "grafana/loki:latest",
       "registry": "docker.io",
       "repository": "grafana/loki",
-      "tag": "3.7.0",
+      "tag": "latest",
       "digest": null,
       "pull_policy": "resolve-selected-tag-to-architecture-digest-at-install"
     },
@@ -101,7 +101,7 @@
     "services": [
       {
         "name": "loki",
-        "image": "grafana/loki:3.7.0",
+        "image": "grafana/loki:latest",
         "is_main": true,
         "role": "frontend",
         "vmid_offset": 0,
@@ -109,7 +109,7 @@
         "frontend_network": true,
         "private_network": false,
         "compose": {
-          "image": "grafana/loki:3.7.0",
+          "image": "grafana/loki:latest",
           "restart": "unless-stopped",
           "ports": [
             "3100:3100/tcp"

@@ -93,7 +93,7 @@ export default async function SystemLogsTabPage({
       <figure className="my-6">
         <Screenshot
           src="/monitor/log-details-modal.png"
-          alt={t("subtabs.logDetailsImageAlt")}
+          alt={t("subtabs.logDetailsShotAlt")}
         />
         <figcaption className="text-sm text-gray-500 mt-2 text-center italic">
           {t("subtabs.logDetailsImageCaption")}

@@ -91,7 +91,7 @@
       "imageAlt": "Angebot zum Moduswechsel einer an vfio-pci gebundenen GPU",
       "intro": "Drei Prüfungen können den Ablauf stoppen oder umleiten:",
       "items": [
-        "<strong>SR-IOV-Prüfung.</strong> Der Assistent blockiert eine VF oder PF mit aktiven VFs. Das liegt an seiner breiten Geräteauswahl und ist kein generelles LXC-Verbot. Solche Geräte separat konfigurieren.",
+        "<strong>SR-IOV-Prüfung.</strong> Der Assistent blockiert eine VF oder PF mit aktiven VFs. Das liegt an seiner breiten Geräteauswahl und ist kein generelles LXC-Verbot. Solche Geräte separat konfigurieren. Ausnahme ist die von <sriovLink>SR-IOV für Intel-iGPU</sriovLink> verwaltete Intel-iGPU: Der Container erhält die Knoten der physischen iGPU, nie die einer VF.",
         "<strong>An vfio-pci gebunden.</strong> Der native Treiber kann keine <code>/dev/dri/*</code>- oder <code>/dev/nvidia*</code>-Geräte anlegen. <switchLink>GPU-Modus wechseln</switchLink> wird angeboten; Neustarthinweise befolgen und erneut starten.",
         "<strong>Bereits eingerichtet.</strong> Sind alle Geräte vorhanden, beendet das Skript sich ohne Bibliotheks-Neuinstallation. Fehlende ausgewählte Familien werden weiter bearbeitet."
       ]
@@ -174,6 +174,11 @@
         "label": "GPU-Modus wechseln (VM ↔ LXC)",
         "href": "/docs/hardware/switch-gpu-mode",
         "tail": " — GPU zwischen LXC-Freigabe und VM-Zuweisung wechseln."
+      },
+      {
+        "label": "SR-IOV für Intel-iGPU",
+        "href": "/docs/hardware/igpu-sriov",
+        "tail": " — virtuelle GPUs für VMs, während Container die physische iGPU weiter teilen."
       },
       {
         "label": "GPU Durchgangsbefehle",

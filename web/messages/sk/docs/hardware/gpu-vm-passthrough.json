@@ -54,7 +54,7 @@
       "title": "Výber GPU a predbežné kontroly",
       "intro": "Akonáhle si vyberiete GPU, skript spustí sériu kontrol, ktoré môžu každý blok ďalší postup:",
       "items": [
-        "<strong>Ochrana SR-IOV.</strong> Odmietne VF a PF s aktívnymi VF, pretože nastavuje celé zariadenia, nie SR-IOV. SR-IOV nastavte samostatne na podporovanom hardvéri.",
+        "<strong>Ochrana SR-IOV.</strong> Odmietne VF a PF s aktívnymi VF, pretože nastavuje celé zariadenia, nie SR-IOV. SR-IOV nastavte samostatne na podporovanom hardvéri. Pre podporovanú Intel iGPU vytvára a priraďuje virtuálne GPU <sriovLink>SR-IOV pre Intel iGPU</sriovLink>; kým je nastavené, tento sprievodca túto iGPU neponúka.",
         "<strong>Jediná GPU.</strong> Po rezervovaní pre VFIO môže miestna konzola stratiť obraz. Najprv overte SSH alebo webový prístup z iného počítača.",
         "<strong>Politika resetovania AMD.</strong> Číta <code>/sys/bus/pci/devices/&lt;pci&gt;/reset_method</code>. APU alebo samostatná karta bez FLR je <em>blokovaná politikou sprievodcu</em>; neznámy podtyp bez FLR vyžaduje potvrdenie. Nedokazuje to všeobecnú nemožnosť.",
         "<strong>Stav D3cold.</strong> Sprievodca blokuje AMD karty so stavom <code>D3cold</code> pre riziko zlyhania aktivácie. Overte napájanie a firmvér.",
@@ -128,7 +128,7 @@
     "amdHeading": "AMD",
     "amdBody": "Niektoré AMD GPU sa po zastavení VM nedajú resetovať. Sprievodca overuje hlásené schopnosti, nie každý reálny cyklus. <vendorResetLink>vendor-reset</vendorResetLink> podporuje obmedzený zoznam, vyžaduje kompatibilné jadro a skoré načítanie; nenainštaluje sa. Aj <em>RadeonResetBugFix</em> pre Windows závisí od hardvéru, bez všeobecnej záruky.",
     "intelHeading": "Intel iGPU",
-    "intelBody": "Úplné priradenie Intel iGPU a SR-IOV sú odlišné postupy. Sprievodca rezervuje celé zariadenie pre jednu VM bez <code>x-vga=1</code>. <sriovLink>i915-sriov-dkms</sriovLink> vyžaduje podporovaný hardvér a jadro; „UHD 630+“ nie je pravidlo kompatibility. Pripravte náhradný prístup k hostiteľovi."
+    "intelBody": "Úplné priradenie Intel iGPU a SR-IOV sú odlišné postupy. Sprievodca rezervuje celé zariadenie pre jednu VM bez <code>x-vga=1</code>. Na pridelenie virtuálnych GPU viacerým VM, pričom iGPU zostane hostu, slúži <sriovLink>SR-IOV pre Intel iGPU</sriovLink>. Pripravte náhradný prístup k hostiteľovi."
   },
   "verification": {
     "heading": "Overenie"
@@ -167,6 +167,11 @@
         "label": "Zmeniť režim GPU (VM ↔ LXC)",
         "href": "/docs/hardware/switch-gpu-mode",
         "tail": " — prepnutie tej istej GPU medzi zdieľaním a výhradným priradením."
+      },
+      {
+        "label": "SR-IOV pre Intel iGPU",
+        "href": "/docs/hardware/igpu-sriov",
+        "tail": " — virtuálne GPU pre viac VM z jednej Intel iGPU, ktorá zostáva hostu."
       },
       {
         "label": "GPU Prenosové príkazy",

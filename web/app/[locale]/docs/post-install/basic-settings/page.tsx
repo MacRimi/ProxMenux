@@ -122,8 +122,8 @@ export default async function PostInstallBasicSettingsPage({
         {t.rich("upgrade.shortBody", { code, link: updateLink })}
       </Callout>
 
-      <Callout variant="warning" title={t("upgrade.subTitle")}>
-        {t("upgrade.subBody")}
+      <Callout variant="info" title={t("upgrade.subscribedTitle")}>
+        {t("upgrade.subscribedBody")}
       </Callout>
 
       <Callout variant="tip" title={t("upgrade.safetyTitle")}>

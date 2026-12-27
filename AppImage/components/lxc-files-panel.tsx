@@ -1,0 +1,413 @@
+"use client"
+
+import { useEffect, useMemo, useRef, useState } from "react"
+import { ChevronDown, ChevronUp, Download, FolderOpen, Pause, Play, RefreshCw, X } from "lucide-react"
+import { useT } from "@/lib/i18n/provider"
+import { fetchApi } from "../lib/api-config"
+import { copyMatches, keepTabs, replaceInCopy, previewPrefix, previewTone, searchPreview, stepMatch, type FileTabs } from "../lib/lxc-file-search"
+import { OptionSelect } from "./option-select"
+import { Button } from "./ui/button"
+import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "./ui/dialog"
+import { Input } from "./ui/input"
+
+type GuestFile = { key: string, path: string }
+type Listing = { instance: string, files: GuestFile[] }
+
+function CopyEditor({ text, path, download }: {
+  text: string, path: string, download: (copy: string) => void
+}) {
+  const t = useT()
+  const [copy, setCopy] = useState<string>()
+  const [find, setFind] = useState("")
+  const [replacement, setReplacement] = useState("")
+  const [current, setCurrent] = useState(-1)
+  const editor = useRef<HTMLTextAreaElement>(null)
+  const replaced = useRef<[number, number] | undefined>(undefined)
+  const numbers = useRef<HTMLPreElement>(null)
+  const matches = useMemo(() => copyMatches(copy ?? "", find), [copy, find])
+  const result = copy === undefined ? undefined : replaceInCopy(copy, find, replacement)
+  const at = matches[current]
+  const selected = at === undefined || copy === undefined ? undefined : replaceInCopy(copy, find, replacement, at)
+
+  function move(step: number, focus = true) {
+    const field = editor.current
+    if (!field || !matches.length) return
+    const index = stepMatch(matches, current, step, replaced.current)
+    replaced.current = undefined
+    const at = matches[index]
+    field.setSelectionRange(at, at + find.length)
+    // From the search field, Enter would otherwise type over the selected match.
+    if (focus) field.focus()
+    // setSelectionRange doesn't reveal offscreen matches. Lines never wrap;
+    // measure the prefix with the editor font so tabs and wide glyphs count.
+    const prefix = field.value.slice(0, at)
+    const style = getComputedStyle(field)
+    const measure = document.createElement("span")
+    Object.assign(measure.style, { position: "fixed", visibility: "hidden", whiteSpace: "pre",
+      font: style.font, tabSize: style.tabSize })
+    measure.textContent = prefix.slice(prefix.lastIndexOf("\n") + 1)
+    document.body.append(measure)
+    field.scrollLeft = measure.offsetWidth - field.clientWidth / 3
+    measure.remove()
+    field.scrollTop = (prefix.split("\n").length - 1) * parseFloat(style.lineHeight) - field.clientHeight / 2
+    setCurrent(index)
+  }
+
+  function changeCopy(value: string, range?: [number, number]) {
+    replaced.current = range
+    setCopy(value)
+    setCurrent(-1)
+  }
+
+  return (
+    <Dialog open={copy !== undefined} onOpenChange={open => {
+      if (!open && copy !== text && !window.confirm(t("vmLxc.files.discard"))) return
+      setCopy(open ? text : undefined)
+      setCurrent(-1)
+      replaced.current = undefined
+      setFind("")
+      setReplacement("")
+    }}>
+      <DialogTrigger asChild>
+        <Button size="sm" variant="outline" className="h-8">{t("vmLxc.files.editCopy")}</Button>
+      </DialogTrigger>
+      <DialogContent className="max-h-[95dvh] w-[96vw] max-w-3xl overflow-auto">
+        <DialogTitle className="break-all pr-6">{path}</DialogTitle>
+        <DialogDescription>{t("vmLxc.files.copyHint")}</DialogDescription>
+        <div className="flex flex-wrap gap-2">
+          <Input className="min-w-32 flex-1" value={find} onChange={e => { setFind(e.target.value); setCurrent(-1); replaced.current = undefined }}
+            onKeyDown={e => {
+              if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+                e.preventDefault()
+                move(e.shiftKey ? -1 : 1, false)
+              }
+            }}
+            aria-label={t("vmLxc.files.exact")} placeholder={t("vmLxc.files.exact")}
+            autoComplete="off" autoCapitalize="off" spellCheck={false} maxLength={256} />
+          <Button size="icon" variant="outline" disabled={!matches.length}
+            aria-label={t("vmLxc.files.previous")} title={t("vmLxc.files.previous")} onClick={() => move(-1)}>
+            <ChevronUp className="h-4 w-4" />
+          </Button>
+          <Button size="icon" variant="outline" disabled={!matches.length}
+            aria-label={t("vmLxc.files.next")} title={t("vmLxc.files.next")} onClick={() => move(1)}>
+            <ChevronDown className="h-4 w-4" />
+          </Button>
+          <span role="status" className="self-center text-xs tabular-nums text-muted-foreground">
+            {find && (!matches.length ? t("vmLxc.files.noMatches") : current >= 0 &&
+              t("vmLxc.files.match", { current: current + 1, total: matches.length }))}
+          </span>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Input className="min-w-32 flex-1" value={replacement} onChange={e => setReplacement(e.target.value)}
+            aria-label={t("vmLxc.files.with")} placeholder={t("vmLxc.files.with")}
+            autoComplete="off" autoCapitalize="off" spellCheck={false} maxLength={256} />
+          <Button variant="outline" disabled={selected == null || selected === copy}
+            onClick={() => { if (selected != null) changeCopy(selected, [at, at + replacement.length]) }}>{t("vmLxc.files.replaceOne")}</Button>
+          <Button variant="outline" disabled={result == null || result === copy}
+            onClick={() => { if (result != null) changeCopy(result) }}>{t("vmLxc.files.replace")}</Button>
+        </div>
+        {result === null && <p role="alert">{t("vmLxc.files.replace")} · {t("vmLxc.files.tooLong")}</p>}
+        <div className="flex h-[42dvh] min-w-0 overflow-hidden rounded border font-mono text-sm leading-6">
+          <pre aria-hidden ref={numbers} className="overflow-hidden bg-muted px-2 py-2 text-right text-muted-foreground">
+            {copy?.split("\n").map((_, i) => i + 1).join("\n")}
+          </pre>
+          <textarea ref={editor} aria-label={t("vmLxc.files.editCopy")} className="min-w-0 flex-1 resize-none bg-background p-2"
+            value={copy ?? ""} spellCheck={false} autoComplete="off" autoCapitalize="off" wrap="off" maxLength={65536}
+            onScroll={e => { if (numbers.current) numbers.current.scrollTop = e.currentTarget.scrollTop }}
+            onSelect={e => {
+              const { selectionStart, selectionEnd } = e.currentTarget
+              setCurrent(selectionEnd - selectionStart === find.length ? matches.indexOf(selectionStart) : -1)
+            }}
+            onChange={e => changeCopy(e.target.value)} />
+        </div>
+        <Button onClick={() => { if (copy !== undefined) download(copy) }}>{t("vmLxc.files.saveCopy")}</Button>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+const tones = {
+  error: "text-red-700 dark:text-red-300",
+  warning: "text-amber-800 dark:text-amber-300",
+  info: "text-sky-800 dark:text-sky-300",
+  muted: "text-muted-foreground",
+  plain: "",
+}
+
+type Snapshot = { text: string, journal?: { service: string, priority: string }[] }
+const levels = ["emergency", "alert", "critical", "error", "warning", "notice", "info", "debug"]
+const journalTones = ["error", "error", "error", "error", "warning", "info", "info", "muted"] as const
+
+// Never retain file contents across tabs, refreshes or guest changes.
+function Preview({ endpoint, file, vmid }: { endpoint: string, file: GuestFile, vmid: number }) {
+  const t = useT()
+  const [snapshot, setSnapshot] = useState<Snapshot>()
+  const [service, setService] = useState("")
+  const [priority, setPriority] = useState("")
+  const text = snapshot?.text
+  const entries = snapshot?.journal
+  const [state, setState] = useState<"loading" | "ready" | "following" | "failed">("loading")
+  const journal = file.key === "journal"
+  const log = journal || file.path.startsWith("/var/log/")
+  const following = state === "following"
+  const scroller = useRef<HTMLDivElement>(null)
+  const [query, setQuery] = useState("")
+  const [context, setContext] = useState(false)
+  const [current, setCurrent] = useState(0)
+  const selected = useRef<HTMLElement>(null)
+  // Filter the current snapshot before counting matches. Preserve line numbers
+  // and a selected service even when it rotates out of the follow window.
+  const services = useMemo(() => [...new Set([service, ...(entries ?? []).map(entry => entry.service)])]
+    .filter(Boolean).sort(), [entries, service])
+  const { rows, count } = useMemo(() => searchPreview(text ?? "", query, i =>
+    (!service || entries?.[i]?.service === service) && (!priority || entries?.[i]?.priority === priority)),
+    [text, query, service, priority, entries])
+  const index = count ? current % count : 0
+  useEffect(() => {
+    if (following && !query && scroller.current) scroller.current.scrollTop = scroller.current.scrollHeight
+    selected.current?.scrollIntoView({ block: "nearest", inline: "nearest" })
+  }, [index, query, context, following, text, service, priority])
+
+  function move(step: number) {
+    if (count) setCurrent(index => (index + step + count) % count)
+  }
+
+  useEffect(() => {
+    if (state !== "loading" && !following) return
+    const controller = new AbortController()
+    const { signal } = controller
+    let timer: number
+    let timeout: number
+    function stopIfHidden() {
+      if (following && document.hidden) {
+        controller.abort()
+        setState("ready")
+      }
+    }
+    async function read() {
+      stopIfHidden()
+      if (signal.aborted) return
+      timeout = window.setTimeout(() => {
+        controller.abort()
+        setState("failed")
+      }, 12000)
+      try {
+        const result = await fetchApi<Snapshot>(endpoint, { signal })
+        if (signal.aborted) return
+        setSnapshot(result)
+        // The API returns a bounded snapshot. Replace it, including on
+        // rotation, and never overlap reads or append duplicate lines.
+        if (following) timer = window.setTimeout(read, 5000)
+        else setState("ready")
+      } catch {
+        if (!signal.aborted) setState("failed")
+      } finally {
+        window.clearTimeout(timeout)
+      }
+    }
+    document.addEventListener("visibilitychange", stopIfHidden)
+    void read()
+    return () => {
+      controller.abort()
+      window.clearTimeout(timer)
+      window.clearTimeout(timeout)
+      document.removeEventListener("visibilitychange", stopIfHidden)
+    }
+  }, [endpoint, following, state])
+
+  if (state === "failed") return <p role="alert" className="p-4 text-sm text-destructive">{t("vmLxc.files.error")}</p>
+  if (text === undefined) return <p role="status" className="p-4 text-sm">{t("app.loading")}</p>
+  const visible = query && !context ? rows.filter(row => row.offsets.length) : rows
+  function download(copy?: string) {
+    // Plain text only. Preview exports respect filters, drafts use their own contents.
+    const blob = new Blob([copy ?? visible.map(row => row.line).join("\n")], { type: "text/plain;charset=utf-8" })
+    const link = document.createElement("a")
+    link.href = URL.createObjectURL(blob)
+    link.download = `ct-${vmid}-${file.key.replace(/[^a-z0-9_-]/gi, "")}-${copy === undefined ? "preview" : "copy"}.txt`
+    link.click()
+    window.setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+  }
+  const label = t(context ? "vmLxc.files.find" : "vmLxc.files.filter")
+  return (
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-2 p-3">
+        <span className="text-xs text-muted-foreground">
+          {t(journal ? "vmLxc.files.journal" : log ? "vmLxc.files.last" : "vmLxc.files.first")}
+        </span>
+        <div className="flex items-center gap-1">
+          {!log && <CopyEditor text={text} path={file.path} download={download} />}
+          {log && (
+            <Button size="sm" variant="outline" aria-pressed={following} onClick={() => setState(following ? "ready" : "following")}
+              className="h-8 gap-1.5 aria-pressed:border-blue-500 aria-pressed:bg-blue-500/10">
+              {following ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+              {t(following ? "vmLxc.consoleLog.pause" : "vmLxc.consoleLog.follow")}
+            </Button>
+          )}
+          <Button size="icon" variant="outline" className="h-8 w-8" onClick={() => download()} disabled={!visible.length}
+            aria-label={t("vmLxc.files.download")} title={t("vmLxc.files.download")}>
+            <Download className="h-4 w-4" />
+          </Button>
+        </div>
+        <Input type="search" value={query} maxLength={256} autoComplete="off" spellCheck={false}
+          onChange={e => { setQuery(e.target.value); setCurrent(0) }}
+          onKeyDown={e => {
+            if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+              e.preventDefault()
+              move(e.shiftKey ? -1 : 1)
+            }
+          }}
+          aria-label={label} placeholder={label} className="h-8 sm:max-w-56" />
+      </div>
+      {journal && entries && (
+        <div className="flex flex-wrap gap-2 px-3 pb-2">
+          <OptionSelect ariaLabel={t("systemLogs.filters.byService")} className="h-8 min-w-0 max-w-full sm:w-56"
+            value={service && ":" + service} onChange={value => { setService(value.slice(1)); setCurrent(0) }}
+            options={[{ value: "", label: t("systemLogs.filters.allServices") },
+              ...services.map(name => ({ value: ":" + name, label: name }))]} />
+          <OptionSelect ariaLabel={t("systemLogs.filters.byLevel")} className="h-8 min-w-0 max-w-full sm:w-44"
+            value={priority} onChange={value => { setPriority(value); setCurrent(0) }}
+            options={[{ value: "", label: t("systemLogs.filters.allLevels") },
+              ...levels.map((level, value) => ({ value, label: t(`systemLogs.levels.${level}`) }))]} />
+        </div>
+      )}
+      {query && (
+        <div className="flex flex-wrap items-center gap-1 px-3 pb-2">
+          <Button size="sm" variant="outline" aria-pressed={context} onClick={() => setContext(!context)}
+            className="mr-auto h-8 text-xs aria-pressed:border-blue-500 aria-pressed:bg-blue-500/10">
+            {t("vmLxc.files.context")}
+          </Button>
+          <span role="status" className="text-xs tabular-nums text-muted-foreground">
+            {count ? t("vmLxc.files.match", { current: index + 1, total: count }) : t("vmLxc.files.noMatches")}
+          </span>
+          <Button size="icon" className="h-8 w-8" variant="ghost" disabled={count < 2}
+            aria-label={t("vmLxc.files.previous")} title={t("vmLxc.files.previous")} onClick={() => move(-1)}>
+            <ChevronUp className="h-4 w-4" />
+          </Button>
+          <Button size="icon" className="h-8 w-8" variant="ghost" disabled={count < 2}
+            aria-label={t("vmLxc.files.next")} title={t("vmLxc.files.next")} onClick={() => move(1)}>
+            <ChevronDown className="h-4 w-4" />
+          </Button>
+        </div>
+      )}
+      <div ref={scroller} className="max-h-96 overflow-auto bg-muted/40 py-2" tabIndex={0} role="region" aria-label={file.path}>
+        {!rows.length && <p className="p-2 text-sm text-muted-foreground">{t("vmLxc.files.noLines")}</p>}
+        {visible.map(({ number, line, first, offsets }) => {
+          // A single repeated character can have 65,536 matches. Only the
+          // current one needs an element, and guest data remains plain text.
+          const start = offsets[index - first]
+          const field = start === undefined && previewPrefix(file.key, line, entries?.[number - 1]?.service)
+          const level = entries?.[number - 1]?.priority
+          const tone = entries ? (level ? journalTones[Number(level)] : "plain") : previewTone(line, log)
+          return (
+            <div className="flex font-mono text-xs leading-5" key={number}>
+              <span aria-hidden className="w-12 shrink-0 select-none pr-3 text-right text-muted-foreground">{number}</span>
+              <span className={`whitespace-pre pr-3 ${tones[tone]}`}>
+                {start !== undefined ? (
+                  <>{line.slice(0, start)}<mark ref={selected} className="bg-primary text-primary-foreground">
+                    {line.slice(start, start + query.length)}
+                  </mark>{line.slice(start + query.length)}</>
+                ) : field ? (
+                  <>{line.slice(0, field.start)}<span className="text-violet-700 dark:text-violet-300">
+                    {line.slice(field.start, field.end)}
+                  </span>{line.slice(field.end)}</>
+                ) : line}
+              </span>
+            </div>
+          )
+        })}
+      </div>
+    </>
+  )
+}
+
+export function LxcFilesPanel({ vmid }: { vmid: number }) {
+  const t = useT()
+  const [listing, setListing] = useState<Listing>()
+  const [failed, setFailed] = useState(false)
+  const lastInstance = useRef("")
+  const activeTab = useRef<HTMLDivElement>(null)
+  const [{ opened, active }, setTabs] = useState<FileTabs>({ opened: [], active: "" })
+  const [revision, setRevision] = useState(0)
+  const base = `/api/lxc/${vmid}/files`
+
+  useEffect(() => {
+    const controller = new AbortController()
+    fetchApi<Listing>(base, { signal: controller.signal }).then(result => {
+      if (controller.signal.aborted) return
+      if (lastInstance.current !== result.instance) {
+        setTabs({ opened: [], active: "" })
+      } else {
+        const available = new Set(result.files.map(file => file.key))
+        setTabs(prev => keepTabs(prev, key => available.has(key)))
+      }
+      lastInstance.current = result.instance
+      setListing(result)
+    }).catch(() => {
+      if (!controller.signal.aborted) setFailed(true)
+    })
+    return () => controller.abort()
+  }, [base, revision])
+
+  useEffect(() => {
+    activeTab.current?.scrollIntoView({ block: "nearest", inline: "nearest" })
+  }, [active, listing])
+
+  function open(key: string) {
+    if (active !== key) setTabs({ opened: opened.includes(key) ? opened : [...opened, key], active: key })
+  }
+  function close(key: string) {
+    setTabs(prev => keepTabs(prev, entry => entry !== key))
+  }
+  function refresh() {
+    setFailed(false)
+    setListing(undefined)
+    setRevision(n => n + 1)
+  }
+
+  const file = listing?.files.find(entry => entry.key === active)
+  return (
+    <div className="min-w-0 space-y-3">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-sm text-muted-foreground">{t("vmLxc.files.hint")}</p>
+        <Button size="sm" variant="outline" onClick={refresh} disabled={!listing && !failed}>
+          <RefreshCw className="mr-2 h-4 w-4" />{t("actions.refresh")}
+        </Button>
+      </div>
+      {failed ? <p role="alert" className="text-sm text-destructive">{t("vmLxc.files.error")}</p>
+        : !listing ? <p role="status">{t("app.loading")}</p>
+        : !listing.files.length ? <p className="text-sm">{t("vmLxc.files.empty")}</p>
+        : <div className="grid overflow-hidden rounded-lg border md:grid-cols-[auto_minmax(0,1fr)]">
+          <div className="max-h-44 overflow-auto border-b p-1 md:max-h-none md:border-b-0 md:border-r">
+            {listing.files.map(entry => (
+              <button key={entry.key} onClick={() => open(entry.key)} aria-pressed={active === entry.key}
+                className="block w-full rounded px-3 py-2 text-left font-mono text-xs hover:bg-muted aria-pressed:bg-muted">
+                {entry.path}
+              </button>
+            ))}
+          </div>
+          <div className="min-w-0">
+            <div className="flex overflow-x-auto border-b empty:hidden">
+              {opened.map(key => {
+                const tab = listing.files.find(entry => entry.key === key)
+                return tab && (
+                  <div key={key} ref={key === active ? activeTab : undefined}
+                    className="flex shrink-0 items-center gap-2 border-r px-3 py-2 text-sm">
+                    <button aria-pressed={key === active} title={tab.path} onClick={() => open(key)}
+                      className="aria-pressed:font-semibold aria-pressed:text-primary">{tab.path.split("/").pop()}</button>
+                    <button onClick={() => close(key)} aria-label={t("actions.close") + " " + tab.path}>
+                      <X className="h-4 w-4 text-muted-foreground" />
+                    </button>
+                  </div>
+                )
+              })}
+            </div>
+            {file ? <Preview key={file.key} file={file} vmid={vmid}
+              endpoint={`${base}?key=${file.key}&instance=${listing.instance}`} />
+              : <div className="flex items-center justify-center gap-2 p-6 text-sm text-muted-foreground">
+                <FolderOpen className="h-4 w-4" />{t("vmLxc.files.select")}
+              </div>}
+          </div>
+        </div>}
+    </div>
+  )
+}

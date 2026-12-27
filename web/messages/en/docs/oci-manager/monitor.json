@@ -142,8 +142,19 @@
               [
                 "Scheduled updates",
                 "The image is updated at the chosen time only when the registry publishes a new one, and optionally only once it is 1, 3, 7 or 14 days old. Settings changed in Proxmox are kept."
+              ],
+              [
+                "Block updates",
+                "Edit this setting on the main container. All members stay on their installed images, including during scheduled updates. You still receive notifications."
               ]
             ]
+          }
+        },
+        {
+          "figure": {
+            "src": "/oci-manager/monitor-updates-protection.png",
+            "alt": "Updates tab of an OCI container with updates blocked: the application up to date, the Updates blocked switch with its Edit button, Modify and Update, and the backup and scheduled update options",
+            "caption": "Updates tab of an OCI application with updates blocked."
           }
         }
       ]

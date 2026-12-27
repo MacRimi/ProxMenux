@@ -142,6 +142,10 @@
               [
                 "Schemalagda uppdateringar",
                 "Avbildningen uppdateras vid vald tid bara om registret publicerar en ny, med möjlighet att vänta tills den är 1, 3, 7 eller 14 dagar gammal. En container med ändringar gjorda utanför ProxMenux hoppas över och rapporteras."
+              ],
+              [
+                "Blockera uppdateringar",
+                "Ändra inställningen i huvudcontainern. Alla containrar behåller sina installerade avbildningar även vid schemalagda uppdateringar. Du får fortfarande aviseringar."
               ]
             ]
           }

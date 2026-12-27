@@ -130,6 +130,14 @@ export default async function PbsDestinationPage({
         {t.rich("repoSelection.menuBody", { code })}
       </p>
 
+      <h3 className="text-lg font-semibold mt-6 mb-3 text-gray-900">
+        {t("repoSelection.namespaceTitle")}
+      </h3>
+
+      <p className="mb-6 text-gray-800 leading-relaxed">
+        {t.rich("repoSelection.namespaceBody", { code, em })}
+      </p>
+
       <h2 className="text-2xl font-semibold mt-10 mb-4 text-gray-900">
         {t("backupCommand.heading")}
       </h2>

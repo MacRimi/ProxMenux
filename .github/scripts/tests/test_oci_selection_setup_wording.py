@@ -24,11 +24,11 @@ def extracted(name, **dependencies):
                 if isinstance(n, ast.FunctionDef) and n.name == name)
     # Drop only infrastructure imports, retaining all selection, guard, and return logic.
     node.body = [n for n in node.body if not (isinstance(n, ast.Import) and
-                 any(a.name == 'oci_instances' or a.name == 'oci_stack_replay' for a in n.names))]
+                 any(a.name in ('oci_instances', 'oci_stack_adapters') for a in n.names))]
     for n in ast.walk(node):
         if isinstance(n, (ast.If, ast.With)):
             n.body = [x for x in n.body if not (isinstance(x, ast.Import) and
-                      any(a.name in ('oci_instances', 'oci_stack_replay') for a in x.names))]
+                      any(a.name in ('oci_instances', 'oci_stack_adapters') for a in x.names))]
     node.body = [n for n in node.body if not (isinstance(n, ast.ImportFrom) and n.module == 'stack_recreation'
                  and [a.name for a in n.names] == ['host_directories_notice'])]
     scope = {'host_directories_notice': lambda *args: '', **dependencies}
@@ -42,7 +42,7 @@ class SelectionSetupWording(TestCase):
         ui = SimpleNamespace(message=Mock(), choose=Mock())
         fn = extracted('_interactive_management', os=SimpleNamespace(geteuid=lambda: 0),
             shutil=SimpleNamespace(which=lambda _: '/fake/pct'), saved_inventory=lambda _: [],
-            _clean_orphans=lambda project: None,
+            _clean_orphans=lambda project, ui: None,
             recover_automatically=lambda project: None, _move_legacy_seccomp=lambda project: None,
             offer_recovery=lambda project, ui: None,
             carry_records=lambda project, **options: {}, _records_unread=lambda project: False,
@@ -58,7 +58,7 @@ class SelectionSetupWording(TestCase):
         manage = Mock(return_value=True)
         fn = extracted('_interactive_management', os=SimpleNamespace(geteuid=lambda: 0),
             shutil=SimpleNamespace(which=lambda _: '/fake/pct'), saved_inventory=lambda _: next(rows),
-            _clean_orphans=lambda project: None,
+            _clean_orphans=lambda project, ui: None,
             recover_automatically=lambda project: None, _move_legacy_seccomp=lambda project: None,
             offer_recovery=lambda project, ui: None,
             carry_records=refresh, _records_unread=lambda project: unread,
@@ -117,17 +117,17 @@ class SelectionSetupWording(TestCase):
         # It cannot be updated, but it can still be changed or removed.
         ui = self._stack({'members': [{'native_stack_intent': {'adapt': True}}]}, REPLAY)
         ui.choose.assert_called_once()
-        self.assertEqual([tag for tag, _ in ui.choose.call_args.args[1]], ['modify', 'watchdog', 'remove'])
+        self.assertEqual([tag for tag, _ in ui.choose.call_args.args[1]], ['modify', 'protection', 'watchdog', 'remove'])
 
     def _stack(self, stack, expected):
         record = {'stack': stack}
         fake = SimpleNamespace(ROOT=Path('/fixture'), read=lambda *args: record,
+                               updates_blocked=lambda _: False,
                                stack_primary=lambda _root, selected: selected)
-        replay = SimpleNamespace(**{n + '_menu_ready': lambda _: False
-            for n in ('nextcloud', 'paperless', 'tandoor', 'immich')})
         ui = SimpleNamespace(message=Mock(), choose=Mock(return_value=None), review=Mock())
         fn = extracted('_manage_stack', sys=SimpleNamespace(path=[]), instances=fake,
-            oci_stack_replay=replay, translate=lambda s: s)
+            _protection_option=extracted('_protection_option', translate=lambda s: s),
+            oci_stack_adapters=SimpleNamespace(menu_ready=lambda _: False), translate=lambda s: s)
         self.assertFalse(fn(Path('/fixture'), ui, {'vmid': 101}))
         ui.message.assert_called_once_with(expected, 'OCI stack management')
         ui.review.assert_not_called()

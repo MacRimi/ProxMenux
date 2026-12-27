@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { Fragment, useState, useEffect, useRef } from "react"
 import { Button } from "./ui/button"
 import { Input } from "./ui/input"
 import { Label } from "./ui/label"
@@ -22,6 +22,54 @@ import {
 import { fetchApi } from "../lib/api-config"
 import { useT } from "../lib/i18n/provider"
 import { useAccess } from "../lib/access"
+import { ScriptTerminalModal } from "./script-terminal-modal"
+import { SecureGatewayOciCard, isTailscaleApiToken, ociErrorKey, type OciGatewayInfo } from "./secure-gateway-oci-card"
+
+const CATALOG_RUN_SCRIPT = "/usr/local/share/proxmenux/scripts/catalog/run_item.sh"
+
+// The settings an OCI gateway is logged in with, kept while its installer runs.
+interface OciConnectConfig {
+  auth_key: string
+  hostname: string
+  advertise_routes: string[]
+  exit_node: boolean
+  accept_routes: boolean
+  access_mode?: string
+}
+
+type OciConnectFailure = { ok: false; error: string; vmid: number | null; code?: string }
+type OciConnectResult =
+  | { ok: true; needsApproval: boolean; config: OciConnectConfig }
+  | OciConnectFailure
+
+// Refusals the wizard can retry with other settings or a bit later.
+const OCI_RETRY_CODES = new Set(["invalid_input", "not_running", "busy", "tailscale_login_failed", "tailscale_not_answering"])
+// The same rules as the backend applies to a login.
+const OCI_AUTH_KEY_RE = /^tskey-\S+$/
+const OCI_AUTH_KEY_MAX = 512
+const OCI_HOSTNAME_RE = /^[a-zA-Z0-9-]{1,63}$/
+
+const ipv4ToInt = (ip: string): number | null => {
+  const parts = ip.split(".")
+  if (parts.length !== 4) return null
+  let value = 0
+  for (const part of parts) {
+    if (!/^\d{1,3}$/.test(part) || Number(part) > 255) return null
+    value = value * 256 + Number(part)
+  }
+  return value
+}
+
+// Whether an advertised IPv4 route, such as 192.168.0.0/24, reaches the address.
+const routeContains = (route: string, ip: string): boolean => {
+  const [network, bits = "32"] = route.split("/")
+  const prefix = Number(bits)
+  const net = ipv4ToInt(network)
+  const addr = ipv4ToInt(ip)
+  if (net === null || addr === null || !Number.isInteger(prefix) || prefix < 0 || prefix > 32) return false
+  const size = 2 ** (32 - prefix)
+  return Math.floor(net / size) === Math.floor(addr / size)
+}
 
 interface NetworkInfo {
   interface: string
@@ -196,9 +244,37 @@ export function SecureGatewaySetup() {
   // Password visibility
   const [visiblePasswords, setVisiblePasswords] = useState<Set<string>>(new Set())
 
+  // OCI gateways: the official gateway and the Tailscale app of the catalog.
+  const [installKind, setInstallKind] = useState<"lxc" | "oci">("lxc")
+  const [ociAvailable, setOciAvailable] = useState<boolean | null>(null)
+  const [ociGateways, setOciGateways] = useState<OciGatewayInfo[]>([])
+  const [ociAdvanced, setOciAdvanced] = useState(false)
+  const [ociInstallOpen, setOciInstallOpen] = useState(false)
+  const [ociResult, setOciResult] = useState<OciConnectResult | null>(null)
+  // The wizard logs in an OCI gateway that is already installed.
+  const [connectVmid, setConnectVmid] = useState<number | null>(null)
+  // Why the last OCI login ended without the wizard, shown on its card.
+  const [ociNotice, setOciNotice] = useState<{ vmid: number; text: string } | null>(null)
+  const ociPendingRef = useRef<OciConnectConfig | null>(null)
+  const ociExitRef = useRef<number | undefined>(undefined)
+  const ociConnectingRef = useRef(false)
+  // The wizard settings before Connect pre-filled those of the container.
+  const settingsBeforeConnectRef = useRef<Record<string, any> | null>(null)
+
   useEffect(() => {
     loadInitialData()
   }, [])
+
+  // Show the result of an OCI install once its terminal is closed.
+  useEffect(() => {
+    if (ociInstallOpen || !ociResult) return
+    setOciResult(null)
+    if (ociResult.ok) {
+      finishConnected(ociResult.config, ociResult.needsApproval)
+    } else {
+      handleOciFailure(ociResult)
+    }
+  }, [ociInstallOpen, ociResult])
 
   // The gateway was updated from the Updates tab of its container: read the
   // update state and the status again so this card agrees with it.
@@ -220,6 +296,8 @@ export function SecureGatewaySetup() {
       // Secure Gateway uses standard LXC, not OCI containers
       // So we don't require PVE 9.1+ - it works on any Proxmox version
       setRuntimeAvailable(true)
+      // The OCI probe runs on its own: the OCI option stays off until it answers.
+      void loadOciGateway()
       
       // The definition, the status, the networks and the storages do not
       // depend on each other: ask for them at once and apply them in order.
@@ -290,6 +368,253 @@ export function SecureGatewaySetup() {
     }
   }
 
+  // The Tailscale OCI gateways of this node. A Monitor without the route
+  // leaves the OCI option off.
+  const loadOciGateway = async (force = false): Promise<OciGatewayInfo[] | null> => {
+    try {
+      const res = await fetchApi<any>(`/api/oci/oci-gateway${force ? "?force=1" : ""}`)
+      if (!res?.success) return null
+      const list: OciGatewayInfo[] = Array.isArray(res.gateways)
+        ? res.gateways
+        : res.gateway ? [res.gateway] : []
+      setOciAvailable(!!res.available)
+      setOciGateways(list)
+      return list
+    } catch {
+      setOciAvailable((prev) => prev ?? false)
+      return null
+    }
+  }
+
+  // The routes the gateway advertises, from the access mode.
+  const buildRoutes = (cfg: Record<string, any>): string[] | undefined => {
+    if (cfg.access_mode === "host_only" && hostIp) return [`${hostIp}/32`]
+    if (cfg.access_mode === "proxmox_network" && !cfg.advertise_routes?.length) {
+      const recommendedNetwork = networks.find((n) => n.recommended) || networks[0]
+      if (recommendedNetwork) return [recommendedNetwork.subnet]
+    }
+    // For "custom", the user has already selected networks manually
+    return cfg.advertise_routes
+  }
+
+  const defaultHostname = () => String(configSchema?.hostname?.default || "proxmox-gateway")
+
+  // Connect is over: the wizard gets back the settings it had.
+  const restoreWizardSettings = () => {
+    const saved = settingsBeforeConnectRef.current
+    if (!saved) return
+    settingsBeforeConnectRef.current = null
+    setConfig((prev) => ({ ...prev, ...saved }))
+  }
+
+  // The access scope and options of the last successful connect, with the
+  // routes mapped back to the scope that produces them.
+  const savedConnectSettings = (saved: NonNullable<OciGatewayInfo["saved_settings"]>) => {
+    const routes = Array.isArray(saved.advertise_routes) ? saved.advertise_routes : []
+    const recommended = (networks.find((n) => n.recommended) || networks[0])?.subnet
+    let access_mode = "custom"
+    if (routes.length === 1 && hostIp && routes[0] === `${hostIp}/32`) access_mode = "host_only"
+    else if (routes.length === 1 && recommended && routes[0] === recommended) access_mode = "proxmox_network"
+    return {
+      access_mode,
+      advertise_routes: access_mode === "host_only" ? [] : [...routes],
+      exit_node: !!saved.exit_node,
+      accept_routes: !!saved.accept_routes,
+    }
+  }
+
+  const ociConnectConfig = (): OciConnectConfig => ({
+    auth_key: String(config.auth_key || "").trim(),
+    hostname: String(config.hostname || defaultHostname()),
+    advertise_routes: buildRoutes(config) || [],
+    exit_node: !!config.exit_node,
+    accept_routes: !!config.accept_routes,
+    access_mode: config.access_mode,
+  })
+
+  // Text of a refused or failed OCI login, translated by its code.
+  const ociFailureText = (body: any, fallback: string, vmid: number) => {
+    const key = ociErrorKey(body?.code)
+    if (key) return sg(key, { vmid })
+    return body?.message || fallback
+  }
+
+  // Why the login settings would be refused, or "".
+  const ociConfigError = (cfg: OciConnectConfig) => {
+    if (!cfg.auth_key) return sg("errors.authKeyRequired")
+    if (isTailscaleApiToken(cfg.auth_key)) return sg("oci.errors.apiTokenNotAuthKey")
+    if (!OCI_AUTH_KEY_RE.test(cfg.auth_key) || cfg.auth_key.length > OCI_AUTH_KEY_MAX) return sg("oci.errors.invalidAuthKey")
+    if (!OCI_HOSTNAME_RE.test(cfg.hostname)) return sg("oci.errors.invalidHostname")
+    return ""
+  }
+
+  // Why the auth step cannot be left, or "". The LXC kind only refuses API tokens.
+  const authStepError = () => {
+    if (isOciInstall || connectVmid !== null) return ociConfigError(ociConnectConfig())
+    if (isTailscaleApiToken(String(config.auth_key || ""))) return sg("oci.errors.apiTokenNotAuthKey")
+    return ""
+  }
+
+  const connectOci = async (vmid: number, cfg: OciConnectConfig): Promise<OciConnectResult> => {
+    try {
+      const { access_mode: _mode, ...body } = cfg
+      const res = await fetchApi<any>(`/api/oci/oci-gateway/${vmid}/connect`, {
+        method: "POST",
+        body: JSON.stringify(body),
+      })
+      if (!res?.success) {
+        return { ok: false, error: ociFailureText(res, sg("errors.deploymentFailed"), vmid), vmid, code: res?.code }
+      }
+      if (typeof res.onboot === "boolean") {
+        setOciGateways((prev) => prev.map((g) => (g.vmid === vmid ? { ...g, onboot: res.onboot } : g)))
+      }
+      return { ok: true, needsApproval: !!res.needs_approval, config: { ...cfg, auth_key: "" } }
+    } catch (err: any) {
+      return {
+        ok: false,
+        error: ociFailureText(err?.body, err?.message || sg("errors.deploymentFailed"), vmid),
+        vmid,
+        code: err?.body?.code,
+      }
+    } finally {
+      void loadOciGateway()
+    }
+  }
+
+  // After the installer: find the new official gateway, then log it in.
+  // A Tailscale app of the catalog is never taken for it.
+  const locateAndConnect = async (cfg: OciConnectConfig): Promise<OciConnectResult> => {
+    setDeployProgress(sg("oci.locating"))
+    let gateway: OciGatewayInfo | null = null
+    for (let attempt = 0; attempt < 5 && !gateway; attempt++) {
+      if (attempt) await new Promise((resolve) => setTimeout(resolve, 2000))
+      const list = await loadOciGateway()
+      gateway = list?.find((g) => g.variant === "official")
+        ?? (list?.length === 1 && !list[0].variant ? list[0] : null)
+    }
+    if (!gateway) return { ok: false, error: sg("oci.notFound"), vmid: null }
+    setConnectVmid(gateway.vmid)
+    setDeployProgress(sg("oci.connecting"))
+    return connectOci(gateway.vmid, cfg)
+  }
+
+  // Same closing as an LXC deploy: the key leaves the state and the
+  // approval steps are shown.
+  const finishConnected = (cfg: OciConnectConfig, needsDeviceApproval: boolean) => {
+    setConfig((prev) => ({ ...prev, auth_key: "" }))
+    setShowWizard(false)
+    setDeploying(false)
+    setCurrentStep(0)
+    setConnectVmid(null)
+    setInstallKind("lxc")
+    restoreWizardSettings()
+    setDeviceApproval(needsDeviceApproval)
+    const needsApproval = cfg.access_mode && cfg.access_mode !== "none"
+    if (needsApproval || needsDeviceApproval) {
+      setDeployedConfig({ ...cfg, auth_key: "" })
+      setShowPostDeployInfo(true)
+    }
+  }
+
+  // A failed OCI login. The wizard stays only when a retry can work;
+  // otherwise the card shows why and offers what applies to the node.
+  const handleOciFailure = (result: OciConnectFailure) => {
+    setDeploying(false)
+    if (result.vmid !== null && !(result.code && OCI_RETRY_CODES.has(result.code))) {
+      setShowWizard(false)
+      setCurrentStep(0)
+      setConnectVmid(null)
+      setInstallKind("lxc")
+      setDeployError("")
+      setConfig((prev) => ({ ...prev, auth_key: "" }))
+      restoreWizardSettings()
+      setOciNotice({ vmid: result.vmid, text: result.error })
+      void loadOciGateway()
+      return
+    }
+    setDeployError(result.error)
+    if (result.vmid !== null) setConnectVmid(result.vmid)
+    setShowWizard(true)
+  }
+
+  const handleOciDeploy = async () => {
+    if (deploying) return
+    const cfg = ociConnectConfig()
+    const configError = ociConfigError(cfg)
+    if (configError) {
+      setDeployError(configError)
+      return
+    }
+    setDeployError("")
+    setOciNotice(null)
+    if (connectVmid !== null) {
+      setDeploying(true)
+      setDeployProgress(sg("oci.connecting"))
+      const result = await connectOci(connectVmid, cfg)
+      if (result.ok) {
+        finishConnected(result.config, result.needsApproval)
+      } else {
+        handleOciFailure(result)
+      }
+      return
+    }
+    ociPendingRef.current = cfg
+    ociExitRef.current = undefined
+    ociConnectingRef.current = false
+    setOciResult(null)
+    setDeploying(true)
+    setDeployProgress(sg("oci.installing"))
+    setShowWizard(false)
+    setOciInstallOpen(true)
+  }
+
+  const handleOciInstallComplete = (exitCode?: number) => {
+    ociExitRef.current = exitCode
+    const cfg = ociPendingRef.current
+    ociPendingRef.current = null
+    if (exitCode !== 0 || !cfg || ociConnectingRef.current) return
+    ociConnectingRef.current = true
+    void locateAndConnect(cfg).then(setOciResult)
+  }
+
+  const handleOciInstallClose = () => {
+    // The auth key is not kept once the installer is closed.
+    ociPendingRef.current = null
+    setConfig((prev) => ({ ...prev, auth_key: "" }))
+    setOciInstallOpen(false)
+    if (ociExitRef.current === 0 && ociConnectingRef.current) {
+      // Still logging in: show the progress until the result arrives.
+      if (!ociResult) setShowWizard(true)
+      return
+    }
+    setDeploying(false)
+    setDeployError(ociExitRef.current === 130 ? "" : sg("oci.installFailed"))
+    setShowWizard(true)
+    void loadOciGateway()
+  }
+
+  const openConnectWizard = (vmid: number) => {
+    const authIndex = wizardSteps.findIndex((s) => s.id === "auth")
+    const gateway = ociGateways.find((g) => g.vmid === vmid)
+    const saved = gateway?.saved_settings || null
+    // The saved hostname, else the container's own, not the one of the LXC gateway.
+    const own = String(gateway?.hostname || "").trim()
+    const savedHostname = String(saved?.hostname || "").trim()
+    const hostname = OCI_HOSTNAME_RE.test(savedHostname) ? savedHostname : OCI_HOSTNAME_RE.test(own) ? own : defaultHostname()
+    if (!settingsBeforeConnectRef.current) {
+      settingsBeforeConnectRef.current = Object.fromEntries(
+        ["hostname", "access_mode", "advertise_routes", "exit_node", "accept_routes"].map((name) => [name, config[name]]),
+      )
+    }
+    setInstallKind("oci")
+    setConnectVmid(vmid)
+    setConfig((prev) => ({ ...prev, auth_key: "", hostname, ...(saved ? savedConnectSettings(saved) : {}) }))
+    setDeployError("")
+    setOciNotice(null)
+    setCurrentStep(Math.max(0, authIndex))
+    setShowWizard(true)
+  }
+
   // Pull the cached update-check from the backend. The server-side
   // cache is 24h, so this is cheap to call on mount. After applying
   // an update we pass `force=true` so the panel doesn't keep
@@ -353,6 +678,12 @@ export function SecureGatewaySetup() {
     // submit a second deploy while one is still in flight. Audit Tier 6
     // — `secure-gateway-setup.tsx` action buttons sin guard.
     if (deploying) return
+    if (isOciInstall || connectVmid !== null) return handleOciDeploy()
+    const keyError = authStepError()
+    if (keyError) {
+      setDeployError(keyError)
+      return
+    }
     setDeploying(true)
     setDeployError("")
     setDeployProgress(sg("messages.preparingDeployment"))
@@ -372,21 +703,7 @@ export function SecureGatewaySetup() {
       }
 
       // Prepare config based on access_mode
-      const deployConfig = { ...config }
-      
-      if (config.access_mode === "host_only" && hostIp) {
-        // Host only: just the host IP
-        deployConfig.advertise_routes = [`${hostIp}/32`]
-      } else if (config.access_mode === "proxmox_network") {
-        // Proxmox network: use the recommended network (should already be set)
-        if (!deployConfig.advertise_routes?.length) {
-          const recommendedNetwork = networks.find((n) => n.recommended) || networks[0]
-          if (recommendedNetwork) {
-            deployConfig.advertise_routes = [recommendedNetwork.subnet]
-          }
-        }
-      }
-      // For "custom", the user has already selected networks manually
+      const deployConfig: Record<string, any> = { ...config, advertise_routes: buildRoutes(config) }
 
       setDeployProgress(sg("messages.creatingLxc"))
       
@@ -465,6 +782,10 @@ export function SecureGatewaySetup() {
   const handleUpdateAuthKey = async () => {
     if (!newAuthKey.trim()) {
       setUpdateAuthKeyError(sg("errors.authKeyRequired"))
+      return
+    }
+    if (isTailscaleApiToken(newAuthKey)) {
+      setUpdateAuthKeyError(sg("oci.errors.apiTokenNotAuthKey"))
       return
     }
     
@@ -559,6 +880,12 @@ export function SecureGatewaySetup() {
     return d.toLocaleDateString([], { month: "short", day: "numeric" })
   }
 
+  // An edited key or hostname makes the last refusal stale.
+  const setTextField = (fieldName: string, value: string) => {
+    setConfig({ ...config, [fieldName]: value })
+    if (fieldName === "auth_key" || fieldName === "hostname") setDeployError("")
+  }
+
   const renderField = (fieldName: string) => {
     const field = configSchema?.[fieldName]
     if (!field) return null
@@ -591,7 +918,7 @@ export function SecureGatewaySetup() {
                 id={fieldName}
                 type={isVisible ? "text" : "password"}
                 value={config[fieldName] || ""}
-                onChange={(e) => setConfig({ ...config, [fieldName]: e.target.value })}
+                onChange={(e) => setTextField(fieldName, e.target.value)}
                 placeholder={translatedPlaceholder}
                 className="pr-10 bg-background border-border"
               />
@@ -633,7 +960,7 @@ export function SecureGatewaySetup() {
               id={fieldName}
               type="text"
               value={config[fieldName] || ""}
-              onChange={(e) => setConfig({ ...config, [fieldName]: e.target.value })}
+              onChange={(e) => setTextField(fieldName, e.target.value)}
               placeholder={translatedPlaceholder}
               className="bg-background border-border"
             />
@@ -795,9 +1122,87 @@ export function SecureGatewaySetup() {
     }
   }
 
+  // Why the OCI option cannot be chosen, if it cannot. Only an official
+  // gateway takes its place; a Tailscale app of the catalog does not.
+  const ociBlockingGateway = ociGateways.find((g) => g.variant !== "catalog")
+  const ociBlockedReason = ociAvailable !== true
+    ? sg("kind.ociUnavailable")
+    : ociBlockingGateway
+      ? sg("kind.ociAlreadyInstalled", { vmid: ociBlockingGateway.vmid })
+      : ""
+  const isOciInstall = installKind === "oci" && !ociBlockedReason
+
+  const renderKindChooser = () => {
+    const options: Array<{ value: "lxc" | "oci"; label: string; description: string; disabledReason: string }> = [
+      { value: "lxc", label: sg("kind.lxc"), description: sg("kind.lxcDescription"), disabledReason: "" },
+      { value: "oci", label: sg("kind.oci"), description: sg("kind.ociDescription"), disabledReason: ociBlockedReason },
+    ]
+    const selected = isOciInstall ? "oci" : "lxc"
+    return (
+      <div className="space-y-3">
+        <Label className="text-sm font-medium">{sg("kind.title")}</Label>
+        <div className="space-y-2">
+          {options.map((opt) => {
+            const active = selected === opt.value
+            const disabled = !!opt.disabledReason
+            return (
+              <div
+                key={opt.value}
+                role="radio"
+                aria-checked={active}
+                aria-disabled={disabled}
+                onClick={() => { if (!disabled) setInstallKind(opt.value) }}
+                className={`p-3 rounded-lg border transition-colors ${
+                  disabled
+                    ? "border-border opacity-60 cursor-not-allowed"
+                    : active
+                      ? "border-cyan-500 bg-cyan-500/10 cursor-pointer"
+                      : "border-border hover:border-muted-foreground/50 cursor-pointer"
+                }`}
+              >
+                <div className="flex items-start gap-3">
+                  <div className={`mt-0.5 w-4 h-4 rounded-full border-2 flex items-center justify-center flex-shrink-0 ${
+                    active ? "border-cyan-500" : "border-muted-foreground"
+                  }`}>
+                    {active && <div className="w-2 h-2 rounded-full bg-cyan-500" />}
+                  </div>
+                  <div className="flex-1">
+                    <div className="flex items-center gap-2">
+                      <p className="font-medium text-sm">{opt.label}</p>
+                      {opt.value === "lxc" && (
+                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-green-500/10 text-green-500">
+                          {sg("recommended")}
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-muted-foreground">{opt.description}</p>
+                    {disabled && (
+                      <p className="text-xs text-yellow-500 pt-1 flex items-start gap-1">
+                        <AlertTriangle className="h-3 w-3 mt-0.5 flex-shrink-0" />
+                        {opt.disabledReason}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      </div>
+    )
+  }
+
   const renderWizardContent = () => {
     const step = wizardSteps[currentStep]
     if (!step) return null
+    const deployErrorBox = deployError ? (
+      <div className="bg-red-500/10 border border-red-500/20 rounded-lg p-3">
+        <p className="text-sm text-red-500 flex items-center gap-2">
+          <XCircle className="h-4 w-4 flex-shrink-0" />
+          {deployError}
+        </p>
+      </div>
+    ) : null
 
     if (step.id === "intro") {
       return (
@@ -838,6 +1243,7 @@ export function SecureGatewaySetup() {
               </li>
             </ul>
           </div>
+          {connectVmid === null && renderKindChooser()}
           <div className="bg-cyan-500/10 border border-cyan-500/20 rounded-lg p-3">
             <p className="text-xs text-cyan-400 flex items-start gap-2">
               <Info className="h-4 w-4 flex-shrink-0 mt-0.5" />
@@ -852,17 +1258,23 @@ export function SecureGatewaySetup() {
     }
 
     if (step.id === "deploy") {
+      // The OCI installer asks for its own storage. The flow stays OCI while
+      // the installed container is being logged in.
+      const ociFlow = connectVmid !== null
+        || (installKind === "oci" && (isOciInstall || deploying || ociInstallOpen))
       return (
         <div className="space-y-6">
           <div className="text-center space-y-2">
             <h3 className="text-lg font-semibold">{sg("wizard.reviewDeploy")}</h3>
             <p className="text-sm text-muted-foreground">
-              {sg("wizard.reviewDescription")}
+              {connectVmid !== null
+                ? sg("oci.connectDescription", { vmid: connectVmid })
+                : ociFlow ? sg("oci.reviewDescription") : sg("wizard.reviewDescription")}
             </p>
           </div>
           
           {/* Storage selector */}
-          {storages.length > 1 && (
+          {!ociFlow && storages.length > 1 && (
             <div className="space-y-3">
               <Label className="text-sm font-medium">{sg("wizard.storageLocation")}</Label>
               <p className="text-xs text-muted-foreground">{sg("wizard.storageDescription")}</p>
@@ -909,11 +1321,15 @@ export function SecureGatewaySetup() {
           <div className="bg-muted/30 rounded-lg p-4 space-y-3">
             <h4 className="text-sm font-medium">{sg("wizard.configurationSummary")}</h4>
             <div className="space-y-2 text-sm">
+              <div className="flex justify-between gap-4">
+                <span className="text-muted-foreground">{sg("kind.title")}:</span>
+                <span className="text-right">{ociFlow ? sg("kind.oci") : sg("kind.lxc")}</span>
+              </div>
               <div className="flex justify-between">
                 <span className="text-muted-foreground">{sg("wizard.hostname")}:</span>
-                <span className="font-mono">{config.hostname || "proxmox-gateway"}</span>
+                <span className="font-mono">{config.hostname || defaultHostname()}</span>
               </div>
-              {storages.length > 1 && (
+              {!ociFlow && storages.length > 1 && (
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">{sg("wizard.storage")}:</span>
                   <span className="font-mono">{config.storage || storages[0]?.name}</span>
@@ -946,6 +1362,29 @@ export function SecureGatewaySetup() {
             </div>
           </div>
 
+          {isOciInstall && connectVmid === null && !deploying && (
+            <div className="space-y-3">
+              <div
+                onClick={() => setOciAdvanced(!ociAdvanced)}
+                className={`p-3 rounded-lg border cursor-pointer transition-colors flex items-start gap-3 ${
+                  ociAdvanced
+                    ? "border-cyan-500 bg-cyan-500/10"
+                    : "border-border hover:border-muted-foreground/50"
+                }`}
+              >
+                <Checkbox checked={ociAdvanced} className="pointer-events-none mt-0.5" />
+                <div>
+                  <p className="font-medium text-sm">{sg("oci.advancedInstall")}</p>
+                  <p className="text-xs text-muted-foreground">{sg("oci.advancedInstallDescription")}</p>
+                </div>
+              </div>
+              <p className="text-xs text-muted-foreground flex items-start gap-2">
+                <Info className="h-4 w-4 flex-shrink-0 mt-0.5" />
+                {sg("oci.reviewNote")}
+              </p>
+            </div>
+          )}
+
           {/* Approval notice */}
           {(config.access_mode && config.access_mode !== "none") && !deploying && (
             <div className="bg-cyan-500/10 border border-cyan-500/20 rounded-lg p-3 space-y-2">
@@ -971,14 +1410,7 @@ export function SecureGatewaySetup() {
             </div>
           )}
 
-          {deployError && (
-            <div className="bg-red-500/10 border border-red-500/20 rounded-lg p-3">
-              <p className="text-sm text-red-500 flex items-center gap-2">
-                <XCircle className="h-4 w-4" />
-                {deployError}
-              </p>
-            </div>
-          )}
+          {deployErrorBox}
         </div>
       )
     }
@@ -993,6 +1425,7 @@ export function SecureGatewaySetup() {
         <div className="space-y-4">
           {step.fields?.map((fieldName) => renderField(fieldName))}
         </div>
+        {deployErrorBox}
       </div>
     )
   }
@@ -1040,6 +1473,271 @@ export function SecureGatewaySetup() {
     )
   }
 
+  // The address of this host that the deployed routes reach, for its links.
+  const postDeployRoutes: string[] = Array.isArray(deployedConfig.advertise_routes) ? deployedConfig.advertise_routes : []
+  const postDeployHostIp = [hostIp, ...networks.map((n) => String(n.ip || n.address || "").split("/")[0])]
+    .find((ip) => ip && postDeployRoutes.some((route) => routeContains(String(route), ip))) || ""
+  // Logging in an installed OCI gateway starts at the auth step.
+  const minWizardStep = connectVmid !== null ? Math.max(0, wizardSteps.findIndex((s) => s.id === "auth")) : 0
+  // Dialogs every branch needs: an OCI install or login can finish after its
+  // gateway replaced the card that opened it. The key keeps them, and the
+  // install terminal with its session, mounted when the page changes branch.
+  const sharedDialogs = (
+    <Fragment key="shared-dialogs">
+      {/* Wizard Dialog */}
+      <Dialog open={showWizard} onOpenChange={(open) => {
+        if (!deploying) {
+          setShowWizard(open)
+          if (!open) {
+            setCurrentStep(0)
+            setDeployError("")
+            setInstallKind("lxc")
+            setConnectVmid(null)
+            setConfig((prev) => ({ ...prev, auth_key: "" }))
+            restoreWizardSettings()
+          }
+        }
+      }}>
+        <DialogContent className="max-w-lg max-h-[90vh] sm:max-h-[85vh] flex flex-col p-0 gap-0">
+          {/* Fixed Header */}
+          <div className="shrink-0 px-6 pt-6 pb-4 border-b border-border">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <ShieldCheck className="h-5 w-5 text-cyan-500" />
+                {connectVmid !== null ? sg("oci.connectTitle") : sg("wizard.setupTitle")}
+              </DialogTitle>
+            </DialogHeader>
+
+            {/* Progress indicator - filter out "options" step if using Proxmox Only */}
+            <div className="flex items-center gap-1 mt-4">
+              {wizardSteps
+                .filter((step) => !(config.access_mode === "host_only" && step.id === "options"))
+                .map((step, idx) => {
+                  // Recalculate the actual step index accounting for skipped steps
+                  const actualIdx = wizardSteps.findIndex((s) => s.id === step.id)
+                  const adjustedCurrentStep = config.access_mode === "host_only" 
+                    ? (currentStep > wizardSteps.findIndex((s) => s.id === "options") ? currentStep - 1 : currentStep)
+                    : currentStep
+                  return (
+                    <div
+                      key={step.id}
+                      className={`flex-1 h-1 rounded-full transition-colors ${
+                        idx < adjustedCurrentStep ? "bg-cyan-500" :
+                        idx === adjustedCurrentStep ? "bg-cyan-500" :
+                        "bg-muted"
+                      }`}
+                    />
+                  )
+                })}
+            </div>
+          </div>
+
+          {/* Scrollable Content */}
+          <div className="flex-1 overflow-y-auto px-6 py-4 min-h-0">
+            {renderWizardContent()}
+          </div>
+
+          {/* Fixed Footer with Navigation */}
+          <div className="shrink-0 flex justify-between px-6 py-4 border-t border-border bg-background">
+            <Button
+              variant="outline"
+              onClick={() => {
+                // Skip "options" step when going back if using "Proxmox Only"
+                let prevStep = currentStep - 1
+                if (config.access_mode === "host_only" && wizardSteps[prevStep]?.id === "options") {
+                  prevStep = prevStep - 1
+                }
+                setDeployError("")
+                setCurrentStep(Math.max(minWizardStep, prevStep))
+              }}
+              disabled={currentStep <= minWizardStep || deploying}
+            >
+              {sg("actions.back")}
+            </Button>
+            
+            {currentStep < wizardSteps.length - 1 ? (
+              <Button
+                onClick={() => {
+                  if (wizardSteps[currentStep]?.id === "auth") {
+                    const authError = authStepError()
+                    if (authError) {
+                      setDeployError(authError)
+                      return
+                    }
+                  }
+                  setDeployError("")
+                  // Skip "options" step when using "Proxmox Only"
+                  let nextStep = currentStep + 1
+                  if (config.access_mode === "host_only" && wizardSteps[nextStep]?.id === "options") {
+                    nextStep = nextStep + 1
+                  }
+                  setCurrentStep(nextStep)
+                }}
+                className="bg-cyan-600 hover:bg-cyan-700"
+              >
+                {sg("actions.continue")}
+                <ChevronRight className="h-4 w-4 ml-1" />
+              </Button>
+            ) : (
+              <Button
+                onClick={handleDeploy}
+                disabled={deploying}
+                className="bg-cyan-600 hover:bg-cyan-700"
+              >
+                {deploying ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                    {sg("actions.deploying")}
+                  </>
+                ) : connectVmid !== null ? (
+                  <>
+                    <Wifi className="h-4 w-4 mr-2" />
+                    {sg("oci.connect")}
+                  </>
+                ) : (
+                  <>
+                    <Play className="h-4 w-4 mr-2" />
+                    {sg("actions.deployGateway")}
+                  </>
+                )}
+              </Button>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Post-Deploy Info Dialog */}
+      <Dialog open={showPostDeployInfo} onOpenChange={setShowPostDeployInfo}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <CheckCircle className="h-5 w-5 text-green-500" />
+              {sg("postDeploy.title")}
+            </DialogTitle>
+            <DialogDescription>
+              {sg("postDeploy.description")}
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="space-y-4">
+            {deviceApproval && (
+              <div className="bg-yellow-500/10 border border-yellow-500/20 rounded-lg p-3">
+                <p className="text-sm text-yellow-500 flex items-start gap-2">
+                  <AlertTriangle className="h-4 w-4 flex-shrink-0 mt-0.5" />
+                  {sg("postDeploy.deviceApproval")}
+                </p>
+              </div>
+            )}
+            <div className="bg-cyan-500/10 border border-cyan-500/20 rounded-lg p-4">
+              <p className="text-sm font-medium text-cyan-400 flex items-center gap-2 mb-2">
+                <Info className="h-4 w-4" />
+                {sg("postDeploy.nextStep")}
+              </p>
+              <p className="text-sm text-muted-foreground mb-3">
+                {sg("postDeploy.approveDescription")}
+              </p>
+              <ul className="space-y-2 text-sm">
+                {deployedConfig.advertise_routes?.length > 0 && (
+                  <li className="flex items-start gap-2">
+                    <Network className="h-4 w-4 text-cyan-500 mt-0.5 flex-shrink-0" />
+                    <div>
+                      <span className="font-medium">{sg("postDeploy.subnetRoutes")}:</span>
+                      <span className="text-muted-foreground ml-1">
+                        {deployedConfig.advertise_routes.join(", ")}
+                      </span>
+                    </div>
+                  </li>
+                )}
+                {deployedConfig.exit_node && (
+                  <li className="flex items-start gap-2">
+                    <Globe className="h-4 w-4 text-cyan-500 mt-0.5 flex-shrink-0" />
+                    <div>
+                      <span className="font-medium">{sg("postDeploy.exitNode")}:</span>
+                      <span className="text-muted-foreground ml-1">
+                        {sg("postDeploy.routeAllTraffic")}
+                      </span>
+                    </div>
+                  </li>
+                )}
+              </ul>
+            </div>
+            
+            <div className="bg-muted/30 rounded-lg p-4 space-y-2">
+              <p className="text-sm font-medium">{sg("postDeploy.howToApprove")}</p>
+              <ol className="text-sm text-muted-foreground space-y-2 list-decimal list-inside">
+                <li>{sg("postDeploy.stepOpenAdmin")}</li>
+                <li>{sg("postDeploy.stepFindBefore")} <span className="font-mono text-cyan-400">{deployedConfig.hostname || defaultHostname()}</span> {sg("postDeploy.stepFindAfter")}</li>
+                <li>{sg("postDeploy.stepOpenDetails")}</li>
+                <li>{sg("postDeploy.stepSubnetsBefore")} <strong>Subnets</strong> {sg("postDeploy.stepSubnetsMiddle")} <strong>Edit</strong> {sg("postDeploy.stepSubnetsAfter")}</li>
+                {deployedConfig.exit_node && (
+                  <li>{sg("postDeploy.stepRoutingBefore")} <strong>Routing Settings</strong>, {sg("postDeploy.stepRoutingMiddle")} <strong>Exit Node</strong></li>
+                )}
+              </ol>
+            </div>
+            
+            {postDeployHostIp && (
+              <div className="bg-green-500/10 border border-green-500/20 rounded-lg p-3">
+                <p className="text-xs text-green-400">
+                  {sg("postDeploy.accessAfterApproval")}{" "}
+                  <span className="font-mono">{postDeployHostIp}:8006</span> (Proxmox UI) {sg("postDeploy.or")}{" "}
+                  <span className="font-mono">{postDeployHostIp}:8008</span> (ProxMenux Monitor) {sg("postDeploy.fromAnyDevice")}
+                </p>
+              </div>
+            )}
+          </div>
+          
+          <div className="flex justify-end gap-2 pt-2">
+            <Button variant="outline" onClick={() => setShowPostDeployInfo(false)}>
+              {sg("postDeploy.doLater")}
+            </Button>
+            <Button
+              onClick={() => {
+                window.open("https://login.tailscale.com/admin/machines", "_blank")
+                setShowPostDeployInfo(false)
+              }}
+              className="bg-cyan-600 hover:bg-cyan-700"
+            >
+              {sg("tailscale.openAdmin")}
+              <ExternalLink className="h-4 w-4 ml-2" />
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* OCI install: the same terminal as the Catalog tab. */}
+      {ociInstallOpen && (
+        <ScriptTerminalModal
+          open
+          onClose={handleOciInstallClose}
+          onComplete={handleOciInstallComplete}
+          scriptPath={CATALOG_RUN_SCRIPT}
+          scriptName="catalog_run_item"
+          title={sg("oci.installTerminalTitle")}
+          description={sg("oci.installTerminalDescription")}
+          params={{ KIND: "oci", ITEM: "tailscale-gateway", ADVANCED: ociAdvanced ? "1" : "0" }}
+          cancelledExitCode={130}
+        />
+      )}
+    </Fragment>
+  )
+
+  // Keyed for the same reason: the terminals of these cards stay open.
+  const ociCard = ociGateways.length ? (
+    <Fragment key="oci-cards">
+      {ociGateways.map((gw) => (
+        <SecureGatewayOciCard
+          key={gw.vmid}
+          gateway={gw}
+          onReload={loadOciGateway}
+          onConnect={openConnectWizard}
+          notice={ociNotice?.vmid === gw.vmid ? ociNotice.text : undefined}
+          onClearNotice={() => setOciNotice(null)}
+          formatLastChecked={formatLastChecked}
+        />
+      ))}
+    </Fragment>
+  ) : null
+
   // Installed state
   if (appStatus.state !== "not_installed") {
     // Nothing is done to a container that is not known to be the gateway.
@@ -1056,6 +1754,9 @@ export function SecureGatewaySetup() {
               <div className="flex items-center gap-2">
                 <ShieldCheck className="h-5 w-5 text-cyan-500" />
                 <CardTitle className="text-base">{sg("title")}</CardTitle>
+                <span className="text-[10px] px-1.5 py-0.5 rounded bg-cyan-500/10 text-cyan-400 font-medium">
+                  {sg("kind.badgeLxc")}
+                </span>
               </div>
               <div className={`flex items-center gap-1.5 px-2 py-1 rounded-full text-xs font-medium ${
                 isRunning ? "bg-green-500/10 text-green-500" :
@@ -1249,7 +1950,7 @@ export function SecureGatewaySetup() {
 
             {/* Update Auth Key button */}
             <div className="pt-2 border-t border-border flex items-center justify-between">
-              {managed && capabilities.guests && (<Button
+              {managed && capabilities.admin && (<Button
                 size="sm"
                 variant="ghost"
                 onClick={() => setShowUpdateAuthKey(true)}
@@ -1270,6 +1971,8 @@ export function SecureGatewaySetup() {
             </div>
           </CardContent>
         </Card>
+
+        {ociCard}
 
         {/* Logs Dialog */}
         <Dialog open={showLogs} onOpenChange={setShowLogs}>
@@ -1400,101 +2103,32 @@ export function SecureGatewaySetup() {
           </DialogContent>
         </Dialog>
 
-        {/* Post-Deploy Info Dialog */}
-        <Dialog open={showPostDeployInfo} onOpenChange={setShowPostDeployInfo}>
-          <DialogContent className="max-w-md">
-            <DialogHeader>
-              <DialogTitle className="flex items-center gap-2">
-                <CheckCircle className="h-5 w-5 text-green-500" />
-                {sg("postDeploy.title")}
-              </DialogTitle>
-              <DialogDescription>
-                {sg("postDeploy.description")}
-              </DialogDescription>
-            </DialogHeader>
-            
-            <div className="space-y-4">
-              {deviceApproval && (
-                <div className="bg-yellow-500/10 border border-yellow-500/20 rounded-lg p-3">
-                  <p className="text-sm text-yellow-500 flex items-start gap-2">
-                    <AlertTriangle className="h-4 w-4 flex-shrink-0 mt-0.5" />
-                    {sg("postDeploy.deviceApproval")}
-                  </p>
-                </div>
-              )}
-              <div className="bg-cyan-500/10 border border-cyan-500/20 rounded-lg p-4">
-                <p className="text-sm font-medium text-cyan-400 flex items-center gap-2 mb-2">
-                  <Info className="h-4 w-4" />
-                  {sg("postDeploy.nextStep")}
-                </p>
-                <p className="text-sm text-muted-foreground mb-3">
-                  {sg("postDeploy.approveDescription")}
-                </p>
-                <ul className="space-y-2 text-sm">
-                  {deployedConfig.advertise_routes?.length > 0 && (
-                    <li className="flex items-start gap-2">
-                      <Network className="h-4 w-4 text-cyan-500 mt-0.5 flex-shrink-0" />
-                      <div>
-                        <span className="font-medium">{sg("postDeploy.subnetRoutes")}:</span>
-                        <span className="text-muted-foreground ml-1">
-                          {deployedConfig.advertise_routes.join(", ")}
-                        </span>
-                      </div>
-                    </li>
-                  )}
-                  {deployedConfig.exit_node && (
-                    <li className="flex items-start gap-2">
-                      <Globe className="h-4 w-4 text-cyan-500 mt-0.5 flex-shrink-0" />
-                      <div>
-                        <span className="font-medium">{sg("postDeploy.exitNode")}:</span>
-                        <span className="text-muted-foreground ml-1">
-                          {sg("postDeploy.routeAllTraffic")}
-                        </span>
-                      </div>
-                    </li>
-                  )}
-                </ul>
-              </div>
-              
-              <div className="bg-muted/30 rounded-lg p-4 space-y-2">
-                <p className="text-sm font-medium">{sg("postDeploy.howToApprove")}</p>
-                <ol className="text-sm text-muted-foreground space-y-2 list-decimal list-inside">
-                  <li>{sg("postDeploy.stepOpenAdmin")}</li>
-                  <li>{sg("postDeploy.stepFindBefore")} <span className="font-mono text-cyan-400">{deployedConfig.hostname || "proxmox-gateway"}</span> {sg("postDeploy.stepFindAfter")}</li>
-                  <li>{sg("postDeploy.stepOpenDetails")}</li>
-                  <li>{sg("postDeploy.stepSubnetsBefore")} <strong>Subnets</strong> {sg("postDeploy.stepSubnetsMiddle")} <strong>Edit</strong> {sg("postDeploy.stepSubnetsAfter")}</li>
-                  {deployedConfig.exit_node && (
-                    <li>{sg("postDeploy.stepRoutingBefore")} <strong>Routing Settings</strong>, {sg("postDeploy.stepRoutingMiddle")} <strong>Exit Node</strong></li>
-                  )}
-                </ol>
-              </div>
-              
-              <div className="bg-green-500/10 border border-green-500/20 rounded-lg p-3">
-                <p className="text-xs text-green-400">
-                  {sg("postDeploy.accessAfterApproval")}{" "}
-                  <span className="font-mono">{deployedConfig.advertise_routes?.[0]?.replace("/32", "") || hostIp}:8006</span> (Proxmox UI) {sg("postDeploy.or")}{" "}
-                  <span className="font-mono">{deployedConfig.advertise_routes?.[0]?.replace("/32", "") || hostIp}:8008</span> (ProxMenux Monitor) {sg("postDeploy.fromAnyDevice")}
-                </p>
-              </div>
-            </div>
-            
-            <div className="flex justify-end gap-2 pt-2">
-              <Button variant="outline" onClick={() => setShowPostDeployInfo(false)}>
-                {sg("postDeploy.doLater")}
-              </Button>
-              <Button
-                onClick={() => {
-                  window.open("https://login.tailscale.com/admin/machines", "_blank")
-                  setShowPostDeployInfo(false)
-                }}
-                className="bg-cyan-600 hover:bg-cyan-700"
-              >
-                {sg("tailscale.openAdmin")}
-                <ExternalLink className="h-4 w-4 ml-2" />
-              </Button>
-            </div>
-          </DialogContent>
-        </Dialog>
+        {sharedDialogs}
+      </>
+    )
+  }
+
+  // OCI gateways and no LXC one: their cards take the place of this one.
+  // Without an official gateway, one can still be deployed next to them.
+  if (ociCard) {
+    return (
+      <>
+        {ociCard}
+        {!ociBlockingGateway && capabilities.admin && (
+          <div>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setInstallKind("lxc")
+                setShowWizard(true)
+              }}
+            >
+              <ShieldCheck className="h-4 w-4 mr-2" />
+              {sg("notInstalled.deploy")}
+            </Button>
+          </div>
+        )}
+        {sharedDialogs}
       </>
     )
   }
@@ -1515,8 +2149,11 @@ export function SecureGatewaySetup() {
             {sg("notInstalled.description")}
           </p>
 
-          {capabilities.execute && (<Button
-            onClick={() => setShowWizard(true)}
+          {capabilities.admin && (<Button
+            onClick={() => {
+              setInstallKind("lxc")
+              setShowWizard(true)
+            }}
             className="bg-cyan-600 hover:bg-cyan-700"
           >
             <ShieldCheck className="h-4 w-4 mr-2" />
@@ -1525,109 +2162,7 @@ export function SecureGatewaySetup() {
         </CardContent>
       </Card>
 
-      {/* Wizard Dialog */}
-      <Dialog open={showWizard} onOpenChange={(open) => {
-        if (!deploying) {
-          setShowWizard(open)
-          if (!open) {
-            setCurrentStep(0)
-            setDeployError("")
-          }
-        }
-      }}>
-        <DialogContent className="max-w-lg max-h-[90vh] sm:max-h-[85vh] flex flex-col p-0 gap-0">
-          {/* Fixed Header */}
-          <div className="shrink-0 px-6 pt-6 pb-4 border-b border-border">
-            <DialogHeader>
-              <DialogTitle className="flex items-center gap-2">
-                <ShieldCheck className="h-5 w-5 text-cyan-500" />
-                {sg("wizard.setupTitle")}
-              </DialogTitle>
-            </DialogHeader>
-
-            {/* Progress indicator - filter out "options" step if using Proxmox Only */}
-            <div className="flex items-center gap-1 mt-4">
-              {wizardSteps
-                .filter((step) => !(config.access_mode === "host_only" && step.id === "options"))
-                .map((step, idx) => {
-                  // Recalculate the actual step index accounting for skipped steps
-                  const actualIdx = wizardSteps.findIndex((s) => s.id === step.id)
-                  const adjustedCurrentStep = config.access_mode === "host_only" 
-                    ? (currentStep > wizardSteps.findIndex((s) => s.id === "options") ? currentStep - 1 : currentStep)
-                    : currentStep
-                  return (
-                    <div
-                      key={step.id}
-                      className={`flex-1 h-1 rounded-full transition-colors ${
-                        idx < adjustedCurrentStep ? "bg-cyan-500" :
-                        idx === adjustedCurrentStep ? "bg-cyan-500" :
-                        "bg-muted"
-                      }`}
-                    />
-                  )
-                })}
-            </div>
-          </div>
-
-          {/* Scrollable Content */}
-          <div className="flex-1 overflow-y-auto px-6 py-4 min-h-0">
-            {renderWizardContent()}
-          </div>
-
-          {/* Fixed Footer with Navigation */}
-          <div className="shrink-0 flex justify-between px-6 py-4 border-t border-border bg-background">
-            <Button
-              variant="outline"
-              onClick={() => {
-                // Skip "options" step when going back if using "Proxmox Only"
-                let prevStep = currentStep - 1
-                if (config.access_mode === "host_only" && wizardSteps[prevStep]?.id === "options") {
-                  prevStep = prevStep - 1
-                }
-                setCurrentStep(Math.max(0, prevStep))
-              }}
-              disabled={currentStep === 0 || deploying}
-            >
-              {sg("actions.back")}
-            </Button>
-            
-            {currentStep < wizardSteps.length - 1 ? (
-              <Button
-                onClick={() => {
-                  // Skip "options" step when using "Proxmox Only"
-                  let nextStep = currentStep + 1
-                  if (config.access_mode === "host_only" && wizardSteps[nextStep]?.id === "options") {
-                    nextStep = nextStep + 1
-                  }
-                  setCurrentStep(nextStep)
-                }}
-                className="bg-cyan-600 hover:bg-cyan-700"
-              >
-                {sg("actions.continue")}
-                <ChevronRight className="h-4 w-4 ml-1" />
-              </Button>
-            ) : (
-              <Button
-                onClick={handleDeploy}
-                disabled={deploying}
-                className="bg-cyan-600 hover:bg-cyan-700"
-              >
-                {deploying ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                    {sg("actions.deploying")}
-                  </>
-                ) : (
-                  <>
-                    <Play className="h-4 w-4 mr-2" />
-                    {sg("actions.deployGateway")}
-                  </>
-                )}
-              </Button>
-            )}
-          </div>
-        </DialogContent>
-      </Dialog>
+      {sharedDialogs}
     </>
   )
 }

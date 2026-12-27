@@ -359,16 +359,21 @@ class UpdateScriptsDownstreamTest(unittest.TestCase):
                 self.assertEqual(writes, [], writes)
                 self.assertEqual(calls[:2], ['apt-get update', 'confirm'], (calls, result.stderr))
 
-    def test_upstream_host_still_configures_the_sources(self):
-        for path, name, marker in (('scripts/global/update-pve9_2.sh', 'update_pve9', 'proxmox.sources'),
-                                   ('scripts/global/update-pve8.sh', 'update_pve8', 'pve-public-repo.list')):
+    def test_upstream_host_goes_through_the_repository_policy(self):
+        for path, name in (('scripts/global/update-pve9_2.sh', 'update_pve9'),
+                           ('scripts/global/update-pve8.sh', 'update_pve8')):
             with self.subTest(path=path):
                 result, calls, writes = self.run_updater(path, name, 'offer')
                 # ping is stubbed to fail: the upstream path stops at the reachability check...
                 self.assertIn('Cannot reach Proxmox repositories', result.stdout + result.stderr)
                 self.assertNotIn('left unchanged', result.stdout)
                 self.assertEqual(writes, [])
-                self.assertIn(marker, (ROOT / path).read_text())
+                # ...and its sources change only through the shared, consented policy.
+                source = (ROOT / path).read_text()
+                self.assertIn('ensure_repositories', source)
+                for rewritten in ('debian.sources', 'sources.list', 'proxmox.sources', 'pve-public-repo.list',
+                                  'no-firmware-warnings.conf'):
+                    self.assertNotIn(rewritten, source)
 
     def test_written_apt_sources_start_at_column_zero(self):
         # In deb822 a leading space continues the previous field: APT then

@@ -105,6 +105,30 @@ class VitalSignsTests(unittest.TestCase):
         self.psutil.sensors['k10temp'] = [Sensor('Tctl', 52.0, 0, 0)]
         self.assertEqual(vital_signs.cpu_sensor(self.psutil.sensors), ('k10temp', 52.0))
 
+    def test_every_processor_counts_and_the_hottest_is_the_cpu_temperature(self):
+        # Two Xeons: psutil lists both coretemp devices under one name.
+        self.psutil.sensors = {'coretemp': [Sensor('Package id 0', 59.0, 85, 95), Sensor('Core 0', 55.0, 85, 95),
+                                            Sensor('Package id 1', 68.0, 85, 95), Sensor('Core 0', 66.0, 85, 95)],
+                               'nvme': [Sensor('Sensor 3', 82.8, 0, 0)]}
+        readings = vital_signs.temperatures()
+        self.assertEqual(vital_signs.cpu_packages(readings), [59.0, 68.0])
+        self.assertEqual(vital_signs.cpu_sensor(readings), ('coretemp', 68.0))
+
+    def test_two_amd_processors_count_by_their_tctl(self):
+        readings = {'k10temp': [Sensor('Tctl', 50.0, 0, 0), Sensor('Tccd1', 47.0, 0, 0),
+                                Sensor('Tctl', 61.0, 0, 0), Sensor('Tccd1', 58.0, 0, 0)]}
+        self.assertEqual(vital_signs.cpu_packages(readings), [50.0, 61.0])
+        self.assertEqual(vital_signs.cpu_temperature(readings), 61.0)
+
+    def test_one_processor_reads_as_before(self):
+        for readings, packages in (({'coretemp': [Sensor('Package id 0', 48.0, 0, 0), Sensor('Core 0', 45.0, 0, 0),
+                                                  Sensor('Core 1', 46.0, 0, 0)]}, [48.0]),
+                                   ({'k10temp': [Sensor('Tctl', 52.0, 0, 0), Sensor('Tccd1', 49.0, 0, 0)]}, [52.0]),
+                                   ({'acpitz': [Sensor('', 30.0, 0, 0), Sensor('', 33.0, 0, 0)]}, [30.0]),
+                                   ({}, [])):
+            with self.subTest(readings=readings):
+                self.assertEqual(vital_signs.cpu_packages(readings), packages)
+
     def test_readings_needed_to_cover_a_time(self):
         self.assertEqual(vital_signs.samples_for(125, 5), 25)
         self.assertEqual(vital_signs.samples_for(240, 30), 8)

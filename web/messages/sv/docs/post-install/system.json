@@ -52,7 +52,7 @@
       },
       {
         "file": "/etc/sysctl.d/99-fs.conf",
-        "sets": "<code>fs.nr_open / file-max = 2097152</code>, <code>fs.aio-max-nr = 1048576</code>"
+        "sets": "<code>fs.aio-max-nr = 1048576</code>"
       },
       {
         "file": "/etc/security/limits.d/99-limits.conf",

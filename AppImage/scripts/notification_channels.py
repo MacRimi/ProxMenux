@@ -175,9 +175,14 @@ class NotificationChannel(ABC):
         except Exception as e:
             return 0, str(e)
     
-    def _send_with_retry(self, send_fn) -> Dict[str, Any]:
-        """Wrap a send function with rate limiting and retry logic."""
-        if not self._rate_limiter.allow():
+    def _send_with_retry(self, send_fn, data: Optional[Dict] = None) -> Dict[str, Any]:
+        """Wrap a send function with rate limiting and retry logic.
+
+        The events of UNTHROTTLED_EVENTS (`data['_event_type']`) skip the
+        rate limit."""
+        from notification_events import UNTHROTTLED_EVENTS
+        unthrottled = (data or {}).get('_event_type') in UNTHROTTLED_EVENTS
+        if not unthrottled and not self._rate_limiter.allow():
             wait = self._rate_limiter.wait_time()
             # Surface the cumulative drop count every ~10 events so the
             # operator notices that they're losing notifications. Calling
@@ -329,7 +334,7 @@ class TelegramChannel(NotificationChannel):
         result = {'success': True, 'error': None, 'channel': 'telegram'}
         
         for chunk in chunks:
-            res = self._send_with_retry(lambda c=chunk: self._post_message(c, **delivery))
+            res = self._send_with_retry(lambda c=chunk: self._post_message(c, **delivery), data)
             if not res['success']:
                 result = {**res, 'channel': 'telegram'}
                 break
@@ -1006,7 +1011,7 @@ class GotifyChannel(NotificationChannel):
         priority = self.PRIORITY_MAP.get(severity, 2)
         
         result = self._send_with_retry(
-            lambda: self._post_message(title, message, priority)
+            lambda: self._post_message(title, message, priority), data
         )
         result['channel'] = 'gotify'
         return result
@@ -1136,7 +1141,7 @@ class PushoverChannel(NotificationChannel):
             else 0
         )
         result = self._send_with_retry(
-            lambda: self._post_message(title, message, priority)
+            lambda: self._post_message(title, message, priority), data
         )
         result['channel'] = 'pushover'
         return result
@@ -1291,7 +1296,7 @@ class DiscordChannel(NotificationChannel):
         for batch_start in range(0, len(embeds), self.MAX_EMBEDS_PER_MSG):
             batch = embeds[batch_start:batch_start + self.MAX_EMBEDS_PER_MSG]
             last_result = self._send_with_retry(
-                lambda b=batch: self._post_webhook_batch(b)
+                lambda b=batch: self._post_webhook_batch(b), data
             )
             if not last_result.get('success'):
                 last_result['channel'] = 'discord'
@@ -1424,7 +1429,7 @@ class EmailChannel(NotificationChannel):
             else:
                 return self._send_sendmail(subject, message, severity, data)
         
-        return self._send_with_retry(_do_send)
+        return self._send_with_retry(_do_send, data)
     
     def _send_smtp(self, subject: str, body: str, severity: str,
                    data: Optional[Dict] = None) -> Tuple[int, str]:
@@ -2177,7 +2182,7 @@ class AppriseChannel(NotificationChannel):
                 detail = 'destination rejected the notification (no detail from apprise)'
             return 500, detail
 
-        result = self._send_with_retry(_send_via_apprise)
+        result = self._send_with_retry(_send_via_apprise, data)
         result['channel'] = 'apprise'
         return result
 

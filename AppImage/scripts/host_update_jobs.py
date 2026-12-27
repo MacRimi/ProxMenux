@@ -32,6 +32,7 @@ MAX_OUTPUT = 256 * 1024
 MAX_INPUT = 64 * 1024
 _lock = threading.RLock()
 _jobs = {}
+CHECK_RUNNING = "A package list check is running; try again when it finishes"
 
 
 class JobConflict(ValueError):
@@ -295,6 +296,21 @@ def update_script():
     return SCRIPT
 
 
+def package_check_running():
+    """Whether Check now is refreshing the package lists of the host."""
+    try:
+        import host_updates_check
+    except ImportError:
+        return False
+    return host_updates_check.running()
+
+
+def active():
+    """Whether a host update started from the Monitor has not completed."""
+    with _lock:
+        return any(job.state != "complete" for job in _jobs.values())
+
+
 def start(identity, callback):
     _identity(identity)
     script = update_script()
@@ -306,6 +322,8 @@ def start(identity, callback):
         _prune()
         if any(job.state != "complete" for job in _jobs.values()):
             raise JobConflict("A host update is already running; reconnect to it")
+        if package_check_running():
+            raise JobConflict(CHECK_RUNNING)
         while len(_jobs) >= MAX_JOBS:
             del _jobs[min(_jobs, key=lambda key: _jobs[key].finished_at)]
         job = HostUpdateJob(identity, callback, script)

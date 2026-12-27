@@ -515,23 +515,25 @@ Below is a complete list of all API endpoints with descriptions and example resp
 | `/api/vms/<vmid>/control` | POST | Yes | Control VM/LXC (start, stop, shutdown, reboot) |
 | `/api/vms/<vmid>/config` | PUT | Yes | Update VM/LXC configuration (description/notes) |
 
-**Example `/api/vms` Response:**
+The optional **Image / OS** column uses `image_os`. It contains the full OCI image reference from the installation record, the distribution observed during an LXC update check, or the cached OS reported by the QEMU guest agent. Missing values are `null`. Reading the list does not trigger an OS probe.
+
+**Example `/api/vms` response (selected fields)**
+
 ```json
-{
-  "vms": [
-    {
-      "vmid": "100",
-      "name": "ubuntu-server",
-      "type": "qemu",
-      "status": "running",
-      "cpu": 2,
-      "maxcpu": 4,
-      "mem": 2147483648,
-      "maxmem": 4294967296,
-      "uptime": 86400
-    }
-  ]
-}
+[
+  {
+    "vmid": 100,
+    "name": "ubuntu-server",
+    "type": "qemu",
+    "image_os": "Ubuntu 24.04 LTS",
+    "status": "running",
+    "cpu": 2,
+    "maxcpu": 4,
+    "mem": 2147483648,
+    "maxmem": 4294967296,
+    "uptime": 86400
+  }
+]
 ```
 
 #### Hardware
@@ -569,7 +571,7 @@ Below is a complete list of all API endpoints with descriptions and example resp
 | `/api/logs/download` | GET | Yes | Download logs as text file |
 | `/api/notifications` | GET | Yes | Proxmox notification history |
 | `/api/notifications/download` | GET | Yes | Download full notification log |
-| `/api/events` | GET | Yes | Recent Proxmox tasks and events |
+| `/api/events` | GET | Yes | Recent Proxmox tasks and events. Optional `since_days` (1–90) filters by task start time before applying `limit`. |
 | `/api/task-log/<upid>` | GET | Yes | Full log for specific task using UPID |
 
 **Example `/api/logs` Query Parameters:**

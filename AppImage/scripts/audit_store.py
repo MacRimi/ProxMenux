@@ -163,7 +163,14 @@ def finding_scope(finding):
     objects = []
     for obj in finding.get("affected") or []:
         identity = {k: obj[k] for k in ("vmid", "type", "volume", "device", "pool",
-                    "job", "test", "bridge", "file", "snapshot", "storage", "package") if k in obj}
+                    "job", "test", "bridge", "file", "snapshot", "storage", "package",
+                    "guest_identity") if k in obj}
+        if "guest_identity" in identity:
+            identity["classification"] = obj.get("classification")
+            if "support_end" in obj:
+                # An upcoming date becoming overdue needs a fresh decision.
+                for key in ("release", "support_end", "reason_key"):
+                    identity[key] = obj.get(key)
         objects.append(identity or obj)
     payload = {"objects": sorted(objects, key=lambda v: json.dumps(v, sort_keys=True)),
                "check": finding["check_id"], "version": finding.get("check_version", 1),

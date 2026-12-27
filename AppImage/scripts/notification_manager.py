@@ -48,7 +48,7 @@ from notification_templates import (
 )
 from notification_events import (
     JournalWatcher, TaskWatcher, PollingCollector, NotificationEvent, SnapshotBatch,
-    ProxmoxHookWatcher,
+    ProxmoxHookWatcher, UNTHROTTLED_EVENTS,
 )
 
 # AI context enrichment (uptime, frequency, SMART data, known errors)
@@ -453,7 +453,7 @@ def decrypt_sensitive_value(encrypted: str) -> str:
 # occurrence surfaces normally — exactly once per 24h. The narrow
 # overrides further down in `_passes_cooldown` keep events that the user
 # wants to see every time (backups completed, VM start/stop, shutdown)
-# at their short cooldowns.
+# at their short cooldowns. UNTHROTTLED_EVENTS have no cooldown at all.
 DEFAULT_COOLDOWNS = {
     'CRITICAL': 86400,
     'WARNING':  86400,
@@ -559,7 +559,6 @@ class GroupRateLimiter:
 
 
 AGGREGATION_RULES = {
-    'auth_fail':       {'window': 120, 'min_count': 3,  'burst_type': 'burst_auth_fail'},
     'ip_block':        {'window': 120, 'min_count': 3,  'burst_type': 'burst_ip_block'},
     'disk_io_error':   {'window': 60,  'min_count': 3,  'burst_type': 'burst_disk_io'},
     'split_brain':     {'window': 300, 'min_count': 2,  'burst_type': 'burst_cluster'},
@@ -600,7 +599,7 @@ _AGGREGATION_EXEMPT_EVENTS = frozenset({
     'app_update_available',
     'docker_stack_update_available',
     'lxc_update_applied',
-})
+}) | UNTHROTTLED_EVENTS
 
 
 class BurstAggregator:
@@ -1260,9 +1259,9 @@ class NotificationManager:
 
         # ── Delivery setup (only when enabled) ────────────────────
         # Reset cooldowns for the curated event-type set so the user gets
-        # a fresh status report (update_summary, …) and a fresh security
-        # signal (auth_fail) after every Monitor deploy/restart. The 24h
-        # anti-spam cooldown serves the steady-state use case; the
+        # a fresh status report (update_summary, …) after every Monitor
+        # deploy/restart. The 24h anti-spam cooldown serves the steady-state
+        # use case; the
         # explicit service restart is the signal that "I want to see the
         # current state, not yesterday's silence". High-frequency
         # sources (log_critical_*, disk errors, smart_*) keep their
@@ -1463,14 +1462,15 @@ class NotificationManager:
                 except Exception:
                     pass  # Continue if check fails
         
-        claim_token = self._claim_delivery(event)
-        if claim_token is None:
+        unthrottled = event.event_type in UNTHROTTLED_EVENTS
+        claim_token = None if unthrottled else self._claim_delivery(event)
+        if claim_token is None and not unthrottled:
             return
         delivered = False
         try:
             template = TEMPLATES.get(event.event_type, {})
             group = template.get('group', 'other')
-            if not self._group_limiter.allow(group):
+            if not unthrottled and not self._group_limiter.allow(group):
                 return
 
             severity = event.severity
@@ -1497,10 +1497,11 @@ class NotificationManager:
                 event.event_type, enriched_data, event.source
             )
         finally:
-            self._finish_delivery_claim(
-                event.fingerprint, claim_token, delivered=delivered,
-                snapshot_keys=snapshot_keys,
-            )
+            if claim_token is not None:
+                self._finish_delivery_claim(
+                    event.fingerprint, claim_token, delivered=delivered,
+                    snapshot_keys=snapshot_keys,
+                )
         return delivered
     
     def _filter_event(self, event_type: str, data: Optional[Dict] = None) -> tuple:
@@ -2374,8 +2375,7 @@ class NotificationManager:
         # for days; the 30min/1h cadence here keeps them reminded while the
         # condition persists, but coarse enough to not flood the channel.
         # The 24h default takes over for unique bug/error events
-        # (system_problem, auth_fail, ...) that get nothing from being
-        # repeated.
+        # (system_problem, ...) that get nothing from being repeated.
         _HEALTH_CATEGORY_COOLDOWNS = {
             'disks': 86400, 'smart': 86400, 'zfs': 86400, 'updates': 86400,
             'storage': 3600, 'temperature': 3600, 'logs': 3600,
@@ -2533,16 +2533,9 @@ class NotificationManager:
         self._cooldowns[fingerprint] = now
         self._persist_cooldown(fingerprint, now)
     
-    # Event types whose cooldown should be cleared at every service start.
-    # Two reasons to be on this list:
-    #   (a) "Status report" events — user expects a fresh report after a
-    #       deploy/restart even if 24h hasn't passed. update_summary &
-    #       friends fall here.
-    #   (b) "User-actionable security events" where the cooldown surviving
-    #       a Monitor reinstall would silence a real attack. auth_fail —
-    #       if a login failure happens right after an upgrade we want it
-    #       delivered, not swallowed by yesterday's cooldown for the same
-    #       source IP.
+    # Event types whose cooldown should be cleared at every service start:
+    # "status report" events — user expects a fresh report after a
+    # deploy/restart even if 24h hasn't passed. update_summary & friends.
     # Anything NOT on this list keeps its 24h cooldown across restarts
     # (log_critical_*, disk errors, smart_*, …) — preserves the
     # anti-flood guarantee for sources that can burst.
@@ -2561,9 +2554,6 @@ class NotificationManager:
         'app_update_available',
         'docker_stack_update_available',
         'post_install_update',
-        # Security events that must not be silenced by stale cooldowns
-        # following a Monitor reinstall (Pedro Rico, 19/05).
-        'auth_fail',
     )
 
     def _configure_pve_webhook_when_mounted(self):

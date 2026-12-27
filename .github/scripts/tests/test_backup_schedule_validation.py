@@ -6,13 +6,21 @@ import tempfile
 import unittest
 
 SCHEDULER = Path(__file__).resolve().parents[3] / 'scripts/backup_restore/backup_scheduler.sh'
+LIBRARY = SCHEDULER.with_name('lib_host_backup_common.sh')
 ANALYZE = '#!/bin/sh\ncase "$2" in "daily 02:00") exit 1;; esac\nexit 0\n'
 
 
-def function(name):
-    text = SCHEDULER.read_text()
+def function(name, source=SCHEDULER):
+    text = source.read_text()
     start = text.index(name + '() {')
     return text[start:text.index('\n}', start) + 2] + '\n'
+
+
+def library_value_reader():
+    """The reader of job .env values the scheduler takes from the library."""
+    text = LIBRARY.read_text()
+    start = text.index('\nHB_QUOTED_WORD=') + 1
+    return text[start:text.index('\n', start) + 1] + function('hb_unquote_env_value', LIBRARY)
 
 
 class ScheduleValidation(unittest.TestCase):
@@ -71,6 +79,7 @@ class ScheduleRepair(unittest.TestCase):
                   '_job_file() { echo "${JOBS_DIR}/$1.env"; }\n'
                   '_service_file() { echo "${SYSTEMD_DIR}/proxmenux-backup-$1.service"; }\n'
                   '_timer_file() { echo "${SYSTEMD_DIR}/proxmenux-backup-$1.timer"; }\n'
+                  + library_value_reader()
                   + ''.join(function(name) for name in names) + '_repair_job_schedules\n')
         subprocess.run(['/bin/bash', '-c', script], check=True,
                        env={'PATH': f'{root}:/usr/bin:/bin'})

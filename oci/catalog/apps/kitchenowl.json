@@ -26,7 +26,7 @@
     ],
     "launch": {
       "scheme": "http",
-      "port": 80,
+      "port": 8080,
       "path": "/"
     },
     "website": "https://kitchenowl.org/",
@@ -38,16 +38,16 @@
     ],
     "mini_changelog": [],
     "display_version": null,
-    "updated_at": "2026-11-01"
+    "updated_at": "2026-11-30"
   },
   "source": {
     "provider": "tombursch",
     "repository": "https://github.com/TomBursch/kitchenowl",
-    "revision": "60a012ea5cae829878f78a46a585a7ee530b069a",
+    "revision": "fce44b6e7200100d0258f46e1ac7ca2c2a059160",
     "image_repository_url": "https://hub.docker.com/r/tombursch/kitchenowl-web",
-    "readme_pushed_at": "2026-11-01T23:22:22Z",
-    "compose_sha256": "f620124c2a4943d4f2465ee304677bc9ed172a088f0fe43f5db7cbc8f6424263",
-    "generated_at": "2026-11-02T20:13:05+00:00",
+    "readme_pushed_at": "2026-11-30T00:01:32Z",
+    "compose_sha256": "7499d2c1c7094e6d35a07e3e035c8d32d55503d20bdf08fef0ec6581a74fb35e",
+    "generated_at": "2026-12-20T15:31:43+00:00",
     "default_branch": "main",
     "readme_raw_url": "https://raw.githubusercontent.com/TomBursch/kitchenowl/main/docker-compose.yml"
   },
@@ -66,7 +66,7 @@
     "volumes": [],
     "ports": [
       {
-        "container_port": 80,
+        "container_port": 8080,
         "published_example": 80,
         "protocol": "tcp",
         "required": true,
@@ -81,7 +81,7 @@
     ],
     "restart": "unless-stopped",
     "stop_grace_period": null,
-    "original_compose": "services:\n  back:\n    environment:\n      JWT_SECRET_KEY: ${GENERATED_JWT_SECRET_KEY}\n    image: tombursch/kitchenowl-backend:latest\n    restart: unless-stopped\n    volumes:\n    - read_only: false\n      source: kitchenowl_data\n      target: /data\n  front:\n    depends_on:\n    - back\n    image: tombursch/kitchenowl-web:latest\n    ports:\n    - 80:80\n    restart: unless-stopped\n    volumes: []\nvolumes:\n  kitchenowl_data: null\n"
+    "original_compose": "services:\n  back:\n    environment:\n      JWT_SECRET_KEY: ${GENERATED_JWT_SECRET_KEY}\n    image: tombursch/kitchenowl-backend:latest\n    restart: unless-stopped\n    volumes:\n    - read_only: false\n      source: kitchenowl_data\n      target: /data\n  front:\n    depends_on:\n    - back\n    image: tombursch/kitchenowl-web:latest\n    ports:\n    - 80:8080\n    restart: unless-stopped\n    volumes: []\nvolumes:\n  kitchenowl_data: null\n"
   },
   "compose_stack": {
     "project_name": "kitchenowl",
@@ -140,14 +140,14 @@
           ],
           "image": "tombursch/kitchenowl-web:latest",
           "ports": [
-            "80:80"
+            "80:8080"
           ],
           "restart": "unless-stopped",
           "volumes": [],
           "healthcheck": {
             "test": [
               "CMD-SHELL",
-              "curl -f http://localhost/ || exit 1"
+              "curl -f http://localhost:8080/ || exit 1"
             ],
             "interval": "30s",
             "timeout": "3s",
@@ -233,7 +233,7 @@
       {
         "label": "KitchenOwl",
         "scheme": "http",
-        "port": 80,
+        "port": 8080,
         "path": "/",
         "source": "upstream-documentation"
       }

@@ -47,6 +47,15 @@
       "<strong>Vložené metriky</strong> 3 percentá s ikonou (CPU %, % pamäte, % disku). Každá ikona sa zmení na oranžovú, keď metrika prekročí prah pozornosti (napr. pamäť nad 90 %), takže rýchly sken vám povie, ktorý hosť je pod tlakom bez otvorenia."
     ],
     "clickHint": "Kliknutie na riadok otvorí podrobnosti, či systém beží alebo je zastavený.",
+    "columnsTitle": "Zobrazenie obrazu alebo operačného systému",
+    "columnsBody": "Tento stĺpec je predvolene skrytý. V kompaktnom zozname otvorte <strong>Nastavenie stĺpcov</strong> a v časti <strong>Viditeľné stĺpce</strong> začiarknite <strong>Obraz / OS</strong>. Na mobile podľa potreby skryte iné stĺpce, aby ste uvoľnili miesto. Na zoradenie použite <strong>Zoradiť</strong>. Ak v hlavičke vidíte oddeľovače stĺpcov, potiahnutím upravíte šírku stĺpcov. Funguje to aj na dotykových obrazovkách, napríklad na iPade.",
+    "columnsItems": [
+      "<strong>Hostia OCI</strong> — skrátený odkaz na obraz bez registra, menného priestoru a digestu, so zachovaním presnej značky (napríklad <code>cloudflared-web:latest</code> alebo <code>qbittorrent:5.3.1_v2.1.3-ls491</code>). Pri prejdení myšou sa zobrazí úplný odkaz aj s digestom, ak je uložený.",
+      "<strong>Hostia LXC</strong> — čitateľný názov distribúcie z <code>/etc/os-release</code> (napríklad <code>Debian 13</code>, <code>Ubuntu 24.04</code> alebo <code>Alpine 3.20.2</code>), aktualizovaný pri každej kontrole aktualizácií; zastavený hosť si môže zachovať poslednú známu hodnotu. Názov sa zobrazí, keď je zapnutá <strong>Kontrola aktualizácií v LXC</strong> a distribúcia je Debian, Ubuntu, Alpine alebo založená na Debiane; inak stĺpec zobrazí <code>—</code>.",
+      "<strong>Hostia QEMU</strong> — dopyt iba na čítanie hosťovskému agentovi QEMU (<code>get-osinfo</code>), uložený v pamäti na pozadí a znovu použitý až 24 hodín medzi kontrolami aktualizácií a udalosťami životného cyklu. Vo VM sa nič neinštaluje ani nemení; zastavený hosť si môže zachovať poslednú známu hodnotu.",
+      "<strong>Chýbajúce údaje</strong> — zobrazí <code>—</code>, rovnaký symbol ako pri žiadnych čakajúcich aktualizáciách.",
+      "<strong>Rozsah</strong> — kontroluje sa iba hosť; kontajnery Docker bežiace v LXC sa pre tento stĺpec neuvádzajú ani neopytujú."
+    ],
     "mobileTitle": "Zoznam navrhnutý pre mobilné zariadenia",
     "mobileBody": "Na telefónoch a v úzkych oknách sa typ, názov, ID a tri percentá ukladajú do jedného stĺpca ako na snímke. Široké zobrazenie ich rozloží vodorovne. V oboch prípadoch celý riadok otvorí podrobnosti."
   },
@@ -54,8 +63,6 @@
     "heading": "Okno podrobností hosťovského systému",
     "intro": "Detail sa otvorí s názvom hosťovského systému, VMID, typom, stavom a dobou prevádzky. Karty sa prispôsobujú jeho typu: <strong>Stav</strong>, <strong>Aplikácia</strong> a <strong>Aktualizácie</strong> pre správu aplikácií LXC, <strong>Pripojenia</strong> pri LXC s bodmi pripojenia, <strong>Záznamy</strong> pri kontajneroch nainštalovaných cez OCI manager Apps a ďalej <strong>Zálohy</strong> a <strong>Firewall</strong>. Pevný panel akcií sprístupňuje ovládanie prevádzky a terminál LXC na každej karte.",
     "statusTitle": "Karta 1 — Stav",
-    "statusImageAlt": "Podrobnosti systému — Stav so živými údajmi CPU, pamäte a disku, diskovým a sieťovým I/O, logom systému a blokom Zdroje / IP adresy",
-    "statusImageCaption": "Stav: CPU, pamäť a disk s ukazovateľmi hore; celkové I/O (disk čítanie/zápis, sieť príjem/odoslanie); potom Zdroje s Poznámkami, + Info a zoznamom IP adries.",
     "snapshotAge": "Na karte Stav vidíte dátum vytvorenia a vek každej snímky virtuálneho počítača alebo kontajnera LXC. V časti Nastavenia → Hranice kontroly stavu → Snímky virtuálnych počítačov a kontajnerov LXC nastavte maximálny vek v dňoch. Monitor kontroluje snímky každých 15 minút a na každú snímku, ktorá prekročí limit, upozorní len raz. Jedno upozornenie môže zahŕňať až 12 snímok. Predvolená hodnota 0 vypne upozornenia bez odstránenia snímok.",
     "statusIntro": "Predvolená karta na overenie stavu systému. Tri bloky:",
     "liveTitle": "1. Riadok živých metrík",
@@ -64,20 +71,12 @@
       "<strong>Pamäť</strong> — <em>použitá / maximum</em> v GB s ukazovateľom.",
       "<strong>Disk</strong> — <em>použité / maximum</em> pre hlavný obraz disku v rovnakom formáte."
     ],
-    "ioTitle": "2. I/O celkový počet + logo OS",
     "ioItems": [
       "<strong>Diskové I/O</strong> — celkové čítanie (↓) a zápis (↑) od štartu. Pomáha odhaliť náhly nárast I/O oproti bežnej aktivite systému.",
-      "<strong>Sieťové I/O</strong> — celkové prijaté (↓) a odoslané (↑) dáta, na rovnakom princípe.",
-      "<strong>Logo systému</strong> — ikona Debian / Ubuntu / Alpine / Windows / atď. podľa zisteného systému. Pomáha pri rozlišovaní otvorených okien."
+      "<strong>Sieťové I/O</strong> — celkové prijaté (↓) a odoslané (↑) dáta, na rovnakom princípe."
     ],
     "resourcesTitle": "3. Blok zdrojov",
-    "resourcesIntro": "Konfigurácia podľa Proxmoxu: jadrá CPU, pamäť (nastavené <code>maxmem</code>) a swap. Dve rozbaľovacie sekcie v hlavičke:",
-    "resourcesItems": [
-      "<strong>Poznámky</strong> — upraviteľný popis systému. Uloženie zavolá <code>PUT /api/vms/&lt;vmid&gt;/config</code> a zapíše do <code>/etc/pve/qemu-server/&lt;vmid&gt;.conf</code> alebo <code>/etc/pve/lxc/&lt;vmid&gt;.conf</code>.",
-      "<strong>+ Info</strong> — režim BIOS, typ stroja, stav agenta, položky passthrough hostpci, body pripojenia CT a poradie štartu."
-    ],
     "ipsTitle": "4. IP adresy",
-    "ipsBody": "Každá adresa IPv4 alebo IPv6 má zelené označenie. Zoznam je prázdny pri zastavenom systéme alebo VM bez agenta QEMU; LXC hlásia adresy priamo.",
     "appTitle": "Karta 2 — App (iba LXC)",
     "appIntro": "Registruje aplikácie LXC, ukladá webové odkazy a voliteľne porovnáva verzie. Návrhy pochádzajú zo štartovacej pamäte; <strong>Hľadať aplikácie</strong> zopakuje zisťovanie v tomto LXC po novej inštalácii.",
     "appLinkLead": "Pozrite si",
@@ -110,25 +109,16 @@
     "logsTitle": "Karta 5 — Záznamy (iba kontajnery OCI)",
     "logsBody": "Iba pre kontajnery OCI manager Apps. Ukazuje konzolu hlavného procesu obrazu z <code>/var/log/proxmenux/oci/VMID.console.log</code>: posledných 100, 500 alebo 1000 riadkov, živé sledovanie počas behu, filter a stiahnutie. Súbor znovu načíta pri otvorení aj pri zastavenom kontajneri. Podrobnosti: <ociLink>Kontajnery OCI v ProxMenux Monitor</ociLink>.",
     "backupsTitle": "Karta 6 — Zálohy",
-    "backupsImageAlt": "Podrobnosti systému — karta Zálohy so zoznamom dostupných záloh, cieľmi, veľkosťami a tlačidlom Vytvoriť zálohu",
     "backupsImageCaption": "Všetky zálohy systému na nastavených úložiskách Proxmox, od najnovšej. Hlavička uvádza ich počet.",
-    "backupsIntro": "Uvádza zálohy systému na úložiskách Proxmox, od najnovšej. Počítadlo v názve ukazuje, či zálohy existujú. Každý riadok obsahuje:",
+    "backupsIntro": "Zálohy VM alebo kontajnera LXC sú zoradené od najnovšej. Ak niektoré úložisko nie je dostupné, zoznam môže byť neúplný a počet záloh sa nezobrazuje. Ak požiadavka zlyhá, zostane zobrazený predchádzajúci zoznam s upozornením a mazanie sa zablokuje. Skúste to znova kliknutím na Obnoviť. Každý riadok obsahuje:",
     "backupsItems": [
       "<strong>Časová pečiatka</strong> — dátum a čas behu.",
-      "<strong>Cieľ</strong> — úložisko (PBS-Cloud, PBS-Local, NFS-Backup, …), farebne podľa stavu.",
-      "<strong>Veľkosť</strong> — konečná veľkosť zálohy na disku."
+      "<strong>Úložisko</strong> označuje cieľ zálohy. Farba závisí od názvu úložiska a nesúvisí s výsledkom overenia.",
+      "<strong>Veľkosť</strong> — konečná veľkosť zálohy na disku.",
+      "<strong>Overenie PBS</strong> zobrazuje posledný výsledok, ak ho Proxmox poskytuje. Tlačidlo Obnoviť znova načíta výsledok bez spustenia overenia."
     ],
-    "backupsOutro": "Tlačidlo <strong>+ Vytvoriť zálohu</strong> vpravo hore otvorí dialóg na výber úložiska, režimu (snapshot / suspend / stop), ochrany a poznámok pred spustením vzdump. Obnova sa vykonáva vo webovom rozhraní Proxmox; Monitor ukazuje pohľad „bola táto VM nedávno zálohovaná?“, nie postup obnovy.",
+    "backupsOutro": "Ak máte oprávnenie na zálohovanie, kliknite na <strong>Porovnať nastavenia</strong>. Ak chcete porovnať dve zálohy, vyberte východiskovú zálohu a druhú zálohu zvoľte v poli <strong>Porovnať s</strong>. Pridané a odstránené nastavenia sa vzťahujú na východiskovú zálohu. Uvidíte, ktoré nastavenia Proxmoxu sa od vytvorenia zálohy pridali, odstránili alebo zmenili. Predvolená je najnovšia záloha rovnakého typu. Môžete vybrať aj chránenú zálohu. Zobrazia sa iba názvy nastavení. Súbory ani obsah diskov sa neporovnávajú. Tlačidlo <strong>+ Vytvoriť zálohu</strong> vpravo hore otvorí dialóg na výber úložiska, režimu (snapshot / suspend / stop), ochrany a poznámok pred spustením vzdump. Obnova sa vykonáva vo webovom rozhraní Proxmox; Monitor ukazuje pohľad „bola táto VM nedávno zálohovaná?“, nie postup obnovy.",
     "firewallTitle": "Karta 7 — Firewall",
-    "firewallIntro": "Číta záznam firewallu Proxmox daného systému priamo z hostiteľa, bez ďalšej služby a pravidelných dotazov. Karta je vždy prítomná; obsah závisí od zapnutia firewallu a od toho, či pravidlo zaznamenáva pakety.",
-    "firewallItems": [
-      "<strong>Firewall je vypnutý</strong> — oranžové upozornenie ukáže, kde ho zapnúť v Proxmoxe (<em>&lt;Container|VM&gt; → Firewall → Options</em>), a pripomenie, že aspoň jedno pravidlo musí mať <code>log: info</code> alebo vyššiu úroveň, aby sa pakety zobrazovali.",
-      "<strong>Firewall povolený, zatiaľ žiadne udalosti</strong> — nápoveda v prázdnom stave s rovnakou požiadavkou na protokolovanie, užitočná, keď ste práve zapli bránu firewall.",
-      "<strong>Udalosti sú dostupné</strong> — posúvateľný panel s neproporcionálnym písmom a pôvodnými položkami podľa akcie: <green>ACCEPT</green> zelená, <orange>REJECT</orange> oranžová, <red>DROP</red> červená. Počítadlo v hlavičke ukazuje počet načítaných položiek."
-    ],
-    "firewallRefresh": "<em>Obnoviť</em> načíta najnovšie položky na požiadanie. Automatické obnovenie neprebieha; zoznam zachytáva otvorenie alebo posledné obnovenie. Zdroj je <code>/var/log/pve-firewall.log</code>, filtrovaný podľa VMID cez <code>GET /api/vms/&lt;vmid&gt;/firewall/log</code>.",
-    "firewallCalloutTitle": "Prečo ho tu máme, keď ho už ukazuje UI Proxmox?",
-    "firewallCalloutBody": "Odpadá prepínanie do Proxmoxu a pohľad zostáva na rovnakom VMID: spustite systém, skontrolujte pripojenia a udalosti firewallu a znova ho zastavte v paneli. Pravidlá sa upravujú v Proxmoxe; Monitor ich nemení.",
     "actionBarTitle": "Akčný panel dole",
     "actionBarIntro": "Vždy viditeľné dole v okne bez ohľadu na aktívnu kartu:",
     "consoleItem": "<strong>Konzola</strong>, iba pre bežiace LXC, otvorí <code>pct enter &lt;vmid&gt;</code> v kontajneri. Používa xterm.js a WebSocket ako <link>karta Terminál</link> s <strong>mobilným panelom nástrojov</strong>: ESC, TAB, šípky, Enter a Ctrl+C / Ctrl+X / Ctrl+R. Funguje z telefónu či tabletu. Pre VM použite konzolu Proxmox noVNC.",
@@ -187,6 +177,11 @@
         "source": "Dáta RRD PVE (<code>pvesh get /nodes/&lt;node&gt;/qemu/&lt;id&gt;/rrddata</code>) upravené do formátu pre graf."
       },
       {
+        "section": "Súbory",
+        "endpoint": "/api/lxc/<vmid>/files",
+        "source": "Prihlásení správcovia si môžu pozrieť vybrané systémové súbory a denníky spustených lokálnych kontajnerov. Na zobrazenie bežných súborov (najviac 200 riadkov) potrebuje kontajner príkazový interpret a nástroj head alebo tail. Ak je v zozname položka journalctl, posledných 200 záznamov systémového denníka sa načíta až po jej výbere. Prehliadač filtruje tieto záznamy podľa služby a presnej úrovne záznamu aj počas sledovania. Čas sa uvádza v UTC. Chýbajúce, binárne alebo príliš dlhé správy nahrádza trojbodka (…). Text náhľadu väčší ako 64 KiB sa odmietne. Upraviť kópiu otvorí lokálnu kópiu nefiltrovaného náhľadu systémového súboru s najviac 200 riadkami na úpravu, nahradenie presného textu a stiahnutie. Vyberte zhodu pomocou šípok alebo klávesov Enter a Shift+Enter vo vyhľadávacom poli. Voľba Nahradiť výber zmení iba túto zhodu. Voľba Nahradiť všetko zmení všetky presné zhody v kópii. Denníky sú iba na čítanie a LXC zostane nezmenený. Pri zatvorení zmenenej kópie sa pred zahodením zobrazí potvrdenie; zostane iba stiahnutý súbor. Vyhľadáva sa iba v aktuálnom náhľade. Klávesom Enter alebo kombináciou Shift+Enter prechádzate medzi zhodami. Ak chcete vidieť okolité riadky, zapnite možnosť Zobraziť kontext. Číslovanie riadkov v náhľade sa začína od 1. Farby zvýrazňujú nastavenia a bežné úrovne záznamov v denníku. Voľba Sledovať obnovuje denník každých päť sekúnd, kým sledovanie nepozastavíte, neskryjete kartu prehliadača, neopustíte ukážku alebo nenastane chyba. Voľba Stiahnuť viditeľné riadky uloží iba zobrazené riadky ako obyčajný text."
+      },
+      {
         "section": "Záznam konzoly OCI (karta Logy)",
         "endpoint": "/api/lxc/<vmid>/console-log",
         "source": "Výstup konzoly hlavného procesu obrazu, čítaný z <code>/var/log/proxmenux/oci/&lt;vmid&gt;.console.log</code> na hostiteľovi. Zobrazuje sa iba pre kontajnery OCI."
@@ -194,7 +189,7 @@
       {
         "section": "Zálohy k dispozícii pre hostí",
         "endpoint": "/api/vms/<vmid>/backups",
-        "source": "<code>pvesm list &lt;storage&gt;</code> filtrované VMID."
+        "source": "<code>pvesh get /nodes/&lt;node&gt;/storage/&lt;storage&gt;/content --content backup</code> filtrované VMID."
       },
       {
         "section": "Záznam firewallu hosťovského systému (karta Firewall)",

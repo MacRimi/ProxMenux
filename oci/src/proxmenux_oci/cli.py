@@ -487,7 +487,7 @@ def _install(catalog: Catalog, ui, item: dict[str, Any], mode: str) -> None:
     install_template(ui, catalog.compose(item["id"]), item["id"], mode)
 
 
-def install_template(ui, template: dict[str, Any], identifier: str, mode: str) -> dict[str, Any] | None:
+def install_template(ui, template: dict[str, Any], identifier: str, mode: str, *, before_install=None) -> dict[str, Any] | None:
     """Configures and installs one template, from the catalog or written from a
     definition the user gave. Returns None only when the user does not approve
     the installation; a failed one returns an empty result."""
@@ -526,6 +526,8 @@ def install_template(ui, template: dict[str, Any], identifier: str, mode: str) -
         wizard.close()
     if not approved:
         return None
+    if before_install:
+        before_install()
     template = candidate
     # The engine installs the application; the watchdog is turned on once it is there.
     watchdog = bool(deployment.pop("watchdog", False))
@@ -722,24 +724,33 @@ def _catalog_options(catalog, payload=None):
     return applications, categories, labels, category_by_index, options
 
 
+def _menu_snapshot(catalog):
+    """Count only recipes the host can display, keeping the shared cache complete."""
+    from .catalog_refresh import menu_catalog
+    payload, recipes = menu_catalog(catalog)
+    options = _catalog_options(catalog, payload)
+    visible = {app["id"] for app in options[0]}
+    return options, {key: value for key, value in recipes.items() if key in visible}
+
+
 def interactive(catalog: Catalog) -> int:
     from .ui import MenuRefresh
-    from .catalog_refresh import CatalogRefresh, menu_catalog
+    from .catalog_refresh import CatalogRefresh
     from .updates import UpdateCheck, select_updates
     ui = interactive_ui()
     if not catalog.index_path.exists():
         ui.message(translate("The OCI catalog is not installed. Update ProxMenux and try again."))
         return 1
-    payload, recipes = menu_catalog(catalog)
-    applications, categories, labels, category_by_index, options = _catalog_options(catalog, payload)
+    menu, recipes = _menu_snapshot(catalog)
+    applications, categories, labels, category_by_index, options = menu
     selection = "search"
     refresh_requested = False
     with CatalogRefresh(PROJECT_ROOT, catalog, applications, recipes) as catalog_refresh, UpdateCheck(PROJECT_ROOT) as updates:
         while True:
             if catalog_refresh.consume():
                 catalog = Catalog(PROJECT_ROOT)
-                payload, recipes = menu_catalog(catalog)
-                applications, categories, labels, category_by_index, options = _catalog_options(catalog, payload)
+                menu, recipes = _menu_snapshot(catalog)
+                applications, categories, labels, category_by_index, options = menu
                 catalog_refresh.recipes = recipes
             if refresh_requested:
                 # Only a refresh the user asked for says that it failed.
@@ -859,7 +870,8 @@ def build_parser() -> argparse.ArgumentParser:
     subparsers.add_parser("recover", help=translate("Register again the OCI applications restored from a backup"))
     manage_parser = subparsers.add_parser("manage", help=translate("Update, modify, recreate or remove one installed OCI instance"))
     manage_parser.add_argument("vmid", type=int)
-    manage_parser.add_argument("--action", choices=("update", "modify", "recreate", "remove", "check"), required=True)
+    manage_parser.add_argument("--action", choices=("update", "modify", "recreate", "remove", "check",
+                                                   "block-updates", "unblock-updates"), required=True)
     manage_parser.add_argument("--keep-backup", metavar="STORAGE",
                                help=translate("Keep the backup taken before the update in this Proxmox storage"))
     manage_parser.add_argument("--unattended", action="store_true",
@@ -938,13 +950,24 @@ def main(argv: list[str] | None = None) -> int:
                                              title=source_text(template["catalog_ui"]["title"]) or args.app):
                     return 130
                 mode = ADVANCED_MODE if args.advanced else DEFAULT_MODE
-                result = install_template(ui, template, args.app, mode)
+                if os.environ.get("PROXMENUX_CATALOG") == "1":
+                    sys.path.insert(0, str(PROJECT_ROOT / "remote"))
+                    from oci_catalog_installed import installing
+                    try:
+                        with installing(template["id"]) as check:
+                            result = install_template(ui, template, args.app, mode, before_install=check)
+                    except (OSError, ValueError) as error:
+                        ui.message(diagnostic(error))
+                        return 1
+                else:
+                    result = install_template(ui, template, args.app, mode)
                 return 130 if result is None else 0 if result else 1
             if notice:
                 print(notice + "\n")
             deployment = build_deployment(template, None, ADVANCED_MODE if args.advanced else DEFAULT_MODE)
             print(_deployment_summary_text(template, deployment))
-            if not args.dry_run and input('\n' + translate('Install? [y/N]:') + ' ').strip().casefold() not in {"y", "yes"}:
+            # Enter installs, as in the menu: the summary above is the review.
+            if not args.dry_run and input('\n' + translate('Install? [Y/n]:') + ' ').strip().casefold() not in {"", "y", "yes", "s", "si", "sí"}:
                 print(translate("Installation cancelled."))
                 return 0
             result = run_remote_install(PROJECT_ROOT, template, deployment, args.host, args.dry_run)

@@ -296,6 +296,12 @@ _file_has_exact_line() {
     grep -qFx "$line" "$file"
 }
 
+# The modprobe line that keeps xe off the selected Intel GPU, or nothing.
+_intel_xe_vfio_line() {
+    declare -F _pci_intel_xe_vfio_line >/dev/null 2>&1 || return 0
+    _pci_intel_xe_vfio_line "$SELECTED_GPU_PCI" "${IOMMU_DEVICES[@]}"
+}
+
 evaluate_host_reboot_requirement() {
     if [[ "$IOMMU_PENDING_REBOOT" == "true" ]]; then
         PREFLIGHT_HOST_REBOOT_REQUIRED=true
@@ -403,6 +409,12 @@ evaluate_host_reboot_requirement() {
             ;;
         intel)
             _file_has_exact_line "blacklist i915" "$blacklist_file" || needs_change=true
+            local xe_line
+            xe_line=$(_intel_xe_vfio_line)
+            case "$xe_line" in
+                "blacklist xe") _file_has_exact_line "$xe_line" "$blacklist_file" || needs_change=true ;;
+                softdep*)       _file_has_exact_line "$xe_line" "$vfio_conf" || needs_change=true ;;
+            esac
             ;;
     esac
 
@@ -564,6 +576,13 @@ detect_host_gpus() {
         local pci_short pci_full name type driver pci_info
         pci_short=$(echo "$line" | awk '{print $1}')
         pci_full="0000:${pci_short}"
+
+        # Virtual GPUs of a ProxMenux-managed iGPU are assigned from
+        # intel_igpu_sriov.sh, never listed here as GPUs of their own.
+        if declare -F _pci_sriov_managed_vf >/dev/null 2>&1 \
+           && _pci_sriov_managed_vf "$pci_full"; then
+            continue
+        fi
 
         # Prefer full vendor/model descriptor for clearer menus.
         pci_info=$(lspci -nn -s "${pci_short}" 2>/dev/null | sed 's/^[^ ]* //')
@@ -767,12 +786,74 @@ select_gpu() {
 # Function with active VFs. Matches the policy in switch_gpu_mode.sh:
 # writing this GPU's vendor:device to /etc/modprobe.d/vfio.conf would
 # let vfio-pci claim the PF at next boot and destroy the whole VF
-# tree. ProxMenux does not yet manage SR-IOV lifecycle, so we stop
-# before touching vfio.conf / blacklist.conf.
+# tree. Only the Intel iGPU SR-IOV set up by intel_igpu_sriov.sh is
+# managed by ProxMenux; any other SR-IOV setup stops here before
+# vfio.conf / blacklist.conf are touched.
 # ==========================================================
+_find_intel_sriov_script() {
+    local script
+    for script in "$LOCAL_SCRIPTS/gpu_tpu/intel_igpu_sriov.sh" \
+                  "$SCRIPT_DIR/intel_igpu_sriov.sh" \
+                  "$LOCAL_SCRIPTS_DEFAULT/gpu_tpu/intel_igpu_sriov.sh"; do
+        [[ -f "$script" ]] && { echo "$script"; return 0; }
+    done
+    return 1
+}
+
+# A PF whose SR-IOV is managed by ProxMenux is never passed whole, even
+# before its VFs exist: vfio.conf and the i915/xe blacklist would leave it
+# without a driver and no VF could be created again. Its VFs are given to
+# VMs by intel_igpu_sriov.sh.
+block_managed_sriov_gpu() {
+    local pf="$1" selected="$2"
+    local active msg sriov_script="" title
+    title="$(translate 'Intel iGPU SR-IOV')"
+    active=$(_pci_active_vf_count "$pf" 2>/dev/null)
+    [[ "$active" =~ ^[0-9]+$ ]] || active=0
+
+    msg="\n\Zb\Z6$(translate 'ProxMenux manages SR-IOV on this iGPU')\Zn\n\n"
+    if [[ "$selected" != "$pf" ]]; then
+        msg+="$(translate 'The selected device') \Zb${selected}\Zn $(translate 'is a virtual GPU of the iGPU') \Zb${pf}\Zn. $(translate 'Virtual GPUs are assigned to VMs from Intel iGPU SR-IOV.')\n\n"
+    else
+        msg+="$(translate 'The iGPU') \Zb${pf}\Zn $(translate 'is shared with VMs through virtual GPUs. Passing the whole iGPU to a VM would remove every virtual GPU, so it is not offered.')\n\n"
+    fi
+
+    if [[ "$active" -eq 0 ]]; then
+        msg+="$(translate 'The virtual GPUs are not active yet. Reboot the host, then assign one from Intel iGPU SR-IOV.')"
+        _pmx_msgbox "$title" "$msg" 16 82
+        [[ "$WIZARD_CALL" == "true" ]] && _set_wizard_result "cancelled"
+        exit 0
+    fi
+
+    sriov_script=$(_find_intel_sriov_script) || sriov_script=""
+    if [[ "$WIZARD_CALL" == "true" || -z "$sriov_script" ]]; then
+        msg+="$(translate 'Use Intel iGPU SR-IOV in the GPUs and Coral-TPU menu to assign a free virtual GPU to the VM.')"
+        _pmx_msgbox "$title" "$msg" 16 82
+        [[ "$WIZARD_CALL" == "true" ]] && _set_wizard_result "cancelled"
+        exit 0
+    fi
+
+    msg+="$(translate 'Do you want to assign a free virtual GPU to a VM instead?')"
+    if _pmx_yesno "$title" "$msg" 16 82; then
+        local -a env_args=("SRIOV_ACTION=assign")
+        [[ "$selected" != "$pf" ]] && env_args+=("SRIOV_VF=${selected}")
+        [[ "$PRESELECT_VMID" =~ ^[0-9]+$ ]] && env_args+=("SRIOV_VMID=${PRESELECT_VMID}")
+        env "${env_args[@]}" bash "$sriov_script"
+    fi
+    exit 0
+}
+
 check_sriov_and_block_if_needed() {
     declare -F _pci_sriov_role >/dev/null 2>&1 || return 0
     [[ -n "$SELECTED_GPU_PCI" ]] || return 0
+
+    if declare -F _pci_sriov_managed >/dev/null 2>&1; then
+        if _pci_sriov_managed "$SELECTED_GPU_PCI"; then
+            block_managed_sriov_gpu "$(_pci_normalize_bdf "$SELECTED_GPU_PCI")" "$SELECTED_GPU_PCI"
+        elif _pci_sriov_managed_vf "$SELECTED_GPU_PCI"; then
+            block_managed_sriov_gpu "$(_pci_get_pf_of_vf "$SELECTED_GPU_PCI")" "$SELECTED_GPU_PCI"
+        fi
+    fi
 
     local role first_word detail=""
     role=$(_pci_sriov_role "$SELECTED_GPU_PCI")
@@ -1809,6 +1890,19 @@ blacklist_gpu_drivers() {
             ;;
         intel)
             _add_line_if_missing "blacklist i915"     "$blacklist_file"
+            # xe drives newer Intel GPUs and the iGPU in SR-IOV mode.
+            local xe_line xe_file
+            xe_line=$(_intel_xe_vfio_line)
+            case "$xe_line" in
+                "blacklist xe") xe_file="$blacklist_file" ;;
+                softdep*)       xe_file="/etc/modprobe.d/vfio.conf" ;;
+                *)              xe_file="" ;;
+            esac
+            if [[ -n "$xe_file" ]] && ! _file_has_exact_line "$xe_line" "$xe_file"; then
+                [[ -f "$xe_file" ]] || pmx_write_file "$xe_file" < /dev/null
+                echo "$xe_line" | pmx_append_file "$xe_file"
+                HOST_CONFIG_CHANGED=true
+            fi
             ;;
     esac
     msg_ok "$(translate 'GPU host driver blacklisted in /etc/modprobe.d/blacklist.conf')" | tee -a "$screen_capture"

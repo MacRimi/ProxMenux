@@ -745,6 +745,25 @@ def stack_primary(root, record):
     return primary if primary['installation_id'] == member.get('stack_id') else None
 
 
+class UpdatesBlocked(ValueError):
+    """The application was protected before the operation acquired the lock."""
+
+
+def updates_blocked(primary):
+    """Only the main record owns the switch. A missing setting means the
+    installation predates it. A damaged setting is not permission to update."""
+    return primary.get('deployment', {}).get('updates_blocked', False) is not False
+
+
+def require_updates_allowed(root, record):
+    """Check under the registry lock, even when called outside the menus."""
+    primary = stack_primary(root, record)
+    if primary is None:
+        raise ValueError(translate('A stack member has a different identity'))
+    if updates_blocked(primary):
+        raise UpdatesBlocked(translate('Image updates are blocked for this application.'))
+
+
 def identity(config):
     # Description is URL-escaped by pct; UUID characters remain unchanged.
     text = config.decode()
@@ -755,6 +774,14 @@ def identity(config):
                             if line.startswith('description: ')), '')
     match = re.search(r'proxmenux-instance=([0-9a-f-]{36})(?![0-9a-f-])', description)
     return match.group(1) if match else None
+
+
+def native_identity(config):
+    """The Notes of a local PVE config are comments. Never borrow the mark
+    of a snapshot or of a pending configuration."""
+    current = config.split(b'\n[', 1)[0].decode()
+    description = '\n'.join(line[1:] for line in current.splitlines() if line.startswith('#'))
+    return identity(json.dumps({'description': description}).encode())
 
 
 def _option(options, name):
@@ -903,16 +930,35 @@ def save_assembly(root, primary_id, template, deployment, members):
                  'deployment': deployment, 'services': members})
 
 
+def _read_assembly(path, primary_id):
+    """Recovery and cleanup must agree on every member a journal protects."""
+    if path.is_symlink():
+        raise ValueError(f"{translate('Unsafe stack assembly')}: {path}")
+    try:
+        if not path.is_file():
+            raise ValueError
+        saved = json.loads(path.read_text())
+        expected = saved['expected_installation_ids']
+        services = saved['services']
+        if (saved['schema_version'] != 1 or saved['primary_vmid'] != primary_id
+                or not isinstance(services, list) or not isinstance(expected, dict)
+                or not isinstance(saved['template'], dict) or not isinstance(saved['deployment'], dict)):
+            raise ValueError
+        ids = [int(str(m['vmid'])) for m in services]
+        if (primary_id not in ids or len(set(ids)) != len(ids) or any(vmid < 100 for vmid in ids)
+                or set(expected) != {str(vmid) for vmid in ids}):
+            raise ValueError
+        for identity in expected.values():
+            uuid.UUID(str(identity))
+        return saved, ids
+    except (KeyError, TypeError, ValueError, RecursionError):
+        # A decode or conversion error can contain private journal values.
+        raise ValueError(f"{translate('Incompatible stack assembly')}: {path}") from None
+
+
 def resume_assembly(root, primary_id):
     path = location(root, primary_id).parent / 'stack-assembly.json'
-    if path.is_symlink():
-        raise ValueError(translate('Unsafe stack assembly'))
-    saved = json.loads(path.read_text())
-    ids = [int(m['vmid']) for m in saved['services']]
-    if (saved.get('schema_version') != 1 or saved['primary_vmid'] != primary_id
-            or primary_id not in ids or len(set(ids)) != len(ids)
-            or set(saved['expected_installation_ids']) != {str(vmid) for vmid in ids}):
-        raise ValueError(translate('Incompatible stack assembly'))
+    saved, ids = _read_assembly(path, primary_id)
     for vmid in ids:
         expected = saved['expected_installation_ids'][str(vmid)]
         if read(root, vmid)['installation_id'] != expected:
@@ -927,6 +973,25 @@ def api_hash(config):
     return sha(json.dumps(json.loads(config), sort_keys=True, separators=(',', ':')).encode())
 
 
+def unpublished_member(record):
+    """A child kept before publication, not a member of a published stack."""
+    return (record.get('status') in ('assembling', 'installing', 'failed')
+            and (record.get('deployment') or {}).get('stack_managed') is True
+            and not (record.get('stack') or record.get('stack_member')))
+
+
+def pending_assembly_members(root):
+    """An interrupted publication can hold members beyond the journal's own VMID."""
+    pending = set()
+    for directory in root.iterdir():
+        if directory.name.isdecimal():
+            journal = location(root, int(directory.name)).parent / 'stack-assembly.json'
+            if journal.is_symlink() or journal.exists():
+                _, ids = _read_assembly(journal, int(directory.name))
+                pending.update(ids)
+    return pending
+
+
 def reconcile(root, resources, configs):
     """Caller holds lock and fetched a complete cluster inventory and configs."""
     if not isinstance(resources, list):
@@ -937,17 +1002,7 @@ def reconcile(root, resources, configs):
             raise ValueError(translate('Incomplete or incompatible Proxmox inventory'))
     present = {int(r['vmid']): r for r in resources if r.get('type') in ('lxc', 'qemu')}
     decisions = []
-    pending = set()
-    for directory in root.iterdir():
-        if directory.name.isdecimal():
-            journal = location(root, int(directory.name)).parent / 'stack-assembly.json'
-            if journal.is_symlink():
-                raise ValueError(translate('Unsafe stack assembly'))
-            if journal.exists():
-                saved = json.loads(journal.read_text())
-                if saved.get('schema_version') != 1:
-                    raise ValueError(translate('Incompatible stack assembly'))
-                pending.update(int(vmid) for vmid in saved['expected_installation_ids'])
+    pending = pending_assembly_members(root)
     # Plan everything before removing anything: malformed records fail closed.
     for directory in sorted(root.iterdir()):
         if not directory.name.isdecimal():

@@ -27,6 +27,8 @@ jobs:
         run: pip install requests Pillow
 
       - name: ⚙️ Generate json/helpers_cache.json
+        env:
+          COMMUNITY_SCRIPTS_TOKEN: ${{ secrets.COMMUNITY_SCRIPTS_TOKEN }}
         run: python .github/scripts/generate_helpers_cache.py
 
       - name: 📤 Commit and push if updated

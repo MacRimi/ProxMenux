@@ -48,6 +48,10 @@ def gpus(root: Path = Path("/")) -> dict[str, Any]:
     vendors = {"0x8086": "intel", "0x1002": "amd"}
     found: dict[str, Any] = {"intel": [], "amd": [], "nvidia": False, "amd_gfx_target": None}
     for node in sorted((root / "sys/class/drm").glob("renderD*")):
+        # An SR-IOV Virtual Function bound on the host is a slice of its PF,
+        # kept for VMs, never a GPU of its own.
+        if os.path.lexists(node / "device/physfn"):
+            continue
         vendor = vendors.get(_sysfs(node / "device/vendor").lower())
         if vendor:
             found[vendor].append(f"/dev/dri/{node.name}")
@@ -211,12 +215,18 @@ def peripheral_path(path):
         r'/dev/(apex_[0-9]+|accel/accel[0-9]+|ttyUSB[0-9]+|ttyACM[0-9]+|bus/usb/[0-9]{3}/[0-9]{3})', path) is not None
 
 
+# The ALSA nodes the kernel creates in /dev/snd, one per name; never the
+# directory itself or its by-id and by-path links.
+SOUND_NODE = (r'snd/(?:controlC[0-9]+|pcmC[0-9]+D[0-9]+[cp]|hwC[0-9]+D[0-9]+|midiC[0-9]+D[0-9]+'
+              r'|umpC[0-9]+D[0-9]+|comprC[0-9]+D[0-9]+|seq|timer)')
+
+
 def system_path(path):
     """Fixed nodes the kernel always presents the same way. They carry no
     identity beyond their device numbers, so there is no sysfs to interrogate:
     the numbers and the permissions are the whole record."""
     return isinstance(path, str) and re.fullmatch(
-        r'/dev/(kvm|fuse|net/tun|video[0-9]+|sg[0-9]+)', path) is not None
+        rf'/dev/(?:kvm|fuse|net/tun|video[0-9]+|sg[0-9]+|{SOUND_NODE})', path) is not None
 
 
 def block_path(path):

@@ -141,16 +141,42 @@ def temperatures(max_age=LIVE_MAX_AGE):
     return reading
 
 
-def cpu_sensor(readings=None):
-    """(name, temperature) of the CPU's sensor, or (None, 0) when the host
-    has none. Sensors of other devices are never taken for it."""
-    readings = temperatures() if readings is None else readings
+# Drivers with one sensor device per processor. psutil lists the readings of
+# every device of a driver under its name, one processor after another.
+PER_PROCESSOR_DRIVERS = ('coretemp', 'k10temp', 'zenpower')
+
+
+def _cpu_sensor_name(readings):
     found = [(cpu_sensors.rank(name), name) for name, entries in readings.items() if entries]
     found = [entry for entry in found if entry[0] is not None]
-    if not found:
+    return min(found)[1] if found else None
+
+
+def cpu_packages(readings=None):
+    """The temperature of each processor, in order, from the CPU's sensor; []
+    when the host has none. Each processor counts once: its package reading
+    (Intel "Package id N"), or the first reading of its device (AMD Tctl)."""
+    readings = temperatures() if readings is None else readings
+    name = _cpu_sensor_name(readings)
+    if name is None:
+        return []
+    entries = readings[name]
+    if name not in PER_PROCESSOR_DRIVERS:
+        return [entries[0].current]
+    packages = ([entry for entry in entries if (entry.label or '').startswith('Package id')]
+                or [entry for entry in entries if entry.label == entries[0].label])
+    return [entry.current for entry in packages]
+
+
+def cpu_sensor(readings=None):
+    """(name, temperature) of the CPU's sensor, or (None, 0) when the host
+    has none: with several processors, the hottest. Sensors of other devices
+    are never taken for it."""
+    readings = temperatures() if readings is None else readings
+    packages = cpu_packages(readings)
+    if not packages:
         return None, 0
-    name = min(found)[1]
-    return name, readings[name][0].current
+    return _cpu_sensor_name(readings), max(packages)
 
 
 def cpu_temperature(readings=None):

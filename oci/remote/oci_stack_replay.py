@@ -12,8 +12,8 @@ import oci_gpu_devices
 import oci_halt_relay
 import oci_image_names
 import oci_nested_mounts
-from oci_installation_state import (disk_size_gb, proxmox_mount_options, transient_image_volumes,
-                                    unmounted_image_volumes)
+from oci_installation_state import (disk_size_gb, image_environment, proxmox_mount_options,
+                                    transient_image_volumes, unmounted_image_volumes)
 import oci_runtime_settings
 import oci_usb_passthrough
 from oci_ui import translate
@@ -111,7 +111,7 @@ def immich_record(record):
         devices.append({'kind': 'character-device', 'host_path': path, 'container_path': path,
                         'gid_strategy': 'host-device-gid', 'mode': fields.get('mode', '0660'),
                         'drm_vendor_ids': vendors})
-    if projection['preserved_raw_runtime'] and not cuda:
+    if untranslated(projection) and not cuda:
         raise ValueError(translate('Immich runtime without a validated translation'))
     if cuda:
         import oci_accelerators
@@ -128,9 +128,39 @@ def immich_record(record):
         result['deployment']['environment'] = [e for e in result['deployment']['environment']
                                              if e['name'] != 'NVIDIA_DRIVER_CAPABILITIES']
         result['deployment']['environment'].append({'name': 'NVIDIA_DRIVER_CAPABILITIES', 'value': capabilities})
+    with_plain_variables(record, result, {'devices': devices})
     result['deployment']['machine_learning'] = copy.deepcopy(record['deployment'].get('machine_learning', {}))
     if 'video_transcoding' in record['deployment']:
         result['deployment']['video_transcoding'] = copy.deepcopy(record['deployment']['video_transcoding'])
+    return result
+
+
+def untranslated(projection):
+    """The raw lines of a member besides the plain lxc.environment lines: the
+    variables of those are carried by with_plain_variables."""
+    return [line for line in projection['preserved_raw_runtime'] if not line.startswith('lxc.environment: ')]
+
+
+def with_plain_variables(record, result, deployment):
+    """The converted member with the variables the user set in Proxmox as
+    plain lxc.environment lines, each with the value LXC gives it. The rebuilt
+    member does not keep those lines, so its record carries the variables. In
+    the dynamic NVIDIA profile its own lines stay the engine's."""
+    import oci_accelerators
+    config = record['observed']['config']
+    plain = oci_accelerators.plain_environment(config, deployment)
+    if not plain:
+        return result
+    values = {}
+    for line in oci_accelerators.with_plain_environment(config, deployment).decode().splitlines():
+        key, _, value = line.partition(': ')
+        entries = [value] if key == 'lxc.environment.runtime' else value.split('\0') if key == 'env' else []
+        for entry in entries:
+            name, _, content = entry.partition('=')
+            values[name] = content
+    result['deployment']['environment'] = (
+        [item for item in result['deployment']['environment'] if item['name'] not in plain]
+        + [{'name': name, 'value': values[name], 'sensitive': True} for name in plain])
     return result
 
 
@@ -269,9 +299,12 @@ def translated_devices(projection):
     and the fixed nodes of the kernel (/dev/net/tun, /dev/fuse...). Anything
     else has no translation and stops the update before it starts."""
     devices = []
-    for item in projection['native_devices']:
-        fields = oci_gpu_devices.device_fields(item['value'])
+    lines = [oci_gpu_devices.device_fields(item['value']) for item in projection['native_devices']]
+    paths = {fields.get('path') for fields in lines}
+    for fields in lines:
         path = fields.get('path')
+        if oci_gpu_devices.sound_link(path, paths):
+            continue
         if not oci_gpu_devices.known_path(path):
             raise ValueError(translate('The stack contains devices or directives without a translation'))
         devices.append(peripheral_device(fields))
@@ -291,7 +324,7 @@ def recorded_usb(record):
 
 def with_devices(record, result):
     result['deployment']['devices'] = translated_devices(normalize(record)) + recorded_usb(record)
-    return result
+    return with_plain_variables(record, result, {})
 
 
 def nextcloud_record(record):
@@ -362,6 +395,9 @@ def portable_record(record, profile):
         deployment['ostype'] = 'unmanaged'
     if record['deployment'].get('custom_lxc'):
         deployment['custom_lxc'] = copy.deepcopy(record['deployment']['custom_lxc'])
+    # This is an application preference, not part of the native evidence.
+    if 'updates_blocked' in record['deployment']:
+        deployment['updates_blocked'] = record['deployment']['updates_blocked']
     # The image cache finds the archives of this member by the installer's name.
     if group := oci_image_names.archive_group(record):
         deployment['archive_group'] = group
@@ -404,7 +440,7 @@ def official_application_profile(record, adapter, adapted_entrypoints):
     recipe = record['deployment']['rootfs_replay']
     if recipe['adapter'] != adapter:
         raise ValueError(translate('Stack adapter not recognized by the translator'))
-    if projection.get('preserved_raw_runtime'):
+    if untranslated(projection):
         raise ValueError(translate('The stack contains devices or directives without a translation'))
     translated_devices(projection)
     runtime = projection['runtime']
@@ -447,7 +483,7 @@ def nextcloud_installer_profile(record):
     recipe = record['deployment']['rootfs_replay']
     if recipe['adapter'] != 'install_nextcloud_stack.sh':
         raise ValueError(translate('This translator only supports the Nextcloud stack'))
-    if projection.get('preserved_raw_runtime'):
+    if untranslated(projection):
         raise ValueError(translate('The stack contains devices or directives without a translation'))
     translated_devices(projection)
     runtime = projection['runtime']
@@ -676,8 +712,7 @@ def normalize(record):
         resources['cpu_allocation'] = 'quota'
     if resources['cores'] < 1 or resources['memory_mb'] < 1 or resources['swap_mb'] < 0:
         raise ValueError(translate('Invalid resources'))
-    defaults = dict(item.split('=', 1) for item in record['observed'].get('image', {}).get('defaults', {}).get('Env', [])
-                    if isinstance(item, str) and '=' in item)
+    defaults = image_environment(record['observed'].get('image', {}).get('defaults', {}).get('Env'))
     overrides = [item for item in environment if defaults.get(item['name']) != item['value']]
     root_disk = {'storage': rootfs.split(':', 1)[0], 'size_gb': size(options(rootfs).get('size'))}
     if kept := proxmox(options(rootfs)):

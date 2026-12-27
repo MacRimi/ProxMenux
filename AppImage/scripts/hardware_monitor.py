@@ -359,7 +359,8 @@ def build_power_sources(readings=None, ipmi_meter=None, ups_list=None, rapl=None
     sources: List[Dict[str, Any]] = []
 
     watts = _number((ipmi_meter or {}).get('watts'))
-    if watts is not None:
+    has_bmc_meter = watts is not None
+    if has_bmc_meter:
         sources.append({
             'id': 'ipmi', 'kind': 'ipmi', 'scope': 'system', 'watts': watts,
             'label': f"IPMI {ipmi_meter.get('name') or 'Power Meter'}",
@@ -372,6 +373,10 @@ def build_power_sources(readings=None, ipmi_meter=None, ups_list=None, rapl=None
         chip = reading.get('chip') or ''
         label = reading.get('label') or ''
         scope = power_reading_scope(chip)
+        # The ACPI power meter of a server is its BMC meter seen through
+        # ACPI, averaged over a longer interval: one machine, one reading.
+        if scope == 'system' and has_bmc_meter:
+            continue
         text = f"{chip} {label}".strip()
         if scope == 'gpu' and gpu_name:
             text = gpu_name(chip) or text

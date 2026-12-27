@@ -7,15 +7,15 @@ import { useT } from "@/lib/i18n/provider"
 import { OptionSelect } from "./option-select"
 import styles from "./vm-list-layout.module.css"
 
-const columns = ["name", "type", "state", "tags", "ip", "uptime", "cpu", "memory", "disk", "net", "io", "updates"] as const
+const columns = ["name", "type", "imageOs", "state", "tags", "ip", "uptime", "cpu", "memory", "disk", "net", "io", "updates"] as const
 type Column = (typeof columns)[number]
 type SortDirection = "asc" | "desc"
 type ListSort = { column: Column; direction: SortDirection }
 const storageKey = "proxmenux.vmListLayout.v1"
 const identityColumns = ["name", "type"] as const
-const optionalColumns: Column[] = ["state", "tags", "uptime", "net", "io"]
+const optionalColumns: Column[] = ["imageOs", "state", "tags", "uptime", "net", "io"]
 const minimumWidth: Record<Column, number> = {
-  name: 80, type: 66, state: 78, tags: 66, ip: 104, uptime: 94,
+  name: 80, type: 66, imageOs: 110, state: 78, tags: 66, ip: 104, uptime: 94,
   cpu: 44, memory: 52, disk: 42, net: 144, io: 144, updates: 38,
 }
 const maxWidth = 960
@@ -26,11 +26,11 @@ const phoneQuery = "(max-width: 639px)"
 const phoneSpaces = 3
 const phoneDefault: Column[] = ["cpu", "memory", "disk", "updates"]
 const phoneCost: Record<Column, number> = {
-  name: 0, type: 2, state: 2, tags: 1, ip: 2, uptime: 1,
+  name: 0, type: 2, imageOs: 2, state: 2, tags: 1, ip: 2, uptime: 1,
   cpu: 1, memory: 1, disk: 1, net: 2, io: 2, updates: 0,
 }
 const phoneTracks: Record<Column, string> = {
-  name: "minmax(0, 1fr)", type: "84px", state: "92px", tags: "56px", ip: "112px", uptime: "56px",
+  name: "minmax(0, 1fr)", type: "84px", imageOs: "112px", state: "92px", tags: "56px", ip: "112px", uptime: "56px",
   cpu: "52px", memory: "52px", disk: "52px", net: "104px", io: "104px", updates: "44px",
 }
 const phoneUsed = (selection: Column[]) => selection.reduce((total, key) => total + phoneCost[key], 0)
@@ -58,6 +58,7 @@ function usePhone() {
 const tracks: Record<Column, [string, string?, string?]> = {
   name: ["minmax(92px, 1.8fr)", "minmax(84px, 1fr)", "minmax(68px, 1fr)"],
   type: ["88px", "84px", "58px"],
+  imageOs: ["minmax(152px, 1fr)", "136px"],
   state: ["86px", "82px"],
   tags: ["70px", "66px"],
   ip: ["minmax(118px, 1fr)"],
@@ -179,7 +180,7 @@ export function useVmListLayout() {
     }),
     setSort: (sort: ListSort | null) => change((current) => ({ ...current, sort })),
     cycleSort: (column: Column) => change((current) => {
-      const first = ["name", "type", "state", "tags", "ip"].includes(column) ? "asc" : "desc"
+      const first = ["name", "type", "imageOs", "state", "tags", "ip"].includes(column) ? "asc" : "desc"
       const second = first === "asc" ? "desc" : "asc"
       const sort: ListSort | null = current.sort?.column !== column ? { column, direction: first }
         : current.sort.direction === first ? { column, direction: second } : null
@@ -293,7 +294,8 @@ export function VmListColumnPicker({ id, open, layout }: { id: string; open: boo
             && identityColumns.some((item) => layout.hidden.includes(item))
           const full = layout.phone && !visible && phoneCost[key] > layout.phoneFree
           return (
-            <label key={key} className={`flex min-h-11 items-center gap-2 text-sm sm:min-h-9 ${full ? "text-muted-foreground" : ""}`}>
+            <label key={key} title={key === "imageOs" ? t("vmLxc.layout.imageOsHelp") : undefined}
+              className={`flex min-h-11 items-center gap-2 text-sm sm:min-h-9 ${full ? "text-muted-foreground" : ""}`}>
               <input type="checkbox" checked={visible} disabled={(visible && required) || full}
                 onChange={() => layout.toggleColumn(key)} className="size-4 accent-primary" />
               {t(`vmLxc.layout.columns.${key}`)}
@@ -430,7 +432,7 @@ export function VmListGrid({ layout, headings: showHeadings = true, children }: 
                 <GripVertical aria-hidden="true" className="pointer-events-none size-3.5" />
               </button>
               <button type="button" className={styles.heading} data-sort-column={column} data-sort-direction={direction}
-                aria-label={sortLabel} aria-pressed={Boolean(direction)} title={t("vmLxc.layout.sortColumn", { column: label })}
+                aria-label={sortLabel} aria-pressed={Boolean(direction)} title={column === "imageOs" ? t("vmLxc.layout.imageOsHelp") : t("vmLxc.layout.sortColumn", { column: label })}
                 aria-keyshortcuts="Shift+ArrowLeft Shift+ArrowRight"
                 ref={(node) => { if (node) headings.current.set(column, node); else headings.current.delete(column) }}
                 onClick={() => layout.cycleSort(column)} onKeyDown={(event) => moveByKeyboard(event, column)}>
@@ -503,7 +505,7 @@ export function VmCardTooltip({ label, children }: { label: string; children: Re
       </Tooltip.Trigger>
       <Tooltip.Portal>
         <Tooltip.Content sideOffset={6} collisionPadding={8}
-          className="pointer-events-none z-50 max-w-72 rounded-md border border-border bg-popover px-2 py-1 text-xs text-popover-foreground shadow-sm">
+          className="pointer-events-none z-50 max-w-72 [overflow-wrap:anywhere] rounded-md border border-border bg-popover px-2 py-1 text-xs text-popover-foreground shadow-sm">
           {label}
         </Tooltip.Content>
       </Tooltip.Portal>

@@ -86,6 +86,43 @@ def ensure_config_dir():
     CONFIG_DIR.mkdir(parents=True, exist_ok=True)
 
 
+def _new_auth_config():
+    return {
+        "enabled": False,
+        "username": None,
+        "password_hash": None,
+        "declined": False,
+        "configured": False,
+        "totp_enabled": False,
+        "totp_secret": None,
+        "backup_codes": [],
+        "api_tokens": [],
+        "revoked_tokens": [],
+        "display_name": None,
+        "users": [],
+    }
+
+
+# An auth.json that exists but cannot be read is not a new installation:
+# the Monitor stays closed (password mode with no account, so nobody signs
+# in) until it is reset from the ProxMenux menu. This configuration is never
+# written back (see save_auth_config).
+UNREADABLE_KEY = "unreadable"
+UNREADABLE_MESSAGE = ("The authentication file of ProxMenux Monitor cannot be read. "
+                      "Reset it from the ProxMenux menu: Reset ProxMenux Monitor Password.")
+
+
+def _unreadable_auth_config():
+    config = _new_auth_config()
+    config.update({"enabled": True, "configured": True, UNREADABLE_KEY: True})
+    return config
+
+
+def auth_config_unreadable(config=None):
+    config = load_auth_config() if config is None else config
+    return config.get(UNREADABLE_KEY) is True
+
+
 def load_auth_config():
     """
     Load authentication configuration from file.
@@ -95,53 +132,30 @@ def load_auth_config():
     administrator, so an older version and the menu keep finding it.
     API tokens, the revocation list and the JWT secret are shared.
     """
-    if not AUTH_CONFIG_FILE.exists():
-        return {
-            "enabled": False,
-            "username": None,
-            "password_hash": None,
-            "declined": False,
-            "configured": False,
-            "totp_enabled": False,
-            "totp_secret": None,
-            "backup_codes": [],
-            "api_tokens": [],
-            "revoked_tokens": [],
-            "display_name": None,
-            "users": [],
-        }
+    if not os.path.lexists(AUTH_CONFIG_FILE):
+        return _new_auth_config()
 
     try:
         with open(AUTH_CONFIG_FILE, 'r') as f:
             config = json.load(f)
-            # Ensure all required fields exist
-            config.setdefault("declined", False)
-            config.setdefault("configured", config.get("enabled", False) or config.get("declined", False))
-            config.setdefault("totp_enabled", False)
-            config.setdefault("totp_secret", None)
-            config.setdefault("backup_codes", [])
-            config.setdefault("api_tokens", [])
-            config.setdefault("revoked_tokens", [])
-            config.setdefault("display_name", None)
+        if not isinstance(config, dict):
+            raise ValueError("auth.json does not hold a configuration")
+        # Ensure all required fields exist
+        config.pop(UNREADABLE_KEY, None)
+        config.setdefault("declined", False)
+        config.setdefault("configured", config.get("enabled", False) or config.get("declined", False))
+        config.setdefault("totp_enabled", False)
+        config.setdefault("totp_secret", None)
+        config.setdefault("backup_codes", [])
+        config.setdefault("api_tokens", [])
+        config.setdefault("revoked_tokens", [])
+        config.setdefault("display_name", None)
         if _normalize_users(config):
             save_auth_config(config)
         return config
     except Exception as e:
         print(f"Error loading auth config: {e}")
-        return {
-            "enabled": False,
-            "username": None,
-            "password_hash": None,
-            "declined": False,
-            "configured": False,
-            "totp_enabled": False,
-            "totp_secret": None,
-            "backup_codes": [],
-            "api_tokens": [],
-            "revoked_tokens": [],
-            "display_name": None,
-            "users": [],
-        }
+        return _unreadable_auth_config()
 
 
 # ── Local accounts ────────────────────────────────────────────────────
@@ -370,18 +384,31 @@ def _token_owner(entry, config):
 
 def save_auth_config(config):
     """Save authentication configuration to file, with the main administrator
-    repeated at the top level (see load_auth_config)."""
+    repeated at the top level (see load_auth_config). The file is replaced
+    in one step, so a reader never finds it half written."""
+    if config.get(UNREADABLE_KEY):
+        print("Error saving auth config: auth.json cannot be read; reset it from the ProxMenux menu")
+        return False
     ensure_config_dir()
     primary = _primary(config)
     if primary:
         for field in USER_FIELDS:
             config[field] = primary.get(field)
+    tmp = AUTH_CONFIG_FILE.with_name(f".{AUTH_CONFIG_FILE.name}.{os.getpid()}.{threading.get_ident()}.tmp")
     try:
-        with open(AUTH_CONFIG_FILE, 'w') as f:
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, 'w') as f:
             json.dump(config, f, indent=2)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, AUTH_CONFIG_FILE)
         return True
     except Exception as e:
         print(f"Error saving auth config: {e}")
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
         return False
 
 
@@ -392,6 +419,20 @@ def save_auth_config(config):
 # read_only  no account: anyone who reaches it can look; nothing runs or changes.
 # open       no account and no limits, chosen knowing the risk.
 ACCESS_MODES = ("undecided", "password", "proxmox", "read_only", "open")
+
+# The host can restore sign-in without editing either credential file or
+# contacting the provider. A stale write of auth.json cannot undo the choice.
+LOGIN_POLICY_LOCK = threading.RLock()
+
+
+def oidc_only():
+    return os.path.lexists(CONFIG_DIR / "oidc-only")
+
+
+def pve_sign_in_enabled(config=None):
+    config = load_auth_config() if config is None else config
+    return bool(config.get("pve_auth")) and not oidc_only()
+
 
 # A new installation writes a one-time code here and shows it in the console;
 # the first-run screen asks for it before anyone can decide for the owner.
@@ -571,6 +612,13 @@ def choose_access_mode(mode):
     always did."""
     if mode not in ("read_only", "open"):
         return False, "Unknown access mode"
+    with LOGIN_POLICY_LOCK:
+        if oidc_only():
+            return False, "Restore password sign-in before removing the local account."
+        return _remove_local_accounts(mode)
+
+
+def _remove_local_accounts(mode):
     config = load_auth_config()
     _remember_primary(config)
     config.update({
@@ -604,6 +652,9 @@ def _get_jwt_secret():
     Audit Tier 4 #22.
     """
     config = load_auth_config()
+    if config.get(UNREADABLE_KEY):
+        # Nothing signed before can be checked; nothing is saved.
+        return secrets.token_urlsafe(48)
     sec = config.get("jwt_secret")
     if isinstance(sec, str) and len(sec) >= 32:
         _audit_api_tokens_against_jwt_secret(sec)
@@ -845,7 +896,7 @@ def _token_user(payload):
     return None
 
 
-def verify_token_full(token):
+def verify_token_full(token, *, require_oidc=False):
     """Like `verify_token` but also returns the `scope` claim.
 
     Returns `(username, scope)` on success, `(None, None)` otherwise.
@@ -856,7 +907,7 @@ def verify_token_full(token):
     """
     pve_session = _pve_ticket_session(token) if token else None
     if pve_session is not None:
-        return pve_session
+        return (None, None) if require_oidc else pve_session
     if not JWT_AVAILABLE or not token:
         _log_auth_failure_throttled("Session rejected: missing token or verifier unavailable")
         return None, None
@@ -874,6 +925,8 @@ def verify_token_full(token):
         except (jwt.MissingRequiredClaimError, jwt.InvalidAudienceError, jwt.InvalidIssuerError):
             payload = jwt.decode(token, _get_jwt_secret(), algorithms=[JWT_ALGORITHM])
         if not _session_is_current(payload):
+            return None, None
+        if require_oidc and payload.get('auth_method') != 'oidc':
             return None, None
         if payload.get('plugin'):
             # The token of an installed plugin: valid while it is listed,
@@ -1138,10 +1191,12 @@ def get_auth_status():
     return {
         "auth_enabled": mode in ("password", "proxmox"),
         "local_account": mode == "password",
-        "pve_auth": bool(config.get("pve_auth")),
+        "pve_auth": pve_sign_in_enabled(config),
+        "oidc_only": oidc_only(),
         "auth_configured": mode != "undecided",
         "declined": mode == "open",
         "access_mode": mode,
+        "auth_config_unreadable": bool(config.get(UNREADABLE_KEY)),
         "setup_code_required": setup_code_required(config),
         # The account name is told only to a signed-in session (see the route).
         "username": None,
@@ -1163,6 +1218,8 @@ def setup_auth(username, password):
     # setup is marked configured but deliberately has no credentials, so it
     # must remain possible to finish setup later. See audit Tier 1 #4.
     existing = load_auth_config()
+    if existing.get(UNREADABLE_KEY):
+        return False, UNREADABLE_MESSAGE
     if existing.get("users") or (existing.get("username") and existing.get("password_hash")):
         return False, "Authentication is already configured"
 
@@ -1202,6 +1259,8 @@ def setup_auth(username, password):
 def set_pve_auth(enabled):
     """Let Proxmox VE accounts sign in to the Monitor, with or without a local
     account. Without one, turning them off goes through choose_access_mode."""
+    if oidc_only():
+        return False, "Restore password sign-in before changing Proxmox accounts."
     config = load_auth_config()
     if not enabled and access_mode(config) == "proxmox":
         return False, "Choose another way to reach the Monitor first"
@@ -1222,7 +1281,7 @@ def _pve_ticket_session(token):
     import pve_auth
     if not pve_auth.is_ticket(token):
         return None
-    if not load_auth_config().get("pve_auth"):
+    if not pve_sign_in_enabled():
         return (None, None)
     return pve_auth.validate(token)
 

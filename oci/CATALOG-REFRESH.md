@@ -46,10 +46,11 @@ of withdrawn upstream applications. An upstream recipe with the same ID wins.
 
 The first visit uses the bundled/current catalog as its baseline. Additions are
 compared by application ID, not net growth, and only visible installable entries
-are counted, using the same rule as the existing menu. A downloaded catalog is
-acknowledged only after the menu displays it. Exiting during a download therefore
-preserves its news for the next visit. The new-app count remains visible throughout
-the current visit and becomes zero on the next visit after acknowledgement.
+are counted, using the same rule as the existing menu. The count is the
+applications of the displayed catalog that were not there the last time the
+**New applications** list was opened, saved per channel in `CHANNEL-seen.json`.
+Only opening that list acknowledges them: leaving the menu, or a download that
+finishes while it is open, keeps them counted on later visits.
 
 The menu entry is named **New applications**, with the count above when there
 are some. It opens those applications, **Refresh catalog** and **Added in the last 30

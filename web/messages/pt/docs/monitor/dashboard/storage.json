@@ -24,7 +24,6 @@
   "topRow": {
     "heading": "Linha superior: resumo do armazenamento",
     "intro": "Ao abrir, quatro cartões resumem capacidade total, utilização local, utilização remota e inventário de discos físicos. Dão respostas rápidas; os cartões abaixo contêm os detalhes. Para verificar o host, os administradores podem selecionar “Analisar espaço” acima dos cartões. Para um contêiner LXC ou uma VM em execução, o mesmo botão aparece abaixo do indicador de uso do disco na tela de detalhes.",
-    "imageAlt": "Aba Armazenamento com quatro cartões: capacidade total, utilização local, utilização remota e discos físicos",
     "imageCaption": "Linha superior: capacidade total e número de discos, bytes usados localmente e remotamente e discos físicos por tipo com resumo do estado.",
     "headerCard": "Cartão",
     "headerWhat": "O que mostra",
@@ -68,7 +67,7 @@
   },
   "zfs": {
     "heading": "Cartão ZFS Pools",
-    "intro": "Aparece apenas com ZFS instalado e pelo menos um pool. Cada linha mostra um pool com estado, tamanho, espaço alocado e livre e ícone de estado:",
+    "intro": "Aparece apenas com ZFS instalado e pelo menos um pool. O resumo do armazenamento e este cartão mostram o tamanho total, o espaço alocado e o espaço livre de todos os pools ZFS importados, inclusive os que não estão configurados como armazenamento no Proxmox. Os totais aparecem separadamente quando há dados de todos os pools. Cada linha mostra um pool com estado, tamanho, espaço alocado e livre e ícone de estado:",
     "items": [
       "<strong>ONLINE</strong> — verde. Tudo saudável.",
       "<strong>DEGRADED</strong> — amarelo. O pool fornece dados, mas pelo menos um dispositivo está indisponível; é necessário tratar da substituição.",

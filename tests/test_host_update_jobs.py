@@ -29,6 +29,13 @@ def wait(predicate, timeout=6):
         time.sleep(.01)
 
 
+def wait_started(job, events):
+    # The shell can create the file before writing a line, and can write it
+    # before the owner has returned from Popen and begun accepting input.
+    wait(lambda: job.state == 'running' and job.master is not None
+         and events.exists() and events.read_bytes().startswith(b'started\n'))
+
+
 class Jobs(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -60,7 +67,7 @@ class Jobs(unittest.TestCase):
 
     def test_real_worker_finishes_post_steps_without_any_viewer(self):
         job = self.start()
-        wait(self.events.exists)
+        wait_started(job, self.events)
         self.assertEqual(self.events.read_text().splitlines(), ['started'])
         self.finish(job)
         self.assertEqual(self.events.read_text().splitlines(), ['started', 'final-step'])
@@ -69,7 +76,7 @@ class Jobs(unittest.TestCase):
 
     def test_same_id_is_idempotent_and_other_id_cannot_start(self):
         first = self.start()
-        wait(self.events.exists)
+        wait_started(first, self.events)
         with patch.object(jobs.subprocess, 'Popen') as spawn:
             self.assertIs(self.start(), first)
             with self.assertRaises(jobs.JobConflict):
@@ -142,7 +149,7 @@ class Jobs(unittest.TestCase):
 
     def test_explicit_viewer_cancel_and_terminal_control_cannot_kill_host(self):
         job = self.start()
-        wait(self.events.exists)
+        wait_started(job, self.events)
         with patch.object(jobs.os, 'killpg') as signals:
             for value in ({'type':'cancel'}, '\x03', 'paste\x1a', '\x1c'):
                 with self.assertRaises(ValueError):
@@ -152,7 +159,7 @@ class Jobs(unittest.TestCase):
 
     def test_partial_interaction_replays_and_can_only_be_answered_once(self):
         job = self.start()
-        wait(self.events.exists)
+        wait_started(job, self.events)
         identity = 'host-fixture-' + os.urandom(8).hex()
         target = Path('/tmp/proxmenux_response_' + identity)
         self.addCleanup(lambda: target.unlink(missing_ok=True))
@@ -173,7 +180,7 @@ class Jobs(unittest.TestCase):
 
     def test_symlink_response_is_not_overwritten(self):
         job = self.start()
-        wait(self.events.exists)
+        wait_started(job, self.events)
         identity = 'host-fixture-' + os.urandom(8).hex()
         target = Path('/tmp/proxmenux_response_' + identity)
         target.symlink_to(self.events)
@@ -310,7 +317,7 @@ class Routes(unittest.TestCase):
     def test_real_route_disconnect_401_then_relogin_replays_one_job(self):
         self.attach(dict(resume=False),self.ticket().json['ticket'])
         job=jobs.get('job-1')
-        wait(self.events.exists)
+        wait_started(job, self.events)
         self.assertEqual(self.client.get('/api/host-update-jobs',headers={'Authorization':'Bearer expired'}).status_code,401)
         self.assertEqual(self.client.get('/api/host-update-jobs',headers={'Authorization':'Bearer valid'}).json['jobs'][0]['id'],job.id)
         with patch.object(jobs.subprocess,'Popen') as spawn:

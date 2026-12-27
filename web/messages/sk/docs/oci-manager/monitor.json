@@ -142,6 +142,10 @@
               [
                 "Plánované aktualizácie",
                 "Obraz sa aktualizuje v zvolenom čase iba vtedy, keď register zverejní nový obraz; voliteľne až po uplynutí 1, 3, 7 alebo 14 dní od jeho vydania. Nastavenia zmenené v Proxmoxe sa zachovajú."
+              ],
+              [
+                "Zablokovať aktualizácie",
+                "Túto možnosť upravte v hlavnom kontajneri. Každý kontajner si ponechá svoj obraz aj počas plánovaných aktualizácií. Upozornenia budete dostávať aj naďalej."
               ]
             ]
           }

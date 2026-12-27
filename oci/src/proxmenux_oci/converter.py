@@ -7,8 +7,6 @@ import re
 from datetime import datetime, timezone
 from typing import Any
 
-import yaml
-
 from .github_source import Repository
 
 
@@ -1555,6 +1553,8 @@ def _first_run_contract(
 
 
 def summarize_readme(repo: Repository, readme: str) -> dict[str, Any]:
+    import yaml
+
     # Parsing the Compose block here also removes infrastructure repositories
     # that happen to share LinuxServer's docker-* naming convention.
     compose_text = extract_compose(readme)
@@ -1602,6 +1602,8 @@ def convert_readme(
     revision: str,
     raw_url: str,
 ) -> dict[str, Any]:
+    import yaml
+
     compose_text = extract_compose(readme)
     try:
         compose = yaml.safe_load(compose_text)

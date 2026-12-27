@@ -31,15 +31,15 @@ export default async function VmsLxcsTabPage({
   const messages = (await getMessages({ locale })) as unknown as {
     docs: { monitor: { dashboard: { vmsLxcs: {
       topRow: { memoryItems: string[] }
-      inventory: { rows: string[] }
+      inventory: { rows: string[]; columnsItems: string[] }
       drillIn: {
         liveItems: string[]
         ioItems: string[]
-        resourcesItems: string[]
+        resourcesParts: string[]
         mountTypesItems: string[]
         mountStateItems: string[]
         backupsItems: string[]
-        firewallItems: string[]
+        fwSections: string[]
         lifecycleRows: LifecycleRow[]
       }
       dataCollected: { rows: DataRow[] }
@@ -49,13 +49,14 @@ export default async function VmsLxcsTabPage({
   const v = messages.docs.monitor.dashboard.vmsLxcs
   const memoryItems = v.topRow.memoryItems
   const inventoryRows = v.inventory.rows
+  const inventoryColumnItems = v.inventory.columnsItems
   const liveItems = v.drillIn.liveItems
   const ioItems = v.drillIn.ioItems
-  const resourcesItems = v.drillIn.resourcesItems
+  const resourcesParts = v.drillIn.resourcesParts
   const mountTypesItems = v.drillIn.mountTypesItems
   const mountStateItems = v.drillIn.mountStateItems
   const backupsItems = v.drillIn.backupsItems
-  const firewallItems = v.drillIn.firewallItems
+  const fwSections = v.drillIn.fwSections
   const lifecycleRows = v.drillIn.lifecycleRows
   const dataRows = v.dataCollected.rows
   const whereNextItems = v.whereNext.items
@@ -66,10 +67,7 @@ export default async function VmsLxcsTabPage({
   const green = () => <span className="inline-block w-2 h-2 rounded-full bg-green-500 align-middle mr-1" />
   const amber = () => <span className="inline-block w-2 h-2 rounded-full bg-amber-500 align-middle mr-1" />
   const red = () => <span className="inline-block w-2 h-2 rounded-full bg-red-500 align-middle mr-1" />
-  const greenText = (chunks: React.ReactNode) => <span className="text-green-600 font-semibold">{chunks}</span>
   const amberText = (chunks: React.ReactNode) => <span className="text-amber-600 font-semibold">{chunks}</span>
-  const redText = (chunks: React.ReactNode) => <span className="text-red-600 font-semibold">{chunks}</span>
-  const orangeText = (chunks: React.ReactNode) => <span className="text-orange-600 font-semibold">{chunks}</span>
   const link = (chunks: React.ReactNode) => (
     <Link href="/docs/monitor/dashboard/terminal" className="text-blue-600 hover:underline">{chunks}</Link>
   )
@@ -172,6 +170,16 @@ export default async function VmsLxcsTabPage({
       </ul>
       <p className="mb-6 text-gray-800 leading-relaxed">{t("inventory.clickHint")}</p>
 
+      <h3 className="text-lg font-semibold mt-8 mb-2 text-gray-900">{t("inventory.columnsTitle")}</h3>
+      <p className="mb-4 text-gray-800 leading-relaxed">
+        {t.rich("inventory.columnsBody", { strong, em, code })}
+      </p>
+      <ul className="list-disc pl-6 mb-6 text-gray-800 leading-relaxed space-y-1">
+        {inventoryColumnItems.map((_, idx) => (
+          <li key={idx}>{t.rich(`inventory.columnsItems.${idx}`, { strong, em, code })}</li>
+        ))}
+      </ul>
+
       <Callout variant="tip" title={t("inventory.mobileTitle")}>
         {t("inventory.mobileBody")}
       </Callout>
@@ -186,10 +194,10 @@ export default async function VmsLxcsTabPage({
       <figure className="my-4">
         <Screenshot
           src="/monitor/vms-modal-status.png"
-          alt={t("drillIn.statusImageAlt")}
+          alt={t("drillIn.statusShotAlt")}
         />
         <figcaption className="text-sm text-gray-500 mt-2 text-center italic">
-          {t("drillIn.statusImageCaption")}
+          {t("drillIn.statusShotCaption")}
         </figcaption>
       </figure>
 
@@ -202,8 +210,9 @@ export default async function VmsLxcsTabPage({
           <li key={idx}>{t.rich(`drillIn.liveItems.${idx}`, { strong, em })}</li>
         ))}
       </ul>
+      <p className="mb-4 text-gray-800 leading-relaxed">{t.rich("drillIn.diskAnalyze", { strong })}</p>
 
-      <h4 className="text-base font-semibold mt-6 mb-2 text-gray-900">{t("drillIn.ioTitle")}</h4>
+      <h4 className="text-base font-semibold mt-6 mb-2 text-gray-900">{t("drillIn.ioHeading")}</h4>
       <ul className="list-disc pl-6 mb-4 text-gray-800 leading-relaxed space-y-1">
         {ioItems.map((_, idx) => (
           <li key={idx}>{t.rich(`drillIn.ioItems.${idx}`, { strong })}</li>
@@ -211,17 +220,16 @@ export default async function VmsLxcsTabPage({
       </ul>
 
       <h4 className="text-base font-semibold mt-6 mb-2 text-gray-900">{t("drillIn.resourcesTitle")}</h4>
-      <p className="mb-4 text-gray-800 leading-relaxed">
-        {t.rich("drillIn.resourcesIntro", { code })}
-      </p>
+      <p className="mb-4 text-gray-800 leading-relaxed">{t("drillIn.resourcesBody")}</p>
       <ul className="list-disc pl-6 mb-4 text-gray-800 leading-relaxed space-y-1">
-        {resourcesItems.map((_, idx) => (
-          <li key={idx}>{t.rich(`drillIn.resourcesItems.${idx}`, { strong, code })}</li>
+        {resourcesParts.map((_, idx) => (
+          <li key={idx}>{t.rich(`drillIn.resourcesParts.${idx}`, { strong, code })}</li>
         ))}
       </ul>
+      <p className="mb-4 text-gray-800 leading-relaxed">{t("drillIn.detailsBody")}</p>
 
       <h4 className="text-base font-semibold mt-6 mb-2 text-gray-900">{t("drillIn.ipsTitle")}</h4>
-      <p className="mb-6 text-gray-800 leading-relaxed">{t("drillIn.ipsBody")}</p>
+      <p className="mb-6 text-gray-800 leading-relaxed">{t("drillIn.ipsLxcBody")}</p>
 
       <h3 className="text-lg font-semibold mt-8 mb-2 text-gray-900">{t("drillIn.appTitle")}</h3>
       <p className="mb-4 text-gray-800 leading-relaxed">
@@ -304,7 +312,7 @@ export default async function VmsLxcsTabPage({
       <figure className="my-4">
         <Screenshot
           src="/monitor/vms-modal-backups.png"
-          alt={t("drillIn.backupsImageAlt")}
+          alt={t("drillIn.backupsShotAlt")}
         />
         <figcaption className="text-sm text-gray-500 mt-2 text-center italic">
           {t("drillIn.backupsImageCaption")}
@@ -323,29 +331,28 @@ export default async function VmsLxcsTabPage({
 
       <h3 className="text-lg font-semibold mt-8 mb-2 text-gray-900">{t("drillIn.firewallTitle")}</h3>
 
-      <p className="mb-4 text-gray-800 leading-relaxed">{t("drillIn.firewallIntro")}</p>
+      <p className="mb-4 text-gray-800 leading-relaxed">{t("drillIn.fwIntro")}</p>
 
       <ul className="list-disc pl-6 mb-4 text-gray-800 leading-relaxed space-y-1">
-        {firewallItems.map((_, idx) => (
-          <li key={idx}>
-            {t.rich(`drillIn.firewallItems.${idx}`, {
-              strong,
-              em,
-              code,
-              green: greenText,
-              orange: orangeText,
-              red: redText,
-            })}
-          </li>
+        {fwSections.map((_, idx) => (
+          <li key={idx}>{t.rich(`drillIn.fwSections.${idx}`, { strong })}</li>
         ))}
       </ul>
 
-      <p className="mb-4 text-gray-800 leading-relaxed">
-        {t.rich("drillIn.firewallRefresh", { em, code })}
-      </p>
+      <figure className="my-4">
+        <Screenshot
+          src="/monitor/vms-modal-firewall.png"
+          alt={t("drillIn.fwShotAlt")}
+        />
+        <figcaption className="text-sm text-gray-500 mt-2 text-center italic">
+          {t("drillIn.fwShotCaption")}
+        </figcaption>
+      </figure>
 
-      <Callout variant="info" title={t("drillIn.firewallCalloutTitle")}>
-        {t("drillIn.firewallCalloutBody")}
+      <p className="mb-4 text-gray-800 leading-relaxed">{t.rich("drillIn.fwAccess", { code })}</p>
+
+      <Callout variant="warning" title={t("drillIn.fwNoticeTitle")}>
+        {t("drillIn.fwNoticeBody")}
       </Callout>
 
       <h3 className="text-lg font-semibold mt-8 mb-2 text-gray-900">{t("drillIn.actionBarTitle")}</h3>

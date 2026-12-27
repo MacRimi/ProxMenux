@@ -5,6 +5,16 @@
       "tag": "2026.5.7"
     }
   },
+  "lifecycle": {
+    "update_strategy": "resolve-selected-tag-and-architecture-digest-then-apply-reviewed-native-lxc-update",
+    "version_tracking": [
+      {
+        "repository": "icewhaletech/openclaw",
+        "pattern": "^([0-9]{4})\\.([0-9]+)\\.([0-9]+)$"
+      }
+    ],
+    "change_detection": "compare-compose-sha256-and-resolved-image-digest"
+  },
   "catalog_ui": {
     "architectures": [
       "amd64"

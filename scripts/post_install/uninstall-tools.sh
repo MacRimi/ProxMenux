@@ -846,6 +846,21 @@ uninstall_vfio_iommu() {
 
 ################################################################
 
+# The SR-IOV script owns its whole setup (kernel parameters, boot service,
+# state) and refuses while VMs still use virtual GPUs.
+uninstall_intel_igpu_sriov() {
+    local FUNC_VERSION="1.0"
+    pmx_journal_context "uninstall_intel_igpu_sriov" "$FUNC_VERSION"
+    if SRIOV_ACTION=disable SRIOV_NO_REBOOT_PROMPT=1 bash "$LOCAL_SCRIPTS/gpu_tpu/intel_igpu_sriov.sh"; then
+        NECESSARY_REBOOT=1
+    else
+        msg_warn "$(translate "Intel iGPU SR-IOV was not disabled.")"
+        return 1
+    fi
+}
+
+################################################################
+
 uninstall_amd_fixes() {
     local FUNC_VERSION="1.0"
     pmx_journal_context "uninstall_amd_fixes" "$FUNC_VERSION"
@@ -1305,6 +1320,7 @@ show_uninstall_menu() {
             log2ram) desc="Log2ram (SSD Protection)";;
             amd_fixes) desc="AMD CPU (Ryzen/EPYC) fixes";;
             vfio_iommu) desc="IOMMU/VFIO PCI Passthrough";;
+            intel_igpu_sriov) desc="Intel iGPU SR-IOV (virtual GPUs)";;
             persistent_network) desc="Setting persistent network interfaces";;
             ceph) desc="Ceph (squid) packages + repo";;
             ha) desc="High Availability services (corosync/HA)";;
@@ -1347,10 +1363,10 @@ show_uninstall_menu() {
             clear
             show_proxmenux_logo
             # Preserve legacy return handling for existing uninstallers.
-            # Only ZRAM uses a failure status to signal that its active swap
-            # profile could not be safely removed.
-            if [[ "$tool" == "zram_swap" ]]; then
-                uninstall_zram_swap || failed=1
+            # Only ZRAM and SR-IOV use a failure status, to signal that their
+            # setup was left in place.
+            if [[ "$tool" == "zram_swap" || "$tool" == "intel_igpu_sriov" ]]; then
+                "uninstall_$tool" || failed=1
             else
                 "uninstall_$tool" || true
             fi

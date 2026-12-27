@@ -139,11 +139,24 @@ export default async function ProxmenuxMonitorPage({
         {t.rich("reset.preservedBody", { code, strong })}
       </Callout>
 
+      <Callout variant="info" title={t("reset.unreadableTitle")}>
+        {t.rich("reset.unreadableBody", { code, strong })}
+      </Callout>
+
       <Callout variant="warning" title={t("reset.trustTitle")}>
         {t.rich("reset.trustBody", { code })}
       </Callout>
 
       <p className="mb-6 text-gray-800 leading-relaxed">{t.rich("reset.seeAlso", { link })}</p>
+
+      <h2 className="text-2xl font-semibold mt-10 mb-4 text-gray-900">{t("listen.heading")}</h2>
+      <p className="mb-4 text-gray-800 leading-relaxed">{t.rich("listen.intro", { code })}</p>
+      <ul className="list-disc pl-6 space-y-1 text-gray-800 mb-4">
+        <li>{t.rich("listen.optionAll", { strong })}</li>
+        <li>{t.rich("listen.optionAddress", { strong })}</li>
+        <li>{t.rich("listen.optionLocal", { strong })}</li>
+      </ul>
+      <p className="mb-6 text-gray-800 leading-relaxed">{t.rich("listen.outro", { code })}</p>
 
       <h2 className="text-2xl font-semibold mt-10 mb-4 text-gray-900">{t("files.heading")}</h2>
       <pre className="rounded-md bg-gray-100 p-4 overflow-x-auto text-xs font-mono text-gray-800 leading-relaxed border border-gray-200">{t.raw("files.code") as string}</pre>

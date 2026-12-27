@@ -22,6 +22,7 @@ falls back to asking the user which flow (auto vs custom) to run.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import threading
@@ -250,6 +251,37 @@ def parse_post_install_script(path: Path) -> dict[str, dict[str, str]]:
 # Installed tools loader (backward compat)
 # ---------------------------------------------------------------------------
 
+# v1.1.7 custom post-install wrote these files without registering the
+# tools. Match the entire stock output, including whitespace and markers;
+# the auto installer used different templates. Never persist inferred rows.
+_ETC = Path("/etc")
+_LEGACY_CUSTOM = {
+    "system_limits": {
+        "sysctl.d/99-maxwatches.conf": "079164961679acb0f224f1b98d352a6b127d8b32926616ac86758b1fdd55d836",
+        "security/limits.d/99-limits.conf": "2e059af45996e3dfa552ba6dec9d5c0db5236a00c7b995a088f5fdcb01052e1b",
+        "sysctl.d/99-maxkeys.conf": "9dd3ec24735643c7b4aa48e032573e96092dfdece9fc3d25359e67860d32c69f",
+        "sysctl.d/99-swap.conf": "8202181a97d168f32aee0fe09b9c6f43b296976350981cef9726a530b3c07af8",
+        "sysctl.d/99-fs.conf": "12779921898decbdc7a665670d99296e7560b08f5f9738f44b65f29d600cd78c",
+    },
+    "logrotate": {
+        "logrotate.conf": "67f2fdfcc6ed2c9b9efe5ff01d50bac226c244370d2d59e448f9f520fe7df485",
+    },
+}
+
+
+def _matches_custom_profile(files: dict[str, str]) -> bool:
+    for name, digest in files.items():
+        path = _ETC / name
+        try:
+            if path.is_symlink() or not path.is_file() or path.stat().st_size > 4096:
+                return False
+            if hashlib.sha256(path.read_bytes()).hexdigest() != digest:
+                return False
+        except OSError:
+            return False
+    return True
+
+
 def load_installed_tools(path: Path = _INSTALLED_JSON) -> dict[str, dict[str, Any]]:
     """Load installed_tools.json normalising both the legacy boolean
     shape and the new structured object shape.
@@ -282,6 +314,11 @@ def load_installed_tools(path: Path = _INSTALLED_JSON) -> dict[str, dict[str, An
             # Unknown shape — treat as not installed rather than crash.
             normalized[key] = {"installed": False, "version": "", "source": ""}
 
+    # "detected" routes to auto. Use the custom flow for stock custom profiles.
+    if raw:
+        for key, files in _LEGACY_CUSTOM.items():
+            if key not in normalized and _matches_custom_profile(files):
+                normalized[key] = {"installed": True, "version": "1.0", "source": "custom"}
     _apply_legacy_detectors(normalized)
     return normalized
 
@@ -394,6 +431,19 @@ def _detect_updates(
 # Public API
 # ---------------------------------------------------------------------------
 
+def _profile_state() -> list[tuple[int, int, int] | None]:
+    """Include disappearance and replacement, even with a preserved mtime."""
+    state = []
+    for files in _LEGACY_CUSTOM.values():
+        for name in files:
+            try:
+                info = (_ETC / name).lstat()
+                state.append((info.st_ino, info.st_ctime_ns, info.st_size))
+            except OSError:
+                state.append(None)
+    return state
+
+
 def scan(persist: bool = True) -> dict[str, Any]:
     """Run a full scan and refresh the in-memory cache.
 
@@ -404,6 +454,7 @@ def scan(persist: bool = True) -> dict[str, Any]:
     """
     auto_meta = parse_post_install_script(_AUTO_SCRIPT)
     custom_meta = parse_post_install_script(_CUSTOM_SCRIPT)
+    profile_state = _profile_state()
     installed = load_installed_tools()
     updates = _detect_updates(auto_meta, custom_meta, installed)
 
@@ -416,7 +467,7 @@ def scan(persist: bool = True) -> dict[str, Any]:
     }
 
     with _cache_lock:
-        _cache.update(snapshot)
+        _cache.update(snapshot, profile_state=profile_state)
 
     if persist:
         try:
@@ -495,11 +546,11 @@ def _ensure_fresh_cache() -> None:
             continue
         if mtime > latest_input_mtime:
             latest_input_mtime = mtime
-    if latest_input_mtime == 0.0:
-        return
     with _cache_lock:
         last_scanned = _cache.get("scanned_at", 0.0)
-    if latest_input_mtime > last_scanned:
+        previous = _cache.get("profile_state")
+    profiles_changed = previous is not None and previous != _profile_state()
+    if profiles_changed or latest_input_mtime > last_scanned:
         try:
             scan(persist=True)
         except Exception as e:  # noqa: BLE001 — best-effort refresh

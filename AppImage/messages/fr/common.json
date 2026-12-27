@@ -88,6 +88,10 @@
       "documentation": "Documentation",
       "repository": "Code source",
       "install": "Installer",
+      "installed": "Installée",
+      "alreadyInstalled": "Cette application est déjà installée sur ce nœud. Pour ajouter une autre instance, utilisez « OCI manager Apps » dans le menu ProxMenux.",
+      "checkingInstalled": "Vérification des applications installées…",
+      "checkInstalledError": "Impossible de vérifier quelles applications sont installées sur ce nœud.",
       "installAdvanced": "Installation avancée",
       "runScript": "Exécuter le script",
       "createVm": "Créer la VM",
@@ -225,6 +229,7 @@
     "totalCapacity": "Capacité totale :",
     "physicalDisks": "Disques physiques :",
     "diskSingular": "disque",
+    "diskFew": "disques",
     "diskPlural": "disques",
     "vmLxcStorage": "Stockage VM/LXC",
     "available": "Disponible",
@@ -263,7 +268,15 @@
       "noMatches": "Aucun paquet ne correspond au filtre.",
       "loadFailed": "Impossible de lire les mises à jour disponibles.",
       "new": "Nouveau",
-      "viewList": "Voir les paquets"
+      "viewList": "Voir les paquets",
+      "checkNow": "Vérifier maintenant",
+      "checking": "Vérification…",
+      "checkNowHelp": "Actualise les listes de paquets de l'hôte et recompte les mises à jour en attente. Rien n'est installé.",
+      "checkRunning": "Une vérification est déjà en cours.",
+      "checkBusy": "Une autre opération sur les paquets est en cours sur l'hôte. Réessayez une fois qu'elle sera terminée.",
+      "checkStillRunning": "La vérification est toujours en cours. Le nombre sera mis à jour à la fin.",
+      "checkFailed": "Impossible d'actualiser les listes de paquets. Vérifiez que l'hôte peut joindre ses dépôts.",
+      "noneShort": "Aucune en attente"
     },
     "systemOverview": "Aperçu du système",
     "loadAverage1m": "Charge moyenne (1 min) :",
@@ -391,6 +404,7 @@
     "none": "Aucun",
     "noRemoteStorage": "Aucun stockage distant",
     "diskSingular": "disque",
+    "diskFew": "disques",
     "diskPlural": "disques",
     "allHealthy": "tous sains",
     "criticalCount": "{count} critique(s)",
@@ -1410,6 +1424,34 @@
         "configuredButNotMounted": "Configuré mais non monté"
       }
     },
+    "files": {
+      "title": "Fichiers",
+      "hint": "Aperçu en lecture seule de certains fichiers et journaux système.",
+      "select": "Choisissez un fichier.",
+      "empty": "Aucun fichier compatible trouvé.",
+      "error": "Aperçu indisponible. Actualisez la liste et réessayez.",
+      "filter": "Filtrer les lignes",
+      "find": "Rechercher dans l’aperçu",
+      "context": "Afficher le contexte",
+      "match": "{current} sur {total}",
+      "noMatches": "Aucun résultat",
+      "previous": "Résultat précédent",
+      "next": "Résultat suivant",
+      "editCopy": "Modifier une copie",
+      "copyHint": "Vous pouvez modifier les 200 premières lignes au maximum, sans filtre. Le LXC reste intact. Téléchargez votre copie avant de quitter.",
+      "exact": "Rechercher le texte exact",
+      "with": "Remplacer par",
+      "replaceOne": "Remplacer la sélection",
+      "replace": "Tout remplacer",
+      "saveCopy": "Télécharger la copie",
+      "discard": "Abandonner les modifications de la copie ?",
+      "tooLong": "Le résultat dépasse 65 536 caractères.",
+      "download": "Télécharger les lignes visibles",
+      "noLines": "Aucune ligne à afficher.",
+      "first": "Les 200 premières lignes au maximum",
+      "journal": "Journal système · les 200 dernières entrées au maximum",
+      "last": "Les 200 dernières lignes au maximum"
+    },
     "logs": {
       "header": "Journaux pour {name} (VMID : {vmid})",
       "node": "Nœud",
@@ -1453,12 +1495,25 @@
     "backups": {
       "title": "Sauvegardes",
       "create": "Créer une sauvegarde",
+      "compare": "Comparer les paramètres",
+      "compareFrom": "Sauvegarde de référence",
+      "compareTo": "Comparer avec",
+      "compareCurrent": "Paramètres actuels",
+      "compareHint": "Modifications de la configuration actuelle depuis cette sauvegarde. La comparaison porte sur certains paramètres de Proxmox. Les fichiers et le contenu des disques ne sont pas examinés.",
+      "comparePairHint": "Comparez cette sauvegarde aux paramètres actuels ou à une autre sauvegarde. La comparaison porte sur certains paramètres Proxmox et exclut les fichiers et le contenu des disques.",
+      "compareSame": "Aucune différence entre les paramètres comparés.",
+      "compareChanged": "La sélection a changé ou appartient à une autre machine. Actualisez la liste et réessayez.",
+      "compareIdentity": "Proxmox ne peut pas confirmer que les configurations sélectionnées appartiennent à cette VM ou à ce LXC.",
+      "compareFailed": "Impossible de lire les configurations sélectionnées. Vérifiez le stockage et réessayez.",
       "available": "Sauvegardes disponibles",
       "loading": "Chargement des sauvegardes…",
       "empty": "Aucune sauvegarde trouvée",
       "emptyHint": "Créez votre première sauvegarde avec le bouton ci-dessus",
       "refresh": "Actualiser",
       "refreshFailed": "Impossible d'actualiser les sauvegardes. Actualisez à nouveau pour confirmer leur état actuel.",
+      "partial": "La liste des sauvegardes est incomplète. Certains stockages n’ont pas pu être consultés. Cliquez sur Actualiser pour réessayer.",
+      "stale": "La liste précédente reste affichée, car l’actualisation a échoué. Cliquez sur Actualiser pour réessayer.",
+      "unavailable": "Impossible de consulter tous les stockages de sauvegardes. Cliquez sur Actualiser pour réessayer.",
       "deleteSelected": "Supprimer la sélection ({count})",
       "deletedCount": "{count} sauvegarde(s) supprimée(s).",
       "unconfirmedCount": "La suppression de {count} sauvegarde(s) n'a pas été confirmée. Actualisez la liste et vérifiez les tâches Proxmox avant de réessayer.",
@@ -1466,6 +1521,9 @@
       "selectHint": "Sélectionnez les sauvegardes non protégées (jusqu'à 20 par lot)",
       "selectBackup": "Sélectionner la sauvegarde",
       "protected": "Protégée",
+      "verificationOk": "Dernière vérification PBS réussie",
+      "verificationFailed": "Échec de la dernière vérification PBS",
+      "verificationUnknown": "Aucun résultat de vérification PBS",
       "confirmTitle": "Supprimer {count} sauvegarde(s) ?",
       "confirmDescription": "Ces archives de sauvegarde de la VM/CT {vmid} seront définitivement supprimées. Les sauvegardes protégées sont exclues. Cela ne supprime pas l'invité.",
       "deleting": "Attente de la fin de la suppression des archives sélectionnées par Proxmox…",
@@ -1790,6 +1848,11 @@
       "notAvailableHint": "Le journal de console est configuré lorsque ProxMenux installe le conteneur depuis son image OCI."
     },
     "ociUpdates": {
+      "blockUpdates": "Bloquer les mises à jour",
+      "updatesBlocked": "Mises à jour bloquées",
+      "protectionHelp": "Bloque les mises à jour manuelles et planifiées de toute l’application. La planification est conservée et vous continuez à recevoir les notifications.",
+      "protectionChanged": "L’installation ou ses paramètres de mise à jour ont changé. Rouvrez ce conteneur pour voir son état actuel.",
+      "protectionFailed": "Impossible de confirmer la modification. Rouvrez ce conteneur et vérifiez son état avant de réessayer.",
       "notTracked": "Enregistrez l'application dans l'onglet Application pour suivre son image ici.",
       "installedImage": "Image installée",
       "newImage": "Nouvelle image {image} disponible",
@@ -1903,6 +1966,7 @@
       "runSkippedStatus": "exécution ignorée",
       "reasonStoppedContainer": "Le conteneur est arrêté ; la mise à jour planifiée a été ignorée.",
       "reasonStoppedContainerHistorical": "Le conteneur était arrêté à l'heure de la mise à jour planifiée.",
+      "reasonOciUpdatesBlocked": "La mise à jour planifiée a été ignorée car les mises à jour de cette application étaient bloquées.",
       "reasonOciSnapshots": "Ignorée : le conteneur a des snapshots dans Proxmox. Mettez-le à jour depuis le menu ou le Monitor, qui demandent avant de les supprimer."
     },
     "cronChip": {
@@ -2525,6 +2589,7 @@
       "columns": {
         "name": "Nom",
         "type": "Type · ID",
+        "imageOs": "Image / OS",
         "state": "Statut",
         "tags": "Étiquettes",
         "ip": "Adresse IP",
@@ -2543,6 +2608,7 @@
       "expandVisible": "Développer les éléments visibles",
       "collapseVisible": "Réduire les éléments visibles",
       "visibleColumns": "Colonnes visibles",
+      "imageOsHelp": "Image du conteneur ou système d’exploitation de la VM ou du LXC",
       "keepIdentity": "Gardez Nom ou Type · ID visible.",
       "expandGuest": "Développer {name}",
       "collapseGuest": "Réduire {name}",
@@ -3207,7 +3273,8 @@
         "lvm_repair": "Réparation des en-têtes PV LVM",
         "repo_cleanup": "Nettoyage des dépôts",
         "proxmox_repos": "Dépôts APT Proxmox",
-        "entropy": "Génération d'entropie (haveged)"
+        "entropy": "Génération d'entropie (haveged)",
+        "intel_igpu_sriov": "Intel iGPU SR-IOV"
       },
       "legacy": "ancienne",
       "updateToolTitle": "Mettre à jour {name} vers v{version}",
@@ -3223,7 +3290,8 @@
         "logrotate": "Remplacer logrotate.conf par un profil compatible avec Log2RAM (rotation quotidienne, copytruncate).",
         "systemLimits": "Relever les limites inotify, de descripteurs de fichiers, de clés de processus et de PID à des niveaux professionnels.",
         "memory": "Ajuster le swappiness, les ratios de pages modifiées (dirty) et la proactivité du compactage pour les hôtes de VM, sans remplacer la politique de surallocation mémoire du noyau.",
-        "kernelPanic": "Redémarrer automatiquement en cas de kernel panic / oops / hardlockup ; écrire les vidages sur incident dans /var/crash.",
+        "kernelPanicAuto": "Redémarrage automatique 10 secondes après un kernel panic.",
+        "kernelPanicCustom": "Redémarrage automatique en cas de kernel panic, de kernel oops ou de hardlockup.",
         "aptIpv4": "Forcer APT à utiliser IPv4 pour éviter les blocages sur les hôtes dont la connectivité IPv6 est défaillante.",
         "network": "Ajuster les tampons TCP, somaxconn et le durcissement IPv4, et désactiver rp_filter sur les bridges fw (compatible PVE 9).",
         "bashrc": "Installer et migrer en toute sécurité l'invite Bash et les alias gérés par ProxMenux, en conservant ou en choisissant le style court/complet du répertoire de travail.",
@@ -3279,7 +3347,8 @@
         "lvm_repair": "Réparation des en-têtes PV LVM",
         "repo_cleanup": "Nettoyage des dépôts",
         "proxmox_repos": "Dépôts APT Proxmox",
-        "entropy": "Génération d'entropie (haveged)"
+        "entropy": "Génération d'entropie (haveged)",
+        "intel_igpu_sriov": "Intel iGPU SR-IOV"
       },
       "activeCountOne": "{count} actif",
       "updateCountOne": "{count} mise à jour"
@@ -3377,6 +3446,11 @@
       "saveFailed": "Impossible d'enregistrer les exclusions de disques.",
       "help": "Un disque exclu ne fait l'objet d'aucune lecture planifiée de température ou SMART — pas même une requête d'état d'alimentation — il est donc laissé totalement tranquille. L'ouverture de ses détails SMART le lit toutefois."
     },
+    "miscellaneous": {
+      "title": "Divers",
+      "description": "Afficher Échap, Tab, les flèches, Entrée et Ctrl dans les navigateurs de bureau ainsi que sur les téléphones et tablettes.",
+      "showTerminalKeys": "Afficher les touches du terminal sur tous les appareils"
+    },
     "storageDisplay": {
       "title": "Affichage du stockage",
       "description": "Modifier la disposition des disques sur la page Stockage",
@@ -3395,6 +3469,7 @@
     "invalidTotp": "Code 2FA incorrect",
     "tooManyAttempts": "Trop de tentatives de connexion. Veuillez patienter un moment et réessayer.",
     "loginFailed": "Échec de la connexion",
+    "authFileUnreadable": "ProxMenux Monitor ne peut pas lire son fichier d’authentification. Réinitialisez-le depuis le menu ProxMenux avec « Réinitialiser le mot de passe du ProxMenux Monitor ».",
     "signingIn": "Connexion en cours…",
     "signIn": "Se connecter",
     "twoFactorTitle": "Authentification à deux facteurs",
@@ -4254,7 +4329,7 @@
       },
       "wizard": {
         "introTitle": "Accès à distance sécurisé avec Tailscale",
-        "introDescription": "Déployez une petite passerelle LXC afin que vos appareils puissent atteindre ProxMenux, Proxmox et les réseaux locaux sélectionnés via votre tailnet Tailscale.",
+        "introDescription": "Déployez une petite passerelle afin que vos appareils puissent atteindre ProxMenux, Proxmox et les réseaux locaux sélectionnés via votre tailnet Tailscale.",
         "whatYouGet": "Ce que vous obtenez",
         "benefitMonitorAnywhere": "Ouvrez le Monitor depuis n'importe où sur votre tailnet.",
         "benefitProxmoxUi": "Accédez à l'interface web Proxmox sans exposer le port 8006.",
@@ -4385,6 +4460,92 @@
         "description": "Déployez-la pour accéder à ProxMenux et Proxmox en toute sécurité depuis votre tailnet, sans ouvrir de ports publics.",
         "deploy": "Déployer Secure Gateway"
       },
+      "kind": {
+        "title": "Type de conteneur",
+        "lxc": "LXC (Alpine)",
+        "lxcDescription": "Un petit conteneur Alpine avec Tailscale issu de ses paquets. Mis à jour depuis cette page en un clic.",
+        "oci": "Application OCI, image officielle",
+        "ociDescription": "L'image officielle tailscale/tailscale, exécutée comme Tailscale le documente, sans interface web. Elle se connecte une seule fois, et la clé d'authentification lui parvient par un fichier temporaire qui n'est pas conservé. Proxmox classe les conteneurs d'applications OCI en aperçu technologique.",
+        "ociUnavailable": "Cet hôte Proxmox ne peut pas exécuter de conteneurs d'applications OCI, ou le Monitor n'a pas pu le vérifier.",
+        "ociAlreadyInstalled": "La passerelle OCI officielle est déjà installée sur ce nœud (CT {vmid}).",
+        "badgeLxc": "LXC",
+        "badgeOci": "Application OCI · tailscale/tailscale",
+        "badgeOciOfficial": "OCI · image officielle",
+        "badgeOciCatalog": "OCI · application du catalogue"
+      },
+      "oci": {
+        "description": "Image officielle de Tailscale, installée comme application OCI.",
+        "container": "Conteneur",
+        "version": "Version de Tailscale",
+        "noTailscale": "Tailscale ne répond pas encore dans le conteneur.",
+        "routesAdvertised": "Routes annoncées",
+        "routeApproved": "approuvée",
+        "routePending": "en attente d'approbation",
+        "routeInactive": "inactive sur ce nœud (en attente d'approbation, ou un autre nœud la route)",
+        "exitNode": "Nœud de sortie",
+        "notOnboot": "Ce conteneur ne démarre pas avec Proxmox : après un redémarrage de l'hôte, la passerelle reste arrêtée jusqu'à ce que vous la démarriez.",
+        "connect": "Connecter",
+        "connectTitle": "Connecter Secure Gateway",
+        "connectDescription": "Vérifiez les paramètres avant que Tailscale ne se connecte dans le conteneur {vmid}.",
+        "connecting": "Connexion de Tailscale…",
+        "locating": "Recherche de la passerelle installée…",
+        "installing": "Installation de la passerelle OCI…",
+        "notFound": "L'installateur a terminé, mais la passerelle OCI est introuvable. Si elle a été installée, connectez-la depuis sa carte.",
+        "installFailed": "L'installation n'est pas allée jusqu'au bout, Tailscale n'a donc pas été connecté.",
+        "reviewDescription": "Vérifiez les paramètres finaux avant l'installation de la passerelle OCI.",
+        "reviewNote": "L'installateur s'ouvre dans un terminal. À la fin, le Monitor connecte la passerelle une seule fois avec ces paramètres, en transmettant la clé d'authentification par un fichier temporaire supprimé ensuite, et configure le conteneur pour qu'il démarre avec Proxmox. L'image officielle n'a pas d'interface web : la passerelle se gère depuis cette page.",
+        "advancedInstall": "Installation avancée",
+        "advancedInstallDescription": "L'installateur demande aussi les paramètres facultatifs de l'image. Sans cette option, les valeurs par défaut sont utilisées.",
+        "installTerminalTitle": "Installer Secure Gateway (OCI)",
+        "installTerminalDescription": "Installateur de l'OCI manager pour l'image officielle tailscale/tailscale.",
+        "manageTerminalDescription": "OCI manager pour le conteneur de Secure Gateway.",
+        "updateTerminalTitle": "Mettre à jour Secure Gateway (OCI)",
+        "removeTerminalTitle": "Supprimer Secure Gateway (OCI)",
+        "updateAppTerminalTitle": "Mettre à jour Tailscale (OCI)",
+        "removeAppTerminalTitle": "Supprimer Tailscale (OCI)",
+        "manageAppTerminalDescription": "OCI manager pour le conteneur Tailscale {vmid}.",
+        "checkNow": "Vérifier maintenant",
+        "checking": "Vérification…",
+        "notChecked": "Les mises à jour de l'image n'ont pas encore été vérifiées.",
+        "update": "Mettre à jour l'image",
+        "updateAvailable": "Mise à jour de l'image disponible",
+        "updatesBlocked": "Les mises à jour de ce conteneur sont bloquées dans l'OCI manager.",
+        "officialLoginNote": "Cette passerelle se connecte une seule fois. Si Tailscale est arrêté dans le conteneur, utilisez Activer ; si ses paramètres ont été réinitialisés, utilisez Réappliquer les paramètres ; si elle perd sa session, utilisez Connecter pour la reconnecter.",
+        "bringUp": "Activer",
+        "stoppedNote": "Tailscale est connecté mais arrêté dans ce conteneur, la passerelle ne fonctionne donc pas. Activer le redémarre avec les paramètres de la passerelle, sans clé d'authentification.",
+        "reapplySettings": "Réappliquer les paramètres",
+        "settingsDrift": "Tailscale n'a plus une partie des paramètres de la passerelle ({fields}). Réappliquer les paramètres les rétablit.",
+        "driftFields": {
+          "hostname": "nom d'hôte",
+          "advertiseRoutes": "routes annoncées",
+          "exitNode": "nœud de sortie",
+          "acceptRoutes": "accepter les routes"
+        },
+        "state": {
+          "connected": "Connecté",
+          "needsApproval": "En attente d'approbation",
+          "notLoggedIn": "Non connecté au compte",
+          "stopped": "Arrêté dans Tailscale",
+          "offline": "Non connecté"
+        },
+        "errors": {
+          "alreadyLoggedIn": "Tailscale est déjà connecté dans ce conteneur. Pour utiliser un autre compte, supprimez l'appareil dans la console d'administration de Tailscale, puis reconnectez-le.",
+          "notRunning": "Le conteneur n'est pas en cours d'exécution. Démarrez-le et réessayez.",
+          "notAGateway": "Le conteneur {vmid} n'est pas le Tailscale OCI de ce nœud.",
+          "loginFailed": "Tailscale n'a pas pu se connecter. Vérifiez la clé d'authentification et réessayez ; le conteneur a été conservé.",
+          "invalidInput": "Les paramètres de la passerelle n'ont pas été acceptés. Vérifiez la clé d'authentification, le nom d'hôte et les réseaux, puis réessayez.",
+          "busy": "Une autre opération est en cours sur ce conteneur. Réessayez lorsqu'elle sera terminée.",
+          "notLoggedIn": "Tailscale n'est pas connecté dans ce conteneur. Utilisez Connecter pour le configurer comme passerelle.",
+          "noSettings": "Aucun paramètre de passerelle n'est enregistré pour ce conteneur, il n'y a donc rien à appliquer.",
+          "applyFailed": "Les paramètres de la passerelle n'ont pas pu être appliqués.",
+          "loginOnce": "Cette passerelle ne se connecte qu'une seule fois : sa clé d'authentification ne peut pas être changée tant qu'elle est connectée. Si elle perd sa session, utilisez Connecter pour la reconnecter.",
+          "notConnected": "La clé d'authentification a été acceptée et le conteneur a été enregistré dans le tailnet, mais Tailscale ne s'est pas connecté au serveur de contrôle. Si la clé est à usage unique, elle est maintenant épuisée : supprimez la machine hors ligne dans la console d'administration de Tailscale, puis reconnectez la passerelle avec une nouvelle clé.",
+          "notAnswering": "Tailscale ne répond pas encore dans le conteneur. Patientez un instant et réessayez.",
+          "invalidAuthKey": "La clé d'authentification doit commencer par tskey- et ne pas contenir d'espaces.",
+          "apiTokenNotAuthKey": "Il s'agit d'un jeton d'accès à l'API Tailscale, pas d'une clé d'authentification. Générez une clé d'authentification dans la console d'administration Tailscale (Settings → Keys).",
+          "invalidHostname": "Le nom d'hôte ne peut contenir que des lettres, des chiffres et des tirets, jusqu'à 63 caractères."
+        }
+      },
       "schema": {
         "auth_key": {
           "label": "Clé d'authentification Tailscale",
@@ -4480,7 +4641,8 @@
     },
     "errors": {
       "connectFailed": "Impossible de se connecter au serveur.",
-      "loadFailed": "Impossible de charger les journaux. Veuillez réessayer."
+      "loadFailed": "Impossible de charger les journaux. Veuillez réessayer.",
+      "eventsFailed": "Impossible de charger les événements Proxmox. Les journaux système sont affichés sans eux."
     },
     "cards": {
       "totalEntries": "Total des entrées",
@@ -4664,7 +4826,7 @@
       "groupedAppUpdates": "Notifications groupées de mise à jour des applications — un message complet par analyse au lieu d'un message par application, groupé par LXC avec les versions installées et disponibles.",
       "adminTokenScope": "Portée administrative — l'ouverture d'un terminal du Monitor et la désactivation de l'authentification nécessitent désormais un jeton administrateur complet, de sorte qu'un jeton API en lecture seule délivré à une intégration de supervision reste en lecture seule (signalé par @f3rs3n).",
       "ociAppTab": "Conteneurs OCI dans l'onglet App — un conteneur installé par OCI manager Apps est reconnu à partir de son enregistrement d'installation : l'application et son image, une nouvelle image détectée par digest et un lien vers le dépôt de l'image.",
-      "ociUpdatesTab": "Mises à jour des conteneurs OCI — Mettre à jour et Modifier ouvrent le même parcours que le menu OCI, la sauvegarde prise avant la mise à jour peut être conservée dans un stockage de sauvegardes et l'image peut être mise à jour de façon planifiée.",
+      "ociUpdatesTab": "Mises à jour des conteneurs OCI — Mettre à jour et Modifier ouvrent le même parcours que le menu OCI, la sauvegarde prise avant la mise à jour peut être conservée dans un stockage de sauvegardes et l'image peut être mise à jour de façon planifiée. Depuis le conteneur principal, vous pouvez bloquer les mises à jour et continuer à recevoir les notifications.",
       "ociLogsTab": "Onglet Logs pour les conteneurs OCI — la sortie console de l'application, conservée sur l'hôte et suivie en direct, avec un filtre et un téléchargement. La console Proxmox de ces conteneurs ouvre un shell.",
       "appsUpdateShortcut": "L'icône de mise à jour de la page Apps ouvre directement le conteneur sur son onglet Mises à jour.",
       "webhookHttps": "Les notifications de Proxmox atteignent le Monitor avec HTTPS activé — elles sont livrées sur une adresse uniquement locale et n'échouent plus sur une erreur de certificat.",
@@ -4705,7 +4867,21 @@
       "ociUpdateSafety": "OCI manager Apps — les mises à jour conservent ce que vous modifiez dans Proxmox et répertorient les instantanés Proxmox qu'elles supprimeraient avant de le demander, Modify ajoute un réseau privé et de nouvelles applications telles que Unsloth, Penpot et Documenso rejoignent le catalogue.",
       "notificationDetails": "Notifications : les alertes CPU élevées nomment les processus les plus occupés et Telegram peut envoyer des notifications sans son (contribution de @jcastro), et un service défaillant arrive sous la forme d'un message expliquant pourquoi.",
       "hiddenLogEntries": "Journaux système et GPU — les entrées peuvent être masquées par un texte qu'elles contiennent (suggéré par @ V4ler1an), et les détails du GPU affichent la mémoire qu'il partage avec le système.",
-      "securityHardening": "Sécurité – une clé AI enregistrée n'est envoyée qu'à l'adresse avec laquelle elle a été enregistrée (rapportée par Nguyễn Hưng), et les comptes en lecture seule voient les noms des variables sans leurs valeurs."
+      "securityHardening": "Sécurité – une clé AI enregistrée n'est envoyée qu'à l'adresse avec laquelle elle a été enregistrée (rapportée par Nguyễn Hưng), et les comptes en lecture seule voient les noms des variables sans leurs valeurs.",
+      "guestFirewall": "Pare-feu de chaque VM et LXC — ses règles, alias, ensembles d'adresses IP et options de filtrage sont modifiés à partir de ses détails dans le moniteur (contribution de @Vaso73).",
+      "storageBootDisks": "Stockage – Le Gestionnaire de disques remplace et reflète les disques de démarrage ZFS du Proxmox, et le moniteur affiche ce qui occupe de l'espace sur l'hôte, un LXC ou un VM et le libère après un aperçu (contribution de @jcastro).",
+      "ociUpdateProtection": "OCI manager Apps — les mises à jour d'images d'une application peuvent être bloquées alors qu'elles sont encore annoncées (contribution de @jcastro), les mises à jour conservent ce que vous modifiez dans Proxmox et 27 applications rejoignent le catalogue.",
+      "hardwareMemoryCpu": "Page Matériel – une carte des emplacements mémoire avec chaque module et ce que la carte accepte, ainsi que la température de chaque processeur sur les serveurs avec plusieurs.",
+      "monitorListenAddress": "Adresse d'écoute du Monitor — le Monitor peut accepter les connexions sur toutes les interfaces, sur une adresse de l'hôte ou uniquement sur l'hôte lui-même, derrière un proxy inverse. Elle se choisit dans Paramètres → Adresse d'écoute du Monitor du menu ProxMenux.",
+      "secureGatewayOci": "Secure Gateway dans un LXC ou comme application OCI — la page Sécurité installe le Secure Gateway comme LXC Alpine, par défaut, ou comme application OCI avec l'image officielle de Tailscale, configurée comme Tailscale le documente. Une application Tailscale installée depuis le catalogue est aussi gérée comme passerelle.",
+      "checkHostUpdates": "Vérifier maintenant les mises à jour de l'hôte — la ligne Mises à jour disponibles du tableau de bord et la liste des mises à jour rechargent à la demande les listes de paquets de l'hôte et recomptent les mises à jour.",
+      "intelIgpuSriov": "SR-IOV de l’iGPU Intel — une iGPU Intel prise en charge devient jusqu’à 7 GPU virtuels pour les VM avec le pilote du noyau, depuis le menu GPU ou la carte GPU du Monitor, tandis que l’iGPU reste disponible pour l’hôte et ses conteneurs LXC.",
+      "requireOidc": "Exiger OpenID Connect — un administrateur connecté avec OpenID Connect peut en faire le seul moyen de se connecter au Monitor, et le menu ProxMenux de l’hôte peut rétablir la connexion par mot de passe si le fournisseur tombe en panne (contribution de @jcastro).",
+      "lxcFiles": "Onglet Fichiers des conteneurs LXC — un administrateur peut consulter en lecture seule des journaux et fichiers système choisis ainsi que le journal système d’un LXC en cours d’exécution, filtrer le journal système par service et par priorité, y rechercher avec un compteur de correspondances, suivre un journal et télécharger les lignes visibles. Modifier une copie passe d’une correspondance à l’autre et remplace la sélection ou toutes les correspondances dans une copie locale de 200 lignes au plus ; rien n’est écrit dans le conteneur (contribution de @jcastro).",
+      "guestBackupChecks": "Vérification PBS et comparaison des paramètres dans l’onglet Sauvegardes — chaque sauvegarde PBS d’une VM ou d’un LXC affiche le résultat de sa dernière vérification, et Comparer les paramètres indique les paramètres ajoutés, modifiés ou supprimés entre une sauvegarde et les paramètres actuels ou une autre sauvegarde, sans leurs valeurs (contribution de @jcastro).",
+      "lxcPackageAudit": "Vérifications des LXC dans Audit et rapport — un audit peut vérifier en lecture seule les LXC Debian et Ubuntu en cours d’exécution sélectionnés : paquets, support du système, services en échec ou en redémarrage, Fail2ban, connexion SSH en tant que root et échecs d’authentification SSH, nftables, services TCP sur toutes les interfaces, mots de passe vides et rapports Lynis existants (contribution de @jcastro).",
+      "ociImageTag": "Changer le tag de l’image des applications OCI — dans Gérer les applications OCI installées du menu ProxMenux, une application autonome compatible passe à un autre tag de la même image, comme une version fixe plus récente, par une mise à jour avec sa sauvegarde et sa récupération (contribution de @jcastro).",
+      "terminalKeyBar": "Barre de touches du terminal sur tous les appareils — l’onglet Terminal, la console LXC et les fenêtres de scripts interactifs partagent la même barre avec Échap, Tab, les flèches, Entrée et les raccourcis Ctrl. Elle s’affiche sur les téléphones et les tablettes tactiles, et Paramètres → Divers permet de l’afficher aussi dans les navigateurs de bureau (contribution de @jcastro)."
     }
   },
   "network": {
@@ -5045,6 +5221,8 @@
       "runtimeState": "État du runtime",
       "edgeTpuRuntime": "Runtime Edge TPU",
       "thresholds": "Seuils",
+      "sensorHigh": "max. {value} °C",
+      "sensorCritical": "crit. {value} °C",
       "hardwareWarnings": "Avertissements matériels",
       "currentDraw": "Consommation actuelle",
       "currentOutput": "Puissance de sortie actuelle",
@@ -5088,6 +5266,8 @@
       "sharedMemory": "Mémoire partagée",
       "voltage": "Tension",
       "gpuUtilization": "Utilisation du GPU",
+      "encoder": "Encodeur",
+      "decoder": "Décodeur",
       "maxGraphicsClock": "Fréquence GPU maximale",
       "socTemperature": "Température du SoC"
     },
@@ -5163,7 +5343,53 @@
       "extendedMonitoringUnavailable": "Surveillance étendue non disponible",
       "sharedMemoryGtt": "GTT : mémoire système que le GPU peut utiliser en plus de la sienne. Sur une Radeon intégrée, la plupart de ce qu'utilise le GPU se trouve ici.",
       "sharedMemorySoc": "Ce GPU n'a pas de mémoire propre et utilise la mémoire système. Voici ce qu'il en utilise actuellement.",
-      "platformNoLiveData": "Le pilote de ce GPU ne signale ni sa charge ni sa fréquence."
+      "platformNoLiveData": "Le pilote de ce GPU ne signale ni sa charge ni sa fréquence.",
+      "xeMonitoringUnavailable": "Le pilote xe n'a renvoyé aucune donnée pour ce GPU. intel_gpu_top ne prend pas en charge xe ; le Monitor lit la charge, la fréquence et les processus depuis le noyau.",
+      "sriovSectionTitle": "Intel iGPU SR-IOV (GPU virtuels)",
+      "sriovStatusLabel": "SR-IOV",
+      "sriovStatusNotSupported": "Non pris en charge",
+      "sriovStatusAvailable": "Disponible",
+      "sriovStatusActive": "Actif · {active} sur {total} VF",
+      "sriovStatusRebootPending": "Redémarrage en attente",
+      "sriovStatusInactive": "Inactif",
+      "sriovStatusVfFailed": "Erreur lors de la création des VF",
+      "sriovReasonArch": "Le SR-IOV de l'iGPU Intel n'est disponible que sur les hôtes x86_64.",
+      "sriovReasonPbs": "Le SR-IOV de l'iGPU Intel ne se configure que sur les hôtes Proxmox VE.",
+      "sriovReasonPlatform": "Cet iGPU ne figure pas dans la liste des plateformes prises en charge en SR-IOV par le pilote xe.",
+      "sriovReasonNoSriov": "L'iGPU ne propose aucune fonction virtuelle. Vérifiez que le SR-IOV est activé dans le firmware (BIOS/UEFI).",
+      "sriovReasonKernel": "Le pilote xe du noyau en cours ne prend pas en charge le SR-IOV. Un noyau Proxmox VE plus récent est nécessaire.",
+      "sriovReasonKernelVersion": "Nécessite le noyau {min} ou plus récent (en cours : {kernel}). Mettez à jour Proxmox VE et redémarrez sur le nouveau noyau.",
+      "sriovPlatformVerified": "Plateforme : {platform} (vérifiée)",
+      "sriovPlatformUnverified": "Plateforme : {platform} (prise en charge par le pilote, pas encore vérifiée par ProxMenux)",
+      "sriovPendingRebootHint": "Redémarrez l'hôte pour appliquer la modification.",
+      "sriovInactiveHint": "L'iGPU n'utilise pas le pilote xe ou ses fonctions virtuelles n'ont pas été créées au démarrage. Ouvrez l'option SR-IOV dans le menu ProxMenux pour voir les détails.",
+      "sriovVfFailedHint": "L'iGPU utilise le pilote xe, mais le service de démarrage n'a pas pu créer les fonctions virtuelles. Consultez le journal avec journalctl -b -u proxmenux-igpu-sriov.service, puis utilisez « Modifier le nombre de GPU virtuels » pour réessayer.",
+      "sriovPartialHint": "{configured} configurées, {active} créées.",
+      "sriovManualHint": "Ces fonctions virtuelles ont été configurées en dehors de ProxMenux. Elles sont affichées ici mais pas gérées.",
+      "sriovPassthroughHint": "L'iGPU entier est attribué à la VM {vmid}. Le SR-IOV a besoin de l'iGPU sur l'hôte : retirez-le d'abord de cette VM.",
+      "sriovPassthroughHintNoVm": "L'iGPU est lié à vfio-pci pour le passthrough. Le SR-IOV a besoin de l'iGPU sur l'hôte.",
+      "sriovEnable": "Activer SR-IOV",
+      "sriovChangeVfs": "Modifier le nombre de GPU virtuels",
+      "sriovDisable": "Désactiver SR-IOV",
+      "sriovFixLxc": "Corriger les mappages GPU des LXC",
+      "sriovAssign": "Attribuer",
+      "sriovUnassign": "Retirer",
+      "sriovAssignTitle": "Attribuer un GPU virtuel à une VM",
+      "sriovUnassignTitle": "Retirer un GPU virtuel",
+      "sriovVfsLabel": "Nombre de GPU virtuels",
+      "sriovVfsHelp": "Chaque fonction virtuelle peut être donnée à une VM. Les conteneurs LXC continuent d'utiliser l'iGPU de l'hôte.",
+      "sriovEnableDescription": "L'iGPU passe au pilote xe et ses fonctions virtuelles sont créées à chaque démarrage. L'hôte doit redémarrer.",
+      "sriovSetVfsDescription": "Les VM qui utilisent une fonction virtuelle doivent être arrêtées pendant le changement.",
+      "sriovDisableDescription": "Supprime les fonctions virtuelles, le service de démarrage et les paramètres du noyau ajoutés par ProxMenux. L'hôte doit redémarrer.",
+      "sriovFixLxcDescription": "Fait pointer les entrées GPU des conteneurs LXC qui utilisent l'iGPU vers ses nœuds de périphérique actuels. Sur les hôtes avec plus d'un GPU, les numéros de nœud peuvent changer avec le pilote.",
+      "sriovAssignDescription": "Donne {vf} à une VM de ce nœud. La VM a besoin d'un noyau Linux prenant en charge les fonctions virtuelles xe, ou du pilote graphique Intel sous Windows.",
+      "sriovUnassignDescription": "Retire {vf} de la VM {vmid}.",
+      "sriovSelectVm": "Machine virtuelle",
+      "sriovNoVms": "Il n'y a aucune VM sur ce nœud.",
+      "sriovLoadingVms": "Chargement des VM…",
+      "sriovRun": "Continuer",
+      "sriovCancel": "Annuler",
+      "sriovScriptTitle": "Intel iGPU SR-IOV (GPU virtuels)"
     },
     "gpuSwitch": {
       "gpu": "GPU",
@@ -5177,6 +5403,7 @@
       "readyForVm": "Prêt pour le passthrough VM",
       "modeUnknown": "Mode inconnu",
       "virtualFunctionsExternal": "Fonctions virtuelles gérées en externe",
+      "virtualFunctionsProxMenux": "Géré par ProxMenux (Intel iGPU SR-IOV)",
       "nativeDriverActive": "Pilote natif actif",
       "vfioDriverActive": "Pilote VFIO-PCI actif",
       "noDriverDetected": "Aucun pilote détecté",
@@ -5227,6 +5454,32 @@
       "switchModeLxc": "LXC (pilote natif)"
     },
     "memory": {
+      "eccNone": "Sans ECC",
+      "eccMultiBit": "ECC multi-bit",
+      "eccSingleBit": "ECC simple bit",
+      "singleChannel": "Canal unique",
+      "dualChannel": "Double canal",
+      "channels": "{count} canaux",
+      "processors": "{count} processeurs",
+      "processor": "Processeur {number}",
+      "channel": "Canal {name}",
+      "slotMap": "Carte des emplacements",
+      "slotsBadge": "{used} emplacements occupés sur {total}",
+      "groupSlots": "{used} emplacements sur {total}",
+      "empty": "vide",
+      "rankOne": "{count} rang",
+      "ranks": "{count} rangs",
+      "balanced": "La mémoire est répartie de façon égale entre les processeurs.",
+      "unbalanced": "La mémoire n'est pas répartie de façon égale entre les processeurs : {detail}.",
+      "mode": "Mode",
+      "errorCorrection": "Correction d'erreurs",
+      "maxCapacity": "Maximum de la carte",
+      "ratedSpeed": "(nominale {value})",
+      "ofMax": "sur {max}",
+      "freeSlots": "{count} emplacements libres pour étendre.",
+      "freeSlotOne": "1 emplacement libre pour étendre.",
+      "allSlotsFull": "Tous les emplacements sont occupés : extension avec des modules plus grands.",
+      "boardFull": "La carte est à son maximum.",
       "zram": {
         "title": "ZRAM",
         "capacity": "Capacité",
@@ -5238,14 +5491,7 @@
         "notSwap": "Non utilisé comme échange",
         "writeback": "Écriture différée",
         "written": "{size} écrit"
-      },
-      "installed": "Installé",
-      "usable": "Utilisable par le système",
-      "errorCorrection": "Correction d'erreur",
-      "noEcc": "Aucun",
-      "slots": "Machines à sous",
-      "slotsInUse": "{used} de {total} en cours d'utilisation",
-      "noModules": "Ce système ne publie pas ses modules de mémoire."
+      }
     },
     "systemInfo": {
       "socket": "{count} socket",
@@ -5472,7 +5718,7 @@
       "namePassphraseLocked": "Le nom du dépôt et la phrase secrète sont verrouillés tant que des tâches utilisent cette destination.",
       "namespaceHelp": "Laissez vide pour utiliser la racine de la banque de données. Séparez les espaces de noms imbriqués par /, par exemple hosts/pve1.",
       "noBorgInDialog": "La modification d'une destination Borg se fait depuis l'assistant de configuration Borg.",
-      "noBorgInWizard": "Borg n'est pas disponible pour les tâches rattachées à PVE.",
+      "noBorgInWizard": "Aucun dépôt Borg configuré pour le moment.",
       "noPbsInDialog": "La modification d'une destination PBS se fait depuis l'assistant de configuration PBS.",
       "noPbsInWizard": "Aucun dépôt PBS configuré pour le moment.",
       "not": "pas",
@@ -5504,7 +5750,8 @@
       "sshKeyHelpMessage": "Chemin de la clé privée sur cet hôte. Utilisez {action}, puis vérifiez et ajoutez la ligne de clé publique affichée au ~/.ssh/authorized_keys de l'utilisateur distant.",
       "sshKeySetupHelp": "Crée une clé au chemin local indiqué s'il n'en existe pas ; sinon, lit sa clé publique. Aucune clé n'est installée sur l'hôte distant.",
       "sshKeySetupTitle": "Configuration de la clé SSH",
-      "sshUserHelpMessage": "Compte distant utilisé pour accéder au dépôt Borg, par exemple borg."
+      "sshUserHelpMessage": "Compte distant utilisé pour accéder au dépôt Borg, par exemple borg.",
+      "adminMustAddDestination": "Aucune destination de ce type n'est enregistrée. Un administrateur doit en ajouter une."
     },
     "encryption": {
       "autoDetectedFromPveStorage": "Détecté depuis le stockage PVE",
@@ -5541,7 +5788,8 @@
       "savePassphraseNow": "Enregistrer la phrase secrète pour les exécutions planifiées",
       "unrecoverable": "Sans la clé, les sauvegardes chiffrées ne peuvent pas être restaurées.",
       "usesSharedKeyfileAt": "Utilise le fichier de clé partagé dans",
-      "pbsHelp": "Monitor utilise {keyfile} avec {option} pour les sauvegardes et restaurations PBS chiffrées. Le fichier de clé est stocké avec le mode {mode}. Conservez une copie sûre en dehors de cet hôte."
+      "pbsHelp": "Monitor utilise {keyfile} avec {option} pour les sauvegardes et restaurations PBS chiffrées. Le fichier de clé est stocké avec le mode {mode}. Conservez une copie sûre en dehors de cet hôte.",
+      "adminMustSetUpKey": "Un administrateur doit configurer la clé de chiffrement PBS avant que les sauvegardes puissent être chiffrées."
     },
     "errors": {
       "backendNoStagingPath": "Le backend n'a pas renvoyé de chemin de préparation (staging).",
@@ -6172,6 +6420,8 @@
       "invalidFile": "nom de fichier non valide",
       "notFound": "introuvable",
       "logOutside": "chemin du journal hors du répertoire autorisé",
+      "logNotRestore": "ce n'est pas un journal de restauration",
+      "logNotJob": "ce n'est pas un journal de cette tâche",
       "targetsList": "targets doit être une liste",
       "emptyExpression": "expression vide",
       "invalidId": "ID non valide (utilisez des lettres, des chiffres, _ ou -)",
@@ -6276,7 +6526,28 @@
       "defaultRemove": "{value} est la valeur par défaut intégrée et ne peut pas être supprimée",
       "defaultAdd": "{value} est la valeur par défaut intégrée ; inutile de l'ajouter",
       "keyImport": "Aucun fichier de clé PBS n'est installé dans {value}. Importez d'abord le fichier de clé.",
-      "storageMismatch": "Incohérence du stockage de la tâche PVE (la tâche utilise {value}, la requête indique {other})"
+      "storageMismatch": "Incohérence du stockage de la tâche PVE (la tâche utilise {value}, la requête indique {other})",
+      "pbsDestinationFields": "serveur, datastore, utilisateur ou empreinte non valide",
+      "pbsStorageNameTaken": "un stockage PBS de Proxmox utilise déjà ce nom",
+      "pbsPasswordChanged": "le mot de passe est requis si le serveur, le datastore, l’utilisateur ou l’empreinte change",
+      "pbsFingerprint": "pbs_fingerprint non valide",
+      "pbsUnknownDestination": "destination PBS inconnue",
+      "sshUser": "utilisateur SSH non valide",
+      "sshHost": "hôte SSH non valide",
+      "sshKeyPath": "chemin de clé SSH non valide",
+      "sshPortInvalid": "port SSH non valide",
+      "repositoryInvalid": "dépôt non valide",
+      "repositoryPathInvalid": "chemin de dépôt non valide",
+      "sshRepositoryPath": "un dépôt ssh:// nécessite un chemin",
+      "repositoryFormat": "le dépôt doit être un chemin absolu ou une adresse ssh://",
+      "newKeyDirectory": "les nouvelles clés SSH sont créées dans /root/.ssh",
+      "sshReservedName": "ssh utilise ce nom pour un autre fichier",
+      "calendarInvalid": "expression OnCalendar non valide",
+      "invalidCharacters": "caractères non valides dans {value}",
+      "pbsKeyfileFormat": "Ce fichier n'est pas une clé de chiffrement PBS.",
+      "destinationNotSaved": "Seul un administrateur peut envoyer des sauvegardes vers une destination non enregistrée.",
+      "notUsbDrive": "Ce n'est pas un lecteur USB.",
+      "notSshKey": "Le fichier à cet emplacement n'est pas une clé SSH."
     }
   },
   "healthStatus": {
@@ -6510,6 +6781,7 @@
       "noReboot": "Aucun redémarrage requis",
       "rebootMarker": "Le système d’exploitation nécessite un redémarrage.",
       "rebootUnknown": "Impossible de déterminer si un redémarrage est requis.",
+      "rebootPartialKernel": "Un paquet du noyau n’est pas entièrement installé, on ne sait donc pas quel noyau démarrera. Exécutez dpkg --configure -a sur l’hôte pour terminer l’installation.",
       "rebootKernel": "Un redémarrage est nécessaire pour activer {installed}. En cours d'exécution : {running}.",
       "rebootProxmenux": "Les modifications ProxMenux prennent effet après le prochain redémarrage : {changes}."
     },
@@ -6828,6 +7100,10 @@
     ]
   },
   "scriptTerminal": {
+    "arrowUp": "Flèche vers le haut",
+    "arrowDown": "Flèche vers le bas",
+    "arrowLeft": "Flèche vers la gauche",
+    "arrowRight": "Flèche vers la droite",
     "processing": "Traitement…",
     "controlSequences": "Séquences de contrôle",
     "cancelInterrupt": "Annuler/Interrompre",
@@ -7062,6 +7338,39 @@
         "replicationOverdue": "Plus ancienne que ne l'autorise la planification de la tâche",
         "retentionNotDeclared": "Aucune rétention déclarée ; toutes les copies sont conservées",
         "retentionOnServer": "Élagage effectué sur le serveur de sauvegarde, par des tâches que ce nœud ne peut pas lire",
+        "lxcFail2banInactive": "Fail2ban est installé mais son service est inactif",
+        "lxcFail2banFailed": "Le service Fail2ban est en échec",
+        "lxcFail2banCountsUnknown": "Le service fonctionne, mais le nombre de jails et de blocages n’a pas pu être vérifié",
+        "lxcFail2banUnknown": "Impossible de vérifier l’état du paquet ou du service",
+        "lxcSshUnknown": "Impossible de vérifier le paquet ou la règle du serveur OpenSSH",
+        "lxcSshRootYes": "La valeur globale de PermitRootLogin est yes",
+        "lxcSshFailures": "Des entrées identifiées comme OpenSSH signalent des échecs d’authentification",
+        "lxcSshLimited": "Seules les 200 dernières entrées identifiées comme OpenSSH ont été examinées",
+        "lxcSshNoEntries": "Aucune entrée identifiée comme OpenSSH pour cette période",
+        "lxcSshJournalUnknown": "Impossible de lire ou de vérifier les entrées du journal identifiées comme OpenSSH",
+        "lxcTcpWildcard": "Un service TCP écoute sur toutes les interfaces IPv4 ou IPv6",
+        "lxcTcpWildcardUnknown": "Impossible de vérifier les services TCP en écoute",
+        "lxcEmptyPassword": "Au moins un compte n’a pas de mot de passe",
+        "lxcEmptyPasswordUnknown": "Impossible de vérifier l’état des mots de passe locaux",
+        "lxcNftUnknown": "Impossible de vérifier le paquet nftables ou ses règles",
+        "lxcNftEmpty": "Aucune règle d’entrée ni politique de rejet par défaut détectée dans nftables",
+        "lxcKernelImage": "Un paquet d’image du noyau est installé",
+        "lxcPrivilegedDocker": "Paquet Docker Engine installé dans un conteneur privilégié",
+        "lxcPartialPackages": "Installation ou configuration d’un paquet inachevée",
+        "lxcSupportSoon": "Le support standard de {release} prend fin le {date}.",
+        "lxcSupportEnded": "Le support standard de {release} a pris fin le {date}.",
+        "lxcSupportUnknown": "Impossible de vérifier la version ou les dates de support.",
+        "lxcServiceFailed": "Au moins un service systemd est en échec",
+        "lxcServiceUnknown": "Impossible de vérifier l’état des services systemd",
+        "lxcRestartAttempts": "Un service attend une nouvelle tentative après plusieurs redémarrages",
+        "lxcLynisWarnings": "Le rapport contient des avertissements",
+        "lxcLynisMissing": "Aucun rapport Lynis trouvé",
+        "lxcLynisOld": "Le rapport Lynis est obsolète",
+        "lxcLynisUnknown": "Impossible de vérifier le rapport Lynis",
+        "lxcOomKilled": "Un processus a été arrêté par manque de mémoire",
+        "lxcOomUnknown": "Impossible de lire le compteur des arrêts par manque de mémoire",
+        "lxcStopped": "Conteneur arrêté. Non évalué.",
+        "lxcUnreadable": "Le conteneur a changé ou la liste des paquets est indisponible",
         "runsPrivileged": "S'exécute en mode privilégié, partageant l'espace de noms utilisateur de l'hôte",
         "scrubOverdue": "Dernier scrub terminé plus ancien que le seuil d'examen",
         "storageNearlyFull": "Au seuil d'examen de capacité ou au-delà",
@@ -7121,6 +7430,15 @@
     },
     "checks": {
       "backup": {
+        "unmatched_archives": {
+          "title": "Sauvegardes locales sans VMID correspondant",
+          "rationale": "Compare les VMID des archives vzdump locales à ceux des VM et des conteneurs LXC du cluster. PBS et le stockage partagé sont exclus. Une archive peut avoir été importée ou conservée volontairement. Vérifiez son origine et sa politique de rétention avant toute intervention.",
+          "summary": {
+            "none": "Tous les VMID des archives examinées sont encore enregistrés.",
+            "found": "Sauvegardes locales sans VMID correspondant : {count}",
+            "evaluationFailed": "Impossible de vérifier l’inventaire des archives ou du cluster."
+          }
+        },
         "guest_coverage": {
           "title": "Couverture des sauvegardes",
           "rationale": "Tâches de sauvegarde activées sur ce nœud, les invités que chacune sélectionne et les données d'invité qui en sont exclues. Une couverture configurée ne prouve pas qu'une sauvegarde exploitable existe. Savoir si un invité non sélectionné devait être protégé relève de la politique déclarée.",
@@ -7369,6 +7687,119 @@
         }
       },
       "guests": {
+        "lxc_fail2ban": {
+          "title": "Fail2ban dans les LXC",
+          "rationale": "Vérifie le paquet facultatif Fail2ban et son service. Si le service fonctionne, chaque blocage est compté une fois par jail. Les adresses IP ne sont pas enregistrées.",
+          "summary": {
+            "result": "LXC {selected} · En cours {running} · Paquet absent {absent} · Inactif ou en échec {found} · Non vérifié {unread}",
+            "counts": "LXC {selected} · En cours (jails/blocages) {running} · Paquet absent {absent} · Inactif ou en échec {found} · Non vérifié {unread}",
+            "evaluationFailed": "La vérification n'a pas pu être évaluée"
+          }
+        },
+        "lxc_ssh_root": {
+          "title": "Connexion SSH en tant que root dans les LXC",
+          "rationale": "Lit PermitRootLogin avec sshd -T si le serveur OpenSSH est installé. La connexion dépend aussi des blocs Match, des méthodes d’authentification et de l’état du service. Sous Ubuntu avec activation par socket, sshd -T échoue tant que la première connexion n’a pas démarré le service ; le résultat reste alors non vérifié.",
+          "summary": {
+            "result": "LXC {selected} · Oui (total) {found} · Restreint {restricted} · Non {disabled} · Paquet absent {absent} · Non vérifié (total) {unread}",
+            "evaluationFailed": "La vérification n'a pas pu être évaluée"
+          }
+        },
+        "lxc_ssh_failures": {
+          "title": "Messages d’échec d’authentification SSH dans les LXC",
+          "rationale": "La vérification porte sur les 200 dernières entrées du journal identifiées comme OpenSSH depuis le démarrage, dans la limite des dernières 24 heures. Cette étiquette ne garantit pas l’origine du message. Un message d’échec ne suffit pas à prouver une attaque.",
+          "summary": {
+            "result": "LXC {selected} · LXC avec messages d’échec {found} · VMID (messages/entrées examinées) {counts} · LXC avec résultat partiel ou non vérifié {unread}",
+            "evaluationFailed": "La vérification n'a pas pu être évaluée"
+          }
+        },
+        "lxc_wildcard_tcp": {
+          "title": "Services TCP à l’écoute sur toutes les interfaces des LXC",
+          "rationale": "Vérifie les sockets TCP locaux avec ss. Écouter sur toutes les interfaces ne garantit pas un accès de l’extérieur. Les adresses et les ports ne sont pas conservés.",
+          "summary": {
+            "result": "LXC {selected} · Total en écoute sur toutes les interfaces {found} · Aucun résultat pour les LXC {none} · Non vérifiés {unread}",
+            "evaluationFailed": "La vérification n'a pas pu être évaluée"
+          }
+        },
+        "lxc_empty_passwords": {
+          "title": "Mots de passe vides dans les LXC",
+          "rationale": "Compte les entrées que passwd signale par NP dans le conteneur. Les mots de passe verrouillés sont exclus. Aucun nom de compte n’est affiché et aucune connexion n’est tentée.",
+          "summary": {
+            "result": "LXC {selected} · Total avec mots de passe vides {found} · Aucun résultat pour les LXC {none} · Non vérifiés {unread}",
+            "evaluationFailed": "La vérification n'a pas pu être évaluée"
+          }
+        },
+        "lxc_nft_input": {
+          "title": "Chaînes d’entrée nftables des LXC",
+          "rationale": "Recherche des règles ou une politique de rejet sur les chaînes d’entrée IPv4 ou IPv6. La protection réelle, les autres pare-feu et les règles Proxmox ne sont pas évalués.",
+          "summary": {
+            "result": "LXC {selected} · Avec règles ou rejet {present} · Total sans les deux {found} · Non vérifié {unread}",
+            "evaluationFailed": "La vérification n'a pas pu être évaluée"
+          }
+        },
+        "lxc_kernel_images": {
+          "title": "Images du noyau dans les LXC",
+          "rationale": "Les conteneurs utilisent le noyau de l’hôte. Les paquets linux-image installés dans un conteneur peuvent en perturber les mises à niveau.",
+          "summary": {
+            "result": "LXC {selected} · Avec des paquets du noyau {found} · Non vérifiés {unread}",
+            "evaluationFailed": "La vérification n'a pas pu être évaluée"
+          }
+        },
+        "lxc_privileged_docker": {
+          "title": "Paquets Docker Engine dans les LXC privilégiés",
+          "rationale": "Vérifie si le paquet docker.io ou docker-ce est installé dans les conteneurs privilégiés sélectionnés. Ce contrôle ne vérifie pas si Docker est en cours d’exécution.",
+          "summary": {
+            "result": "LXC {selected} · Privilégiés avec des paquets Docker {found} · Non vérifiés {unread}",
+            "evaluationFailed": "La vérification n'a pas pu être évaluée"
+          }
+        },
+        "lxc_release_support": {
+          "title": "Support standard du système dans les LXC",
+          "rationale": "Vérifie si le support standard a pris fin ou se termine dans les 90 jours, d’après les dates de distro-info-data sur l’hôte. La couverture de Debian LTS, ELTS et Ubuntu Pro n’est pas évaluée.",
+          "summary": {
+            "result": "LXC {selected} · Support expiré ou proche de la fin {found} · Non vérifiés {unread}",
+            "evaluationFailed": "La vérification n'a pas pu être évaluée"
+          }
+        },
+        "lxc_partial_packages": {
+          "title": "Installations de paquets incomplètes dans les LXC",
+          "rationale": "Vérifie si dpkg signale un paquet partiellement installé ou configuré dans les conteneurs sélectionnés. Si une opération est en cours, refaites le contrôle une fois celle-ci terminée.",
+          "summary": {
+            "result": "LXC {selected} · Avec des paquets incomplets {found} · Non vérifiés {unread}",
+            "evaluationFailed": "La vérification n'a pas pu être évaluée"
+          }
+        },
+        "lxc_failed_services": {
+          "title": "Services systemd en échec dans les LXC",
+          "rationale": "Vérifie si un service système chargé est actuellement en échec. Les noms des services ne sont pas conservés.",
+          "summary": {
+            "result": "LXC {selected} · Conteneurs avec des services en échec {found} · Non vérifiés {unread}",
+            "evaluationFailed": "La vérification n'a pas pu être évaluée"
+          }
+        },
+        "lxc_restart_attempts": {
+          "title": "Redémarrages répétés de services systemd dans les LXC",
+          "rationale": "Recherche les services qui attendent un nouveau redémarrage automatique après un échec et en comptent déjà au moins trois. Un seul relevé ne prouve pas une boucle continue.",
+          "summary": {
+            "result": "LXC {selected} · Conteneurs avec de nouvelles tentatives {found} · Non vérifiés {unread}",
+            "evaluationFailed": "La vérification n'a pas pu être évaluée"
+          }
+        },
+        "lxc_lynis_report": {
+          "title": "Rapports Lynis des LXC",
+          "rationale": "Seuls l’indice de durcissement, le nombre d’avertissements et l’âge du rapport sont affichés. La limite d’âge est la même que pour l’hôte. Sans rapport, ce contrôle ne s’applique pas.",
+          "summary": {
+            "result": "LXC {selected} · Indice/avertissements/âge en jours par LXC {reports} · LXC avec avertissements récents {found} · Non vérifiés {unread}",
+            "evaluationFailed": "La vérification n'a pas pu être évaluée"
+          }
+        },
+        "lxc_oom_kills": {
+          "title": "Arrêts par manque de mémoire dans les LXC",
+          "rationale": "Consulte le compteur cgroup v2 de l’hôte depuis la création du groupe de contrôle actuel du conteneur. Il ne permet pas de détecter un redémarrage ni sa cause.",
+          "summary": {
+            "result": "LXC {selected} · Avec des arrêts par manque de mémoire {found} · Non vérifiés {unread}",
+            "evaluationFailed": "La vérification n'a pas pu être évaluée"
+          }
+        },
         "privileged_containers": {
           "title": "Privilèges des conteneurs",
           "rationale": "Le réglage `unprivileged` de chaque configuration de conteneur. Son absence signifie que le conteneur partage l'espace de noms utilisateur de l'hôte, ce que certaines charges de travail exigent.",
@@ -7869,7 +8300,7 @@
         "capacity": "Marge de croissance et usure des disques."
       },
       "scopeReadOnly": "L'évaluation inspecte les paramètres et l'état de l'hôte. Elle peut écrire des rapports et des journaux ; les vérifications de l'état de démarrage peuvent monter temporairement les partitions système EFI.",
-      "scopeBody": "Ce rapport décrit le nœud Proxmox VE nommé ci-dessus, tel qu'observé depuis le nœud lui-même à la date indiquée. Il ne couvre ni l'intérieur des invités au-delà de ce qu'ils déclarent, ni les équipements réseau extérieurs à l'hôte, ni l'infrastructure physique, ni aucune dépendance invisible depuis ce nœud. Les constats marqués comme non déterminés n'ont pas été mesurés et ne constituent pas une preuve d'absence."
+      "scopeBody": "Ce rapport couvre le nœud local et les contrôles LXC expressément sélectionnés pour cette évaluation. Il exclut les équipements externes et les dépendances hors de portée du nœud. Un résultat non vérifié n’exclut pas un problème."
     },
     "results": "Résultats",
     "classifications": {
@@ -7995,11 +8426,41 @@
       },
       "countOne": "{count} modification"
     },
+    "activity": {
+      "title": "LXC sélectionnés",
+      "changed": "LXC modifiés",
+      "notice": "Le rapport conserve les empreintes de la configuration, un identifiant de l’instance actuelle et le nombre de processus arrêtés faute de mémoire. Il conserve également l’heure de démarrage estimée et le type de tâche de démarrage ou de redémarrage qui correspond à cette heure, le cas échéant. La vérification TLS est facultative pour chaque LXC.",
+      "tlsOpt": "Vérifier le certificat TLS par défaut de 127.0.0.1:443 dans le LXC {id}",
+      "oom": "Processus arrêtés faute de mémoire · {count}",
+      "oomIncrease": "Arrêts faute de mémoire depuis la référence · +{count}",
+      "unread": "Activité indisponible",
+      "expired": "TLS expiré · {date}",
+      "soon": "Expiration TLS dans 30 jours ou moins · {date}",
+      "later": "Expiration TLS le {date}",
+      "noTls": "Expiration TLS inconnue",
+      "storage": "Stockage modifié",
+      "devices": "Périphériques modifiés",
+      "network": "Réseau modifié",
+      "resources": "Ressources modifiées",
+      "access": "Autorisations modifiées",
+      "session": "Redémarrage ou remplacement",
+      "added": "Paramètres ajoutés",
+      "removed": "Paramètres supprimés",
+      "modified": "Paramètres modifiés",
+      "firewallOn": "Option de pare-feu activée sur l’interface",
+      "firewallOff": "Option de pare-feu désactivée sur l’interface",
+      "started": "Démarrage estimé le {date}",
+      "vzstart": "Tâche de démarrage PVE",
+      "vzreboot": "Tâche de redémarrage PVE",
+      "nodeBoot": "Hôte redémarré",
+      "note": "Le compteur OOM concerne le cgroup actuel. La comparaison porte sur le même VMID dans l’audit de référence. La coïncidence avec une tâche ne prouve pas la cause du démarrage."
+    },
     "comparison": {
       "loading": "Comparaison avec l'exécution de référence…",
       "failed": "L'exécution de référence n'a pas pu être définie",
       "since": "Depuis le {date}",
       "previousRun": "l'exécution précédente",
+      "exclusions": "Exclusions de sauvegarde absentes de la référence",
       "noChange": "Aucun changement",
       "isBaseline": "Cette exécution est la référence à laquelle les autres sont comparées.",
       "noBaseline": "Aucune exécution de référence n'a encore été choisie, il n'y a donc rien à comparer.",
@@ -8029,6 +8490,21 @@
       "cancel": "Annuler",
       "bodyNotRun": "Lynis est installé mais n'a pas encore été exécuté. L'exécuter maintenant complète la revue de sécurité, mais le processus peut prendre quelques minutes.",
       "bodyStale": "Le rapport Lynis date de {days} jours. Vous pouvez l'exécuter maintenant pour actualiser les données (cela prend un peu plus de temps) ou continuer avec le rapport existant."
+    },
+    "lxc": {
+      "run": "Évaluer avec les contrôles LXC",
+      "title": "Vérifications des LXC",
+      "description": "Pour cette évaluation uniquement, la vérification recherche les images du noyau, les installations de paquets incomplètes et, dans les conteneurs privilégiés, les paquets Docker Engine. Elle se limite à la lecture des conteneurs Debian et Ubuntu sélectionnés. Les conteneurs arrêtés le restent. La vérification porte aussi sur les services en échec, les redémarrages automatiques répétés et les processus arrêtés par manque de mémoire. Le support standard du système est également vérifié.",
+      "wildcardTcp": "Recherche les services TCP à l’écoute sur toutes les interfaces.",
+      "emptyPasswords": "Recherche les comptes locaux sans mot de passe.",
+      "lynisReport": "Lire les rapports existants sans lancer Lynis.",
+      "nftInput": "Vérifie aussi les chaînes d’entrée nftables.",
+      "sshRoot": "La règle globale OpenSSH pour root est également vérifiée.",
+      "sshFailures": "Compte les messages d’échec dans les entrées du journal identifiées comme OpenSSH.",
+      "select": "Sélectionnez jusqu’à {limit} conteneurs",
+      "fail2ban": "Si Fail2ban est installé, vérifie le service et compte les jails et les blocages actifs.",
+      "empty": "Aucun conteneur Debian ou Ubuntu compatible sur ce nœud.",
+      "unavailable": "Impossible de charger la liste des conteneurs."
     },
     "readOnlyNotice": "L'évaluation inspecte les paramètres et l'état de l'hôte. Elle peut écrire des rapports et des journaux ; les vérifications de l'état de démarrage peuvent monter temporairement les partitions système EFI.",
     "noActionNeeded": "Rien à faire. Cette vérification a trouvé ce qu'elle attendait.",
@@ -9258,6 +9734,10 @@
     "title": "OpenID Connect (OIDC)",
     "description": "Connectez-vous avec un fournisseur d'identité externe, tel qu'Authentik, Keycloak ou Pocket ID.",
     "localRequired": "Configurez et activez l'authentification locale par mot de passe avant de configurer OIDC.",
+    "only": "OpenID Connect est obligatoire.",
+    "require": "Exiger OpenID Connect",
+    "onlyHelp": "Cette option bloque la connexion par mot de passe local et via Proxmox, y compris les tickets. Les jetons d’API restent valides. Pour modifier le fournisseur ou récupérer l’accès, désactivez cette option ici ou choisissez Paramètres → Rétablir la connexion au Monitor par mot de passe sur l’hôte.",
+    "testFirst": "Connectez-vous d’abord via OpenID Connect en tant qu’administrateur du Monitor.",
     "enable": "Activer OpenID Connect",
     "provider_name": "Nom du fournisseur",
     "issuer": "URL de l'émetteur (valeur exacte issue de la découverte)",
@@ -9271,14 +9751,14 @@
     "subjects": "Identifiants de sujet administrateur autorisés (sub), un par ligne",
     "subjectHelp": "Seuls ces identifiants utilisateur immuables du fournisseur peuvent accéder au Monitor. Chacun reçoit un accès administrateur complet. Utilisez la revendication sub émise pour ce client, et non une adresse e-mail ou un nom d'affichage.",
     "callback": "Enregistrez exactement cette URI de redirection dans votre fournisseur d'identité :",
-    "mfaHelp": "OIDC utilise la politique MFA du fournisseur d'identité. Le mot de passe local et la 2FA restent disponibles. L'enregistrement des modifications invalide les sessions OIDC existantes.",
+    "mfaHelp": "OIDC applique la politique d’authentification multifacteur du fournisseur. Enregistrer ses paramètres ferme les sessions OIDC en cours.",
     "unavailable": "Cette version du Monitor n'inclut pas l'environnement d'exécution cryptographique requis par OIDC.",
     "save": "Enregistrer et vérifier le fournisseur",
     "saving": "Vérification du fournisseur…",
     "saved": "Paramètres OIDC enregistrés. La découverte a été vérifiée ; testez une connexion dans un autre navigateur avant de terminer votre session locale.",
     "saveFailed": "Impossible d'enregistrer les paramètres OIDC.",
     "login": "Continuer avec {provider}",
-    "loginFailed": "La connexion OIDC a échoué ou a expiré. Réessayez, vérifiez votre identifiant de sujet autorisé ou utilisez vos identifiants locaux.",
+    "loginFailed": "La connexion OIDC a échoué ou a expiré. Réessayez ou vérifiez votre identifiant autorisé.",
     "disabledSaved": "Paramètres OIDC enregistrés. La connexion externe est désactivée.",
     "saveDisabled": "Enregistrer les paramètres",
     "allowedSubjects": "Identifiants autorisés",

@@ -103,6 +103,22 @@ class VersionTrackingTests(unittest.TestCase):
         self.assertFalse(result["update_available"])
         self.assertIsNone(result["latest_tag"])
 
+    def test_the_tag_names_the_release_over_a_label_inherited_from_the_base_image(self):
+        class Inherited(Engine):
+            tracked_release = staticmethod(oci_installation_state.tracked_release)
+
+            def resolve_candidate(self, reference, architecture):
+                return {**super().resolve_candidate(reference, architecture), "version": "22.04"}
+
+        result = self.versions(Inherited())
+        self.assertEqual((result["installed_version"], result["latest_version"]), ("2026.8.5", "2026.8.7"))
+        result = self.versions(Inherited(released=None))
+        self.assertEqual((result["installed_version"], result["latest_version"]), ("2026.8.5", "2026.8.5"))
+        # A tag that names no release keeps what the image states.
+        moving = {**TEMPLATE, "container_contract": {"image": {"reference": "ghcr.io/goauthentik/server:latest"}}}
+        self.assertIsNone(oci_installation_state.tracked_release(moving))
+        self.assertEqual(oci_installation_state.tracked_release(TEMPLATE), "2026.8.5")
+
     def test_an_engine_without_version_tracking_follows_the_tag(self):
         class OlderEngine(Engine):
             update_reference = None

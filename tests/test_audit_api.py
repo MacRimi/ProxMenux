@@ -33,6 +33,7 @@ class AuditApiTests(unittest.TestCase):
         middleware = types.ModuleType("jwt_middleware")
         middleware.require_auth = lambda f: f
         middleware.require_admin_scope = lambda f: f
+        middleware.has_full_access = lambda: True
         with patch.dict(sys.modules, auth_manager=auth, jwt_middleware=middleware):
             sys.modules.pop("flask_audit_routes", None)
             self.routes = importlib.import_module("flask_audit_routes")
@@ -93,6 +94,45 @@ class AuditApiTests(unittest.TestCase):
             for body in ({"profile": "invented"}, {"areas": ["invented"]}, {"areas": []}, {"areas": "system"}):
                 self.assertEqual(self.client.post("/api/audit/run", json=body).status_code, 400)
             worker.assert_not_called()
+
+    def test_guest_selection_is_strict_and_admin_only(self):
+        target = {"vmid": 101, "identity": "a" * 64}
+        with patch.object(self.routes.threading, "Thread") as worker:
+            for selection in (None, [], "all", [target, target],
+                              [dict(target, vmid=i) for i in range(101, 110)],
+                              [dict(target, identity="invalid")], [dict(target, vmid="101")],
+                              [dict(target, vmid=False)], [dict(target, vmid=0)],
+                              [dict(target, command="id")], [dict(target, path="/tmp")]):
+                response = self.client.post("/api/audit/run", json={"lxc_targets": selection})
+                self.assertEqual(response.status_code, 400, selection)
+            for extra in ({"profile": "inventory"}, {"profile": "security"}, {"areas": ["backup"]},
+                          {"command": "ignored"}, {"run_lynis": "false"}):
+                response = self.client.post("/api/audit/run", json={"lxc_targets": [target], **extra})
+                self.assertEqual(response.status_code, 400, extra)
+            with patch.object(self.routes.jwt_middleware, "has_full_access", return_value=False):
+                response = self.client.post("/api/audit/run", json={"lxc_targets": [target]})
+                self.assertEqual(response.status_code, 403)
+            worker.assert_not_called()
+
+    def test_local_inventory_is_reduced_and_selection_is_single_use(self):
+        with patch.object(self.routes.audit_checks, "AuditContext") as context:
+            context.return_value.node = "test"
+            context.return_value._errors = {}
+            context.return_value.lxc_configs = {101: "ostype: debian\nhostname: fixture\n# secret\n"}
+            body = self.client.get("/api/audit/lxc-targets").json
+            row, = body["targets"]
+            self.assertEqual(set(row), {"vmid", "identity", "os", "name"})
+            self.assertEqual(body["limit"], 8)
+            context.return_value._errors = {"lxc_configs": "offline"}
+            self.assertEqual(self.client.get("/api/audit/lxc-targets").status_code, 503)
+        targets = [{"vmid": row["vmid"], "identity": row["identity"]}]
+        with patch.object(self.routes.threading, "Thread") as worker, patch.object(
+                self.routes.audit_checks, "run_assessment") as assess:
+            for selected in (targets, None):
+                body = {"lxc_targets": selected} if selected else {}
+                self.assertEqual(self.client.post("/api/audit/run", json=body).status_code, 200)
+                worker.call_args.kwargs["target"]()
+                self.assertEqual(assess.call_args.kwargs["lxc_targets"], selected)
 
     def test_run_returns_id_before_worker_finishes(self):
         with patch.object(self.routes.threading, "Thread"):

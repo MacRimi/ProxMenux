@@ -174,7 +174,7 @@
       "title": "Transformer la VM préparée en modèle",
       "blocks": [
         {
-          "p": "Une VM préparée apparaît, une fois arrêtée, sous <strong>VM Windows préparées comme modèles</strong> dans la première étape de l’assistant du Monitor, avec un bouton <strong>Convertir en modèle</strong> qui demande un second clic pour confirmer. Dans la console, c’est <strong>Créer une VM Windows</strong> → <strong>Convertir la VM préparée en modèle</strong>. Une VM encore en marche est listée, mais ne peut pas être convertie tant que Sysprep ne l’a pas arrêtée."
+          "p": "La première étape de l’assistant du Monitor liste les VM préparées sous <strong>VM Windows préparées comme modèles</strong>, même lorsqu’elles sont en marche. Une fois que Sysprep a arrêté la VM, il faut cliquer sur <strong>Convertir en modèle</strong>, puis confirmer la conversion. Dans la console, c’est <strong>Créer une VM Windows</strong> → <strong>Convertir la VM préparée en modèle</strong>."
         },
         {
           "table": {
@@ -262,12 +262,12 @@
           "p": "Avec un modèle Linux, <strong>Utilisateur</strong> commence par l’utilisateur du modèle et peut être modifié, et l’accès est une clé SSH, un mot de passe ou les deux, comme dans <cloudImageLink>VM à partir d’une image cloud</cloudImageLink>. Le mot de passe parvient à Proxmox sous forme d’empreinte SHA-512."
         },
         {
-          "p": "Avec un modèle Windows, l’utilisateur est celui avec lequel le modèle a été préparé et ne peut pas être modifié. Windows exige un mot de passe d’au moins 8 caractères comportant trois de ces types : minuscules, majuscules, chiffres et symboles ; l’assistant le vérifie avant la création du clone. Les clés SSH ne sont attribuées à l’utilisateur que lorsque OpenSSH Server est installé dans le modèle."
+          "p": "Les clones Windows utilisent l’utilisateur choisi lors de la préparation du modèle. Le Monitor permet de se contenter de clés SSH, tandis que la console exige un mot de passe. Si un mot de passe est défini, l’assistant vérifie qu’il comporte au moins 8 caractères d’au moins trois de ces types : minuscules, majuscules, chiffres et symboles. Les clés SSH ne sont attribuées à l’utilisateur que si le modèle inclut OpenSSH Server."
         },
         {
           "calloutWarning": {
             "title": "Le mot de passe d’un clone Windows",
-            "body": "Cloudbase-Init a besoin du mot de passe lui-même, et non d’une empreinte : Proxmox le conserve donc tel qu’il a été saisi dans la configuration de la VM, lisible par les administrateurs de Proxmox. La révision l’indique sous forme d’avertissement avant la création du clone."
+            "body": "Si un mot de passe est défini, Cloudbase-Init a besoin du mot de passe lui-même, et non d’une empreinte : Proxmox le conserve donc tel qu’il a été saisi dans la configuration de la VM, lisible par les administrateurs de Proxmox. La révision l’indique sous forme d’avertissement avant la création du clone."
           }
         },
         {

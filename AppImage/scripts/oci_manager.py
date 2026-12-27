@@ -25,7 +25,7 @@ import time
 import uuid
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 from urllib.parse import unquote
 
 # Note: We use a simple XOR-based encryption for local token storage
@@ -75,6 +75,8 @@ IDENTITY_GONE = "gone"      # no container with the VMID on this node
 IDENTITY_OTHER = "other"    # another guest holds the VMID
 IDENTITY_UNVERIFIED = "unverified"  # only hostname or config match: the user decides
 IDENTITY_UNKNOWN = "unknown"
+# Mark of a container of OCI manager Apps: never one of these apps.
+OCI_ENGINE_MARK_RE = re.compile(r"proxmenux-instance=[0-9a-f-]{36}(?![0-9a-f-])")
 _IDENTITY_LOCK = threading.Lock()
 
 
@@ -335,6 +337,8 @@ def identity_verdict(entry: Dict[str, Any], config_text: Optional[str]) -> str:
     if config_text is None:
         return IDENTITY_GONE
     config = _parse_lxc_config(config_text)
+    if OCI_ENGINE_MARK_RE.search(config["description"]):
+        return IDENTITY_OTHER
     marks = set(IDENTITY_RE.findall(config["description"]))
     expected = entry.get("identity")
     if expected and expected in marks:
@@ -807,6 +811,14 @@ def _enable_services_in_lxc(vmid: int, services: List[str], install_method: str 
 # The auth key reaches tailscale through a file, never a command line
 # that other processes of the host or the container can read.
 TAILSCALE_KEY_FILE = "/run/proxmenux-tailscale-authkey"
+# API access tokens share the tskey- prefix but cannot log a node in.
+TAILSCALE_API_TOKEN_PREFIX = "tskey-api-"
+TAILSCALE_API_TOKEN_REFUSAL = ("This is a Tailscale API access token, not an auth key. Generate an auth key "
+                               "in the Tailscale admin console (Settings → Keys).")
+
+
+def is_tailscale_api_token(auth_key: Any) -> bool:
+    return isinstance(auth_key, str) and auth_key.startswith(TAILSCALE_API_TOKEN_PREFIX)
 
 
 def _tailscale_flags(config: Dict[str, Any]) -> List[str]:
@@ -951,10 +963,12 @@ def _tailscale_login_result(vmid: int, rc: int, out: str, err: str,
     return f"Tailscale is not logged in (state: {state or 'unknown'})", False
 
 
-def _tailscale_up(vmid: int, config: Dict[str, Any], auth_key: str) -> Tuple[str, bool, bool]:
+def _tailscale_up(vmid: int, config: Dict[str, Any], auth_key: str,
+                  restart: Optional[Callable[[int], None]] = None) -> Tuple[str, bool, bool]:
     """Log the tailscale of a new container in with the settings of the
     deployment. Returns (reason it failed or "", waits for approval,
-    the key was accepted but the node did not connect)."""
+    the key was accepted but the node did not connect). ``restart`` is
+    passed to _tailscale_resume."""
     failure = _pass_tailscale_key(vmid, auth_key)
     if failure:
         return failure, False, False
@@ -966,7 +980,7 @@ def _tailscale_up(vmid: int, config: Dict[str, Any], auth_key: str) -> Tuple[str
         _drop_tailscale_key(vmid)
     failure, pending = _tailscale_login_result(vmid, rc, out, err)
     if failure and _tailscale_registered_offline(_tailscale_status(vmid)):
-        if _tailscale_resume(vmid):
+        if _tailscale_resume(vmid, restart):
             return "", False, False
         return _tailscale_disconnection(_tailscale_status(vmid)) or TAILSCALE_OFFLINE, False, True
     return failure, pending, False
@@ -1014,15 +1028,22 @@ def _tailscale_reauth(vmid: int, auth_key: str, previous_key: str) -> Tuple[str,
     return failure, pending, True
 
 
-def _tailscale_resume(vmid: int) -> Dict[str, Any]:
+def _restart_lxc_tailscaled(vmid: int) -> None:
+    """Restart tailscaled of the LXC gateway, run by OpenRC."""
+    _run_pve_cmd(["pct", "exec", str(vmid), "--", "rc-service", "tailscale", "restart"], timeout=60)
+
+
+def _tailscale_resume(vmid: int, restart: Optional[Callable[[int], None]] = None) -> Dict[str, Any]:
     """Bring the login the node holds back up with its settings unchanged.
-    Returns the status once it is connected, or an empty dict."""
+    ``restart`` restarts tailscaled in the container; by default the one
+    of the LXC gateway. Returns the status once it is connected, or an
+    empty dict."""
     status = _tailscale_status(vmid)
     if not _tailscale_disconnection(status):
         return status
     # A rejected key leaves tailscaled offline; a restart reconnects it with
     # the login kept in its state.
-    _run_pve_cmd(["pct", "exec", str(vmid), "--", "rc-service", "tailscale", "restart"], timeout=60)
+    (restart or _restart_lxc_tailscaled)(vmid)
     status = _tailscale_await_connection(vmid)
     if not _tailscale_disconnection(status):
         return status
@@ -2299,7 +2320,14 @@ def update_auth_key(app_id: str, auth_key: str) -> Dict[str, Any]:
     logger.info(f"Updating auth key for {app_id} (VMID: {vmid})")
     _gateway_forwarding(app_id, vmid, restart_tailscale=False)
     print(f"[*] Updating auth key for {app_id}...")
-    
+    return _reauth_node(vmid, auth_key, result)
+
+
+def _reauth_node(vmid: int, auth_key: str, result: Dict[str, Any],
+                 restart: Optional[Callable[[int], None]] = None) -> Dict[str, Any]:
+    """Log the tailscale of a running container in again with a new key and
+    fill ``result`` with the outcome. Shared by the LXC and OCI gateways;
+    ``restart`` is passed to _tailscale_resume."""
     before = _tailscale_status(vmid)
     previous_key = _tailscale_node_key(before)
     was_running = before.get("BackendState") == "Running"
@@ -2308,7 +2336,7 @@ def update_auth_key(app_id: str, auth_key: str) -> Dict[str, Any]:
     failure, needs_approval, touched = _tailscale_reauth(vmid, auth_key, previous_key)
     if failure:
         logger.error(f"Failed to update auth key: {failure}")
-        restored = _tailscale_resume(vmid) if was_running and touched else {}
+        restored = _tailscale_resume(vmid, restart) if was_running and touched else {}
         renewed = _tailscale_node_key(restored)
         if renewed and renewed != previous_key:
             failure = ""
