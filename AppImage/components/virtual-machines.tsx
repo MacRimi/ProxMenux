@@ -7875,6 +7875,7 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
                           key={`${selectedVM.type}:${selectedVM.vmid}`}
                           vmid={selectedVM.vmid}
                           kind={selectedVM.type === "lxc" ? "lxc" : "qemu"}
+                          canReadFiles={canPreviewFiles && guestStillPresent && !selectedVM.update_check?.is_oci_lxc}
                           backups={vmBackups}
                           warning={backupWarning}
                           loading={loadingBackups}

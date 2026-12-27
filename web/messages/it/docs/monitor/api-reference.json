@@ -380,6 +380,11 @@
         "use": "Backup conservati per questo ospite. Se la risposta contiene <code>incomplete: true</code>, potrebbero mancare alcuni backup anche se <code>total</code> è zero. Riprova con <code>?fresh=1</code>."
       },
       {
+        "endpoint": "/api/vms/<vmid>/backups/packages",
+        "method": "GET",
+        "use": "Richiede l’accesso come amministratore. Specificare storage e volid di un backup associato al LXC. Restituisce le operazioni recenti di dpkg successive al backup."
+      },
+      {
         "endpoint": "/api/vms/<vmid>/backups/compare",
         "method": "GET",
         "use": "Confronta un backup con le impostazioni attuali o con un altro backup. Richiede il permesso di backup e i parametri kind (lxc o qemu), storage e volid. Per confrontare con un secondo backup anziché con le impostazioni attuali, indica sia target_storage sia target_volid. Restituisce solo i nomi delle impostazioni aggiunte, modificate e rimosse. L’identità viene verificata tramite meta.uid o, sui sistemi meno recenti, tramite la data di creazione (meta.ctime), meno affidabile. Senza questi dati il confronto non è disponibile."

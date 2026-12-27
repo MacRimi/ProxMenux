@@ -22,7 +22,9 @@ async function run(responses, compare = false, target) {
   vm.runInNewContext(js, context);
   let results, error;
   try {
-    const response = compare
+    const response = compare === 'history'
+      ? await context.exports.packageHistory(100, { ...backup, type: 'lxc', timestamp: 123 }, AbortSignal.timeout(1000))
+      : compare
       ? await context.exports.compareGuestBackup(100, { ...backup, type: 'lxc' }, AbortSignal.timeout(1000), target)
       : await context.exports.deleteGuestBackups(100, [backup]);
     results = JSON.parse(JSON.stringify(response));
@@ -64,6 +66,15 @@ function checkVerification(component) {
 
 process.exitCode = 1;
 (async () => {
+  const history = await run([{ timestamp: 123, events: [] }], 'history');
+  assert.deepEqual(history.results, []);
+  const historyUrl = new URL(history.calls[0].path, 'https://fixture.invalid');
+  assert.equal(historyUrl.pathname, '/api/vms/100/backups/packages');
+  assert.deepEqual(Object.fromEntries(historyUrl.searchParams), backup);
+  for (const data of [{ timestamp: 124, events: [] }, { timestamp: 123 },
+    { timestamp: 123, events: [{ time: '2026-12-27 17:00:00', action: 'unknown', package: 'demo' }] }]) {
+    assert.ok((await run([data], 'history')).error);
+  }
   const changes = { added: ['mp0'], modified: ['memory'], removed: [] };
   const diff = await run([changes], true);
   assert.deepEqual(diff.results, changes);

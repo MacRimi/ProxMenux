@@ -380,6 +380,11 @@
         "use": "Sauvegardes conservées pour cet invité. Si la réponse contient <code>incomplete: true</code>, des sauvegardes peuvent manquer même si <code>total</code> vaut zéro. Réessayez avec <code>?fresh=1</code>."
       },
       {
+        "endpoint": "/api/vms/<vmid>/backups/packages",
+        "method": "GET",
+        "use": "Connexion administrateur requise. Indiquez storage et volid pour une sauvegarde correspondant au LXC. Renvoie les opérations récentes de dpkg après la sauvegarde."
+      },
+      {
         "endpoint": "/api/vms/<vmid>/backups/compare",
         "method": "GET",
         "use": "Compare une sauvegarde aux paramètres actuels ou à une autre sauvegarde. Nécessite le droit de sauvegarde et les paramètres kind (lxc ou qemu), storage et volid. Pour comparer avec une seconde sauvegarde plutôt qu’avec les paramètres actuels, renseignez à la fois target_storage et target_volid. Renvoie uniquement les noms des paramètres ajoutés, modifiés et supprimés. L’identité est vérifiée avec meta.uid ou, sur les anciens systèmes, avec la date de création (meta.ctime), moins fiable. Sans ces informations, la comparaison est indisponible."

@@ -108,6 +108,7 @@ function send(method, params = {}, targetSession = sessionId) {
 let protectedLxc = true
 let pendingProtectedLxc = true
 const backupComparisons = []
+const packageReads = []
 
 async function respond({ requestId, request }) {
   const url = new URL(request.url)
@@ -125,6 +126,14 @@ async function respond({ requestId, request }) {
       assert.ok(!Object.keys(request.headers).some(key => key.toLowerCase() === "authorization"))
     }
     if (accessMode === "read_only") assert.equal(request.method, "GET")
+  }
+  if (url.origin === origin && url.pathname === "/api/vms/100/backups/packages") {
+    assert.equal(request.method, "GET")
+    assert.deepEqual(Object.fromEntries(url.searchParams), { storage: "store", volid: "store:backup/recent" })
+    packageReads.push("recent")
+    if (packageReads.length === 2) return reply(409, '{"error":"private detail"}', "application/json")
+    return reply(200, JSON.stringify({ timestamp: 1798329635, events: packageReads.length === 1 ?
+      [{ time: "2026-12-27 00:01:00", action: "upgrade", package: "fixture:amd64" }] : [] }), "application/json")
   }
   const archive = /^\/api\/vms\/(100|202)\/backups(\/compare)?$/.exec(url.pathname)
   if (url.origin === origin && archive) {
@@ -671,12 +680,24 @@ async function verifyBackupComparison() {
     assert.equal(backupComparisons.length, previous)
     await click(action)
     await waitFor(`${dialog}?.textContent.includes(${JSON.stringify(expected)})`)
+    const read = `[...${dialog}.querySelectorAll('button')].find(el => el.textContent.trim() === 'Read package changes')`
+    if (name.startsWith("demo-container")) {
+      assert.deepEqual(packageReads, [])
+      await click(read)
+      await waitFor(`${dialog}.textContent.includes("upgrade fixture:amd64")`)
+      await click(read)
+      await waitFor(`${dialog}.textContent.includes("Cannot read package history")`)
+      assert.equal(await evaluate(`${dialog}.textContent.includes("private detail") || ${dialog}.textContent.includes("fixture:amd64")`), false)
+      await click(read)
+      await waitFor(`${dialog}.textContent.includes("No package actions after this backup")`)
+    } else assert.equal(await evaluate(`Boolean(${read})`), false)
     await choose(0, "00:00:15")
     await waitFor(`${dialog}.querySelector('[role=alert]')?.textContent.includes("Refresh the list")`)
     assert.equal(await evaluate(`${dialog}.textContent.includes("private detail") || ${dialog}.textContent.includes(${JSON.stringify(expected)})`), false)
     await choose(1, "00:00:35")
     await waitFor(`${dialog}.textContent.includes("cores") && ${dialog}.textContent.includes("onboot")`)
     assert.ok(await evaluate(`!${dialog}.querySelector('[role=alert]')`))
+    assert.equal(await evaluate(`Boolean(${read})`), false)
     await escape()
     await waitFor(`!${dialog}`)
     await click(action)
@@ -688,6 +709,8 @@ async function verifyBackupComparison() {
     await escape()
     await waitFor(`!${firewallDialog}`)
   }
+  assert.deepEqual(packageReads, ["recent", "recent", "recent"])
+  console.log("LXC package history: explicit read, failure, retry and hidden for archive pairs and VMs")
   console.log("Backups: VM and LXC, current or protected target, same-minute snapshots, stale selection and Escape")
 }
 

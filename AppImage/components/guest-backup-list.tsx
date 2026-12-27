@@ -9,7 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { OptionSelect } from "./option-select"
 import { useT } from "@/lib/i18n/provider"
 import { useAccess } from "../lib/access"
-import { compareGuestBackup, deleteGuestBackups, type BackupChanges, type GuestBackup } from "../lib/guest-backup-archives"
+import { packageHistory, type PackageEvent, compareGuestBackup, deleteGuestBackups, type BackupChanges, type GuestBackup } from "../lib/guest-backup-archives"
 
 function ComparisonResult({ vmid, backup, target }: { vmid: number; backup: GuestBackup; target?: GuestBackup }) {
   const t = useT()
@@ -51,7 +51,54 @@ function backupOption(item: GuestBackup) {
   return { value: item.volid, label: `${item.date}${seconds} · ${item.storage}` }
 }
 
-function BackupComparison({ vmid, backups, disabled }: { vmid: number; backups: GuestBackup[]; disabled: boolean }) {
+// Opening Compare must not read anything inside the LXC. A new selection,
+// closing the dialog or losing file access discards the previous result.
+function PackageHistory({ vmid, backup }: { vmid: number; backup: GuestBackup }) {
+  const t = useT()
+  const [events, setEvents] = useState<PackageEvent[]>()
+  const [state, setState] = useState<"idle" | "loading" | "error">("idle")
+  const request = useRef<AbortController | null>(null)
+  useEffect(() => () => { request.current?.abort(); request.current = null }, [])
+  async function load() {
+    if (request.current) return
+    const controller = new AbortController()
+    request.current = controller
+    setEvents(undefined)
+    setState("loading")
+    const timer = window.setTimeout(() => controller.abort(), 60_000)
+    try {
+      const rows = await packageHistory(vmid, backup, controller.signal)
+      if (request.current === controller) {
+        setEvents(rows)
+        setState("idle")
+      }
+    } catch {
+      if (request.current === controller) setState("error")
+    } finally {
+      window.clearTimeout(timer)
+      if (request.current === controller) request.current = null
+    }
+  }
+  return <section className="space-y-2 border-t pt-3 text-sm">
+    <p className="text-muted-foreground">{t("vmLxc.backups.packageHint")}</p>
+    <Button size="sm" variant="outline" disabled={state === "loading"} onClick={load}>
+      {state === "loading" && <Loader2 className="mr-1 h-3 w-3 animate-spin" />}
+      {t("vmLxc.backups.packageHistory")}
+    </Button>
+    {state === "error" && <p role="alert" className="text-destructive">{t("vmLxc.backups.packageError")}</p>}
+    {events && (events.length === 0
+      ? <p role="status">{t("vmLxc.backups.packageEmpty")}</p>
+      : <ol className="max-h-56 overflow-y-auto font-mono text-xs break-all" aria-live="polite">
+          {events.map((event, index) => <li key={index} className="py-1">
+            <time className="text-muted-foreground">{event.time}</time> {event.action} <strong>{event.package}</strong>
+          </li>)}
+        </ol>)}
+  </section>
+}
+
+function BackupComparison({ vmid, backups, disabled, canReadFiles }: {
+  vmid: number; backups: GuestBackup[]; disabled: boolean; canReadFiles: boolean
+}) {
   const t = useT()
   const [selection, setSelection] = useState<{ from: string; to: string } | null>(null)
   const backup = backups.find(item => item.volid === selection?.from)
@@ -87,14 +134,17 @@ function BackupComparison({ vmid, backups, disabled }: { vmid: number; backups: 
         </div>}
         <ComparisonResult key={JSON.stringify([vmid, selection.from, selection.to])}
           vmid={vmid} backup={backup} target={target} />
+        {canReadFiles && !target && backup.type === "lxc" &&
+          <PackageHistory key={JSON.stringify([vmid, backup.volid, backup.timestamp])} vmid={vmid} backup={backup} />}
       </>}
     </DialogContent>
   </Dialog>
 }
 
-export function GuestBackupList({ vmid, kind, backups, loading, warning, onRefresh, storageColor }: {
+export function GuestBackupList({ vmid, kind, backups, loading, warning, onRefresh, storageColor, canReadFiles = false }: {
   vmid: number
   kind: "lxc" | "qemu"
+  canReadFiles?: boolean
   backups: GuestBackup[]
   loading: boolean
   warning?: "partial" | "stale" | "unavailable"
@@ -168,7 +218,7 @@ export function GuestBackupList({ vmid, kind, backups, loading, warning, onRefre
         <Button size="sm" variant="ghost" className="h-7 text-xs gap-1" disabled={loading || busy || refreshing} onClick={refresh}>
           <RefreshCw className={`h-3 w-3 ${refreshing ? "animate-spin" : ""}`} />{t("vmLxc.backups.refresh")}
         </Button>
-        {capabilities.backup && <BackupComparison vmid={vmid} disabled={disabled}
+        {capabilities.backup && <BackupComparison vmid={vmid} disabled={disabled} canReadFiles={canReadFiles}
           backups={backups.filter(backup => backup.type === kind)} />}
         {backups.length > 0 && capabilities.backup && (
           <Button size="sm" variant="destructive" className="h-7 text-xs gap-1" disabled={disabled || !chosen.length} onClick={() => setConfirm(true)}>
