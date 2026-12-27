@@ -127,12 +127,12 @@ class BackupScanTests(unittest.TestCase):
             self.assertNotIn("verification", by_storage["local"])
             self.assertEqual(by_storage["pbs"]["verification"], expected)
         self.assertNotIn("private", json.dumps(entries))
-        for value in ({"state": "failed"}, None, "ok", {}, {"state": "busy"}, {"state": []}):
+        for value in ({"state": "failed"}, {"state": "Failed"}, None, "ok", {}, {"state": "busy"}, {"state": []}):
             verification = value
             calls.clear()
             row = next(b for b in scan(100)[100] if b["storage"] == "pbs")
             self.assertEqual(len(calls), 2)
-            self.assertEqual(row["verification"], "failed" if value == {"state": "failed"} else "unknown")
+            self.assertEqual(row["verification"], "failed" if value in ({"state": "failed"}, {"state": "Failed"}) else "unknown")
 
     def test_one_guest_is_asked_by_its_id(self):
         calls = []

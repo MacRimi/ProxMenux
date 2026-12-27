@@ -13801,6 +13801,7 @@ def _backup_entry(item, storage_id, storage_type):
         # The UPID includes the PBS account. Expose only the last known outcome.
         verification = item.get('verification')
         state = verification.get('state') if isinstance(verification, dict) else None
+        state = state.lower() if isinstance(state, str) else None
         entry['verification'] = state if state in ('ok', 'failed') else 'unknown'
     return entry
 
