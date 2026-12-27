@@ -3999,6 +3999,10 @@ class PollingCollector:
                     # No beta update available - reset the flag
                     update_config_json(beta=False, beta_version='')
                     self._notified_proxmenux_beta_version = None
+            else:
+                # A host that left the beta keeps no beta update pending.
+                update_config_json(beta=False, beta_version='')
+                self._notified_proxmenux_beta_version = None
         except Exception:
             pass
 
