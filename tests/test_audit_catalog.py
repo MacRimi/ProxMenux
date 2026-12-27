@@ -991,6 +991,13 @@ class VmReleaseTests(unittest.TestCase):
         self.assertFalse(audit_vm.choices(self.ctx))
         self.run.assert_not_called()
 
+    def test_config_with_invalid_bytes_keeps_its_identity(self):
+        self.config.write_bytes(self.text.encode() + b"# \xff\n")
+        self.ctx.qemu_configs = {200: self.config.read_text(errors="replace")}
+        self.row, = audit_vm.choices(self.ctx)
+        self.ctx.vm_targets = {200: self.row["identity"]}
+        self.assertEqual(self.check('ID=debian\nVERSION_ID="13"\n')["classification"], "conformant")
+
     def test_stopped_during_read_and_failed_reads_do_not_pass(self):
         valid = "ID=debian\nVERSION_ID=13\n"
         for text in ("", "ID=arch\n", valid + "ID=ubuntu\n", valid + "VERSION_ID=13\n",
