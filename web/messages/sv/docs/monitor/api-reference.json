@@ -370,6 +370,11 @@
         "use": "CPU / minne / disk I / O tidsserie för en gäst (RRD)."
       },
       {
+        "endpoint": "/api/qemu/<vmid>/journal",
+        "method": "GET",
+        "use": "Endast för inloggade administratörer. Hämta instansens token från värden och använd den i <code>?key=journal&instance=TOKEN</code> för att läsa Linux-VM:ens journal via QEMU:s gästagent."
+      },
+      {
         "endpoint": "/api/vms/<vmid>/logs",
         "method": "GET",
         "use": "Loggar för gästens senaste uppgifter."
@@ -378,6 +383,11 @@
         "endpoint": "/api/vms/<vmid>/backups",
         "method": "GET",
         "use": "Säkerhetskopior som sparats för den här gästen. Om svaret innehåller <code>incomplete: true</code> kan säkerhetskopior saknas i listan även om <code>total</code> är noll. Försök igen med <code>?fresh=1</code>."
+      },
+      {
+        "endpoint": "/api/vms/<vmid>/backups/packages",
+        "method": "GET",
+        "use": "Kräver inloggning som administratör. Ange storage och volid för en säkerhetskopia som tillhör aktuell LXC. Visar de senaste dpkg-åtgärderna efter säkerhetskopieringen."
       },
       {
         "endpoint": "/api/vms/<vmid>/backups/compare",

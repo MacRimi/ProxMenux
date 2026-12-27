@@ -370,6 +370,11 @@
         "use": "Séries temporelles CPU, mémoire et E/S disque d’un invité (RRD)."
       },
       {
+        "endpoint": "/api/qemu/<vmid>/journal",
+        "method": "GET",
+        "use": "Réservé aux administrateurs connectés. Récupérez le jeton d’instance auprès de l’hôte, puis utilisez-le dans <code>?key=journal&instance=TOKEN</code> pour lire le journal de la VM Linux via l’agent invité QEMU."
+      },
+      {
         "endpoint": "/api/vms/<vmid>/logs",
         "method": "GET",
         "use": "Journaux des tâches récentes de cet invité."
@@ -378,6 +383,11 @@
         "endpoint": "/api/vms/<vmid>/backups",
         "method": "GET",
         "use": "Sauvegardes conservées pour cet invité. Si la réponse contient <code>incomplete: true</code>, des sauvegardes peuvent manquer même si <code>total</code> vaut zéro. Réessayez avec <code>?fresh=1</code>."
+      },
+      {
+        "endpoint": "/api/vms/<vmid>/backups/packages",
+        "method": "GET",
+        "use": "Connexion administrateur requise. Indiquez storage et volid pour une sauvegarde correspondant au LXC. Renvoie les opérations récentes de dpkg après la sauvegarde."
       },
       {
         "endpoint": "/api/vms/<vmid>/backups/compare",

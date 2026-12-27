@@ -1462,6 +1462,7 @@
       "expandVisible": "Rozbaliť zobrazené",
       "collapseVisible": "Zbaliť zobrazené",
       "visibleColumns": "Viditeľné stĺpce",
+      "imageOsHelp": "Obraz kontajnera alebo operačný systém VM či LXC",
       "keepIdentity": "Ponechajte zobrazený aspoň názov alebo typ a ID.",
       "expandGuest": "Rozbaliť {name}",
       "collapseGuest": "Zbaliť {name}",
@@ -1483,6 +1484,7 @@
       "columns": {
         "name": "Názov",
         "type": "Typ · ID",
+        "imageOs": "Obraz / OS",
         "state": "Stav",
         "tags": "Značky",
         "ip": "IP adresa",
@@ -1645,6 +1647,10 @@
     },
     "files": {
       "title": "Súbory",
+      "vmTitle": "Denník VM",
+      "vmHint": "Vyberte journalctl na čítanie systémového denníka Linuxu cez hosťovského agenta QEMU. Záznamy môžu obsahovať citlivé údaje.",
+      "vmSelect": "Denník VM sa ešte nečítal.",
+      "vmError": "Denník nie je dostupný. Skontrolujte, či VM beží, či hosťovský agent QEMU povoľuje guest-exec a či je nainštalovaný journalctl. Obnovte zobrazenie a skúste to znova.",
       "hint": "Vybrané systémové súbory a denníky sú dostupné len na čítanie.",
       "select": "Vyberte súbor.",
       "empty": "Nenašli sa žiadne podporované súbory.",
@@ -1662,6 +1668,9 @@
       "with": "Nahradiť textom",
       "replaceOne": "Nahradiť výber",
       "replace": "Nahradiť všetko",
+      "compare": "Porovnať zmeny",
+      "compareHint": "− Riadok pôvodného náhľadu · + Riadok upravenej kópie",
+      "compareLimit": "Porovnať možno najviac 1 000 riadkov na verziu. Kópiu si môžete aj tak stiahnuť.",
       "saveCopy": "Stiahnuť kópiu",
       "discard": "Zahodiť zmeny v kópii?",
       "tooLong": "Výsledok presahuje 65 536 znakov.",
@@ -1790,6 +1799,10 @@
       "comparePairHint": "Porovnajte túto zálohu s aktuálnymi nastaveniami alebo s inou zálohou. Porovnávajú sa iba vybrané nastavenia Proxmoxu, bez súborov a obsahu diskov.",
       "compareSame": "Porovnané nastavenia sa nelíšia.",
       "compareChanged": "Výber sa zmenil alebo patrí inému stroju. Obnovte zoznam a skúste to znova.",
+      "packageHistory": "Zobraziť zmeny balíkov",
+      "packageHint": "V spustenom LXC so systémom Debian alebo Ubuntu prečítať z dpkg.log najviac 200 posledných operácií s balíkmi po tejto zálohe. Záznam môže byť neúplný.",
+      "packageError": "História nie je dostupná. Skontrolujte typ LXC, príslušnosť zálohy a dostupnosť záznamu.",
+      "packageEmpty": "Aktuálny dpkg.log neobsahuje žiadne operácie s balíkmi po tejto zálohe.",
       "compareIdentity": "Proxmox nedokáže potvrdiť, že vybrané konfigurácie patria tejto VM alebo tomuto LXC.",
       "compareFailed": "Vybrané konfigurácie sa nepodarilo načítať. Skontrolujte úložisko a skúste to znova.",
       "available": "Dostupné zálohy",
@@ -2135,6 +2148,16 @@
       "notAvailableHint": "Log konzoly bude k dispozícii, keď ProxMenux nainštaluje kontajner z OCI obrazu."
     },
     "ociUpdates": {
+      "pipeline": "Externé zostavenie",
+      "stable": "Stabilná verzia",
+      "candidate": "Kandidátska verzia",
+      "window": "Plánované nasadenie",
+      "checks": {
+        "passed": "Externé kontroly boli úspešné",
+        "failed": "Externé kontroly zlyhali",
+        "pending": "Čaká sa na externé kontroly"
+      },
+      "reportOnly": "Len pre informáciu. Manuálne aj plánované aktualizácie naďalej používajú nastavený obraz.",
       "blockUpdates": "Zablokovať aktualizácie",
       "updatesBlocked": "Aktualizácie sú zablokované",
       "protectionHelp": "Zablokuje manuálne aj plánované aktualizácie celej aplikácie. Plán sa zachová a upozornenia budete dostávať aj naďalej.",
@@ -7471,6 +7494,8 @@
         "replicationOverdue": "Staršia, než pripúšťa vlastný kalendár úlohy",
         "retentionNotDeclared": "Bez deklarovanej retencie; uchovávajú sa všetky kópie",
         "retentionOnServer": "Čistí sa na zálohovacom serveri, úlohami, ktoré tento uzol nevidí",
+        "lxcFail2banRunning": "Služba je spustená",
+        "lxcFail2banAbsent": "Balík nie je nainštalovaný",
         "lxcFail2banInactive": "Fail2ban je nainštalovaný, ale služba je neaktívna",
         "lxcFail2banFailed": "Služba Fail2ban zlyhala",
         "lxcFail2banCountsUnknown": "Služba je spustená, ale počet pravidiel jail a blokovaní sa nepodarilo overiť",
@@ -7515,6 +7540,8 @@
         "verificationFailedWithFallback": "Overenie prečítalo najnovšiu kópiu a nebola neporušená; staršia kópia overená bola",
         "verificationNotRun": "Túto kópiu nespätne neprečítala žiadna overovacia úloha"
       },
+      "fail2banJails": "Jaily",
+      "fail2banBans": "Aktívne blokovania",
       "lynisTest": "Test",
       "lynisWarning": "Upozornenie",
       "couldNotRead": "Nepodarilo sa prečítať"

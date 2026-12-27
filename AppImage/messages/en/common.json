@@ -1773,6 +1773,7 @@
       "expandVisible": "Expand visible",
       "collapseVisible": "Collapse visible",
       "visibleColumns": "Visible columns",
+      "imageOsHelp": "Container image or guest operating system",
       "keepIdentity": "Keep Name or Type · ID visible.",
       "expandGuest": "Expand {name}",
       "collapseGuest": "Collapse {name}",
@@ -1794,6 +1795,7 @@
       "columns": {
         "name": "Name",
         "type": "Type · ID",
+        "imageOs": "Image / OS",
         "state": "Status",
         "tags": "Tags",
         "ip": "IP address",
@@ -1956,6 +1958,10 @@
     },
     "files": {
       "title": "Files",
+      "vmTitle": "VM journal",
+      "vmHint": "Select journalctl to read the Linux system journal through the QEMU guest agent. Logs may contain sensitive data.",
+      "vmSelect": "No VM logs have been read.",
+      "vmError": "Journal unavailable. Check that the VM is running, the QEMU guest agent allows guest-exec and journalctl is installed. Refresh to try again.",
       "hint": "Read-only previews of selected system files and logs.",
       "select": "Choose a file.",
       "empty": "No supported files found.",
@@ -1973,6 +1979,9 @@
       "with": "Replace with",
       "replaceOne": "Replace selection",
       "replace": "Replace all",
+      "compare": "Compare changes",
+      "compareHint": "− Original preview line · + Edited copy line",
+      "compareLimit": "Comparison is limited to 1,000 lines per version. You can still download the copy.",
       "saveCopy": "Download copy",
       "discard": "Discard your changes to the copy?",
       "tooLong": "The result exceeds 65,536 characters.",
@@ -2101,6 +2110,10 @@
       "comparePairHint": "See what changed from this backup to the current settings or another backup. Only selected Proxmox settings are compared, excluding files and disk contents.",
       "compareSame": "No differences in the settings compared.",
       "compareChanged": "The selection changed or belongs to a different machine. Refresh the list and try again.",
+      "packageHistory": "Read package changes",
+      "packageHint": "On a running Debian or Ubuntu LXC, read up to the last 200 package actions in dpkg.log after this backup. The log may be incomplete.",
+      "packageError": "Cannot read package history. Check the LXC type, backup identity and log availability.",
+      "packageEmpty": "No package actions after this backup in the current dpkg.log.",
       "compareIdentity": "Proxmox cannot confirm that the selected configurations belong to this VM or LXC.",
       "compareFailed": "Could not read the selected configurations. Check the storage and try again.",
       "available": "Available backups",
@@ -2446,6 +2459,16 @@
       "notAvailableHint": "The console log is set up when ProxMenux installs the container from its OCI image."
     },
     "ociUpdates": {
+      "pipeline": "External build",
+      "stable": "Stable",
+      "candidate": "Candidate",
+      "window": "Planned deployment",
+      "checks": {
+        "passed": "External checks passed",
+        "failed": "External checks failed",
+        "pending": "External checks pending"
+      },
+      "reportOnly": "For information only. Manual and scheduled updates still follow the configured image.",
       "blockUpdates": "Block updates",
       "updatesBlocked": "Updates blocked",
       "protectionHelp": "Blocks manual and scheduled updates for the entire application. Notifications continue and schedules are kept.",
@@ -7782,6 +7805,8 @@
         "replicationOverdue": "Older than the job's own schedule allows",
         "retentionNotDeclared": "No retention declared; every copy is kept",
         "retentionOnServer": "Pruned on the backup server, under jobs this node cannot read",
+        "lxcFail2banRunning": "Service running",
+        "lxcFail2banAbsent": "Package not installed",
         "lxcFail2banInactive": "Fail2ban is installed but its service is inactive",
         "lxcFail2banFailed": "The Fail2ban service has failed",
         "lxcFail2banCountsUnknown": "The service is running but jail and ban counts could not be verified",
@@ -7826,6 +7851,8 @@
         "verificationFailedWithFallback": "Verification read the newest copy and it was not intact; an earlier copy did verify",
         "verificationNotRun": "No verification job has read this copy back"
       },
+      "fail2banJails": "Jails",
+      "fail2banBans": "Active bans",
       "lynisTest": "Test",
       "lynisWarning": "Warning",
       "couldNotRead": "Could not be read"

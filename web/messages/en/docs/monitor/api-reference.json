@@ -370,6 +370,11 @@
         "use": "CPU / memory / disk I/O time series for one guest (RRD)."
       },
       {
+        "endpoint": "/api/qemu/<vmid>/journal",
+        "method": "GET",
+        "use": "Signed-in administrators only. Get the instance token from the host, then use <code>?key=journal&instance=TOKEN</code> with that token to read the Linux VM journal via QEMU Guest Agent."
+      },
+      {
         "endpoint": "/api/vms/<vmid>/logs",
         "method": "GET",
         "use": "Recent task logs scoped to that guest."
@@ -378,6 +383,11 @@
         "endpoint": "/api/vms/<vmid>/backups",
         "method": "GET",
         "use": "List backups currently held for this guest. A response with <code>incomplete: true</code> may omit backups even when <code>total</code> is zero. Retry with <code>?fresh=1</code>."
+      },
+      {
+        "endpoint": "/api/vms/<vmid>/backups/packages",
+        "method": "GET",
+        "use": "Administrator sign-in required. Pass storage and volid for a verified LXC backup. Returns recent dpkg actions after the backup time."
       },
       {
         "endpoint": "/api/vms/<vmid>/backups/compare",

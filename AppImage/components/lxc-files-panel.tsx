@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { ChevronDown, ChevronUp, Download, FolderOpen, Pause, Play, RefreshCw, X } from "lucide-react"
 import { useT } from "@/lib/i18n/provider"
 import { fetchApi } from "../lib/api-config"
-import { copyMatches, keepTabs, replaceInCopy, previewPrefix, previewTone, searchPreview, stepMatch, type FileTabs } from "../lib/lxc-file-search"
+import { copyChanges, copyMatches, keepTabs, replaceInCopy, previewPrefix, previewTone, searchPreview, stepMatch, type FileTabs } from "../lib/lxc-file-search"
 import { OptionSelect } from "./option-select"
 import { Button } from "./ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "./ui/dialog"
@@ -17,6 +17,7 @@ function CopyEditor({ text, path, download }: {
   text: string, path: string, download: (copy: string) => void
 }) {
   const t = useT()
+  const [comparing, setComparing] = useState(false)
   const [copy, setCopy] = useState<string>()
   const [find, setFind] = useState("")
   const [replacement, setReplacement] = useState("")
@@ -24,6 +25,7 @@ function CopyEditor({ text, path, download }: {
   const editor = useRef<HTMLTextAreaElement>(null)
   const replaced = useRef<[number, number] | undefined>(undefined)
   const numbers = useRef<HTMLPreElement>(null)
+  const changes = useMemo(() => comparing && copy !== undefined ? copyChanges(text, copy) : undefined, [comparing, text, copy])
   const matches = useMemo(() => copyMatches(copy ?? "", find), [copy, find])
   const result = copy === undefined ? undefined : replaceInCopy(copy, find, replacement)
   const at = matches[current]
@@ -62,6 +64,7 @@ function CopyEditor({ text, path, download }: {
   return (
     <Dialog open={copy !== undefined} onOpenChange={open => {
       if (!open && copy !== text && !window.confirm(t("vmLxc.files.discard"))) return
+      setComparing(false)
       setCopy(open ? text : undefined)
       setCurrent(-1)
       replaced.current = undefined
@@ -74,7 +77,7 @@ function CopyEditor({ text, path, download }: {
       <DialogContent className="max-h-[95dvh] w-[96vw] max-w-3xl overflow-auto">
         <DialogTitle className="break-all pr-6">{path}</DialogTitle>
         <DialogDescription>{t("vmLxc.files.copyHint")}</DialogDescription>
-        <div className="flex flex-wrap gap-2">
+        <div className={comparing ? "hidden" : "flex flex-wrap gap-2"}>
           <Input className="min-w-32 flex-1" value={find} onChange={e => { setFind(e.target.value); setCurrent(-1); replaced.current = undefined }}
             onKeyDown={e => {
               if (e.key === "Enter" && !e.nativeEvent.isComposing) {
@@ -97,7 +100,7 @@ function CopyEditor({ text, path, download }: {
               t("vmLxc.files.match", { current: current + 1, total: matches.length }))}
           </span>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className={comparing ? "hidden" : "flex flex-wrap gap-2"}>
           <Input className="min-w-32 flex-1" value={replacement} onChange={e => setReplacement(e.target.value)}
             aria-label={t("vmLxc.files.with")} placeholder={t("vmLxc.files.with")}
             autoComplete="off" autoCapitalize="off" spellCheck={false} maxLength={256} />
@@ -106,8 +109,22 @@ function CopyEditor({ text, path, download }: {
           <Button variant="outline" disabled={result == null || result === copy}
             onClick={() => { if (result != null) changeCopy(result) }}>{t("vmLxc.files.replace")}</Button>
         </div>
-        {result === null && <p role="alert">{t("vmLxc.files.replace")} · {t("vmLxc.files.tooLong")}</p>}
-        <div className="flex h-[42dvh] min-w-0 overflow-hidden rounded border font-mono text-sm leading-6">
+        {!comparing && result === null && <p role="alert">{t("vmLxc.files.replace")} · {t("vmLxc.files.tooLong")}</p>}
+        {changes === null && <p role="alert">{t("vmLxc.files.compareLimit")}</p>}
+        {changes && (
+          <div className="min-w-0 space-y-2">
+            <p className="text-sm">{t("vmLxc.files.compareHint")}</p>
+            <pre tabIndex={0} aria-label={t("vmLxc.files.compare")}
+              className="h-[42dvh] overflow-auto rounded border bg-card p-2 text-sm leading-6">
+              {changes.map(({ added, number, line }, index) => (
+                <span key={index} className={added ? "text-green-700 dark:text-green-300" : "text-red-700 dark:text-red-300"}>
+                  {added ? "+" : "-"}{number} {line}{"\n"}
+                </span>
+              ))}
+            </pre>
+          </div>
+        )}
+        <div className={comparing ? "hidden" : "flex h-[42dvh] min-w-0 overflow-hidden rounded border font-mono text-sm leading-6"}>
           <pre aria-hidden ref={numbers} className="overflow-hidden bg-muted px-2 py-2 text-right text-muted-foreground">
             {copy?.split("\n").map((_, i) => i + 1).join("\n")}
           </pre>
@@ -120,7 +137,12 @@ function CopyEditor({ text, path, download }: {
             }}
             onChange={e => changeCopy(e.target.value)} />
         </div>
-        <Button onClick={() => { if (copy !== undefined) download(copy) }}>{t("vmLxc.files.saveCopy")}</Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" disabled={copy === text} onClick={() => setComparing(!comparing)}>
+            {t(comparing ? "vmLxc.files.editCopy" : "vmLxc.files.compare")}
+          </Button>
+          <Button onClick={() => { if (copy !== undefined) download(copy) }}>{t("vmLxc.files.saveCopy")}</Button>
+        </div>
       </DialogContent>
     </Dialog>
   )
@@ -139,7 +161,7 @@ const levels = ["emergency", "alert", "critical", "error", "warning", "notice", 
 const journalTones = ["error", "error", "error", "error", "warning", "info", "info", "muted"] as const
 
 // Never retain file contents across tabs, refreshes or guest changes.
-function Preview({ endpoint, file, vmid }: { endpoint: string, file: GuestFile, vmid: number }) {
+function Preview({ endpoint, file, vmid, vmJournal }: { endpoint: string, file: GuestFile, vmid: number, vmJournal: boolean }) {
   const t = useT()
   const [snapshot, setSnapshot] = useState<Snapshot>()
   const [service, setService] = useState("")
@@ -215,7 +237,7 @@ function Preview({ endpoint, file, vmid }: { endpoint: string, file: GuestFile, 
     }
   }, [endpoint, following, state])
 
-  if (state === "failed") return <p role="alert" className="p-4 text-sm text-destructive">{t("vmLxc.files.error")}</p>
+  if (state === "failed") return <p role="alert" className="p-4 text-sm text-destructive">{t(vmJournal ? "vmLxc.files.vmError" : "vmLxc.files.error")}</p>
   if (text === undefined) return <p role="status" className="p-4 text-sm">{t("app.loading")}</p>
   const visible = query && !context ? rows.filter(row => row.offsets.length) : rows
   function download(copy?: string) {
@@ -223,7 +245,7 @@ function Preview({ endpoint, file, vmid }: { endpoint: string, file: GuestFile, 
     const blob = new Blob([copy ?? visible.map(row => row.line).join("\n")], { type: "text/plain;charset=utf-8" })
     const link = document.createElement("a")
     link.href = URL.createObjectURL(blob)
-    link.download = `ct-${vmid}-${file.key.replace(/[^a-z0-9_-]/gi, "")}-${copy === undefined ? "preview" : "copy"}.txt`
+    link.download = `${vmJournal ? "vm" : "ct"}-${vmid}-${file.key.replace(/[^a-z0-9_-]/gi, "")}-${copy === undefined ? "preview" : "copy"}.txt`
     link.click()
     window.setTimeout(() => URL.revokeObjectURL(link.href), 1000)
   }
@@ -320,7 +342,7 @@ function Preview({ endpoint, file, vmid }: { endpoint: string, file: GuestFile, 
   )
 }
 
-export function LxcFilesPanel({ vmid }: { vmid: number }) {
+export function LxcFilesPanel({ vmid, vmJournal = false }: { vmid: number, vmJournal?: boolean }) {
   const t = useT()
   const [listing, setListing] = useState<Listing>()
   const [failed, setFailed] = useState(false)
@@ -328,7 +350,7 @@ export function LxcFilesPanel({ vmid }: { vmid: number }) {
   const activeTab = useRef<HTMLDivElement>(null)
   const [{ opened, active }, setTabs] = useState<FileTabs>({ opened: [], active: "" })
   const [revision, setRevision] = useState(0)
-  const base = `/api/lxc/${vmid}/files`
+  const base = vmJournal ? `/api/qemu/${vmid}/journal` : `/api/lxc/${vmid}/files`
 
   useEffect(() => {
     const controller = new AbortController()
@@ -368,12 +390,12 @@ export function LxcFilesPanel({ vmid }: { vmid: number }) {
   return (
     <div className="min-w-0 space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-sm text-muted-foreground">{t("vmLxc.files.hint")}</p>
+        <p className="text-sm text-muted-foreground">{t(vmJournal ? "vmLxc.files.vmHint" : "vmLxc.files.hint")}</p>
         <Button size="sm" variant="outline" onClick={refresh} disabled={!listing && !failed}>
           <RefreshCw className="mr-2 h-4 w-4" />{t("actions.refresh")}
         </Button>
       </div>
-      {failed ? <p role="alert" className="text-sm text-destructive">{t("vmLxc.files.error")}</p>
+      {failed ? <p role="alert" className="text-sm text-destructive">{t(vmJournal ? "vmLxc.files.vmError" : "vmLxc.files.error")}</p>
         : !listing ? <p role="status">{t("app.loading")}</p>
         : !listing.files.length ? <p className="text-sm">{t("vmLxc.files.empty")}</p>
         : <div className="grid overflow-hidden rounded-lg border md:grid-cols-[auto_minmax(0,1fr)]">
@@ -401,10 +423,10 @@ export function LxcFilesPanel({ vmid }: { vmid: number }) {
                 )
               })}
             </div>
-            {file ? <Preview key={file.key} file={file} vmid={vmid}
+            {file ? <Preview key={file.key} file={file} vmid={vmid} vmJournal={vmJournal}
               endpoint={`${base}?key=${file.key}&instance=${listing.instance}`} />
               : <div className="flex items-center justify-center gap-2 p-6 text-sm text-muted-foreground">
-                <FolderOpen className="h-4 w-4" />{t("vmLxc.files.select")}
+                <FolderOpen className="h-4 w-4" />{t(vmJournal ? "vmLxc.files.vmSelect" : "vmLxc.files.select")}
               </div>}
           </div>
         </div>}

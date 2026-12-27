@@ -107,3 +107,36 @@ export function replaceInCopy(text: string, find: string, replacement: string, a
   const size = text.length + (parts.length - 1) * (replacement.length - find.length)
   return size > 65536 ? null : parts.join(replacement)
 }
+
+// Compare the unfiltered snapshot, never the live guest. Bound both axes of
+// the longest-common-subsequence table even if the guest ignores head -n 200
+// or a single paste fills the editor with newlines.
+export function copyChanges(text: string, copy: string) {
+  const before = text ? text.split("\n") : []
+  const after = copy ? copy.split("\n") : []
+  if (before.length > 1000 || after.length > 1000) return null
+  const lengths = Array.from({ length: before.length + 1 }, () => new Uint16Array(after.length + 1))
+  for (let i = before.length - 1; i >= 0; i--) {
+    for (let j = after.length - 1; j >= 0; j--) {
+      lengths[i][j] = before[i] === after[j]
+        ? 1 + lengths[i + 1][j + 1]
+        : Math.max(lengths[i + 1][j], lengths[i][j + 1])
+    }
+  }
+
+  const changes: { added: boolean, number: number, line: string }[] = []
+  let i = 0, j = 0
+  while (i < before.length || j < after.length) {
+    if (before[i] === after[j]) {
+      i++
+      j++
+    } else if (j === after.length || (i < before.length && lengths[i + 1][j] >= lengths[i][j + 1])) {
+      changes.push({ added: false, number: i + 1, line: before[i] })
+      i++
+    } else {
+      changes.push({ added: true, number: j + 1, line: after[j] })
+      j++
+    }
+  }
+  return changes
+}

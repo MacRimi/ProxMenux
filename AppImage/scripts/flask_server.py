@@ -88,6 +88,7 @@ if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
 
 import pve_mirror  # noqa: E402
+import vm_os_cache  # noqa: E402
 import guest_exec  # noqa: E402
 import vital_signs  # noqa: E402
 import guest_firewall_reads  # noqa: E402
@@ -131,7 +132,7 @@ from flask_zfs_boot_routes import zfs_boot_bp  # noqa: E402
 from flask_lxc_removal_routes import lxc_removal_bp, reconcile_link_detachments  # noqa: E402
 from flask_vm_backup_routes import active_vzdump  # noqa: E402
 from guest_backup_archives import (BUILTIN_BACKUP_TYPES, BackupArchiveError, compare_guest_backup, delete_guest_backups,
-                                   guest_backup_deletion_status)  # noqa: E402
+                                   guest_backup_deletion_status, package_history)  # noqa: E402
 from notification_manager import notification_manager, resolve_notification_hostname  # noqa: E402
 from notification_templates import health_linked_event  # noqa: E402
 import post_install_versions  # noqa: E402  — Sprint 12A: detect post-install function updates
@@ -2258,6 +2259,16 @@ def _refresh_started_guest(vmid: int, vm_type: str) -> None:
         print(f'[ProxMenux] lifecycle refresh {vm_type} {vmid}: core ready '
               f'in {time.monotonic() - started_at:.1f}s', flush=True)
 
+        if vm_type == 'qemu':
+            # Outside the in-flight slot: a later start or reboot of this VM
+            # must still rebuild its cache while the agent retries run.
+            threading.Thread(
+                target=vm_os_cache.refresh_started,
+                args=(vmid, get_proxmox_node_name()),
+                daemon=True,
+                name=f'vm-os-refresh-{vmid}',
+            ).start()
+
         if vm_type == 'lxc':
             # Catalog-based suggestion probing is the slowest part of a full
             # CT rebuild. It is deliberately a second published stage: the
@@ -2365,6 +2376,8 @@ def _handle_guest_lifecycle(vmid: str, vm_type: str, action: str) -> None:
     _pvesh_cache['cluster_resources_vm_time'] = 0
     _vm_cache_invalidate(guest_id)
     _vm_disk_cache.pop(guest_id, None)
+    if guest_type == 'qemu':
+        vm_os_cache.invalidate(guest_id, keep=action != 'destroy')
     # LXC IP can only change when the CT restarts (fresh DHCP lease)
     # or stops; drop the cached IP so the next /api/vms poll re-reads
     # it via `lxc-info`. QEMU guests do not touch this cache.
@@ -2374,6 +2387,8 @@ def _handle_guest_lifecycle(vmid: str, vm_type: str, action: str) -> None:
         if action == 'destroy':
             native_app_discovery.forget(guest_id)
             docker_app_discovery.forget(guest_id)
+            import managed_installs
+            managed_installs.forget_lxc_os_display(guest_id)
         else:
             native_app_discovery.mark_stale(guest_id)
             docker_app_discovery.mark_stale(guest_id)
@@ -2561,12 +2576,14 @@ def _vm_guest_agent_enabled(vmid, node):
     return pve_mirror.agent_enabled(value)
 
 
-def _vm_disk_refresh_one(vmid):
+def _vm_disk_refresh_one(vmid, node, os_only=False):
     """Refresh a single VMID's cache entry. Runs in a worker thread of
     the refresher pool — never on the request path."""
-    fsinfo = _fetch_vm_guest_fsinfo(vmid)
-    computed = _compute_vm_disk_from_fsinfo(fsinfo)
-    _vm_disk_cache[vmid] = (time.time(), computed)
+    if not os_only:
+        fsinfo = _fetch_vm_guest_fsinfo(vmid)
+        computed = _compute_vm_disk_from_fsinfo(fsinfo)
+        _vm_disk_cache[vmid] = (time.time(), computed)
+    vm_os_cache.refresh(vmid, node)
 
 
 def _vm_disk_refresher_loop():
@@ -2579,18 +2596,26 @@ def _vm_disk_refresher_loop():
     always a dict lookup. Also drops entries for VMs that no longer
     exist so the cache doesn't leak.
 
+    Manual and scheduled update checks can wake the same pool early
+    to update OS reports only, leaving filesystem queries on their cadence.
+
     Robust to transient exceptions in the resources probe — a single
     bad cycle just delays the next one, it never crashes the thread.
     """
     # Small stagger so we don't compete with the request that started
     # us for the very first cluster-resources fetch.
     time.sleep(2)
+    next_disk_sweep = 0
     while True:
-        cycle_started = time.time()
+        vm_os_cache.refresh_requested.clear()
+        os_only = time.monotonic() < next_disk_sweep
+        if not os_only:
+            next_disk_sweep = time.monotonic() + _VM_DISK_REFRESH_PERIOD
         try:
             resources = get_cached_pvesh_cluster_resources_vm() or []
             local_node = get_proxmox_node_name()
             live_vmids = set()
+            local_vmids = set()
             targets = []
             for r in resources:
                 if r.get('type') not in ('qemu', 'vm'):
@@ -2600,18 +2625,21 @@ def _vm_disk_refresher_loop():
                 # operations, so never probe a VM currently owned elsewhere.
                 if r.get('node') != local_node:
                     continue
-                if r.get('status') != 'running':
-                    continue
                 vmid = r.get('vmid')
                 if vmid is None:
+                    continue
+                local_vmids.add(vmid)
+                if r.get('status') != 'running':
                     continue
                 live_vmids.add(vmid)
                 # Without the agent enabled `qm guest cmd` can only fail.
                 if not _vm_guest_agent_enabled(vmid, local_node):
+                    vm_os_cache.invalidate(vmid)
                     _vm_disk_cache[vmid] = (time.time(), None)
                     continue
                 targets.append(vmid)
 
+            vm_os_cache.retain(local_vmids)
             if targets:
                 # Bounded parallelism — fsinfo calls per VM are IO-bound
                 # (waiting on the guest agent), so a small pool wins big
@@ -2625,13 +2653,13 @@ def _vm_disk_refresher_loop():
                         for index, v in enumerate(targets):
                             if index:
                                 time.sleep(_VM_DISK_PROBE_SPACING)
-                            futures.append(ex.submit(_vm_disk_refresh_one, v))
+                            futures.append(ex.submit(_vm_disk_refresh_one, v, local_node, os_only))
                         wait(futures, timeout=_VM_DISK_GA_TIMEOUT * 2)
                 except Exception:
                     # Fallback to serial if the executor itself fails
                     for v in targets:
                         try:
-                            _vm_disk_refresh_one(v)
+                            _vm_disk_refresh_one(v, local_node, os_only)
                         except Exception:
                             pass
 
@@ -2647,9 +2675,7 @@ def _vm_disk_refresher_loop():
         # Sleep the remainder of the cycle — never less than 5s even if
         # the refresh took longer, to avoid a busy loop when everything
         # times out at once.
-        elapsed = time.time() - cycle_started
-        remaining = _VM_DISK_REFRESH_PERIOD - elapsed
-        time.sleep(max(remaining, 5.0))
+        vm_os_cache.refresh_requested.wait(max(next_disk_sweep - time.monotonic(), 5.0))
 
 
 _VM_DISK_REFRESHER_STARTED = False
@@ -7205,6 +7231,7 @@ def _get_lxc_update_status_map() -> dict:
             # the generic runner is blind to.
             'managed_oci_app': it.get('_managed_oci_app'),
             'os_family': it.get('_os_family'),
+            'os_display': managed_installs.lxc_os_display(it),
         }
         if os.path.exists(f'/run/lock/proxmenux-lxc-check-invalid-{int(vmid)}'):
             # The combined app/Docker badge can still be visible. Hide the old
@@ -7464,6 +7491,21 @@ def get_proxmox_vms():
                         if computed is not None:
                             vm_data['disk'], vm_data['maxdisk'] = computed
 
+                    vm_data['image_os'] = None
+                    if vm_type == 'qemu':
+                        vm_data['image_os'] = vm_os_cache.cached(revision_vmid, local_node)
+                    elif (upd or {}).get('is_oci_lxc') or any(
+                        app.get('installed_via') == 'oci_image' for app in app_list
+                        if isinstance(app, dict)
+                    ):
+                        try:
+                            import lxc_apps
+                            vm_data['image_os'] = lxc_apps.oci_image_reference(revision_vmid)
+                        except Exception:
+                            # An unreadable record should not hide the rest of the inventory.
+                            pass
+                    else:
+                        vm_data['image_os'] = (upd or {}).get('os_display')
                     all_vms.append(vm_data)
 
                 return all_vms
@@ -13800,6 +13842,24 @@ def api_compare_vm_backup(vmid):
     return response
 
 
+@app.route('/api/vms/<int:vmid>/backups/packages', methods=['GET'])
+@require_admin_scope
+def api_backup_packages(vmid):
+    """Use the same signed-in administrator requirement as the LXC Files tab."""
+    if not (getattr(g, 'identity', None) or {}).get('username'):
+        return jsonify({'error': 'Sign in as an administrator'}), 403
+    try:
+        args = request.args
+        if request.method != 'GET' or set(args) != {'storage', 'volid'} or any(len(args.getlist(k)) != 1 for k in args):
+            raise BackupArchiveError("Invalid backup selection")
+        response = jsonify(package_history(vmid, **args.to_dict()))
+    except BackupArchiveError as error:
+        response = jsonify({'error': str(error)})
+        response.status_code = error.code
+    response.headers['Cache-Control'] = 'no-store'
+    return response
+
+
 @app.route('/api/vms/<int:vmid>/backups/delete', methods=['POST'])
 @require_admin_scope
 def api_delete_vm_backups(vmid):
@@ -16400,11 +16460,22 @@ def api_lxc_mount_points_runtime(vmid):
         return jsonify({"ok": False, "error": str(e)}), 500
 
 
+@app.route('/api/qemu/<int:vmid>/journal', methods=['GET'])
+@require_admin_scope
+def api_vm_journal(vmid):
+    import vm_journal
+    return _guest_preview(vmid, vm_journal)
+
+
 @app.route('/api/lxc/<int:vmid>/files', methods=['GET'])
 @require_admin_scope
 def api_lxc_files(vmid):
-    """Read-only file previews require an authenticated administrator, even in open mode."""
     import lxc_files
+    return _guest_preview(vmid, lxc_files)
+
+
+def _guest_preview(vmid, source):
+    """Read-only previews require an authenticated administrator, even in open mode."""
     if not (getattr(g, 'identity', None) or {}).get('username'):
         return jsonify({'error': 'Sign in as an administrator'}), 403
     args = request.args
@@ -16413,11 +16484,11 @@ def api_lxc_files(vmid):
             set(args) != {'key', 'instance'} or any(len(args.getlist(k)) != 1 for k in args)
         )):
             raise ValueError
-        response = jsonify(lxc_files.preview(vmid, args.get('key'), args.get('instance')))
+        response = jsonify(source.preview(vmid, args.get('key'), args.get('instance')))
     except ValueError:
         response = jsonify({'error': 'Invalid file selection'})
         response.status_code = 400
-    except lxc_files.Unavailable:
+    except source.Unavailable:
         response = jsonify({'error': 'File preview unavailable'})
         response.status_code = 409
     response.headers['Cache-Control'] = 'no-store'
@@ -16453,7 +16524,7 @@ def api_lxc_oci_instance(vmid):
     cached; it also says whether the console log exists (Logs tab)."""
     try:
         import oci_instance_info
-        return jsonify(oci_instance_info.info(vmid))
+        return jsonify(oci_instance_info.info(vmid, with_pipeline=True))
     except Exception as e:
         return jsonify({"ok": False, "error": str(e)}), 500
 

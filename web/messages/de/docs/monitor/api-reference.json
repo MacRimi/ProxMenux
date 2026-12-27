@@ -370,6 +370,11 @@
         "use": "CPU / Speicher / Festplatte I/O Zeitreihe für einen Gast (RRD)."
       },
       {
+        "endpoint": "/api/qemu/<vmid>/journal",
+        "method": "GET",
+        "use": "Nur für angemeldete Administratoren. Rufen Sie das Instanz-Token vom Host ab und verwenden Sie es in <code>?key=journal&instance=TOKEN</code>, um das Journal der Linux-VM über den QEMU-Gastagenten zu lesen."
+      },
+      {
         "endpoint": "/api/vms/<vmid>/logs",
         "method": "GET",
         "use": "Aktuelle Task-Protokolle dieses Gastes."
@@ -378,6 +383,11 @@
         "endpoint": "/api/vms/<vmid>/backups",
         "method": "GET",
         "use": "Für diesen Gast gespeicherte Sicherungen. Bei <code>incomplete: true</code> können Sicherungen fehlen, selbst wenn <code>total</code> null ist. Wiederholen Sie die Anfrage mit <code>?fresh=1</code>."
+      },
+      {
+        "endpoint": "/api/vms/<vmid>/backups/packages",
+        "method": "GET",
+        "use": "Anmeldung als Administrator erforderlich. storage und volid eines dem LXC zugeordneten Backups angeben. Liefert aktuelle dpkg-Aktionen nach dem Backup."
       },
       {
         "endpoint": "/api/vms/<vmid>/backups/compare",

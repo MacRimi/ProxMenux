@@ -370,6 +370,11 @@
         "use": "Séries temporais de CPU, memória e E/S de disco de um sistema convidado (RRD)."
       },
       {
+        "endpoint": "/api/qemu/<vmid>/journal",
+        "method": "GET",
+        "use": "Apenas para administradores com sessão iniciada. Obtenha o token da instância no anfitrião e use-o em <code>?key=journal&instance=TOKEN</code> para ler o registo da VM Linux através do agente QEMU."
+      },
+      {
         "endpoint": "/api/vms/<vmid>/logs",
         "method": "GET",
         "use": "Registros de tarefas recentes desse hóspede."
@@ -378,6 +383,11 @@
         "endpoint": "/api/vms/<vmid>/backups",
         "method": "GET",
         "use": "Lista os backups desta VM ou deste LXC. Se a resposta incluir <code>incomplete: true</code>, podem faltar backups mesmo que <code>total</code> seja zero. Tente novamente com <code>?fresh=1</code>."
+      },
+      {
+        "endpoint": "/api/vms/<vmid>/backups/packages",
+        "method": "GET",
+        "use": "Requer sessão de administrador. Indique storage e volid de um backup associado ao LXC. Devolve as operações recentes do dpkg posteriores ao backup."
       },
       {
         "endpoint": "/api/vms/<vmid>/backups/compare",

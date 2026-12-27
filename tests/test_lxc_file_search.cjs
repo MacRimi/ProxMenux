@@ -94,3 +94,19 @@ assert.equal(stepMatch([0, 5, 9], -1, 1, [0, 3]), 1)
 assert.equal(stepMatch([0, 5, 9], -1, -1, [5, 8]), 0)
 assert.equal(stepMatch([0, 5, 9], -1, 1, [9, 12]), 0)
 assert.equal(stepMatch([0, 5, 9], -1, -1, [0, 3]), 2)
+
+// Keep line numbers on each side of the edit, including insertions before
+// repeated lines, empty lines, literal markup and deletions at either end.
+const { copyChanges } = loadTypeScript('lib/lxc-file-search.ts')
+const changes = (before, after) => Array.from(copyChanges(before, after), row =>
+  (row.added ? '+' : '-') + row.number + ' ' + row.line)
+assert.deepEqual(changes('a\nb', 'a\nb'), [])
+assert.deepEqual(changes('', 'foo'), ['+1 foo'])
+assert.deepEqual(changes('foo', ''), ['-1 foo'])
+assert.deepEqual(changes('a\nb\nb\nc\nd', 'a\nx\nb\nb\nc'), ['+2 x', '-5 d'])
+assert.deepEqual(changes('a\nb', 'b\n'), ['-1 a', '+2 '])
+assert.deepEqual(changes('  \nβ', '\t\nβ'), ['-1   ', '+1 \t'])
+assert.deepEqual(changes('β\n\nx', 'β\n<b>😀</b>\nx'), ['-2 ', '+2 <b>😀</b>'])
+assert.equal(copyChanges('\n'.repeat(999), '\n'.repeat(999)).length, 0)
+assert.equal(copyChanges('\n'.repeat(1000), 'a'), null)
+assert.equal(copyChanges('a', '\n'.repeat(65536)), null)

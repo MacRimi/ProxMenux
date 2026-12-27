@@ -756,15 +756,22 @@ def fail2ban(ctx):
     # Reuse the package inventory. Only installed packages need the
     # additional systemd read, taken in the same guarded window.
     affected = []
+    readings = []
     running, absent = [], []
     found = unread = 0
     for vmid, identity in sorted(targets.items()):
         results = ctx._once(f"lxc:{vmid}:packages", lambda: _findings(ctx, vmid, identity))
         state = (results or {}).get(FAIL2BAN)
+        # Keep the affected list and its risk semantics unchanged. Only
+        # normalized states and counts go into the per-container view.
+        reading = {"vmid": vmid, "classification": audit_store.CLASS_CONFORMANT}
+        readings.append(reading)
         if state == "absent":
+            reading["reason_key"] = "lxcFail2banAbsent"
             absent.append(str(vmid))
             continue
         if isinstance(state, tuple):
+            reading.update(reason_key="lxcFail2banRunning", jails=state[0], bans=state[1])
             running.append(f"{vmid} ({state[0]}/{state[1]})")
             continue
         if state == "lxcFail2banCountsUnknown":
@@ -777,10 +784,12 @@ def fail2ban(ctx):
             level = audit_store.CLASS_UNVERIFIED
             if state not in ("lxcStopped", "lxcFail2banCountsUnknown"):
                 state = "lxcFail2banUnknown"
+        reading.update(reason_key=state, classification=level)
         affected.append({"type": "lxc", "vmid": vmid, "guest_identity": identity,
                          "classification": level, "reason_key": state})
     return {"classification": audit_store.CLASS_OBSERVATION if found else
             audit_store.CLASS_UNVERIFIED if unread else audit_store.CLASS_CONFORMANT,
+            "evidence": json.dumps(readings),
             "summary_key": "counts", "incomplete": bool(unread), "affected": affected,
             "summary_params": {"selected": ", ".join(map(str, sorted(targets))),
                                "running": ", ".join(running) or "—", "absent": ", ".join(absent) or "—",
