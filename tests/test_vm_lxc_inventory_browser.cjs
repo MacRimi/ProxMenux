@@ -2014,15 +2014,21 @@ async function run() {
   await send("Emulation.setTouchEmulationEnabled", { enabled: false })
   await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 960, deviceScaleFactor: 1, mobile: false })
   const currentLayout = () => evaluate("JSON.parse(localStorage.getItem('proxmenux.vmListLayout.v1'))")
-  const added = ["state", "tags", "uptime", "net", "io"]
+  const added = ["imageOs", "state", "tags", "uptime", "net", "io"]
   assert.ok(added.every(column => (initialSettings.hidden).includes(column)))
 
+  guests[0].image_os = "Debian 12"
+  guests[2].image_os = "Ubuntu 24.04"
+  const pinned = "lscr.io/linuxserver/qbittorrent:5.3.1_v2.1.3-ls491@sha256:" + "a".repeat(64)
+  const ociName = "pinned-image-fixture"
+  guests.push({ ...guests[0], vmid: 304, name: ociName, image_os: pinned,
+    update_check: { is_oci_lxc: true }, tags: "", netout: 0, netin: 0, diskread: 0, diskwrite: 0 })
   const legacy = { order: ["type","name","cpu","ip","memory","disk","updates"], hidden: ["ip"],
     widths: { type: 112 }, sort: { column: "cpu", direction: "desc" }, expanded: false, exceptions: ["qemu:201"] }
   await evaluate(`localStorage.setItem('proxmenux.vmListLayout.v1', ${JSON.stringify(JSON.stringify(legacy))})`)
   await send("Page.reload")
   await openInventory("VM a LXC", "Filtrovať podľa typu stroja")
-  await waitFor("JSON.parse(localStorage.getItem('proxmenux.vmListLayout.v1')).order.length===12")
+  await waitFor("JSON.parse(localStorage.getItem('proxmenux.vmListLayout.v1')).order.length===13")
   const migrated = await currentLayout()
   assert.deepEqual(migrated.order, [...legacy.order, ...added])
   assert.deepEqual(new Set(migrated.hidden), new Set([...legacy.hidden, ...added]))
@@ -2049,11 +2055,27 @@ async function run() {
   const runningVm = "demo-running-vm"
   await click(labelled("Zbaliť všetky"))
   await click(settings)
-  for (const label of ["Stav", "Značky", "Doba behu", "Sieť I/O", "Disk I/O"]) {
+  for (const label of ["Stav", "Značky", "Doba behu", "Sieť I/O", "Disk I/O", "Obraz / OS"]) {
     assert.ok(await evaluate(`!(${input(label)}).checked`))
     await click(input(label))
   }
-  assert.equal((await headers()).length,11)
+  assert.equal((await headers()).length,12)
+  assert.equal(await readCell(testLxc, "imageOs"), "Debian 12")
+  assert.equal(await readCell(stoppedVm, "imageOs"), "—")
+  assert.equal(await readCell(runningVm, "imageOs"), "Ubuntu 24.04")
+  assert.equal(await readCell(ociName, "imageOs"), "qbittorrent:5.3.1_v2.1.3-ls491")
+  const imagePosition = await evaluate(`(() => {
+    const target = (${cell(ociName,"imageOs")}).firstElementChild
+    target.scrollIntoView({block:"center",inline:"center"})
+    const rect = target.getBoundingClientRect()
+    return {x:rect.left+10, y:rect.top+5}
+  })()`)
+  await send("Input.dispatchMouseEvent", { type:"mouseMoved", ...imagePosition })
+  await waitFor(`document.querySelector('[role=tooltip]')?.textContent === ${JSON.stringify(pinned)}`)
+  await send("Input.dispatchMouseEvent", { type:"mouseMoved", x:0, y:0 })
+  await click(sortButton("imageOs"))
+  assert.deepEqual(await listOrder(), [testLxc, runningVm, stoppedVm])
+  console.log("Image / OS: hidden on migration, guest OS, pinned OCI tag, full tooltip and unknown values last")
   assert.match(await readCell(testLxc,"uptime"), /^6 d 2 h$/)
   assert.equal(await readCell(stoppedVm,"uptime"), "—")
   assert.equal(await readCell(runningVm,"uptime"), "< 1 min")
@@ -2103,7 +2125,34 @@ async function run() {
   await click(settings)
   await click(input("IP adresa"))
   await click(settings)
-  assert.equal((await headers()).length,12)
+  assert.equal((await headers()).length,13)
+
+  // Touch devices such as iPad keep a larger resize target.
+  await send("Emulation.setDeviceMetricsOverride", { width: 1024, height: 834, deviceScaleFactor: 1, mobile: true })
+  await send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 })
+  await waitFor("innerWidth===1024")
+  const touchResize = `(${sortButton("type")}).parentElement.querySelector('[aria-keyshortcuts="ArrowLeft ArrowRight"]')`
+  await waitFor(`matchMedia("(pointer: coarse)").matches`)
+  assert.equal(await evaluate(`(${touchResize}).getBoundingClientRect().width`), 24)
+  const resizeStart = await evaluate(`(() => {
+    const handle = ${touchResize};
+    const rect = handle.getBoundingClientRect();
+    return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2,
+      width: handle.parentElement.getBoundingClientRect().width };
+  })()`)
+  await send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: resizeStart.x, y: resizeStart.y }] })
+  for (const step of [1, 2, 3, 4]) {
+    await send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: resizeStart.x + step * 7, y: resizeStart.y }] })
+    await new Promise(resolve => setTimeout(resolve, 30))
+  }
+  await send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+  await waitFor(`JSON.parse(localStorage.getItem('proxmenux.vmListLayout.v1')).widths.type > ${Math.round(resizeStart.width) + 16}`)
+  const touchWidth = await evaluate(`(${sortButton("type")}).parentElement.getBoundingClientRect().width`)
+  assert.ok(touchWidth >= Math.round(resizeStart.width) + 16, `Touch resize: ${touchWidth} vs ${resizeStart.width}`)
+  console.log("Tablet touch: dragged a 24 px divider and saved the new column width")
+  await send("Emulation.setTouchEmulationEnabled", { enabled: false })
+  await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 960, deviceScaleFactor: 1, mobile: false })
+  await waitFor("innerWidth===1440")
 
   for (const width of [1194,1024,834,768]) {
     await send("Emulation.setDeviceMetricsOverride", { width, height: 834, deviceScaleFactor: 1, mobile: false })
@@ -2149,6 +2198,7 @@ async function run() {
         phoneColumns:[...row.children].filter(el=>el.id).length
       };
     })()`)
+    assert.equal(await evaluate(`[...${region}.querySelectorAll('[aria-keyshortcuts="ArrowLeft ArrowRight"]')].some(el => el.getClientRects().length)`), false)
     // A phone shows the name and its own columns: CPU, memory and disk by default.
     assert.deepEqual(frame,{noNestedScroll:true,rowHeight:44,rowFits:true,cardFits:true,phoneColumns:4})
     console.log("Mobile width",width,"fits with the phone columns")
@@ -2156,9 +2206,15 @@ async function run() {
   await click(settings)
   assert.ok(await evaluate(`(() => {
     const picker=document.getElementById((${settings}).getAttribute('aria-controls'));
-    return !picker.hidden && picker.querySelectorAll('input[type=checkbox]').length===11
+    return !picker.hidden && picker.querySelectorAll('input[type=checkbox]').length===12
       && picker.scrollWidth<=picker.clientWidth+1 && picker.getBoundingClientRect().right<=innerWidth;
   })()`))
+  assert.ok(await evaluate(`(${input("Obraz / OS")}).disabled`))
+  await click(input("CPU"))
+  await click(input("Pamäť"))
+  await click(input("Obraz / OS"))
+  await waitFor(`(${compact(runningVm)}).textContent.includes('Ubuntu 24.04')`)
+  assert.ok(await evaluate(`(${region}).scrollWidth <= (${region}).clientWidth + 1`))
   await click(settings)
   await tap(card(testLxc))
   await waitFor("document.querySelector('[role=dialog] h2')?.textContent.includes('demo-container-with-a-long-name')")

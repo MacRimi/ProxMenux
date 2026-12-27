@@ -48,7 +48,7 @@ import { useAccess } from "../lib/access"
 import { useIsPbs } from "../lib/use-platform"
 import { waitForVmControlTask } from "../lib/vm-control"
 import { matchesVmSearch, normalizeVmSearchValue } from "../lib/vm-search"
-import { isOciGuest, type GuestTypeSource } from "../lib/guest-type"
+import { guestImageOs, isOciGuest, type GuestTypeSource } from "../lib/guest-type"
 import { refreshCheckLxcUpdates, getLxcOsUpdateState, isLxcUpdateStale } from "../lib/lxc-update-observation"
 import DOMPurify from "dompurify"
 import { marked } from "marked"
@@ -309,6 +309,7 @@ interface VMData {
   // address for backwards compatibility and compact card rendering.
   ips?: string[]
   update_check?: LxcUpdateCheck
+  image_os?: string | null
   // Proxmox tags as a raw string ("prod;web;monitoring" — PVE
   // separator is ';' but ',' is also accepted). Rendered as
   // coloured dots next to the ID in the list cards and as full
@@ -3300,6 +3301,7 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
     return { vm, lxcIP, tags, net, diskIo, statusLabel, values: {
       name: vm.name,
       type: vm.vmid,
+      imageOs: guestImageOs(vm),
       state: statusLabel,
       tags: tags.join(", ") || undefined,
       ip,
@@ -3721,6 +3723,9 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
                     layout={listLayout} onOpen={(trigger) => handleVMClick(vm, trigger)} onPreview={() => prefetchVM(vm)} cells={{
                     name: <span className="font-semibold">{vm.name}</span>,
                     type: <span className={typeBadge.text}>{typeBadge.label} · {vm.vmid}</span>,
+                    imageOs: values.imageOs
+                      ? <VmCardTooltip label={vm.image_os || values.imageOs}><span className="block truncate">{values.imageOs}</span></VmCardTooltip>
+                      : "—",
                     state: <span className={getStatusColor(vm.status)}>{statusLabel}</span>,
                     tags: tags.length > 0 ? <span className="flex items-center gap-1.5" role="img" aria-label={values.tags}>{tagDots("size-2")}</span> : null,
                     ip: values.ip

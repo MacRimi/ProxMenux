@@ -2582,6 +2582,7 @@
       "columns": {
         "name": "Namn",
         "type": "Skriv · ID",
+        "imageOs": "Avbild / OS",
         "state": "Status",
         "tags": "Taggar",
         "ip": "IP-adress",
@@ -2600,6 +2601,7 @@
       "expandVisible": "Expandera synligt",
       "collapseVisible": "Kollaps synlig",
       "visibleColumns": "Synliga kolumner",
+      "imageOsHelp": "Containeravbild eller operativsystem för den virtuella maskinen eller LXC-containern",
       "keepIdentity": "Håll namn eller typ · ID synligt.",
       "expandGuest": "Expandera {name}",
       "collapseGuest": "Komprimera {name}",

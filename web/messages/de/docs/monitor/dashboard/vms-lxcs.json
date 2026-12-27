@@ -47,6 +47,15 @@
       "<strong>Inline-Metriken</strong> — drei Prozent mit ihrem Symbol (CPU %, Memory %, Disk %). Jedes Symbol wird orange, wenn die Metrik eine Aufmerksamkeitsschwelle überschreitet (z. B. Speicher über 90 %), so dass ein schneller Scan Ihnen sagt, welcher Gast unter Druck steht, ohne ihn zu öffnen."
     ],
     "clickHint": "Ein Klick auf eine Zeile öffnet den Detaildialog, unabhängig davon, ob der Gast läuft oder gestoppt ist.",
+    "columnsTitle": "Image oder Betriebssystem anzeigen",
+    "columnsBody": "Die Spalte ist standardmäßig ausgeblendet. Öffnen Sie in der kompakten Liste <strong>Spalteneinstellungen</strong> und aktivieren Sie <strong>Image / OS</strong> unter <strong>Sichtbare Spalten</strong>. Blenden Sie auf dem Smartphone bei Platzmangel andere Spalten aus und nutzen Sie <strong>Sortieren nach</strong> zum Sortieren. Wenn in der Kopfzeile Spaltentrenner sichtbar sind, ziehen Sie daran, um die Spaltenbreite anzupassen. Das funktioniert auch auf einem iPad oder einem anderen Gerät mit Touchscreen.",
+    "columnsItems": [
+      "<strong>OCI-Gäste</strong> — verkürzte Image-Referenz ohne Registry, Namespace oder Digest; das exakte Tag bleibt erhalten (zum Beispiel <code>cloudflared-web:latest</code> oder <code>qbittorrent:5.3.1_v2.1.3-ls491</code>). Beim Überfahren mit der Maus wird die vollständige Referenz mit dem Digest, sofern er gespeichert wurde angezeigt.",
+      "<strong>LXC-Gäste</strong> — lesbare Distributionsbezeichnung aus <code>/etc/os-release</code> (zum Beispiel <code>Debian 13</code>, <code>Ubuntu 24.04</code> oder <code>Alpine 3.20.2</code>), aktualisiert bei jeder Aktualisierungsprüfung; ein gestoppter Gast kann den zuletzt bekannten Wert behalten. Die Bezeichnung erscheint, wenn die <strong>LXC-Update-Erkennung</strong> aktiviert ist und die Distribution Debian, Ubuntu, Alpine oder Debian-basiert ist; andernfalls zeigt die Spalte <code>—</code>.",
+      "<strong>QEMU-Gäste</strong> — schreibgeschützte Abfrage des QEMU-Gastagenten (<code>get-osinfo</code>), im Hintergrund zwischengespeichert und bis zu 24 Stunden zwischen Aktualisierungsprüfungen und Lebenszyklusereignissen wiederverwendet. In der VM wird nichts installiert oder geändert; ein gestoppter Gast kann den zuletzt bekannten Wert behalten.",
+      "<strong>Fehlende Daten</strong> — zeigt <code>—</code>, dasselbe Symbol wie bei keinen ausstehenden Aktualisierungen.",
+      "<strong>Geltungsbereich</strong> — nur der Gast wird abgefragt; Docker-Container innerhalb eines LXC werden für diese Spalte weder aufgelistet noch abgefragt."
+    ],
     "mobileTitle": "Die Liste ist für Mobilgeräte entworfen",
     "mobileBody": "Auf Telefonen und in schmalen Fenstern stehen Typ, Name, ID und die drei Prozentwerte untereinander wie im Bild. Auf breiten Ansichten verteilen sie sich horizontal. In beiden Fällen öffnet ein Tippen auf die gesamte Zeile die Details."
   },

@@ -47,6 +47,15 @@
       "<strong>Métricas inline</strong> — tres porcentajes con su icono (CPU %, Memory %, Disk %). Cada icono se pone naranja cuando la métrica cruza un umbral de atención (p. ej. memoria por encima del 90 %), así un vistazo rápido te dice qué guest está bajo presión sin abrirlo."
     ],
     "clickHint": "Pulsa una fila, esté el invitado en ejecución o detenido, para abrir sus detalles.",
+    "columnsTitle": "Mostrar la imagen o el sistema operativo",
+    "columnsBody": "Esta columna está oculta por defecto. En la lista compacta, abre <strong>Columnas</strong> y marca <strong>Imagen / SO</strong> en <strong>Columnas visibles</strong>. En el móvil, si la opción está desactivada, desmarca otras columnas para dejar espacio. Usa <strong>Ordenar por</strong> para ordenar la lista. Si ves separadores en la cabecera de la lista, arrástralos para ajustar el ancho de las columnas. También funciona en pantallas táctiles como la del iPad.",
+    "columnsItems": [
+      "<strong>Contenedores OCI</strong> — referencia de imagen abreviada sin registro, espacio de nombres ni digest, conservando la etiqueta exacta (por ejemplo <code>cloudflared-web:latest</code> o <code>qbittorrent:5.3.1_v2.1.3-ls491</code>). Pasa el cursor para ver la referencia completa, con el digest si se registró.",
+      "<strong>Otros LXC</strong> — etiqueta legible de la distribución obtenida de <code>/etc/os-release</code> (por ejemplo <code>Debian 13</code>, <code>Ubuntu 24.04</code> o <code>Alpine 3.20.2</code>), actualizada en cada comprobación de actualizaciones; un LXC detenido puede conservar el último valor conocido. La etiqueta aparece cuando la <strong>Detección de actualización de LXC</strong> está activada y la distribución es Debian, Ubuntu, Alpine o una basada en Debian; si no, la columna muestra <code>—</code>.",
+      "<strong>VM QEMU</strong> — consulta de solo lectura <code>get-osinfo</code> al agente de QEMU (QEMU guest agent), almacenada en caché en segundo plano y reutilizada hasta 24 horas entre comprobaciones de actualizaciones y eventos de ciclo de vida. La consulta no modifica la VM. Si está detenida, puede conservar el último valor conocido.",
+      "<strong>Datos no disponibles</strong> — muestra <code>—</code>, el mismo símbolo que se usa cuando no hay actualizaciones pendientes.",
+      "<strong>Alcance</strong> — esta columna no consulta ni muestra los contenedores Docker que se ejecutan dentro de un LXC."
+    ],
     "mobileTitle": "La lista está diseñada para móviles",
     "mobileBody": "En móviles y ventanas estrechas, tipo, nombre, ID y tres porcentajes se apilan en una columna, como en la captura. En pantallas anchas se reparten horizontalmente con más espacio. Toda la fila es pulsable para abrir los detalles."
   },

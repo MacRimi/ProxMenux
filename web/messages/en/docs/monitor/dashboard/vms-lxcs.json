@@ -47,6 +47,15 @@
       "<strong>Inline metrics</strong> — three percentages with their icon (CPU %, Memory %, Disk %). Each icon turns orange when the metric crosses an attention threshold (e.g. memory above 90 %), so a quick scan tells you which guest is under pressure without opening it."
     ],
     "clickHint": "Clicking any row — running or stopped — opens the drill-in modal described below.",
+    "columnsTitle": "Show the image or operating system",
+    "columnsBody": "This column is hidden by default. In the compact list, open <strong>Column settings</strong> and select <strong>Image / OS</strong> under <strong>Visible columns</strong>. On a phone, deselect other columns if you need more space and use <strong>Sort by</strong> to sort. When column dividers are visible in the header, drag one to adjust the column width. You can also do this on a touchscreen, for example on an iPad.",
+    "columnsItems": [
+      "<strong>OCI guests</strong> — shortened image reference without registry, namespace or digest, keeping the exact tag (for example <code>cloudflared-web:latest</code> or <code>qbittorrent:5.3.1_v2.1.3-ls491</code>). Hover to see the full reference, including the digest if recorded.",
+      "<strong>LXC guests</strong> — readable distribution label from <code>/etc/os-release</code> (for example <code>Debian 13</code>, <code>Ubuntu 24.04</code> or <code>Alpine 3.20.2</code>), refreshed with each update check; a stopped guest can retain its last known value. The label appears when <strong>LXC Update Detection</strong> is enabled and the distribution is Debian, Ubuntu, Alpine or Debian-based; otherwise the column shows <code>—</code>.",
+      "<strong>QEMU guests</strong> — read-only query to the QEMU guest agent (<code>get-osinfo</code>), cached in the background and reused for up to 24 hours between update checks and lifecycle events. Nothing is installed or changed inside the VM; a stopped guest can retain its last known value.",
+      "<strong>Unavailable data</strong> — shows <code>—</code>, the same symbol used when there are no pending updates.",
+      "<strong>Scope</strong> — only the guest is inspected; Docker containers running inside an LXC are not listed or queried for this column."
+    ],
     "mobileTitle": "The list is built mobile-first",
     "mobileBody": "On phones and narrow windows the inventory reflows into a single column with type badge, name, ID and the three metric percentages on one line each — exactly the screenshot above. On wider viewports the same data spreads horizontally with extra room for the percentages. Either way, every row is the same full target: tap to drill in."
   },
