@@ -16,11 +16,11 @@
     "heading": "Vad fliken innehåller",
     "lead": "Varje tillgängligt mål har sin egen sektion och handling:",
     "items": [
-      "För en OCI-app med en enda container kan en lokal adapter visa stabil version, kandidat och planerad tid för driftsättning. Kontrollresultat visas bara om kandidatens digest stämmer exakt. Rapporterna är valfria, gäller i 24 timmar och påverkar varken uppdateringar eller aviseringar.",
       "<strong>OS-paket</strong> för Debian-, Ubuntu- och Alpine-containrar.",
       "Ett avsnitt per <strong>registrerad app</strong>, även poster med enbart en länk.",
       "En <strong>Docker</strong> sektion när Docker är registrerad, med Docker Engine och taggade avbildningar grupperade tillsammans.",
-      "Ett konfigurerbart avsnitt <strong>Gruppuppdatering</strong> följt av alternativ för säkerhetskopiering, omstart och schemaläggning."
+      "Ett konfigurerbart avsnitt <strong>Gruppuppdatering</strong> följt av alternativ för säkerhetskopiering, omstart och schemaläggning.",
+      "För en OCI-app med en enda container kan en lokal adapter visa stabil version, kandidat och planerad tid för driftsättning. Kontrollresultat visas bara om kandidatens digest stämmer exakt. Rapporterna är valfria, gäller i 24 timmar och påverkar varken uppdateringar eller aviseringar."
     ]
   },
   "mechanisms": {

@@ -16,11 +16,11 @@
     "heading": "Qual a composição da aba",
     "lead": "Cada alvo disponível tem sua própria seção e ação:",
     "items": [
-      "Para uma aplicação OCI com um único contentor, um adaptador local pode indicar a versão estável, a candidata e o horário previsto para a implementação. Os resultados das verificações só aparecem se o digest coincidir com o da candidata. Os relatórios opcionais expiram após 24 horas e não afetam as atualizações nem as notificações.",
       "<strong>Pacotes do sistema</strong> para contêineres Debian, Ubuntu e Alpine.",
       "Uma seção por <strong>aplicação registrada</strong>, incluindo registros apenas com links.",
       "Uma seção <strong>Docker</strong> quando o Docker está registrado, com Docker Engine e imagens etiquetadas agrupadas.",
-      "Uma seção <strong>Atualização em bloco</strong> configurável, seguida de opções de backup, reinício e agendamento."
+      "Uma seção <strong>Atualização em bloco</strong> configurável, seguida de opções de backup, reinício e agendamento.",
+      "Para uma aplicação OCI com um único contentor, um adaptador local pode indicar a versão estável, a candidata e o horário previsto para a implementação. Os resultados das verificações só aparecem se o digest coincidir com o da candidata. Os relatórios opcionais expiram após 24 horas e não afetam as atualizações nem as notificações."
     ]
   },
   "mechanisms": {
