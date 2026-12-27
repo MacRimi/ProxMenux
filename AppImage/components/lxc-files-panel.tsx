@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { ChevronDown, ChevronUp, Download, FolderOpen, Pause, Play, RefreshCw, X } from "lucide-react"
 import { useT } from "@/lib/i18n/provider"
 import { fetchApi } from "../lib/api-config"
-import { keepTabs, replaceInCopy, previewPrefix, previewTone, searchPreview, type FileTabs } from "../lib/lxc-file-search"
+import { copyMatches, keepTabs, replaceInCopy, previewPrefix, previewTone, searchPreview, type FileTabs } from "../lib/lxc-file-search"
 import { OptionSelect } from "./option-select"
 import { Button } from "./ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "./ui/dialog"
@@ -20,12 +20,46 @@ function CopyEditor({ text, path, download }: {
   const [copy, setCopy] = useState<string>()
   const [find, setFind] = useState("")
   const [replacement, setReplacement] = useState("")
+  const [current, setCurrent] = useState(-1)
+  const editor = useRef<HTMLTextAreaElement>(null)
   const numbers = useRef<HTMLPreElement>(null)
+  const matches = useMemo(() => copyMatches(copy ?? "", find), [copy, find])
   const result = copy === undefined ? undefined : replaceInCopy(copy, find, replacement)
+  const at = matches[current]
+  const selected = at === undefined || copy === undefined ? undefined : replaceInCopy(copy, find, replacement, at)
+
+  function move(step: number) {
+    const field = editor.current
+    if (!field || !matches.length) return
+    const index = current < 0 ? (step < 0 ? matches.length - 1 : 0) : (current + step + matches.length) % matches.length
+    const at = matches[index]
+    field.setSelectionRange(at, at + find.length)
+    field.focus()
+    // setSelectionRange doesn't reveal offscreen matches. Lines never wrap;
+    // measure the prefix with the editor font so tabs and wide glyphs count.
+    const prefix = field.value.slice(0, at)
+    const style = getComputedStyle(field)
+    const measure = document.createElement("span")
+    Object.assign(measure.style, { position: "fixed", visibility: "hidden", whiteSpace: "pre",
+      font: style.font, tabSize: style.tabSize })
+    measure.textContent = prefix.slice(prefix.lastIndexOf("\n") + 1)
+    document.body.append(measure)
+    field.scrollLeft = measure.offsetWidth - field.clientWidth / 3
+    measure.remove()
+    field.scrollTop = (prefix.split("\n").length - 1) * parseFloat(style.lineHeight) - field.clientHeight / 2
+    setCurrent(index)
+  }
+
+  function changeCopy(value: string) {
+    setCopy(value)
+    setCurrent(-1)
+  }
+
   return (
     <Dialog open={copy !== undefined} onOpenChange={open => {
       if (!open && copy !== text && !window.confirm(t("vmLxc.files.discard"))) return
       setCopy(open ? text : undefined)
+      setCurrent(-1)
       setFind("")
       setReplacement("")
     }}>
@@ -36,24 +70,50 @@ function CopyEditor({ text, path, download }: {
         <DialogTitle className="break-all pr-6">{path}</DialogTitle>
         <DialogDescription>{t("vmLxc.files.copyHint")}</DialogDescription>
         <div className="flex flex-wrap gap-2">
-          <Input className="min-w-32 flex-1" value={find} onChange={e => setFind(e.target.value)}
+          <Input className="min-w-32 flex-1" value={find} onChange={e => { setFind(e.target.value); setCurrent(-1) }}
+            onKeyDown={e => {
+              if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+                e.preventDefault()
+                move(e.shiftKey ? -1 : 1)
+              }
+            }}
             aria-label={t("vmLxc.files.exact")} placeholder={t("vmLxc.files.exact")}
             autoComplete="off" autoCapitalize="off" spellCheck={false} maxLength={256} />
+          <Button size="icon" variant="outline" disabled={!matches.length}
+            aria-label={t("vmLxc.files.previous")} title={t("vmLxc.files.previous")} onClick={() => move(-1)}>
+            <ChevronUp className="h-4 w-4" />
+          </Button>
+          <Button size="icon" variant="outline" disabled={!matches.length}
+            aria-label={t("vmLxc.files.next")} title={t("vmLxc.files.next")} onClick={() => move(1)}>
+            <ChevronDown className="h-4 w-4" />
+          </Button>
+          <span role="status" className="self-center text-xs tabular-nums text-muted-foreground">
+            {find && (!matches.length ? t("vmLxc.files.noMatches") : current >= 0 &&
+              t("vmLxc.files.match", { current: current + 1, total: matches.length }))}
+          </span>
+        </div>
+        <div className="flex flex-wrap gap-2">
           <Input className="min-w-32 flex-1" value={replacement} onChange={e => setReplacement(e.target.value)}
             aria-label={t("vmLxc.files.with")} placeholder={t("vmLxc.files.with")}
             autoComplete="off" autoCapitalize="off" spellCheck={false} maxLength={256} />
+          <Button variant="outline" disabled={selected == null || selected === copy}
+            onClick={() => { if (selected != null) changeCopy(selected) }}>{t("vmLxc.files.replaceOne")}</Button>
           <Button variant="outline" disabled={result == null || result === copy}
-            onClick={() => { if (result != null) setCopy(result) }}>{t("vmLxc.files.replace")}</Button>
+            onClick={() => { if (result != null) changeCopy(result) }}>{t("vmLxc.files.replace")}</Button>
         </div>
-        {result === null && <p role="alert">{t("vmLxc.files.tooLong")}</p>}
+        {result === null && <p role="alert">{t("vmLxc.files.replace")} · {t("vmLxc.files.tooLong")}</p>}
         <div className="flex h-[42dvh] min-w-0 overflow-hidden rounded border font-mono text-sm leading-6">
           <pre aria-hidden ref={numbers} className="overflow-hidden bg-muted px-2 py-2 text-right text-muted-foreground">
             {copy?.split("\n").map((_, i) => i + 1).join("\n")}
           </pre>
-          <textarea aria-label={t("vmLxc.files.editCopy")} className="min-w-0 flex-1 resize-none bg-background p-2"
+          <textarea ref={editor} aria-label={t("vmLxc.files.editCopy")} className="min-w-0 flex-1 resize-none bg-background p-2"
             value={copy ?? ""} spellCheck={false} autoComplete="off" autoCapitalize="off" wrap="off" maxLength={65536}
             onScroll={e => { if (numbers.current) numbers.current.scrollTop = e.currentTarget.scrollTop }}
-            onChange={e => setCopy(e.target.value)} />
+            onSelect={e => {
+              const { selectionStart, selectionEnd } = e.currentTarget
+              setCurrent(selectionEnd - selectionStart === find.length ? matches.indexOf(selectionStart) : -1)
+            }}
+            onChange={e => changeCopy(e.target.value)} />
         </div>
         <Button onClick={() => { if (copy !== undefined) download(copy) }}>{t("vmLxc.files.saveCopy")}</Button>
       </DialogContent>

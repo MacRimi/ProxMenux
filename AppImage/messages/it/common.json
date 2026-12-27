@@ -1441,6 +1441,7 @@
       "copyHint": "Puoi modificare fino alle prime 200 righe senza filtri. Il container LXC rimane invariato. Scarica la copia prima di uscire.",
       "exact": "Cerca testo esatto",
       "with": "Sostituisci con",
+      "replaceOne": "Sostituisci selezione",
       "replace": "Sostituisci tutto",
       "saveCopy": "Scarica copia",
       "discard": "Scartare le modifiche alla copia?",

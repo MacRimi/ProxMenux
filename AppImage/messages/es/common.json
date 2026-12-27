@@ -1594,6 +1594,7 @@
       "copyHint": "Puedes editar hasta las primeras 200 líneas sin filtros. El LXC no cambia. Descarga tu copia antes de salir.",
       "exact": "Buscar texto exacto",
       "with": "Reemplazar por",
+      "replaceOne": "Reemplazar selección",
       "replace": "Reemplazar todo",
       "saveCopy": "Descargar copia",
       "discard": "¿Descartar los cambios de la copia?",
