@@ -328,6 +328,18 @@ interface VMData {
 const inventoryTypes = ["all", "lxc", "oci", "qemu"] as const
 type InventoryType = (typeof inventoryTypes)[number]
 const inventoryTypeOf = (vm: GuestTypeSource) => isOciGuest(vm) ? "oci" : vm.type
+
+// Same reading of the qemu-server `agent:` option as pve_mirror.agent_enabled.
+const agentEnabled = (value: unknown) => {
+  let enabled = ""
+  for (const part of String(value ?? "").split(",")) {
+    const [key, ...rest] = part.split("=")
+    if (!rest.length) enabled = key
+    else if (key.trim() === "enabled") enabled = rest.join("=")
+  }
+  return ["1", "on", "yes", "true"].includes(enabled.trim().toLowerCase())
+}
+
 const inventoryTypeKey = "proxmenux.vmListType"
 const inventoryFilterButton = "inline-flex w-full items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors md:w-auto"
 const inventoryFilterActive = "bg-blue-500 text-white shadow-sm"
@@ -1060,7 +1072,8 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
   const vmJournal = selectedVM?.type === "qemu"
   const canPreviewFiles = capabilities.admin && !isPbs && (accessMode === "password" || accessMode === "proxmox")
     && guestStillPresent && selectedVM?.status === "running"
-    && (selectedVM.type === "lxc" || (vmJournal && vmDetails?.vmid === selectedVM.vmid && vmDetails.config?.ostype === "l26"))
+    && (selectedVM.type === "lxc" || (vmJournal && vmDetails?.vmid === selectedVM.vmid && vmDetails.config?.ostype === "l26"
+      && agentEnabled(vmDetails.config.agent)))
   const previewTitle = t(vmJournal ? "vmLxc.files.vmTitle" : "vmLxc.files.title")
 
   useEffect(() => {
