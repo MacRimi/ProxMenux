@@ -31,6 +31,7 @@ from typing import Any, Callable, Optional
 
 import audit_store
 import audit_lxc
+import audit_vm
 import disk_identity
 
 # Report areas. These group the categories `health_monitor` already emits
@@ -116,6 +117,7 @@ class AuditContext:
 
     def __init__(self, run_lynis: bool = False):
         self.lxc_targets: dict[int, str] = {}
+        self.vm_targets: dict[int, str] = {}
         self.lxc_tls: set[int] = set()
         self.lxc_activity: dict[str, Optional[dict]] = {}
         self._cache: dict[str, Any] = {}
@@ -539,6 +541,9 @@ class AuditContext:
                 "health_collected_at": self.monitor_snapshot.get("health_collected_at")}
         if self.lxc_targets:
             result["scope"] += ", Fail2ban service state and jail/ban counts, existing Lynis report summaries"
+        if self.vm_targets:
+            result["scope"] = "local node; selected VM release support via QEMU guest agent"
+            result["vm_targets"] = {str(k): v for k, v in self.vm_targets.items()}
         return result
 
 
@@ -580,7 +585,7 @@ def _classification_of(result: dict, check: "Check") -> str:
 
 def run_assessment(profile: str = "full",
                    only_areas: Optional[set[str]] = None, *, run_id=None,
-                   progress=None, run_lynis: bool = False, lxc_targets=None) -> str:
+                   progress=None, run_lynis: bool = False, lxc_targets=None, vm_targets=None) -> str:
     """Evaluate every registered check and persist the result.
 
     A check that raises is recorded as unverified with the error kept
@@ -598,6 +603,12 @@ def run_assessment(profile: str = "full",
     if only_areas is not None:
         checks = [c for c in checks if c.area in only_areas]
     ctx = AuditContext(run_lynis=run_lynis)
+    if vm_targets is not None:
+        if lxc_targets is not None:
+            raise ValueError("Choose one guest type per assessment")
+        ctx.vm_targets = audit_vm.selection(vm_targets, profile, only_areas)
+    else:
+        checks = [c for c in checks if c.check_id != audit_vm.SUPPORT]
     if lxc_targets:
         ctx.lxc_targets = audit_lxc.selection(lxc_targets, profile, only_areas)
         ctx.lxc_tls = {item["vmid"] for item in lxc_targets if item.get("tls")}
@@ -816,11 +827,13 @@ def compare_runs(base_run: str, other_run: str) -> dict[str, list[dict]]:
     worse, better = [], []
     for check_id, current in other.items():
         previous = base.get(check_id)
-        if check_id in audit_lxc.CHECKS and previous:
+        selected_guest = check_id in audit_lxc.CHECKS or check_id == audit_vm.SUPPORT
+        if selected_guest and previous:
             # A different selection (including a reused VMID) cannot prove
             # that the previously observed guest is now clean.
             def targets(run):
-                return (audit_store.get_run(run) or {}).get("metadata", {}).get("lxc_kernel_targets")
+                key = "vm_targets" if check_id == audit_vm.SUPPORT else "lxc_kernel_targets"
+                return (audit_store.get_run(run) or {}).get("metadata", {}).get(key)
             before, after = targets(base_run), targets(other_run)
             if not before or before != after:
                 unverified.append(current)
@@ -846,9 +859,9 @@ def compare_runs(base_run: str, other_run: str) -> dict[str, list[dict]]:
             new.append(current)
         elif now and was:
             moved = _movement(previous, current)
-            if (check_id in audit_lxc.CHECKS and moved == 0
+            if (selected_guest and moved == 0
                     and previous.get("scope") != current.get("scope")):
-                # Same warning count, different affected containers.
+                # Same warning count, different affected guests.
                 new.append(current)
             elif moved > 0:
                 worse.append(_against(current, previous))

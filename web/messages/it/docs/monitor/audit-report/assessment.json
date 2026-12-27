@@ -66,6 +66,9 @@
           }
         },
         {
+          "p": "In Audit completo o Diagnosi rapida, gli amministratori possono scegliere <strong>Verifica supporto del sistema delle VM</strong> al posto dei controlli LXC. Si possono selezionare fino a otto VM Linux in esecuzione con guest agent QEMU abilitato. La selezione vale per una sola valutazione."
+        },
+        {
           "p": "Il contenuto di ogni documento è descritto in <reportsLink>Rapporti e confronti</reportsLink>."
         }
       ]

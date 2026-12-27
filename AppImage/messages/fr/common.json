@@ -7733,6 +7733,14 @@
             "evaluationFailed": "La vérification n'a pas pu être évaluée"
           }
         },
+        "vm_release_support": {
+          "title": "Support standard du système des VM",
+          "rationale": "Vérifie si le support standard a pris fin ou se termine dans les 90 jours, d’après les dates de distro-info-data sur l’hôte. La couverture de Debian LTS, ELTS et Ubuntu Pro n’est pas évaluée.",
+          "summary": {
+            "result": "VM {selected} · Support expiré ou proche de la fin {found} · Non vérifiées {unread}",
+            "evaluationFailed": "La vérification n'a pas pu être évaluée"
+          }
+        },
         "lxc_release_support": {
           "title": "Support standard du système dans les LXC",
           "rationale": "Vérifie si le support standard a pris fin ou se termine dans les 90 jours, d’après les dates de distro-info-data sur l’hôte. La couverture de Debian LTS, ELTS et Ubuntu Pro n’est pas évaluée.",
@@ -8471,6 +8479,14 @@
       "cancel": "Annuler",
       "bodyNotRun": "Lynis est installé mais n'a pas encore été exécuté. L'exécuter maintenant complète la revue de sécurité, mais le processus peut prendre quelques minutes.",
       "bodyStale": "Le rapport Lynis date de {days} jours. Vous pouvez l'exécuter maintenant pour actualiser les données (cela prend un peu plus de temps) ou continuer avec le rapport existant."
+    },
+    "vm": {
+      "run": "Vérifier le support de l’OS des VM",
+      "title": "Support standard du système des VM",
+      "description": "Pour cette évaluation uniquement, le fichier /etc/os-release est lu via l’agent invité QEMU sur les VM Linux en cours d’exécution sélectionnées. Seuls Debian et Ubuntu sont évalués. Les autres systèmes et les VM dont l’agent ne répond pas restent non vérifiés.",
+      "select": "Sélectionnez jusqu’à {limit} VM",
+      "empty": "Aucune VM Linux en cours d’exécution avec l’agent invité activé sur ce nœud.",
+      "unavailable": "Impossible de charger la liste des VM."
     },
     "lxc": {
       "run": "Évaluer avec les contrôles LXC",

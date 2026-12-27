@@ -72,6 +72,17 @@ for (const locale of ['en', 'es', 'de', 'fr', 'it', 'pt', 'ru', 'sk', 'sv']) {
   assert(html.includes(action));
   assert(!render(locale, [], 'complete', 'security').html.includes(action));
   assert(!render(locale, [], 'complete', 'full', false).html.includes(action));
+  const vmAction = esc(t('audit.vm.run'));
+  assert(html.includes(vmAction));
+  assert(!render(locale, [], 'complete', 'security').html.includes(vmAction));
+  assert(!render(locale, [], 'complete', 'full', false).html.includes(vmAction));
+  const vm = {...finding('guests.vm_release_support', 'warn', 'WARNING'),
+    classification: 'warning', summary_key: 'result', summary_params: {selected: '200', found: 1, unread: 0},
+    affected: [{type: 'qemu', vmid: 200, classification: 'warning', reason_key: 'lxcSupportSoon',
+      release: 'Debian 12', support_end: '2026-07-11'}]};
+  const panelVm = render(locale, [vm], 'complete', 'diagnostic').html;
+  assert(panelVm.includes(esc(t('audit.checks.guests.vm_release_support.summary.result', vm.summary_params))));
+  assert(panelVm.includes('VM 200') && panelVm.includes('2026-07-11'));
   const lxc = [
     ['lxc_kernel_images', 'lxcKernelImage', 'warning'],
     ['lxc_privileged_docker', 'lxcPrivilegedDocker', 'observation'],

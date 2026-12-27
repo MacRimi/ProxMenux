@@ -449,20 +449,27 @@ class Enforcement(unittest.TestCase):
         import flask_audit_routes as audit
 
         inventory, run = "/api/audit/lxc-targets", "/api/audit/run"
+        vms = "/api/audit/vm-targets"
+        self.client.application.add_url_rule(vms, "vms", audit.vm_targets, methods=["GET"])
         self.client.application.add_url_rule(inventory, "targets", audit.lxc_targets, methods=["GET"])
         self.client.application.add_url_rule(run, "run", audit.run, methods=["POST"])
         with mock.patch.object(audit.audit_checks, "AuditContext") as context, mock.patch.object(
                 audit.audit_store, "start_run") as start:
             context.return_value._errors = {}
             context.return_value.lxc_configs = {}
+            context.return_value.qemu_configs = {}
+            self.assertEqual(self.client.get(vms).status_code, 401)
             self.assertEqual(self.client.get(inventory).status_code, 401)
             for role in ("observer", "operator", permissions.custom_profile(["guests"], ["execute"])):
                 with self.as_profile(role):
                     self.assertEqual(self.call("GET", inventory), 403)
+                    self.assertEqual(self.call("GET", vms), 403)
+                    self.assertEqual(self.call("POST", run, json={"vm_targets": []}), 403)
                     self.assertEqual(self.call("POST", run, json={"lxc_targets": []}), 403)
             context.assert_not_called()
             with self.as_profile("admin"):
                 self.assertEqual(self.call("GET", inventory), 200)
+                self.assertEqual(self.call("GET", vms), 200)
                 self.assertEqual(self.call("POST", run, json={"lxc_targets": []}), 400)
             start.assert_not_called()
 

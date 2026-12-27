@@ -7837,6 +7837,14 @@
     "neverRun": "This host has not been assessed yet.",
     "lastRun": "Last assessed on {when}",
     "stale": "{days} days ago",
+    "vm": {
+      "run": "Check VM OS support",
+      "title": "Standard support for VM operating systems",
+      "description": "Only for this assessment, read /etc/os-release via the QEMU guest agent on the selected running Linux VMs. Only Debian and Ubuntu are assessed. Other systems and unavailable agents are marked unverified.",
+      "select": "Select up to {limit} VMs",
+      "empty": "No running Linux VMs with the guest agent enabled on this node.",
+      "unavailable": "Could not load the VM list."
+    },
     "lxc": {
       "run": "Assess with LXC checks",
       "title": "LXC checks",
@@ -8213,6 +8221,14 @@
           "rationale": "Checks whether docker.io or docker-ce is installed in the selected containers configured as privileged. This check does not determine whether Docker is running.",
           "summary": {
             "result": "LXC {selected} · Privileged with Docker packages {found} · Unverified {unread}",
+            "evaluationFailed": "The check could not be evaluated"
+          }
+        },
+        "vm_release_support": {
+          "title": "Standard support for VM operating systems",
+          "rationale": "Checks whether standard support has ended or will end within 90 days. Dates come from distro-info-data on the host. Debian LTS, ELTS and Ubuntu Pro coverage are outside this check.",
+          "summary": {
+            "result": "VM {selected} · Near or past end of support {found} · Unverified {unread}",
             "evaluationFailed": "The check could not be evaluated"
           }
         },

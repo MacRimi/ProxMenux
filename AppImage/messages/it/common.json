@@ -7733,6 +7733,14 @@
             "evaluationFailed": "Non è stato possibile valutare il controllo"
           }
         },
+        "vm_release_support": {
+          "title": "Supporto standard del sistema operativo delle VM",
+          "rationale": "Verifica se il supporto standard è scaduto o scadrà entro 90 giorni in base alle date di distro-info-data sull’host. Non verifica la copertura di Debian LTS, ELTS o Ubuntu Pro.",
+          "summary": {
+            "result": "VM {selected} · Supporto scaduto o in scadenza {found} · Non verificate {unread}",
+            "evaluationFailed": "Non è stato possibile valutare il controllo"
+          }
+        },
         "lxc_release_support": {
           "title": "Supporto standard del sistema nei container LXC",
           "rationale": "Verifica se il supporto standard è scaduto o scadrà entro 90 giorni in base alle date di distro-info-data sull’host. Non verifica la copertura di Debian LTS, ELTS o Ubuntu Pro.",
@@ -8471,6 +8479,14 @@
       "cancel": "Annulla",
       "bodyNotRun": "Lynis è installato ma non è stato ancora eseguito. L'esecuzione ora completa la revisione di sicurezza, ma il processo può richiedere alcuni minuti.",
       "bodyStale": "Età del report di Lynis in giorni: {days}. Puoi eseguire Lynis ora per aggiornare i dati (richiede più tempo) o continuare con il report esistente."
+    },
+    "vm": {
+      "run": "Verifica supporto del sistema delle VM",
+      "title": "Supporto standard del sistema operativo delle VM",
+      "description": "Solo per questa valutazione, viene letto /etc/os-release tramite il guest agent di QEMU sulle VM Linux in esecuzione selezionate. Si valutano solo Debian e Ubuntu. Gli altri sistemi e le VM con agente non raggiungibile restano non verificati.",
+      "select": "Seleziona fino a {limit} VM",
+      "empty": "Nessuna VM Linux in esecuzione con guest agent abilitato su questo nodo.",
+      "unavailable": "Impossibile caricare l’elenco delle VM."
     },
     "lxc": {
       "run": "Valuta con i controlli LXC",

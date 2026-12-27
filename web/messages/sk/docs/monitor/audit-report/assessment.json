@@ -66,6 +66,9 @@
           }
         },
         {
+          "p": "Pri úplnom audite alebo rýchlej diagnostike môže správca vybrať <strong>Overiť podporu OS vo VM</strong> namiesto kontrol LXC. Možno vybrať najviac osem spustených VM s Linuxom a povoleným hosťovským agentom QEMU. Výber platí len pre toto hodnotenie."
+        },
+        {
           "p": "Obsah každého dokumentu je popísaný v <reportsLink>Správy a porovnania</reportsLink>."
         }
       ]

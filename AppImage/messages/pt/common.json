@@ -7733,6 +7733,14 @@
             "evaluationFailed": "A verificação não pôde ser avaliada"
           }
         },
+        "vm_release_support": {
+          "title": "Suporte padrão do sistema das VM",
+          "rationale": "Verifica se o suporte padrão já terminou ou termina nos próximos 90 dias com base nas datas de distro-info-data no host. A verificação não avalia a cobertura de Debian LTS, ELTS ou Ubuntu Pro.",
+          "summary": {
+            "result": "VM {selected} · Suporte encerrado ou perto do fim {found} · Sem verificação {unread}",
+            "evaluationFailed": "A verificação não pôde ser avaliada"
+          }
+        },
         "lxc_release_support": {
           "title": "Suporte padrão do sistema nos LXC",
           "rationale": "Verifica se o suporte padrão já terminou ou termina nos próximos 90 dias com base nas datas de distro-info-data no host. A verificação não avalia a cobertura de Debian LTS, ELTS ou Ubuntu Pro.",
@@ -8471,6 +8479,14 @@
       "cancel": "Cancel",
       "bodyNotRun": "Lynis está instalado, mas ainda não foi executado. Executá-lo agora completa a revisão de segurança, mas o processo pode demorar alguns minutos.",
       "bodyStale": "O relatório Lynis tem {days} dias. Você pode executá-lo agora para atualizar os dados (demora um pouco mais) ou continuar com o relatório existente."
+    },
+    "vm": {
+      "run": "Verificar suporte do SO das VM",
+      "title": "Suporte padrão do sistema das VM",
+      "description": "Apenas para esta avaliação, o ficheiro /etc/os-release é lido através do agente QEMU nas VM Linux em execução selecionadas. Só são avaliados Debian e Ubuntu. Os restantes sistemas e as VM cujo agente não responde ficam por verificar.",
+      "select": "Selecione até {limit} VM",
+      "empty": "Não há VM Linux em execução com o agente ativado neste nó.",
+      "unavailable": "Não foi possível carregar a lista de VM."
     },
     "lxc": {
       "run": "Avaliar com verificações LXC",

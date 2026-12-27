@@ -7733,6 +7733,14 @@
             "evaluationFailed": "Die Überprüfung konnte nicht ausgewertet werden"
           }
         },
+        "vm_release_support": {
+          "title": "Standardsupport für VM-Betriebssysteme",
+          "rationale": "Prüft anhand von distro-info-data auf dem Host, ob der Standardsupport bereits abgelaufen ist oder innerhalb von 90 Tagen endet. Debian LTS, ELTS und Ubuntu Pro werden dabei nicht berücksichtigt.",
+          "summary": {
+            "result": "VM {selected} · Support abgelaufen oder bald fällig {found} · Ungeprüft {unread}",
+            "evaluationFailed": "Die Überprüfung konnte nicht ausgewertet werden"
+          }
+        },
         "lxc_release_support": {
           "title": "Standardsupport für das Betriebssystem in LXC",
           "rationale": "Prüft anhand von distro-info-data auf dem Host, ob der Standardsupport bereits abgelaufen ist oder innerhalb von 90 Tagen endet. Debian LTS, ELTS und Ubuntu Pro werden dabei nicht berücksichtigt.",
@@ -8471,6 +8479,14 @@
       "cancel": "Cancel",
       "bodyNotRun": "Lynis ist installiert, wurde aber noch nicht ausgeführt. Die Ausführung vervollständigt nun die Sicherheitsüberprüfung, aber der Prozess kann einige Minuten dauern.",
       "bodyStale": "Der Lynis-Bericht ist {days} Tage alt. Sie können es jetzt ausführen, um die Daten zu aktualisieren (es dauert etwas länger) oder mit dem vorhandenen Bericht fortzufahren."
+    },
+    "vm": {
+      "run": "Betriebssystem-Support der VMs prüfen",
+      "title": "Standardsupport für VM-Betriebssysteme",
+      "description": "Nur für diese Prüfung wird /etc/os-release über den QEMU-Gastagenten der ausgewählten laufenden Linux-VMs gelesen. Nur Debian und Ubuntu werden geprüft. Andere Systeme und VMs ohne erreichbaren Agenten bleiben ungeprüft.",
+      "select": "Bis zu {limit} VMs auswählen",
+      "empty": "Auf diesem Knoten laufen keine Linux-VMs mit aktiviertem Gastagenten.",
+      "unavailable": "Die VM-Liste konnte nicht geladen werden."
     },
     "lxc": {
       "run": "Mit LXC-Prüfung auswerten",

@@ -45,6 +45,9 @@
           }
         },
         {
+          "p": "In Full audit or Quick diagnosis, administrators can choose <strong>Check VM OS support</strong> instead of LXC checks. Select up to eight running Linux VMs with the QEMU guest agent enabled. The selection applies to one run only."
+        },
+        {
           "p": "The contents of each document are described in <reportsLink>Reports and comparisons</reportsLink>."
         }
       ]

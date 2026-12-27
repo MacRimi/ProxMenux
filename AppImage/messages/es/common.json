@@ -7891,6 +7891,14 @@
             "evaluationFailed": "No se pudo evaluar la comprobación"
           }
         },
+        "vm_release_support": {
+          "title": "Soporte estándar del sistema en las VM",
+          "rationale": "Comprueba si el soporte estándar ha terminado o termina en los próximos 90 días. Las fechas proceden de distro-info-data en el host. La comprobación no incluye la cobertura de Debian LTS, ELTS ni Ubuntu Pro.",
+          "summary": {
+            "result": "VM {selected} · Con soporte vencido o próximo a vencer {found} · Sin verificar {unread}",
+            "evaluationFailed": "No se pudo evaluar la comprobación"
+          }
+        },
         "lxc_release_support": {
           "title": "Soporte estándar del sistema en los LXC",
           "rationale": "Comprueba si el soporte estándar ha terminado o termina en los próximos 90 días. Las fechas proceden de distro-info-data en el host. La comprobación no incluye la cobertura de Debian LTS, ELTS ni Ubuntu Pro.",
@@ -8630,6 +8638,14 @@
       "withLynis": "Ejecutar con Lynis",
       "withoutLynis": "Ejecutar sin Lynis",
       "cancel": "Cancelar"
+    },
+    "vm": {
+      "run": "Comprobar soporte del SO de las VM",
+      "title": "Soporte estándar del sistema en las VM",
+      "description": "Solo para esta evaluación, se leerá /etc/os-release mediante el agente de QEMU en las VM Linux en ejecución que selecciones. Solo se evalúan Debian y Ubuntu. Los demás sistemas y las VM cuyo agente no responda quedan sin verificar.",
+      "select": "Selecciona hasta {limit} VM",
+      "empty": "En este nodo no hay VM Linux en ejecución con el agente de QEMU habilitado.",
+      "unavailable": "No se pudo cargar la lista de VM."
     },
     "lxc": {
       "run": "Evaluar con comprobaciones en LXC",

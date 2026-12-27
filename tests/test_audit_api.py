@@ -114,6 +114,22 @@ class AuditApiTests(unittest.TestCase):
                 self.assertEqual(response.status_code, 403)
             worker.assert_not_called()
 
+    def test_vm_targets_are_explicit_and_never_merged_with_lxc(self):
+        target = {"vmid": 200, "identity": "a" * 64}
+        body = {"vm_targets": [target]}
+        with patch.object(self.routes.threading, "Thread") as worker, patch.object(
+                self.routes.audit_checks, "run_assessment") as assess:
+            for bad in (None, [], [target, target], [dict(target, tls=False)],
+                        [dict(target, command="id")], [dict(target, path="/etc/passwd")]):
+                self.assertEqual(self.client.post("/api/audit/run", json={"vm_targets": bad}).status_code, 400)
+            for extra in ({"lxc_targets": [target]}, {"profile": "inventory"}, {"areas": ["backup"]}):
+                self.assertEqual(self.client.post("/api/audit/run", json={**body, **extra}).status_code, 400)
+            worker.assert_not_called()
+            self.assertEqual(self.client.post("/api/audit/run", json=body).status_code, 200)
+            worker.call_args.kwargs["target"]()
+            self.assertEqual(assess.call_args.kwargs["vm_targets"], [target])
+            self.assertIsNone(assess.call_args.kwargs["lxc_targets"])
+
     def test_local_inventory_is_reduced_and_selection_is_single_use(self):
         with patch.object(self.routes.audit_checks, "AuditContext") as context:
             context.return_value.node = "test"

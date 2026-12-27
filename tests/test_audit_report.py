@@ -644,6 +644,25 @@ esac
         self.assertFalse(comparison["resolved"])
         self.assertEqual(len(comparison["unverified"]), 1)
 
+    def test_vm_selection_is_ephemeral_and_reused_id_is_not_a_fix(self):
+        audit = engine.audit_vm
+        selected = [c for c in engine.registered_checks() if c.check_id == audit.SUPPORT]
+        def run(identity):
+            return engine.run_assessment("full", vm_targets=[{"vmid": 200, "identity": identity * 64}])
+        with patch.object(engine, "registered_checks", return_value=selected), patch.object(
+                engine.AuditContext, "run", return_value=(0, "")), patch.object(
+                engine.AuditContext, "monitor_snapshot", {}), patch.object(
+                engine.AuditContext, "read", return_value="version,release,eol\n10,2019-01-01,2020-01-01\n13,2025-01-01,2099-01-01\n"), patch.object(
+                audit, "_release", side_effect=[("debian", "10"), ("debian", "13"), ("debian", "13")]) as probe:
+            before, after, replacement = run("a"), run("a"), run("b")
+            plain = engine.run_assessment("full")
+            self.assertEqual(probe.call_count, 3)
+            self.assertNotIn("vm_targets", store.get_run(plain)["metadata"])
+            self.assertEqual(len(engine.compare_runs(before, after)["resolved"]), 1)
+            diff = engine.compare_runs(before, replacement)
+            self.assertFalse(diff["resolved"])
+            self.assertEqual(len(diff["unverified"]), 1)
+
     def test_guest_selection_is_persisted_and_different_targets_are_not_a_fix(self):
         audit = engine.audit_lxc
         selected = [c for c in engine.registered_checks() if c.check_id in audit.CHECKS]

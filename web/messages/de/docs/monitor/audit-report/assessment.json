@@ -66,6 +66,9 @@
           }
         },
         {
+          "p": "Im vollständigen Audit oder in der Schnelldiagnose können Administratoren statt der LXC-Prüfungen <strong>Betriebssystem-Support der VMs prüfen</strong> wählen. Die Auswahl von bis zu acht laufenden Linux-VMs mit aktiviertem QEMU-Gastagenten gilt nur für diesen Durchlauf."
+        },
+        {
           "p": "Der Inhalt jedes Dokuments wird unter <reportsLink>Berichte und Vergleiche</reportsLink> beschrieben."
         }
       ]

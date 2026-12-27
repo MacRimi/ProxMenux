@@ -7733,6 +7733,14 @@
             "evaluationFailed": "Kontrollen kunde inte utvärderas"
           }
         },
+        "vm_release_support": {
+          "title": "Standardsupport för operativsystem i virtuella maskiner",
+          "rationale": "Kontrollerar om standardsupporten har upphört eller upphör inom 90 dagar enligt distro-info-data på värden. Kontrollen omfattar inte utökad support via Debian LTS, ELTS eller Ubuntu Pro.",
+          "summary": {
+            "result": "VM {selected} · Supporten har upphört eller upphör snart {found} · Ej verifierade {unread}",
+            "evaluationFailed": "Kontrollen kunde inte utvärderas"
+          }
+        },
         "lxc_release_support": {
           "title": "Standardsupport för operativsystemet i LXC",
           "rationale": "Kontrollerar om standardsupporten har upphört eller upphör inom 90 dagar enligt distro-info-data på värden. Kontrollen omfattar inte utökad support via Debian LTS, ELTS eller Ubuntu Pro.",
@@ -8471,6 +8479,14 @@
       "cancel": "Cancel",
       "bodyNotRun": "Lynis är installerad men har inte körts ännu. Kör det nu slutför säkerhetsgranskningen, men processen kan ta några minuter.",
       "bodyStale": "Lynis-rapporten är {days} dagar gammal. Du kan köra det nu för att uppdatera data (det tar lite längre) eller fortsätta med den befintliga rapporten."
+    },
+    "vm": {
+      "run": "Kontrollera OS-support för VM",
+      "title": "Standardsupport för operativsystem i virtuella maskiner",
+      "description": "Endast för den här granskningen läses /etc/os-release via QEMU:s gästagent i de valda Linux-maskiner som körs. Endast Debian och Ubuntu bedöms. Övriga system och maskiner där agenten inte svarar markeras som ej verifierade.",
+      "select": "Välj upp till {limit} virtuella maskiner",
+      "empty": "Inga Linux-maskiner med aktiverad gästagent körs på den här noden.",
+      "unavailable": "Kunde inte läsa in listan över virtuella maskiner."
     },
     "lxc": {
       "run": "Utvärdera med LXC-kontroll",
