@@ -61,6 +61,7 @@ EXPECTED = {
     "guests.lxc_privileged_docker": "conformant", "guests.lxc_partial_packages": "conformant",
     "guests.lxc_release_support": "conformant",
     "guests.vm_release_support": "conformant",
+    "guests.vm_failed_services": "conformant",
     "guests.privileged_containers": "conformant", "guests.qemu_without_agent": "conformant",
     "guests.autostart": "conformant", "guests.stuck_snapshots": "conformant",
     "guests.cpu_host_type": "conformant", "guests.replication_state": "conformant",
@@ -242,7 +243,8 @@ class CatalogTests(unittest.TestCase):
     @patch.object(audit_lxc, "_inspect", return_value={audit_lxc.FAIL2BAN: "absent", audit_lxc.LYNIS: (NOW, 80, 0),
                                                        audit_lxc.SSH_FAILURES: (0, 3)})
     @patch.object(audit_vm, "_release", return_value=("debian", "13"))
-    def test_every_check_has_a_real_fixture(self, release, inspect):
+    @patch.object(audit_vm, "_service_states", return_value={audit_lxc.FAILED: None})
+    def test_every_check_has_a_real_fixture(self, services, release, inspect):
         self.ctx.vm_targets = {200: "b" * 64}
         self.ctx.files["/usr/share/distro-info/debian.csv"] = "version,release,eol\n13,2025-08-09,2099-01-01\n"
         self.ctx.lxc_targets = {101: "a" * 64}
@@ -855,6 +857,44 @@ class VmReleaseTests(unittest.TestCase):
     def check(self, data, **extra):
         self.run.return_value = json.dumps({"exited": 1, "exitcode": 0, "out-data": data, **extra})
         return audit_vm.release_support(self.ctx)
+
+    def services(self, text, **extra):
+        self.ctx._once = engine.AuditContext()._once
+        self.run.return_value = json.dumps({"exited": 1, "exitcode": 0, "out-data": text, **extra})
+        return audit_vm.services(self.ctx)
+
+    def test_service_check_is_opt_in_and_caches_only_states(self):
+        self.assertIsNone(audit_vm.services(Context()))
+        self.run.assert_not_called()
+        result = self.services("ActiveState=active\n\nActiveState=failed\nSubState=failed\nResult=timeout\nNRestarts=4\n")
+        self.assertEqual(result["classification"], "warning")
+        self.assertEqual(result["affected"][0]["reason_key"], "lxcServiceFailed")
+        self.assertEqual(result["affected"][0]["type"], "qemu")
+        self.assertNotIn("timeout", str(result))
+        self.assertEqual(result, audit_vm.services(self.ctx))
+        self.run.assert_called_once_with(
+            ["/usr/sbin/qm", "guest", "exec", "200", "--timeout", "2", "--", "/usr/bin/systemctl",
+             "show", "--no-pager", "--property=ActiveState,SubState,Result,NRestarts", "*.service"],
+            888, output_bytes=131072)
+        self.assertEqual(self.services("ActiveState=inactive\n")["classification"], "conformant")
+
+    def test_service_failures_do_not_masquerade_as_healthy_guests(self):
+        for text in ("", "ActiveState=active", "Name=private\n", "ActiveState=active\nActiveState=failed\n",
+                     "ActiveState=unknown\n", "ActiveState=active\n\nSubState=private\n"):
+            result = self.services(text)
+            self.assertEqual(result["classification"], "unverified")
+            self.assertNotIn("private", str(result))
+        for extra in ({"out-truncated": 1}, {"exitcode": 1}, {"err-data": "no systemd"}):
+            self.assertTrue(self.services("ActiveState=active\n", **extra)["incomplete"])
+        self.ctx.vm_targets[201] = "b" * 64
+        mixed = self.services("ActiveState=failed\n")
+        self.assertEqual(mixed["classification"], "warning")
+        self.assertTrue(mixed["incomplete"])
+        self.assertEqual(mixed["summary_params"], {"selected": "200, 201", "found": 1, "unread": 1})
+        self.run.reset_mock()
+        self.pid.unlink()
+        self.assertEqual(self.services("ActiveState=active\n")["classification"], "unverified")
+        self.run.assert_not_called()
 
     def test_inventory_and_command(self):
         self.run.assert_not_called()

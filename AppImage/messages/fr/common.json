@@ -7757,6 +7757,14 @@
             "evaluationFailed": "La vérification n'a pas pu être évaluée"
           }
         },
+        "vm_failed_services": {
+          "title": "Services systemd en échec dans les VM",
+          "rationale": "Vérifie si un service système chargé est actuellement en échec. Les noms des services ne sont pas conservés.",
+          "summary": {
+            "result": "VM {selected} · VM avec des services en échec {found} · Non vérifiées {unread}",
+            "evaluationFailed": "La vérification n'a pas pu être évaluée"
+          }
+        },
         "lxc_failed_services": {
           "title": "Services systemd en échec dans les LXC",
           "rationale": "Vérifie si un service système chargé est actuellement en échec. Les noms des services ne sont pas conservés.",
@@ -8481,9 +8489,9 @@
       "bodyStale": "Le rapport Lynis date de {days} jours. Vous pouvez l'exécuter maintenant pour actualiser les données (cela prend un peu plus de temps) ou continuer avec le rapport existant."
     },
     "vm": {
-      "run": "Vérifier le support de l’OS des VM",
-      "title": "Support standard du système des VM",
-      "description": "Pour cette évaluation uniquement, le fichier /etc/os-release est lu via l’agent invité QEMU sur les VM Linux en cours d’exécution sélectionnées. Seuls Debian et Ubuntu sont évalués. Les autres systèmes et les VM dont l’agent ne répond pas restent non vérifiés.",
+      "run": "Évaluer avec les contrôles des VM",
+      "title": "Vérifications des VM",
+      "description": "Pour cette évaluation uniquement, l’agent invité QEMU lit /etc/os-release afin de vérifier le support standard de Debian et Ubuntu et interroge systemd sur les services en échec dans les VM Linux sélectionnées. Un contrôle sans données exploitables reste non vérifié.",
       "select": "Sélectionnez jusqu’à {limit} VM",
       "empty": "Aucune VM Linux en cours d’exécution avec l’agent invité activé sur ce nœud.",
       "unavailable": "Impossible de charger la liste des VM."

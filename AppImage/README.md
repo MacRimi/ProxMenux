@@ -142,11 +142,13 @@ A tour of the Monitor's main areas. See the [public documentation](https://proxm
 - **Responsive Design** — desktop, tablet and mobile layouts
 - **Release Notes** — automatic notification of new features on each Monitor upgrade
 
-### Check VM operating system support
+### Read-only VM checks
 
-In **Audit & Report**, administrators can choose **Check VM OS support** for one full or diagnostic assessment. Select up to eight running Linux VMs with the QEMU guest agent enabled. Opening the list reads only local configuration and process metadata. Cancelling leaves the guests untouched.
+In **Audit & Report**, administrators can choose **Assess with VM checks** for one full or diagnostic assessment. Select up to eight running Linux VMs with the QEMU guest agent enabled. Opening the list reads only local configuration and process metadata. Cancelling leaves the guests untouched.
 
 Only the selected VMs receive a fixed `/bin/cat /etc/os-release` request through the agent. The Monitor checks Debian and Ubuntu against the host’s `distro-info-data` calendar and flags standard support ending within 90 days or already ended. Extended support is outside this check. A missing calendar, an unsupported distribution, an unavailable agent or a changed VM instance leaves the result unverified. If a VM restarted, select it again in a new assessment.
+
+A separate fixed `systemctl show` request checks for failed system services on each selected Linux VM. Only their state is evaluated. Service names and raw output are not stored. Missing systemd, failed requests and incomplete output leave the service check unverified.
 
 ## Technology Stack
 

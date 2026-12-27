@@ -644,6 +644,26 @@ esac
         self.assertFalse(comparison["resolved"])
         self.assertEqual(len(comparison["unverified"]), 1)
 
+    def test_vm_services_compare_only_the_same_instance(self):
+        audit = engine.audit_vm
+        selected = [c for c in engine.registered_checks() if c.check_id == audit.FAILED]
+        def run(identity):
+            return engine.run_assessment("full", vm_targets=[{"vmid": 200, "identity": identity * 64}])
+        failed = {engine.audit_lxc.FAILED: "lxcServiceFailed"}
+        healthy = {engine.audit_lxc.FAILED: None}
+        with patch.object(engine, "registered_checks", return_value=selected), patch.object(
+                engine.AuditContext, "run", return_value=(0, "")), patch.object(
+                engine.AuditContext, "monitor_snapshot", {}), patch.object(
+                audit, "_service_states", side_effect=[failed, healthy, healthy, None]) as probe:
+            self.assertEqual(store.get_findings(engine.run_assessment("full")), [])
+            probe.assert_not_called()
+            before, after, replacement, missing = run("a"), run("a"), run("b"), run("a")
+            self.assertEqual(len(engine.compare_runs(before, after)["resolved"]), 1)
+            for other in (replacement, missing):
+                diff = engine.compare_runs(before, other)
+                self.assertFalse(diff["resolved"])
+                self.assertEqual(len(diff["unverified"]), 1)
+
     def test_vm_selection_is_ephemeral_and_reused_id_is_not_a_fix(self):
         audit = engine.audit_vm
         selected = [c for c in engine.registered_checks() if c.check_id == audit.SUPPORT]

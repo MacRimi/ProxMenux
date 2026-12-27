@@ -1,4 +1,4 @@
-"""One fixed OS release read per VM explicitly selected for this assessment."""
+"""Fixed reads only for VMs explicitly selected for this assessment."""
 import hashlib
 import json
 from pathlib import Path
@@ -10,6 +10,8 @@ import native_app_discovery as native
 import pve_mirror
 
 SUPPORT = "guests.vm_release_support"
+FAILED = "guests.vm_failed_services"
+CHECKS = frozenset((SUPPORT, FAILED))
 
 
 def selection(items, profile, areas):
@@ -55,13 +57,13 @@ def _matches(node, vmid, identity):
     return target and target["identity"] == identity
 
 
-def _release(ctx, vmid, identity):
+def _read(ctx, vmid, identity, command, output_bytes=16384):
     try:
         if not _matches(ctx.node, vmid, identity):
             return None
         raw = native.bounded_run(
-            ["/usr/sbin/qm", "guest", "exec", str(vmid), "--timeout", "2", "--", "/bin/cat", "/etc/os-release"],
-            min(ctx._check_deadline, ctx._run_deadline), output_bytes=16384)
+            ["/usr/sbin/qm", "guest", "exec", str(vmid), "--timeout", "2", "--", *command],
+            min(ctx._check_deadline, ctx._run_deadline), output_bytes=output_bytes)
         reply = json.loads(raw)
         if (not isinstance(reply, dict) or type(reply.get("exited")) is not int or reply["exited"] != 1
                 or type(reply.get("exitcode")) is not int or reply["exitcode"] != 0
@@ -71,15 +73,42 @@ def _release(ctx, vmid, identity):
         text = reply.get("out-data")
         if not isinstance(text, str) or not text.endswith("\n") or "\0" in text:
             return None
-        ids = re.findall(r"^ID=(.*)$", text, re.M)
-        for system in ("debian", "ubuntu"):
-            if ids in ([system], [f'"{system}"'], [f"'{system}'"]):
-                return system, audit_lxc._version(text)
+        return text
     except (OSError, ValueError, IndexError, RecursionError, native.ProbeError):
         return None
 
 
+def _release(ctx, vmid, identity):
+    text = _read(ctx, vmid, identity, audit_lxc._RELEASE)
+    if text:
+        ids = re.findall(r"^ID=(.*)$", text, re.M)
+        for system in ("debian", "ubuntu"):
+            if ids in ([system], [f'"{system}"'], [f"'{system}'"]):
+                return system, audit_lxc._version(text)
+
+
+def _service_states(ctx, vmid, identity):
+    text = _read(ctx, vmid, identity, audit_lxc._SERVICES, output_bytes=131072)
+    states = audit_lxc._service_states(text) if text else None
+    return states if isinstance(states, dict) else None
+
+
+def services(ctx):
+    def reason(vmid, identity, row):
+        # Cache only parsed states, scoped to this assessment and VM instance.
+        states = ctx._once(f"vm:{vmid}:{identity}:services", lambda: _service_states(ctx, vmid, identity))
+        return states.get(audit_lxc.FAILED, "lxcServiceUnknown") if states else "lxcServiceUnknown"
+    return _evaluate(ctx, reason, "lxcServiceUnknown")
+
+
 def release_support(ctx):
+    def reason(vmid, identity, row):
+        release = _release(ctx, vmid, identity)
+        return audit_lxc._support(ctx, *release, row) if release else "lxcSupportUnknown"
+    return _evaluate(ctx, reason, "lxcSupportUnknown")
+
+
+def _evaluate(ctx, evaluate, unknown):
     targets = getattr(ctx, "vm_targets", {})
     if not targets:
         return None
@@ -87,11 +116,10 @@ def release_support(ctx):
     found = unread = 0
     for vmid, identity in targets.items():
         row = {"type": "qemu", "vmid": vmid, "guest_identity": identity}
-        release = _release(ctx, vmid, identity)
-        reason = audit_lxc._support(ctx, *release, row) if release else "lxcSupportUnknown"
+        reason = evaluate(vmid, identity, row)
         if reason is None:
             continue
-        if reason == "lxcSupportUnknown":
+        if reason == unknown:
             unread += 1
             row.update(classification=audit_store.CLASS_UNVERIFIED, reason_key=reason)
         else:

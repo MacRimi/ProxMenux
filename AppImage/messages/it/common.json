@@ -7757,6 +7757,14 @@
             "evaluationFailed": "Non è stato possibile valutare il controllo"
           }
         },
+        "vm_failed_services": {
+          "title": "Servizi systemd in errore nelle VM",
+          "rationale": "Verifica se un servizio di sistema caricato è attualmente in errore. I nomi dei servizi non vengono salvati.",
+          "summary": {
+            "result": "VM {selected} · VM con servizi in errore {found} · Non verificate {unread}",
+            "evaluationFailed": "Non è stato possibile valutare il controllo"
+          }
+        },
         "lxc_failed_services": {
           "title": "Servizi systemd in errore nei container LXC",
           "rationale": "Verifica se un servizio di sistema caricato è attualmente in errore. I nomi dei servizi non vengono salvati.",
@@ -8481,9 +8489,9 @@
       "bodyStale": "Età del report di Lynis in giorni: {days}. Puoi eseguire Lynis ora per aggiornare i dati (richiede più tempo) o continuare con il report esistente."
     },
     "vm": {
-      "run": "Verifica supporto del sistema delle VM",
-      "title": "Supporto standard del sistema operativo delle VM",
-      "description": "Solo per questa valutazione, viene letto /etc/os-release tramite il guest agent di QEMU sulle VM Linux in esecuzione selezionate. Si valutano solo Debian e Ubuntu. Gli altri sistemi e le VM con agente non raggiungibile restano non verificati.",
+      "run": "Valuta con i controlli sulle VM",
+      "title": "Controlli delle VM",
+      "description": "Solo per questa valutazione, sulle VM Linux selezionate il guest agent di QEMU legge /etc/os-release per verificare il supporto standard di Debian e Ubuntu e interroga systemd sui servizi in errore. Se mancano dati, il relativo controllo resta non verificato.",
       "select": "Seleziona fino a {limit} VM",
       "empty": "Nessuna VM Linux in esecuzione con guest agent abilitato su questo nodo.",
       "unavailable": "Impossibile caricare l’elenco delle VM."
