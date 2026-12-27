@@ -100,6 +100,27 @@ class CheckTests(unittest.TestCase):
         self.assertFalse(result["incomplete"])
         self.assertIn("not counted", result["evidence"])
 
+    def test_host_archive_listed_under_a_guest_number_is_not_a_copy(self):
+        host = "backups:backup/hostcfg-pve-101-20260905_000000.tar.zst tar.zst backup 1024 101\n"
+        ctx = Context(lxc_configs={101: ""}, responses={("pvesm", "list", "backups"): (0, HEADER + host)})
+        result = evaluate(checks._last_backup_age, ctx)
+        self.assertEqual(result["affected"][0]["reason_key"], "noStoredBackup")
+        self.assertFalse(result["incomplete"])
+        ctx.responses[("pvesm", "list", "backups")] = (0, HEADER + self.backup() + host)
+        result = evaluate(checks._last_backup_age, ctx)
+        self.assertEqual(result["classification"], "conformant")
+        self.assertFalse(result["incomplete"])
+        self.assertIn("hostcfg-pve-101", result["evidence"])
+
+    def test_unknown_plugin_row_with_guest_number_is_not_a_missing_copy(self):
+        row = "backups:backup/custom-101-20260905_000000.img img backup 1024 101\n"
+        ctx = Context(lxc_configs={101: ""}, storages=[{"id": "backups", "type": "thirdparty", "content": "backup"}],
+                      responses={("pvesm", "list", "backups"): (0, HEADER + row)})
+        result = evaluate(checks._last_backup_age, ctx)
+        self.assertEqual(result["classification"], "unverified")
+        self.assertTrue(result["incomplete"])
+        self.assertEqual(result.get("affected", []), [])
+
     def test_backup_without_vmid_column_can_use_vzdump_identity(self):
         ctx = Context(lxc_configs={101: ""}, responses={
             ("pvesm", "list", "backups"): (0, HEADER + self.backup().rsplit(" ", 1)[0] + "\n")})
@@ -172,11 +193,15 @@ class CheckTests(unittest.TestCase):
         ctx = Context(storages=[{"id": "remote", "type": "pbs", "nodes": "other"}])
         self.assertIsNone(evaluate(checks._destination_reachable, ctx))
 
+    def pbs_snapshot(self, storage, age=0):
+        stamp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - age))
+        return f"{storage}:backup/ct/101/{stamp} pbs-ct backup 1024 101\n"
+
     def two_destinations(self):
         return Context(lxc_configs={101: ""}, storages=[
             {"id": name, "type": "pbs", "content": "backup"} for name in ("backups", "second")],
             vzdump_jobs="vzdump: first\n all 1\n storage backups\n schedule daily\nvzdump: second\n all 1\n storage second\n schedule weekly\n",
-            responses={("pvesm", "list", "backups"): (0, HEADER + self.backup())})
+            responses={("pvesm", "list", "backups"): (0, HEADER + self.pbs_snapshot("backups"))})
 
     def test_recent_pbs_cannot_mask_missing_second_destination(self):
         result = evaluate(checks._last_backup_age, self.two_destinations())
@@ -193,9 +218,9 @@ class CheckTests(unittest.TestCase):
 
     def test_each_destination_has_own_schedule(self):
         ctx = self.two_destinations()
-        ctx.responses[("pvesm", "list", "second")] = (0, HEADER + self.backup(age=3 * 86400))
+        ctx.responses[("pvesm", "list", "second")] = (0, HEADER + self.pbs_snapshot("second", age=3 * 86400))
         self.assertEqual(evaluate(checks._last_backup_age, ctx)["classification"], "conformant")
-        ctx.responses[("pvesm", "list", "second")] = (0, HEADER + self.backup(age=11 * 86400))
+        ctx.responses[("pvesm", "list", "second")] = (0, HEADER + self.pbs_snapshot("second", age=11 * 86400))
         self.assertEqual(evaluate(checks._last_backup_age, ctx)["affected"][0]["storage"], "second")
 
     def test_missing_target_configuration_is_reported(self):
