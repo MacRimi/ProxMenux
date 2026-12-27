@@ -22,6 +22,7 @@ refresh_requested = threading.Event()
 _lock = threading.Lock()
 _reports = {}
 _pending = {}
+_started = {}
 _refresh_at = 0.0
 
 
@@ -143,9 +144,21 @@ def refresh(vmid, node, *, force=False):
 
 
 def refresh_started(vmid, node, *, attempts=8, delay=10):
-    """After a start the agent answers some seconds later. Bounded retries."""
-    for attempt in range(attempts):
-        if attempt:
-            time.sleep(delay)
-        if refresh(vmid, node, force=True) is not False:
-            return
+    """After a start the agent answers some seconds later. Bounded retries;
+    a later start of the same VM replaces this loop."""
+    token = object()
+    with _lock:
+        _started[vmid] = token
+    try:
+        for attempt in range(attempts):
+            if attempt:
+                time.sleep(delay)
+            with _lock:
+                if _started.get(vmid) is not token:
+                    return
+            if refresh(vmid, node, force=True) is not False:
+                return
+    finally:
+        with _lock:
+            if _started.get(vmid) is token:
+                del _started[vmid]

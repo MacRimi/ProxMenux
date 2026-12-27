@@ -40,7 +40,7 @@ class VmOsTests(unittest.TestCase):
         cls.code = compile(ast.Module(body=nodes, type_ignores=[]), "vm inventory", "exec")
 
     def setUp(self):
-        for name, value in (("_reports", {}), ("_pending", {}), ("_refresh_at", 0.0),
+        for name, value in (("_reports", {}), ("_pending", {}), ("_started", {}), ("_refresh_at", 0.0),
                             ("refresh_requested", threading.Event())):
             self.enterContext(patch.object(vm_os_cache, name, value))
         self.config = self.enterContext(patch.object(vm_os_cache.pve_mirror, "read_guest_config",
@@ -181,10 +181,47 @@ class VmOsTests(unittest.TestCase):
         self.cmd.side_effect = [completed("{}", 1), subprocess.TimeoutExpired("qm", 3),
                                 completed('{"pretty-name":"Guest OS 2"}')]
         self.scope["_refresh_started_guest"](101, "qemu")
+        self.assertEqual(self.scope["_guest_refresh_inflight"], set())
+        self.join_os_retries()
         self.assertEqual(vm_os_cache.cached(101, "pve"), "Guest OS 2")
         self.assertEqual(self.cmd.call_count, 4)
         self.assertEqual(sleeps.call_count, 2)
-        self.assertEqual(self.scope["_guest_refresh_inflight"], set())
+
+    def join_os_retries(self):
+        for thread in threading.enumerate():
+            if thread.name.startswith("vm-os-refresh-"):
+                thread.join(5)
+                self.assertFalse(thread.is_alive())
+
+    def wait_for(self, condition):
+        deadline = time.monotonic() + 5
+        while not condition():
+            self.assertLess(time.monotonic(), deadline)
+            threading.Event().wait(0.01)  # time.sleep may be patched
+
+    def test_a_reboot_during_agent_retries_still_rebuilds_the_vm_cache(self):
+        node = next(n for n in ast.parse((SCRIPTS / "flask_server.py").read_text()).body
+                    if isinstance(n, ast.FunctionDef) and n.name == "_schedule_started_guest_refresh")
+        exec(compile(ast.Module(body=[node], type_ignores=[]), "schedule", "exec"), self.scope)
+        published = []
+        self.scope["_publish_guest_modal_cache_revision"] = published.append
+        release = threading.Event()
+        self.enterContext(patch.object(vm_os_cache.time, "sleep", side_effect=lambda _: release.wait(5)))
+        self.cmd.return_value = completed("{}", 1)
+        schedule = self.scope["_schedule_started_guest_refresh"]
+        try:
+            self.assertTrue(schedule(101, "qemu"))
+            self.wait_for(lambda: self.cmd.call_count == 1 and not self.scope["_guest_refresh_inflight"])
+            self.assertEqual(published, [101])
+            self.assertTrue(schedule(101, "qemu"))
+            self.wait_for(lambda: self.cmd.call_count == 2 and not self.scope["_guest_refresh_inflight"])
+            self.assertEqual(published, [101, 101])
+        finally:
+            release.set()
+            self.join_os_retries()
+        # The first retry loop gives way to the one of the reboot.
+        self.assertEqual(self.cmd.call_count, 9)
+        self.assertEqual(vm_os_cache._started, {})
 
     def test_started_vm_retries_are_bounded_and_stop_when_the_vm_cannot_answer(self):
         sleeps = self.enterContext(patch.object(vm_os_cache.time, "sleep"))

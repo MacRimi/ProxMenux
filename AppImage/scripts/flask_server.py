@@ -2260,7 +2260,14 @@ def _refresh_started_guest(vmid: int, vm_type: str) -> None:
               f'in {time.monotonic() - started_at:.1f}s', flush=True)
 
         if vm_type == 'qemu':
-            vm_os_cache.refresh_started(vmid, get_proxmox_node_name())
+            # Outside the in-flight slot: a later start or reboot of this VM
+            # must still rebuild its cache while the agent retries run.
+            threading.Thread(
+                target=vm_os_cache.refresh_started,
+                args=(vmid, get_proxmox_node_name()),
+                daemon=True,
+                name=f'vm-os-refresh-{vmid}',
+            ).start()
 
         if vm_type == 'lxc':
             # Catalog-based suggestion probing is the slowest part of a full
