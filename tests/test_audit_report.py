@@ -100,6 +100,18 @@ class CheckTests(unittest.TestCase):
         self.assertFalse(result["incomplete"])
         self.assertIn("not counted", result["evidence"])
 
+    def test_host_archive_listed_under_a_guest_number_is_not_a_copy(self):
+        host = "backups:backup/hostcfg-pve-101-20260905_000000.tar.zst tar.zst backup 1024 101\n"
+        ctx = Context(lxc_configs={101: ""}, responses={("pvesm", "list", "backups"): (0, HEADER + host)})
+        result = evaluate(checks._last_backup_age, ctx)
+        self.assertEqual(result["affected"][0]["reason_key"], "noStoredBackup")
+        self.assertFalse(result["incomplete"])
+        ctx.responses[("pvesm", "list", "backups")] = (0, HEADER + self.backup() + host)
+        result = evaluate(checks._last_backup_age, ctx)
+        self.assertEqual(result["classification"], "conformant")
+        self.assertFalse(result["incomplete"])
+        self.assertIn("hostcfg-pve-101", result["evidence"])
+
     def test_backup_without_vmid_column_can_use_vzdump_identity(self):
         ctx = Context(lxc_configs={101: ""}, responses={
             ("pvesm", "list", "backups"): (0, HEADER + self.backup().rsplit(" ", 1)[0] + "\n")})

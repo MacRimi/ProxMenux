@@ -1456,9 +1456,10 @@ def _last_backup_age(ctx):
                 continue
             identity = (_backup_guest(fields[0], storage["id"], pbs=storage.get("type") == "pbs")
                         if len(fields) in (4, 5) else None)
-            if (len(fields) == 4 and not identity and
+            if (len(fields) in (4, 5) and not identity and
                     not fields[0].partition(":backup/")[2].startswith(("vzdump-", "ct/", "vm/"))):
-                # e.g. host configuration archives: never count as a guest copy.
+                # e.g. host configuration archives, which PVE lists under any
+                # -NNN- in the file name: never count as a guest copy.
                 unattributed.append({"storage": storage["id"], "volume": fields[0]})
                 continue
             if not identity or fields[4:] not in ([], [str(identity[1])]):
