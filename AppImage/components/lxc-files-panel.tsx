@@ -230,7 +230,7 @@ function Preview({ endpoint, file, vmid }: { endpoint: string, file: GuestFile, 
           // A single repeated character can have 65,536 matches. Only the
           // current one needs an element, and guest data remains plain text.
           const start = offsets[index - first]
-          const prefix = previewPrefix(file.key, line)
+          const field = start === undefined && previewPrefix(file.key, line, entries?.[number - 1]?.service)
           const level = entries?.[number - 1]?.priority
           const tone = entries ? (level ? journalTones[Number(level)] : "plain") : previewTone(line, log)
           return (
@@ -241,8 +241,10 @@ function Preview({ endpoint, file, vmid }: { endpoint: string, file: GuestFile, 
                   <>{line.slice(0, start)}<mark ref={selected} className="bg-primary text-primary-foreground">
                     {line.slice(start, start + query.length)}
                   </mark>{line.slice(start + query.length)}</>
-                ) : prefix ? (
-                  <><span className="text-violet-700 dark:text-violet-300">{prefix}</span>{line.slice(prefix.length)}</>
+                ) : field ? (
+                  <>{line.slice(0, field.start)}<span className="text-violet-700 dark:text-violet-300">
+                    {line.slice(field.start, field.end)}
+                  </span>{line.slice(field.end)}</>
                 ) : line}
               </span>
             </div>
