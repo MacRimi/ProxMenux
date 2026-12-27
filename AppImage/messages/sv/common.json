@@ -2577,6 +2577,7 @@
       "columns": {
         "name": "Namn",
         "type": "Skriv · ID",
+        "imageOs": "Avbild / OS",
         "state": "Status",
         "tags": "Taggar",
         "ip": "IP-adress",
@@ -2596,6 +2597,7 @@
       "collapseVisible": "Kollaps synlig",
       "visibleColumns": "Synliga kolumner",
       "keepIdentity": "Håll namn eller typ · ID synligt.",
+      "imageOsHelp": "Containeravbild eller gästens operativsystem.",
       "expandGuest": "Expandera {name}",
       "collapseGuest": "Komprimera {name}",
       "openGuestInfo": "Se detaljer för {name}",

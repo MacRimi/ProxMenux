@@ -2577,6 +2577,7 @@
       "columns": {
         "name": "Nome",
         "type": "Tipo · ID",
+        "imageOs": "Imagem / SO",
         "state": "Status",
         "tags": "Etiquetas",
         "ip": "endereço IP",
@@ -2596,6 +2597,7 @@
       "collapseVisible": "Recolher visível",
       "visibleColumns": "colunas visíveis",
       "keepIdentity": "Mantenha o Nome ou Tipo · ID visível.",
+      "imageOsHelp": "Imagem do contentor ou sistema operativo do convidado.",
       "expandGuest": "Expandir {name}",
       "collapseGuest": "Recolher {name}",
       "openGuestInfo": "Ver detalhes do {name}",

@@ -2577,6 +2577,7 @@
       "columns": {
         "name": "Nom",
         "type": "Type · ID",
+        "imageOs": "Image / OS",
         "state": "Statut",
         "tags": "Étiquettes",
         "ip": "Adresse IP",
@@ -2596,6 +2597,7 @@
       "collapseVisible": "Réduire les éléments visibles",
       "visibleColumns": "Colonnes visibles",
       "keepIdentity": "Gardez Nom ou Type · ID visible.",
+      "imageOsHelp": "Image du conteneur ou système d'exploitation de l'invité.",
       "expandGuest": "Développer {name}",
       "collapseGuest": "Réduire {name}",
       "openGuestInfo": "Afficher les détails de {name}",

@@ -1774,6 +1774,7 @@
       "collapseVisible": "Collapse visible",
       "visibleColumns": "Visible columns",
       "keepIdentity": "Keep Name or Type · ID visible.",
+      "imageOsHelp": "Container image or guest operating system.",
       "expandGuest": "Expand {name}",
       "collapseGuest": "Collapse {name}",
       "openGuestInfo": "View details for {name}",
@@ -1794,6 +1795,7 @@
       "columns": {
         "name": "Name",
         "type": "Type · ID",
+        "imageOs": "Image / OS",
         "state": "Status",
         "tags": "Tags",
         "ip": "IP address",

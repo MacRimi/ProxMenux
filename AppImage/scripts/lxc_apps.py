@@ -2238,6 +2238,46 @@ def _parse_docker_reference(repository: str, tag: str) -> Optional[dict]:
     }
 
 
+def shorten_image_reference(reference: str) -> Optional[str]:
+    """Readable image label: repository and exact tag, without registry,
+    namespace or digest. The full reference stays available for tooltips."""
+    raw = str(reference or "").strip()
+    if not raw:
+        return None
+    name = raw.split("@", 1)[0].strip().rstrip("/")
+    if not name:
+        return None
+    base = name.rsplit("/", 1)[-1].strip()
+    return base or None
+
+
+def guest_image_os_metadata(vmid, *, os_label: Optional[str] = None,
+                            image_reference: Optional[str] = None) -> Optional[dict]:
+    """Compact Image / OS identity for the guest list.
+
+    OCI containers reuse their recorded image reference without probing the
+    guest. Regular LXC guests use the readable OS label already stored by
+    update detection. A missing value returns None.
+    """
+    reference = str(image_reference or "").strip()
+    if not reference:
+        try:
+            meta = _oci_instance_meta(vmid) or {}
+            reference = str(meta.get("image_reference") or "").strip()
+        except Exception:
+            reference = ""
+    if reference:
+        return {
+            "kind": "image",
+            "label": shorten_image_reference(reference) or reference,
+            "full": reference,
+        }
+    label = str(os_label or "").strip()
+    if label:
+        return {"kind": "os", "label": label}
+    return None
+
+
 def _normalise_docker_container_reference(reference: str) -> str:
     """Match Docker's implicit ``latest`` tag to ``docker image ls`` rows."""
     reference = str(reference or "").strip()

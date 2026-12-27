@@ -1883,6 +1883,12 @@ _VM_DISK_STALE_AFTER = 900     # readers ignore entries older than this
 _VM_DISK_GA_TIMEOUT = 3        # per-VM `qm guest cmd` timeout (seconds)
 _VM_DISK_REFRESH_WORKERS = 6   # parallelism cap for the fsinfo pass
 _VM_DISK_PROBE_SPACING = 2.0   # seconds between two probe starts
+# QEMU guest-agent OS identity — same off-request refresh cycle as disk usage.
+# Only `qm guest cmd get-osinfo` (read-only QGA query) is used; nothing is
+# installed or changed inside the VM.
+_vm_os_cache = {}             # vmid -> (fetched_at, payload or None)
+_VM_OS_STALE_AFTER = 900
+_VM_OS_GA_TIMEOUT = 3
 
 # ── Per-VM modal caches ────────────────────────────────────────────
 # The VM/LXC modal fires several pvesh-backed calls the moment a user
@@ -2170,6 +2176,13 @@ def _refresh_started_guest(vmid: int, vm_type: str) -> None:
         # captured before a backup restore.
         _vm_cache_invalidate(vmid)
         _vm_disk_cache.pop(vmid, None)
+        if vm_type == 'qemu':
+            os_cache = globals().get('_vm_os_cache')
+            if isinstance(os_cache, dict):
+                os_cache.pop(vmid, None)
+            refresh_os = globals().get('_vm_os_refresh_one')
+            if callable(refresh_os):
+                refresh_os(vmid)
 
         if vm_type == 'lxc':
             import lxc_apps
@@ -2365,6 +2378,9 @@ def _handle_guest_lifecycle(vmid: str, vm_type: str, action: str) -> None:
     _pvesh_cache['cluster_resources_vm_time'] = 0
     _vm_cache_invalidate(guest_id)
     _vm_disk_cache.pop(guest_id, None)
+    os_cache = globals().get('_vm_os_cache')
+    if isinstance(os_cache, dict):
+        os_cache.pop(guest_id, None)
     # LXC IP can only change when the CT restarts (fresh DHCP lease)
     # or stops; drop the cached IP so the next /api/vms poll re-reads
     # it via `lxc-info`. QEMU guests do not touch this cache.
@@ -2548,6 +2564,61 @@ def get_cached_vm_disk(vmid):
     return value
 
 
+def _qemu_os_metadata(info):
+    """Readable Image / OS payload from a QGA get-osinfo object."""
+    if not isinstance(info, dict):
+        return None
+    identity = str(info.get("id") or "").strip()
+    name = str(info.get("name") or "").strip()
+    version_id = str(info.get("version-id") or "").strip()
+    pretty = str(info.get("pretty-name") or "").strip()
+    try:
+        import managed_installs
+        label = managed_installs.format_os_label(
+            identity, name=name, version_id=version_id, pretty_name=pretty)
+    except Exception:
+        display = name or identity
+        label = f"{display} {version_id}".strip() if display else pretty
+    if not label:
+        label = pretty or name or identity or None
+    if not label:
+        return None
+    payload = {"kind": "os", "label": label}
+    if pretty and pretty != label:
+        payload["full"] = pretty
+    return payload
+
+
+def _fetch_vm_guest_osinfo(vmid):
+    """One-shot read-only `qm guest cmd <vmid> get-osinfo`; background only."""
+    try:
+        result = subprocess.run(
+            ['qm', 'guest', 'cmd', str(vmid), 'get-osinfo'],
+            capture_output=True, text=True, timeout=_VM_OS_GA_TIMEOUT,
+        )
+        if result.returncode != 0 or not result.stdout.strip():
+            return None
+        info = json.loads(result.stdout)
+        return _qemu_os_metadata(info)
+    except (subprocess.TimeoutExpired, FileNotFoundError, OSError, ValueError, TypeError):
+        return None
+
+
+def _vm_os_refresh_one(vmid):
+    _vm_os_cache[vmid] = (time.time(), _fetch_vm_guest_osinfo(vmid))
+
+
+def get_cached_vm_os(vmid):
+    """Read the guest-agent OS label from cache; never probes on request."""
+    entry = _vm_os_cache.get(vmid)
+    if entry is None:
+        return None
+    fetched_at, value = entry
+    if time.time() - fetched_at > _VM_OS_STALE_AFTER:
+        return None
+    return value
+
+
 def _vm_guest_agent_enabled(vmid, node):
     """Whether the VM's config enables the QEMU guest agent. A config
     that can't be read keeps the probe, which then reports the error."""
@@ -2567,6 +2638,7 @@ def _vm_disk_refresh_one(vmid):
     fsinfo = _fetch_vm_guest_fsinfo(vmid)
     computed = _compute_vm_disk_from_fsinfo(fsinfo)
     _vm_disk_cache[vmid] = (time.time(), computed)
+    _vm_os_refresh_one(vmid)
 
 
 def _vm_disk_refresher_loop():
@@ -2609,6 +2681,7 @@ def _vm_disk_refresher_loop():
                 # Without the agent enabled `qm guest cmd` can only fail.
                 if not _vm_guest_agent_enabled(vmid, local_node):
                     _vm_disk_cache[vmid] = (time.time(), None)
+                    _vm_os_cache[vmid] = (time.time(), None)
                     continue
                 targets.append(vmid)
 
@@ -2641,6 +2714,9 @@ def _vm_disk_refresher_loop():
             for v in list(_vm_disk_cache.keys()):
                 if v not in live_vmids:
                     _vm_disk_cache.pop(v, None)
+            for v in list(_vm_os_cache.keys()):
+                if v not in live_vmids:
+                    _vm_os_cache.pop(v, None)
         except Exception:
             pass
 
@@ -7205,6 +7281,8 @@ def _get_lxc_update_status_map() -> dict:
             # the generic runner is blind to.
             'managed_oci_app': it.get('_managed_oci_app'),
             'os_family': it.get('_os_family'),
+            'os_label': (it.get('_os_label')
+                         or (str(it.get('_os_family')).capitalize() if it.get('_os_family') else None)),
         }
         if os.path.exists(f'/run/lock/proxmenux-lxc-check-invalid-{int(vmid)}'):
             # The combined app/Docker badge can still be visible. Hide the old
@@ -7450,6 +7528,26 @@ def get_proxmox_vms():
                             # Decoration only: a failure here must never cost
                             # the caller its VM and LXC inventory.
                             pass
+                        # Image / OS column: reuse the recorded OCI image
+                        # reference (no guest probe) or the readable OS label
+                        # stored by update detection. Docker inventories are
+                        # deliberately not consulted here: this view lists
+                        # guests, not containers running inside them.
+                        try:
+                            import lxc_apps as _guest_meta
+                            fallback_reference = next((
+                                app.get('image_reference') for app in app_list
+                                if isinstance(app, dict) and app.get('image_reference')
+                            ), None)
+                            image_os = _guest_meta.guest_image_os_metadata(
+                                resource.get('vmid'),
+                                os_label=(upd or {}).get('os_label') if isinstance(upd, dict) else None,
+                                image_reference=fallback_reference,
+                            )
+                            if image_os:
+                                vm_data['image_os'] = image_os
+                        except Exception:
+                            pass
 
                     # PVE's cluster resources API reports disk=0 for most
                     # QEMU VMs — it can't see inside the guest filesystem
@@ -7463,6 +7561,13 @@ def get_proxmox_vms():
                         computed = get_cached_vm_disk(vm_data['vmid'])
                         if computed is not None:
                             vm_data['disk'], vm_data['maxdisk'] = computed
+                    if vm_type == 'qemu':
+                        try:
+                            cached_os = get_cached_vm_os(vm_data['vmid'])
+                        except Exception:
+                            cached_os = None
+                        if isinstance(cached_os, dict) and cached_os.get('label'):
+                            vm_data['image_os'] = cached_os
 
                     all_vms.append(vm_data)
 

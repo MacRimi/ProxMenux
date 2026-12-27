@@ -309,6 +309,13 @@ interface VMData {
   // address for backwards compatibility and compact card rendering.
   ips?: string[]
   update_check?: LxcUpdateCheck
+  // Short Image / OS identity from /api/vms: OCI image reference or guest
+  // distribution. Missing values render as an em dash like other empty cells.
+  image_os?: {
+    kind: "image" | "os"
+    label: string
+    full?: string | null
+  } | null
   // Proxmox tags as a raw string ("prod;web;monitoring" — PVE
   // separator is ';' but ',' is also accepted). Rendered as
   // coloured dots next to the ID in the list cards and as full
@@ -3300,6 +3307,7 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
     return { vm, lxcIP, tags, net, diskIo, statusLabel, values: {
       name: vm.name,
       type: vm.vmid,
+      imageOs: vm.image_os?.label,
       state: statusLabel,
       tags: tags.join(", ") || undefined,
       ip,
@@ -3721,6 +3729,13 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
                     layout={listLayout} onOpen={(trigger) => handleVMClick(vm, trigger)} onPreview={() => prefetchVM(vm)} cells={{
                     name: <span className="font-semibold">{vm.name}</span>,
                     type: <span className={typeBadge.text}>{typeBadge.label} · {vm.vmid}</span>,
+                    imageOs: vm.image_os?.label
+                      ? <VmCardTooltip label={vm.image_os.full && vm.image_os.full !== vm.image_os.label
+                          ? vm.image_os.full
+                          : t("vmLxc.layout.imageOsHelp")}>
+                          <span className="block truncate">{vm.image_os.label}</span>
+                        </VmCardTooltip>
+                      : "—",
                     state: <span className={getStatusColor(vm.status)}>{statusLabel}</span>,
                     tags: tags.length > 0 ? <span className="flex items-center gap-1.5" role="img" aria-label={values.tags}>{tagDots("size-2")}</span> : null,
                     ip: values.ip

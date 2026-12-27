@@ -886,7 +886,67 @@ def _infer_helper_slug(vmid: str, hostname: str) -> Optional[str]:
     return _identify_helper_slug(vmid, hostname)[0]
 
 
-def _probe_lxc_os(vmid: str, *, raise_on_read_error: bool = False) -> Optional[str]:
+_OS_DISPLAY_NAMES = {
+    "alpine": "Alpine",
+    "debian": "Debian",
+    "ubuntu": "Ubuntu",
+}
+
+
+def format_os_label(identity: str = "", *, name: str = "", version_id: str = "",
+                    pretty_name: str = "") -> Optional[str]:
+    """Short readable OS label, keeping the version when it is known."""
+    ident = str(identity or "").strip().lower()
+    display = _OS_DISPLAY_NAMES.get(ident) or str(name or ident).strip()
+    version = str(version_id or "").strip()
+    if display and version:
+        return f"{display} {version}"
+    if display:
+        return display
+    return str(pretty_name or "").strip() or None
+
+
+def _parse_lxc_os_release(text: str) -> dict:
+    """Parse /etc/os-release into the update family plus a display label."""
+    release = {}
+    lower = {}
+    for line in (text or "").splitlines():
+        key, sep, value = line.partition("=")
+        if sep:
+            key = key.strip()
+            value = value.strip().strip('\"').strip("'")
+            release[key] = value
+            lower[key] = value.lower()
+    identity = lower.get("ID", "")
+    if identity == "ubuntu":
+        family = "ubuntu"
+    elif identity == "debian":
+        family = "debian"
+    elif identity == "alpine":
+        family = "alpine"
+    elif "debian" in lower.get("ID_LIKE", "").split():
+        family = "debian"
+    else:
+        # Future Phase 1.5: CentOS/Rocky/Alma (dnf check-update), Arch
+        # (checkupdates), openSUSE (zypper list-updates). Each needs a
+        # parser similar to apt/apk — skip silently for now.
+        family = None
+    label = format_os_label(
+        identity,
+        name=release.get("NAME", ""),
+        version_id=release.get("VERSION_ID", ""),
+        pretty_name=release.get("PRETTY_NAME", ""),
+    )
+    return {
+        "family": family,
+        "label": label,
+        "identity": identity,
+        "pretty_name": release.get("PRETTY_NAME", ""),
+    }
+
+
+def _probe_lxc_os(vmid: str, *, raise_on_read_error: bool = False,
+                  details: Optional[dict] = None) -> Optional[str]:
     """Return a normalized family identifier (``debian`` / ``ubuntu`` /
     ``alpine``) by reading ``/etc/os-release`` inside the running CT.
     Returns None for distributions whose package manager we don't yet
@@ -897,6 +957,8 @@ def _probe_lxc_os(vmid: str, *, raise_on_read_error: bool = False) -> Optional[s
     check re-probes this file before selecting the package manager.
     Strict checks distinguish an unreadable file (OSError) from a readable
     unsupported OS (None); legacy detection retains its Optional contract.
+    ``details`` optionally receives the parsed family and readable label
+    from the same read, so callers never pay a second guest probe.
     """
     try:
         r = subprocess.run(
@@ -912,26 +974,12 @@ def _probe_lxc_os(vmid: str, *, raise_on_read_error: bool = False) -> Optional[s
         if raise_on_read_error:
             raise OSError('current OS release could not be read')
         return None
-    release = {}
-    for line in r.stdout.splitlines():
-        key, sep, value = line.partition("=")
-        if sep:
-            release[key.strip()] = value.strip().strip('\"').strip("'").lower()
-    identity = release.get("ID", "")
-    if not identity and raise_on_read_error:
+    parsed = _parse_lxc_os_release(r.stdout)
+    if not parsed["identity"] and raise_on_read_error:
         raise OSError('current OS release has no usable ID')
-    if identity == "ubuntu":
-        return "ubuntu"
-    if identity == "debian":
-        return "debian"
-    if identity == "alpine":
-        return "alpine"
-    if "debian" in release.get("ID_LIKE", "").split():
-        return "debian"
-    # Future Phase 1.5: CentOS/Rocky/Alma (dnf check-update), Arch
-    # (checkupdates), openSUSE (zypper list-updates). Each needs a
-    # parser similar to apt/apk — skip silently for now.
-    return None
+    if details is not None:
+        details.update(parsed)
+    return parsed["family"]
 
 
 def _detect_lxc_containers(only_vmid: Optional[int] = None) -> list[dict]:
@@ -1002,12 +1050,18 @@ def _detect_lxc_containers(only_vmid: Optional[int] = None) -> list[dict]:
         # OCI/managed images have their own updater. Retain an existing OS
         # hint, but never execute a guest OS probe for generic detection.
         os_family = prior.get("_os_family")
+        os_label = prior.get("_os_label")
         if not os_family and not is_oci and not managed_oci_app:
-            os_family = _probe_lxc_os(vmid)
+            os_details: dict = {}
+            os_family = _probe_lxc_os(vmid, details=os_details)
             if os_family not in _SUPPORTED_OS_FAMILIES:
                 # Non-OCI, non-supported family — the framework has
                 # no way to check its updates. Skip silently.
                 continue
+            if os_details.get("label"):
+                os_label = os_details["label"]
+        if os_family and not os_label:
+            os_label = format_os_label(str(os_family))
 
         # Helper-scripts updater detection — only meaningful for
         # non-OCI, non-managed CTs. Managed OCI apps have their own
@@ -1054,6 +1108,7 @@ def _detect_lxc_containers(only_vmid: Optional[int] = None) -> list[dict]:
             "menu_script": None,
             "_vmid": vmid,
             "_os_family": os_family,
+            "_os_label": os_label,
             "_is_oci": is_oci,
             "_managed_oci_app": managed_oci_app,
             "_has_app_updater": has_app_updater,
@@ -1550,7 +1605,8 @@ def _check_lxc_updates(entry: dict, *, refresh_package_cache: bool = True) -> di
         }
 
     try:
-        family = _probe_lxc_os(str(vmid), raise_on_read_error=True)
+        os_details: dict = {}
+        family = _probe_lxc_os(str(vmid), raise_on_read_error=True, details=os_details)
     except OSError:
         # Keep the last known display hint, but never choose a package
         # manager from it after a failed read or report a verified zero.
@@ -1559,6 +1615,10 @@ def _check_lxc_updates(entry: dict, *, refresh_package_cache: bool = True) -> di
             "error": "current OS release could not be read",
         }
     entry["_os_family"] = family
+    if os_details.get("label"):
+        entry["_os_label"] = os_details["label"]
+    elif family:
+        entry.setdefault("_os_label", format_os_label(str(family)))
 
     if family not in _SUPPORTED_OS_FAMILIES:
         return {
@@ -1934,6 +1994,7 @@ def store_lxc_update_observation(vmid: int, observation: Optional[dict]) -> bool
             result = observation["result"]
         else:
             target["_os_family"] = None
+            target["_os_label"] = None
             result = {"available": False, "last_check": now,
                       "error": "post-update package verification unavailable while LXC is stopped"}
         _store_update_result(target, result)

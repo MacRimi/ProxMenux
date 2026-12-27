@@ -2577,6 +2577,7 @@
       "columns": {
         "name": "Nome",
         "type": "Tipo · ID",
+        "imageOs": "Immagine / SO",
         "state": "Stato",
         "tags": "Tag",
         "ip": "Indirizzo IP",
@@ -2596,6 +2597,7 @@
       "collapseVisible": "Comprimi quelli visibili",
       "visibleColumns": "Colonne visibili",
       "keepIdentity": "Mantieni visibile Nome o Tipo · ID.",
+      "imageOsHelp": "Immagine del contenitore o sistema operativo del guest.",
       "expandGuest": "Espandi {name}",
       "collapseGuest": "Comprimi {name}",
       "openGuestInfo": "Visualizza i dettagli per {name}",

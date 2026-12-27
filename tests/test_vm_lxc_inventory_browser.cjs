@@ -91,9 +91,11 @@ let buffer = ""
 const guests = [
   { vmid: 100, type: "lxc", name: "demo-container-with-a-long-name", status: "running", cpu: 0.96, mem: 970, disk: 930,
     tags: "server;development;analytics;backup;vpn;web;queue;monitoring", ip: "192.0.2.100", uptime: 525600, netin: 36 * 1024 ** 3, netout: 9 * 1024 ** 3, diskread: 64 * 1024 ** 3, diskwrite: 8 * 1024 ** 3,
-    update_check: { available: true, count: 2, packages: [] } },
+    update_check: { available: true, count: 2, packages: [] },
+    image_os: { kind: "os", label: "Debian 13.7" } },
   { vmid: 201, type: "qemu", name: "demo-cortendesk-windows-builder-test", status: "stopped", tags: "builder", uptime: 900, netin: 512 * 1024 ** 3 },
-  { vmid: 202, type: "qemu", name: "demo-running-vm", status: "running", uptime: 42, netin: 0, netout: 72 * 1024 ** 3, diskread: null, diskwrite: 5 * 1024 ** 3 },
+  { vmid: 202, type: "qemu", name: "demo-running-vm", status: "running", uptime: 42, netin: 0, netout: 72 * 1024 ** 3, diskread: null, diskwrite: 5 * 1024 ** 3,
+    image_os: { kind: "os", label: "Ubuntu 24.04", full: "Ubuntu 24.04.1 LTS" } },
 ].map(guest => ({ node: "fixture", cpu: 0, mem: 0, maxmem: 1024, disk: 0, maxdisk: 1024, uptime: 0, ...guest }))
 
 function send(method, params = {}, targetSession = sessionId) {
@@ -1940,7 +1942,7 @@ async function run() {
   await send("Emulation.setTouchEmulationEnabled", { enabled: false })
   await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 960, deviceScaleFactor: 1, mobile: false })
   const currentLayout = () => evaluate("JSON.parse(localStorage.getItem('proxmenux.vmListLayout.v1'))")
-  const added = ["state", "tags", "uptime", "net", "io"]
+  const added = ["imageOs", "state", "tags", "uptime", "net", "io"]
   assert.ok(added.every(column => (initialSettings.hidden).includes(column)))
 
   const legacy = { order: ["type","name","cpu","ip","memory","disk","updates"], hidden: ["ip"],
@@ -1948,7 +1950,7 @@ async function run() {
   await evaluate(`localStorage.setItem('proxmenux.vmListLayout.v1', ${JSON.stringify(JSON.stringify(legacy))})`)
   await send("Page.reload")
   await openInventory("VM a LXC", "Filtrovať podľa typu stroja")
-  await waitFor("JSON.parse(localStorage.getItem('proxmenux.vmListLayout.v1')).order.length===12")
+  await waitFor("JSON.parse(localStorage.getItem('proxmenux.vmListLayout.v1')).order.length===13")
   const migrated = await currentLayout()
   assert.deepEqual(migrated.order, [...legacy.order, ...added])
   assert.deepEqual(new Set(migrated.hidden), new Set([...legacy.hidden, ...added]))
@@ -1975,11 +1977,14 @@ async function run() {
   const runningVm = "demo-running-vm"
   await click(labelled("Zbaliť všetky"))
   await click(settings)
-  for (const label of ["Stav", "Značky", "Doba behu", "Sieť I/O", "Disk I/O"]) {
+  for (const label of ["Obraz / OS", "Stav", "Značky", "Doba behu", "Sieť I/O", "Disk I/O"]) {
     assert.ok(await evaluate(`!(${input(label)}).checked`))
     await click(input(label))
   }
-  assert.equal((await headers()).length,11)
+  assert.equal((await headers()).length,12)
+  assert.equal(await readCell(testLxc,"imageOs"), "Debian 13.7")
+  assert.equal(await readCell(stoppedVm,"imageOs"), "—")
+  assert.equal(await readCell(runningVm,"imageOs"), "Ubuntu 24.04")
   assert.match(await readCell(testLxc,"uptime"), /^6 d 2 h$/)
   assert.equal(await readCell(stoppedVm,"uptime"), "—")
   assert.equal(await readCell(runningVm,"uptime"), "< 1 min")
@@ -2029,7 +2034,7 @@ async function run() {
   await click(settings)
   await click(input("IP adresa"))
   await click(settings)
-  assert.equal((await headers()).length,12)
+  assert.equal((await headers()).length,13)
 
   for (const width of [1194,1024,834,768]) {
     await send("Emulation.setDeviceMetricsOverride", { width, height: 834, deviceScaleFactor: 1, mobile: false })
@@ -2082,7 +2087,7 @@ async function run() {
   await click(settings)
   assert.ok(await evaluate(`(() => {
     const picker=document.getElementById((${settings}).getAttribute('aria-controls'));
-    return !picker.hidden && picker.querySelectorAll('input[type=checkbox]').length===11
+    return !picker.hidden && picker.querySelectorAll('input[type=checkbox]').length===12
       && picker.scrollWidth<=picker.clientWidth+1 && picker.getBoundingClientRect().right<=innerWidth;
   })()`))
   await click(settings)

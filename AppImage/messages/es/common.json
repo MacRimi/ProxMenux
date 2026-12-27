@@ -2730,6 +2730,7 @@
       "columns": {
         "name": "Nombre",
         "type": "Tipo · ID",
+        "imageOs": "Imagen / SO",
         "state": "Estado",
         "tags": "Etiquetas",
         "ip": "Dirección IP",
@@ -2749,6 +2750,7 @@
       "collapseVisible": "Contraer las visibles",
       "visibleColumns": "Columnas visibles",
       "keepIdentity": "Deja visible el nombre o el tipo · ID.",
+      "imageOsHelp": "Imagen del contenedor o sistema operativo del invitado.",
       "expandGuest": "Expandir {name}",
       "collapseGuest": "Contraer {name}",
       "openGuestInfo": "Ver detalles de {name}",
