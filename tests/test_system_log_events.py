@@ -55,7 +55,6 @@ class SystemLogEvents(unittest.TestCase):
             self.assertEqual(self.events([1, 2 * DAY], since_days=days), ["0"])
         self.assertEqual(self.events([90 * DAY, 91 * DAY], since_days="500"), ["0"])
 
-
     def test_failed_query_is_distinct_from_an_empty_range(self):
         failed = self.response([], returncode=1, since_days="1")
         self.assertIn("error", failed)
