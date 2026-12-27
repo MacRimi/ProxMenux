@@ -1261,6 +1261,9 @@ def _disk_service_life(ctx):
 # Backup results
 # ---------------------------------------------------------------------------
 
+BUILTIN_BACKUP_TYPES = {"dir", "nfs", "cifs", "cephfs", "btrfs", "glusterfs", "pbs"}
+
+
 def _backup_storages(ctx) -> list[dict]:
     return [s for s in ctx.storages if "backup" in (s.get("content") or "").split(",")
             and _local_enabled(s, ctx)]
@@ -1456,10 +1459,12 @@ def _last_backup_age(ctx):
                 continue
             identity = (_backup_guest(fields[0], storage["id"], pbs=storage.get("type") == "pbs")
                         if len(fields) in (4, 5) else None)
-            if (len(fields) in (4, 5) and not identity and
-                    not fields[0].partition(":backup/")[2].startswith(("vzdump-", "ct/", "vm/"))):
+            if ((len(fields) == 4 or (len(fields) == 5 and storage.get("type") in BUILTIN_BACKUP_TYPES))
+                    and not identity
+                    and not fields[0].partition(":backup/")[2].startswith(("vzdump-", "ct/", "vm/"))):
                 # e.g. host configuration archives, which PVE lists under any
-                # -NNN- in the file name: never count as a guest copy.
+                # -NNN- in the file name: never count as a guest copy. Other
+                # storage plugins may name guest copies differently.
                 unattributed.append({"storage": storage["id"], "volume": fields[0]})
                 continue
             if not identity or fields[4:] not in ([], [str(identity[1])]):
