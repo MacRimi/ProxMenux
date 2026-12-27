@@ -81,6 +81,8 @@ PYTHON_FILES = (
     "tests/test_intel_sriov_scripts.py",
     "tests/lxc_updates/test_docker_repo_digests.py",
     "tests/lxc_updates/test_observed_state.py",
+    "AppImage/scripts/tests/test_lxc_update_schedule.py",
+    "AppImage/scripts/tests/test_lxc_change_probe.py",
 )
 NODE_FILES = (
     "tests/test_host_update_ui.cjs",
@@ -128,6 +130,7 @@ NODE_FILES = (
     "tests/test_secure_gateway_setup_ui.cjs",
     "tests/test_gpu_switch_mode_sriov.cjs",
     "AppImage/tests/count-forms.cjs",
+    "tests/test_lxc_check_times.cjs",
 )
 
 # unittest's CLI accepts a missing pattern as a successful zero-test run.
