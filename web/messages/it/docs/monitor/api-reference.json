@@ -380,6 +380,11 @@
         "use": "Backup conservati per questo ospite."
       },
       {
+        "endpoint": "/api/vms/<vmid>/backups/compare",
+        "method": "GET",
+        "use": "Confronta le impostazioni attuali con un backup. Richiede il permesso di backup e i parametri kind (lxc o qemu), storage e volid. Restituisce solo i nomi delle impostazioni aggiunte, modificate e rimosse. L’identità viene verificata tramite meta.uid o, sui sistemi meno recenti, tramite la data di creazione (meta.ctime), meno affidabile. Senza questi dati il confronto non è disponibile."
+      },
+      {
         "endpoint": "/api/vms/<vmid>/control",
         "method": "POST",
         "use": "Scegli un’azione dello schema: <code>'{'\"action\":\"start|stop|reboot|shutdown\"'}'</code>. Controlla l’alimentazione dell’ospite."

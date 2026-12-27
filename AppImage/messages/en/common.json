@@ -2092,6 +2092,12 @@
     "backups": {
       "title": "Backups",
       "create": "Create Backup",
+      "compare": "Compare settings",
+      "compareHint": "Changes in the current configuration since this backup. Only selected Proxmox settings are compared. Files and disk contents are not checked.",
+      "compareSame": "No differences in the settings compared.",
+      "compareChanged": "The backup or current configuration changed, or the backup belongs to a different machine. Refresh the list and try again.",
+      "compareIdentity": "Missing identity information. Proxmox cannot confirm that this backup belongs to this VM or LXC.",
+      "compareFailed": "Could not read the backup or the current configuration. Check the storage and try again.",
       "available": "Available backups",
       "loading": "Loading backups...",
       "empty": "No backups found",

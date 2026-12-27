@@ -380,6 +380,11 @@
         "use": "Backups salvas para este sistema convidado."
       },
       {
+        "endpoint": "/api/vms/<vmid>/backups/compare",
+        "method": "GET",
+        "use": "Compara as configurações atuais com um backup. Requer permissão de backup e os parâmetros kind (lxc ou qemu), storage e volid. Retorna apenas os nomes das opções adicionadas, alteradas e removidas. A identidade é verificada por meta.uid ou, em sistemas antigos, pela data de criação (meta.ctime), que é menos confiável. Sem esses dados, a comparação fica indisponível."
+      },
+      {
         "endpoint": "/api/vms/<vmid>/control",
         "method": "POST",
         "use": "Escolha uma ação do esquema: <code>'{'\"action\":\"start|stop|reboot|shutdown\"'}'</code>. Controla a alimentação do sistema convidado."

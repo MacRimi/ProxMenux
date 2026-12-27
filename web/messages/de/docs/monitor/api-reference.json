@@ -380,6 +380,11 @@
         "use": "Für diesen Gast gespeicherte Sicherungen."
       },
       {
+        "endpoint": "/api/vms/<vmid>/backups/compare",
+        "method": "GET",
+        "use": "Vergleicht die aktuellen Einstellungen mit einer Sicherung. Erfordert die Sicherungsberechtigung und die Parameter kind (lxc oder qemu), storage und volid. Gibt nur die Namen hinzugefügter, geänderter und entfernter Einstellungen zurück. Die Identität wird über meta.uid oder bei älteren Systemen über die weniger zuverlässige Erstellungszeit (meta.ctime) geprüft. Fehlen beide Angaben, ist kein Vergleich möglich."
+      },
+      {
         "endpoint": "/api/vms/<vmid>/control",
         "method": "POST",
         "use": "Wählen Sie eine Aktion aus dem Schema: <code>'{'\"action\":\"start|stop|reboot|shutdown\"'}'</code>. Steuert den Betriebszustand des Gastes."

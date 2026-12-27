@@ -7830,8 +7830,9 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
                         <div className="border-t border-border/50 mb-4 shrink-0" />
 
                         <GuestBackupList
-                          key={selectedVM.vmid}
+                          key={`${selectedVM.type}:${selectedVM.vmid}`}
                           vmid={selectedVM.vmid}
+                          kind={selectedVM.type === "lxc" ? "lxc" : "qemu"}
                           backups={vmBackups}
                           loading={loadingBackups}
                           onRefresh={async () => {
