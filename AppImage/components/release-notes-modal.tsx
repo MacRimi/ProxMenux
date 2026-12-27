@@ -28,8 +28,8 @@ export const CHANGELOG: Record<string, ReleaseNote> = {
         "Check now refreshes the host's package lists from the Available updates row of the dashboard and the updates list, and counts the updates again.",
         "A supported Intel iGPU becomes up to 7 virtual GPUs (SR-IOV) for VMs with the driver of the kernel, from the GPU menu or the GPU card of the Monitor.",
         "An administrator signed in with OpenID Connect can make it the only way to sign in to the Monitor (contributed by @jcastro).",
-        "The Files tab previews and searches selected log and system files of a running LXC, read-only (contributed by @jcastro).",
-        "Audit & Report checks selected running Debian and Ubuntu LXCs for kernel images, incomplete package installations and Docker Engine in privileged containers (contributed by @jcastro).",
+        "The Files tab previews and searches selected log and system files and the system journal of a running LXC, read-only, follows a log, downloads the visible lines and edits up to 200 lines in a local copy (contributed by @jcastro).",
+        "Audit & Report checks selected running Debian and Ubuntu LXCs, read-only, for packages, release support, failed or restarting services, Fail2ban, SSH root login, nftables, TCP listeners on all interfaces, empty passwords and existing Lynis reports (contributed by @jcastro).",
         "Change image tag in Manage installed OCI applications of the ProxMenux menu moves an eligible standalone application to another tag of its image (contributed by @jcastro).",
       ],
       changed: [
@@ -455,12 +455,12 @@ const CURRENT_VERSION_FEATURES = [
   {
     icon: <ScrollText className="h-5 w-5" />,
     key: "releaseNotes.currentFeatures.lxcFiles",
-    text: "Files tab for LXC containers — an administrator can preview selected log and system files of a running LXC, read-only, and search them with a match counter (contributed by @jcastro).",
+    text: "Files tab for LXC containers — an administrator can preview selected log and system files and the system journal of a running LXC, read-only, search them with highlighting and a match counter, follow a log, download the visible lines and edit up to 200 lines in a local copy; nothing is written to the container (contributed by @jcastro).",
   },
   {
     icon: <Search className="h-5 w-5" />,
     key: "releaseNotes.currentFeatures.lxcPackageAudit",
-    text: "LXC packages in Audit & Report — an audit run can check selected running Debian and Ubuntu LXCs for installed kernel images and incomplete package installations, and notes Docker Engine in a privileged LXC (contributed by @jcastro).",
+    text: "LXC checks in Audit & Report — an audit run can check selected running Debian and Ubuntu LXCs, read-only, for packages, release support, failed or restarting services, Fail2ban, SSH root login, nftables, TCP listeners on all interfaces, empty passwords and existing Lynis reports (contributed by @jcastro).",
   },
   {
     icon: <Package className="h-5 w-5" />,

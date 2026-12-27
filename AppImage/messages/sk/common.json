@@ -4986,8 +4986,8 @@
       "checkHostUpdates": "Skontrolovať teraz aktualizácie hostiteľa — riadok Dostupné aktualizácie na paneli a zoznam aktualizácií na požiadanie znova načítajú zoznamy balíkov hostiteľa a znova spočítajú aktualizácie.",
       "intelIgpuSriov": "SR-IOV pre iGPU Intel — podporovaná iGPU Intel sa s ovládačom jadra zmení až na 7 virtuálnych GPU pre VM, z ponuky GPU alebo z karty GPU v Monitore, pričom iGPU zostáva k dispozícii hostiteľovi a jeho kontajnerom LXC.",
       "requireOidc": "Vyžadovať OpenID Connect — správca prihlásený cez OpenID Connect z neho môže urobiť jediný spôsob prihlásenia do Monitora a ponuka ProxMenux na hostiteľovi môže obnoviť prihlasovanie heslom, ak poskytovateľ zlyhá (prispel @jcastro).",
-      "lxcFiles": "Karta Súbory pre kontajnery LXC — správca môže iba na čítanie zobraziť vybrané logy a systémové súbory bežiaceho LXC a vyhľadávať v nich s počítadlom zhôd (prispel @jcastro).",
-      "lxcPackageAudit": "Balíky LXC v Audit a správy — audit môže skontrolovať vybrané bežiace LXC s Debianom a Ubuntu na nainštalované obrazy jadra a nedokončené inštalácie balíkov a upozorní na Docker Engine v privilegovanom LXC (prispel @jcastro).",
+      "lxcFiles": "Karta Súbory pre kontajnery LXC — správca môže iba na čítanie zobraziť vybrané logy, systémové súbory a systémový denník bežiaceho LXC, hľadať v nich so zvýraznením a počítadlom zhôd, sledovať log, stiahnuť viditeľné riadky a upraviť až 200 riadkov v lokálnej kópii; do kontajnera sa nič nezapisuje (prispel @jcastro).",
+      "lxcPackageAudit": "Kontroly LXC v Audit a správy — audit môže iba na čítanie skontrolovať vybrané bežiace LXC s Debianom a Ubuntu: balíky, podporu systému, zlyhané alebo reštartujúce sa služby, Fail2ban, prihlásenie ako root cez SSH, nftables, služby TCP na všetkých rozhraniach, prázdne heslá a existujúce správy Lynis (prispel @jcastro).",
       "ociImageTag": "Zmeniť značku obrazu aplikácií OCI — v časti Spravovať nainštalované aplikácie OCI v ponuke ProxMenux prejde vhodná samostatná aplikácia na inú značku toho istého obrazu, napríklad novšiu pevnú verziu, aktualizáciou so zálohou a obnovou (prispel @jcastro)."
     }
   },
