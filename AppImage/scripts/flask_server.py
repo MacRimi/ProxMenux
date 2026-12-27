@@ -2172,9 +2172,6 @@ def _refresh_started_guest(vmid: int, vm_type: str) -> None:
         _vm_cache_invalidate(vmid)
         _vm_disk_cache.pop(vmid, None)
 
-        if vm_type == 'qemu':
-            vm_os_cache.refresh(vmid, get_proxmox_node_name(), force=True)
-
         if vm_type == 'lxc':
             import lxc_apps
             import managed_installs
@@ -2261,6 +2258,9 @@ def _refresh_started_guest(vmid: int, vm_type: str) -> None:
         core_published = True
         print(f'[ProxMenux] lifecycle refresh {vm_type} {vmid}: core ready '
               f'in {time.monotonic() - started_at:.1f}s', flush=True)
+
+        if vm_type == 'qemu':
+            vm_os_cache.refresh_started(vmid, get_proxmox_node_name())
 
         if vm_type == 'lxc':
             # Catalog-based suggestion probing is the slowest part of a full
@@ -2370,7 +2370,7 @@ def _handle_guest_lifecycle(vmid: str, vm_type: str, action: str) -> None:
     _vm_cache_invalidate(guest_id)
     _vm_disk_cache.pop(guest_id, None)
     if guest_type == 'qemu':
-        vm_os_cache.invalidate(guest_id, stopped=action == 'stop')
+        vm_os_cache.invalidate(guest_id, keep=action != 'destroy')
     # LXC IP can only change when the CT restarts (fresh DHCP lease)
     # or stops; drop the cached IP so the next /api/vms poll re-reads
     # it via `lxc-info`. QEMU guests do not touch this cache.

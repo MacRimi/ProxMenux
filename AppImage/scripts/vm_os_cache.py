@@ -40,9 +40,11 @@ def retain(local_vmids):
             _reports.pop(vmid)
 
 
-def invalidate(vmid, *, stopped=False):
+def invalidate(vmid, *, keep=False):
+    """Supersede a pending read. `keep` retains the report across a stop or
+    restart: `cached()` still rejects it if the VM was replaced."""
     with _lock:
-        if not stopped:
+        if not keep:
             _reports.pop(vmid, None)
         _pending.pop(vmid, None)
 
@@ -56,7 +58,9 @@ def _identity(vmid, node):
     props = pve_mirror.config_properties(text or '', ('agent', 'meta', 'vmgenid', 'smbios1'))
     if not pve_mirror.agent_enabled(props.get('agent')):
         return None
-    identity = tuple(props.get(key) for key in ('meta', 'vmgenid', 'smbios1'))
+    # PVE 9.3 adds uid= to older guests on their next config write.
+    ctime = pve_mirror.meta_value(props.get('meta'), 'ctime') or None
+    identity = (ctime, props.get('vmgenid'), props.get('smbios1'))
     return (node, identity) if any(identity) else None
 
 
@@ -97,19 +101,23 @@ def _read_os(vmid):
 
 
 def refresh(vmid, node, *, force=False):
-    """Only called off the request path. Do not query an unavailable agent every cycle."""
+    """Only called off the request path. Do not query an unavailable agent every cycle.
+
+    Returns True after a successful read, False when a later attempt can
+    succeed, and None when the VM cannot be queried.
+    """
     started = time.monotonic()
     identity = _identity(vmid, node)
     if not identity:
         invalidate(vmid)
-        return
+        return None
     if not pve_mirror.qemu_running(vmid):
-        return
+        return None
     with _lock:
         old = _reports.get(vmid)
         if (not force and old and old.identity == identity
                 and old.started >= _refresh_at and started - old.started < old.ttl):
-            return
+            return True
         token = _pending[vmid] = object()
 
     name = _read_os(vmid)
@@ -117,12 +125,27 @@ def refresh(vmid, node, *, force=False):
     with _lock:
         # A lifecycle event or a newer refresh supersedes a slow response.
         if _pending.get(vmid) is not token:
-            return
+            return False
         _pending.pop(vmid)
-        if identity == current:
-            # At VM start the agent may not be ready. Retry on the next
-            # regular sweep, then back off for an hour on sustained failure.
-            ttl = 86400 if name else (0 if force else 3600)
-            _reports[vmid] = _Report(identity, started, name, ttl)
-        else:
+        if identity != current:
             _reports.pop(vmid, None)
+            return False
+        if name:
+            _reports[vmid] = _Report(identity, started, name, 86400)
+            return True
+        # At VM start the agent may not be ready. Retry on the next regular
+        # sweep, then back off for an hour on sustained failure. A transient
+        # failure keeps the last name read from this same VM.
+        old = _reports.get(vmid)
+        kept = old.name if old and old.identity == identity else None
+        _reports[vmid] = _Report(identity, started, kept, 0 if force else 3600)
+        return False
+
+
+def refresh_started(vmid, node, *, attempts=8, delay=10):
+    """After a start the agent answers some seconds later. Bounded retries."""
+    for attempt in range(attempts):
+        if attempt:
+            time.sleep(delay)
+        if refresh(vmid, node, force=True) is not False:
+            return

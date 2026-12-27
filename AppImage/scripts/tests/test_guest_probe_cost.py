@@ -33,7 +33,8 @@ def completed(stdout, returncode=0):
 class VmOsTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        names = {"get_proxmox_vms", "_handle_guest_lifecycle", "_vm_disk_refresh_one", "_vm_disk_refresher_loop"}
+        names = {"get_proxmox_vms", "_handle_guest_lifecycle", "_vm_disk_refresh_one", "_vm_disk_refresher_loop",
+                 "_refresh_started_guest"}
         nodes = [n for n in ast.parse((SCRIPTS / "flask_server.py").read_text()).body
                  if isinstance(n, ast.FunctionDef) and n.name in names]
         cls.code = compile(ast.Module(body=nodes, type_ignores=[]), "vm inventory", "exec")
@@ -58,7 +59,9 @@ class VmOsTests(unittest.TestCase):
             "_pvesh_cache": {}, "_vm_cache_invalidate": lambda *_: None, "_vm_disk_cache": {},
             "_schedule_started_guest_refresh": lambda *_: None, "_publish_guest_modal_cache_revision": lambda *_: None,
             "_oci_operation_running": lambda _: True, "_invalidate_lxc_ip": lambda *_: None,
-            "threading": threading,
+            "_wait_for_started_guest": lambda *_: True, "_warm_started_guest_handler": lambda *_: None,
+            "get_vm_config": None, "api_vm_backups": None, "_guest_refresh_inflight": set(),
+            "time": time, "threading": threading,
         }
         exec(self.code, self.scope)
 
@@ -74,6 +77,9 @@ class VmOsTests(unittest.TestCase):
             self.vm["status"] = status
             self.assertEqual(rows()[0]["image_os"], "Guest OS 1")
         self.assertEqual(self.cmd.call_count, 1)
+        # PVE 9.3 adds uid= and rtime= on the next config write of an older VM.
+        self.config.return_value = "agent: 1\nmeta: ctime=123,rtime=123000,uid=abc\n"
+        self.assertEqual(rows()[0]["image_os"], "Guest OS 1")
         self.config.return_value = "agent: 1\nmeta: ctime=456"
         self.assertIsNone(rows()[0]["image_os"])
 
@@ -86,14 +92,28 @@ class VmOsTests(unittest.TestCase):
         vm_os_cache.refresh(101, "pve")
         self.cmd.assert_not_called()
 
-    def test_failure_does_not_keep_an_old_report_and_recovery_can_retry(self):
+    def test_failure_keeps_the_last_name_of_the_same_vm_until_a_read_succeeds(self):
         for failure in (completed("{}", 1), completed("bad"), completed("[]"),
                         completed('{"name":42}'), subprocess.TimeoutExpired("qm", 3)):
-            self.cmd.side_effect = [completed('{"name":"Guest","version-id":"2"}'), failure]
+            vm_os_cache._reports.clear()
+            self.cmd.side_effect = [completed('{"name":"Guest","version-id":"2"}'), failure, failure,
+                                    completed('{"name":"Guest","version-id":"3"}')]
             vm_os_cache.refresh(101, "pve")
             self.assertEqual(vm_os_cache.cached(101, "pve"), "Guest 2")
+            self.assertIs(vm_os_cache.refresh(101, "pve", force=True), False)
+            self.assertEqual(vm_os_cache.cached(101, "pve"), "Guest 2")
+            vm_os_cache.request_refresh()
+            vm_os_cache.refresh(101, "pve")
+            self.assertEqual(vm_os_cache.cached(101, "pve"), "Guest 2")
+            vm_os_cache.refresh(101, "pve")
+            self.assertEqual(self.cmd.call_count, 3)
             vm_os_cache.refresh(101, "pve", force=True)
-            self.assertIsNone(vm_os_cache.cached(101, "pve"))
+            self.assertEqual(vm_os_cache.cached(101, "pve"), "Guest 3")
+            self.cmd.reset_mock()
+        self.cmd.side_effect = [completed("{}", 1)]
+        self.config.return_value = "agent: 1\nmeta: ctime=456"
+        vm_os_cache.refresh(101, "pve", force=True)
+        self.assertIsNone(vm_os_cache.cached(101, "pve"))
 
     def test_disabled_agent_reuse_and_eviction(self):
         for vmid in (101, 102, 103):
@@ -136,22 +156,49 @@ class VmOsTests(unittest.TestCase):
             self.assertIsNone(self.scope["get_proxmox_vms"]()[0]["image_os"])
         self.cmd.assert_not_called()
 
-    def test_stop_retains_a_report_but_destroy_restart_and_replacement_discard_late_results(self):
+    def test_stop_and_restart_retain_a_report_but_lifecycle_events_discard_late_results(self):
         lifecycle = self.scope["_handle_guest_lifecycle"]
         vm_os_cache.refresh(101, "pve")
-        lifecycle("101", "qemu", "stop")
-        self.assertEqual(vm_os_cache.cached(101, "pve"), "Guest OS 1")
-        for action in ("reboot", "start", "destroy"):
+        for action in ("stop", "start", "reboot"):
+            lifecycle("101", "qemu", action)
+            self.assertEqual(vm_os_cache.cached(101, "pve"), "Guest OS 1")
+        for action, expected in (("reboot", "Guest OS 1"), ("start", "Guest OS 1"), ("destroy", None)):
             def during_probe(*_, **kwargs):
                 lifecycle("101", "qemu", action)
                 return completed('{"name":"late"}')
             self.cmd.side_effect = during_probe
             vm_os_cache.refresh(101, "pve", force=True)
-            self.assertIsNone(vm_os_cache.cached(101, "pve"))
+            self.assertEqual(vm_os_cache.cached(101, "pve"), expected)
         self.cmd.side_effect = None
         self.config.side_effect = ["agent: 1\nmeta: ctime=1", "agent: 1\nmeta: ctime=2"]
         vm_os_cache.refresh(101, "pve")
         self.assertNotIn(101, vm_os_cache._reports)
+
+    def test_started_vm_retries_until_the_agent_answers(self):
+        sleeps = self.enterContext(patch.object(vm_os_cache.time, "sleep"))
+        vm_os_cache.refresh(101, "pve")
+        self.scope["_handle_guest_lifecycle"]("101", "qemu", "reboot")
+        self.cmd.side_effect = [completed("{}", 1), subprocess.TimeoutExpired("qm", 3),
+                                completed('{"pretty-name":"Guest OS 2"}')]
+        self.scope["_refresh_started_guest"](101, "qemu")
+        self.assertEqual(vm_os_cache.cached(101, "pve"), "Guest OS 2")
+        self.assertEqual(self.cmd.call_count, 4)
+        self.assertEqual(sleeps.call_count, 2)
+        self.assertEqual(self.scope["_guest_refresh_inflight"], set())
+
+    def test_started_vm_retries_are_bounded_and_stop_when_the_vm_cannot_answer(self):
+        sleeps = self.enterContext(patch.object(vm_os_cache.time, "sleep"))
+        self.cmd.return_value = completed("{}", 1)
+        vm_os_cache.refresh_started(101, "pve", attempts=4)
+        self.assertEqual((self.cmd.call_count, sleeps.call_count), (4, 3))
+        self.assertIsNone(vm_os_cache.cached(101, "pve"))
+        self.cmd.reset_mock()
+        sleeps.reset_mock()
+        for config, running in (("agent: 1\nmeta: ctime=123", False), ("agent: 0\nmeta: ctime=123", True)):
+            self.config.return_value, self.running.return_value = config, running
+            vm_os_cache.refresh_started(101, "pve")
+        self.cmd.assert_not_called()
+        sleeps.assert_not_called()
 
     def test_lxc_destroy_forgets_its_distribution_label(self):
         forgotten = threading.Event()
