@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { ChevronDown, ChevronUp, Download, FolderOpen, Pause, Play, RefreshCw, X } from "lucide-react"
 import { useT } from "@/lib/i18n/provider"
 import { fetchApi } from "../lib/api-config"
-import { copyMatches, keepTabs, replaceInCopy, previewPrefix, previewTone, searchPreview, type FileTabs } from "../lib/lxc-file-search"
+import { copyMatches, keepTabs, replaceInCopy, previewPrefix, previewTone, searchPreview, stepMatch, type FileTabs } from "../lib/lxc-file-search"
 import { OptionSelect } from "./option-select"
 import { Button } from "./ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "./ui/dialog"
@@ -22,6 +22,7 @@ function CopyEditor({ text, path, download }: {
   const [replacement, setReplacement] = useState("")
   const [current, setCurrent] = useState(-1)
   const editor = useRef<HTMLTextAreaElement>(null)
+  const replaced = useRef<[number, number] | undefined>(undefined)
   const numbers = useRef<HTMLPreElement>(null)
   const matches = useMemo(() => copyMatches(copy ?? "", find), [copy, find])
   const result = copy === undefined ? undefined : replaceInCopy(copy, find, replacement)
@@ -31,7 +32,8 @@ function CopyEditor({ text, path, download }: {
   function move(step: number) {
     const field = editor.current
     if (!field || !matches.length) return
-    const index = current < 0 ? (step < 0 ? matches.length - 1 : 0) : (current + step + matches.length) % matches.length
+    const index = stepMatch(matches, current, step, replaced.current)
+    replaced.current = undefined
     const at = matches[index]
     field.setSelectionRange(at, at + find.length)
     field.focus()
@@ -50,7 +52,8 @@ function CopyEditor({ text, path, download }: {
     setCurrent(index)
   }
 
-  function changeCopy(value: string) {
+  function changeCopy(value: string, range?: [number, number]) {
+    replaced.current = range
     setCopy(value)
     setCurrent(-1)
   }
@@ -60,6 +63,7 @@ function CopyEditor({ text, path, download }: {
       if (!open && copy !== text && !window.confirm(t("vmLxc.files.discard"))) return
       setCopy(open ? text : undefined)
       setCurrent(-1)
+      replaced.current = undefined
       setFind("")
       setReplacement("")
     }}>
@@ -70,7 +74,7 @@ function CopyEditor({ text, path, download }: {
         <DialogTitle className="break-all pr-6">{path}</DialogTitle>
         <DialogDescription>{t("vmLxc.files.copyHint")}</DialogDescription>
         <div className="flex flex-wrap gap-2">
-          <Input className="min-w-32 flex-1" value={find} onChange={e => { setFind(e.target.value); setCurrent(-1) }}
+          <Input className="min-w-32 flex-1" value={find} onChange={e => { setFind(e.target.value); setCurrent(-1); replaced.current = undefined }}
             onKeyDown={e => {
               if (e.key === "Enter" && !e.nativeEvent.isComposing) {
                 e.preventDefault()
@@ -97,7 +101,7 @@ function CopyEditor({ text, path, download }: {
             aria-label={t("vmLxc.files.with")} placeholder={t("vmLxc.files.with")}
             autoComplete="off" autoCapitalize="off" spellCheck={false} maxLength={256} />
           <Button variant="outline" disabled={selected == null || selected === copy}
-            onClick={() => { if (selected != null) changeCopy(selected) }}>{t("vmLxc.files.replaceOne")}</Button>
+            onClick={() => { if (selected != null) changeCopy(selected, [at, at + replacement.length]) }}>{t("vmLxc.files.replaceOne")}</Button>
           <Button variant="outline" disabled={result == null || result === copy}
             onClick={() => { if (result != null) changeCopy(result) }}>{t("vmLxc.files.replace")}</Button>
         </div>

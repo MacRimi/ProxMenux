@@ -53,6 +53,20 @@ export function copyMatches(text: string, find: string) {
   return offsets
 }
 
+// After replacing one match, continue from the replaced text so a replacement
+// that contains the search text is not selected again.
+export function stepMatch(matches: number[], current: number, step: number, replaced?: [number, number]) {
+  const count = matches.length
+  if (!count) return -1
+  if (current >= 0) return (current + step + count) % count
+  if (replaced) {
+    let index = step > 0 ? matches.findIndex(at => at >= replaced[1]) : -1
+    if (step < 0) for (let i = count - 1; i >= 0 && index < 0; i--) if (matches[i] < replaced[0]) index = i
+    if (index >= 0) return index
+  }
+  return step < 0 ? count - 1 : 0
+}
+
 // Literal, case-sensitive replacement. Reject excessive expansion before
 // building the result (one character may occur 65,536 times).
 export function replaceInCopy(text: string, find: string, replacement: string, at?: number) {
