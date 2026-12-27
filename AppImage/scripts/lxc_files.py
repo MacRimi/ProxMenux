@@ -16,9 +16,17 @@ _FILES = {
     "hosts": "/etc/hosts",
     "resolvers": "/etc/resolv.conf",
     "timezone": "/etc/timezone",
+    "debian": "/etc/debian_version",
+    "alpine": "/etc/alpine-release",
+    "locale": "/etc/locale.conf",
+    "shells": "/etc/shells",
     "syslog": "/var/log/syslog",
     "messages": "/var/log/messages",
     "daemon": "/var/log/daemon.log",
+    "kernel": "/var/log/kern.log",
+    "apk": "/var/log/apk.log",
+    "pacman": "/var/log/pacman.log",
+    "aptterm": "/var/log/apt/term.log",
     "dpkg": "/var/log/dpkg.log",
     "apt": "/var/log/apt/history.log",
 }
@@ -193,4 +201,5 @@ def preview(vmid, key=None, instance=None):
         return {"instance": current, "files": sources}
     if key == "journal":
         return journal_preview(output)
-    return {"text": _plain(output).rstrip("\n")}
+    # dpkg output in apt/term.log ends lines with CRLF.
+    return {"text": _plain(output.replace("\r\n", "\n")).rstrip("\n")}
