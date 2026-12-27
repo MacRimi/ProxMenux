@@ -153,9 +153,27 @@ for(const locale of ['en','es','de','fr','it','pt','sk','sv']) {
   const dangerous={...coverage,affected:[{vmid:109,name:'<img src=x onerror=alert(1)>',classification:'observation'}]};
   assert(!buildAuditDocument({...input,findings:[dangerous]}).includes('<img src=x'));
 }
-// Two retained copies of one VMID must stay distinguishable in the UI and export.
 for (const locale of ['en','es','de','fr','it','pt','ru','sk','sv']) {
   const t = translate(locale);
+  const partial = {vmid:103,type:'lxc',classification:'unverified',reason_key:'lxcFail2banCountsUnknown'};
+  const f2b = base('guests.lxc_fail2ban','unverified',[partial]);
+  // Old runs retain their affected-only fallback.
+  assert.equal(presentation.presentFinding(f2b,t,locale)[0].rows[0].cells[0], 'LXC 103');
+  f2b.evidence = JSON.stringify([
+    {vmid:101,classification:'conformant',reason_key:'lxcFail2banRunning',jails:2,bans:0},
+    {vmid:102,classification:'conformant',reason_key:'lxcFail2banAbsent'},
+    partial,
+  ]);
+  const [services] = presentation.presentFinding(f2b,t,locale);
+  assert.deepEqual(services.rows.map(row => row.cells), [
+    ['101',t('audit.presentation.reasons.lxcFail2banRunning'),'2','0'],
+    ['102',t('audit.presentation.reasons.lxcFail2banAbsent'),'—','—'],
+    ['103',t('audit.presentation.reasons.lxcFail2banCountsUnknown'),'—','—'],
+  ]);
+  assert(!JSON.stringify(services).includes('audit.'));
+  const document = buildAuditDocument({profile:'full',run:null,findings:[f2b],inventory:null,t,locale});
+  assert(document.includes(t('audit.presentation.fail2banBans')));
+  // Two retained copies of one VMID must stay distinguishable in the UI and export.
   const archives = ['01','02'].map(day => ({
     vmid: 101, type: 'lxc', classification: 'observation',
     volume: `local:backup/vzdump-lxc-101-2026_03_${day}-00_00_00.tar.zst`,

@@ -7319,6 +7319,8 @@
         "replicationOverdue": "Älter, als der eigene Kalender des Auftrags zulässt",
         "retentionNotDeclared": "Keine Aufbewahrung erklärt; jede Kopie bleibt erhalten",
         "retentionOnServer": "Wird auf dem Sicherungsserver bereinigt, unter Aufträgen, die dieser Knoten nicht lesen kann",
+        "lxcFail2banRunning": "Dienst läuft",
+        "lxcFail2banAbsent": "Paket nicht installiert",
         "lxcFail2banInactive": "Fail2ban ist installiert, aber der Dienst ist inaktiv",
         "lxcFail2banFailed": "Der Fail2ban-Dienst ist fehlgeschlagen",
         "lxcFail2banCountsUnknown": "Der Dienst läuft, aber die Anzahl der Jails und Sperren konnte nicht geprüft werden",
@@ -7363,6 +7365,8 @@
         "verificationFailedWithFallback": "Die Prüfung las die neueste Kopie und sie war nicht intakt; eine frühere Kopie wurde geprüft",
         "verificationNotRun": "Kein Prüfauftrag hat diese Kopie zurückgelesen"
       },
+      "fail2banJails": "Jails",
+      "fail2banBans": "Aktive Sperren",
       "lynisTest": "Test",
       "lynisWarning": "Warnung",
       "couldNotRead": "Nicht lesbar",

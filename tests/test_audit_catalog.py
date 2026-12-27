@@ -1022,6 +1022,28 @@ class LxcKernelTests(unittest.TestCase):
         self.assertEqual(kernel["classification"], "warning")
         self.assertNotIn("test-pkg", json.dumps([docker, kernel, partial]))
 
+    def test_fail2ban_rows_cover_the_selection_without_extra_probes(self):
+        samples = ((2, 0), "absent", "lxcFail2banCountsUnknown", "lxcFail2banInactive",
+                   "lxcFail2banFailed", "lxcStopped", "lxcUnreadable")
+        for vmid, sample in enumerate(samples, 101):
+            self.ctx.lxc_targets[vmid] = "a" * 64
+            self.ctx._cache[f"lxc:{vmid}:packages"] = {audit_lxc.FAIL2BAN: sample}
+        result = checks._lxc_fail2ban(self.ctx)
+        self.assertEqual(result, checks._lxc_fail2ban(self.ctx))
+        self.assertEqual(self.argv, [])
+        self.assertEqual(result["summary_params"]["running"], "101 (2/0), 103 (?)")
+        self.assertEqual([o["vmid"] for o in result["affected"]], list(range(103, 108)))
+        rows = json.loads(result["evidence"])
+        self.assertEqual(rows[:2], [
+            {"vmid": 101, "classification": "conformant", "reason_key": "lxcFail2banRunning",
+             "jails": 2, "bans": 0},
+            {"vmid": 102, "classification": "conformant", "reason_key": "lxcFail2banAbsent"},
+        ])
+        self.assertEqual(rows[2:], [{k: item[k] for k in ("vmid", "classification", "reason_key")}
+                                    for item in result["affected"]])
+        self.ctx.lxc_targets = {}
+        self.assertIsNone(checks._lxc_fail2ban(self.ctx))
+
     def test_fail2ban_only_reads_the_service_for_an_installed_package(self):
         for status in ("", "config-files fail2ban\n", "installed fail2ban-extra\n"):
             self.packages = "installed dpkg\n" + status
