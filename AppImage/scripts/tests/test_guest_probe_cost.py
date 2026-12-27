@@ -125,6 +125,24 @@ class BackupScanTests(unittest.TestCase):
         self.assertEqual([item["storage"] for item in payload["backups"]], ["pbs", "local"])
         self.assertEqual(payload["backups"][1]["type"], "lxc")
 
+    def test_archives_without_a_guest_keep_the_inventory_complete(self):
+        listings = {
+            "local": [{"content": "backup", "vmid": 100, "volid": "local:backup/vzdump-lxc-100-a.tar.zst",
+                       "size": 10, "ctime": 1},
+                      {"content": "backup", "volid": "local:backup/host-daily-20261227_000025.tar.zst",
+                       "subtype": "unknown", "size": 5, "ctime": 4}],
+            "pbs": [{"content": "backup", "volid": "pbs:backup/host/pve/2026-12-27T00:00:25Z",
+                     "size": 5, "ctime": 4}],
+        }
+        found = backup_functions(lambda command, **_: completed(json.dumps(listings[command[2].split("/")[4]])))[
+            "_scan_backup_storages"]()
+        self.assertFalse(found.incomplete)
+        self.assertEqual(sorted(found), [100])
+        listings["local"].append({"content": "backup", "volid": "local:backup/vzdump-qemu-101-b.vma.zst",
+                                  "size": 5, "ctime": 4})
+        self.assertTrue(backup_functions(lambda command, **_: completed(json.dumps(listings[command[2].split("/")[4]])))[
+            "_scan_backup_storages"]().incomplete)
+
     def test_one_guest_is_asked_by_its_id(self):
         calls = []
 

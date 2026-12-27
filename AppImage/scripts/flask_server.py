@@ -13879,7 +13879,11 @@ def _scan_backup_storages(vmid=None):
                 if not isinstance(item, dict) or not item.get('content'):
                     incomplete = True
                     continue
-                if item['content'] != 'backup' or str(item.get('volid', '')).startswith(f'{storage_id}:backup/host/'):
+                volname = str(item.get('volid', '')).partition(':backup/')[2]
+                if item['content'] != 'backup' or volname.startswith('host/'):
+                    continue
+                # Archives without a guest, such as host backups, are not guest copies.
+                if item.get('vmid') in (None, '') and not volname.startswith(('vzdump-', 'ct/', 'vm/')):
                     continue
                 # Never assign unfiltered or malformed rows to the caller's VMID.
                 owner = str(item.get('vmid'))
