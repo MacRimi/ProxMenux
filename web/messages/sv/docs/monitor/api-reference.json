@@ -377,7 +377,7 @@
       {
         "endpoint": "/api/vms/<vmid>/backups",
         "method": "GET",
-        "use": "Säkerhetskopior som sparats för den här gästen."
+        "use": "Säkerhetskopior som sparats för den här gästen. Om svaret innehåller <code>incomplete: true</code> kan säkerhetskopior saknas i listan även om <code>total</code> är noll. Försök igen med <code>?fresh=1</code>."
       },
       {
         "endpoint": "/api/vms/<vmid>/control",

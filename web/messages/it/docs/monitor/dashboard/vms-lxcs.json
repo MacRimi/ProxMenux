@@ -101,7 +101,7 @@
     "logsBody": "Solo per container OCI manager Apps. Mostra la console del processo principale dell'immagine da <code>/var/log/proxmenux/oci/VMID.console.log</code>: ultime 100, 500 o 1000 righe, aggiornamento in tempo reale durante il funzionamento, filtro e download. Rilegge il file all'apertura, anche a container fermo. Dettagli: <ociLink>Container OCI in ProxMenux Monitor</ociLink>.",
     "backupsTitle": "Tab 6 — Backup",
     "backupsImageCaption": "Tutti i backup del guest sugli storage Proxmox configurati, dal più recente. L'intestazione indica il numero.",
-    "backupsIntro": "Elenca i backup del guest sugli storage Proxmox, dal più recente. Il contatore nel titolo permette di vedere se esistono backup. Ogni riga mostra:",
+    "backupsIntro": "I backup della VM o del container LXC sono elencati dal più recente. Se un archivio non è accessibile, l’elenco potrebbe essere incompleto e il conteggio viene nascosto. Se la richiesta fallisce, l’elenco precedente rimane visibile con un avviso e l’eliminazione viene disabilitata. Premi Aggiorna per riprovare.",
     "backupsItems": [
       "<strong>Data e ora</strong> — momento dell'esecuzione.",
       "<strong>Destinazione</strong> — storage (PBS-Cloud, PBS-Local, NFS-Backup, …), colorato secondo lo stato.",

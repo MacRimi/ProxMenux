@@ -101,7 +101,7 @@
     "logsBody": "Uniquement pour les conteneurs OCI manager Apps. Console du processus principal de l'image dans <code>/var/log/proxmenux/oci/VMID.console.log</code> : 100, 500 ou 1000 dernières lignes, suivi en direct pendant le fonctionnement, filtre et téléchargement. Le fichier est relu à l'ouverture, même si le conteneur est arrêté. Détails : <ociLink>Conteneurs OCI dans ProxMenux Monitor</ociLink>.",
     "backupsTitle": "Onglet 6 — Sauvegardes",
     "backupsImageCaption": "Toutes les sauvegardes de l'invité sur les stockages Proxmox configurés, de la plus récente à la plus ancienne. L'en-tête indique leur nombre.",
-    "backupsIntro": "Liste les sauvegardes de l'invité sur les stockages Proxmox, de la plus récente à la plus ancienne. Le compteur du titre permet de voir si des copies existent. Chaque ligne affiche :",
+    "backupsIntro": "Les sauvegardes de cette VM ou de ce conteneur LXC sont classées de la plus récente à la plus ancienne. Si un stockage est inaccessible, la liste peut être incomplète et le compteur est masqué. En cas d’échec de la requête, la liste précédente reste affichée avec un avertissement et la suppression est désactivée. Cliquez sur Actualiser pour réessayer.",
     "backupsItems": [
       "<strong>Horodatage</strong> — date et heure de l'exécution.",
       "<strong>Destination</strong> — stockage (PBS-Cloud, PBS-Local, NFS-Backup, …), coloré selon son état.",

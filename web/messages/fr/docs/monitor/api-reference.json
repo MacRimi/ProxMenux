@@ -377,7 +377,7 @@
       {
         "endpoint": "/api/vms/<vmid>/backups",
         "method": "GET",
-        "use": "Sauvegardes conservées pour cet invité."
+        "use": "Sauvegardes conservées pour cet invité. Si la réponse contient <code>incomplete: true</code>, des sauvegardes peuvent manquer même si <code>total</code> vaut zéro. Réessayez avec <code>?fresh=1</code>."
       },
       {
         "endpoint": "/api/vms/<vmid>/control",

@@ -377,7 +377,7 @@
       {
         "endpoint": "/api/vms/<vmid>/backups",
         "method": "GET",
-        "use": "Backups salvas para este sistema convidado."
+        "use": "Lista os backups desta VM ou deste LXC. Se a resposta incluir <code>incomplete: true</code>, podem faltar backups mesmo que <code>total</code> seja zero. Tente novamente com <code>?fresh=1</code>."
       },
       {
         "endpoint": "/api/vms/<vmid>/control",

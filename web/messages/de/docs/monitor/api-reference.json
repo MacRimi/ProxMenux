@@ -377,7 +377,7 @@
       {
         "endpoint": "/api/vms/<vmid>/backups",
         "method": "GET",
-        "use": "Für diesen Gast gespeicherte Sicherungen."
+        "use": "Für diesen Gast gespeicherte Sicherungen. Bei <code>incomplete: true</code> können Sicherungen fehlen, selbst wenn <code>total</code> null ist. Wiederholen Sie die Anfrage mit <code>?fresh=1</code>."
       },
       {
         "endpoint": "/api/vms/<vmid>/control",

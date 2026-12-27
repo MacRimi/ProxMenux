@@ -1894,7 +1894,7 @@ _VM_DISK_PROBE_SPACING = 2.0   # seconds between two probe starts
 # own edit. Guest lifecycle actions still invalidate because their new
 # state must be probed rather than inferred from an API response.
 _vm_details_cache: dict = {}      # vmid -> (ts, payload)
-_vm_backups_cache: dict = {}      # vmid -> (ts, payload)
+_vm_backups_cache: dict = {}      # vmid -> (ts, {guest_type: payload}) (VMIDs can be reused)
 # Registered apps use lxc_apps' shared, file-versioned snapshot cache.
 _vm_app_suggestions_cache: dict = {}  # vmid -> (ts, payload)
 _vm_schedule_cache: dict = {}     # vmid -> (ts, payload)
@@ -2974,12 +2974,13 @@ def get_cached_pvesh_cluster_resources_vm():
 _PVESH_STORAGE_LIST_TTL = 30
 
 
-def get_cached_pvesh_storage_list():
+def get_cached_pvesh_storage_list(*, allow_stale=True):
     """Get the cluster-wide list of configured storages with 30s cache.
     Returns the `pvesh get /storage` rows (a list of dicts with storage,
     type, content, etc.), read from storage.cfg when that answers them
-    exactly. Returns [] if pvesh is unavailable
-    rather than raising — callers iterate the list and tolerate empty.
+    exactly. Best-effort callers keep their previous list on failure.
+    A guest inventory needs to distinguish an unavailable list (None)
+    from a successful read with no backup storages ([]).
     """
     global _pvesh_cache
     now = time.time()
@@ -2988,25 +2989,23 @@ def get_cached_pvesh_storage_list():
        now - _pvesh_cache['storage_list_time'] < _PVESH_STORAGE_LIST_TTL:
         return _pvesh_cache['storage_list']
 
-    data = pve_mirror.storage_list()
-    if data is not None:
-        _pvesh_cache['storage_list'] = data
-        _pvesh_cache['storage_list_time'] = now
-        return data
-
     try:
-        result = subprocess.run(
-            ['pvesh', 'get', '/storage', '--output-format', 'json'],
-            capture_output=True, text=True, timeout=10,
-        )
-        if result.returncode == 0:
-            data = json.loads(result.stdout)
+        data = pve_mirror.storage_list()
+        if data is None:
+            result = subprocess.run(
+                ['pvesh', 'get', '/storage', '--output-format', 'json'],
+                capture_output=True, text=True, timeout=10,
+            )
+            if result.returncode == 0:
+                data = json.loads(result.stdout)
+        if isinstance(data, list) and all(isinstance(s, dict) and isinstance(s.get('storage'), str)
+                                          and s['storage'] for s in data):
             _pvesh_cache['storage_list'] = data
             _pvesh_cache['storage_list_time'] = now
             return data
     except Exception:
         pass
-    return _pvesh_cache['storage_list'] or []
+    return (_pvesh_cache['storage_list'] or []) if allow_stale else None
 
 
 def get_cached_sensors_output():
@@ -12826,6 +12825,35 @@ def _node_metrics_prewarmer_loop():
         time.sleep(90)
 
 
+def _begin_backup_read(vmid, kind, *, fresh=False, prewarm=False):
+    """Reserve this VMID until publication, invalidation or a newer read."""
+    with _vm_modal_cache_lock:
+        hit = _vm_backups_cache.get(vmid)
+        if hit and not fresh:
+            if hit[1] is None and prewarm:
+                return None, None  # An on-demand read already owns the slot.
+            if hit[1] and kind in hit[1] and time.time() - hit[0] < _VM_BACKUPS_TTL:
+                return None, hit[1][kind]
+        # A normal cache miss to bulk readers. Compare this tuple by identity,
+        # not timestamp, so two requests in the same clock tick stay distinct.
+        marker = (time.time(), None)
+        _vm_backups_cache[vmid] = marker
+        return marker, None
+
+
+def _finish_backup_read(vmid, kind, marker, payload):
+    """An earlier scan must never resurrect deleted backups or cancel a retry."""
+    with _vm_modal_cache_lock:
+        current = _vm_backups_cache.get(vmid)
+        if current is not marker:
+            return current[1].get(kind) if current and current[1] else None
+        if payload and not payload.get('incomplete'):
+            _vm_backups_cache[vmid] = (time.time(), {kind: payload})
+        else:
+            _vm_backups_cache.pop(vmid, None)
+        return payload
+
+
 def _vm_modal_prewarmer_pass():
     """One full sweep of every guest's modal caches. Called both
     from the startup warm-up and from the recurring loop. Returns
@@ -12846,16 +12874,24 @@ def _vm_modal_prewarmer_pass():
         print(f'[ProxMenux] could not check the applications of removed guests: {exc}', flush=True)
     resources = get_cached_pvesh_cluster_resources_vm() or []
     # One read of each backup storage fills the backups of every guest.
-    missing = [r['vmid'] for r in resources if r.get('vmid') is not None
-               and _vm_cache_get(_vm_backups_cache, r['vmid'], _VM_BACKUPS_TTL) is None]
-    if missing:
-        try:
+    missing = {}
+    try:
+        for guest in resources:
+            vmid, kind = guest.get('vmid'), guest.get('type')
+            if vmid is not None and kind in ('qemu', 'lxc'):
+                marker, _ = _begin_backup_read(vmid, kind, prewarm=True)
+                if marker is not None:
+                    missing[vmid] = (kind, marker)
+        if missing:
             found = _scan_backup_storages()
-            for vmid in missing:
-                _vm_cache_put(_vm_backups_cache, vmid,
-                              _guest_backups_payload(vmid, found.get(int(vmid), [])))
-        except Exception as e:
-            print(f"[ProxMenux] vm-modal prewarmer backups: {e}", file=sys.stderr, flush=True)
+            # A failed sweep stays cold. Retry on demand, never once per guest.
+            for vmid, (kind, marker) in missing.items():
+                payload = None if found.incomplete else _guest_backups_payload(vmid, found, kind)
+                _finish_backup_read(vmid, kind, marker, payload)
+    except Exception:
+        for vmid, (kind, marker) in missing.items():
+            _finish_backup_read(vmid, kind, marker, None)
+        print("[ProxMenux] vm-modal prewarmer: backup inventory unavailable", file=sys.stderr, flush=True)
     for r in resources:
         vmid = r.get('vmid')
         vm_type = r.get('type')  # 'qemu' or 'lxc'
@@ -12865,8 +12901,6 @@ def _vm_modal_prewarmer_pass():
         endpoints = [
             (_vm_details_cache, _VM_DETAILS_TTL, get_vm_config,
              f'/api/vms/{vmid}', 'details'),
-            (_vm_backups_cache, _VM_BACKUPS_TTL, api_vm_backups,
-             f'/api/vms/{vmid}/backups', 'backups'),
         ]
         if vm_type == 'lxc':
             import lxc_apps
@@ -13807,49 +13841,109 @@ def _scan_backup_storages(vmid=None):
     client, so warming all guests reads each storage once, not once per guest.
     """
     node = get_proxmox_node_name() or 'localhost'
-    candidate_storages = [
-        s for s in (get_cached_pvesh_storage_list() or [])
-        if 'backup' in s.get('content', '') or s.get('type') == 'pbs'
-    ]
+    grouped = _BackupScan()
+    storages = get_cached_pvesh_storage_list(allow_stale=False)
+    if storages is None:
+        grouped.incomplete = True
+        return grouped
+
+    candidate_storages = []
+    for storage in storages:
+        if storage.get('disable') not in (None, '', 0, '0'):
+            continue
+        nodes = storage.get('nodes') or ''
+        content = storage.get('content') or ''
+        if not isinstance(nodes, str) or not isinstance(content, str):
+            grouped.incomplete = True
+            continue
+        if nodes and node not in (part.strip() for part in nodes.split(',')):
+            continue
+        if storage.get('type') == 'pbs' or 'backup' in content.split(','):
+            candidate_storages.append(storage)
+    grouped.pbs = {s['storage'] for s in candidate_storages if s.get('type') == 'pbs'}
 
     def _scan_storage(storage):
         storage_id = storage.get('storage')
         command = ['pvesh', 'get', f'/nodes/{node}/storage/{storage_id}/content', '--content', 'backup']
         if vmid is not None:
             command += ['--vmid', str(vmid)]
-        found = []
+        found, incomplete = [], False
         try:
             result = subprocess.run(command + ['--output-format', 'json'],
                                     capture_output=True, text=True, timeout=15)
-            if result.returncode != 0:
-                return found
-            for item in json.loads(result.stdout):
-                if item.get('content') != 'backup':
+            items = json.loads(result.stdout) if result.returncode == 0 else None
+            if not isinstance(items, list):
+                return found, True
+            latest = datetime(9999, 12, 31).timestamp()
+            for item in items:
+                if not isinstance(item, dict) or not item.get('content'):
+                    incomplete = True
                     continue
-                try:
-                    owner = int(item.get('vmid') if vmid is None else vmid)
-                except (TypeError, ValueError):
+                if item['content'] != 'backup' or str(item.get('volid', '')).startswith(f'{storage_id}:backup/host/'):
+                    continue
+                # Never assign unfiltered or malformed rows to the caller's VMID.
+                owner = str(item.get('vmid'))
+                ctime, size = item.get('ctime', 0), item.get('size', 0)
+                if (not re.fullmatch(r'[1-9][0-9]{2,8}', owner) or not isinstance(item.get('volid', ''), str)
+                        or type(ctime) not in (int, float) or not 0 <= ctime <= latest
+                        or size is not None and (type(size) is not int or not 0 <= size < 2**64)):
+                    incomplete = True
+                    continue
+                owner = int(owner)
+                if vmid is not None and owner != vmid:
                     continue
                 found.append((owner, _backup_entry(item, storage_id)))
         except Exception:
-            pass
-        return found
+            incomplete = True
+        return found, incomplete
 
-    grouped = {}
     if candidate_storages:
         from concurrent.futures import ThreadPoolExecutor
         # Backup scans wait on disks and the network; at most 8 at once.
         workers = min(8, len(candidate_storages))
         with ThreadPoolExecutor(max_workers=workers, thread_name_prefix='vmbkp') as pool:
-            for result in pool.map(_scan_storage, candidate_storages):
+            for result, incomplete in pool.map(_scan_storage, candidate_storages):
+                grouped.incomplete |= incomplete
                 for owner, entry in result:
                     grouped.setdefault(owner, []).append(entry)
     return grouped
 
 
-def _guest_backups_payload(vmid, backups):
-    backups = sorted(backups, key=lambda x: x['timestamp'], reverse=True)
-    return {'backups': backups, 'vmid': vmid, 'total': len(backups)}
+class _BackupScan(dict):
+    """Current rows by VMID, including whether any source failed to answer."""
+    incomplete = False
+    pbs = ()
+
+
+def _guest_backups_payload(vmid, found, kind):
+    rows = []
+    incomplete = found.incomplete
+    for entry in found.get(int(vmid), []):
+        # A VMID can have been reused. Check the volume against its storage,
+        # owner and subtype before showing either a bulk or a single-guest read.
+        storage, volume = entry['storage'], entry['volid']
+        prefix = f'{storage}:backup/'
+        name = volume[len(prefix):] if isinstance(volume, str) and volume.startswith(prefix) else ''
+        if storage in found.pbs:
+            match = re.fullmatch(r'(ct|vm)/(\d+)/[^/]+', name)
+        else:
+            match = re.fullmatch(r'vzdump-(lxc|openvz|qemu)-(\d+)-.+\.(?:tgz|(tar|vma)(?:\.(?:gz|lzo|zst|bz2))?)', name)
+            if match and (match[1] == 'qemu') != (match[3] == 'vma'):
+                match = None
+        if not match or match[2] != str(vmid) or entry['timestamp'] <= 0:
+            incomplete = True
+            continue
+        source_kind = 'qemu' if match[1] in ('qemu', 'vm') else 'lxc'
+        if entry['type'] and entry['type'] not in (source_kind, match[1]):
+            incomplete = True
+            continue
+        if kind == source_kind:
+            rows.append(dict(entry, type=kind))
+    rows.sort(key=lambda x: x['timestamp'], reverse=True)
+    payload = {'backups': rows, 'vmid': vmid, 'total': len(rows)}
+    if incomplete:
+        payload['incomplete'] = True
+    return payload
 
 
 @app.route('/api/vms/<int:vmid>/backups', methods=['GET'])
@@ -13865,23 +13959,25 @@ def api_vm_backups(vmid):
     To reconcile that without a background poll, the client tracks
     the age of its own copy and, when older than its 6-hour gate,
     calls this endpoint with `?fresh=1`. Server ignores the cached
-    entry for that call, re-scans every storage, writes the result
-    back into the cache and returns it. Subsequent openings within
-    the next 6 hours hit the freshened cache instantly.
+    entry for that call. Only a complete read replaces the cache.
+    Partial results stay visible for this request and retry on next open.
     """
+    unavailable = {'vmid': vmid, 'backups': [], 'total': 0, 'incomplete': True}
+    kind = _detect_vm_type_local(vmid)
+    if not kind:
+        _vm_cache_invalidate(vmid, _vm_backups_cache)
+        return jsonify(unavailable)
+    force_fresh = request.args.get('fresh') in ('1', 'true', 'yes')
+    marker, cached = _begin_backup_read(vmid, kind, fresh=force_fresh)
+    if cached is not None:
+        return jsonify(cached)
     try:
-        force_fresh = request.args.get('fresh') in ('1', 'true', 'yes')
-        if not force_fresh:
-            cached = _vm_cache_get(_vm_backups_cache, vmid, _VM_BACKUPS_TTL)
-            if cached is not None:
-                return jsonify(cached)
-
-        payload = _guest_backups_payload(vmid, _scan_backup_storages(vmid).get(int(vmid), []))
-        _vm_cache_put(_vm_backups_cache, vmid, payload)
-        return jsonify(payload)
-
-    except Exception as e:
-        return jsonify({'error': str(e), 'backups': [], 'total': 0})
+        payload = _guest_backups_payload(vmid, _scan_backup_storages(vmid), kind)
+        if _detect_vm_type_local(vmid) != kind:
+            payload = unavailable
+    except Exception:
+        payload = unavailable
+    return jsonify(_finish_backup_read(vmid, kind, marker, payload) or unavailable)
 
 @app.route('/api/events', methods=['GET'])
 @require_auth
@@ -16085,7 +16181,7 @@ def api_vms_modal_cache_all():
                 'type': vm_type,
                 'details': _guest_details_for_reader(
                     _vm_conf_cache_get(_vm_details_cache, 'details', vmid, _VM_DETAILS_TTL)),
-                'backups': _vm_cache_get(_vm_backups_cache, vmid, _VM_BACKUPS_TTL),
+                'backups': (_vm_cache_get(_vm_backups_cache, vmid, _VM_BACKUPS_TTL) or {}).get(vm_type),
             }
             if vm_type == 'lxc':
                 import lxc_apps

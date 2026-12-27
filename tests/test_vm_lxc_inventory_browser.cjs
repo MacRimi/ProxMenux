@@ -80,6 +80,8 @@ const catalogTemplate = "ubuntu-24.04-standard_24.04_amd64.tar.zst"
 const downloadedTemplate = "local:vztmpl/" + catalogTemplate
 let lxcCreateStatus = "not_submitted"
 let lxcDownloaded = false
+let backupInventory
+const backupRequests = []
 let accessMode = "password"
 let isAdmin = true
 let sessionId
@@ -112,6 +114,11 @@ async function respond({ requestId, request }) {
     requestId, responseCode, body: Buffer.from(value).toString("base64"),
     responseHeaders: [{ name: "Content-Type", value: contentType }],
   })
+  if (backupInventory && url.origin === origin && url.pathname === "/api/vms/100/backups") {
+    assert.equal(request.method, "GET")
+    backupRequests.push(url.searchParams.get("fresh"))
+    return reply(200, JSON.stringify(backupInventory), "application/json")
+  }
   if (url.origin === origin && /^\/api\/vms\/\d+\/firewall\//.test(url.pathname)) {
     if (accessMode === "open" || accessMode === "read_only") {
       assert.ok(!Object.keys(request.headers).some(key => key.toLowerCase() === "authorization"))
@@ -520,6 +527,66 @@ async function openGuestDetailTab(label) {
   await click(tab)
   await waitFor(`!(${tab}).classList.contains('border-transparent')`)
   await waitFor(`${firewallDialog}.getAnimations().length === 0`)
+}
+
+async function verifyBackupInventory() {
+  const open = async () => {
+    await click(labelled("View details for demo-container-with-a-long-name"))
+    await waitFor(`Boolean(${firewallDialog})`)
+    await openGuestDetailTab("Backups")
+  }
+  const close = async () => {
+    await send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 })
+    await waitFor(`!${firewallDialog}`)
+  }
+  const refresh = async payload => {
+    backupInventory = payload
+    const button = `[...${firewallDialog}.querySelectorAll('button')].find(el => el.textContent.trim() === 'Refresh')`
+    await waitFor(`(${button})?.disabled === false`)
+    await click(button)
+  }
+  const archive = { volid: "store:backup/recent", type: "lxc", date: "Last saved", storage: "store", size_human: "32 MB" }
+  const empty = firewallText("No backups found")
+  const unavailable = firewallText("Could not check all backup storages")
+  const partial = firewallText("The backup list is incomplete")
+  backupInventory = { backups: [], incomplete: true }
+  await open()
+  await waitFor(`${unavailable} || ${empty}`)
+  assert.ok(await evaluate(`${unavailable} && !${empty}`), "A failed storage read is not an empty inventory")
+  await refresh({ backups: [archive], incomplete: true })
+  await waitFor(`${partial} && ${firewallText("Last saved")}`)
+  await close()
+  backupInventory = { backups: [] }
+  await open()
+  await waitFor(`${empty} && !${partial} && !${unavailable}`)
+  assert.equal(backupRequests.at(-1), "1", "Reopening after a partial listing must retry")
+  await refresh({ backups: [archive] })
+  await waitFor(firewallText("Last saved"))
+  const row = labelled("Select backup Last saved store")
+  await waitFor(`Boolean(${row})`)
+  await click(row)
+  await waitFor(firewallText("Delete selected (1)"))
+  await refresh({ backups: [], error: "private details" })
+  await waitFor(firewallText("Showing the previous backup list"))
+  assert.ok(await evaluate(`${firewallText("Last saved")} && !${empty} && !${firewallText("private details")}`))
+  assert.ok(await evaluate(`${row}.disabled && [...${firewallDialog}.querySelectorAll('button')]
+    .find(el => el.textContent.includes("Delete selected (1)")).disabled`))
+  await refresh({ backups: [] })
+  await waitFor(`${empty} && !${firewallText("Showing the previous backup list")}`)
+  await refresh({ backups: [archive] })
+  await waitFor(firewallText("Last saved"))
+  const guest = guests.find(item => item.vmid === 100)
+  guest.type = "qemu"
+  try {
+    await waitFor(firewallText("This guest moved or changed"))
+    assert.ok(await evaluate(`!${row} && !${firewallText("Create Backup")}`))
+  } finally {
+    guest.type = "lxc"
+  }
+  await waitFor(`!${firewallText("This guest moved or changed")}`)
+  await close()
+  backupInventory = undefined
+  console.log("Backups: failed and partial scans, retry on reopen, stale data and confirmed empty list")
 }
 
 async function firewallGeometry() {
@@ -1667,6 +1734,7 @@ async function run() {
   await send("Page.navigate", { url: origin + "/" })
   await openInventory()
   await verifyFilePreview()
+  await verifyBackupInventory()
   await verifyPlainLxcWizard()
   await setFirewallAccessMode("open")
   await verifyGuestFirewall()

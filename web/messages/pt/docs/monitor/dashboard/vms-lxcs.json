@@ -101,7 +101,7 @@
     "logsBody": "Só para contêineres OCI manager Apps. Mostra o console do processo principal da imagem em <code>/var/log/proxmenux/oci/VMID.console.log</code>: últimas 100, 500 ou 1000 linhas, acompanhamento em tempo real enquanto ativo, filtro e download. Relê o arquivo ao abrir, mesmo com o contêiner parado. Detalhes: <ociLink>Contêineres OCI no ProxMenux Monitor</ociLink>.",
     "backupsTitle": "Página 6 — Backups",
     "backupsImageCaption": "Todas as cópias do sistema nos armazenamentos Proxmox configurados, da mais recente à mais antiga. O cabeçalho mostra a contagem.",
-    "backupsIntro": "Lista as cópias do sistema nos armazenamentos Proxmox, da mais recente à mais antiga. O contador no título permite ver se existem cópias. Cada linha mostra:",
+    "backupsIntro": "Os backups da VM ou do LXC aparecem do mais recente ao mais antigo. Se algum armazenamento não responder, a lista pode ficar incompleta e o contador fica oculto. Se a solicitação falhar, a lista anterior continua visível com um aviso e a exclusão fica desativada. Clique em Atualizar para tentar novamente.",
     "backupsItems": [
       "<strong>Data e hora</strong> — momento da execução.",
       "<strong>Destino</strong> — armazenamento (PBS-Cloud, PBS-Local, NFS-Backup, …), colorido conforme o estado.",
