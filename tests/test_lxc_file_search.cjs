@@ -44,9 +44,35 @@ assert.equal(previewPrefix('hosts', '::1 localhost'), '::1')
 assert.equal(previewPrefix('resolvers', 'nameserver 192.0.2.1'), 'nameserver')
 assert.equal(previewPrefix('apt', 'Start-Date: today'), 'Start-Date:')
 
-const { replaceInCopy } = loadTypeScript('lib/lxc-file-search.ts')
+const { copyMatches, replaceInCopy, stepMatch } = loadTypeScript('lib/lxc-file-search.ts')
 assert.equal(replaceInCopy('a.a\nA.a', '.', '$&'), 'a$&a\nA$&a')
 assert.equal(replaceInCopy('aaa', 'aa', ''), 'a')
 assert.equal(replaceInCopy('x', '', 'other'), 'x')
 assert.equal(replaceInCopy('x'.repeat(65536), 'x', 'y'), 'y'.repeat(65536))
 assert.equal(replaceInCopy('x'.repeat(65536), 'x', 'y'.repeat(256)), null)
+
+// Draft search must select exactly the occurrences Replace all would change.
+for (const [draft, find, offsets] of [
+  ['😀aaAAaa\naa', 'aa', [2, 6, 9]],
+  ['aaaaa', 'aa', [0, 2]],
+  ['a.b.$&', '.', [1, 3]],
+  ['a', '', []],
+  ['', 'a', []],
+]) assert.deepEqual([...copyMatches(draft, find)], offsets)
+assert.equal(replaceInCopy('aa AA aa', 'aa', '$&', 6), 'aa AA $&')
+assert.equal(replaceInCopy('aa AA aa', 'aa', '', 0), ' AA aa')
+assert.equal(replaceInCopy('aa AA aa', 'aa', 'x', 3), 'aa AA aa')
+assert.equal(replaceInCopy('aa AA aa', 'aa', 'x', -2), 'aa AA aa')
+assert.equal(replaceInCopy('x'.repeat(65536), 'x', 'yy', 0), null)
+assert.equal(replaceInCopy('x'.repeat(65535), 'x', 'yy', 1).length, 65536)
+
+// Moving after a single replacement continues past the replaced text.
+assert.equal(stepMatch([], -1, 1), -1)
+assert.equal(stepMatch([0, 4, 8], -1, 1), 0)
+assert.equal(stepMatch([0, 4, 8], -1, -1), 2)
+assert.equal(stepMatch([0, 4, 8], 2, 1), 0)
+assert.equal(stepMatch([0, 4, 8], 0, -1), 2)
+assert.equal(stepMatch([0, 5, 9], -1, 1, [0, 3]), 1)
+assert.equal(stepMatch([0, 5, 9], -1, -1, [5, 8]), 0)
+assert.equal(stepMatch([0, 5, 9], -1, 1, [9, 12]), 0)
+assert.equal(stepMatch([0, 5, 9], -1, -1, [0, 3]), 2)

@@ -44,10 +44,38 @@ export function previewPrefix(key: string, line: string) {
   if (key === "apt") return line.match(/^[A-Za-z-]+:/)?.[0]
 }
 
+// Unlike the preview filter, the editor uses exact, non-overlapping matches.
+export function copyMatches(text: string, find: string) {
+  const offsets: number[] = []
+  if (find) {
+    for (let at = text.indexOf(find); at !== -1; at = text.indexOf(find, at + find.length)) offsets.push(at)
+  }
+  return offsets
+}
+
+// After replacing one match, continue from the replaced text so a replacement
+// that contains the search text is not selected again.
+export function stepMatch(matches: number[], current: number, step: number, replaced?: [number, number]) {
+  const count = matches.length
+  if (!count) return -1
+  if (current >= 0) return (current + step + count) % count
+  if (replaced) {
+    let index = step > 0 ? matches.findIndex(at => at >= replaced[1]) : -1
+    if (step < 0) for (let i = count - 1; i >= 0 && index < 0; i--) if (matches[i] < replaced[0]) index = i
+    if (index >= 0) return index
+  }
+  return step < 0 ? count - 1 : 0
+}
+
 // Literal, case-sensitive replacement. Reject excessive expansion before
 // building the result (one character may occur 65,536 times).
-export function replaceInCopy(text: string, find: string, replacement: string) {
+export function replaceInCopy(text: string, find: string, replacement: string, at?: number) {
   if (!find || find === replacement) return text
+  if (at !== undefined) {
+    if (at < 0 || !text.startsWith(find, at)) return text
+    if (text.length - find.length + replacement.length > 65536) return null
+    return text.slice(0, at) + replacement + text.slice(at + find.length)
+  }
   const parts = text.split(find)
   const size = text.length + (parts.length - 1) * (replacement.length - find.length)
   return size > 65536 ? null : parts.join(replacement)

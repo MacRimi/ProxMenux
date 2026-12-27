@@ -1441,6 +1441,7 @@
       "copyHint": "Vous pouvez modifier les 200 premières lignes au maximum, sans filtre. Le LXC reste intact. Téléchargez votre copie avant de quitter.",
       "exact": "Rechercher le texte exact",
       "with": "Remplacer par",
+      "replaceOne": "Remplacer la sélection",
       "replace": "Tout remplacer",
       "saveCopy": "Télécharger la copie",
       "discard": "Abandonner les modifications de la copie ?",

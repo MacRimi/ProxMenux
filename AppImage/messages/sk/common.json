@@ -1660,6 +1660,7 @@
       "copyHint": "Upraviť môžete najviac prvých 200 riadkov bez filtrov. LXC zostane nezmenený. Pred odchodom si kópiu stiahnite.",
       "exact": "Hľadať presný text",
       "with": "Nahradiť textom",
+      "replaceOne": "Nahradiť výber",
       "replace": "Nahradiť všetko",
       "saveCopy": "Stiahnuť kópiu",
       "discard": "Zahodiť zmeny v kópii?",

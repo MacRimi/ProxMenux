@@ -1971,6 +1971,7 @@
       "copyHint": "Edit the first 200 lines at most, without filters. The LXC stays unchanged. Download your copy before leaving.",
       "exact": "Find exact text",
       "with": "Replace with",
+      "replaceOne": "Replace selection",
       "replace": "Replace all",
       "saveCopy": "Download copy",
       "discard": "Discard your changes to the copy?",

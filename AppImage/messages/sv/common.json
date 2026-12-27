@@ -1441,6 +1441,7 @@
       "copyHint": "Du kan redigera högst de första 200 raderna utan filter. LXC-behållaren ändras inte. Ladda ned kopian innan du lämnar sidan.",
       "exact": "Sök exakt text",
       "with": "Ersätt med",
+      "replaceOne": "Ersätt markering",
       "replace": "Ersätt alla",
       "saveCopy": "Ladda ned kopia",
       "discard": "Kasta ändringarna i kopian?",
