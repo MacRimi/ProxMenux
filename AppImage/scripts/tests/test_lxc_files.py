@@ -74,6 +74,9 @@ class PreviewTests(unittest.TestCase):
             self.probe.return_value = "hello\n"
             self.assertEqual(self.client.get(URL + f"?key={key}&instance=token").json, {"text": "hello"})
             self.assertEqual(self.probe.call_args.args[0][-1], path)
+        self.probe.return_value = "Setting up a ...\r\nProgress\r50%\r\n"
+        self.assertEqual(self.client.get(URL + "?key=aptterm&instance=token").json,
+                         {"text": "Setting up a ...\nProgress\ufffd50%"})
         self.probe.return_value = ""
         self.assertEqual(self.client.get(URL).json["files"], [])
 

@@ -160,4 +160,5 @@ def preview(vmid, key=None, instance=None):
         return {"instance": current, "files": sources}
     if key == "journal":
         return _journal_preview(output)
-    return {"text": _plain(output).rstrip("\n")}
+    # dpkg output in apt/term.log ends lines with CRLF.
+    return {"text": _plain(output.replace("\r\n", "\n")).rstrip("\n")}
