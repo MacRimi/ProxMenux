@@ -1852,6 +1852,16 @@
       "notAvailableHint": "Il log della console viene configurato quando ProxMenux installa il container dalla sua immagine OCI."
     },
     "ociUpdates": {
+      "pipeline": "Build esterna",
+      "stable": "Versione stabile",
+      "candidate": "Versione candidata",
+      "window": "Distribuzione prevista",
+      "checks": {
+        "passed": "Verifiche esterne superate",
+        "failed": "Verifiche esterne non superate",
+        "pending": "Verifiche esterne in attesa"
+      },
+      "reportOnly": "Solo a scopo informativo. Gli aggiornamenti manuali e pianificati continuano a usare l’immagine configurata.",
       "blockUpdates": "Blocca gli aggiornamenti",
       "updatesBlocked": "Aggiornamenti bloccati",
       "protectionHelp": "Blocca gli aggiornamenti manuali e pianificati per l’intera applicazione. La pianificazione resta invariata e continui a ricevere le notifiche.",

@@ -88,6 +88,12 @@ let sessionId
 let id = 0
 let buffer = ""
 
+const pipelineReport = {
+  source: "Build 23", reported_at: Math.floor(Date.now() / 1000), candidate: "2.4.1",
+  installed_digest: "sha256:" + "a".repeat(64), candidate_digest: "sha256:" + "b".repeat(64),
+  checks: "passed", window_utc: "02:00-03:00", stable: "2.4.0",
+}
+
 const guests = [
   { vmid: 100, type: "lxc", name: "demo-container-with-a-long-name", status: "running", cpu: 0.96, mem: 970, disk: 930,
     tags: "server;development;analytics;backup;vpn;web;queue;monitoring", ip: "192.0.2.100", uptime: 525600, netin: 36 * 1024 ** 3, netout: 9 * 1024 ** 3, diskread: 64 * 1024 ** 3, diskwrite: 8 * 1024 ** 3,
@@ -158,6 +164,11 @@ async function respond({ requestId, request }) {
     backupComparisons.push(volid)
     if (volid === snapshots[2].volid) return reply(409, '{"error":"private detail"}', "application/json")
     return reply(200, JSON.stringify({ added: [], modified: type === "lxc" ? ["memory"] : [], removed: [] }), "application/json")
+  }
+  if (url.origin === origin && url.pathname === "/api/lxc/350/oci-instance") {
+    assert.equal(request.method, "GET")
+    return reply(200, JSON.stringify({ vmid: 350, oci_instance: true, primary_vmid: 350, stack: false,
+      members: [], pending: false, pipeline: pipelineReport }), "application/json")
   }
   if (url.origin === origin && url.pathname === "/api/vms/202/firewall/objects") {
     let selected = url.searchParams.get("selected") || ""
@@ -544,6 +555,43 @@ async function tap(selector) {
   })()`)
   await send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] })
   await send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+}
+
+async function verifyPipelineReport() {
+  const guest = { ...guests[0], vmid: 350, name: "pipeline-demo",
+    update_check: { is_oci_lxc: true, available: false, count: 0 },
+    app_watches: [{ name: "Demo", installed_via: "oci_image", installed_version: "2.3.9", update_available: false,
+      installed_digest: "sha256:" + "a".repeat(64) }] }
+  const previousUpdates = await evaluate(`(${status("Updates")}).textContent`)
+  guests.push(guest)
+  await send("Page.reload")
+  await openInventory()
+  const open = async () => {
+    await waitFor(`Boolean(${labelled("View details for pipeline-demo")})`)
+    await click(labelled("View details for pipeline-demo"))
+    await waitFor(`Boolean(${labelled("Firewall")})`)
+    await openGuestDetailTab("Updates")
+    await waitFor(firewallText("02:00-03:00 UTC"))
+  }
+  const close = async () => {
+    await send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 })
+    await waitFor(`!${firewallDialog}`)
+  }
+  await open()
+  for (const text of ["Build 23", "2.3.9", "2.4.0", "2.4.1", "External checks passed", "Up to date"]) {
+    assert.ok(await evaluate(firewallText(text)), text)
+  }
+  await close()
+  delete pipelineReport.checks
+  await open()
+  assert.ok(!await evaluate(firewallText("External checks passed")))
+  await close()
+  assert.equal(await evaluate(`(${status("Updates")}).textContent`), previousUpdates)
+  guests.pop()
+  await send("Page.reload")
+  await openInventory()
+  await waitFor(`Boolean(${labelled("View details for demo-running-vm")}) && !(${labelled("View details for pipeline-demo")})`)
+  console.log("OCI external build: candidate, matching checks and planned time without an update")
 }
 
 async function openInventory(tabLabel = "VMs & LXCs", filterLabel = "Filter by guest type") {
@@ -1914,6 +1962,7 @@ async function run() {
   await verifyFilePreview()
   await verifyBackupInventory()
   await verifyPlainLxcWizard()
+  await verifyPipelineReport()
   await setFirewallAccessMode("open")
   await verifyGuestFirewall()
   await verifyGuestFirewallSettings()

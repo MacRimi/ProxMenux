@@ -19,7 +19,8 @@
       "<strong>Paquetes del SO</strong> para contenedores Debian, Ubuntu y Alpine.",
       "Una sección por cada <strong>aplicación registrada</strong>, incluidos los registros que solo contienen enlaces.",
       "Una sección <strong>Docker</strong> cuando Docker está registrado, con Docker Engine y las imágenes etiquetadas dentro del mismo bloque.",
-      "Una <strong>Actualización en bloque</strong> configurable, seguida de las opciones de backup, reinicio y programación."
+      "Una <strong>Actualización en bloque</strong> configurable, seguida de las opciones de backup, reinicio y programación.",
+      "En una aplicación OCI de un solo contenedor, un adaptador local puede mostrar la versión estable, la candidata y el horario de despliegue previsto. Las pruebas solo se muestran si el digest coincide con el de la imagen candidata. Los informes son opcionales, caducan a las 24 horas y no afectan a las actualizaciones ni a los avisos."
     ]
   },
   "mechanisms": {

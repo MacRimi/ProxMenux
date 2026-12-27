@@ -20,6 +20,7 @@ A modern, responsive dashboard for monitoring Proxmox VE systems built with Next
   - [Generating API Tokens](#generating-api-tokens)
   - [Available Endpoints](#available-endpoints)
 - [Integration Examples](#integration-examples)
+  - [External OCI build reports](#external-oci-build-reports)
   - [Homepage Integration](#homepage-integration)
   - [Home Assistant Integration](#home-assistant-integration)
 - [License](#license)
@@ -613,6 +614,33 @@ The optional **Image / OS** column uses `image_os`. It contains the full OCI ima
 ---
 
 ## Integration Examples
+
+### External OCI build reports
+
+An administrator can opt in by publishing one local file for a registered, single-container OCI application. The Monitor reads it when opening the container. **Updates** shows the external source, report time, stable and candidate tags, candidate digest and any matching check result or planned UTC window. The installed version comes from the Monitor when available. External data never selects the update image, changes counts or notifications, or schedules a deployment.
+
+A trusted local adapter reads only the needed fields from `/usr/local/share/proxmenux/oci/instances/<VMID>/oci-compose.json`. Use `installation_id` for the file name and `observed.image.manifest_digest` for `installed_digest`. The latter identifies the installed archive and may differ from the registry digest. Never send the installation record to a builder or include credentials in a report.
+
+Write UTF-8 JSON (at most 4096 bytes) to `/usr/local/share/proxmenux/oci/pipeline-status/<installation_id>.json`. Use a root-owned directory (0700) and regular file (0600), no symlinks. Write a temporary file in that directory and atomically rename it. Delete the file to opt out. Reopen the container to refresh the snapshot.
+
+```json
+{
+  "schema_version": 1,
+  "reported_at": 1800000000,
+  "source": "Build 23",
+  "installed_digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "stable": "2.4.0",
+  "candidate": "2.4.1",
+  "candidate_digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "checks": {
+    "digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "result": "passed"
+  },
+  "window_utc": "02:00-03:00"
+}
+```
+
+Replace the example timestamp with Unix seconds at publication. Reports from the future, at least 24 hours old, malformed or for a different installed digest are ignored. Use a short source name (up to 64 ASCII characters, starting with a letter or digit, then letters, digits, spaces, dots, underscores or hyphens) and valid image tags. The two optional fields are `checks` (only `passed`, `failed` or `pending` for the exact candidate digest) and `window_utc` (`HH:MM-HH:MM`). The Monitor displays the adapter's claims without connecting to the builder or validating the build itself.
 
 ### Homepage Integration
 

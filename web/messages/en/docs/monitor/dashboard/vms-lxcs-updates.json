@@ -19,7 +19,8 @@
       "<strong>OS packages</strong> for Debian, Ubuntu and Alpine containers.",
       "One section for every <strong>registered application</strong>, including link-only records.",
       "A <strong>Docker</strong> section when Docker is registered, with Docker Engine and tagged images grouped together.",
-      "A configurable <strong>Bulk update</strong> section, followed by backup, restart and scheduling options."
+      "A configurable <strong>Bulk update</strong> section, followed by backup, restart and scheduling options.",
+      "For a single-container OCI app, a local adapter can report a stable version, a candidate and a planned deployment window. Checks apply only to the exact candidate digest. Reports are optional, expire after 24 hours and never affect updates or notifications."
     ]
   },
   "mechanisms": {
