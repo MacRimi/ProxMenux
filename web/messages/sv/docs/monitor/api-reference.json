@@ -370,6 +370,11 @@
         "use": "CPU / minne / disk I / O tidsserie för en gäst (RRD)."
       },
       {
+        "endpoint": "/api/qemu/<vmid>/journal",
+        "method": "GET",
+        "use": "Endast för inloggade administratörer. Hämta instansens token från värden och använd den i <code>?key=journal&instance=TOKEN</code> för att läsa Linux-VM:ens journal via QEMU:s gästagent."
+      },
+      {
         "endpoint": "/api/vms/<vmid>/logs",
         "method": "GET",
         "use": "Loggar för gästens senaste uppgifter."

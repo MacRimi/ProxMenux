@@ -1057,8 +1057,11 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
   
   // Tab state for modal
   const [activeModalTab, setActiveModalTab] = useState<"status" | "mounts" | "backups" | "app" | "updates" | "firewall" | "logs" | "files">("status")
+  const vmJournal = selectedVM?.type === "qemu"
   const canPreviewFiles = capabilities.admin && !isPbs && (accessMode === "password" || accessMode === "proxmox")
-    && selectedVM?.type === "lxc" && selectedVM.status === "running"
+    && guestStillPresent && selectedVM?.status === "running"
+    && (selectedVM.type === "lxc" || (vmJournal && vmDetails?.vmid === selectedVM.vmid && vmDetails.config?.ostype === "l26"))
+  const previewTitle = t(vmJournal ? "vmLxc.files.vmTitle" : "vmLxc.files.title")
 
   useEffect(() => {
     if (activeModalTab === "files" && !canPreviewFiles) setActiveModalTab("status")
@@ -4262,7 +4265,7 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
                 )}
                 {canPreviewFiles && (
                   <button
-                    aria-label={t("vmLxc.files.title")}
+                    aria-label={previewTitle}
                     onClick={() => setActiveModalTab("files")}
                     className={`flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2.5 text-sm font-medium transition-colors border-b-2 -mb-px whitespace-nowrap shrink-0 ${
                       activeModalTab === "files"
@@ -4272,7 +4275,7 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
                   >
                     <FolderOpen className="h-4 w-4" />
                     <span className={activeModalTab === "files" ? "" : "hidden sm:inline"}>
-                      {t("vmLxc.files.title")}
+                      {previewTitle}
                     </span>
                   </button>
                 )}
@@ -7897,7 +7900,7 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
                 )}
 
                 {activeModalTab === "files" && canPreviewFiles && selectedVM && (
-                  <LxcFilesPanel key={selectedVM.vmid} vmid={selectedVM.vmid} />
+                  <LxcFilesPanel key={listKey(selectedVM)} vmid={selectedVM.vmid} vmJournal={vmJournal} />
                 )}
                 {activeModalTab === "logs" && selectedVM?.type === "lxc" && capabilities.guests && (
                   <OciConsoleLogPanel

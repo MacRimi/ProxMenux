@@ -370,6 +370,11 @@
         "use": "CPU / memory / disk I/O time series for one guest (RRD)."
       },
       {
+        "endpoint": "/api/qemu/<vmid>/journal",
+        "method": "GET",
+        "use": "Signed-in administrators only. Get the instance token from the host, then use <code>?key=journal&instance=TOKEN</code> with that token to read the Linux VM journal via QEMU Guest Agent."
+      },
+      {
         "endpoint": "/api/vms/<vmid>/logs",
         "method": "GET",
         "use": "Recent task logs scoped to that guest."

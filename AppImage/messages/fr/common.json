@@ -1426,6 +1426,10 @@
     },
     "files": {
       "title": "Fichiers",
+      "vmTitle": "Journal de la VM",
+      "vmHint": "Sélectionnez journalctl pour lire le journal système Linux via l’agent invité QEMU. Les journaux peuvent contenir des données sensibles.",
+      "vmSelect": "Aucun journal de la VM n’a encore été lu.",
+      "vmError": "Journal indisponible. Vérifiez que la VM est en marche, que l’agent invité QEMU autorise guest-exec et que journalctl est installé. Actualisez pour réessayer.",
       "hint": "Aperçu en lecture seule de certains fichiers et journaux système.",
       "select": "Choisissez un fichier.",
       "empty": "Aucun fichier compatible trouvé.",

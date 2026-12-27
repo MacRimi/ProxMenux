@@ -370,6 +370,11 @@
         "use": "Séries temporelles CPU, mémoire et E/S disque d’un invité (RRD)."
       },
       {
+        "endpoint": "/api/qemu/<vmid>/journal",
+        "method": "GET",
+        "use": "Réservé aux administrateurs connectés. Récupérez le jeton d’instance auprès de l’hôte, puis utilisez-le dans <code>?key=journal&instance=TOKEN</code> pour lire le journal de la VM Linux via l’agent invité QEMU."
+      },
+      {
         "endpoint": "/api/vms/<vmid>/logs",
         "method": "GET",
         "use": "Journaux des tâches récentes de cet invité."

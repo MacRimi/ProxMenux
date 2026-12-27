@@ -127,6 +127,7 @@ _READING = {
     "/api/vms/<int:vmid>/backups/compare": "backup",
     # What an application prints may include its passwords, or a login link.
     "/api/lxc/<int:vmid>/files": "admin",
+    "/api/qemu/<int:vmid>/journal": "admin",
     "/api/lxc/<int:vmid>/console-log": "guests",
     "/api/oci/installed/<app_id>/logs": "guests",
     # A host backup holds the secrets of the host, as the encryption key

@@ -1579,6 +1579,10 @@
     },
     "files": {
       "title": "Archivos",
+      "vmTitle": "Diario de la VM",
+      "vmHint": "Selecciona journalctl para leer el diario de Linux mediante el agente QEMU. Los registros pueden contener datos sensibles.",
+      "vmSelect": "Aún no se han leído registros de la VM.",
+      "vmError": "Diario no disponible. Comprueba que la VM esté en ejecución, que el agente QEMU permita guest-exec y que journalctl esté instalado. Actualiza para volver a intentarlo.",
       "hint": "Vista de solo lectura de algunos archivos y registros del sistema.",
       "select": "Elige un archivo.",
       "empty": "No se han encontrado archivos compatibles.",

@@ -370,6 +370,11 @@
         "use": "CPU / pamäť / disk I/O časový rad pre jedného hosťa (RRD)."
       },
       {
+        "endpoint": "/api/qemu/<vmid>/journal",
+        "method": "GET",
+        "use": "Len pre prihlásených správcov. Získajte token inštancie z hostiteľa a použite ho v <code>?key=journal&instance=TOKEN</code> na čítanie denníka VM s Linuxom cez hosťovského agenta QEMU."
+      },
+      {
         "endpoint": "/api/vms/<vmid>/logs",
         "method": "GET",
         "use": "Protokoly nedávnych úloh tohto hosťa."

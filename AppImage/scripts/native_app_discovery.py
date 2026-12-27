@@ -94,9 +94,9 @@ class ProbeError(Exception):
     """Safe error code only; guest output must never become an API error."""
 
 
-def bounded_run(argv, deadline, *, output_bytes=OUTPUT_BYTES):
+def bounded_run(argv, deadline, *, output_bytes=OUTPUT_BYTES, max_seconds=PROBE_SECONDS):
     """Cap combined stdout/stderr while reading, and kill/reap the process group."""
-    remaining = min(PROBE_SECONDS, deadline - time.monotonic())
+    remaining = min(max_seconds, deadline - time.monotonic())
     if remaining <= 0:
         raise ProbeError('deadline')
     end = time.monotonic() + remaining

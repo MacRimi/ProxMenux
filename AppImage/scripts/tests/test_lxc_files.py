@@ -23,7 +23,7 @@ URL = "/api/lxc/301/files"
 
 class PreviewTests(unittest.TestCase):
     def setUp(self):
-        scope = functions(SCRIPTS / "flask_server.py", "api_lxc_files", g=g, request=request, jsonify=jsonify)
+        scope = functions(SCRIPTS / "flask_server.py", "api_lxc_files", "_guest_preview", g=g, request=request, jsonify=jsonify)
         app = Flask(__name__)
         app.add_url_rule(ROUTE, view_func=auth.require_admin_scope(scope["api_lxc_files"]))
         self.client = app.test_client()
@@ -211,3 +211,111 @@ class FixedCommands(unittest.TestCase):
             path.write_text("private", encoding="utf-8")
             self.assertNotEqual(run(files._READ, path).returncode, 0)
             self.assertEqual(run(files._LIST, path, alias / "tiny").stdout, "")
+
+
+class VMJournalTests(unittest.TestCase):
+    url = "/api/qemu/301/journal"
+
+    def setUp(self):
+        import vm_journal
+        scope = functions(SCRIPTS / "flask_server.py", "api_vm_journal", "_guest_preview",
+                          g=g, request=request, jsonify=jsonify)
+        app = Flask(__name__)
+        route = "/api/qemu/<int:vmid>/journal"
+        self.assertEqual(auth.permissions.required(route, "GET"), "admin")
+        app.add_url_rule(route, view_func=auth.require_admin_scope(scope["api_vm_journal"]))
+        self.client = app.test_client()
+        self.identity = self.enterContext(patch.object(auth, "request_identity"))
+        self.identity.return_value = ("proxmox", auth._identity("example", "admin"), None)
+        self.enterContext(patch("access_log.refused"))
+        self.probe = self.enterContext(patch.object(vm_journal, "bounded_run"))
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.enterContext(patch.multiple(vm_journal.pve_mirror, PVE_DIR=str(root), QEMU_RUN_DIR=str(root),
+                                         PROC_DIR=str(root)))
+        self.config = root / "local/qemu-server/301.conf"
+        self.config.parent.mkdir(parents=True)
+        self.config.write_text("ostype: l26\nagent: enabled=1,freeze-fs-on-backup=0\n[snapshot]\nagent: 0\n")
+        self.pid = root / "301.pid"
+        self.pid.write_text("73\n")
+        self.stat = root / "73/stat"
+        self.stat.parent.mkdir()
+        self.stat.write_text("73 (kvm) S " + "0 " * 18 + "234\n")
+        self.cmd = self.stat.with_name("cmdline")
+        self.cmd.write_bytes(b"kvm\0-pidfile\0" + str(self.pid).encode() + b"\0")
+
+    def selection(self):
+        listing = self.client.get(self.url)
+        self.assertEqual(listing.headers["Cache-Control"], "no-store")
+        self.assertEqual(listing.json["files"], [{"key": "journal", "path": "journalctl"}])
+        return self.url + "?key=journal&instance=" + listing.json["instance"]
+
+    def test_signed_in_admin_only_and_no_untrusted_arguments(self):
+        for suffix in ("?path=/etc/hosts", "?key=hosts&instance=t", "?key=journal",
+                       "?key=journal&key=journal&instance=x", "?key=journal&instance=x&cmd=ls"):
+            self.assertEqual(self.client.get(self.url + suffix).status_code, 400)
+        self.assertEqual(self.client.get("/api/qemu/1/journal").status_code, 400)
+        self.assertEqual(self.client.head(self.url).status_code, 400)
+        self.assertEqual(self.client.post(self.url).status_code, 405)
+        selected = self.selection()
+        for mode, name, profile in [("open", None, "admin"), ("read_only", None, "observer"),
+                                    ("password", "test", "observer"), ("proxmox", "test", "operator")]:
+            self.identity.return_value = (mode, auth._identity(name, profile), None)
+            for url in (self.url, selected):
+                self.assertEqual(self.client.get(url).status_code, 403)
+        self.probe.assert_not_called()
+
+    def test_local_linux_only_and_no_reads_on_listing_or_changed_identity(self):
+        selected = self.selection()
+        self.stat.write_text("73 (kvm) S " + "0 " * 18 + "235\n")
+        self.assertEqual(self.client.get(selected).status_code, 409)
+        for config in ("ostype: win11\nagent: 1", "ostype: l26\nagent: 0\n[old]\nagent: 1",
+                       "ostype: l26\nagent: 1\nlock: migrate", "ostype: l26\nagent: 1\ntemplate: 1"):
+            self.config.write_text(config)
+            self.assertEqual(self.client.get(self.url).status_code, 409)
+        self.config.write_text("ostype: l26\nagent: 1")
+        self.cmd.write_bytes(b"other\0")
+        self.assertEqual(self.client.get(self.url).status_code, 409)
+        self.pid.unlink()
+        self.assertEqual(self.client.get(self.url).status_code, 409)
+        self.config.unlink()
+        self.assertEqual(self.client.get(self.url).status_code, 409)
+        self.probe.assert_not_called()
+
+    def test_qga_exec_is_fixed_bounded_and_only_returns_the_preview(self):
+        selected = self.selection()
+        self.probe.assert_not_called()
+        entry = json.dumps({"MESSAGE": "<b>line</b>\n\x1b", "UNIT": "job", "PRIORITY": "2", "secret": "private"})
+        self.probe.return_value = json.dumps({"exited": 1, "exitcode": 0, "out-data": entry})
+        response = self.client.get(selected)
+        self.assertEqual(response.headers["Cache-Control"], "no-store")
+        self.assertEqual(response.json, {"text": "job: <b>line</b>\\n�",
+                                         "journal": [{"service": "job", "priority": "2"}]})
+        self.assertEqual(self.probe.call_args.args[0],
+                         ["/usr/sbin/qm", "guest", "exec", "301", "--timeout", "4", "--",
+                          "/usr/bin/journalctl", "--no-pager", "--quiet", "--output=json", "--lines=200",
+                          "--output-fields=MESSAGE,PRIORITY,_SYSTEMD_UNIT,UNIT,SYSLOG_IDENTIFIER"])
+        self.assertEqual(self.probe.call_args.kwargs, {"max_seconds": 6, "output_bytes": 384 * 1024})
+        self.probe.return_value = '{"exited": 1, "exitcode": 0}'
+        self.assertEqual(self.client.get(selected).json, {"text": "", "journal": []})
+
+    def test_failures_truncation_and_replacement_never_release_partial_data(self):
+        selected = self.selection()
+        ok = {"exited": 1, "exitcode": 0, "out-data": '{"MESSAGE":"private"}'}
+        for result in ({"pid": 42}, {"exitcode": 0}, dict(ok, exitcode=1), dict(ok, **{"out-truncated": 1}),
+                       dict(ok, **{"out-data": "bad"}), dict(ok, **{"err-data": "private"}),
+                       dict(ok, **{"out-data": json.dumps({"MESSAGE": "x"*65537})})):
+            self.probe.return_value = json.dumps(result)
+            response = self.client.get(selected)
+            self.assertEqual(response.status_code, 409)
+            self.assertNotIn("private", response.get_data(as_text=True))
+        self.probe.side_effect = files.ProbeError("timeout")
+        self.assertEqual(self.client.get(selected).status_code, 409)
+
+        def changed(*args, **kwargs):
+            self.config.write_text("ostype: l26\nagent: 1\nname: another")
+            return json.dumps(ok)
+
+        self.probe.side_effect = changed
+        response = self.client.get(selected)
+        self.assertEqual(response.status_code, 409)
+        self.assertNotIn("private", response.get_data(as_text=True))

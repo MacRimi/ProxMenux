@@ -1426,6 +1426,10 @@
     },
     "files": {
       "title": "Filer",
+      "vmTitle": "VM-logg",
+      "vmHint": "Välj journalctl för att läsa systemloggen i Linux via QEMU:s gästagent. Loggarna kan innehålla känsliga uppgifter.",
+      "vmSelect": "Inga loggar från VM:n har lästs ännu.",
+      "vmError": "Loggen är inte tillgänglig. Kontrollera att VM:n körs, att QEMU:s gästagent tillåter guest-exec och att journalctl är installerat. Uppdatera för att försöka igen.",
       "hint": "Vissa systemfiler och loggar kan förhandsvisas i skrivskyddat läge.",
       "select": "Välj en fil.",
       "empty": "Inga filer som stöds hittades.",

@@ -48,7 +48,7 @@ if [ -x /usr/bin/journalctl ] && { [ -d /run/log/journal ] || [ -d /var/log/jour
     echo journalctl
 fi
 """
-_JOURNAL = ["/usr/bin/journalctl", "--no-pager", "--quiet", "--output=json", "--lines=200",
+JOURNAL = ["/usr/bin/journalctl", "--no-pager", "--quiet", "--output=json", "--lines=200",
             "--output-fields=MESSAGE,PRIORITY,_SYSTEMD_UNIT,UNIT,SYSLOG_IDENTIFIER"]
 _READ = _CHECK + """
 readable "$1" || exit 1
@@ -67,7 +67,7 @@ def _plain(text):
     return re.sub(r"[\x00-\x08\x0b-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]", "�", text)
 
 
-def _journal_preview(output):
+def journal_preview(output):
     """Keep one visible line per record. Never expose raw journal metadata."""
     lines, journal = [], []
     try:
@@ -129,7 +129,7 @@ def preview(vmid, key=None, instance=None):
         if key is None:
             command = ["/bin/sh", "-c", _SOURCES, "list", *_FILES.values()]
         elif key == "journal":
-            command = _JOURNAL
+            command = JOURNAL
         else:
             command = ["/bin/sh", "-c", _READ, "read", _FILES[key]]
         output = bounded_run([guest_exec.LXC_ATTACH, "-n", str(vmid), "--clear-env",
@@ -151,5 +151,5 @@ def preview(vmid, key=None, instance=None):
             sources.append({"key": "journal", "path": "journalctl"})
         return {"instance": current, "files": sources}
     if key == "journal":
-        return _journal_preview(output)
+        return journal_preview(output)
     return {"text": _plain(output).rstrip("\n")}
