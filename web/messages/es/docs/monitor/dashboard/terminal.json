@@ -36,8 +36,8 @@
   "gridAlt": "Pestaña Terminal de ProxMenux Monitor — vista en rejilla con cuatro terminales del host ejecutando ls, configuración de red, iftop y el menú principal de ProxMenux uno al lado del otro",
   "gridCaption": "Vista en rejilla (4 / 4 terminales): cuatro PTY independientes en paralelo, con listado de directorio, <code>/etc/network/interfaces</code>, <code>iftop</code> y el menú principal de ProxMenux. Alterna entre rejilla y pestañas con el selector de disposición de la barra.",
   "keyboard": {
-    "heading": "Botones de teclado para dispositivos móviles",
-    "intro": "Los teclados de móvil y tablet suelen carecer de ESC, TAB, flechas y combinaciones de modificadores. Estas teclas son necesarias para manejar <code>vim</code>, <code>nano</code>, <code>htop</code> o menús TUI. Terminal añade botones táctiles debajo cuando la pantalla es pequeña o el dispositivo admite interacción táctil:",
+    "heading": "Botones del teclado del terminal",
+    "intro": "La pestaña Terminal, la consola de los LXC y las ventanas de scripts interactivos comparten una barra de teclas. Por defecto aparece con un ancho inferior a 768 px y en pantallas táctiles de 768 a 1366 px. Para verla también en el escritorio, ve a Ajustes → Miscelánea, pulsa Editar, activa «Mostrar los botones del teclado del terminal en todos los dispositivos» y guarda los cambios. La preferencia se aplica al navegador actual. El menú Ctrl también permite copiar la selección y pegar.",
     "headerButton": "Botón",
     "headerSends": "Envía",
     "headerUse": "Uso típico",
@@ -54,7 +54,7 @@
       },
       {
         "button": "↑ ↓ ← →",
-        "sends": "\\x1bO[ABCD]",
+        "sends": "CSI: \\x1b[ + A/B/D/C · DECCKM: \\x1bO + A/B/D/C",
         "use": "Historial de la shell, movimiento del cursor, navegación de menús."
       },
       {
@@ -68,9 +68,10 @@
         "useRich": true
       }
     ],
-    "ctrlIntro": "Tres secuencias de control:",
+    "ctrlIntro": "Cuatro secuencias de control:",
     "ctrlItems": [
       "<code>Ctrl+C</code> — cancelar / interrumpir el comando en ejecución (<code>\\x03</code>).",
+      "<code>Ctrl+D</code> — indicar el fin de la entrada (<code>\\x04</code>).",
       "<code>Ctrl+X</code>: salir de <code>nano</code> (<code>\\x18</code>).",
       "<code>Ctrl+R</code>: búsqueda inversa en el historial de bash (<code>\\x12</code>)."
     ],

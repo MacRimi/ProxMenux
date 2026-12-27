@@ -3573,6 +3573,11 @@
       "saveFailed": "Nepodarilo sa uložiť vylúčenie disku.",
       "help": "Z vylúčeného disku sa plánovane nečíta teplota ani údaje SMART. Pri otvorení podrobností SMART sa však disk načíta."
     },
+    "miscellaneous": {
+      "title": "Rôzne",
+      "description": "Zobraziť ESC, TAB, šípky, Enter a Ctrl aj v prehliadačoch na počítačoch, nielen na telefónoch a tabletoch.",
+      "showTerminalKeys": "Zobraziť klávesy terminálu na všetkých zariadeniach"
+    },
     "storageDisplay": {
       "title": "Zobrazenie úložiska",
       "description": "Nastavenie zobrazenia diskov na stránke Úložisko",
@@ -7220,6 +7225,10 @@
     ]
   },
   "scriptTerminal": {
+    "arrowUp": "Šípka nahor",
+    "arrowDown": "Šípka nadol",
+    "arrowLeft": "Šípka doľava",
+    "arrowRight": "Šípka doprava",
     "processing": "Spracúvam...",
     "controlSequences": "Riadiace skratky",
     "cancelInterrupt": "Zrušiť/prerušiť",

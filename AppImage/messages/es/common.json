@@ -3575,6 +3575,11 @@
       "saveFailed": "No se pudieron guardar las exclusiones de discos.",
       "help": "Un disco excluido no recibe lecturas periódicas de temperatura ni de SMART —ni siquiera la consulta de su estado de energía—, así que el Monitor no lo consulta en absoluto. Abrir sus detalles SMART sí lo lee."
     },
+    "miscellaneous": {
+      "title": "Miscelánea",
+      "description": "Muestra ESC, TAB, las flechas, Enter y Ctrl también en navegadores de escritorio, además de en móviles y tabletas.",
+      "showTerminalKeys": "Mostrar los botones del teclado del terminal en todos los dispositivos"
+    },
     "storageDisplay": {
       "title": "Vista de almacenamiento",
       "description": "Cambia cómo se distribuyen los discos en la página Almacenamiento",
@@ -7222,6 +7227,10 @@
     ]
   },
   "scriptTerminal": {
+    "arrowUp": "Flecha arriba",
+    "arrowDown": "Flecha abajo",
+    "arrowLeft": "Flecha izquierda",
+    "arrowRight": "Flecha derecha",
     "processing": "Procesando...",
     "controlSequences": "Secuencias de control",
     "cancelInterrupt": "Cancelar/Interrumpir",
