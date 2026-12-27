@@ -51,6 +51,7 @@ function UpdatesList({ open, onOpenChange, updatesCheck }: Required<AvailableUpd
     checked.current = updatesCheck.result
     if (!updatesCheck.result) return
     setData(updatesCheck.result)
+    setLoading(false)
     setError(null)
   }, [updatesCheck.result])
 
@@ -61,13 +62,14 @@ function UpdatesList({ open, onOpenChange, updatesCheck }: Required<AvailableUpd
     }
     let cancelled = false
     const before = checked.current
+    // A check that finished meanwhile already brought a newer list.
+    const isCurrent = () => !cancelled && checked.current === before
     setLoading(true)
     setError(null)
     fetchApi<UpdatesResponse>("/api/system/updates")
-      // A check that finished meanwhile already brought a newer list.
-      .then((res) => { if (!cancelled && checked.current === before) setData(res) })
-      .catch(() => { if (!cancelled) setError(t("overview.updates.loadFailed")) })
-      .finally(() => { if (!cancelled) setLoading(false) })
+      .then((res) => { if (isCurrent()) setData(res) })
+      .catch(() => { if (isCurrent()) setError(t("overview.updates.loadFailed")) })
+      .finally(() => { if (isCurrent()) setLoading(false) })
     return () => { cancelled = true }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
