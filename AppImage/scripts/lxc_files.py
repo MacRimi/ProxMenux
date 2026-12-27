@@ -118,10 +118,14 @@ def _instance(vmid):
 
 # dpkg logs local wall time, so convert the server-validated archive timestamp
 # inside the same CT. Never send a caller-supplied path, command or date.
-_DPKG = """
-/usr/bin/date -d "@$2" '+%F %T' || exit 1
-/usr/bin/date '+%F %T' || exit 1
-""" + _READ
+# Status and configure lines would push older actions out of a plain tail.
+_DPKG = _CHECK + """
+date -d "@$2" '+%F %T' || exit 1
+date '+%F %T' || exit 1
+readable "$1" || exit 1
+{ grep -a -E '^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9:]{8} (install|upgrade|remove|purge) ' "$1" ||
+    [ $? -eq 1 ] || echo '!'; } | tail -n 200
+"""
 _ACTION = re.compile(r"(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) (install|upgrade|remove|purge) "
                      r"([a-z0-9][a-z0-9+.-]{0,254}(?::[a-z0-9-]{1,32})?) ", re.ASCII)
 
@@ -138,8 +142,8 @@ def dpkg_since(vmid, config, timestamp):
         if _instance(vmid) != instance or "\x00" in output:
             raise Unavailable
         start, end, *lines = output.splitlines()
-        if (len(lines) > 200 or not all(re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9:]{8}", s)
-                                       for s in (start, end)) or
+        if (len(lines) > 200 or "!" in lines
+                or not all(re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9:]{8}", s) for s in (start, end)) or
                 datetime.fromisoformat(start) > datetime.fromisoformat(end)):
             raise Unavailable
         events = []

@@ -362,7 +362,7 @@ class HistoryTests(unittest.TestCase):
         self.assertEqual(events[1], {"time": "2026-12-27 17:01:04", "action": "upgrade", "package": "libtwo++:amd64"})
         argv = self.run.call_args.args[0]
         self.assertEqual(argv[-2:], ["/var/log/dpkg.log", "1798387200"])
-        self.assertIn(lxc_files._READ, argv[-4])
+        self.assertEqual(argv[-6:-2], ["/bin/sh", "-c", lxc_files._DPKG, "read"])
         self.assertEqual(self.read(output), events)
         # A freshly rotated log contains no entries from the previous file.
         self.assertEqual(self.read(self.clock), [])
@@ -378,6 +378,26 @@ class HistoryTests(unittest.TestCase):
         self.instance.side_effect = ["first", "second"]
         with self.assertRaises(lxc_files.Unavailable):
             self.read(self.clock)
+        self.instance.side_effect = None
+        with self.assertRaises(lxc_files.Unavailable):
+            self.read(self.clock + "2026-12-27 17:01:03 install one:all <none> 1\n!\n")
+
+    @unittest.skipUnless(subprocess.run(["date", "-d", "@0"], capture_output=True).returncode == 0, "GNU date")
+    def test_script_keeps_the_last_200_actions_not_the_last_200_lines(self):
+        with tempfile.TemporaryDirectory() as folder:
+            log = Path(folder) / "dpkg.log"
+            rows = [f"2026-12-27 17:{n // 60:02}:{n % 60:02} upgrade pkg{n}:amd64 1 2" for n in range(250)]
+            log.write_text("".join(row + "\n2026-12-27 17:59:59 status installed pkg:amd64 2\n" for row in rows))
+            stamp = subprocess.run(["date", "-d", "2026-12-27 17:00:00", "+%s"], capture_output=True,
+                                   text=True, check=True, env={"PATH": "/usr/bin:/bin"}).stdout.strip()
+            output = subprocess.run(["/bin/sh", "-c", lxc_files._DPKG, "read", str(log), stamp],
+                                    capture_output=True, text=True, check=True, env={}).stdout.splitlines()
+            self.assertEqual(output[0], "2026-12-27 17:00:00")
+            self.assertEqual(output[2:], rows[-200:])
+            log.write_text("2026-12-27 17:00:01 status installed pkg:amd64 2\n")
+            output = subprocess.run(["/bin/sh", "-c", lxc_files._DPKG, "read", str(log), stamp],
+                                    capture_output=True, text=True, check=True, env={}).stdout.splitlines()
+            self.assertEqual(len(output), 2)
 
 
 class RouteTests(unittest.TestCase):

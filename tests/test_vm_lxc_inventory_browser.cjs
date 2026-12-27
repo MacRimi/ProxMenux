@@ -689,7 +689,7 @@ async function verifyBackupComparison() {
       await waitFor(`${dialog}.textContent.includes("Cannot read package history")`)
       assert.equal(await evaluate(`${dialog}.textContent.includes("private detail") || ${dialog}.textContent.includes("fixture:amd64")`), false)
       await click(read)
-      await waitFor(`${dialog}.textContent.includes("No later package actions")`)
+      await waitFor(`${dialog}.textContent.includes("No package actions after this backup")`)
     } else assert.equal(await evaluate(`Boolean(${read})`), false)
     await choose(0, "00:00:15")
     await waitFor(`${dialog}.querySelector('[role=alert]')?.textContent.includes("Refresh the list")`)
