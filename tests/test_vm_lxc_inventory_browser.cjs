@@ -2127,6 +2127,33 @@ async function run() {
   await click(settings)
   assert.equal((await headers()).length,13)
 
+  // Touch devices such as iPad keep a larger resize target.
+  await send("Emulation.setDeviceMetricsOverride", { width: 1024, height: 834, deviceScaleFactor: 1, mobile: true })
+  await send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 })
+  await waitFor("innerWidth===1024")
+  const touchResize = `(${sortButton("type")}).parentElement.querySelector('[aria-keyshortcuts="ArrowLeft ArrowRight"]')`
+  await waitFor(`matchMedia("(pointer: coarse)").matches`)
+  assert.equal(await evaluate(`(${touchResize}).getBoundingClientRect().width`), 24)
+  const resizeStart = await evaluate(`(() => {
+    const handle = ${touchResize};
+    const rect = handle.getBoundingClientRect();
+    return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2,
+      width: handle.parentElement.getBoundingClientRect().width };
+  })()`)
+  await send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: resizeStart.x, y: resizeStart.y }] })
+  for (const step of [1, 2, 3, 4]) {
+    await send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: resizeStart.x + step * 7, y: resizeStart.y }] })
+    await new Promise(resolve => setTimeout(resolve, 30))
+  }
+  await send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+  await waitFor(`JSON.parse(localStorage.getItem('proxmenux.vmListLayout.v1')).widths.type > ${Math.round(resizeStart.width) + 16}`)
+  const touchWidth = await evaluate(`(${sortButton("type")}).parentElement.getBoundingClientRect().width`)
+  assert.ok(touchWidth >= Math.round(resizeStart.width) + 16, `Touch resize: ${touchWidth} vs ${resizeStart.width}`)
+  console.log("Tablet touch: dragged a 24 px divider and saved the new column width")
+  await send("Emulation.setTouchEmulationEnabled", { enabled: false })
+  await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 960, deviceScaleFactor: 1, mobile: false })
+  await waitFor("innerWidth===1440")
+
   for (const width of [1194,1024,834,768]) {
     await send("Emulation.setDeviceMetricsOverride", { width, height: 834, deviceScaleFactor: 1, mobile: false })
     await waitFor(`innerWidth===${width}`)
@@ -2171,6 +2198,7 @@ async function run() {
         phoneColumns:[...row.children].filter(el=>el.id).length
       };
     })()`)
+    assert.equal(await evaluate(`[...${region}.querySelectorAll('[aria-keyshortcuts="ArrowLeft ArrowRight"]')].some(el => el.getClientRects().length)`), false)
     // A phone shows the name and its own columns: CPU, memory and disk by default.
     assert.deepEqual(frame,{noNestedScroll:true,rowHeight:44,rowFits:true,cardFits:true,phoneColumns:4})
     console.log("Mobile width",width,"fits with the phone columns")

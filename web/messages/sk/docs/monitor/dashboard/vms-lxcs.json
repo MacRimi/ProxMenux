@@ -48,7 +48,7 @@
     ],
     "clickHint": "Kliknutie na riadok otvorí podrobnosti, či systém beží alebo je zastavený.",
     "columnsTitle": "Zobrazenie obrazu alebo operačného systému",
-    "columnsBody": "Tento stĺpec je predvolene skrytý. V kompaktnom zozname otvorte <strong>Nastavenie stĺpcov</strong> a v časti <strong>Viditeľné stĺpce</strong> začiarknite <strong>Obraz / OS</strong>. Na mobile podľa potreby skryte iné stĺpce, aby ste uvoľnili miesto. Na zoradenie použite <strong>Zoradiť</strong>.",
+    "columnsBody": "Tento stĺpec je predvolene skrytý. V kompaktnom zozname otvorte <strong>Nastavenie stĺpcov</strong> a v časti <strong>Viditeľné stĺpce</strong> začiarknite <strong>Obraz / OS</strong>. Na mobile podľa potreby skryte iné stĺpce, aby ste uvoľnili miesto. Na zoradenie použite <strong>Zoradiť</strong>. Ak v hlavičke vidíte oddeľovače stĺpcov, potiahnutím upravíte šírku stĺpcov. Funguje to aj na dotykových obrazovkách, napríklad na iPade.",
     "columnsItems": [
       "<strong>Hostia OCI</strong> — skrátený odkaz na obraz bez registra, menného priestoru a digestu, so zachovaním presnej značky (napríklad <code>cloudflared-web:latest</code> alebo <code>qbittorrent:5.3.1_v2.1.3-ls491</code>). Pri prejdení myšou sa zobrazí úplný odkaz aj s digestom, ak je uložený.",
       "<strong>Hostia LXC</strong> — čitateľný názov distribúcie z <code>/etc/os-release</code> (napríklad <code>Debian 13</code>, <code>Ubuntu 24.04</code> alebo <code>Alpine 3.20.2</code>), aktualizovaný pri každej kontrole aktualizácií; zastavený hosť si môže zachovať poslednú známu hodnotu. Názov sa zobrazí, keď je zapnutá <strong>Kontrola aktualizácií v LXC</strong> a distribúcia je Debian, Ubuntu, Alpine alebo založená na Debiane; inak stĺpec zobrazí <code>—</code>.",
