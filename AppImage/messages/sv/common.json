@@ -1427,7 +1427,7 @@
     "files": {
       "title": "Filer",
       "hint": "Vissa systemfiler och loggar kan förhandsvisas i skrivskyddat läge.",
-      "select": "Välj en fil.",
+      "select": "Välj en fil för att förhandsvisa den. Du kan fälla ihop mapparna.",
       "empty": "Inga filer som stöds hittades.",
       "error": "Förhandsvisningen är inte tillgänglig. Uppdatera listan och försök igen.",
       "filter": "Filtrera rader",

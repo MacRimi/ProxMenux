@@ -1427,7 +1427,7 @@
     "files": {
       "title": "Arquivos",
       "hint": "Visualização somente leitura de alguns arquivos e registros do sistema.",
-      "select": "Escolha um arquivo.",
+      "select": "Selecione um arquivo para ver o conteúdo. Você pode recolher as pastas.",
       "empty": "Nenhum arquivo compatível encontrado.",
       "error": "Visualização indisponível. Atualize a lista e tente novamente.",
       "filter": "Filtrar linhas",

@@ -1427,7 +1427,7 @@
     "files": {
       "title": "Dateien",
       "hint": "Ausgewählte Systemdateien und Protokolle können nur gelesen werden.",
-      "select": "Datei auswählen.",
+      "select": "Wähle eine Datei für die Vorschau aus. Du kannst Ordner einklappen.",
       "empty": "Keine unterstützten Dateien gefunden.",
       "error": "Vorschau nicht verfügbar. Liste aktualisieren und erneut versuchen.",
       "filter": "Zeilen filtern",

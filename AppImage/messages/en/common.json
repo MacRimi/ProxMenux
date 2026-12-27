@@ -1957,7 +1957,7 @@
     "files": {
       "title": "Files",
       "hint": "Read-only previews of selected system files and logs.",
-      "select": "Choose a file.",
+      "select": "Select a file to preview it. You can collapse folders.",
       "empty": "No supported files found.",
       "error": "Preview unavailable. Refresh the list and try again.",
       "filter": "Filter lines",

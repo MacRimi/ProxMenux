@@ -13,6 +13,45 @@ import { Input } from "./ui/input"
 type GuestFile = { key: string, path: string }
 type Listing = { instance: string, files: GuestFile[] }
 
+// Group only the fixed sources in the listing. Opening a directory never
+// asks the host or the guest for a path. journalctl stays at the root.
+function FileFolders({ files, active, onOpen, prefix = "" }: {
+  files: GuestFile[], active: string, onOpen: (key: string) => void, prefix?: string
+}) {
+  const folders = new Map<string, GuestFile[]>()
+  const leaves: GuestFile[] = []
+  for (const file of files) {
+    const slash = file.path.indexOf("/", prefix.length || 1)
+    if (slash < 0) {
+      leaves.push(file)
+    } else {
+      const folder = file.path.slice(0, slash + 1)
+      if (!folders.has(folder)) folders.set(folder, [])
+      folders.get(folder)!.push(file)
+    }
+  }
+  return (
+    <>
+      {Array.from(folders, ([folder, children]) => (
+        <details key={folder} open>
+          <summary title={folder.slice(0, -1)} className="cursor-pointer rounded px-2 py-1 font-mono text-xs font-semibold hover:bg-muted">
+            {folder.slice(prefix.length, -1)}
+          </summary>
+          <div className="ml-3 border-l pl-1">
+            <FileFolders files={children} active={active} onOpen={onOpen} prefix={folder} />
+          </div>
+        </details>
+      ))}
+      {leaves.map(entry => (
+        <button key={entry.key} title={entry.path} onClick={() => onOpen(entry.key)} aria-pressed={active === entry.key}
+          className="block w-full rounded px-2 py-1.5 text-left font-mono text-xs hover:bg-muted aria-pressed:bg-muted aria-pressed:font-semibold aria-pressed:text-primary">
+          <span className="sr-only">{prefix}</span>{entry.path.slice(prefix.length)}
+        </button>
+      ))}
+    </>
+  )
+}
+
 function CopyEditor({ text, path, download }: {
   text: string, path: string, download: (copy: string) => void
 }) {
@@ -378,12 +417,7 @@ export function LxcFilesPanel({ vmid }: { vmid: number }) {
         : !listing.files.length ? <p className="text-sm">{t("vmLxc.files.empty")}</p>
         : <div className="grid overflow-hidden rounded-lg border md:grid-cols-[auto_minmax(0,1fr)]">
           <div className="max-h-44 overflow-auto border-b p-1 md:max-h-none md:border-b-0 md:border-r">
-            {listing.files.map(entry => (
-              <button key={entry.key} onClick={() => open(entry.key)} aria-pressed={active === entry.key}
-                className="block w-full rounded px-3 py-2 text-left font-mono text-xs hover:bg-muted aria-pressed:bg-muted">
-                {entry.path}
-              </button>
-            ))}
+            <FileFolders files={listing.files} active={active} onOpen={open} />
           </div>
           <div className="min-w-0">
             <div className="flex overflow-x-auto border-b empty:hidden">

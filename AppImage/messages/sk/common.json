@@ -1646,7 +1646,7 @@
     "files": {
       "title": "Súbory",
       "hint": "Vybrané systémové súbory a denníky sú dostupné len na čítanie.",
-      "select": "Vyberte súbor.",
+      "select": "Výberom súboru zobrazíte jeho obsah. Priečinky môžete zbaliť.",
       "empty": "Nenašli sa žiadne podporované súbory.",
       "error": "Náhľad nie je dostupný. Obnovte zoznam a skúste to znova.",
       "filter": "Filtrovať riadky",
