@@ -8881,6 +8881,7 @@
       "notice": "The report stores configuration fingerprints, a marker for the current container instance and a count of processes killed for lack of memory. It also records the estimated start time and any matching start or reboot task type. TLS is optional for each LXC.",
       "tlsOpt": "Check the default TLS certificate on 127.0.0.1:443 inside LXC {id}",
       "oom": "OOM kills · {count}",
+      "oomIncrease": "OOM kills since baseline · +{count}",
       "unread": "Activity unavailable",
       "expired": "TLS expired · {date}",
       "soon": "TLS expires within 30 days · {date}",

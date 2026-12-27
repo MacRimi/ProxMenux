@@ -179,6 +179,9 @@ def compare(base, other):
     previous, current = before.get("lxc_activity"), after.get("lxc_activity")
     if not isinstance(previous, dict) or not isinstance(current, dict):
         return result
+    # A reference run can be newer than the report being viewed.
+    end, start = base.get("finished_at"), other.get("started_at")
+    ordered = type(end) is int and type(start) is int and 0 < end <= start
     for vmid, now in current.items():
         old = previous.get(vmid)
         if not all(isinstance(item, dict) and item.get("session")
@@ -191,6 +194,12 @@ def compare(base, other):
         if before.get("boot_id") and before.get("boot_id") == after.get("boot_id"):
             if old["session"] != now["session"]:
                 changed.append("session")
+            elif ordered:
+                # The cgroup counter is cumulative. A reset or a missing
+                # sample cannot tell us how many kills occurred in between.
+                prior, count = old.get("kills"), now.get("kills")
+                if type(prior) is int and type(count) is int and 0 <= prior < count < 10**15:
+                    result.setdefault("lxc_oom_increases", {})[vmid] = count - prior
         elif before.get("boot_id") and after.get("boot_id"):
             changed.append("nodeBoot")
         if changed:

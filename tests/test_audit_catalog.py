@@ -1662,6 +1662,28 @@ class LxcKernelTests(unittest.TestCase):
                     {"metadata": {"host": "node", "lxc_activity": {"101": {"session": "old"}}}}):
             self.assertEqual(groups(old, base), {})
 
+    def test_oom_increase_needs_two_ordered_readings_of_the_same_running_instance(self):
+        def run(count, start=120, host="node", boot="one", session="a" * 64):
+            item = {"config": activity._config(""), "session": session, "kills": count}
+            return {"started_at": start, "finished_at": start + 10, "metadata": {
+                "host": host, "boot_id": boot, "lxc_activity": {"101": item, "102": None}}}
+
+        def increases(base, other):
+            return activity.compare(base, other).get("lxc_oom_increases", {})
+
+        base = run(2, 100)
+        self.assertEqual(increases(base, run(5)), {"101": 3})
+        self.assertEqual(increases(run(0, 100), run(1)), {"101": 1})
+        for other in (run(2), run(1), run(5, 90), run(5, 105), run(5, host="another"),
+                      run(5, boot="two"), run(5, boot=None), run(5, session="b" * 64),
+                      run(5, session=None), {}, None):
+            self.assertEqual(increases(base, other), {})
+        for bad in (None, True, False, "4", 3.5, -1, 10**15):
+            self.assertEqual(increases(run(bad, 100), run(5)), {})
+            self.assertEqual(increases(base, run(bad)), {})
+        del base["metadata"]["lxc_activity"]["101"]["kills"]
+        self.assertEqual(increases(base, run(5)), {})
+
     def test_activity_key_changes_disclose_only_tracked_keys_and_interface_flag(self):
         def run(config, host="node"):
             item = {"config": activity._config(audit_lxc._active(config)), "session": "same"}

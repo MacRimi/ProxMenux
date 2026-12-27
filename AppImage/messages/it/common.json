@@ -8397,6 +8397,7 @@
       "notice": "Il rapporto memorizza le impronte della configurazione, un identificativo dell’istanza attuale e il numero di processi terminati per memoria insufficiente. Registra anche l’ora di avvio stimata e il tipo di attività di avvio o riavvio eventualmente corrispondente. La verifica TLS è facoltativa per ogni LXC.",
       "tlsOpt": "Verifica il certificato TLS predefinito di 127.0.0.1:443 nel LXC {id}",
       "oom": "Processi terminati per memoria insufficiente · {count}",
+      "oomIncrease": "Terminati per memoria insufficiente dalla verifica di riferimento · +{count}",
       "unread": "Attività non disponibile",
       "expired": "TLS scaduto · {date}",
       "soon": "TLS in scadenza entro 30 giorni · {date}",
