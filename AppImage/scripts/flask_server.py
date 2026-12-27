@@ -13786,11 +13786,12 @@ def api_create_backup(vmid):
 @app.route('/api/vms/<int:vmid>/backups/compare', methods=['GET'])
 @require_auth
 def api_compare_vm_backup(vmid):
-    """Compare one restore point against the current local VM or LXC, on demand."""
+    """Compare a restore point with this local guest or a second restore point."""
     try:
-        if (set(request.args) != {'kind', 'storage', 'volid'}
+        required = {'kind', 'storage', 'volid'}
+        if (set(request.args) not in (required, required | {'target_storage', 'target_volid'})
                 or any(len(request.args.getlist(key)) != 1 for key in request.args)):
-            raise BackupArchiveError("Select exactly one backup")
+            raise BackupArchiveError("Invalid backup comparison parameters")
         response = jsonify(compare_guest_backup(vmid, **request.args.to_dict()))
     except BackupArchiveError as error:
         response = jsonify({'error': str(error)})

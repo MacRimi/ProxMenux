@@ -131,11 +131,19 @@ async function respond({ requestId, request }) {
     assert.equal(request.method, "GET")
     const type = archive[1] === "100" ? "lxc" : "qemu"
     const snapshots = ["foreign", "recent", "older"].map((id, i) => ({
-      volid: "store:backup/" + id, storage: "store", date: id, size_human: "1 GB", protected: i === 1,
+      volid: "store:backup/" + id, storage: "store", date: "2026-12-27 00:00", timestamp: 1798329600 + 55 - 20 * i,
+      size_human: "1 GB", protected: i === 1,
       type: i ? type : type === "qemu" ? "lxc" : "qemu",
     }))
     if (!archive[2]) return reply(200, JSON.stringify({ backups: snapshots }), "application/json")
     const volid = url.searchParams.get("volid")
+    if (url.searchParams.has("target_volid")) {
+      assert.deepEqual(Object.fromEntries(url.searchParams), {
+        kind: type, storage: "store", volid: snapshots[2].volid, target_storage: "store", target_volid: snapshots[1].volid,
+      })
+      backupComparisons.push("older to recent")
+      return reply(200, JSON.stringify({ added: ["cores"], modified: [], removed: ["onboot"] }), "application/json")
+    }
     assert.deepEqual(Object.fromEntries(url.searchParams), { kind: type, storage: "store", volid })
     assert.ok(volid === snapshots[1].volid || volid === snapshots[2].volid)
     backupComparisons.push(volid)
@@ -646,6 +654,14 @@ async function verifyBackupComparison() {
   const action = `[...${firewallDialog}.querySelectorAll('button')].find(el => el.textContent.trim() === 'Compare settings')`
   const dialog = `document.querySelectorAll('[role=dialog]')[1]`
   const escape = () => send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 })
+  const choose = async (index, label) => {
+    await evaluate(`${dialog}.querySelectorAll('[role=combobox]')[${index}].dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}))`)
+    const option = `[...document.querySelectorAll('[role=option]')].find(item => item.textContent.includes(${JSON.stringify(label)}))`
+    await waitFor(`Boolean(${option})`)
+    assert.equal(await evaluate("document.querySelectorAll('[role=option]').length"), 2)
+    await click(option)
+    await waitFor("!document.querySelector('[role=option]')")
+  }
   for (const [name, expected] of [["demo-container-with-a-long-name", "Settings modified"], ["demo-running-vm", "No differences in the settings compared."]]) {
     const previous = backupComparisons.length
     await click(labelled("View details for " + name))
@@ -655,20 +671,24 @@ async function verifyBackupComparison() {
     assert.equal(backupComparisons.length, previous)
     await click(action)
     await waitFor(`${dialog}?.textContent.includes(${JSON.stringify(expected)})`)
-    await evaluate(`${dialog}.querySelector('[role=combobox]').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}))`)
-    const older = `[...document.querySelectorAll('[role=option]')].find(item => item.textContent.includes("older"))`
-    await waitFor(`Boolean(${older})`)
-    assert.equal(await evaluate("document.querySelectorAll('[role=option]').length"), 2)
-    await click(older)
+    await choose(0, "00:00:15")
     await waitFor(`${dialog}.querySelector('[role=alert]')?.textContent.includes("Refresh the list")`)
     assert.equal(await evaluate(`${dialog}.textContent.includes("private detail") || ${dialog}.textContent.includes(${JSON.stringify(expected)})`), false)
+    await choose(1, "00:00:35")
+    await waitFor(`${dialog}.textContent.includes("cores") && ${dialog}.textContent.includes("onboot")`)
+    assert.ok(await evaluate(`!${dialog}.querySelector('[role=alert]')`))
     await escape()
     await waitFor(`!${dialog}`)
-    assert.deepEqual(backupComparisons.slice(previous), ["store:backup/recent", "store:backup/older"])
+    await click(action)
+    await waitFor(`${dialog}?.textContent.includes(${JSON.stringify(expected)})`)
+    assert.ok(await evaluate(`!${dialog}.textContent.includes("onboot")`))
+    await escape()
+    await waitFor(`!${dialog}`)
+    assert.deepEqual(backupComparisons.slice(previous), ["store:backup/recent", "store:backup/older", "older to recent", "store:backup/recent"])
     await escape()
     await waitFor(`!${firewallDialog}`)
   }
-  console.log("Backups: VM and LXC, newest matching protected backup, changes, no changes, stale selection and Escape")
+  console.log("Backups: VM and LXC, current or protected target, same-minute snapshots, stale selection and Escape")
 }
 
 async function verifyFilePreview() {

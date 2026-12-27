@@ -221,6 +221,53 @@ class ComparisonTests(unittest.TestCase):
                     path.write_text(self.saved + "cores: 2\n")
                     self.assertEqual(self.compare(kind=kind, volume=volume)["added"], ["cores"])
 
+    def test_two_restore_points_use_the_selected_direction_and_one_inventory_per_storage(self):
+        target = self.saved.replace("512", "768") + "cores: 2\nargs: private\n"
+        source = self.saved + "swap: 16\n"
+        self.path.write_text(self.saved + "cpuunits: 101\n")
+        for volume in (OTHER, "pbs:backup/ct/100/2026-10-16T12:00:00Z"):
+            store = volume.split(":")[0]
+            row = dict(self.row, volid=volume)
+            inventories = [[self.row, row]] if store == "local" else [[self.row], [row]]
+            with self.subTest(volume=volume), patch.object(archives, "_node", return_value="pve1"), patch.object(
+                    archives, "_pvesh", side_effect=[*inventories, source, target]) as run:
+                diff = archives.compare_guest_backup(100, "lxc", "local", VOLUME,
+                                                     target_storage=store, target_volid=volume)
+                self.assertEqual(diff, {"added": ["cores"], "removed": ["swap"], "modified": ["memory"]})
+                self.assertEqual(run.call_count, len(inventories) + 2)
+                self.assertEqual([call.args[0][-1] for call in run.call_args_list[-2:]], [VOLUME, volume])
+
+    def test_invalid_or_duplicate_target_does_not_read_guest_data(self):
+        with patch.object(archives, "_pvesh") as run:
+            for store, volume in (("local", VOLUME), ("local", None), (None, OTHER), ("wrong", OTHER),
+                                  ("local", OTHER.replace("100", "101")), ("pbs", "pbs:backup/vm/100/x")):
+                with self.subTest(volume=volume), self.assertRaises(archives.BackupArchiveError):
+                    archives.compare_guest_backup(100, "lxc", "local", VOLUME,
+                                                  target_storage=store, target_volid=volume)
+            run.assert_not_called()
+
+    def test_both_backups_must_match_each_other_and_the_current_guest(self):
+        target = dict(self.row, volid=OTHER)
+        pair = [self.row, target]
+        foreign = self.saved.replace("abcdefghijklmnopqrst", "zzzzzzzzzzzzzzzzzzzz")
+        legacy = "meta: ctime=123\nmemory: 512\n"
+        for live, responses, code in (
+                (self.saved, [[self.row]], 409),
+                (self.saved, [[*pair, target]], 409),
+                (self.saved, [[self.row, dict(target, subtype="qemu")]], 409),
+                (self.saved, [pair, self.saved, "memory: 1024"], 422),
+                (self.saved, [pair, self.saved, foreign], 409),
+                (foreign, [pair, self.saved, self.saved], 409),
+                (legacy, [pair, self.saved, foreign], 409),
+                (self.saved, [pair, self.saved, archives.BackupArchiveError("private", 502)], 502)):
+            self.path.write_text(live)
+            with self.subTest(code=code), patch.object(archives, "_node", return_value="pve1"), patch.object(
+                    archives, "_pvesh", side_effect=responses) as run, self.assertRaises(archives.BackupArchiveError) as err:
+                archives.compare_guest_backup(100, "lxc", "local", VOLUME, target_storage="local", target_volid=OTHER)
+            self.assertEqual(err.exception.code, code)
+            self.assertEqual(run.call_count, len(responses))
+            self.assertNotIn("private", str(err.exception))
+
     def test_unavailable_stale_or_ambiguous_backup_is_not_extracted(self):
         for entries in ([], [self.row, self.row], [dict(self.row, content="images")], [dict(self.row, vmid=101)],
                         [dict(self.row, subtype="qemu")], [dict(self.row, volid=OTHER)]):
@@ -305,6 +352,22 @@ class RouteTests(unittest.TestCase):
         self.compare.assert_not_called()
         self.service.assert_not_called()
         self.status.assert_not_called()
+        self.invalidate.assert_not_called()
+
+    def test_second_volume_requires_both_parameters_and_backup_permission(self):
+        url = f"/api/vms/100/backups/compare?volid={VOLUME}&storage=local&kind=lxc"
+        pair = url + f"&target_storage=local&target_volid={OTHER}"
+        headers = {"Authorization": "Bearer backup"}
+        self.assertEqual(self.client.get(pair, headers={"Authorization": "Bearer operator"}).status_code, 403)
+        for invalid in (url + "&target_storage=local", url + f"&target_volid={OTHER}",
+                        pair + "&target_storage=local", pair + f"&target_volid={OTHER}"):
+            self.assertEqual(self.client.get(invalid, headers=headers).status_code, 400)
+        self.compare.assert_not_called()
+        response = self.client.get(pair, headers=headers)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.headers["Cache-Control"], "no-store")
+        self.compare.assert_called_once_with(100, volid=VOLUME, storage="local", kind="lxc",
+                                             target_storage="local", target_volid=OTHER)
         self.invalidate.assert_not_called()
 
     def test_comparison_requires_backup_permission_one_volume_and_no_cache(self):

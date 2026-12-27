@@ -7,7 +7,7 @@ const source = fs.readFileSync('AppImage/lib/guest-backup-archives.ts', 'utf8');
 const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
 const backup = { volid: 'local:backup/vzdump-lxc-100-fixture.tar.zst', storage: 'local' };
 
-async function run(responses, compare = false) {
+async function run(responses, compare = false, target) {
   const calls = [];
   const context = { exports: {}, AbortSignal, URLSearchParams, Date, setTimeout: callback => callback(), require: name => {
     assert.equal(name, './api-config');
@@ -23,7 +23,7 @@ async function run(responses, compare = false) {
   let results, error;
   try {
     const response = compare
-      ? await context.exports.compareGuestBackup(100, { ...backup, type: 'lxc' }, AbortSignal.timeout(1000))
+      ? await context.exports.compareGuestBackup(100, { ...backup, type: 'lxc' }, AbortSignal.timeout(1000), target)
       : await context.exports.deleteGuestBackups(100, [backup]);
     results = JSON.parse(JSON.stringify(response));
   }
@@ -62,6 +62,7 @@ function checkVerification(component) {
   }
 }
 
+process.exitCode = 1;
 (async () => {
   const changes = { added: ['mp0'], modified: ['memory'], removed: [] };
   const diff = await run([changes], true);
@@ -71,6 +72,18 @@ function checkVerification(component) {
   assert.equal(url.pathname, '/api/vms/100/backups/compare');
   assert.deepEqual(Object.fromEntries(url.searchParams), { kind: 'lxc', ...backup });
   assert.deepEqual(Object.keys(diff.calls[0].options), ['signal']);
+  const target = { type: 'lxc', storage: 'pbs', volid: 'pbs:backup/ct/100/2026-12-27T00:00:25Z', protected: true };
+  const pair = await run([changes], true, target);
+  assert.deepEqual(pair.results, changes);
+  assert.equal(pair.calls.length, 1);
+  assert.deepEqual(Object.fromEntries(new URL(pair.calls[0].path, 'https://fixture.invalid').searchParams),
+    { kind: 'lxc', ...backup, target_storage: target.storage, target_volid: target.volid });
+  assert.deepEqual(Object.keys(pair.calls[0].options), ['signal']);
+  for (const invalid of [{ ...backup, type: 'lxc' }, { ...target, type: 'qemu' }, { ...target, volid: '' }, { ...target, storage: '' }]) {
+    const refused = await run([], true, invalid);
+    assert.equal(refused.calls.length, 0);
+    assert.equal(refused.error.message, 'comparisonUnavailable');
+  }
   for (const response of [{}, { ...changes, modified: null }, { ...changes, removed: [1] }]) {
     assert.equal((await run([response], true)).error.message, 'comparisonUnavailable');
   }
@@ -151,5 +164,6 @@ function checkVerification(component) {
   const parent = fs.readFileSync('AppImage/components/virtual-machines.tsx', 'utf8');
   assert.ok(parent.includes('<GuestBackupList'));
   assert.ok(parent.includes('await fetchVmBackups(selectedVM.vmid, true)'));
-  console.log('PASS: native task completion, partial/unconfirmed outcomes, lost responses, no destructive retries, translated UI and forced refresh');
+  console.log('PASS: backup comparison targets, native task completion, partial/unconfirmed outcomes, lost responses, no destructive retries, translated UI and forced refresh');
+  process.exitCode = 0;
 })().catch(error => { console.error(error); process.exitCode = 1; });
