@@ -6,6 +6,7 @@ route decorators remain intact, authentication is a fixture passthrough.
 import ast
 from concurrent.futures import ThreadPoolExecutor
 import datetime
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -141,6 +142,8 @@ class ObservedStateRoutesTests(unittest.TestCase):
         for ctx in (
             patch.object(subprocess, "run", side_effect=run),
             patch.object(oci_instance_info, "ROOT", str(root / "instances")),
+            patch.object(oci_instance_info, "_conf_dir", return_value=root),
+            patch.object(managed, "_LXC_CONF_DIR", self.temp.name),
             patch.object(lxc_check_job, "LOCK_DIR", root),
             patch.object(lxc_check_job, "CONF_DIR", root),
             patch.object(lxc_check_job, "OCI_REGISTRY", root / "installed.json"),
@@ -345,6 +348,82 @@ class ObservedStateRoutesTests(unittest.TestCase):
         self.assertIn("apt list --upgradable", self.commands[1][-1])
         self.assertFalse(any("apt-get" in str(cmd) or "upgrade" in str(cmd) and "upgradable" not in str(cmd)
                              for cmd in self.commands))
+
+    def test_display_reuses_package_probe_and_survives_stop_but_not_vmid_reuse(self):
+        self.conf.write_text("meta: ctime=123\nrootfs: local:100/disk.raw,size=8G\n")
+        for release, label, family in (
+                ('ID=debian\nNAME="Debian GNU/Linux"\nVERSION_ID="12"', "Debian 12", "debian"),
+                ("ID=ubuntu\nVERSION_ID='24.04'", "Ubuntu 24.04", "ubuntu"),
+                ("ID=alpine\nNAME='Alpine Linux'\nVERSION_ID=3.20", "Alpine 3.20", "alpine"),
+                ('ID=linuxmint\nID_LIKE="ubuntu debian"\nNAME="Linux Mint"\nVERSION_ID=22',
+                 "Linux Mint 22", "debian")):
+            with self.subTest(label=label), patch.object(
+                    managed, "_run_pct_pkg_listing", return_value=(True, "", "")) as listing:
+                self.commands.clear()
+                self.release = release
+                self.clock.monotonic.return_value += 60
+                checked = self.client.post("/api/vms/100/updates/check").json["update_check"]
+                self.assertEqual(checked["os_family"], family)
+                self.assertEqual(checked["os_display"], label)
+                self.assertEqual(self.row()["image_os"], label)
+                self.assertEqual(len(self.commands), 1)
+                self.assertEqual(self.commands[0][-2:], ["cat", "/etc/os-release"])
+                listing.assert_called_once()
+
+        self.running = False
+        self.commands.clear()
+        self.assertEqual(self.row()["image_os"], "Linux Mint 22")
+        self.conf.write_text("meta: ctime=456\nrootfs: local:100/disk.raw,size=8G\n")
+        self.assertIsNone(self.row()["image_os"])
+        self.assertEqual(self.commands, [])
+
+    def test_scheduled_os_display_handles_missing_version_and_unreadable_release(self):
+        self.conf.write_text("meta: ctime=123\n")
+        self.release = "ID=ubuntu\n"
+        with patch.object(managed, "_refresh_lxc_pkg_cache_if_stale", return_value={}):
+            managed.check_for_updates()
+        self.assertEqual(managed.get_registry()["items"][0]["_os_display"], "Ubuntu")
+        self.assertEqual(self.row()["image_os"], "Ubuntu")
+        self.release = ""
+        managed.check_for_updates()
+        self.assertEqual(self.row()["image_os"], "Ubuntu")
+        self.assertTrue(self.row()["update_check"]["error"])
+
+    def test_post_update_handoff_keeps_display_when_guest_stops_before_storage(self):
+        import lxc_update_observation as handoff
+        self.conf.write_text("meta: ctime=123\nrootfs: local:100/disk.raw,size=8G\n")
+        self.release = 'ID=debian\nVERSION_ID=13'
+        with patch.object(handoff, "OBSERVATION_DIR", Path(self.temp.name) / "handoff"):
+            handoff.capture(100, "run-1")
+            self.running = False
+            self.commands.clear()
+            captured = handoff.read(100, "run-1")
+            self.assertTrue(managed.store_lxc_update_observation(100, captured))
+        stored = managed.get_registry()["items"][0]
+        self.assertEqual(stored["_os_family"], "debian")
+        self.assertEqual(stored["_os_display"], "Debian 13")
+        self.assertEqual(self.row()["image_os"], "Debian 13")
+        self.conf.write_text("meta: ctime=123\nrootfs: local:100/other.raw,size=8G\n")
+        self.assertIsNone(self.row()["image_os"])
+        self.assertEqual(self.commands, [])
+
+    def test_oci_reference_checks_live_identity_and_uses_the_members_own_contract(self):
+        import lxc_apps
+        installation = '01234567-89ab-cdef-0123-456789abcdef'
+        reference = 'lscr.io/linuxserver/qbittorrent:5.3.1_v2.1.3-ls491@sha256:' + 'f' * 64
+        self.conf.write_text(f"# proxmenux-instance={installation}\n")
+        self.record.parent.mkdir(parents=True)
+        record = {"schema_version": 1, "vmid": 100, "installation_id": installation,
+                  "status": "installed", "stack_member": {"name": "worker"},
+                  "template": {"container_contract": {"image": {"reference": reference}}}}
+        self.record.write_text(json.dumps(record))
+        self.assertEqual(lxc_apps.oci_image_reference(100), reference)
+        self.record.write_text(json.dumps({**record, "vmid": 101}))
+        self.assertIsNone(lxc_apps.oci_image_reference(100))
+        self.record.write_text(json.dumps(record))
+        self.conf.write_text(f"onboot: 0\n[old]\n# proxmenux-instance={installation}\n")
+        self.assertIsNone(lxc_apps.oci_image_reference(100))
+        self.assertEqual(self.commands, [])
 
     def test_per_guest_cooldown_and_inflight(self):
         self.assertEqual(self.client.post("/api/vms/100/updates/check").status_code, 200)

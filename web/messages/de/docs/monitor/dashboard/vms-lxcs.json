@@ -35,7 +35,7 @@
   },
   "inventory": {
     "heading": "Liste virtueller Maschinen und Container",
-    "intro": "Eine Reihe pro Gast. Die Liste stammt aus <code>/api/vms</code>, die <code>qm list</code> + <code>pct list</code> + <code>pvesh /cluster/resources</code> auf dem Host konsolidiert.",
+    "intro": "Eine Reihe pro Gast. Die Liste stammt aus <code>/api/vms</code>, die <code>qm list</code> + <code>pct list</code> + <code>pvesh /cluster/resources</code> auf dem Host konsolidiert. Aktivieren Sie in der kompakten Liste unter <strong>Sichtbare Spalten</strong> die Spalte <strong>Image / OS</strong>. Bewegen Sie den Mauszeiger über ein OCI-Image, um die vollständige Referenz zu sehen. Bei anderen LXC wird die Distribution angezeigt, bei VM das vom QEMU-Gastagenten gemeldete Betriebssystem. Nach dem Stoppen kann der letzte bekannte Wert erhalten bleiben. Ein Strich (—) steht für fehlende Daten.",
     "imageAlt": "Liste virtueller Maschinen und Container — eine Zeile pro Gast mit Status, Typabzeichen, Name, ID und Inline-CPU / Speicher / Festplattenprozentsatz",
     "imageCaption": "Das mobil optimierte Layout des Inventars - die gleichen Daten, die die Desktop-Ansicht zeigt, werden in einer einzigen Spalte neu gestapelt, wobei die Prozentsätze und Statusindikatoren kompakt gehalten werden.",
     "rowsIntro": "Jede Zeile zeigt:",

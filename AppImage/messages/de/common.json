@@ -2577,6 +2577,7 @@
       "columns": {
         "name": "Name",
         "type": "Typ · ID",
+        "imageOs": "Image / OS",
         "state": "Status",
         "tags": "Tags",
         "ip": "IP-Adresse",
@@ -2595,6 +2596,7 @@
       "expandVisible": "Sichtbar erweitern",
       "collapseVisible": "Reduzieren sichtbar",
       "visibleColumns": "Sichtbare Spalten",
+      "imageOsHelp": "Container-Image oder Betriebssystem der VM oder des LXC",
       "keepIdentity": "Name oder Typ · ID sichtbar halten.",
       "expandGuest": "{name} erweitern",
       "collapseGuest": "{name} reduzieren",

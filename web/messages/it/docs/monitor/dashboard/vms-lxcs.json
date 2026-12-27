@@ -35,7 +35,7 @@
   },
   "inventory": {
     "heading": "Elenco di macchine virtuali e container",
-    "intro": "Una fila per ospite. L'elenco è basato su <code>/api/vms</code>, che consolida <code>qm list</code> + <code>pct list</code> + <code>pvesh /cluster/resources</code> sull'host.",
+    "intro": "Una fila per ospite. L'elenco è basato su <code>/api/vms</code>, che consolida <code>qm list</code> + <code>pct list</code> + <code>pvesh /cluster/resources</code> sull'host. Nella lista compatta, attiva <strong>Immagine / SO</strong> in <strong>Colonne visibili</strong>. Passa il puntatore su un’immagine OCI per vedere il riferimento completo. Gli altri container LXC mostrano la distribuzione e le VM il sistema operativo segnalato dal QEMU Guest Agent. Dopo l’arresto può rimanere visibile l’ultimo valore noto. Un trattino (—) indica che non ci sono dati disponibili.",
     "imageAlt": "Elenco macchine e contenitori virtuali — una riga per ospite con stato, tipo distintivo, nome, ID e in linea CPU / percentuali di memoria / disco",
     "imageCaption": "Il layout ottimizzato per dispositivi mobili dell'inventario — gli stessi dati mostrati dalla vista desktop, riprodotto in una singola colonna con le percentuali e gli indicatori di stato mantenuti compatti.",
     "rowsIntro": "Ogni riga mostra:",

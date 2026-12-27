@@ -2730,6 +2730,7 @@
       "columns": {
         "name": "Nombre",
         "type": "Tipo · ID",
+        "imageOs": "Imagen / SO",
         "state": "Estado",
         "tags": "Etiquetas",
         "ip": "Dirección IP",
@@ -2748,6 +2749,7 @@
       "expandVisible": "Expandir las visibles",
       "collapseVisible": "Contraer las visibles",
       "visibleColumns": "Columnas visibles",
+      "imageOsHelp": "Imagen del contenedor o sistema operativo de la VM o el LXC",
       "keepIdentity": "Deja visible el nombre o el tipo · ID.",
       "expandGuest": "Expandir {name}",
       "collapseGuest": "Contraer {name}",

@@ -2729,6 +2729,7 @@
       "columns": {
         "name": "Имя",
         "type": "Тип · Идентификатор",
+        "imageOs": "Образ / ОС",
         "state": "Статус",
         "tags": "Теги",
         "ip": "IP-адрес",
@@ -2747,6 +2748,7 @@
       "expandVisible": "Развернуть видимый",
       "collapseVisible": "Свернуть видимым",
       "visibleColumns": "видимые столбцы",
+      "imageOsHelp": "Образ контейнера или операционная система ВМ или LXC",
       "keepIdentity": "Держите имя или тип · Идентификатор видимым.",
       "expandGuest": "развернуть {name}",
       "collapseGuest": "Свернуть {name}",

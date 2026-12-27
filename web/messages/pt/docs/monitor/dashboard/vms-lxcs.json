@@ -35,7 +35,7 @@
   },
   "inventory": {
     "heading": "Lista de máquinas virtuais e contêineres",
-    "intro": "Uma fila por convidado. A lista é de origem única a partir de <code>/api/vms</code>, que consolida <code>qm list</code> + <code>pct list</code> + <code>pvesh /cluster/resources</code> no host.",
+    "intro": "Uma fila por convidado. A lista é de origem única a partir de <code>/api/vms</code>, que consolida <code>qm list</code> + <code>pct list</code> + <code>pvesh /cluster/resources</code> no host. Na lista compacta, ative <strong>Imagem / SO</strong> em <strong>colunas visíveis</strong>. Passe o cursor sobre uma imagem OCI para ver a referência completa. Os restantes LXC mostram a distribuição e as VM mostram o sistema operativo indicado pelo agente QEMU. O último valor conhecido pode continuar visível após a paragem. Um travessão (—) indica que não há dados disponíveis.",
     "imageAlt": "Lista de máquinas virtuais e contêineres — uma linha por sistema, com estado, tipo, nome, ID e porcentagens CPU/memória/disco",
     "imageCaption": "O layout otimizado para dispositivos móveis do inventário — os mesmos dados que a área de trabalho mostra, recolocado em uma única coluna com as porcentagens e indicadores de status mantidos compactos.",
     "rowsIntro": "Cada linha mostra:",

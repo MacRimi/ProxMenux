@@ -21,12 +21,158 @@ from flask import Flask, jsonify, request
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 import guest_exec  # noqa: E402
+import vm_os_cache  # noqa: E402
 from guest_backup_archives import BUILTIN_BACKUP_TYPES  # noqa: E402
 import lxc_mount_points  # noqa: E402
 
 
 def completed(stdout, returncode=0):
     return subprocess.CompletedProcess([], returncode, stdout=stdout, stderr="")
+
+
+class VmOsTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        names = {"get_proxmox_vms", "_handle_guest_lifecycle", "_vm_disk_refresh_one", "_vm_disk_refresher_loop"}
+        nodes = [n for n in ast.parse((SCRIPTS / "flask_server.py").read_text()).body
+                 if isinstance(n, ast.FunctionDef) and n.name in names]
+        cls.code = compile(ast.Module(body=nodes, type_ignores=[]), "vm inventory", "exec")
+
+    def setUp(self):
+        for name, value in (("_reports", {}), ("_pending", {}), ("_refresh_at", 0.0),
+                            ("refresh_requested", threading.Event())):
+            self.enterContext(patch.object(vm_os_cache, name, value))
+        self.config = self.enterContext(patch.object(vm_os_cache.pve_mirror, "read_guest_config",
+                                                     return_value="agent: enabled=1\nmeta: ctime=123\n"))
+        self.running = self.enterContext(patch.object(vm_os_cache.pve_mirror, "qemu_running", return_value=True))
+        self.cmd = self.enterContext(patch.object(vm_os_cache.subprocess, "run",
+                                                  return_value=completed('{"pretty-name":"Guest OS 1"}')))
+        self.vm = {"node": "pve", "type": "qemu", "vmid": 101, "status": "running"}
+        self.resources = [self.vm]
+        self.scope = {
+            "vm_os_cache": vm_os_cache, "_get_lxc_update_status_map": lambda: {},
+            "_get_lxc_app_watch_map": lambda: {}, "_get_lxc_docker_inventory_map": lambda: {},
+            "get_proxmox_node_name": lambda: "pve", "_get_cached_vm_list_search_notes": lambda *_: {},
+            "get_cached_pvesh_cluster_resources_vm": lambda: self.resources, "get_cached_vm_disk": lambda _: None,
+            "_guest_lifecycle_lock": threading.RLock(), "_guest_modal_cache_revision": {}, "_guest_modal_cache_epoch": 1,
+            "_pvesh_cache": {}, "_vm_cache_invalidate": lambda *_: None, "_vm_disk_cache": {},
+            "_schedule_started_guest_refresh": lambda *_: None, "_publish_guest_modal_cache_revision": lambda *_: None,
+            "_oci_operation_running": lambda _: True,
+        }
+        exec(self.code, self.scope)
+
+    def test_guest_list_is_passive_and_never_uses_a_stale_lxc_entry_for_a_vm(self):
+        self.scope["_get_lxc_update_status_map"] = lambda: {"101": {"os_display": "Debian 13"}}
+        rows = self.scope["get_proxmox_vms"]
+        self.assertIsNone(rows()[0]["image_os"])
+        self.cmd.assert_not_called()
+        vm_os_cache.refresh(101, "pve")
+        self.cmd.assert_called_once_with(["qm", "guest", "cmd", "101", "get-osinfo"],
+                                         capture_output=True, text=True, timeout=3)
+        for status in ("running", "running", "stopped"):
+            self.vm["status"] = status
+            self.assertEqual(rows()[0]["image_os"], "Guest OS 1")
+        self.assertEqual(self.cmd.call_count, 1)
+        self.config.return_value = "agent: 1\nmeta: ctime=456"
+        self.assertIsNone(rows()[0]["image_os"])
+
+    def test_no_agent_unknown_identity_and_stopped_guest_are_not_probed(self):
+        for text in (None, "agent: 0\nmeta: ctime=123", "agent: 1"):
+            self.config.return_value = text
+            vm_os_cache.refresh(101, "pve")
+        self.config.return_value = "agent: 1\nvmgenid: example"
+        self.running.return_value = False
+        vm_os_cache.refresh(101, "pve")
+        self.cmd.assert_not_called()
+
+    def test_failure_does_not_keep_an_old_report_and_recovery_can_retry(self):
+        for failure in (completed("{}", 1), completed("bad"), completed("[]"),
+                        completed('{"name":42}'), subprocess.TimeoutExpired("qm", 3)):
+            self.cmd.side_effect = [completed('{"name":"Guest","version-id":"2"}'), failure]
+            vm_os_cache.refresh(101, "pve")
+            self.assertEqual(vm_os_cache.cached(101, "pve"), "Guest 2")
+            vm_os_cache.refresh(101, "pve", force=True)
+            self.assertIsNone(vm_os_cache.cached(101, "pve"))
+
+    def test_disabled_agent_reuse_and_eviction(self):
+        for vmid in (101, 102, 103):
+            vm_os_cache.refresh(vmid, "pve")
+        self.config.return_value = "agent: 0\nmeta: ctime=123"
+        self.assertIsNone(vm_os_cache.cached(101, "pve"))
+        vm_os_cache.retain({101, 102})
+        self.assertEqual(set(vm_os_cache._reports), {101, 102})
+
+    def test_wakeup_coinciding_with_regular_sweep_and_unavailable_agent_backoff(self):
+        self.cmd.side_effect = [completed("{}"), completed('{"name":"new"}')]
+        vm_os_cache.refresh(101, "pve")
+        vm_os_cache.refresh(101, "pve")
+        self.assertEqual(self.cmd.call_count, 1)
+        vm_os_cache.request_refresh()
+        vm_os_cache.refresh_requested.clear()
+        vm_os_cache.refresh(101, "pve")
+        self.assertEqual(vm_os_cache.cached(101, "pve"), "new")
+
+    def test_check_cycle_wakes_the_worker_without_probing_inline(self):
+        import managed_installs
+        with patch.object(managed_installs, "_read_registry", return_value={"items": []}), \
+                patch.object(managed_installs, "_write_registry"):
+            for manual in (True, False):
+                vm_os_cache.refresh_requested.clear()
+                managed_installs.check_for_updates(force=manual)
+                self.assertTrue(vm_os_cache.refresh_requested.is_set())
+        self.cmd.assert_not_called()
+
+    def test_sidecar_image_overrides_an_old_distribution_without_a_guest_probe(self):
+        self.scope.update(_get_lxc_app_watch_map=lambda: {"101": [{"installed_via": "oci_image"}]},
+                          _get_lxc_update_status_map=lambda: {"101": {"os_display": "Debian 13"}},
+                          _fast_guest_status=lambda *_: "stopped", _observe_guest_app_source=lambda _: None)
+        self.vm["type"] = "lxc"
+        image = "registry.example/a/image:1.2.3@sha256:" + "a" * 64
+        apps = SimpleNamespace(oci_image_reference=lambda _: image)
+        with patch.dict(sys.modules, {"lxc_apps": apps}):
+            self.assertEqual(self.scope["get_proxmox_vms"]()[0]["image_os"], image)
+            apps.oci_image_reference = lambda _: None
+            self.assertIsNone(self.scope["get_proxmox_vms"]()[0]["image_os"])
+        self.cmd.assert_not_called()
+
+    def test_stop_retains_a_report_but_destroy_restart_and_replacement_discard_late_results(self):
+        lifecycle = self.scope["_handle_guest_lifecycle"]
+        vm_os_cache.refresh(101, "pve")
+        lifecycle("101", "qemu", "stop")
+        self.assertEqual(vm_os_cache.cached(101, "pve"), "Guest OS 1")
+        for action in ("reboot", "start", "destroy"):
+            def during_probe(*_, **kwargs):
+                lifecycle("101", "qemu", action)
+                return completed('{"name":"late"}')
+            self.cmd.side_effect = during_probe
+            vm_os_cache.refresh(101, "pve", force=True)
+            self.assertIsNone(vm_os_cache.cached(101, "pve"))
+        self.cmd.side_effect = None
+        self.config.side_effect = ["agent: 1\nmeta: ctime=1", "agent: 1\nmeta: ctime=2"]
+        vm_os_cache.refresh(101, "pve")
+        self.assertNotIn(101, vm_os_cache._reports)
+
+    def test_explicit_wakeup_does_not_repeat_disk_probes_or_visit_other_nodes(self):
+        self.resources.extend([dict(self.vm, vmid=102, node="other"), dict(self.vm, vmid=103, status="stopped"),
+                               dict(self.vm, vmid=104, type="lxc"), dict(self.vm, vmid=105)])
+        disks = []
+        self.scope.update(time=SimpleNamespace(time=time.time, monotonic=time.monotonic, sleep=lambda _: None),
+                          _VM_DISK_REFRESH_PERIOD=300, _VM_DISK_REFRESH_WORKERS=2,
+                          _VM_DISK_GA_TIMEOUT=3, _VM_DISK_PROBE_SPACING=0,
+                          _vm_guest_agent_enabled=lambda vmid, _: vmid != 105,
+                          _fetch_vm_guest_fsinfo=disks.append, _compute_vm_disk_from_fsinfo=lambda _: None)
+        with patch.object(vm_os_cache.refresh_requested, "wait") as wait:
+            def wake(_):
+                if wait.call_count == 1:
+                    vm_os_cache.request_refresh()
+                else:
+                    raise StopIteration
+            wait.side_effect = wake
+            with self.assertRaises(StopIteration):
+                self.scope["_vm_disk_refresher_loop"]()
+        vm_os_cache.refresh(101, "pve")
+        self.assertEqual([call.args[0][3] for call in self.cmd.call_args_list], ["101", "101"])
+        self.assertEqual(disks, [101])
 
 
 class GuestExecTests(unittest.TestCase):

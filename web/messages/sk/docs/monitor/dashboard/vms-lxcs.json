@@ -35,7 +35,7 @@
   },
   "inventory": {
     "heading": "Zoznam virtuálnych strojov a kontajnerov",
-    "intro": "Jeden riadok na systém. Zoznam pochádza z <code>/api/vms</code>, ktoré spája <code>qm list</code> + <code>pct list</code> + <code>pvesh /cluster/resources</code> na hostiteľovi.",
+    "intro": "Jeden riadok na systém. Zoznam pochádza z <code>/api/vms</code>, ktoré spája <code>qm list</code> + <code>pct list</code> + <code>pvesh /cluster/resources</code> na hostiteľovi. V kompaktnom zozname zapnite <strong>Obraz / OS</strong> v časti <strong>Viditeľné stĺpce</strong>. Po prejdení kurzorom nad obraz OCI sa zobrazí úplný odkaz. Pri ostatných LXC sa zobrazuje distribúcia a pri VM operačný systém, ktorý hlási hosťovský agent QEMU. Po zastavení môže zostať zobrazená posledná známa hodnota. Pomlčka (—) znamená, že údaje nie sú dostupné.",
     "imageAlt": "Virtuálne stroje & Kontajnery Zoznam 1 riadok na hosťa so statusom, typovým odznakom, menom, ID a inline CPU / pamäť / percento disku",
     "imageCaption": "Rozloženie inventára optimalizované pre mobilné zariadenia – rovnaké údaje, aké zobrazuje zobrazenie na počítači, preskupené do jedného stĺpca, pričom percentá a indikátory stavu sú kompaktné.",
     "rowsIntro": "Každý riadok zobrazuje:",

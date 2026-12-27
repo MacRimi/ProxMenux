@@ -35,7 +35,7 @@
   },
   "inventory": {
     "heading": "Liste des machines virtuelles et conteneurs",
-    "intro": "Une rangée par invité. La liste est une source unique de <code>/api/vms</code>, qui consolide <code>qm list</code> + <code>pct list</code> + <code>pvesh /cluster/resources</code> sur l'hôte.",
+    "intro": "Une rangée par invité. La liste est une source unique de <code>/api/vms</code>, qui consolide <code>qm list</code> + <code>pct list</code> + <code>pvesh /cluster/resources</code> sur l'hôte. Dans la liste compacte, activez <strong>Image / OS</strong> sous <strong>Colonnes visibles</strong>. Survolez une image OCI pour afficher sa référence complète. Les autres LXC affichent leur distribution et les VM, le système indiqué par l’agent invité QEMU. La dernière valeur connue peut rester visible après l’arrêt. Un tiret (—) indique que les données ne sont pas disponibles.",
     "imageAlt": "Liste des machines et conteneurs virtuels — une ligne par invité avec statut, type badge, nom, ID et inline CPU / mémoire / pourcentages de disque",
     "imageCaption": "La disposition mobile optimisée de l'inventaire — les mêmes données que celles que montre la vue de bureau, replacées dans une seule colonne avec les pourcentages et les indicateurs d'état restent compacts.",
     "rowsIntro": "Chaque ligne montre :",

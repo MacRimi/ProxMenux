@@ -37,6 +37,7 @@ each other.
 from __future__ import annotations
 
 import datetime
+import hashlib
 import json
 import os
 import re
@@ -418,6 +419,7 @@ def _get_oci_managed_vmids() -> dict[str, str]:
 _PCT_BIN = "/usr/sbin/pct"
 _LXC_EXEC_TIMEOUT_SEC = 10
 _LXC_OS_PROBE_TIMEOUT_SEC = 5
+_LXC_CONF_DIR = "/etc/pve/lxc"
 
 # User-toggle storage. The setting lives in the same SQLite DB that
 # notification_manager uses for user_settings, so we get atomic writes
@@ -886,7 +888,30 @@ def _infer_helper_slug(vmid: str, hostname: str) -> Optional[str]:
     return _identify_helper_slug(vmid, hostname)[0]
 
 
-def _probe_lxc_os(vmid: str, *, raise_on_read_error: bool = False) -> Optional[str]:
+def _lxc_os_identity(vmid: str) -> Optional[str]:
+    """A VMID can be reused. Ignore unrelated edits and inactive snapshots."""
+    import pve_mirror
+    try:
+        with open(os.path.join(_LXC_CONF_DIR, f"{int(vmid)}.conf"), encoding="utf-8") as handle:
+            config = pve_mirror.config_properties(handle.read(), ("meta", "rootfs"))
+    except (OSError, ValueError, TypeError):
+        return None
+    if not config.get("meta"):
+        return None
+    root = config.get("rootfs", "").partition(",")[0]
+    return hashlib.sha256((config["meta"] + "\n" + root).encode()).hexdigest()
+
+
+def lxc_os_display(entry: dict) -> Optional[str]:
+    """Only show the last observed distribution for the same LXC."""
+    identity = entry.get("_os_identity")
+    if identity and identity == _lxc_os_identity(entry.get("_vmid")):
+        return entry.get("_os_display")
+    return None
+
+
+def _probe_lxc_os(vmid: str, *, raise_on_read_error: bool = False,
+                  display_entry: Optional[dict] = None) -> Optional[str]:
     """Return a normalized family identifier (``debian`` / ``ubuntu`` /
     ``alpine``) by reading ``/etc/os-release`` inside the running CT.
     Returns None for distributions whose package manager we don't yet
@@ -898,6 +923,7 @@ def _probe_lxc_os(vmid: str, *, raise_on_read_error: bool = False) -> Optional[s
     Strict checks distinguish an unreadable file (OSError) from a readable
     unsupported OS (None); legacy detection retains its Optional contract.
     """
+    guest = _lxc_os_identity(vmid) if display_entry is not None else None
     try:
         r = subprocess.run(
             guest_exec.command(vmid, ["cat", "/etc/os-release"]),
@@ -916,17 +942,25 @@ def _probe_lxc_os(vmid: str, *, raise_on_read_error: bool = False) -> Optional[s
     for line in r.stdout.splitlines():
         key, sep, value = line.partition("=")
         if sep:
-            release[key.strip()] = value.strip().strip('\"').strip("'").lower()
-    identity = release.get("ID", "")
+            release[key.strip()] = value.strip().strip('\"').strip("'")
+    identity = release.get("ID", "").lower()
     if not identity and raise_on_read_error:
         raise OSError('current OS release has no usable ID')
+    if display_entry is not None:
+        # ID_LIKE selects a package manager, not the distribution's name.
+        name = {"debian": "Debian", "ubuntu": "Ubuntu", "alpine": "Alpine"}.get(
+            identity, release.get("NAME", ""))
+        version = release.get("VERSION_ID", "")
+        label = f"{name} {version}".strip() if name else release.get("PRETTY_NAME", "")
+        display_entry["_os_display"] = label if label.isprintable() and 0 < len(label) <= 128 else None
+        display_entry["_os_identity"] = guest
     if identity == "ubuntu":
         return "ubuntu"
     if identity == "debian":
         return "debian"
     if identity == "alpine":
         return "alpine"
-    if "debian" in release.get("ID_LIKE", "").split():
+    if "debian" in release.get("ID_LIKE", "").lower().split():
         return "debian"
     # Future Phase 1.5: CentOS/Rocky/Alma (dnf check-update), Arch
     # (checkupdates), openSUSE (zypper list-updates). Each needs a
@@ -1550,7 +1584,7 @@ def _check_lxc_updates(entry: dict, *, refresh_package_cache: bool = True) -> di
         }
 
     try:
-        family = _probe_lxc_os(str(vmid), raise_on_read_error=True)
+        family = _probe_lxc_os(str(vmid), raise_on_read_error=True, display_entry=entry)
     except OSError:
         # Keep the last known display hint, but never choose a package
         # manager from it after a failed read or report a verified zero.
@@ -1851,6 +1885,10 @@ def check_for_updates(force: bool = False) -> list[dict]:
     ``force`` is kept for callers; the NVIDIA installer and OCI keep
     their own caches.
     """
+    # Manual and scheduled checks share this entry point. Wake the VM
+    # inventory worker without doing any guest-agent work under the lock.
+    import vm_os_cache
+    vm_os_cache.request_refresh()
     updates_available: list[dict] = []
     successful_lxc_checks: list[tuple[int, int]] = []
     with _lock:

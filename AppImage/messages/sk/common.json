@@ -1462,6 +1462,7 @@
       "expandVisible": "Rozbaliť zobrazené",
       "collapseVisible": "Zbaliť zobrazené",
       "visibleColumns": "Viditeľné stĺpce",
+      "imageOsHelp": "Obraz kontajnera alebo operačný systém VM či LXC",
       "keepIdentity": "Ponechajte zobrazený aspoň názov alebo typ a ID.",
       "expandGuest": "Rozbaliť {name}",
       "collapseGuest": "Zbaliť {name}",
@@ -1483,6 +1484,7 @@
       "columns": {
         "name": "Názov",
         "type": "Typ · ID",
+        "imageOs": "Obraz / OS",
         "state": "Stav",
         "tags": "Značky",
         "ip": "IP adresa",

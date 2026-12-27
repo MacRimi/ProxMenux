@@ -6128,6 +6128,23 @@ def _read_oci_record(vmid) -> Optional[dict]:
     return record if isinstance(record, dict) and oci_instance_info.belongs_to_guest(vmid, record) else None
 
 
+def oci_image_reference(vmid) -> Optional[str]:
+    """Read this member's image from its verified local installation record."""
+    import oci_instance_info
+
+    record = oci_instance_info.valid_record(vmid)
+    if (not record or record.get("status") != "installed"
+            or not oci_instance_info.belongs_to_guest(vmid, record)):
+        return None
+    try:
+        reference = record["template"]["container_contract"]["image"]["reference"]
+    except (KeyError, TypeError):
+        return None
+    if isinstance(reference, str) and reference.isprintable():
+        return reference.strip() or None
+    return None
+
+
 def _oci_dismissed() -> dict:
     try:
         with open(_OCI_DISMISSED_FILE, encoding="utf-8") as handle:

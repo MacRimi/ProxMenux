@@ -35,7 +35,7 @@
   },
   "inventory": {
     "heading": "Virtual Machines & Containers list",
-    "intro": "One row per guest. The list is single-sourced from <code>/api/vms</code>, which consolidates <code>qm list</code> + <code>pct list</code> + <code>pvesh /cluster/resources</code> on the host.",
+    "intro": "One row per guest. The list is single-sourced from <code>/api/vms</code>, which consolidates <code>qm list</code> + <code>pct list</code> + <code>pvesh /cluster/resources</code> on the host. In the compact list, enable <strong>Image / OS</strong> under <strong>Visible columns</strong>. Hover over an OCI image to see the full reference. Other LXCs show their distribution and VMs show the OS reported by the QEMU guest agent. A stopped guest can retain the last known value. A dash (—) means no data is available.",
     "imageAlt": "Virtual Machines & Containers list — one row per guest with status, type badge, name, ID and inline CPU / memory / disk percentages",
     "imageCaption": "The mobile-optimized layout of the inventory — the same data the desktop view shows, restacked into a single column with the percentages and status indicators kept compact.",
     "rowsIntro": "Each row shows:",

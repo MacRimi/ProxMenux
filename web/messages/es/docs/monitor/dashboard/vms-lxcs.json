@@ -35,7 +35,7 @@
   },
   "inventory": {
     "heading": "Lista de máquinas virtuales y contenedores",
-    "intro": "Una fila por guest. La lista se nutre de una única fuente, <code>/api/vms</code>, que consolida <code>qm list</code> + <code>pct list</code> + <code>pvesh /cluster/resources</code> en el host.",
+    "intro": "Una fila por guest. La lista se nutre de una única fuente, <code>/api/vms</code>, que consolida <code>qm list</code> + <code>pct list</code> + <code>pvesh /cluster/resources</code> en el host. En la lista compacta, activa <strong>Imagen / SO</strong> en <strong>Columnas visibles</strong>. Pasa el puntero sobre una imagen OCI para ver la referencia completa. Los demás LXC muestran su distribución y las VM, el sistema operativo que indica el agente de QEMU. Al detenerse, las VM y los LXC pueden conservar el último valor conocido. Si no hay datos, aparece una raya (—).",
     "imageAlt": "Lista Virtual Machines & Containers — una fila por guest con estado, insignia de tipo, nombre, ID y porcentajes inline de CPU / memoria / disco",
     "imageCaption": "El layout optimizado para móvil del inventario — los mismos datos que muestra la vista de escritorio, reapilados en una sola columna con los porcentajes e indicadores de estado compactos.",
     "rowsIntro": "Cada fila muestra:",

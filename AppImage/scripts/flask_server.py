@@ -88,6 +88,7 @@ if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
 
 import pve_mirror  # noqa: E402
+import vm_os_cache  # noqa: E402
 import guest_exec  # noqa: E402
 import vital_signs  # noqa: E402
 import guest_firewall_reads  # noqa: E402
@@ -2171,6 +2172,9 @@ def _refresh_started_guest(vmid: int, vm_type: str) -> None:
         _vm_cache_invalidate(vmid)
         _vm_disk_cache.pop(vmid, None)
 
+        if vm_type == 'qemu':
+            vm_os_cache.refresh(vmid, get_proxmox_node_name(), force=True)
+
         if vm_type == 'lxc':
             import lxc_apps
             import managed_installs
@@ -2365,6 +2369,8 @@ def _handle_guest_lifecycle(vmid: str, vm_type: str, action: str) -> None:
     _pvesh_cache['cluster_resources_vm_time'] = 0
     _vm_cache_invalidate(guest_id)
     _vm_disk_cache.pop(guest_id, None)
+    if guest_type == 'qemu':
+        vm_os_cache.invalidate(guest_id, stopped=action == 'stop')
     # LXC IP can only change when the CT restarts (fresh DHCP lease)
     # or stops; drop the cached IP so the next /api/vms poll re-reads
     # it via `lxc-info`. QEMU guests do not touch this cache.
@@ -2561,12 +2567,14 @@ def _vm_guest_agent_enabled(vmid, node):
     return pve_mirror.agent_enabled(value)
 
 
-def _vm_disk_refresh_one(vmid):
+def _vm_disk_refresh_one(vmid, node, os_only=False):
     """Refresh a single VMID's cache entry. Runs in a worker thread of
     the refresher pool — never on the request path."""
-    fsinfo = _fetch_vm_guest_fsinfo(vmid)
-    computed = _compute_vm_disk_from_fsinfo(fsinfo)
-    _vm_disk_cache[vmid] = (time.time(), computed)
+    if not os_only:
+        fsinfo = _fetch_vm_guest_fsinfo(vmid)
+        computed = _compute_vm_disk_from_fsinfo(fsinfo)
+        _vm_disk_cache[vmid] = (time.time(), computed)
+    vm_os_cache.refresh(vmid, node)
 
 
 def _vm_disk_refresher_loop():
@@ -2579,18 +2587,26 @@ def _vm_disk_refresher_loop():
     always a dict lookup. Also drops entries for VMs that no longer
     exist so the cache doesn't leak.
 
+    Manual and scheduled update checks can wake the same pool early
+    to update OS reports only, leaving filesystem queries on their cadence.
+
     Robust to transient exceptions in the resources probe — a single
     bad cycle just delays the next one, it never crashes the thread.
     """
     # Small stagger so we don't compete with the request that started
     # us for the very first cluster-resources fetch.
     time.sleep(2)
+    next_disk_sweep = 0
     while True:
-        cycle_started = time.time()
+        vm_os_cache.refresh_requested.clear()
+        os_only = time.monotonic() < next_disk_sweep
+        if not os_only:
+            next_disk_sweep = time.monotonic() + _VM_DISK_REFRESH_PERIOD
         try:
             resources = get_cached_pvesh_cluster_resources_vm() or []
             local_node = get_proxmox_node_name()
             live_vmids = set()
+            local_vmids = set()
             targets = []
             for r in resources:
                 if r.get('type') not in ('qemu', 'vm'):
@@ -2600,18 +2616,21 @@ def _vm_disk_refresher_loop():
                 # operations, so never probe a VM currently owned elsewhere.
                 if r.get('node') != local_node:
                     continue
-                if r.get('status') != 'running':
-                    continue
                 vmid = r.get('vmid')
                 if vmid is None:
+                    continue
+                local_vmids.add(vmid)
+                if r.get('status') != 'running':
                     continue
                 live_vmids.add(vmid)
                 # Without the agent enabled `qm guest cmd` can only fail.
                 if not _vm_guest_agent_enabled(vmid, local_node):
+                    vm_os_cache.invalidate(vmid)
                     _vm_disk_cache[vmid] = (time.time(), None)
                     continue
                 targets.append(vmid)
 
+            vm_os_cache.retain(local_vmids)
             if targets:
                 # Bounded parallelism — fsinfo calls per VM are IO-bound
                 # (waiting on the guest agent), so a small pool wins big
@@ -2625,13 +2644,13 @@ def _vm_disk_refresher_loop():
                         for index, v in enumerate(targets):
                             if index:
                                 time.sleep(_VM_DISK_PROBE_SPACING)
-                            futures.append(ex.submit(_vm_disk_refresh_one, v))
+                            futures.append(ex.submit(_vm_disk_refresh_one, v, local_node, os_only))
                         wait(futures, timeout=_VM_DISK_GA_TIMEOUT * 2)
                 except Exception:
                     # Fallback to serial if the executor itself fails
                     for v in targets:
                         try:
-                            _vm_disk_refresh_one(v)
+                            _vm_disk_refresh_one(v, local_node, os_only)
                         except Exception:
                             pass
 
@@ -2647,9 +2666,7 @@ def _vm_disk_refresher_loop():
         # Sleep the remainder of the cycle — never less than 5s even if
         # the refresh took longer, to avoid a busy loop when everything
         # times out at once.
-        elapsed = time.time() - cycle_started
-        remaining = _VM_DISK_REFRESH_PERIOD - elapsed
-        time.sleep(max(remaining, 5.0))
+        vm_os_cache.refresh_requested.wait(max(next_disk_sweep - time.monotonic(), 5.0))
 
 
 _VM_DISK_REFRESHER_STARTED = False
@@ -7205,6 +7222,7 @@ def _get_lxc_update_status_map() -> dict:
             # the generic runner is blind to.
             'managed_oci_app': it.get('_managed_oci_app'),
             'os_family': it.get('_os_family'),
+            'os_display': managed_installs.lxc_os_display(it),
         }
         if os.path.exists(f'/run/lock/proxmenux-lxc-check-invalid-{int(vmid)}'):
             # The combined app/Docker badge can still be visible. Hide the old
@@ -7464,6 +7482,21 @@ def get_proxmox_vms():
                         if computed is not None:
                             vm_data['disk'], vm_data['maxdisk'] = computed
 
+                    vm_data['image_os'] = None
+                    if vm_type == 'qemu':
+                        vm_data['image_os'] = vm_os_cache.cached(revision_vmid, local_node)
+                    elif (upd or {}).get('is_oci_lxc') or any(
+                        app.get('installed_via') == 'oci_image' for app in app_list
+                        if isinstance(app, dict)
+                    ):
+                        try:
+                            import lxc_apps
+                            vm_data['image_os'] = lxc_apps.oci_image_reference(revision_vmid)
+                        except Exception:
+                            # An unreadable record should not hide the rest of the inventory.
+                            pass
+                    else:
+                        vm_data['image_os'] = (upd or {}).get('os_display')
                     all_vms.append(vm_data)
 
                 return all_vms

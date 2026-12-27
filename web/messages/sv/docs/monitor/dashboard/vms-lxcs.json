@@ -35,7 +35,7 @@
   },
   "inventory": {
     "heading": "Lista över virtuella maskiner och containrar",
-    "intro": "En rad per gäst. Listan kommer från <code>/api/vms</code>, som sammanför <code>qm list</code> + <code>pct list</code> + <code>pvesh /cluster/resources</code> på värden.",
+    "intro": "En rad per gäst. Listan kommer från <code>/api/vms</code>, som sammanför <code>qm list</code> + <code>pct list</code> + <code>pvesh /cluster/resources</code> på värden. Aktivera <strong>Avbild / OS</strong> under <strong>Synliga kolumner</strong> i den kompakta listan. Håll pekaren över en OCI-avbild för att se hela referensen. För övriga LXC-containrar visas distributionen och för virtuella maskiner det operativsystem som QEMU-gästagenten rapporterar. Det senast kända värdet kan visas även efter avstängning. Ett streck (—) betyder att uppgifter saknas.",
     "imageAlt": "Virtual Machines & Containers lista - en rad per gäst med status, typmärke, namn, ID och inline CPU / minne / diskprocent",
     "imageCaption": "Inventeringens mobilvy — samma data som datorvyn, omplacerade till en kolumn med kompakta procenttal och statusindikatorer.",
     "rowsIntro": "Varje rad visar:",
