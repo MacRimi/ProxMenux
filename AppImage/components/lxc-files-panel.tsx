@@ -5,6 +5,7 @@ import { ChevronDown, ChevronUp, Download, FolderOpen, Pause, Play, RefreshCw, X
 import { useT } from "@/lib/i18n/provider"
 import { fetchApi } from "../lib/api-config"
 import { keepTabs, replaceInCopy, previewPrefix, previewTone, searchPreview, type FileTabs } from "../lib/lxc-file-search"
+import { OptionSelect } from "./option-select"
 import { Button } from "./ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "./ui/dialog"
 import { Input } from "./ui/input"
@@ -68,10 +69,18 @@ const tones = {
   plain: "",
 }
 
+type Snapshot = { text: string, journal?: { service: string, priority: string }[] }
+const levels = ["emergency", "alert", "critical", "error", "warning", "notice", "info", "debug"]
+const journalTones = ["error", "error", "error", "error", "warning", "info", "info", "muted"] as const
+
 // Never retain file contents across tabs, refreshes or guest changes.
 function Preview({ endpoint, file, vmid }: { endpoint: string, file: GuestFile, vmid: number }) {
   const t = useT()
-  const [text, setText] = useState<string>()
+  const [snapshot, setSnapshot] = useState<Snapshot>()
+  const [service, setService] = useState("")
+  const [priority, setPriority] = useState("")
+  const text = snapshot?.text
+  const entries = snapshot?.journal
   const [state, setState] = useState<"loading" | "ready" | "following" | "failed">("loading")
   const journal = file.key === "journal"
   const log = journal || file.path.startsWith("/var/log/")
@@ -81,12 +90,18 @@ function Preview({ endpoint, file, vmid }: { endpoint: string, file: GuestFile, 
   const [context, setContext] = useState(false)
   const [current, setCurrent] = useState(0)
   const selected = useRef<HTMLElement>(null)
-  const { rows, count } = useMemo(() => searchPreview(text ?? "", query), [text, query])
+  // Filter the current snapshot before counting matches. Preserve line numbers
+  // and a selected service even when it rotates out of the follow window.
+  const services = useMemo(() => [...new Set([service, ...(entries ?? []).map(entry => entry.service)])]
+    .filter(Boolean).sort(), [entries, service])
+  const { rows, count } = useMemo(() => searchPreview(text ?? "", query, i =>
+    (!service || entries?.[i]?.service === service) && (!priority || entries?.[i]?.priority === priority)),
+    [text, query, service, priority, entries])
   const index = count ? current % count : 0
   useEffect(() => {
     if (following && !query && scroller.current) scroller.current.scrollTop = scroller.current.scrollHeight
     selected.current?.scrollIntoView({ block: "nearest", inline: "nearest" })
-  }, [index, query, context, following, text])
+  }, [index, query, context, following, text, service, priority])
 
   function move(step: number) {
     if (count) setCurrent(index => (index + step + count) % count)
@@ -112,9 +127,9 @@ function Preview({ endpoint, file, vmid }: { endpoint: string, file: GuestFile, 
         setState("failed")
       }, 12000)
       try {
-        const result = await fetchApi<{ text: string }>(endpoint, { signal })
+        const result = await fetchApi<Snapshot>(endpoint, { signal })
         if (signal.aborted) return
-        setText(result.text)
+        setSnapshot(result)
         // The API returns a bounded snapshot. Replace it, including on
         // rotation, and never overlap reads or append duplicate lines.
         if (following) timer = window.setTimeout(read, 5000)
@@ -178,6 +193,18 @@ function Preview({ endpoint, file, vmid }: { endpoint: string, file: GuestFile, 
           }}
           aria-label={label} placeholder={label} className="h-8 sm:max-w-56" />
       </div>
+      {journal && entries && (
+        <div className="flex flex-wrap gap-2 px-3 pb-2">
+          <OptionSelect ariaLabel={t("systemLogs.filters.byService")} className="h-8 min-w-0 max-w-full sm:w-56"
+            value={service && ":" + service} onChange={value => { setService(value.slice(1)); setCurrent(0) }}
+            options={[{ value: "", label: t("systemLogs.filters.allServices") },
+              ...services.map(name => ({ value: ":" + name, label: name }))]} />
+          <OptionSelect ariaLabel={t("systemLogs.filters.byLevel")} className="h-8 min-w-0 max-w-full sm:w-44"
+            value={priority} onChange={value => { setPriority(value); setCurrent(0) }}
+            options={[{ value: "", label: t("systemLogs.filters.allLevels") },
+              ...levels.map((level, value) => ({ value, label: t(`systemLogs.levels.${level}`) }))]} />
+        </div>
+      )}
       {query && (
         <div className="flex flex-wrap items-center gap-1 px-3 pb-2">
           <Button size="sm" variant="outline" aria-pressed={context} onClick={() => setContext(!context)}
@@ -204,10 +231,12 @@ function Preview({ endpoint, file, vmid }: { endpoint: string, file: GuestFile, 
           // current one needs an element, and guest data remains plain text.
           const start = offsets[index - first]
           const prefix = previewPrefix(file.key, line)
+          const level = entries?.[number - 1]?.priority
+          const tone = entries ? (level ? journalTones[Number(level)] : "plain") : previewTone(line, log)
           return (
             <div className="flex font-mono text-xs leading-5" key={number}>
               <span aria-hidden className="w-12 shrink-0 select-none pr-3 text-right text-muted-foreground">{number}</span>
-              <span className={`whitespace-pre pr-3 ${tones[previewTone(line, log)]}`}>
+              <span className={`whitespace-pre pr-3 ${tones[tone]}`}>
                 {start !== undefined ? (
                   <>{line.slice(0, start)}<mark ref={selected} className="bg-primary text-primary-foreground">
                     {line.slice(start, start + query.length)}
