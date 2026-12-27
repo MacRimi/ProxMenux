@@ -3178,6 +3178,11 @@
       "bytes": "Bytes",
       "bits": "Bits"
     },
+    "miscellaneous": {
+      "title": "Miscellaneous",
+      "description": "Show ESC, TAB, arrows, Enter and Ctrl in desktop browsers as well as on phones and tablets.",
+      "showTerminalKeys": "Show terminal keyboard buttons on all devices"
+    },
     "storageDisplay": {
       "title": "Storage Display",
       "description": "Change how disks are laid out on the Storage page",
@@ -7537,6 +7542,10 @@
     ]
   },
   "scriptTerminal": {
+    "arrowUp": "Up arrow",
+    "arrowDown": "Down arrow",
+    "arrowLeft": "Left arrow",
+    "arrowRight": "Right arrow",
     "processing": "Processing...",
     "controlSequences": "Control Sequences",
     "cancelInterrupt": "Cancel/Interrupt",

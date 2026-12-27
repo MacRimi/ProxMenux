@@ -3427,6 +3427,11 @@
       "saveFailed": "Não foi possível salvar as exclusões do disco.",
       "help": "Um disco excluído não recebe temperatura programada ou SMART lê — nem mesmo uma consulta de modo de potência — por isso é deixado completamente sozinho. A abertura dos seus detalhes SMART ainda o lê."
     },
+    "miscellaneous": {
+      "title": "Diversos",
+      "description": "Exibe ESC, TAB, setas, Enter e Ctrl nos navegadores de computador, além de celulares e tablets.",
+      "showTerminalKeys": "Mostrar as teclas do terminal em todos os dispositivos"
+    },
     "storageDisplay": {
       "title": "Exibição de armazenamento",
       "description": "alterar a disposição dos discos na página Armazenamento",
@@ -7075,6 +7080,10 @@
     ]
   },
   "scriptTerminal": {
+    "arrowUp": "Seta para cima",
+    "arrowDown": "Seta para baixo",
+    "arrowLeft": "Seta para a esquerda",
+    "arrowRight": "Seta para a direita",
     "processing": "Processamento...",
     "controlSequences": "Sequências de controle",
     "cancelInterrupt": "Cancelar/Interromper",

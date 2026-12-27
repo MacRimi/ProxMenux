@@ -3427,6 +3427,11 @@
       "saveFailed": "Impossible d'enregistrer les exclusions de disques.",
       "help": "Un disque exclu ne fait l'objet d'aucune lecture planifiée de température ou SMART — pas même une requête d'état d'alimentation — il est donc laissé totalement tranquille. L'ouverture de ses détails SMART le lit toutefois."
     },
+    "miscellaneous": {
+      "title": "Divers",
+      "description": "Afficher Échap, Tab, les flèches, Entrée et Ctrl dans les navigateurs de bureau ainsi que sur les téléphones et tablettes.",
+      "showTerminalKeys": "Afficher les touches du terminal sur tous les appareils"
+    },
     "storageDisplay": {
       "title": "Affichage du stockage",
       "description": "Modifier la disposition des disques sur la page Stockage",
@@ -7075,6 +7080,10 @@
     ]
   },
   "scriptTerminal": {
+    "arrowUp": "Flèche vers le haut",
+    "arrowDown": "Flèche vers le bas",
+    "arrowLeft": "Flèche vers la gauche",
+    "arrowRight": "Flèche vers la droite",
     "processing": "Traitement…",
     "controlSequences": "Séquences de contrôle",
     "cancelInterrupt": "Annuler/Interrompre",

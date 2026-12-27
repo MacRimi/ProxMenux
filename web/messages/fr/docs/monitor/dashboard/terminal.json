@@ -36,8 +36,8 @@
   "gridAlt": "Onglet Terminal de ProxMenux Monitor — quatre terminaux en grille avec ls, configuration réseau, iftop et menu principal ProxMenux côte à côte",
   "gridCaption": "Vue en grille (4 / 4 terminaux) — quatre PTY indépendants en parallèle : liste de répertoire, <code>/etc/network/interfaces</code>, <code>iftop</code> et menu principal ProxMenux. Le sélecteur de disposition de la barre permet de passer entre grille et onglets.",
   "keyboard": {
-    "heading": "Boutons de clavier pour mobiles",
-    "intro": "Les claviers de téléphone et de tablette n'offrent souvent pas ESC, TAB, les flèches ou les combinaisons de touches de modification. Elles sont nécessaires pour utiliser <code>vim</code>, <code>nano</code>, <code>htop</code> ou les menus TUI. Terminal affiche donc une rangée de boutons tactiles en dessous sur les petits écrans ou les appareils tactiles :",
+    "heading": "Touches du terminal",
+    "intro": "L’onglet Terminal, la console LXC et les fenêtres de scripts interactifs partagent la même barre de touches. Par défaut, elle s’affiche en dessous de 768 px et sur les écrans tactiles de 768 à 1366 px. Pour l’afficher aussi sur ordinateur, allez dans Paramètres → Divers, cliquez sur Modifier, activez « Afficher les touches du terminal sur tous les appareils » et enregistrez. Ce réglage s’applique au navigateur actuel. Le menu Ctrl permet également de copier la sélection et de coller.",
     "headerButton": "Bouton",
     "headerSends": "Envoie",
     "headerUse": "Utilisation typique",
@@ -54,7 +54,7 @@
       },
       {
         "button": "↑ ↓ ← →",
-        "sends": "\\x1bO[ABCD]",
+        "sends": "CSI: \\x1b[ + A/B/D/C · DECCKM: \\x1bO + A/B/D/C",
         "use": "Historique Shell, mouvement de curseur, navigation de menu."
       },
       {
@@ -68,9 +68,10 @@
         "useRich": true
       }
     ],
-    "ctrlIntro": "Trois séquences de contrôle :",
+    "ctrlIntro": "Quatre séquences de contrôle :",
     "ctrlItems": [
       "<code>Ctrl+C</code> — annuler / interrompre la commande en cours d'exécution (<code>\\x03</code>).",
+      "<code>Ctrl+D</code> — signaler la fin de la saisie (<code>\\x04</code>).",
       "<code>Ctrl+X</code> — quitter <code>nano</code> (<code>\\x18</code>).",
       "<code>Ctrl+R</code> — recherche à rebours dans l'historique bash (<code>\\x12</code>)."
     ],

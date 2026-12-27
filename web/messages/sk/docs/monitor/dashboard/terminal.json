@@ -36,8 +36,8 @@
   "gridAlt": "Karta Terminál ProxMenux Monitor — mriežka štyroch terminálov hostiteľa s ls, konfiguráciou siete, iftop a hlavnou ponukou ProxMenux vedľa seba",
   "gridCaption": "Zobrazenie mriežky (4 / 4 terminály) — štyri nezávislé PTY súčasne: zoznam adresára, <code>/etc/network/interfaces</code>, <code>iftop</code> a hlavná ponuka ProxMenux. Prepínač rozloženia na paneli nástrojov mení mriežku a karty.",
   "keyboard": {
-    "heading": "Tlačidlá klávesnice pre mobilné zariadenia",
-    "intro": "Klávesnice telefónov a tabletov zvyčajne nemajú ESC, TAB, šípky ani kombinácie s modifikátormi. Tieto klávesy sú potrebné pre <code>vim</code>, <code>nano</code>, <code>htop</code> a ponuky TUI. Terminál preto na malých alebo dotykových zariadeniach zobrazuje pod terminálom rad dotykových tlačidiel:",
+    "heading": "Klávesy terminálu",
+    "intro": "Karta Terminál, konzola LXC a okná interaktívnych skriptov majú rovnaký panel klávesov. Predvolene sa zobrazuje pri šírke menšej ako 768 px a na dotykových obrazovkách pri šírke od 768 do 1366 px. Ak ho chcete zobraziť aj na počítači, prejdite do časti Nastavenia → Rôzne, kliknite na Upraviť, zapnite možnosť „Zobraziť klávesy terminálu na všetkých zariadeniach“ a zmeny uložte. Nastavenie platí pre aktuálny prehliadač. Ponuka Ctrl umožňuje aj kopírovanie výberu a vkladanie textu.",
     "headerButton": "Tlačidlo",
     "headerSends": "Posiela",
     "headerUse": "Typické použitie",
@@ -54,7 +54,7 @@
       },
       {
         "button": "↑ ↓ ← →",
-        "sends": "\\x1bO[ABCD]",
+        "sends": "CSI: \\x1b[ + A/B/D/C · DECCKM: \\x1bO + A/B/D/C",
         "use": "História shellu, pohyb kurzora a navigácia ponúk."
       },
       {
@@ -68,9 +68,10 @@
         "useRich": true
       }
     ],
-    "ctrlIntro": "Tri kontrolné sekvencie:",
+    "ctrlIntro": "Štyri riadiace sekvencie:",
     "ctrlItems": [
       "<code>Ctrl+C</code> — zruší alebo preruší bežiaci príkaz (<code>\\x03</code>).",
+      "<code>Ctrl+D</code> — oznámiť koniec vstupu (<code>\\x04</code>).",
       "<code>Ctrl+X</code> — ukončí <code>nano</code> (<code>\\x18</code>).",
       "<code>Ctrl+R</code> — spätné vyhľadávanie v histórii bash (<code>\\x12</code>)."
     ],

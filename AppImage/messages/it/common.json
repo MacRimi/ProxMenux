@@ -3427,6 +3427,11 @@
       "saveFailed": "Impossibile salvare le esclusioni dei dischi.",
       "help": "Un disco escluso non viene interrogato durante i controlli pianificati, nemmeno per temperatura, SMART o modalità di alimentazione. L’apertura dei suoi dettagli SMART comporta comunque una lettura."
     },
+    "miscellaneous": {
+      "title": "Varie",
+      "description": "Mostra ESC, TAB, frecce, Invio e Ctrl anche nei browser desktop, oltre che su smartphone e tablet.",
+      "showTerminalKeys": "Mostra i tasti del terminale su tutti i dispositivi"
+    },
     "storageDisplay": {
       "title": "Visualizzazione storage",
       "description": "Modifica la disposizione dei dischi nella pagina Storage",
@@ -7075,6 +7080,10 @@
     ]
   },
   "scriptTerminal": {
+    "arrowUp": "Freccia su",
+    "arrowDown": "Freccia giù",
+    "arrowLeft": "Freccia sinistra",
+    "arrowRight": "Freccia destra",
     "processing": "Elaborazione...",
     "controlSequences": "Sequenze di controllo",
     "cancelInterrupt": "Annulla/Interrompi",

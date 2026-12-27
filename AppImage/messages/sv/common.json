@@ -3427,6 +3427,11 @@
       "saveFailed": "Kunde inte spara diskutslag.",
       "help": "En exkluderad disk får ingen schemalagd temperatur eller SMART läser - inte ens en power-mode fråga - så det lämnas helt ensam. Öppna SMART-detaljerna läser det fortfarande."
     },
+    "miscellaneous": {
+      "title": "Övrigt",
+      "description": "Visa ESC, TAB, piltangenter, Enter och Ctrl även i webbläsare på datorer, utöver mobiltelefoner och surfplattor.",
+      "showTerminalKeys": "Visa terminalens tangenter på alla enheter"
+    },
     "storageDisplay": {
       "title": "Storage Display",
       "description": "Ändra hur diskar läggs ut på sidan Lagring",
@@ -7075,6 +7080,10 @@
     ]
   },
   "scriptTerminal": {
+    "arrowUp": "Pil upp",
+    "arrowDown": "Pil ned",
+    "arrowLeft": "Pil vänster",
+    "arrowRight": "Pil höger",
     "processing": "Bearbetar...",
     "controlSequences": "Kontrollsekvenser",
     "cancelInterrupt": "Avbryt/avbryt",
