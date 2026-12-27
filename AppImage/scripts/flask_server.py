@@ -2380,6 +2380,8 @@ def _handle_guest_lifecycle(vmid: str, vm_type: str, action: str) -> None:
         if action == 'destroy':
             native_app_discovery.forget(guest_id)
             docker_app_discovery.forget(guest_id)
+            import managed_installs
+            managed_installs.forget_lxc_os_display(guest_id)
         else:
             native_app_discovery.mark_stale(guest_id)
             docker_app_discovery.mark_stale(guest_id)

@@ -888,26 +888,82 @@ def _infer_helper_slug(vmid: str, hostname: str) -> Optional[str]:
     return _identify_helper_slug(vmid, hostname)[0]
 
 
-def _lxc_os_identity(vmid: str) -> Optional[str]:
-    """A VMID can be reused. Ignore unrelated edits and inactive snapshots."""
+def _lxc_os_identities(vmid) -> list[str]:
+    """Identities of the LXC now using this VMID; the first is the current one.
+
+    PVE 9.3 adds `uid=` and `rtime=` to older containers on their next config
+    write, so only the creation time counts. Containers created before 9.3
+    have no `meta:` line and fall back to the fields a recreation replaces.
+    Inactive snapshots are ignored.
+    """
     import pve_mirror
     try:
         with open(os.path.join(_LXC_CONF_DIR, f"{int(vmid)}.conf"), encoding="utf-8") as handle:
-            config = pve_mirror.config_properties(handle.read(), ("meta", "rootfs"))
+            config = pve_mirror.config_properties(
+                handle.read(), ("meta", "rootfs", "ostype", "arch", "hostname"))
     except (OSError, ValueError, TypeError):
-        return None
-    if not config.get("meta"):
-        return None
-    root = config.get("rootfs", "").partition(",")[0]
-    return hashlib.sha256((config["meta"] + "\n" + root).encode()).hexdigest()
+        return []
+    root = config.get("rootfs", "").partition(",")[0].strip()
+    meta = config.get("meta", "")
+    ctime = pve_mirror.meta_value(meta, "ctime")
+    if ctime:
+        source = f"ctime={ctime}\n{root}"
+    elif not root:
+        return []
+    else:
+        fields = (config.get(key, "") for key in ("ostype", "arch", "hostname"))
+        source = "\n".join(("config", root, *fields))
+    identities = [hashlib.sha256(source.encode()).hexdigest()]
+    if meta:
+        # Format stored by earlier development builds.
+        identities.append(hashlib.sha256((meta + "\n" + root).encode()).hexdigest())
+    return identities
+
+
+def _lxc_os_identity(vmid) -> Optional[str]:
+    identities = _lxc_os_identities(vmid)
+    return identities[0] if identities else None
 
 
 def lxc_os_display(entry: dict) -> Optional[str]:
     """Only show the last observed distribution for the same LXC."""
     identity = entry.get("_os_identity")
-    if identity and identity == _lxc_os_identity(entry.get("_vmid")):
+    if identity and identity in _lxc_os_identities(entry.get("_vmid")):
         return entry.get("_os_display")
     return None
+
+
+def _forget_os_display(entry: dict) -> bool:
+    found = "_os_display" in entry or "_os_identity" in entry
+    entry.pop("_os_display", None)
+    entry.pop("_os_identity", None)
+    return found
+
+
+def forget_lxc_os_display(vmid) -> Optional[threading.Thread]:
+    """A recreated LXC can reuse the VMID and its rootfs volume name.
+
+    Runs in the background: an update check holds the registry lock while it
+    visits every container.
+    """
+    try:
+        item_id = f"lxc:{int(vmid)}"
+    except (TypeError, ValueError):
+        return None
+    thread = threading.Thread(target=_forget_lxc_os_display, args=(item_id,),
+                              daemon=True, name=f"lxc-os-forget-{int(vmid)}")
+    thread.start()
+    return thread
+
+
+def _forget_lxc_os_display(item_id: str) -> None:
+    with _lock:
+        reg = _read_registry()
+        items = reg.get("items", [])
+        changed = [_forget_os_display(it) for it in items
+                   if isinstance(it, dict) and it.get("id") == item_id]
+        if any(changed):
+            _write_registry(reg)
 
 
 def _probe_lxc_os(vmid: str, *, raise_on_read_error: bool = False,
@@ -1125,6 +1181,7 @@ def _merge_detected_entry(existing: dict, entry: dict, now: str) -> dict:
     if existing.get("removed_at"):
         existing.pop("removed_at", None)
         existing["reactivated_at"] = now
+        _forget_os_display(existing)
     for key in ("name", "current_version", "menu_label", "menu_script"):
         if key in entry and entry[key] is not None:
             existing[key] = entry[key]

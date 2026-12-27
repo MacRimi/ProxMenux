@@ -235,6 +235,15 @@ def config_properties(text, names):
     return found
 
 
+def meta_value(meta, name):
+    """One `key=value` item of a guest's `meta:` property, or ''."""
+    for part in str(meta or '').split(','):
+        key, sep, value = part.partition('=')
+        if sep and key.strip() == name:
+            return value.strip()
+    return ''
+
+
 def agent_enabled(value):
     """Whether a qemu-server `agent:` option enables the guest agent."""
     if not value:

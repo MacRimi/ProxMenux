@@ -57,7 +57,8 @@ class VmOsTests(unittest.TestCase):
             "_guest_lifecycle_lock": threading.RLock(), "_guest_modal_cache_revision": {}, "_guest_modal_cache_epoch": 1,
             "_pvesh_cache": {}, "_vm_cache_invalidate": lambda *_: None, "_vm_disk_cache": {},
             "_schedule_started_guest_refresh": lambda *_: None, "_publish_guest_modal_cache_revision": lambda *_: None,
-            "_oci_operation_running": lambda _: True,
+            "_oci_operation_running": lambda _: True, "_invalidate_lxc_ip": lambda *_: None,
+            "threading": threading,
         }
         exec(self.code, self.scope)
 
@@ -151,6 +152,19 @@ class VmOsTests(unittest.TestCase):
         self.config.side_effect = ["agent: 1\nmeta: ctime=1", "agent: 1\nmeta: ctime=2"]
         vm_os_cache.refresh(101, "pve")
         self.assertNotIn(101, vm_os_cache._reports)
+
+    def test_lxc_destroy_forgets_its_distribution_label(self):
+        forgotten = threading.Event()
+        modules = {name: SimpleNamespace(forget=lambda _: None, mark_stale=lambda _: None)
+                   for name in ("native_app_discovery", "docker_app_discovery")}
+        modules["managed_installs"] = SimpleNamespace(forget_lxc_os_display=lambda vmid: forgotten.set()
+                                                      if vmid == 104 else None)
+        with patch.dict(sys.modules, modules):
+            self.scope["_handle_guest_lifecycle"]("104", "lxc", "stop")
+            self.assertFalse(forgotten.is_set())
+            self.scope["_handle_guest_lifecycle"]("104", "lxc", "destroy")
+            self.assertTrue(forgotten.is_set())
+        self.cmd.assert_not_called()
 
     def test_explicit_wakeup_does_not_repeat_disk_probes_or_visit_other_nodes(self):
         self.resources.extend([dict(self.vm, vmid=102, node="other"), dict(self.vm, vmid=103, status="stopped"),
