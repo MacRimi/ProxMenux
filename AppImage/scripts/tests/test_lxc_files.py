@@ -302,6 +302,10 @@ class VMJournalTests(unittest.TestCase):
         self.probe.return_value = json.dumps({"exited": 1, "exitcode": 0,
                                               "out-data": entry.encode().decode("latin-1")})
         self.assertEqual(self.client.get(selected).json["text"], "job: mañana €")
+        # Text that was not double-encoded stays as it is.
+        entry = json.dumps({"MESSAGE": "año", "UNIT": "job"}, ensure_ascii=False)
+        self.probe.return_value = json.dumps({"exited": 1, "exitcode": 0, "out-data": entry})
+        self.assertEqual(self.client.get(selected).json["text"], "job: año")
         self.probe.return_value = json.dumps({"exited": 1, "exitcode": 0, "out-data": "\xff"})
         self.assertEqual(self.client.get(selected).status_code, 409)
 

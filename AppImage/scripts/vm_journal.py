@@ -51,11 +51,11 @@ def preview(vmid, key=None, instance=None):
             raise Unavailable
         # qm prints the guest's bytes as Latin-1 characters in UTF-8 JSON.
         try:
-            data = output.encode("latin-1")
-        except UnicodeEncodeError:
-            data = output.encode()
-        if len(data) > 192 * 1024 or _instance(vmid) != current:
+            output = output.encode("latin-1").decode("utf-8")
+        except UnicodeError:
+            pass
+        if len(output.encode()) > 192 * 1024 or _instance(vmid) != current:
             raise Unavailable
-        return journal_preview(data.decode("utf-8"))
+        return journal_preview(output)
     except (OSError, ProbeError, IndexError, ValueError, RecursionError):
         raise Unavailable from None
