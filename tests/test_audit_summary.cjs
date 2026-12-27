@@ -83,6 +83,11 @@ for (const locale of ['en', 'es', 'de', 'fr', 'it', 'pt', 'ru', 'sk', 'sv']) {
   const panelVm = render(locale, [vm], 'complete', 'diagnostic').html;
   assert(panelVm.includes(esc(t('audit.checks.guests.vm_release_support.summary.result', vm.summary_params))));
   assert(panelVm.includes('VM 200') && panelVm.includes('2026-07-11'));
+  const failedVm = {...vm, check_id: 'guests.vm_failed_services',
+    affected: [{type: 'qemu', vmid: 200, classification: 'warning', reason_key: 'lxcServiceFailed'}]};
+  const servicePanel = render(locale, [failedVm], 'complete', 'diagnostic').html;
+  assert(servicePanel.includes(esc(t('audit.checks.guests.vm_failed_services.summary.result', failedVm.summary_params))));
+  assert(servicePanel.includes('VM 200') && servicePanel.includes(esc(t('audit.presentation.reasons.lxcServiceFailed'))));
   const lxc = [
     ['lxc_kernel_images', 'lxcKernelImage', 'warning'],
     ['lxc_privileged_docker', 'lxcPrivilegedDocker', 'observation'],

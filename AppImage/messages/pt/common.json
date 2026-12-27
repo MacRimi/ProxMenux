@@ -7784,6 +7784,14 @@
             "evaluationFailed": "A verificação não pôde ser avaliada"
           }
         },
+        "vm_failed_services": {
+          "title": "Serviços do systemd com falha nas VM",
+          "rationale": "Verifica se algum serviço do sistema carregado está em estado de falha. Os nomes dos serviços não são salvos.",
+          "summary": {
+            "result": "VM {selected} · VM com serviços em estado de falha {found} · Sem verificação {unread}",
+            "evaluationFailed": "A verificação não pôde ser avaliada"
+          }
+        },
         "lxc_failed_services": {
           "title": "Serviços do systemd com falha nos LXC",
           "rationale": "Verifica se algum serviço do sistema carregado está em estado de falha. Os nomes dos serviços não são salvos.",
@@ -8508,9 +8516,9 @@
       "bodyStale": "O relatório Lynis tem {days} dias. Você pode executá-lo agora para atualizar os dados (demora um pouco mais) ou continuar com o relatório existente."
     },
     "vm": {
-      "run": "Verificar suporte do SO das VM",
-      "title": "Suporte padrão do sistema das VM",
-      "description": "Apenas para esta avaliação, o ficheiro /etc/os-release é lido através do agente QEMU nas VM Linux em execução selecionadas. Só são avaliados Debian e Ubuntu. Os restantes sistemas e as VM cujo agente não responde ficam por verificar.",
+      "run": "Avaliar com verificações nas VM",
+      "title": "Verificações das VM",
+      "description": "Apenas para esta avaliação, o agente QEMU lê /etc/os-release para verificar o suporte padrão do Debian e do Ubuntu e consulta o systemd sobre serviços com falha nas VM Linux selecionadas. Se faltarem dados, a respetiva verificação fica por concluir.",
       "select": "Selecione até {limit} VM",
       "empty": "Não há VM Linux em execução com o agente ativado neste nó.",
       "unavailable": "Não foi possível carregar a lista de VM."

@@ -7865,9 +7865,9 @@
     "lastRun": "Last assessed on {when}",
     "stale": "{days} days ago",
     "vm": {
-      "run": "Check VM OS support",
-      "title": "Standard support for VM operating systems",
-      "description": "Only for this assessment, read /etc/os-release via the QEMU guest agent on the selected running Linux VMs. Only Debian and Ubuntu are assessed. Other systems and unavailable agents are marked unverified.",
+      "run": "Assess with VM checks",
+      "title": "VM checks",
+      "description": "For this assessment only, the QEMU guest agent reads /etc/os-release to check standard support for Debian and Ubuntu and queries systemd for failed services on the selected Linux VMs. Each check is marked unverified if its data is unavailable.",
       "select": "Select up to {limit} VMs",
       "empty": "No running Linux VMs with the guest agent enabled on this node.",
       "unavailable": "Could not load the VM list."
@@ -8272,6 +8272,14 @@
           "rationale": "Checks whether dpkg lists any package as half-installed or half-configured in the selected containers. Check again after any package operation finishes.",
           "summary": {
             "result": "LXC {selected} · With incomplete packages {found} · Unverified {unread}",
+            "evaluationFailed": "The check could not be evaluated"
+          }
+        },
+        "vm_failed_services": {
+          "title": "Failed systemd services in VMs",
+          "rationale": "Checks whether any loaded system service is currently in the failed state. Service names are not stored.",
+          "summary": {
+            "result": "VM {selected} · VMs with failed services {found} · Unverified {unread}",
             "evaluationFailed": "The check could not be evaluated"
           }
         },

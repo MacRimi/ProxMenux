@@ -483,6 +483,11 @@ def _vm_release_support(ctx):
     return audit_vm.release_support(ctx)
 
 
+@register(audit_vm.FAILED, AREA_GUESTS, "WARNING", budget=audit_lxc.BUDGET)
+def _vm_failed_services(ctx):
+    return audit_vm.services(ctx)
+
+
 @register(audit_lxc.SUPPORT, AREA_GUESTS, "WARNING", budget=audit_lxc.BUDGET)
 def _lxc_release_support(ctx):
     return audit_lxc.packages(ctx, audit_lxc.SUPPORT)

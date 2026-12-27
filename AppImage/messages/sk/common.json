@@ -7554,9 +7554,9 @@
     "lastRun": "Posledná kontrola: {when}",
     "stale": "pred {days} dňami",
     "vm": {
-      "run": "Overiť podporu OS vo VM",
-      "title": "Štandardná podpora operačných systémov VM",
-      "description": "Len pri tomto hodnotení sa cez hosťovského agenta QEMU prečíta súbor /etc/os-release vo vybraných spustených VM s Linuxom. Hodnotia sa len Debian a Ubuntu. Ostatné systémy a VM s nedostupným agentom zostanú neoverené.",
+      "run": "Vyhodnotiť aj s kontrolou VM",
+      "title": "Kontroly VM",
+      "description": "Len pri tomto hodnotení hosťovský agent QEMU vo vybraných VM s Linuxom načíta /etc/os-release na kontrolu štandardnej podpory Debianu a Ubuntu a zistí, či niektorá služba systemd zlyhala. Ak chýbajú údaje, výsledok príslušnej kontroly zostane neoverený.",
       "select": "Vyberte najviac {limit} VM",
       "empty": "Na tomto uzle nie sú spustené žiadne VM s Linuxom a povoleným hosťovským agentom.",
       "unavailable": "Zoznam VM sa nepodarilo načítať."
@@ -7959,6 +7959,14 @@
           "rationale": "Kontroluje, či dpkg vo vybraných kontajneroch hlási balík nainštalovaný alebo nakonfigurovaný iba čiastočne. Ak práve prebieha operácia, zopakujte kontrolu po jej skončení.",
           "summary": {
             "result": "LXC {selected} · S neúplnými balíkmi {found} · Neoverené {unread}",
+            "evaluationFailed": "Kontrolu sa nepodarilo vyhodnotiť"
+          }
+        },
+        "vm_failed_services": {
+          "title": "Zlyhané služby systemd vo VM",
+          "rationale": "Kontroluje, či je niektorá načítaná systémová služba v stave zlyhania. Názvy služieb sa neukladajú.",
+          "summary": {
+            "result": "VM {selected} · VM so zlyhanými službami {found} · Neoverené {unread}",
             "evaluationFailed": "Kontrolu sa nepodarilo vyhodnotiť"
           }
         },

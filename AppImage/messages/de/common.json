@@ -7784,6 +7784,14 @@
             "evaluationFailed": "Die Überprüfung konnte nicht ausgewertet werden"
           }
         },
+        "vm_failed_services": {
+          "title": "Fehlgeschlagene systemd-Dienste in VMs",
+          "rationale": "Prüft, ob ein geladener Systemdienst aktuell den Status „failed“ hat. Dienstnamen werden nicht gespeichert.",
+          "summary": {
+            "result": "VM {selected} · VMs mit fehlgeschlagenen Diensten {found} · Ungeprüft {unread}",
+            "evaluationFailed": "Die Überprüfung konnte nicht ausgewertet werden"
+          }
+        },
         "lxc_failed_services": {
           "title": "Fehlgeschlagene systemd-Dienste in LXC",
           "rationale": "Prüft, ob ein geladener Systemdienst aktuell den Status „failed“ hat. Dienstnamen werden nicht gespeichert.",
@@ -8508,9 +8516,9 @@
       "bodyStale": "Der Lynis-Bericht ist {days} Tage alt. Sie können es jetzt ausführen, um die Daten zu aktualisieren (es dauert etwas länger) oder mit dem vorhandenen Bericht fortzufahren."
     },
     "vm": {
-      "run": "Betriebssystem-Support der VMs prüfen",
-      "title": "Standardsupport für VM-Betriebssysteme",
-      "description": "Nur für diese Prüfung wird /etc/os-release über den QEMU-Gastagenten der ausgewählten laufenden Linux-VMs gelesen. Nur Debian und Ubuntu werden geprüft. Andere Systeme und VMs ohne erreichbaren Agenten bleiben ungeprüft.",
+      "run": "Mit VM-Prüfung auswerten",
+      "title": "VM-Prüfungen",
+      "description": "Nur für diese Auswertung liest der QEMU Guest Agent auf den ausgewählten Linux-VMs /etc/os-release zur Prüfung des regulären Supports für Debian und Ubuntu und fragt systemd nach fehlgeschlagenen Diensten. Fehlen Daten für eine Prüfung, bleibt ihr Ergebnis ungeprüft.",
       "select": "Bis zu {limit} VMs auswählen",
       "empty": "Auf diesem Knoten laufen keine Linux-VMs mit aktiviertem Gastagenten.",
       "unavailable": "Die VM-Liste konnte nicht geladen werden."

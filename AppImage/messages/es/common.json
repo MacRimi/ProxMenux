@@ -7942,6 +7942,14 @@
             "evaluationFailed": "No se pudo evaluar la comprobación"
           }
         },
+        "vm_failed_services": {
+          "title": "Servicios de systemd con fallos en las VM",
+          "rationale": "Comprueba si algún servicio del sistema cargado está en estado de fallo. No se guardan nombres de servicios.",
+          "summary": {
+            "result": "VM {selected} · VM con servicios en estado de fallo {found} · Sin verificar {unread}",
+            "evaluationFailed": "No se pudo evaluar la comprobación"
+          }
+        },
         "lxc_failed_services": {
           "title": "Servicios de systemd con fallos en los LXC",
           "rationale": "Comprueba si algún servicio del sistema cargado está en estado de fallo. No se guardan nombres de servicios.",
@@ -8667,9 +8675,9 @@
       "cancel": "Cancelar"
     },
     "vm": {
-      "run": "Comprobar soporte del SO de las VM",
-      "title": "Soporte estándar del sistema en las VM",
-      "description": "Solo para esta evaluación, se leerá /etc/os-release mediante el agente de QEMU en las VM Linux en ejecución que selecciones. Solo se evalúan Debian y Ubuntu. Los demás sistemas y las VM cuyo agente no responda quedan sin verificar.",
+      "run": "Evaluar con comprobaciones en VM",
+      "title": "Comprobaciones de las VM",
+      "description": "Solo para esta evaluación, el agente de QEMU lee /etc/os-release para comprobar el soporte estándar de Debian y Ubuntu y consulta si hay servicios de systemd en estado de fallo en las VM Linux seleccionadas. Si faltan datos para una comprobación, queda sin verificar.",
       "select": "Selecciona hasta {limit} VM",
       "empty": "En este nodo no hay VM Linux en ejecución con el agente de QEMU habilitado.",
       "unavailable": "No se pudo cargar la lista de VM."
