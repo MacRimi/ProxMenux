@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react"
 import { Button } from "./ui/button"
 import { Dialog, DialogContent, DialogTitle } from "./ui/dialog"
-import { X, Sparkles, Thermometer, Activity, HardDrive, Shield, Globe, Cpu, Zap, Sliders, Wrench, RefreshCw, Server, BellOff, Bell, Calendar, DatabaseBackup, Smartphone, Languages, Package, ScrollText, ArrowUpCircle, Search, Puzzle, History, KeyRound } from "lucide-react"
+import { X, Sparkles, Thermometer, Activity, HardDrive, Shield, Globe, Cpu, Zap, Sliders, Wrench, RefreshCw, Server, BellOff, Bell, Calendar, DatabaseBackup, Smartphone, Languages, Package, ScrollText, ArrowUpCircle, Search, Puzzle, History, KeyRound, Keyboard } from "lucide-react"
 import { Checkbox } from "./ui/checkbox"
 import { useT } from "../lib/i18n/provider"
 import { APP_VERSION } from "../lib/version"
@@ -28,10 +28,11 @@ export const CHANGELOG: Record<string, ReleaseNote> = {
         "Check now refreshes the host's package lists from the Available updates row of the dashboard and the updates list, and counts the updates again.",
         "A supported Intel iGPU becomes up to 7 virtual GPUs (SR-IOV) for VMs with the driver of the kernel, from the GPU menu or the GPU card of the Monitor.",
         "An administrator signed in with OpenID Connect can make it the only way to sign in to the Monitor (contributed by @jcastro).",
-        "The Files tab previews and searches selected log and system files and the system journal of a running LXC, read-only, filters the journal by service and priority, follows a log, downloads the visible lines and edits up to 200 lines in a local copy (contributed by @jcastro).",
-        "The Backups tab of a VM or LXC shows the last verification result of each PBS backup and compares the current settings with a selected backup (contributed by @jcastro).",
+        "The Files tab previews and searches selected log and system files and the system journal of a running LXC, read-only, filters the journal by service and priority, follows a log, downloads the visible lines and edits up to 200 lines in a local copy, stepping through matches and replacing one or all of them (contributed by @jcastro).",
+        "The Backups tab of a VM or LXC shows the last verification result of each PBS backup and compares the settings of a backup with the current settings or another backup (contributed by @jcastro).",
         "Audit & Report checks selected running Debian and Ubuntu LXCs, read-only, for packages, release support, failed or restarting services, Fail2ban, SSH root login and authentication failures, nftables, TCP listeners on all interfaces, empty passwords and existing Lynis reports (contributed by @jcastro).",
         "Change image tag in Manage installed OCI applications of the ProxMenux menu moves an eligible standalone application to another tag of its image (contributed by @jcastro).",
+        "The Terminal tab, the LXC console and interactive script windows share one key bar, shown on phones and touch tablets and, from Settings → Miscellaneous, in desktop browsers too (contributed by @jcastro).",
       ],
       changed: [
         "Post-install keeps the repositories of each host, with its subscription, mirrors, backports and deb-src lines, and leaves the kernel defaults of system limits, memory and the outgoing port range in place.",
@@ -456,12 +457,12 @@ const CURRENT_VERSION_FEATURES = [
   {
     icon: <ScrollText className="h-5 w-5" />,
     key: "releaseNotes.currentFeatures.lxcFiles",
-    text: "Files tab for LXC containers — an administrator can preview selected log and system files and the system journal of a running LXC, read-only, filter the journal by service and priority, search with highlighting and a match counter, follow a log, download the visible lines and edit up to 200 lines in a local copy; nothing is written to the container (contributed by @jcastro).",
+    text: "Files tab for LXC containers — an administrator can preview selected log and system files and the system journal of a running LXC, read-only, filter the journal by service and priority, search with a match counter, follow a log and download the visible lines. Edit copy steps through matches and replaces the selected one or all of them in a local copy of up to 200 lines; nothing is written to the container (contributed by @jcastro).",
   },
   {
     icon: <DatabaseBackup className="h-5 w-5" />,
     key: "releaseNotes.currentFeatures.guestBackupChecks",
-    text: "PBS verification and Compare settings in the Backups tab — each PBS backup of a VM or LXC shows its last verification result, and Compare settings names the settings added, changed or removed since a selected backup, without their values (contributed by @jcastro).",
+    text: "PBS verification and Compare settings in the Backups tab — each PBS backup of a VM or LXC shows its last verification result, and Compare settings names the settings added, changed or removed between a backup and the current settings or another backup, without their values (contributed by @jcastro).",
   },
   {
     icon: <Search className="h-5 w-5" />,
@@ -472,6 +473,11 @@ const CURRENT_VERSION_FEATURES = [
     icon: <Package className="h-5 w-5" />,
     key: "releaseNotes.currentFeatures.ociImageTag",
     text: "Change image tag for OCI apps — in Manage installed OCI applications of the ProxMenux menu, an eligible standalone application moves to another tag of the same image, such as a newer fixed version, as an update with its backup and recovery (contributed by @jcastro).",
+  },
+  {
+    icon: <Keyboard className="h-5 w-5" />,
+    key: "releaseNotes.currentFeatures.terminalKeyBar",
+    text: "Terminal key bar on any device — the Terminal tab, the LXC console and interactive script windows share one key bar with ESC, TAB, arrows, Enter and Ctrl shortcuts. It appears on phones and touch tablets, and Settings → Miscellaneous can show it in desktop browsers too (contributed by @jcastro).",
   },
 ]
 

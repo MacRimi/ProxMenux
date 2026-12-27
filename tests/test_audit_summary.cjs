@@ -221,9 +221,21 @@ for (const locale of ['en', 'es', 'de', 'fr', 'it', 'pt', 'ru', 'sk', 'sv']) {
   const renderDelta = (delta, runId = 'b') => {
     state.push(delta, {}, false, false, false, null);
     return renderToStaticMarkup(React.createElement(compiledModule.exports.AuditComparison, {
-      runId, isBaseline: false, onBaselineSet: () => {},
+      activity, runId, isBaseline: false, onBaselineSet: () => {},
     }));
   };
+  const oom = {from: 'a', to: 'b', lxc_oom_increases: {104: 2}};
+  const label = esc(t('audit.activity.oomIncrease', {count: '2'}));
+  const htmlWithIncrease = renderDelta(oom);
+  assert(htmlWithIncrease.includes(label));
+  assert(htmlWithIncrease.includes(esc(t('audit.activity.oom', {count: '3'}))));
+  assert(!htmlWithIncrease.includes('audit.activity.'));
+  assert(!htmlWithIncrease.includes(esc(t('audit.comparison.noChange'))));
+  assert(!renderDelta(oom, 'other').includes(label));
+  assert(!renderDelta({...oom, from: 'b'}).includes(label));
+  const both = renderDelta({...oom, lxc_changes: {104: ['resources']}});
+  assert(both.includes(esc(t('audit.activity.changed')) + ' · 1'));
+  assert(both.includes(esc(t('audit.activity.resources'))) && both.includes(label));
   const delta = {from:'a', to:'b', backup_exclusions:[
     {type:'lxc', vmid:101, volume:'mp1'}, {type:'qemu', vmid:102, volume:'scsi1'}]};
   const backups = renderDelta(delta);

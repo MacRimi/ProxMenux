@@ -192,14 +192,14 @@ async function respond({ requestId, request }) {
         text: "other: rotated", journal: [{ service: "other", priority: "0" }],
       }), "application/json")
       return reply(200, JSON.stringify({
-        text: "service: <b>literal</b> " + n + "\nservice: ERROR in info\nother: literal",
+        text: "service: <b>literal</b> " + n + "\nservice: ERROR in info\nother: enabled: literal",
         journal: [{ service: "service", priority: "0" }, { service: "service", priority: "6" },
           { service: "other", priority: "0" }],
       }), "application/json")
     }
     assert.equal(key, "syslog")
     if (fileReads.length > 6) return reply(409, "{}", "application/json")
-    const text = "WARNING sample\nERROR literal <b>text</b>\nINFO sample " + fileReads.length
+    const text = "WARNING sample {\"<b>job</b>\":1}\nERROR literal <b>text</b>\nINFO sample " + fileReads.length
     return reply(200, JSON.stringify({ text }), "application/json")
   }
   const removal = url.origin === origin && /^\/api\/vms\/(100|300|301|302)\/(remove-preview|remove-operation|remove|disable-removal-protection)$/.exec(url.pathname)
@@ -792,12 +792,18 @@ async function verifyFilePreview() {
   assert.equal(await evaluate(`Boolean(${button("Edit copy")})`), false)
   assert.equal(await evaluate(`${region}.querySelector("b")`), null)
   assert.equal(await evaluate(`new Set([...${region}.querySelectorAll(".whitespace-pre")].map(el => getComputedStyle(el).color)).size`), 3)
+  const firstLine = region + '.querySelector(".whitespace-pre")'
+  assert.equal(await evaluate(firstLine + ".textContent"), 'WARNING sample {"<b>job</b>":1}')
+  assert.equal(await evaluate(firstLine + '.querySelector("span")?.textContent'), '"<b>job</b>"')
   // Download only the filtered text. Neither markup nor hidden rows are added.
   const filter = value => evaluate(`(() => {
     const field = ${labelled("Filter lines")}
     Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), "value").set.call(field, ${JSON.stringify(value)})
     field.dispatchEvent(new Event("input", { bubbles: true }))
   })()`)
+  await filter("job")
+  await waitFor(`${region}.querySelector("mark")?.textContent === "job"`)
+  assert.equal(await evaluate(firstLine + ".textContent"), 'WARNING sample {"<b>job</b>":1}')
   await filter("literal")
   await waitFor(`${region}.children.length === 1`)
   await captureDownload()
@@ -827,6 +833,8 @@ async function verifyFilePreview() {
   await waitFor(`${journal}?.textContent.includes("service: <b>literal</b> 8")`)
   assert.equal(await evaluate(`${journal}.querySelector("b")`), null)
   assert.equal(await evaluate(`Boolean(${button("Edit copy")})`), false)
+  assert.equal(await evaluate(journal + '.querySelector(".whitespace-pre span")?.textContent'), "enabled")
+  console.log("LXC files: literal JSON and YAML keys, search and safe rendering")
   const chooseJournalFilter = async (label, choice) => {
     await evaluate(`(${labelled(label)}).dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}))`)
     const item = `[...document.querySelectorAll('[role=option]')].find(item => item.textContent.trim() === ${JSON.stringify(choice)})`

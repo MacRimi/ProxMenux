@@ -59,6 +59,7 @@ interface Comparison {
   backup_exclusions?: { type: "lxc" | "qemu"; vmid: number; volume: string }[]
   lxc_keys?: Record<string, Partial<Record<typeof KEY_CHANGES[number], string[]>>>
   lxc_changes?: Record<string, string[]>
+  lxc_oom_increases?: Record<string, number>
   from: string
   to: string
   new: Finding[]
@@ -93,10 +94,11 @@ const GROUPS = [
   { key: "retired", Icon: Flag, tone: "text-muted-foreground" },
 ] as const
 
-export function LxcObservations({ activity, changes, details }: {
+export function LxcObservations({ activity, changes, details, increases }: {
   activity: LxcActivity
   changes?: Comparison["lxc_changes"]
   details?: Comparison["lxc_keys"]
+  increases?: Comparison["lxc_oom_increases"]
 }) {
   const t = useT()
   return (
@@ -116,6 +118,9 @@ export function LxcObservations({ activity, changes, details }: {
             : <span className={row.kills ? "font-medium text-amber-700 dark:text-amber-300" : "text-muted-foreground"}>
                 {t("audit.activity.oom", { count: String(row.kills) })}
               </span>}
+          {row?.kills != null && increases && increases[id] > 0 && (
+            <Badge variant="outline">{t("audit.activity.oomIncrease", { count: String(increases[id]) })}</Badge>
+          )}
           {row && "tls" in row && (
             <Badge variant="outline" className={row.tls?.state === "expired" ? "text-destructive" :
               row.tls?.state === "soon" ? "text-amber-700 dark:text-amber-300" : ""}>
@@ -240,15 +245,17 @@ export function AuditComparison({ runId, isBaseline, onBaselineSet, activity }: 
     : []
   const hasDetails = counts.length > 0 || !!comparison?.unchanged?.length
   const comparable = comparison && comparison.from !== comparison.to
-  const changes = comparable && comparison.to === runId ? comparison.lxc_changes : undefined
-  const exclusions = comparable && comparison.to === runId ? comparison.backup_exclusions ?? [] : []
-  const changedGuests = Object.keys(changes ?? {}).length
+  const current = comparable && comparison.to === runId ? comparison : undefined
+  const changes = current?.lxc_changes
+  const exclusions = current?.backup_exclusions ?? []
+  const increases = current?.lxc_oom_increases
+  const changedGuests = new Set([...Object.keys(changes ?? {}), ...Object.keys(increases ?? {})]).size
 
   return (
     <div className="space-y-2">
       {error && <p className="text-xs text-red-400">{error}</p>}
 
-      {activity && <LxcObservations activity={activity} changes={changes} details={comparison?.lxc_keys} />}
+      {activity && <LxcObservations activity={activity} changes={changes} details={current?.lxc_keys} increases={increases} />}
       {exclusions.length > 0 && (
         <div className="space-y-1 text-sm">
           <p className="font-medium">{t("audit.comparison.exclusions")}</p>
