@@ -11,7 +11,8 @@ import pve_mirror
 
 SUPPORT = "guests.vm_release_support"
 FAILED = "guests.vm_failed_services"
-CHECKS = frozenset((SUPPORT, FAILED))
+RESTART = "guests.vm_restart_attempts"
+CHECKS = frozenset((SUPPORT, FAILED, RESTART))
 
 
 def selection(items, profile, areas):
@@ -93,11 +94,13 @@ def _service_states(ctx, vmid, identity):
     return states if isinstance(states, dict) else None
 
 
-def services(ctx):
+def services(ctx, check=FAILED):
+    state = {FAILED: audit_lxc.FAILED, RESTART: audit_lxc.RESTART}[check]
+
     def reason(vmid, identity, row):
         # Cache only parsed states, scoped to this assessment and VM instance.
         states = ctx._once(f"vm:{vmid}:{identity}:services", lambda: _service_states(ctx, vmid, identity))
-        return states.get(audit_lxc.FAILED, "lxcServiceUnknown") if states else "lxcServiceUnknown"
+        return states.get(state, "lxcServiceUnknown") if states else "lxcServiceUnknown"
     return _evaluate(ctx, reason, "lxcServiceUnknown")
 
 

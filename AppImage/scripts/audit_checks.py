@@ -542,7 +542,7 @@ class AuditContext:
         if self.lxc_targets:
             result["scope"] += ", Fail2ban service state and jail/ban counts, existing Lynis report summaries"
         if self.vm_targets:
-            result["scope"] = "local node; selected VM release support and failed systemd services via QEMU guest agent"
+            result["scope"] = "local node; selected VM release support, failed systemd services and repeated restart attempts via QEMU guest agent"
             result["vm_targets"] = {str(k): v for k, v in self.vm_targets.items()}
         return result
 

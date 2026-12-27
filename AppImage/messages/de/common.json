@@ -7773,6 +7773,14 @@
             "evaluationFailed": "Die Überprüfung konnte nicht ausgewertet werden"
           }
         },
+        "vm_restart_attempts": {
+          "title": "Wiederholte Neustarts von systemd-Diensten in VMs",
+          "rationale": "Erfasst Dienste mit mindestens drei automatischen Neustarts, die nach einem Fehler auf den nächsten automatischen Neustart warten. Eine Momentaufnahme belegt keine Endlosschleife.",
+          "summary": {
+            "result": "VM {selected} · VMs mit ausstehenden Neustartversuchen {found} · Ungeprüft {unread}",
+            "evaluationFailed": "Die Überprüfung konnte nicht ausgewertet werden"
+          }
+        },
         "lxc_restart_attempts": {
           "title": "Wiederholte Dienstneustarts durch systemd in LXC",
           "rationale": "Erfasst Dienste mit mindestens drei automatischen Neustarts, die nach einem Fehler auf den nächsten automatischen Neustart warten. Eine Momentaufnahme belegt keine Endlosschleife.",
@@ -8491,7 +8499,7 @@
     "vm": {
       "run": "Mit VM-Prüfung auswerten",
       "title": "VM-Prüfungen",
-      "description": "Nur für diese Auswertung liest der QEMU Guest Agent auf den ausgewählten Linux-VMs /etc/os-release zur Prüfung des regulären Supports für Debian und Ubuntu und fragt systemd nach fehlgeschlagenen Diensten. Fehlen Daten für eine Prüfung, bleibt ihr Ergebnis ungeprüft.",
+      "description": "Nur für diese Auswertung liest der QEMU Guest Agent auf den ausgewählten Linux-VMs /etc/os-release zur Prüfung des regulären Supports für Debian und Ubuntu und fragt systemd nach fehlgeschlagenen Diensten und wiederholten automatischen Neustarts. Fehlen Daten für eine Prüfung, bleibt ihr Ergebnis ungeprüft.",
       "select": "Bis zu {limit} VMs auswählen",
       "empty": "Auf diesem Knoten laufen keine Linux-VMs mit aktiviertem Gastagenten.",
       "unavailable": "Die VM-Liste konnte nicht geladen werden."

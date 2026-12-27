@@ -7529,7 +7529,7 @@
     "vm": {
       "run": "Vyhodnotiť aj s kontrolou VM",
       "title": "Kontroly VM",
-      "description": "Len pri tomto hodnotení hosťovský agent QEMU vo vybraných VM s Linuxom načíta /etc/os-release na kontrolu štandardnej podpory Debianu a Ubuntu a zistí, či niektorá služba systemd zlyhala. Ak chýbajú údaje, výsledok príslušnej kontroly zostane neoverený.",
+      "description": "Len pri tomto hodnotení hosťovský agent QEMU vo vybraných VM s Linuxom načíta /etc/os-release na kontrolu štandardnej podpory Debianu a Ubuntu a zistí, či niektorá služba systemd zlyhala alebo sa opakovane automaticky reštartuje. Ak chýbajú údaje, výsledok príslušnej kontroly zostane neoverený.",
       "select": "Vyberte najviac {limit} VM",
       "empty": "Na tomto uzle nie sú spustené žiadne VM s Linuxom a povoleným hosťovským agentom.",
       "unavailable": "Zoznam VM sa nepodarilo načítať."
@@ -7948,6 +7948,14 @@
           "rationale": "Kontroluje, či je niektorá načítaná systémová služba v stave zlyhania. Názvy služieb sa neukladajú.",
           "summary": {
             "result": "LXC {selected} · Kontajnery so zlyhanými službami {found} · Neoverené {unread}",
+            "evaluationFailed": "Kontrolu sa nepodarilo vyhodnotiť"
+          }
+        },
+        "vm_restart_attempts": {
+          "title": "Opakované reštarty služieb systemd vo VM",
+          "rationale": "Hľadá služby, ktoré po zlyhaní čakajú na ďalší automatický reštart a už majú zaznamenané aspoň tri automatické reštarty. Jedna kontrola nepotvrdzuje nepretržitú slučku.",
+          "summary": {
+            "result": "VM {selected} · S čakajúcimi pokusmi o reštart {found} · Neoverené {unread}",
             "evaluationFailed": "Kontrolu sa nepodarilo vyhodnotiť"
           }
         },

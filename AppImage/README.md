@@ -148,7 +148,7 @@ In **Audit & Report**, administrators can choose **Assess with VM checks** for o
 
 Only the selected VMs receive a fixed `/bin/cat /etc/os-release` request through the agent. The Monitor checks Debian and Ubuntu against the host’s `distro-info-data` calendar and flags standard support ending within 90 days or already ended. Extended support is outside this check. A missing calendar, an unsupported distribution, an unavailable agent or a changed VM instance leaves the result unverified. If a VM restarted, select it again in a new assessment.
 
-A separate fixed `systemctl show` request checks for failed system services on each selected Linux VM. Only their state is evaluated. Service names and raw output are not stored. Missing systemd, failed requests and incomplete output leave the service check unverified.
+A separate fixed `systemctl show` request checks for failed system services on each selected Linux VM. The same snapshot also flags a service waiting for an automatic restart after a failure when systemd has recorded at least three automatic restarts. A high count alone is insufficient. Missing counters keep the retry check unverified unless another service meets the threshold. Service names and raw output are not stored. Missing systemd, failed requests and incomplete output leave the service check unverified.
 
 ## Technology Stack
 

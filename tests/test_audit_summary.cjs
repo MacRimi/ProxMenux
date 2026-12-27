@@ -88,6 +88,11 @@ for (const locale of ['en', 'es', 'de', 'fr', 'it', 'pt', 'ru', 'sk', 'sv']) {
   const servicePanel = render(locale, [failedVm], 'complete', 'diagnostic').html;
   assert(servicePanel.includes(esc(t('audit.checks.guests.vm_failed_services.summary.result', failedVm.summary_params))));
   assert(servicePanel.includes('VM 200') && servicePanel.includes(esc(t('audit.presentation.reasons.lxcServiceFailed'))));
+  const retryVm = {...vm, check_id: 'guests.vm_restart_attempts',
+    affected: [{type: 'qemu', vmid: 200, classification: 'warning', reason_key: 'lxcRestartAttempts'}]};
+  const retryHtml = render(locale, [retryVm], 'complete', 'diagnostic').html;
+  assert(retryHtml.includes('VM 200') && retryHtml.includes(esc(t('audit.presentation.reasons.lxcRestartAttempts'))));
+  assert(retryHtml.includes(esc(t('audit.checks.guests.vm_restart_attempts.summary.result', retryVm.summary_params))));
   const lxc = [
     ['lxc_kernel_images', 'lxcKernelImage', 'warning'],
     ['lxc_privileged_docker', 'lxcPrivilegedDocker', 'observation'],

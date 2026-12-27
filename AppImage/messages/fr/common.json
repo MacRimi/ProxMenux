@@ -7773,6 +7773,14 @@
             "evaluationFailed": "La vérification n'a pas pu être évaluée"
           }
         },
+        "vm_restart_attempts": {
+          "title": "Redémarrages répétés de services systemd dans les VM",
+          "rationale": "Recherche les services qui attendent un nouveau redémarrage automatique après un échec et en comptent déjà au moins trois. Un seul relevé ne prouve pas une boucle continue.",
+          "summary": {
+            "result": "VM {selected} · VM en attente de nouvelles tentatives {found} · Non vérifiées {unread}",
+            "evaluationFailed": "La vérification n'a pas pu être évaluée"
+          }
+        },
         "lxc_restart_attempts": {
           "title": "Redémarrages répétés de services systemd dans les LXC",
           "rationale": "Recherche les services qui attendent un nouveau redémarrage automatique après un échec et en comptent déjà au moins trois. Un seul relevé ne prouve pas une boucle continue.",
@@ -8491,7 +8499,7 @@
     "vm": {
       "run": "Évaluer avec les contrôles des VM",
       "title": "Vérifications des VM",
-      "description": "Pour cette évaluation uniquement, l’agent invité QEMU lit /etc/os-release afin de vérifier le support standard de Debian et Ubuntu et interroge systemd sur les services en échec dans les VM Linux sélectionnées. Un contrôle sans données exploitables reste non vérifié.",
+      "description": "Pour cette évaluation uniquement, l’agent invité QEMU lit /etc/os-release afin de vérifier le support standard de Debian et Ubuntu et interroge systemd sur les services en échec et les redémarrages automatiques répétés dans les VM Linux sélectionnées. Un contrôle sans données exploitables reste non vérifié.",
       "select": "Sélectionnez jusqu’à {limit} VM",
       "empty": "Aucune VM Linux en cours d’exécution avec l’agent invité activé sur ce nœud.",
       "unavailable": "Impossible de charger la liste des VM."
