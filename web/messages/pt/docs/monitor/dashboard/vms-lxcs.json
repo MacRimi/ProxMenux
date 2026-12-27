@@ -47,6 +47,15 @@
       "<strong>Metricas em linha</strong> — três porcentagens com seu ícone (CPU %, Memória %, Disco %). Cada ícone fica laranja quando a métrica cruza um limiar de atenção (por exemplo, memória acima de 90 %), então uma varredura rápida lhe diz qual hóspede está sob pressão sem abri-lo."
     ],
     "clickHint": "Clique em uma linha para abrir os detalhes, esteja o sistema em execução ou parado.",
+    "columnsTitle": "Colunas e coluna Imagem / SO",
+    "columnsBody": "Use <strong>Definições de colunas</strong> para mostrar ou ocultar colunas, arrastá-las para alterar a ordem, redimensioná-las ou ordenar por elas. <strong>Imagem / SO</strong> é opcional e está oculta por defeito: ative-a em <strong>Colunas visíveis</strong> e aparece junto a <strong>Tipo · ID</strong>. Mostra a imagem de origem de um convidado OCI ou a distribuição executada por uma VM ou LXC.",
+    "columnsItems": [
+      "<strong>Convidados OCI</strong> — referência de imagem abreviada sem registo, espaço de nomes nem digest, mantendo a etiqueta exata (por exemplo <code>cloudflared-web:latest</code> ou <code>qbittorrent:5.3.1_v2.1.3-ls491</code>). Passe o cursor para ver a referência completa, incluindo o digest.",
+      "<strong>Convidados LXC</strong> — etiqueta legível da distribuição obtida de <code>/etc/os-release</code> (por exemplo <code>Debian 13.7</code>, <code>Ubuntu 24.04</code> ou <code>Alpine 3.20.2</code>), atualizada em cada verificação de atualizações; um convidado parado mantém o último valor conhecido.",
+      "<strong>Convidados QEMU</strong> — consulta apenas de leitura ao agente convidado QEMU (<code>get-osinfo</code>), armazenada em cache em segundo plano e reutilizada até 24 horas entre verificações de atualizações e eventos de ciclo de vida. Nada é instalado ou alterado na VM; um convidado parado mantém o último valor conhecido.",
+      "<strong>Dados indisponíveis</strong> — mostra <code>—</code>, o mesmo símbolo usado quando não há atualizações pendentes.",
+      "<strong>Âmbito</strong> — apenas o convidado é consultado; os contentores Docker executados dentro de um LXC não são listados nem consultados para esta coluna."
+    ],
     "mobileTitle": "Lista concebida para dispositivos móveis",
     "mobileBody": "Em celulares e janelas estreitas, tipo, nome, ID e três porcentagens ficam empilhados em uma coluna, como na imagem. Em telas largos distribuem-se na horizontal. Toda a linha permite abrir os detalhes."
   },

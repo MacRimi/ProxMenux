@@ -47,6 +47,15 @@
       "<strong>Inline metrics</strong> - tre procenttal med sin ikon (CPU%, Memory%, Disk%). Varje ikon vänder orange när metriska korsar en uppmärksamhet tröskel (t.ex. minne över 90%), så en snabb genomsökning berättar vilken gäst som är under tryck utan att öppna den."
     ],
     "clickHint": "Klicka på en rad för att öppna detaljerna, oavsett om gästen körs eller är stoppad.",
+    "columnsTitle": "Kolumner och kolumnen Avbild / OS",
+    "columnsBody": "Använd <strong>Kolumninställningar</strong> för att visa eller dölja kolumner, dra dem för att ändra ordning, ändra bredd eller sortera efter dem. <strong>Avbild / OS</strong> är valfri och dold som standard: aktivera den under <strong>Synliga kolumner</strong> så visas den bredvid <strong>Typ · ID</strong>. Den visar vilken avbild en OCI-gäst skapades från eller vilken distribution en VM/LXC-gäst kör.",
+    "columnsItems": [
+      "<strong>OCI-gäster</strong> — förkortad avbildsreferens utan register, namnrymd eller digest, med exakt tagg bevarad (till exempel <code>cloudflared-web:latest</code> eller <code>qbittorrent:5.3.1_v2.1.3-ls491</code>). Håll muspekaren över för att se hela referensen, inklusive digest.",
+      "<strong>LXC-gäster</strong> — läsbar distributionsetikett från <code>/etc/os-release</code> (till exempel <code>Debian 13.7</code>, <code>Ubuntu 24.04</code> eller <code>Alpine 3.20.2</code>), uppdaterad vid varje uppdateringskontroll; en stoppad gäst behåller senast kända värde.",
+      "<strong>QEMU-gäster</strong> — skrivskyddad fråga till QEMU-gästagenten (<code>get-osinfo</code>) som cachas i bakgrunden och återanvänds i upp till 24 timmar mellan uppdateringskontroller och livscykelhändelser. Inget installeras eller ändras i VM:en; en stoppad gäst behåller senast kända värde.",
+      "<strong>Saknade data</strong> — visar <code>—</code>, samma symbol som när det inte finns några väntande uppdateringar.",
+      "<strong>Omfattning</strong> — endast gästen undersöks; Docker-containrar som körs i en LXC visas eller frågas inte för den här kolumnen."
+    ],
     "mobileTitle": "Listan är utformad för mobila enheter",
     "mobileBody": "På telefoner och i smala fönster staplas typ, namn, ID och tre procenttal i en kolumn som på bilden. Breda vyer fördelar samma data horisontellt. Hela raden kan tryckas för att öppna detaljerna."
   },

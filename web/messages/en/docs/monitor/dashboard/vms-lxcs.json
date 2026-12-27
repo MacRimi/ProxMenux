@@ -47,6 +47,15 @@
       "<strong>Inline metrics</strong> — three percentages with their icon (CPU %, Memory %, Disk %). Each icon turns orange when the metric crosses an attention threshold (e.g. memory above 90 %), so a quick scan tells you which guest is under pressure without opening it."
     ],
     "clickHint": "Clicking any row — running or stopped — opens the drill-in modal described below.",
+    "columnsTitle": "Columns and the Image / OS column",
+    "columnsBody": "Use <strong>Column settings</strong> to show or hide columns, drag them to change the order, resize them, or sort by them. <strong>Image / OS</strong> is optional and hidden by default: enable it under <strong>Visible columns</strong> and it appears next to <strong>Type · ID</strong>. It shows what an OCI guest was built from or which distribution a VM/LXC guest runs.",
+    "columnsItems": [
+      "<strong>OCI guests</strong> — shortened image reference without registry, namespace or digest, keeping the exact tag (for example <code>cloudflared-web:latest</code> or <code>qbittorrent:5.3.1_v2.1.3-ls491</code>). Hover to see the full reference, including its digest.",
+      "<strong>LXC guests</strong> — readable distribution label from <code>/etc/os-release</code> (for example <code>Debian 13.7</code>, <code>Ubuntu 24.04</code> or <code>Alpine 3.20.2</code>), refreshed with each update check; a stopped guest keeps its last known value.",
+      "<strong>QEMU guests</strong> — read-only query to the QEMU guest agent (<code>get-osinfo</code>), cached in the background and reused for up to 24 hours between update checks and lifecycle events. Nothing is installed or changed inside the VM; a stopped guest keeps its last known value.",
+      "<strong>Unavailable data</strong> — shows <code>—</code>, the same symbol used when there are no pending updates.",
+      "<strong>Scope</strong> — only the guest is inspected; Docker containers running inside an LXC are not listed or queried for this column."
+    ],
     "mobileTitle": "The list is built mobile-first",
     "mobileBody": "On phones and narrow windows the inventory reflows into a single column with type badge, name, ID and the three metric percentages on one line each — exactly the screenshot above. On wider viewports the same data spreads horizontally with extra room for the percentages. Either way, every row is the same full target: tap to drill in."
   },

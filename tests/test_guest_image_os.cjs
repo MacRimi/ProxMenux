@@ -7,6 +7,8 @@ const digest = "@sha256:" + "a".repeat(64)
 assert.equal(image("wisdomsky/cloudflared-web:latest"), "cloudflared-web:latest")
 assert.equal(image("lscr.io/linuxserver/qbittorrent:5.3.1_v2.1.3-ls491" + digest), "qbittorrent:5.3.1_v2.1.3-ls491")
 assert.equal(image("registry.example:5000/group/team/app" + digest), "app")
+assert.equal(image("lscr.io/linuxserver/qbittorrent" + digest), "qbittorrent")
+assert.equal(image("  ghcr.io/org/app:1.2.3  "), "app:1.2.3")
 assert.equal(image("alpine:3.20"), "alpine:3.20")
 const registered = { type: "lxc", app_watches: [{ installed_via: "oci_image" }] }
 assert.equal(guestImageOs({ ...registered, image_os: "ghcr.io/org/demo:v1" }), "demo:v1")

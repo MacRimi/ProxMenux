@@ -47,6 +47,15 @@
       "<strong>Mesures en ligne</strong> — trois pourcentages avec leur icône (CPU %, Mémoire %, Disque %). Chaque icône devient orange lorsque la métrique traverse un seuil d'attention (par exemple, mémoire au-dessus de 90 %), de sorte qu'un scan rapide vous indique quel invité est sous pression sans l'ouvrir."
     ],
     "clickHint": "Cliquez sur une ligne, que l'invité fonctionne ou soit arrêté, pour ouvrir ses détails.",
+    "columnsTitle": "Colonnes et colonne Image / OS",
+    "columnsBody": "Utilisez <strong>Paramètres des colonnes</strong> pour afficher ou masquer des colonnes, les réorganiser par glisser-déposer, modifier leur largeur ou trier par leur intermédiaire. <strong>Image / OS</strong> est facultative et masquée par défaut : activez-la dans <strong>Colonnes visibles</strong> pour qu’elle apparaisse à côté de <strong>Type · ID</strong>. Elle indique l’image d’origine d’un invité OCI ou la distribution exécutée par une VM ou un LXC.",
+    "columnsItems": [
+      "<strong>Invités OCI</strong> — référence d’image abrégée sans registre, espace de noms ni digest, en conservant l’étiquette exacte (par exemple <code>cloudflared-web:latest</code> ou <code>qbittorrent:5.3.1_v2.1.3-ls491</code>). Survolez-la pour afficher la référence complète, digest compris.",
+      "<strong>Invités LXC</strong> — libellé lisible de la distribution issu de <code>/etc/os-release</code> (par exemple <code>Debian 13.7</code>, <code>Ubuntu 24.04</code> ou <code>Alpine 3.20.2</code>), actualisé à chaque recherche de mises à jour ; un invité arrêté conserve la dernière valeur connue.",
+      "<strong>Invités QEMU</strong> — requête en lecture seule à l’agent invité QEMU (<code>get-osinfo</code>), mise en cache en arrière-plan et réutilisée jusqu’à 24 heures entre les recherches de mises à jour et les événements de cycle de vie. Rien n’est installé ni modifié dans la VM ; un invité arrêté conserve la dernière valeur connue.",
+      "<strong>Données indisponibles</strong> — affiche <code>—</code>, le même symbole que lorsqu’il n’y a aucune mise à jour en attente.",
+      "<strong>Périmètre</strong> — seul l’invité est interrogé ; les conteneurs Docker exécutés dans un LXC ne sont ni listés ni interrogés pour cette colonne."
+    ],
     "mobileTitle": "Liste conçue pour les mobiles",
     "mobileBody": "Sur mobile et dans les fenêtres étroites, type, nom, ID et trois pourcentages sont empilés en une colonne, comme sur la capture. Les vues larges répartissent les données horizontalement. Toute la ligne est cliquable pour ouvrir les détails."
   },

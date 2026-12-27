@@ -47,6 +47,15 @@
       "<strong>Inline metrics</strong> — tre percentuali con la loro icona (CPU %, Memory %, Disk %). Ogni icona gira arancione quando la metrica attraversa una soglia di attenzione (ad esempio la memoria sopra il 90 %), quindi una scansione rapida ti dice quale ospite è sotto pressione senza aprirlo."
     ],
     "clickHint": "Un clic su una riga apre i dettagli, sia per guest attivi sia per guest arrestati.",
+    "columnsTitle": "Colonne e colonna Immagine / SO",
+    "columnsBody": "Usa <strong>Impostazioni colonne</strong> per mostrare o nascondere colonne, trascinarle per cambiarne l’ordine, ridimensionarle o ordinarle. <strong>Immagine / SO</strong> è facoltativa e nascosta per impostazione predefinita: attivala in <strong>Colonne visibili</strong> e compare accanto a <strong>Tipo · ID</strong>. Mostra l’immagine di origine di un guest OCI o la distribuzione eseguita da una VM o un LXC.",
+    "columnsItems": [
+      "<strong>Guest OCI</strong> — riferimento dell’immagine abbreviato senza registro, namespace o digest, mantenendo il tag esatto (ad esempio <code>cloudflared-web:latest</code> o <code>qbittorrent:5.3.1_v2.1.3-ls491</code>). Passa il mouse per vedere il riferimento completo, digest incluso.",
+      "<strong>Guest LXC</strong> — etichetta leggibile della distribuzione da <code>/etc/os-release</code> (ad esempio <code>Debian 13.7</code>, <code>Ubuntu 24.04</code> o <code>Alpine 3.20.2</code>), aggiornata a ogni controllo degli aggiornamenti; un guest arrestato mantiene l’ultimo valore noto.",
+      "<strong>Guest QEMU</strong> — interrogazione in sola lettura all’agente guest QEMU (<code>get-osinfo</code>), memorizzata in cache in background e riutilizzata fino a 24 ore tra controlli degli aggiornamenti ed eventi del ciclo di vita. Nulla viene installato o modificato nella VM; un guest arrestato mantiene l’ultimo valore noto.",
+      "<strong>Dati non disponibili</strong> — mostra <code>—</code>, lo stesso simbolo usato quando non ci sono aggiornamenti in sospeso.",
+      "<strong>Ambito</strong> — viene interrogato solo il guest; i contenitori Docker in esecuzione dentro un LXC non vengono elencati né interrogati per questa colonna."
+    ],
     "mobileTitle": "L'elenco è costruito mobile-first",
     "mobileBody": "Su telefoni e finestre strette, tipo, nome, ID e tre percentuali si impilano in una colonna, come nella schermata. Le viste ampie li distribuiscono in orizzontale. In ogni caso tutta la riga è selezionabile per aprire i dettagli."
   },
