@@ -434,6 +434,11 @@ class ObservedStateRoutesTests(unittest.TestCase):
         self.conf.unlink()
         self.assertIsNone(self.row()["image_os"])
         self.assertEqual(self.commands, [])
+        # Without a rootfs the fields left cannot tell a recreated LXC apart.
+        self.running = True
+        self.conf.write_text(base.replace("rootfs: local-lvm:vm-100-disk-0,size=8G\n", ""))
+        self.check()
+        self.assertIsNone(self.row()["image_os"])
 
     def test_meta_that_later_gains_uid_keeps_the_label_and_earlier_identities_still_match(self):
         root = "rootfs: local-lvm:vm-100-disk-0,size=8G\n"
