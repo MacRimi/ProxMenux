@@ -508,7 +508,7 @@ Below is a complete list of all API endpoints with descriptions and example resp
 
 **LXC file previews** — Signed-in administrators can list available sources with `GET /api/lxc/<vmid>/files` on a running local container. To read one, send its returned `key` and `instance` to the same endpoint. Refresh the list after a restart. Paths are fixed and symbolic links are excluded.
 
-The first 200 lines of system files can include distribution details (`/etc/debian_version`, `/etc/alpine-release`), `/etc/locale.conf` and `/etc/shells`. Log previews use the last 200 lines, including kernel messages (`/var/log/kern.log`) and package logs (`/var/log/apt/term.log`, `/var/log/apk.log`, `/var/log/pacman.log`) when present. Previews over 64 KiB are rejected. Logs can contain sensitive data.
+System files show their first 200 lines: `/usr/lib/os-release`, `/etc/hostname`, `/etc/hosts`, `/etc/resolv.conf`, `/etc/timezone`, `/etc/debian_version`, `/etc/alpine-release`, `/etc/locale.conf` and `/etc/shells`. Logs show their last 200 lines: `/var/log/syslog`, `/var/log/messages`, `/var/log/daemon.log`, `/var/log/kern.log`, `/var/log/apk.log`, `/var/log/pacman.log`, `/var/log/apt/term.log`, `/var/log/dpkg.log`, `/var/log/apt/history.log` and the last 200 journal entries. Only sources present in the container are listed. Previews over 64 KiB are rejected. Logs can contain sensitive data.
 
 | Endpoint | Method | Auth Required | Description |
 |----------|--------|---------------|-------------|
