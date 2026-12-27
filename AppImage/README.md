@@ -506,6 +506,10 @@ Below is a complete list of all API endpoints with descriptions and example resp
 
 #### Virtual Machines & Containers
 
+**LXC file previews** — Signed-in administrators can list available sources with `GET /api/lxc/<vmid>/files` on a running local container. To read one, send its returned `key` and `instance` to the same endpoint. Refresh the list after a restart. Paths are fixed and symbolic links are excluded.
+
+The first 200 lines of system files can include distribution details (`/etc/debian_version`, `/etc/alpine-release`), `/etc/locale.conf` and `/etc/shells`. Log previews use the last 200 lines, including kernel messages (`/var/log/kern.log`) and package logs (`/var/log/apt/term.log`, `/var/log/apk.log`, `/var/log/pacman.log`) when present. Previews over 64 KiB are rejected. Logs can contain sensitive data.
+
 | Endpoint | Method | Auth Required | Description |
 |----------|--------|---------------|-------------|
 | `/api/vms` | GET | Yes | List of all VMs and LXC containers |
@@ -514,10 +518,6 @@ Below is a complete list of all API endpoints with descriptions and example resp
 | `/api/vms/<vmid>/logs` | GET | Yes | Download real logs for specific VM/LXC |
 | `/api/vms/<vmid>/control` | POST | Yes | Control VM/LXC (start, stop, shutdown, reboot) |
 | `/api/vms/<vmid>/config` | PUT | Yes | Update VM/LXC configuration (description/notes) |
-
-**LXC file previews** — Signed-in administrators can list available sources with `GET /api/lxc/<vmid>/files` on a running local container. To read one, send its returned `key` and `instance` to the same endpoint. Refresh the list after a restart. Paths are fixed and symbolic links are excluded.
-
-The first 200 lines of system files can include distribution details (`/etc/debian_version`, `/etc/alpine-release`), `/etc/locale.conf` and `/etc/shells`. Log previews use the last 200 lines, including kernel messages (`/var/log/kern.log`) and package logs (`/var/log/apt/term.log`, `/var/log/apk.log`, `/var/log/pacman.log`) when present. Previews over 64 KiB are rejected. Logs can contain sensitive data.
 
 **Example `/api/vms` Response:**
 ```json
