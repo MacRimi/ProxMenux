@@ -29,14 +29,15 @@ function CopyEditor({ text, path, download }: {
   const at = matches[current]
   const selected = at === undefined || copy === undefined ? undefined : replaceInCopy(copy, find, replacement, at)
 
-  function move(step: number) {
+  function move(step: number, focus = true) {
     const field = editor.current
     if (!field || !matches.length) return
     const index = stepMatch(matches, current, step, replaced.current)
     replaced.current = undefined
     const at = matches[index]
     field.setSelectionRange(at, at + find.length)
-    field.focus()
+    // From the search field, Enter would otherwise type over the selected match.
+    if (focus) field.focus()
     // setSelectionRange doesn't reveal offscreen matches. Lines never wrap;
     // measure the prefix with the editor font so tabs and wide glyphs count.
     const prefix = field.value.slice(0, at)
@@ -78,7 +79,7 @@ function CopyEditor({ text, path, download }: {
             onKeyDown={e => {
               if (e.key === "Enter" && !e.nativeEvent.isComposing) {
                 e.preventDefault()
-                move(e.shiftKey ? -1 : 1)
+                move(e.shiftKey ? -1 : 1, false)
               }
             }}
             aria-label={t("vmLxc.files.exact")} placeholder={t("vmLxc.files.exact")}

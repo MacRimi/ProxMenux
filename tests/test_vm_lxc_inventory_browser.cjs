@@ -726,6 +726,16 @@ async function verifyFilePreview() {
   await waitFor(`${draft}.selectionStart === 903 && ${draft}.scrollTop > 0 && ${draft}.scrollLeft > 0`)
   await click(labelled("Next match"))
   await waitFor(`${draft}.selectionStart === 0 && ${draft}.scrollTop === 0 && ${draft}.scrollLeft === 0`)
+  // Real key presses: repeated Enter keeps stepping and never types into the copy.
+  await setDraftField("Edit copy", "aa AA aa")
+  await evaluate(`${labelled("Find exact text")}.focus()`)
+  for (const offset of [0, 6, 0]) {
+    await send("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, text: "\r" })
+    await send("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 })
+    await waitFor(`${draft}.selectionStart === ${offset} && ${draft}.selectionEnd === ${offset + 2}`)
+  }
+  assert.equal(await evaluate(`${draft}.value`), "aa AA aa")
+  assert.equal(await evaluate(`document.activeElement === ${labelled("Find exact text")}`), true)
   await setDraftField("Edit copy", "NAME=Example")
   await setDraftField("Find exact text", "Example")
   await setDraftField("Replace with", "$&<b>copy</b>")
