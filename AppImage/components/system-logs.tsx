@@ -129,6 +129,8 @@ export function SystemLogs() {
 
   const [dateFilter, setDateFilter] = useState("1")
   const [customDays, setCustomDays] = useState("1")
+  const daysAgo = Number.parseInt(dateFilter === "custom" ? customDays : dateFilter, 10)
+  const clampedDays = Math.max(1, Math.min(daysAgo || 1, 90))
   const [refreshCounter, setRefreshCounter] = useState(0)
 
   // Real on-host counts for the selected date range. /api/logs caps
@@ -173,31 +175,36 @@ export function SystemLogs() {
       setLoading(true)
       setError(null)
       try {
-        const daysAgo = dateFilter === "custom" ? Number.parseInt(customDays) : Number.parseInt(dateFilter)
-        const clampedDays = Math.max(1, Math.min(daysAgo || 1, 90))
         const [logsRes, backupsRes, eventsRes, notificationsRes, countsRes] = await Promise.all([
-          fetchSystemLogs(dateFilter, customDays, exclusionQuery),
+          fetchApi<{ logs?: SystemLog[]; error?: string } | SystemLog[]>(`/api/logs?since_days=${clampedDays}${exclusionQuery}`),
           fetchApi<{ backups?: Backup[] }>("/api/backups"),
-          fetchApi<{ events?: Event[] }>("/api/events?limit=50"),
+          fetchApi<{ events?: Event[]; error?: string }>(`/api/events?limit=50&since_days=${clampedDays}`),
           fetchApi<{ notifications?: Notification[] }>("/api/notifications"),
           fetchApi<{ total: number; errors: number; warnings: number; info: number }>(`/api/logs/counts?since_days=${clampedDays}${exclusionQuery}`),
         ])
         if (cancelled) return
-        setLogs(logsRes)
+        if ((!Array.isArray(logsRes) && logsRes.error) || eventsRes.error) {
+          setError(t("systemLogs.errors.loadFailed"))
+        }
+        setLogs(Array.isArray(logsRes) ? logsRes : logsRes.logs || [])
         setBackups(backupsRes.backups || [])
         setEvents(eventsRes.events || [])
         setNotifications(notificationsRes.notifications || [])
         setLogsCounts(countsRes)
       } catch (err) {
         if (cancelled) return
-        setError(t("systemLogs.errors.connectFailed"))
+        // Do not export the previous range under the newly selected dates.
+        setLogs([])
+        setEvents([])
+        setLogsCounts(null)
+        setError(t("systemLogs.errors.loadFailed"))
       } finally {
         if (!cancelled) setLoading(false)
       }
     }
     loadData()
     return () => { cancelled = true }
-  }, [dateFilter, customDays, refreshCounter, exclusionQuery])
+  }, [clampedDays, refreshCounter, exclusionQuery])
 
   // Reset pagination when filters change
   useEffect(() => {
@@ -208,26 +215,11 @@ export function SystemLogs() {
     setRefreshCounter((prev) => prev + 1)
   }
 
-  const fetchSystemLogs = async (filterDays: string, filterCustom: string, excluded: string): Promise<SystemLog[]> => {
-    try {
-      const daysAgo = filterDays === "custom" ? Number.parseInt(filterCustom) : Number.parseInt(filterDays)
-      const clampedDays = Math.max(1, Math.min(daysAgo || 1, 90))
-      const apiUrl = `/api/logs?since_days=${clampedDays}${excluded}`
-
-      const data = await fetchApi<{ logs?: SystemLog[] } | SystemLog[]>(apiUrl)
-      return Array.isArray(data) ? data : data.logs || []
-    } catch {
-      setError(t("systemLogs.errors.loadFailed"))
-      return []
-    }
-  }
-
   const handleDownloadLogs = async () => {
     try {
       // Generate filename based on active filters
       const filters = []
-      const days = dateFilter === "custom" ? customDays : dateFilter
-      filters.push(`${days}days`)
+      filters.push(`${clampedDays}days`)
 
       if (levelFilter !== "all") {
         filters.push(levelFilter)
@@ -248,7 +240,7 @@ export function SystemLogs() {
         `${t("systemLogs.cards.totalEntries")}: ${filteredCombinedLogs.length.toLocaleString()}`,
         ``,
         `${t("systemLogs.export.filtersApplied")}:`,
-        `- ${t("systemLogs.filters.dateRange")}: ${t("systemLogs.filters.daysAgo", { count: dateFilter === "custom" ? customDays : dateFilter })}`,
+        `- ${t("systemLogs.filters.dateRange")}: ${t("systemLogs.filters.daysAgo", { count: clampedDays })}`,
         `- ${t("systemLogs.fields.level")}: ${levelFilter === "all" ? t("systemLogs.filters.allLevels") : levelLabel(levelFilter)}`,
         `- ${t("systemLogs.fields.service")}: ${serviceFilter === "all" ? t("systemLogs.filters.allServices") : serviceFilter}`,
         `- ${t("systemLogs.fields.search")}: ${searchTerm || t("systemLogs.fields.none")}`,
@@ -831,6 +823,8 @@ export function SystemLogs() {
                     onChange={(e) => setCustomDays(e.target.value)}
                     className="w-full sm:w-[120px] bg-background border-border"
                     min="1"
+                    max="90"
+                    onBlur={() => setCustomDays(String(clampedDays))}
                   />
                 )}
 
@@ -862,7 +856,7 @@ export function SystemLogs() {
                   </SelectContent>
                 </Select>
 
-                <Button variant="outline" className="border-border bg-transparent" onClick={handleDownloadLogs}>
+                <Button variant="outline" className="border-border bg-transparent" onClick={handleDownloadLogs} disabled={loading || !!error}>
                   <Download className="h-4 w-4 mr-2" />
                   {t("systemLogs.export.button")}
                 </Button>
@@ -906,6 +900,7 @@ export function SystemLogs() {
                 )}
               </div>
 
+              {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
               <ScrollArea className="h-[600px] w-full rounded-md border border-border overflow-hidden [&>[data-radix-scroll-area-viewport]>div]:!block">
                 <div className="space-y-2 p-4 w-full min-w-0">
                   {displayedLogs.map((log, index) => {

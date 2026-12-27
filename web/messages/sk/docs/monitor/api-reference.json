@@ -446,7 +446,7 @@
       {
         "endpoint": "/api/events",
         "method": "GET",
-        "use": "Nedávne úlohy a udalosti klastra Proxmox z <code>pvesh get /cluster/tasks</code>. Parameter: <code>?limit=</code> (predvolene 50)."
+        "use": "Nedávne úlohy a udalosti klastra Proxmox z <code>pvesh get /cluster/tasks</code>. Parameter: <code>?limit=</code> (predvolene 50). Voliteľný parameter <code>since_days</code> (1–90) filtruje úlohy podľa času spustenia pred uplatnením limitu."
       },
       {
         "endpoint": "/api/task-log/<upid>",
