@@ -35,7 +35,7 @@
   },
   "inventory": {
     "heading": "Elenco di macchine virtuali e container",
-    "intro": "Una fila per ospite. L'elenco è basato su <code>/api/vms</code>, che consolida <code>qm list</code> + <code>pct list</code> + <code>pvesh /cluster/resources</code> sull'host. Nella lista compatta, attiva <strong>Immagine / SO</strong> in <strong>Colonne visibili</strong>. Passa il puntatore su un’immagine OCI per vedere il riferimento completo. Gli altri container LXC mostrano la distribuzione e le VM il sistema operativo segnalato dal QEMU Guest Agent. Dopo l’arresto può rimanere visibile l’ultimo valore noto. Un trattino (—) indica che non ci sono dati disponibili.",
+    "intro": "Una fila per ospite. L'elenco è basato su <code>/api/vms</code>, che consolida <code>qm list</code> + <code>pct list</code> + <code>pvesh /cluster/resources</code> sull'host.",
     "imageAlt": "Elenco macchine e contenitori virtuali — una riga per ospite con stato, tipo distintivo, nome, ID e in linea CPU / percentuali di memoria / disco",
     "imageCaption": "Il layout ottimizzato per dispositivi mobili dell'inventario — gli stessi dati mostrati dalla vista desktop, riprodotto in una singola colonna con le percentuali e gli indicatori di stato mantenuti compatti.",
     "rowsIntro": "Ogni riga mostra:",
@@ -47,12 +47,12 @@
       "<strong>Inline metrics</strong> — tre percentuali con la loro icona (CPU %, Memory %, Disk %). Ogni icona gira arancione quando la metrica attraversa una soglia di attenzione (ad esempio la memoria sopra il 90 %), quindi una scansione rapida ti dice quale ospite è sotto pressione senza aprirlo."
     ],
     "clickHint": "Un clic su una riga apre i dettagli, sia per guest attivi sia per guest arrestati.",
-    "columnsTitle": "Colonne e colonna Immagine / SO",
-    "columnsBody": "Usa <strong>Impostazioni colonne</strong> per mostrare o nascondere colonne, trascinarle per cambiarne l’ordine, ridimensionarle o ordinarle. <strong>Immagine / SO</strong> è facoltativa e nascosta per impostazione predefinita: attivala in <strong>Colonne visibili</strong> e compare accanto a <strong>Tipo · ID</strong>. Mostra l’immagine di origine di un guest OCI o la distribuzione eseguita da una VM o un LXC.",
+    "columnsTitle": "Mostrare l’immagine o il sistema operativo",
+    "columnsBody": "La colonna è nascosta per impostazione predefinita. Nella lista compatta, apri <strong>Impostazioni colonne</strong> e seleziona <strong>Immagine / SO</strong> in <strong>Colonne visibili</strong>. Sul telefono, se manca spazio, deseleziona altre colonne e usa <strong>Ordina per</strong> per ordinare la lista.",
     "columnsItems": [
-      "<strong>Guest OCI</strong> — riferimento dell’immagine abbreviato senza registro, namespace o digest, mantenendo il tag esatto (ad esempio <code>cloudflared-web:latest</code> o <code>qbittorrent:5.3.1_v2.1.3-ls491</code>). Passa il mouse per vedere il riferimento completo, digest incluso.",
-      "<strong>Guest LXC</strong> — etichetta leggibile della distribuzione da <code>/etc/os-release</code> (ad esempio <code>Debian 13.7</code>, <code>Ubuntu 24.04</code> o <code>Alpine 3.20.2</code>), aggiornata a ogni controllo degli aggiornamenti; un guest arrestato mantiene l’ultimo valore noto.",
-      "<strong>Guest QEMU</strong> — interrogazione in sola lettura all’agente guest QEMU (<code>get-osinfo</code>), memorizzata in cache in background e riutilizzata fino a 24 ore tra controlli degli aggiornamenti ed eventi del ciclo di vita. Nulla viene installato o modificato nella VM; un guest arrestato mantiene l’ultimo valore noto.",
+      "<strong>Guest OCI</strong> — riferimento dell’immagine abbreviato senza registro, namespace o digest, mantenendo il tag esatto (ad esempio <code>cloudflared-web:latest</code> o <code>qbittorrent:5.3.1_v2.1.3-ls491</code>). Passa il mouse per vedere il riferimento completo, con il digest se registrato.",
+      "<strong>Guest LXC</strong> — etichetta leggibile della distribuzione da <code>/etc/os-release</code> (ad esempio <code>Debian 13</code>, <code>Ubuntu 24.04</code> o <code>Alpine 3.20.2</code>), aggiornata a ogni controllo degli aggiornamenti; un guest arrestato può mantenere l’ultimo valore noto.",
+      "<strong>Guest QEMU</strong> — interrogazione in sola lettura all’agente guest QEMU (<code>get-osinfo</code>), memorizzata in cache in background e riutilizzata fino a 24 ore tra controlli degli aggiornamenti ed eventi del ciclo di vita. Nulla viene installato o modificato nella VM; un guest arrestato può mantenere l’ultimo valore noto.",
       "<strong>Dati non disponibili</strong> — mostra <code>—</code>, lo stesso simbolo usato quando non ci sono aggiornamenti in sospeso.",
       "<strong>Ambito</strong> — viene interrogato solo il guest; i contenitori Docker in esecuzione dentro un LXC non vengono elencati né interrogati per questa colonna."
     ],

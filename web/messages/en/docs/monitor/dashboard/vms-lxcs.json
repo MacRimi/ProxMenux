@@ -35,7 +35,7 @@
   },
   "inventory": {
     "heading": "Virtual Machines & Containers list",
-    "intro": "One row per guest. The list is single-sourced from <code>/api/vms</code>, which consolidates <code>qm list</code> + <code>pct list</code> + <code>pvesh /cluster/resources</code> on the host. In the compact list, enable <strong>Image / OS</strong> under <strong>Visible columns</strong>. Hover over an OCI image to see the full reference. Other LXCs show their distribution and VMs show the OS reported by the QEMU guest agent. A stopped guest can retain the last known value. A dash (—) means no data is available.",
+    "intro": "One row per guest. The list is single-sourced from <code>/api/vms</code>, which consolidates <code>qm list</code> + <code>pct list</code> + <code>pvesh /cluster/resources</code> on the host.",
     "imageAlt": "Virtual Machines & Containers list — one row per guest with status, type badge, name, ID and inline CPU / memory / disk percentages",
     "imageCaption": "The mobile-optimized layout of the inventory — the same data the desktop view shows, restacked into a single column with the percentages and status indicators kept compact.",
     "rowsIntro": "Each row shows:",
@@ -47,12 +47,12 @@
       "<strong>Inline metrics</strong> — three percentages with their icon (CPU %, Memory %, Disk %). Each icon turns orange when the metric crosses an attention threshold (e.g. memory above 90 %), so a quick scan tells you which guest is under pressure without opening it."
     ],
     "clickHint": "Clicking any row — running or stopped — opens the drill-in modal described below.",
-    "columnsTitle": "Columns and the Image / OS column",
-    "columnsBody": "Use <strong>Column settings</strong> to show or hide columns, drag them to change the order, resize them, or sort by them. <strong>Image / OS</strong> is optional and hidden by default: enable it under <strong>Visible columns</strong> and it appears next to <strong>Type · ID</strong>. It shows what an OCI guest was built from or which distribution a VM/LXC guest runs.",
+    "columnsTitle": "Show the image or operating system",
+    "columnsBody": "This column is hidden by default. In the compact list, open <strong>Column settings</strong> and select <strong>Image / OS</strong> under <strong>Visible columns</strong>. On a phone, deselect other columns if you need more space and use <strong>Sort by</strong> to sort.",
     "columnsItems": [
-      "<strong>OCI guests</strong> — shortened image reference without registry, namespace or digest, keeping the exact tag (for example <code>cloudflared-web:latest</code> or <code>qbittorrent:5.3.1_v2.1.3-ls491</code>). Hover to see the full reference, including its digest.",
-      "<strong>LXC guests</strong> — readable distribution label from <code>/etc/os-release</code> (for example <code>Debian 13.7</code>, <code>Ubuntu 24.04</code> or <code>Alpine 3.20.2</code>), refreshed with each update check; a stopped guest keeps its last known value.",
-      "<strong>QEMU guests</strong> — read-only query to the QEMU guest agent (<code>get-osinfo</code>), cached in the background and reused for up to 24 hours between update checks and lifecycle events. Nothing is installed or changed inside the VM; a stopped guest keeps its last known value.",
+      "<strong>OCI guests</strong> — shortened image reference without registry, namespace or digest, keeping the exact tag (for example <code>cloudflared-web:latest</code> or <code>qbittorrent:5.3.1_v2.1.3-ls491</code>). Hover to see the full reference, including the digest if recorded.",
+      "<strong>LXC guests</strong> — readable distribution label from <code>/etc/os-release</code> (for example <code>Debian 13</code>, <code>Ubuntu 24.04</code> or <code>Alpine 3.20.2</code>), refreshed with each update check; a stopped guest can retain its last known value.",
+      "<strong>QEMU guests</strong> — read-only query to the QEMU guest agent (<code>get-osinfo</code>), cached in the background and reused for up to 24 hours between update checks and lifecycle events. Nothing is installed or changed inside the VM; a stopped guest can retain its last known value.",
       "<strong>Unavailable data</strong> — shows <code>—</code>, the same symbol used when there are no pending updates.",
       "<strong>Scope</strong> — only the guest is inspected; Docker containers running inside an LXC are not listed or queried for this column."
     ],

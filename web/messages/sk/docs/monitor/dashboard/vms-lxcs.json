@@ -35,7 +35,7 @@
   },
   "inventory": {
     "heading": "Zoznam virtuálnych strojov a kontajnerov",
-    "intro": "Jeden riadok na systém. Zoznam pochádza z <code>/api/vms</code>, ktoré spája <code>qm list</code> + <code>pct list</code> + <code>pvesh /cluster/resources</code> na hostiteľovi. V kompaktnom zozname zapnite <strong>Obraz / OS</strong> v časti <strong>Viditeľné stĺpce</strong>. Po prejdení kurzorom nad obraz OCI sa zobrazí úplný odkaz. Pri ostatných LXC sa zobrazuje distribúcia a pri VM operačný systém, ktorý hlási hosťovský agent QEMU. Po zastavení môže zostať zobrazená posledná známa hodnota. Pomlčka (—) znamená, že údaje nie sú dostupné.",
+    "intro": "Jeden riadok na systém. Zoznam pochádza z <code>/api/vms</code>, ktoré spája <code>qm list</code> + <code>pct list</code> + <code>pvesh /cluster/resources</code> na hostiteľovi.",
     "imageAlt": "Virtuálne stroje & Kontajnery Zoznam 1 riadok na hosťa so statusom, typovým odznakom, menom, ID a inline CPU / pamäť / percento disku",
     "imageCaption": "Rozloženie inventára optimalizované pre mobilné zariadenia – rovnaké údaje, aké zobrazuje zobrazenie na počítači, preskupené do jedného stĺpca, pričom percentá a indikátory stavu sú kompaktné.",
     "rowsIntro": "Každý riadok zobrazuje:",
@@ -47,12 +47,12 @@
       "<strong>Vložené metriky</strong> 3 percentá s ikonou (CPU %, % pamäte, % disku). Každá ikona sa zmení na oranžovú, keď metrika prekročí prah pozornosti (napr. pamäť nad 90 %), takže rýchly sken vám povie, ktorý hosť je pod tlakom bez otvorenia."
     ],
     "clickHint": "Kliknutie na riadok otvorí podrobnosti, či systém beží alebo je zastavený.",
-    "columnsTitle": "Stĺpce a stĺpec Obraz / OS",
-    "columnsBody": "Pomocou <strong>Nastavenia stĺpcov</strong> môžete stĺpce zobraziť alebo skryť, pretiahnutím zmeniť ich poradie, zmeniť šírku alebo podľa nich triediť. <strong>Obraz / OS</strong> je voliteľný a predvolene skrytý: povoľte ho v časti <strong>Viditeľné stĺpce</strong> a zobrazí sa vedľa <strong>Typ · ID</strong>. Ukazuje obraz hosta OCI alebo distribúciu spustenú vo VM či LXC.",
+    "columnsTitle": "Zobrazenie obrazu alebo operačného systému",
+    "columnsBody": "Tento stĺpec je predvolene skrytý. V kompaktnom zozname otvorte <strong>Nastavenie stĺpcov</strong> a v časti <strong>Viditeľné stĺpce</strong> začiarknite <strong>Obraz / OS</strong>. Na mobile podľa potreby skryte iné stĺpce, aby ste uvoľnili miesto. Na zoradenie použite <strong>Zoradiť</strong>.",
     "columnsItems": [
-      "<strong>Hostia OCI</strong> — skrátený odkaz na obraz bez registra, menného priestoru a digestu, so zachovaním presnej značky (napríklad <code>cloudflared-web:latest</code> alebo <code>qbittorrent:5.3.1_v2.1.3-ls491</code>). Pri prejdení myšou sa zobrazí úplný odkaz vrátane digestu.",
-      "<strong>Hostia LXC</strong> — čitateľný názov distribúcie z <code>/etc/os-release</code> (napríklad <code>Debian 13.7</code>, <code>Ubuntu 24.04</code> alebo <code>Alpine 3.20.2</code>), aktualizovaný pri každej kontrole aktualizácií; zastavený hosť si zachová poslednú známu hodnotu.",
-      "<strong>Hostia QEMU</strong> — dopyt iba na čítanie hosťovskému agentovi QEMU (<code>get-osinfo</code>), uložený v pamäti na pozadí a znovu použitý až 24 hodín medzi kontrolami aktualizácií a udalosťami životného cyklu. Vo VM sa nič neinštaluje ani nemení; zastavený hosť si zachová poslednú známu hodnotu.",
+      "<strong>Hostia OCI</strong> — skrátený odkaz na obraz bez registra, menného priestoru a digestu, so zachovaním presnej značky (napríklad <code>cloudflared-web:latest</code> alebo <code>qbittorrent:5.3.1_v2.1.3-ls491</code>). Pri prejdení myšou sa zobrazí úplný odkaz aj s digestom, ak je uložený.",
+      "<strong>Hostia LXC</strong> — čitateľný názov distribúcie z <code>/etc/os-release</code> (napríklad <code>Debian 13</code>, <code>Ubuntu 24.04</code> alebo <code>Alpine 3.20.2</code>), aktualizovaný pri každej kontrole aktualizácií; zastavený hosť si môže zachovať poslednú známu hodnotu.",
+      "<strong>Hostia QEMU</strong> — dopyt iba na čítanie hosťovskému agentovi QEMU (<code>get-osinfo</code>), uložený v pamäti na pozadí a znovu použitý až 24 hodín medzi kontrolami aktualizácií a udalosťami životného cyklu. Vo VM sa nič neinštaluje ani nemení; zastavený hosť si môže zachovať poslednú známu hodnotu.",
       "<strong>Chýbajúce údaje</strong> — zobrazí <code>—</code>, rovnaký symbol ako pri žiadnych čakajúcich aktualizáciách.",
       "<strong>Rozsah</strong> — kontroluje sa iba hosť; kontajnery Docker bežiace v LXC sa pre tento stĺpec neuvádzajú ani neopytujú."
     ],

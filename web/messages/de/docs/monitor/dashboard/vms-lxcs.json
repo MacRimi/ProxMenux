@@ -35,7 +35,7 @@
   },
   "inventory": {
     "heading": "Liste virtueller Maschinen und Container",
-    "intro": "Eine Reihe pro Gast. Die Liste stammt aus <code>/api/vms</code>, die <code>qm list</code> + <code>pct list</code> + <code>pvesh /cluster/resources</code> auf dem Host konsolidiert. Aktivieren Sie in der kompakten Liste unter <strong>Sichtbare Spalten</strong> die Spalte <strong>Image / OS</strong>. Bewegen Sie den Mauszeiger über ein OCI-Image, um die vollständige Referenz zu sehen. Bei anderen LXC wird die Distribution angezeigt, bei VM das vom QEMU-Gastagenten gemeldete Betriebssystem. Nach dem Stoppen kann der letzte bekannte Wert erhalten bleiben. Ein Strich (—) steht für fehlende Daten.",
+    "intro": "Eine Reihe pro Gast. Die Liste stammt aus <code>/api/vms</code>, die <code>qm list</code> + <code>pct list</code> + <code>pvesh /cluster/resources</code> auf dem Host konsolidiert.",
     "imageAlt": "Liste virtueller Maschinen und Container — eine Zeile pro Gast mit Status, Typabzeichen, Name, ID und Inline-CPU / Speicher / Festplattenprozentsatz",
     "imageCaption": "Das mobil optimierte Layout des Inventars - die gleichen Daten, die die Desktop-Ansicht zeigt, werden in einer einzigen Spalte neu gestapelt, wobei die Prozentsätze und Statusindikatoren kompakt gehalten werden.",
     "rowsIntro": "Jede Zeile zeigt:",
@@ -47,12 +47,12 @@
       "<strong>Inline-Metriken</strong> — drei Prozent mit ihrem Symbol (CPU %, Memory %, Disk %). Jedes Symbol wird orange, wenn die Metrik eine Aufmerksamkeitsschwelle überschreitet (z. B. Speicher über 90 %), so dass ein schneller Scan Ihnen sagt, welcher Gast unter Druck steht, ohne ihn zu öffnen."
     ],
     "clickHint": "Ein Klick auf eine Zeile öffnet den Detaildialog, unabhängig davon, ob der Gast läuft oder gestoppt ist.",
-    "columnsTitle": "Spalten und die Spalte Image / OS",
-    "columnsBody": "Mit <strong>Spalteneinstellungen</strong> lassen sich Spalten ein- oder ausblenden, per Ziehen umordnen, in der Breite ändern oder zum Sortieren verwenden. <strong>Image / OS</strong> ist optional und standardmäßig ausgeblendet: Aktivieren Sie die Spalte unter <strong>Sichtbare Spalten</strong>, dann erscheint sie neben <strong>Typ · ID</strong>. Sie zeigt das OCI-Image bzw. die Distribution eines VM-/LXC-Gasts.",
+    "columnsTitle": "Image oder Betriebssystem anzeigen",
+    "columnsBody": "Die Spalte ist standardmäßig ausgeblendet. Öffnen Sie in der kompakten Liste <strong>Spalteneinstellungen</strong> und aktivieren Sie <strong>Image / OS</strong> unter <strong>Sichtbare Spalten</strong>. Blenden Sie auf dem Smartphone bei Platzmangel andere Spalten aus und nutzen Sie <strong>Sortieren nach</strong> zum Sortieren.",
     "columnsItems": [
-      "<strong>OCI-Gäste</strong> — verkürzte Image-Referenz ohne Registry, Namespace oder Digest; das exakte Tag bleibt erhalten (zum Beispiel <code>cloudflared-web:latest</code> oder <code>qbittorrent:5.3.1_v2.1.3-ls491</code>). Beim Überfahren mit der Maus wird die vollständige Referenz samt Digest angezeigt.",
-      "<strong>LXC-Gäste</strong> — lesbare Distributionsbezeichnung aus <code>/etc/os-release</code> (zum Beispiel <code>Debian 13.7</code>, <code>Ubuntu 24.04</code> oder <code>Alpine 3.20.2</code>), aktualisiert bei jeder Aktualisierungsprüfung; ein gestoppter Gast behält den zuletzt bekannten Wert.",
-      "<strong>QEMU-Gäste</strong> — schreibgeschützte Abfrage des QEMU-Gastagenten (<code>get-osinfo</code>), im Hintergrund zwischengespeichert und bis zu 24 Stunden zwischen Aktualisierungsprüfungen und Lebenszyklusereignissen wiederverwendet. In der VM wird nichts installiert oder geändert; ein gestoppter Gast behält den zuletzt bekannten Wert.",
+      "<strong>OCI-Gäste</strong> — verkürzte Image-Referenz ohne Registry, Namespace oder Digest; das exakte Tag bleibt erhalten (zum Beispiel <code>cloudflared-web:latest</code> oder <code>qbittorrent:5.3.1_v2.1.3-ls491</code>). Beim Überfahren mit der Maus wird die vollständige Referenz mit dem Digest, sofern er gespeichert wurde angezeigt.",
+      "<strong>LXC-Gäste</strong> — lesbare Distributionsbezeichnung aus <code>/etc/os-release</code> (zum Beispiel <code>Debian 13</code>, <code>Ubuntu 24.04</code> oder <code>Alpine 3.20.2</code>), aktualisiert bei jeder Aktualisierungsprüfung; ein gestoppter Gast kann den zuletzt bekannten Wert behalten.",
+      "<strong>QEMU-Gäste</strong> — schreibgeschützte Abfrage des QEMU-Gastagenten (<code>get-osinfo</code>), im Hintergrund zwischengespeichert und bis zu 24 Stunden zwischen Aktualisierungsprüfungen und Lebenszyklusereignissen wiederverwendet. In der VM wird nichts installiert oder geändert; ein gestoppter Gast kann den zuletzt bekannten Wert behalten.",
       "<strong>Fehlende Daten</strong> — zeigt <code>—</code>, dasselbe Symbol wie bei keinen ausstehenden Aktualisierungen.",
       "<strong>Geltungsbereich</strong> — nur der Gast wird abgefragt; Docker-Container innerhalb eines LXC werden für diese Spalte weder aufgelistet noch abgefragt."
     ],

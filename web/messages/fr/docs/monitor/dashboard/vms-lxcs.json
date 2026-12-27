@@ -35,7 +35,7 @@
   },
   "inventory": {
     "heading": "Liste des machines virtuelles et conteneurs",
-    "intro": "Une rangée par invité. La liste est une source unique de <code>/api/vms</code>, qui consolide <code>qm list</code> + <code>pct list</code> + <code>pvesh /cluster/resources</code> sur l'hôte. Dans la liste compacte, activez <strong>Image / OS</strong> sous <strong>Colonnes visibles</strong>. Survolez une image OCI pour afficher sa référence complète. Les autres LXC affichent leur distribution et les VM, le système indiqué par l’agent invité QEMU. La dernière valeur connue peut rester visible après l’arrêt. Un tiret (—) indique que les données ne sont pas disponibles.",
+    "intro": "Une rangée par invité. La liste est une source unique de <code>/api/vms</code>, qui consolide <code>qm list</code> + <code>pct list</code> + <code>pvesh /cluster/resources</code> sur l'hôte.",
     "imageAlt": "Liste des machines et conteneurs virtuels — une ligne par invité avec statut, type badge, nom, ID et inline CPU / mémoire / pourcentages de disque",
     "imageCaption": "La disposition mobile optimisée de l'inventaire — les mêmes données que celles que montre la vue de bureau, replacées dans une seule colonne avec les pourcentages et les indicateurs d'état restent compacts.",
     "rowsIntro": "Chaque ligne montre :",
@@ -47,12 +47,12 @@
       "<strong>Mesures en ligne</strong> — trois pourcentages avec leur icône (CPU %, Mémoire %, Disque %). Chaque icône devient orange lorsque la métrique traverse un seuil d'attention (par exemple, mémoire au-dessus de 90 %), de sorte qu'un scan rapide vous indique quel invité est sous pression sans l'ouvrir."
     ],
     "clickHint": "Cliquez sur une ligne, que l'invité fonctionne ou soit arrêté, pour ouvrir ses détails.",
-    "columnsTitle": "Colonnes et colonne Image / OS",
-    "columnsBody": "Utilisez <strong>Paramètres des colonnes</strong> pour afficher ou masquer des colonnes, les réorganiser par glisser-déposer, modifier leur largeur ou trier par leur intermédiaire. <strong>Image / OS</strong> est facultative et masquée par défaut : activez-la dans <strong>Colonnes visibles</strong> pour qu’elle apparaisse à côté de <strong>Type · ID</strong>. Elle indique l’image d’origine d’un invité OCI ou la distribution exécutée par une VM ou un LXC.",
+    "columnsTitle": "Afficher l’image ou le système d’exploitation",
+    "columnsBody": "Cette colonne est masquée par défaut. Dans la liste compacte, ouvrez <strong>Réglages des colonnes</strong> et cochez <strong>Image / OS</strong> sous <strong>Colonnes visibles</strong>. Sur mobile, décochez au besoin d’autres colonnes pour libérer de la place et utilisez <strong>Trier par</strong> pour trier la liste.",
     "columnsItems": [
-      "<strong>Invités OCI</strong> — référence d’image abrégée sans registre, espace de noms ni digest, en conservant l’étiquette exacte (par exemple <code>cloudflared-web:latest</code> ou <code>qbittorrent:5.3.1_v2.1.3-ls491</code>). Survolez-la pour afficher la référence complète, digest compris.",
-      "<strong>Invités LXC</strong> — libellé lisible de la distribution issu de <code>/etc/os-release</code> (par exemple <code>Debian 13.7</code>, <code>Ubuntu 24.04</code> ou <code>Alpine 3.20.2</code>), actualisé à chaque recherche de mises à jour ; un invité arrêté conserve la dernière valeur connue.",
-      "<strong>Invités QEMU</strong> — requête en lecture seule à l’agent invité QEMU (<code>get-osinfo</code>), mise en cache en arrière-plan et réutilisée jusqu’à 24 heures entre les recherches de mises à jour et les événements de cycle de vie. Rien n’est installé ni modifié dans la VM ; un invité arrêté conserve la dernière valeur connue.",
+      "<strong>Invités OCI</strong> — référence d’image abrégée sans registre, espace de noms ni digest, en conservant l’étiquette exacte (par exemple <code>cloudflared-web:latest</code> ou <code>qbittorrent:5.3.1_v2.1.3-ls491</code>). Survolez-la pour afficher la référence complète, avec le digest s’il a été enregistré.",
+      "<strong>Invités LXC</strong> — libellé lisible de la distribution issu de <code>/etc/os-release</code> (par exemple <code>Debian 13</code>, <code>Ubuntu 24.04</code> ou <code>Alpine 3.20.2</code>), actualisé à chaque recherche de mises à jour ; un invité arrêté peut conserver la dernière valeur connue.",
+      "<strong>Invités QEMU</strong> — requête en lecture seule à l’agent invité QEMU (<code>get-osinfo</code>), mise en cache en arrière-plan et réutilisée jusqu’à 24 heures entre les recherches de mises à jour et les événements de cycle de vie. Rien n’est installé ni modifié dans la VM ; un invité arrêté peut conserver la dernière valeur connue.",
       "<strong>Données indisponibles</strong> — affiche <code>—</code>, le même symbole que lorsqu’il n’y a aucune mise à jour en attente.",
       "<strong>Périmètre</strong> — seul l’invité est interrogé ; les conteneurs Docker exécutés dans un LXC ne sont ni listés ni interrogés pour cette colonne."
     ],
