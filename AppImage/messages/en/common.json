@@ -3210,7 +3210,7 @@
     },
     "miscellaneous": {
       "title": "Miscellaneous",
-      "description": "Show ESC, TAB, arrows, Enter and Ctrl in desktop browsers as well as on phones and tablets.",
+      "description": "Show ESC, TAB, SPACE, arrows, Enter and Ctrl in desktop browsers as well as on phones and tablets.",
       "showTerminalKeys": "Show terminal keyboard buttons on all devices"
     },
     "storageDisplay": {

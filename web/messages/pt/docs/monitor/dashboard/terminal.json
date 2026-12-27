@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "ProxMenux Monitor — Painel: Terminal | Documentação ProxMenux",
-    "description": "Shell do host Proxmox no navegador: até 4 terminais em grade, botões de teclado para dispositivos móveis (ESC, TAB, setas, combinações Ctrl), guia de comandos integrado com cheat.sh e proteção JWT."
+    "description": "Shell do host Proxmox no navegador: até 4 terminais em grade, botões de teclado para dispositivos móveis (ESC, TAB, SPACE, setas, combinações Ctrl), guia de comandos integrado com cheat.sh e proteção JWT."
   },
   "header": {
     "title": "Painel: Terminal",
@@ -51,6 +51,11 @@
         "button": "TAB",
         "sends": "\\t",
         "use": "Conclusão automática de caminhos e navegação entre campos em dialog/whiptail."
+      },
+      {
+        "button": "SPACE",
+        "sends": "\\x20",
+        "use": "Insere um espaço ou marca e desmarca a opção destacada em uma lista."
       },
       {
         "button": "↑ ↓ ← →",

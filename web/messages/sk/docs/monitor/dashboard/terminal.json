@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "ProxMenux Monitor — Panel: Terminál | Dokumentácia ProxMenux",
-    "description": "Shell hostiteľa Proxmox v prehliadači: až 4 terminály v mriežke, tlačidlá klávesnice pre mobilné zariadenia (ESC, TAB, šípky, kombinácie Ctrl), integrovaný prehľad príkazov z cheat.sh a ochrana JWT."
+    "description": "Shell hostiteľa Proxmox v prehliadači: až 4 terminály v mriežke, tlačidlá klávesnice pre mobilné zariadenia (ESC, TAB, SPACE, šípky, kombinácie Ctrl), integrovaný prehľad príkazov z cheat.sh a ochrana JWT."
   },
   "header": {
     "title": "Panel: Terminál",
@@ -51,6 +51,11 @@
         "button": "TAB",
         "sends": "\\t",
         "use": "Automatické dopĺňanie ciest a prechod medzi poľami v dialog/whiptail."
+      },
+      {
+        "button": "SPACE",
+        "sends": "\\x20",
+        "use": "Vloží medzeru alebo prepne začiarknutie zvýraznenej položky v zozname."
       },
       {
         "button": "↑ ↓ ← →",

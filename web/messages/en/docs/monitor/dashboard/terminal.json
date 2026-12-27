@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "ProxMenux Monitor — Dashboard: Terminal tab | ProxMenux Documentation",
-    "description": "Browser-based shell to the Proxmox host: up to 4 terminals at once with grid view, mobile-friendly keyboard helpers (ESC, TAB, arrows, Ctrl combos), an integrated commands cheatsheet powered by cheat.sh, JWT-protected."
+    "description": "Browser-based shell to the Proxmox host: up to 4 terminals at once with grid view, mobile-friendly keyboard helpers (ESC, TAB, SPACE, arrows, Ctrl combos), an integrated commands cheatsheet powered by cheat.sh, JWT-protected."
   },
   "header": {
     "title": "Dashboard: Terminal tab",
@@ -51,6 +51,11 @@
         "button": "TAB",
         "sends": "\\t",
         "use": "Path autocompletion, field navigation in dialog/whiptail."
+      },
+      {
+        "button": "SPACE",
+        "sends": "\\x20",
+        "use": "Insert a space or toggle the highlighted item in a checklist."
       },
       {
         "button": "↑ ↓ ← →",

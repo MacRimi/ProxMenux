@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "ProxMenux Monitor — Översikt: Terminal | ProxMenux-dokumentation",
-    "description": "Skal på Proxmox-värden i webbläsaren: upp till 4 terminaler i rutnätsvy, tangentbordsknappar för mobila enheter (ESC, TAB, pilar, Ctrl-kombinationer), inbyggd kommandoguide med cheat.sh och JWT-skydd."
+    "description": "Skal på Proxmox-värden i webbläsaren: upp till 4 terminaler i rutnätsvy, tangentbordsknappar för mobila enheter (ESC, TAB, SPACE, pilar, Ctrl-kombinationer), inbyggd kommandoguide med cheat.sh och JWT-skydd."
   },
   "header": {
     "title": "Översikt: Terminal",
@@ -51,6 +51,11 @@
         "button": "TAB",
         "sends": "\\t",
         "use": "Automatisk komplettering av sökvägar och navigering mellan fält i dialog/whiptail."
+      },
+      {
+        "button": "SPACE",
+        "sends": "\\x20",
+        "use": "Infogar ett blanksteg eller kryssar i och ur det markerade alternativet i en lista."
       },
       {
         "button": "↑ ↓ ← →",

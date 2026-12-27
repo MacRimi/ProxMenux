@@ -3469,7 +3469,7 @@
     },
     "miscellaneous": {
       "title": "Övrigt",
-      "description": "Visa ESC, TAB, piltangenter, Enter och Ctrl även i webbläsare på datorer, utöver mobiltelefoner och surfplattor.",
+      "description": "Visa ESC, TAB, SPACE, piltangenter, Enter och Ctrl även i webbläsare på datorer, utöver mobiltelefoner och surfplattor.",
       "showTerminalKeys": "Visa terminalens tangenter på alla enheter"
     },
     "storageDisplay": {

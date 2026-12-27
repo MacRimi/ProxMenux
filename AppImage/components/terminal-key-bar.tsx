@@ -27,6 +27,7 @@ export function TerminalKeyBar({ disabled, onSend, onCopy, onPaste }: TerminalKe
   const keys = [
     { label: "ESC", sequence: TERMINAL_KEYS.ESC },
     { label: "TAB", sequence: TERMINAL_KEYS.TAB },
+    { label: "SPACE", ariaLabel: "Space", sequence: TERMINAL_KEYS.SPACE },
     { label: t("scriptTerminal.arrowUp"), sequence: TERMINAL_KEYS.UP, icon: ArrowUp },
     { label: t("scriptTerminal.arrowDown"), sequence: TERMINAL_KEYS.DOWN, icon: ArrowDown },
     { label: t("scriptTerminal.arrowLeft"), sequence: TERMINAL_KEYS.LEFT, icon: ArrowLeft },
@@ -42,14 +43,14 @@ export function TerminalKeyBar({ disabled, onSend, onCopy, onPaste }: TerminalKe
 
   return (
     <div className="flex flex-nowrap shrink-0 items-center justify-center gap-0.5 min-[380px]:gap-1 px-1 py-2 border-t bg-background/95">
-      {keys.map(({ label, sequence, icon: Icon }) => (
+      {keys.map(({ label, ariaLabel, sequence, icon: Icon }) => (
         <Button
           key={sequence}
           type="button"
           variant="outline"
           size="sm"
           disabled={disabled}
-          aria-label={label}
+          aria-label={ariaLabel ?? label}
           onPointerDown={(event) => {
             if (event.button !== 0) return
             event.preventDefault()
@@ -60,9 +61,9 @@ export function TerminalKeyBar({ disabled, onSend, onCopy, onPaste }: TerminalKe
             // Keyboard and assistive activation have no preceding pointer press.
             if (event.detail === 0) onSend(sequence)
           }}
-          className={`h-8 shrink-0 px-0 text-xs ${sequence === TERMINAL_KEYS.ENTER
-            ? "w-[11%] max-w-8 min-[400px]:w-auto min-[400px]:max-w-none min-[400px]:px-2 bg-blue-600/20 hover:bg-blue-600/30 border-blue-600/50 text-blue-400"
-            : "w-[11%] max-w-8 bg-zinc-800 hover:bg-zinc-700 border-zinc-700 text-white"}`}
+          className={`h-8 px-0 text-xs ${sequence === TERMINAL_KEYS.SPACE ? "w-12 shrink-0" : "flex-1 max-w-8"} ${sequence === TERMINAL_KEYS.ENTER
+            ? "min-[400px]:flex-none min-[400px]:max-w-none min-[400px]:px-2 bg-blue-600/20 hover:bg-blue-600/30 border-blue-600/50 text-blue-400"
+            : "bg-zinc-800 hover:bg-zinc-700 border-zinc-700 text-white"}`}
         >
           {Icon ? <Icon className="h-4 w-4" /> : label}
           {sequence === TERMINAL_KEYS.ENTER && <span className="ml-1 hidden min-[400px]:inline">Enter</span>}

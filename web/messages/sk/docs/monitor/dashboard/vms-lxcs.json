@@ -121,7 +121,7 @@
     "firewallTitle": "Karta 7 — Firewall",
     "actionBarTitle": "Akčný panel dole",
     "actionBarIntro": "Vždy viditeľné dole v okne bez ohľadu na aktívnu kartu:",
-    "consoleItem": "<strong>Konzola</strong>, iba pre bežiace LXC, otvorí <code>pct enter &lt;vmid&gt;</code> v kontajneri. Používa xterm.js a WebSocket ako <link>karta Terminál</link> s <strong>mobilným panelom nástrojov</strong>: ESC, TAB, šípky, Enter a Ctrl+C / Ctrl+X / Ctrl+R. Funguje z telefónu či tabletu. Pre VM použite konzolu Proxmox noVNC.",
+    "consoleItem": "<strong>Konzola</strong>, iba pre bežiace LXC, otvorí <code>pct enter &lt;vmid&gt;</code> v kontajneri. Používa xterm.js a WebSocket ako <link>karta Terminál</link> s <strong>mobilným panelom nástrojov</strong>: ESC, TAB, SPACE, šípky, Enter a Ctrl+C / Ctrl+D / Ctrl+X / Ctrl+R. Funguje z telefónu či tabletu. Pre VM použite konzolu Proxmox noVNC.",
     "lifecycleIntro": "Štyri tlačidlá v mriežke 2×2 posielajú <code>POST /api/vms/&lt;vmid&gt;/control</code> s príslušnou <code>action</code>. Dostupnosť závisí od stavu systému.",
     "headerButton": "Tlačidlo",
     "headerEnabled": "Povolené, keď",

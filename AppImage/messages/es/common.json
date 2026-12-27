@@ -3622,7 +3622,7 @@
     },
     "miscellaneous": {
       "title": "Miscelánea",
-      "description": "Muestra ESC, TAB, las flechas, Enter y Ctrl también en navegadores de escritorio, además de en móviles y tabletas.",
+      "description": "Muestra ESC, TAB, SPACE, las flechas, Enter y Ctrl también en navegadores de escritorio, además de en móviles y tabletas.",
       "showTerminalKeys": "Mostrar los botones del teclado del terminal en todos los dispositivos"
     },
     "storageDisplay": {

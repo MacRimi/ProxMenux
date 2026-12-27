@@ -121,7 +121,7 @@
     "firewallTitle": "Onglet 7 — Pare-feu",
     "actionBarTitle": "Barre d'action inférieure",
     "actionBarIntro": "Toujours visible au pied du modal quel que soit l'onglet actif:",
-    "consoleItem": "<strong>Console</strong>, pour les LXC actifs, ouvre <code>pct enter &lt;vmid&gt;</code> dans le conteneur. Elle utilise xterm.js et WebSocket comme l’<link>onglet Terminal</link>, avec la <strong>barre mobile</strong> : ESC, TAB, flèches, Entrée et Ctrl+C / Ctrl+X / Ctrl+R. Elle fonctionne sur téléphone ou tablette. Pour les VM, utilisez la console Proxmox noVNC.",
+    "consoleItem": "<strong>Console</strong>, pour les LXC actifs, ouvre <code>pct enter &lt;vmid&gt;</code> dans le conteneur. Elle utilise xterm.js et WebSocket comme l’<link>onglet Terminal</link>, avec la <strong>barre mobile</strong> : ESC, TAB, SPACE, flèches, Entrée et Ctrl+C / Ctrl+D / Ctrl+X / Ctrl+R. Elle fonctionne sur téléphone ou tablette. Pour les VM, utilisez la console Proxmox noVNC.",
     "lifecycleIntro": "Quatre boutons en grille 2×2 envoient <code>POST /api/vms/&lt;vmid&gt;/control</code> avec l’<code>action</code> correspondante. Leur disponibilité dépend de l'état de l'invité.",
     "headerButton": "Bouton",
     "headerEnabled": "Activé lorsque",
