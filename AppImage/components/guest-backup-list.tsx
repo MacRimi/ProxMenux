@@ -30,7 +30,8 @@ function ComparisonResult({ vmid, backup, target }: { vmid: number; backup: Gues
         reason?.status === 422 ? "compareIdentity" : "compareFailed")
     }).finally(() => window.clearTimeout(timer))
     return () => { controller.abort(); window.clearTimeout(timer) }
-  }, [vmid, backup, target])
+    // Refetched rows are new objects. Only a different selection starts another comparison.
+  }, [vmid, backup.storage, backup.type, backup.volid, target?.storage, target?.type, target?.volid])
 
   if (error) return <p role="alert" className="text-sm text-destructive">{t(`vmLxc.backups.${error}`)}</p>
   if (!changes) return <p role="status" className="text-sm text-muted-foreground">{t("app.loading")}</p>
