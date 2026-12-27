@@ -380,6 +380,11 @@
         "use": "List backups currently held for this guest. A response with <code>incomplete: true</code> may omit backups even when <code>total</code> is zero. Retry with <code>?fresh=1</code>."
       },
       {
+        "endpoint": "/api/vms/<vmid>/backups/packages",
+        "method": "GET",
+        "use": "Administrator sign-in required. Pass storage and volid for a verified LXC backup. Returns recent dpkg actions after the backup time."
+      },
+      {
         "endpoint": "/api/vms/<vmid>/backups/compare",
         "method": "GET",
         "use": "Compare a backup with current settings or another backup. Requires backup permission, kind (lxc or qemu), storage and volid. To use a second backup instead of current settings, supply both target_storage and target_volid. Returns only the names of added, modified and removed settings. Identity is checked using meta.uid or, on older systems, the less reliable creation time (meta.ctime). Without either, comparison is unavailable."

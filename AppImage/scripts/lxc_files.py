@@ -116,6 +116,43 @@ def _instance(vmid):
     return hashlib.sha256(f"{vmid}:{pid}:".encode() + started + b":" + config).hexdigest()
 
 
+# dpkg logs local wall time, so convert the server-validated archive timestamp
+# inside the same CT. Never send a caller-supplied path, command or date.
+_DPKG = """
+/usr/bin/date -d "@$2" '+%F %T' || exit 1
+/usr/bin/date '+%F %T' || exit 1
+""" + _READ
+_ACTION = re.compile(r"(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) (install|upgrade|remove|purge) "
+                     r"([a-z0-9][a-z0-9+.-]{0,254}(?::[a-z0-9-]{1,32})?) ", re.ASCII)
+
+
+def dpkg_since(vmid, config, timestamp):
+    """Return bounded action records, never raw log text or versions."""
+    try:
+        instance = _instance(vmid)
+        if (_CONFIG / f"{vmid}.conf").read_text(encoding="utf-8") != config:
+            raise Unavailable
+        output = bounded_run([guest_exec.LXC_ATTACH, "-n", str(vmid), "--clear-env", "--",
+                              "/bin/sh", "-c", _DPKG, "read", _FILES["dpkg"], str(timestamp)],
+                             time.monotonic() + 3, output_bytes=OUTPUT_BYTES)
+        if _instance(vmid) != instance or "\x00" in output:
+            raise Unavailable
+        start, end, *lines = output.splitlines()
+        if (len(lines) > 200 or not all(re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9:]{8}", s)
+                                       for s in (start, end)) or
+                datetime.fromisoformat(start) > datetime.fromisoformat(end)):
+            raise Unavailable
+        events = []
+        for line in lines:
+            match = _ACTION.match(line)
+            if match and start < match[1] <= end:
+                datetime.fromisoformat(match[1])
+                events.append({"time": match[1], "action": match[2], "package": match[3]})
+        return events
+    except (OSError, ProbeError, IndexError, ValueError):
+        raise Unavailable from None
+
+
 def preview(vmid, key=None, instance=None):
     """List allowed sources or read one by key. No caller-supplied path or command."""
     if not 100 <= vmid <= 999999999 or (key not in (None, "journal") and key not in _FILES):

@@ -380,6 +380,11 @@
         "use": "Säkerhetskopior som sparats för den här gästen. Om svaret innehåller <code>incomplete: true</code> kan säkerhetskopior saknas i listan även om <code>total</code> är noll. Försök igen med <code>?fresh=1</code>."
       },
       {
+        "endpoint": "/api/vms/<vmid>/backups/packages",
+        "method": "GET",
+        "use": "Kräver inloggning som administratör. Ange storage och volid för en säkerhetskopia som tillhör aktuell LXC. Visar de senaste dpkg-åtgärderna efter säkerhetskopieringen."
+      },
+      {
         "endpoint": "/api/vms/<vmid>/backups/compare",
         "method": "GET",
         "use": "Jämför en säkerhetskopia med aktuella inställningar eller en annan säkerhetskopia. Kräver behörighet att säkerhetskopiera och parametrarna kind (lxc eller qemu), storage och volid. Ange både target_storage och target_volid för att jämföra med en andra säkerhetskopia i stället för aktuella inställningar. Returnerar bara namnen på inställningar som lagts till, ändrats eller tagits bort. Identiteten kontrolleras med meta.uid eller, på äldre system, med tidpunkten då maskinen skapades (meta.ctime), vilket är mindre tillförlitligt. Utan dessa uppgifter går det inte att jämföra."

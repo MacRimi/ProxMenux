@@ -153,6 +153,13 @@ def _same_guest(left, right):
 
 def compare_guest_backup(vmid, kind, storage, volid, *, target_storage=None, target_volid=None):
     """Compare a backup to the current guest or another backup. Only return setting names."""
+    before, after, _, _ = _checked_settings(vmid, kind, storage, volid, target_storage, target_volid)
+    return {"added": sorted(after.keys() - before.keys()),
+            "removed": sorted(before.keys() - after.keys()),
+            "modified": sorted(k for k in before.keys() & after.keys() if before[k] != after[k])}
+
+
+def _checked_settings(vmid, kind, storage, volid, target_storage=None, target_volid=None):
     if not 100 <= vmid <= 999999999 or kind not in ("lxc", "qemu"):
         raise BackupArchiveError("Invalid guest")
     selected = [(storage, volid)]
@@ -196,9 +203,25 @@ def compare_guest_backup(vmid, kind, storage, volid, *, target_storage=None, tar
         _same_guest(after_id, current_id)
         # A legacy current config can only check ctime. Compare both archive UIDs too.
         _same_guest(before_id, after_id)
-    return {"added": sorted(after.keys() - before.keys()),
-            "removed": sorted(before.keys() - after.keys()),
-            "modified": sorted(k for k in before.keys() & after.keys() if before[k] != after[k])}
+    # Only single-archive callers consume the last verified volume’s timestamp.
+    return before, after, current, matches[0].get("ctime")
+
+
+def package_history(vmid, storage, volid):
+    """The same archive and guest checks as Compare, before any read inside a container."""
+    import lxc_files
+
+    _, _, config, stamp = _checked_settings(vmid, "lxc", storage, volid)
+    if type(stamp) is not int or not 0 < stamp <= time.time():
+        raise BackupArchiveError("Backup time unavailable", 422)
+    active = config.split("\n[", 1)[0]
+    if (re.findall(r"^ostype:[ \t]*(\S+)[ \t]*$", active, re.M) not in (["debian"], ["ubuntu"])
+            or re.search(r"^(?:entrypoint:|lxc\.environment\.runtime:|#.*proxmenux-instance=)", active, re.M)):
+        raise BackupArchiveError("Requires a Debian or Ubuntu system container", 422)
+    try:
+        return {"timestamp": stamp, "events": lxc_files.dpkg_since(vmid, config, stamp)}
+    except lxc_files.Unavailable:
+        raise BackupArchiveError("Package history unavailable", 409) from None
 
 
 def _protected(value):

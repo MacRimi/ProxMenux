@@ -12,12 +12,13 @@ import types
 import unittest
 from unittest.mock import Mock, patch
 
-from flask import Flask, jsonify, request
+from flask import Flask, g, jsonify, request
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / "AppImage/scripts"
 sys.path.insert(0, str(SCRIPTS))
 import guest_backup_archives as archives
+import lxc_files
 
 VOLUME = "local:backup/vzdump-lxc-100-2026_10_16-12_00_00.tar.zst"
 OTHER = VOLUME.replace("12_00_00", "13_00_00")
@@ -309,6 +310,76 @@ class ComparisonTests(unittest.TestCase):
             self.assertEqual(error.exception.code, 409)
 
 
+    def test_package_history_checks_archive_identity_before_reading_the_lxc(self):
+        current = self.saved + "ostype: debian\n"
+        self.path.write_text(current)
+        row = dict(self.row, ctime=123)
+        with patch.object(archives, "_node", return_value="pve1"), patch.object(
+                archives, "_pvesh") as pve, patch.object(lxc_files, "dpkg_since", return_value=[]) as read:
+            pve.side_effect = [[row], self.saved]
+            self.assertEqual(archives.package_history(100, "local", VOLUME), {"timestamp": 123, "events": []})
+            read.assert_called_once_with(100, current, 123)
+            read.reset_mock()
+            for item, saved, conf in [
+                (row, self.saved.replace("abcdefghijklmnopqrst", "zzzzzzzzzzzzzzzzzzzz"), current),
+                (row, self.saved, current + "entrypoint: /app\n"),
+                (row, self.saved, current.replace("debian", "alpine")),
+                (row, self.saved, self.saved + "[snap]\nostype: ubuntu\n"),
+                (dict(row, ctime=True), self.saved, current), (self.row, self.saved, current),
+                (dict(row, ctime=10**14), self.saved, current),
+            ]:
+                self.path.write_text(conf)
+                pve.side_effect = [[item], saved]
+                with self.assertRaises(archives.BackupArchiveError):
+                    archives.package_history(100, "local", VOLUME)
+            read.assert_not_called()
+
+
+class HistoryTests(unittest.TestCase):
+    def setUp(self):
+        self.config = "ostype: ubuntu\n"
+        self.clock = "2026-12-27 17:00:00\n2026-12-27 18:00:00\n"
+        self.enterContext(patch.object(Path, "read_text", return_value=self.config))
+        self.instance = self.enterContext(patch.object(lxc_files, "_instance", return_value="same"))
+        self.run = self.enterContext(patch.object(lxc_files, "bounded_run"))
+
+    def read(self, text):
+        self.run.return_value = text
+        return lxc_files.dpkg_since(100, self.config, 1798387200)
+
+    def test_only_recent_dpkg_actions_no_versions_or_untrusted_text(self):
+        output = self.clock + """2026-12-27 17:00:00 install before:all <none> 1
+2026-12-27 17:01:03 install one:all <none> 1
+2026-12-27 17:01:04 upgrade libtwo++:amd64 2 3
+2026-12-27 17:01:04 status installed libtwo++:amd64 3
+2026-12-27 17:01:05 remove one:all 1 <none>
+2026-12-27 17:01:06 purge one:all 1 <none>
+2026-12-27 17:01:06 install <img> private
+2026-12-27 18:00:01 remove future:all 1 <none>
+"""
+        events = self.read(output)
+        self.assertEqual([x["action"] for x in events], ["install", "upgrade", "remove", "purge"])
+        self.assertEqual(events[1], {"time": "2026-12-27 17:01:04", "action": "upgrade", "package": "libtwo++:amd64"})
+        argv = self.run.call_args.args[0]
+        self.assertEqual(argv[-2:], ["/var/log/dpkg.log", "1798387200"])
+        self.assertIn(lxc_files._READ, argv[-4])
+        self.assertEqual(self.read(output), events)
+        # A freshly rotated log contains no entries from the previous file.
+        self.assertEqual(self.read(self.clock), [])
+
+    def test_no_result_after_restart_or_config_change_or_unreadable_log(self):
+        for bad in ("", "not a clock", self.clock + "\x00", self.clock + "x\n" * 201):
+            with self.assertRaises(lxc_files.Unavailable):
+                self.read(bad)
+        self.run.reset_mock()
+        with self.assertRaises(lxc_files.Unavailable):
+            lxc_files.dpkg_since(100, "different", 123)
+        self.run.assert_not_called()
+        self.instance.side_effect = ["first", "second"]
+        with self.assertRaises(lxc_files.Unavailable):
+            self.read(self.clock)
+
+
 class RouteTests(unittest.TestCase):
     """Compile the real route bodies/decorators without starting host services."""
     def setUp(self):
@@ -332,17 +403,33 @@ class RouteTests(unittest.TestCase):
         self.compare = Mock(return_value={"added": [], "removed": [], "modified": ["cores"]})
         self.status = Mock(return_value={"volid": VOLUME, "status": "deleted"})
         self.invalidate = Mock()
-        self.namespace = {"app": self.app, "require_admin_scope": middleware.require_admin_scope,
+        self.packages = Mock(return_value={"timestamp": 123, "events": []})
+        self.namespace = {"app": self.app, "package_history": self.packages, "g": g, "require_admin_scope": middleware.require_admin_scope,
                           "require_auth": middleware.require_auth, "compare_guest_backup": self.compare,
                           "request": request, "jsonify": jsonify, "BackupArchiveError": archives.BackupArchiveError,
                           "delete_guest_backups": self.service, "guest_backup_deletion_status": self.status,
                           "_vm_cache_invalidate": self.invalidate, "_vm_backups_cache": {}}
         source = ast.parse((SCRIPTS / "flask_server.py").read_text())
-        wanted = {"api_delete_vm_backups", "api_vm_backup_deletion_status", "api_compare_vm_backup"}
+        wanted = {"api_delete_vm_backups", "api_vm_backup_deletion_status", "api_compare_vm_backup", "api_backup_packages"}
         routes = [node for node in source.body if isinstance(node, ast.FunctionDef) and node.name in wanted]
-        self.assertEqual(len(routes), 3)
+        self.assertEqual(len(routes), 4)
         exec(compile(ast.Module(body=routes, type_ignores=[]), "flask_server.py", "exec"), self.namespace)
         self.client = self.app.test_client()
+
+    def test_package_history_requires_admin_and_rejects_paths_dates_and_extra_arguments(self):
+        url = f"/api/vms/100/backups/packages?storage=local&volid={VOLUME}"
+        self.assertEqual(self.client.get(url).status_code, 401)
+        for token in ("backup", "operator", "reader"):
+            self.assertEqual(self.client.get(url, headers={"Authorization": "Bearer " + token}).status_code, 403)
+        headers = {"Authorization": "Bearer admin"}
+        for extra in ("&storage=other", "&path=/tmp", "&timestamp=123", "&kind=qemu"):
+            self.assertEqual(self.client.get(url + extra, headers=headers).status_code, 400)
+        self.assertEqual(self.client.head(url, headers=headers).status_code, 400)
+        self.packages.assert_not_called()
+        response = self.client.get(url, headers=headers)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.headers["Cache-Control"], "no-store")
+        self.packages.assert_called_once_with(100, storage="local", volid=VOLUME)
 
     def test_routes_reject_unauthenticated_and_read_only_requests(self):
         for headers, status in (({}, 401), ({"Authorization": "Bearer reader"}, 403)):

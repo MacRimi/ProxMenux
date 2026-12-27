@@ -125,6 +125,7 @@ _READING = {
     "/api/vms/<int:vmid>/remove-operation": "admin",
     "/api/vms/<int:vmid>/backups/delete-status": "backup",
     "/api/vms/<int:vmid>/backups/compare": "backup",
+    "/api/vms/<int:vmid>/backups/packages": "admin",
     # What an application prints may include its passwords, or a login link.
     "/api/lxc/<int:vmid>/files": "admin",
     "/api/lxc/<int:vmid>/console-log": "guests",

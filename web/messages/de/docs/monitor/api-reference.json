@@ -380,6 +380,11 @@
         "use": "Für diesen Gast gespeicherte Sicherungen. Bei <code>incomplete: true</code> können Sicherungen fehlen, selbst wenn <code>total</code> null ist. Wiederholen Sie die Anfrage mit <code>?fresh=1</code>."
       },
       {
+        "endpoint": "/api/vms/<vmid>/backups/packages",
+        "method": "GET",
+        "use": "Anmeldung als Administrator erforderlich. storage und volid eines dem LXC zugeordneten Backups angeben. Liefert aktuelle dpkg-Aktionen nach dem Backup."
+      },
+      {
         "endpoint": "/api/vms/<vmid>/backups/compare",
         "method": "GET",
         "use": "Vergleicht eine Sicherung mit den aktuellen Einstellungen oder einer zweiten Sicherung. Erfordert die Sicherungsberechtigung und die Parameter kind (lxc oder qemu), storage und volid. Für den Vergleich mit einer zweiten Sicherung statt mit den aktuellen Einstellungen sind target_storage und target_volid zusammen anzugeben. Gibt nur die Namen hinzugefügter, geänderter und entfernter Einstellungen zurück. Die Identität wird über meta.uid oder bei älteren Systemen über die weniger zuverlässige Erstellungszeit (meta.ctime) geprüft. Fehlen beide Angaben, ist kein Vergleich möglich."
