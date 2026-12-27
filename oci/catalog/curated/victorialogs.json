@@ -54,10 +54,10 @@
     "service_name": "victorialogs",
     "container_name": "victorialogs",
     "image": {
-      "reference": "victoriametrics/victoria-logs:v1.53.0",
+      "reference": "victoriametrics/victoria-logs:latest",
       "registry": "docker.io",
       "repository": "victoriametrics/victoria-logs",
-      "tag": "v1.53.0",
+      "tag": "latest",
       "digest": null,
       "pull_policy": "resolve-written-reference-to-architecture-digest-at-install"
     },
@@ -103,7 +103,7 @@
     "services": [
       {
         "name": "victorialogs",
-        "image": "victoriametrics/victoria-logs:v1.53.0",
+        "image": "victoriametrics/victoria-logs:latest",
         "is_main": true,
         "role": "frontend",
         "vmid_offset": 0,
@@ -111,7 +111,7 @@
         "frontend_network": true,
         "private_network": false,
         "compose": {
-          "image": "victoriametrics/victoria-logs:v1.53.0",
+          "image": "victoriametrics/victoria-logs:latest",
           "container_name": "victorialogs",
           "restart": "unless-stopped",
           "ports": [

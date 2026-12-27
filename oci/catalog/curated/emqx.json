@@ -54,10 +54,10 @@
     "service_name": "emqx",
     "container_name": "emqx",
     "image": {
-      "reference": "emqx/emqx:5.10.5",
+      "reference": "emqx/emqx:latest",
       "registry": "docker.io",
       "repository": "emqx/emqx",
-      "tag": "5.10.5",
+      "tag": "latest",
       "digest": null,
       "pull_policy": "resolve-written-reference-to-architecture-digest-at-install"
     },
@@ -134,7 +134,7 @@
     "services": [
       {
         "name": "emqx",
-        "image": "emqx/emqx:5.10.5",
+        "image": "emqx/emqx:latest",
         "is_main": true,
         "role": "frontend",
         "vmid_offset": 0,
@@ -142,7 +142,7 @@
         "frontend_network": true,
         "private_network": false,
         "compose": {
-          "image": "emqx/emqx:5.10.5",
+          "image": "emqx/emqx:latest",
           "restart": "unless-stopped",
           "ports": [
             "1883:1883/tcp",

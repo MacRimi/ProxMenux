@@ -38,7 +38,7 @@
       "This profile runs a single-node, single-disk instance with no disk-failure redundancy; keep an independent backup of important objects."
     ],
     "mini_changelog": [],
-    "display_version": "1.0.3",
+    "display_version": null,
     "updated_at": null
   },
   "source": {
@@ -55,10 +55,10 @@
     "service_name": "rustfs",
     "container_name": "rustfs",
     "image": {
-      "reference": "rustfs/rustfs:1.0.3",
+      "reference": "rustfs/rustfs:latest",
       "registry": "docker.io",
       "repository": "rustfs/rustfs",
-      "tag": "1.0.3",
+      "tag": "latest",
       "digest": null,
       "pull_policy": "resolve-written-reference-to-architecture-digest-at-install"
     },
@@ -162,7 +162,7 @@
     "services": [
       {
         "name": "rustfs",
-        "image": "rustfs/rustfs:1.0.3",
+        "image": "rustfs/rustfs:latest",
         "is_main": true,
         "role": "frontend",
         "vmid_offset": 0,
@@ -170,7 +170,7 @@
         "frontend_network": true,
         "private_network": false,
         "compose": {
-          "image": "rustfs/rustfs:1.0.3",
+          "image": "rustfs/rustfs:latest",
           "restart": "unless-stopped",
           "command": "/data",
           "ports": [

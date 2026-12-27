@@ -852,6 +852,17 @@ def update_reference(template, published=None, after=None, recipe=None):
     return f'{repository}:{target}' if target else None
 
 
+def tracked_release(template, recipe=None):
+    """The release the tag of a saved recipe names, for an image that follows
+    its versions: the version installed, which a label inherited from the
+    base image would misstate. None for any other image."""
+    tracking = version_tracking(template, recipe)
+    if not tracking:
+        return None
+    tag = image_tag(moved_reference(template['container_contract']['image']['reference']))
+    return tag if release(tag, tracking) is not None else None
+
+
 def update_references(templates, published=None, recipe=None):
     """The reference each recipe of the members of a stack updates to, by
     key. The members that run the same image move together, from the oldest

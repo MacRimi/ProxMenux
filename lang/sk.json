@@ -4302,6 +4302,7 @@
   "ImageSilo": "ImageSilo",
   "ImageSilo is a self-hosted image hosting service with local file storage and SQLite. It provides authenticated uploads, stable public links, historical aliases, scoped API tokens, and image processing. Users can browse, search, filter, and manage image visibility through the built-in web interface.": "ImageSilo je self-hosted služba na hosťovanie obrázkov s lokálnym úložiskom súborov a SQLite. Poskytuje overené nahrávanie, stabilné verejné odkazy, historické aliasy, rozsahovo obmedzené API tokeny a spracovanie obrázkov. Používatelia môžu prostredníctvom vstavaného webového rozhrania prehliadať, vyhľadávať, filtrovať a spravovať viditeľnosť obrázkov.",
   "Images directory created: %s": "Priečinok s obrazmi bol vytvorený: %s",
+  "Images follow Guacamole releases one release branch at a time. Follow the upstream SQL migration guide before updating to a release with a new database schema.": "Obrazy sledujú vydania Guacamole, vždy po jednej vetve vydaní. Pred aktualizáciou na verziu s novou schémou databázy postupujte podľa pokynov projektu na migráciu SQL.",
   "Images to import:": "Image na import:",
   "Images track Guacamole 1.6.0. Follow the upstream SQL migration guide before changing to a release with a new database schema.": "Obrazy používajú Guacamole 1.6.0. Pred prechodom na verziu s novou schémou databázy postupujte podľa pokynov projektu na migráciu SQL.",
   "Immich CUDA requires NVIDIA driver 545 or later": "Immich CUDA vyžaduje ovládač NVIDIA verzie 545 alebo novší",

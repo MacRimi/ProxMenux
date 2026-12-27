@@ -34,7 +34,7 @@ class AutheliaRecipeTests(unittest.TestCase):
     def test_official_image_tag_icon_and_supported_architectures_are_declared(self):
         self.assertEqual(
             self.recipe["container_contract"]["image"]["reference"],
-            "docker.io/authelia/authelia:4.39.28",
+            "docker.io/authelia/authelia:latest",
         )
         self.assertEqual(self.recipe["catalog_ui"]["architectures"], ["amd64", "arm64"])
         self.assertEqual(

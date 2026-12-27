@@ -137,7 +137,7 @@
       },
       {
         "name": "meilisearch",
-        "image": "getmeili/meilisearch:v1.55.0"
+        "image": "getmeili/meilisearch:v1.55"
       }
     ],
     "restart": "unless-stopped",
@@ -177,7 +177,7 @@
       },
       {
         "name": "meilisearch",
-        "image": "getmeili/meilisearch:v1.55.0",
+        "image": "getmeili/meilisearch:v1.55",
         "is_main": false,
         "role": "dependency",
         "vmid_offset": 2,
@@ -189,7 +189,7 @@
             "MEILI_NO_ANALYTICS": "true",
             "MEILI_MASTER_KEY": "${GENERATED_MEILI_MASTER_KEY}"
           },
-          "image": "getmeili/meilisearch:v1.55.0",
+          "image": "getmeili/meilisearch:v1.55",
           "restart": "unless-stopped",
           "volumes": [
             {

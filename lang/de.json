@@ -4303,6 +4303,7 @@
   "ImageSilo": "ImageSilo",
   "ImageSilo is a self-hosted image hosting service with local file storage and SQLite. It provides authenticated uploads, stable public links, historical aliases, scoped API tokens, and image processing. Users can browse, search, filter, and manage image visibility through the built-in web interface.": "ImageSilo ist ein selbst gehosteter Bild-Hosting-Dienst mit lokaler Dateispeicherung und SQLite. Er bietet authentifizierte Uploads, stabile öffentliche Links, historische Aliase, berechtigungsspezifische API-Tokens und Bildverarbeitung. Benutzer können Bilder über die integrierte Weboberfläche durchsuchen, filtern und deren Sichtbarkeit verwalten.",
   "Images directory created: %s": "Images-Verzeichnis erstellt: %s",
+  "Images follow Guacamole releases one release branch at a time. Follow the upstream SQL migration guide before updating to a release with a new database schema.": "Die Images folgen den Guacamole-Versionen, jeweils ein Versionszweig nach dem anderen. Befolge vor dem Update auf eine Version mit neuem Datenbankschema die SQL-Migrationsanleitung des Projekts.",
   "Images to import:": "Zu importierende Bilder:",
   "Images track Guacamole 1.6.0. Follow the upstream SQL migration guide before changing to a release with a new database schema.": "Die Images verwenden Guacamole 1.6.0. Befolge vor dem Wechsel zu einer Version mit neuem Datenbankschema die SQL-Migrationsanleitung des Projekts.",
   "Immich CUDA requires NVIDIA driver 545 or later": "Immich CUDA requires NVIDIA Treiber 545 oder höher",

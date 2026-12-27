@@ -61,10 +61,10 @@
     "service_name": "papyra",
     "container_name": "papyra",
     "image": {
-      "reference": "docker.io/lyfie/papyra:v1.2.0",
+      "reference": "docker.io/lyfie/papyra:latest",
       "registry": "docker.io",
       "repository": "docker.io/lyfie/papyra",
-      "tag": "v1.2.0",
+      "tag": "latest",
       "digest": null,
       "pull_policy": "resolve-written-reference-to-architecture-digest-at-install"
     },
@@ -147,7 +147,7 @@
     "services": [
       {
         "name": "papyra",
-        "image": "docker.io/lyfie/papyra:v1.2.0",
+        "image": "docker.io/lyfie/papyra:latest",
         "is_main": true,
         "role": "frontend",
         "vmid_offset": 0,
@@ -155,7 +155,7 @@
         "frontend_network": true,
         "private_network": false,
         "compose": {
-          "image": "docker.io/lyfie/papyra:v1.2.0",
+          "image": "docker.io/lyfie/papyra:latest",
           "container_name": "papyra",
           "restart": "unless-stopped",
           "stop_grace_period": "30s",

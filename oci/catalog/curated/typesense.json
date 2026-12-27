@@ -254,12 +254,12 @@
         "validation": "pending-per-application"
       },
       {
-        "id": "rolling-latest-image",
-        "upstream_behavior": "A discovered Compose may pin a release tag or digest.",
-        "native_lxc_behavior": "ProxMenux selects the same image repository with the latest tag for catalog installations.",
-        "reason": "The automatic catalog intentionally offers rolling latest images; pinned versions belong to the future manual installer.",
-        "behavioral_impact": "The installed release can be newer than the discovered Compose revision.",
-        "validation": "pending-per-application"
+        "id": "tracked-release-image",
+        "upstream_behavior": "Typesense publishes release tags such as 30.2 and no latest tag; release candidates carry an rc suffix.",
+        "native_lxc_behavior": "ProxMenux installs the newest release tag and follows newer releases that match lifecycle.version_tracking.",
+        "reason": "Catalog applications never stay on a fixed version; without a moving tag, the release tags are followed instead.",
+        "behavioral_impact": "Updates move to newer releases one release branch at a time.",
+        "validation": "upstream-image-metadata-reviewed"
       },
       {
         "id": "dedicated-lxc-network",
@@ -454,14 +454,21 @@
     "update_preserves_data": "pending"
   },
   "lifecycle": {
-    "update_strategy": "resolve-latest-image-then-apply-reviewed-native-lxc-update",
+    "update_strategy": "resolve-selected-tag-and-architecture-digest-then-apply-reviewed-native-lxc-update",
+    "version_tracking": [
+      {
+        "repository": "typesense/typesense",
+        "pattern": "^([0-9]+)\\.([0-9]+)$",
+        "sequential": "branch"
+      }
+    ],
     "registry_state": {
       "resolved_architecture": null,
       "resolved_digest": null,
       "image_version_label": null,
       "image_created": null
     },
-    "change_detection": "compare-compose-sha256-and-resolved-latest-image-digest",
+    "change_detection": "compare-compose-sha256-and-resolved-image-digest",
     "automatic_unattended_updates": false
   }
 }

@@ -4301,6 +4301,7 @@
   "ImageSilo": "ImageSilo",
   "ImageSilo is a self-hosted image hosting service with local file storage and SQLite. It provides authenticated uploads, stable public links, historical aliases, scoped API tokens, and image processing. Users can browse, search, filter, and manage image visibility through the built-in web interface.": "ImageSilo es un servicio de alojamiento de imágenes autoalojado con almacenamiento local de archivos y SQLite. Ofrece subidas autenticadas, enlaces públicos estables, alias históricos, tokens de API con ámbito delimitado y procesamiento de imágenes. Los usuarios pueden explorar, buscar, filtrar y gestionar la visibilidad de las imágenes a través de la interfaz web integrada.",
   "Images directory created: %s": "Directorio de imágenes creado: %s",
+  "Images follow Guacamole releases one release branch at a time. Follow the upstream SQL migration guide before updating to a release with a new database schema.": "Las imágenes siguen las versiones de Guacamole, una rama de versiones cada vez. Sigue la guía de migración SQL del proyecto antes de actualizar a una versión con un esquema de base de datos nuevo.",
   "Images to import:": "Imágenes para importar:",
   "Images track Guacamole 1.6.0. Follow the upstream SQL migration guide before changing to a release with a new database schema.": "Las imágenes usan Guacamole 1.6.0. Sigue la guía de migración SQL del proyecto antes de cambiar a una versión con un esquema de base de datos nuevo.",
   "Imaging": "Imagen",

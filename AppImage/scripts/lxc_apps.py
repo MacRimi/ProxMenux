@@ -6792,6 +6792,10 @@ def _oci_image_versions(vmid, known: Optional[dict] = None, with_latest: bool = 
                                            if callable(stated) else None)
             result["image_created"] = saved.get("created")
             result["installed_registry_digest"] = None
+    # The tag of an image that follows its versions names its release.
+    tracked = _oci_tracked_release(module, meta)
+    if tracked:
+        result["installed_version"] = tracked
     if not result.get("installed_version"):
         # The container runs the installed digest, so what it states is the
         # version of that image; once read it is kept with the digest.
@@ -6898,7 +6902,7 @@ def _oci_image_versions(vmid, known: Optional[dict] = None, with_latest: bool = 
         return {**result, **failure}
     # The release an update moves to is named by its tag.
     latest_tag = module.image_tag(released) if released else None
-    result.update(latest_digest=latest.get("manifest_digest"), latest_version=latest_tag or latest.get("version"),
+    result.update(latest_digest=latest.get("manifest_digest"), latest_version=latest_tag or tracked or latest.get("version"),
                   latest_layers=latest.get("layers"), latest_image_created=latest.get("created"),
                   latest_reference=track, latest_tag=latest_tag, update_available=newer(latest))
     return result
@@ -7000,6 +7004,20 @@ def _oci_next_release(module, meta: dict, after: Optional[str] = None) -> Option
         return None
     recipe = recipe if isinstance(recipe, dict) else {}
     return following(template, after=after, recipe=recipe) if after else following(template, recipe=recipe)
+
+
+def _oci_tracked_release(module, meta: dict) -> Optional[str]:
+    """The release the installed tag names, for an image that follows its
+    versions; None for any other image and for an older engine."""
+    tracked = getattr(module, "tracked_release", None)
+    template = meta.get("image_template")
+    if not callable(tracked) or not isinstance(template, dict) or not template:
+        return None
+    recipe = meta.get("image_recipe")
+    try:
+        return tracked(template, recipe if isinstance(recipe, dict) else {})
+    except Exception:
+        return None
 
 
 def _oci_guest_version(vmid, template_id) -> Optional[str]:
