@@ -113,6 +113,7 @@ NODE_FILES = (
     "tests/test_storage_cleanup.cjs",
     "tests/test_health_text.cjs",
     "tests/test_guest_snapshots.cjs",
+    "tests/lxc_updates/test_vm_control_ui.cjs",
     "tests/test_overview_chart_axis_gutters.cjs",
     "tests/test_lxc_terminal_prompt.cjs",
     "tests/test_lxc_file_search.cjs",

@@ -68,11 +68,12 @@ function BackupComparison({ vmid, backups, disabled }: { vmid: number; backups: 
   </Dialog>
 }
 
-export function GuestBackupList({ vmid, kind, backups, loading, onRefresh, storageColor }: {
+export function GuestBackupList({ vmid, kind, backups, loading, warning, onRefresh, storageColor }: {
   vmid: number
   kind: "lxc" | "qemu"
   backups: GuestBackup[]
   loading: boolean
+  warning?: "partial" | "stale" | "unavailable"
   onRefresh: () => Promise<void>
   storageColor?: (storage: string) => { bg: string; text: string; border: string }
 }) {
@@ -96,7 +97,7 @@ export function GuestBackupList({ vmid, kind, backups, loading, onRefresh, stora
 
   const chosen = backups.filter(backup => selected.includes(backup.volid) && !backup.protected)
   const selectable = backups.filter(backup => !backup.protected)
-  const disabled = loading || busy || refreshing
+  const disabled = loading || busy || refreshing || warning === "stale"
   const storageClass = (storage: string) => {
     const color = storageColor?.(storage)
     return color ? `${color.bg} ${color.text} ${color.border}` : ""
@@ -110,7 +111,7 @@ export function GuestBackupList({ vmid, kind, backups, loading, onRefresh, stora
   }
 
   async function remove() {
-    if (!chosen.length || busy) return
+    if (!chosen.length || disabled) return
     setBusy(true)
     setError("")
     setMessage("")
@@ -135,12 +136,12 @@ export function GuestBackupList({ vmid, kind, backups, loading, onRefresh, stora
     <div className="flex items-center justify-between gap-2 mb-3 shrink-0 flex-wrap">
       <div className="flex items-center gap-2">
         <span className="text-xs text-muted-foreground">{t("vmLxc.backups.available")}</span>
-        <Badge variant="secondary" className="text-xs h-5">{backups.length}</Badge>
+        {!warning && <Badge variant="secondary" className="text-xs h-5">{backups.length}</Badge>}
       </div>
       {/* The buttons wrap on a narrow screen; deleting is offered only when
           there is something to delete. */}
       <div className="flex flex-wrap items-center gap-2 min-w-0">
-        <Button size="sm" variant="ghost" className="h-7 text-xs gap-1" disabled={disabled} onClick={refresh}>
+        <Button size="sm" variant="ghost" className="h-7 text-xs gap-1" disabled={loading || busy || refreshing} onClick={refresh}>
           <RefreshCw className={`h-3 w-3 ${refreshing ? "animate-spin" : ""}`} />{t("vmLxc.backups.refresh")}
         </Button>
         {capabilities.backup && <BackupComparison vmid={vmid} disabled={disabled}
@@ -155,9 +156,12 @@ export function GuestBackupList({ vmid, kind, backups, loading, onRefresh, stora
     </div>
     {message && <p role="status" className="text-xs text-muted-foreground mb-2">{message}</p>}
     {error && <p role="alert" className="text-xs text-destructive mb-2 break-words">{error}</p>}
+    {warning && !loading && <p role="alert" className="text-sm text-amber-700 dark:text-amber-400 mb-3">
+      {t(`vmLxc.backups.${warning}`)}
+    </p>}
     {loading ? <div className="flex-1 flex items-center justify-center text-muted-foreground min-h-0">
       <Loader2 className="h-4 w-4 animate-spin mr-2" /><span className="text-sm">{t("vmLxc.backups.loading")}</span>
-    </div> : backups.length === 0 ? <div className="flex-1 flex flex-col items-center justify-center text-muted-foreground min-h-0">
+    </div> : backups.length === 0 ? !warning && <div className="flex-1 flex flex-col items-center justify-center text-muted-foreground min-h-0">
       <Archive className="h-12 w-12 mb-3 opacity-30" /><span className="text-sm">{t("vmLxc.backups.empty")}</span>
       <span className="text-xs mt-1">{t("vmLxc.backups.emptyHint")}</span>
     </div> : <>
@@ -196,7 +200,7 @@ export function GuestBackupList({ vmid, kind, backups, loading, onRefresh, stora
         {busy && <p role="status" className="text-sm text-muted-foreground">{t("vmLxc.backups.deleting")}</p>}
         <DialogFooter>
           <Button variant="outline" disabled={busy} onClick={() => setConfirm(false)}>{t("vmLxc.backups.cancel")}</Button>
-          <Button variant="destructive" disabled={busy || !chosen.length} onClick={remove}>
+          <Button variant="destructive" disabled={disabled || !chosen.length} onClick={remove}>
             {busy && <Loader2 className="h-4 w-4 animate-spin mr-2" />}{t("vmLxc.backups.confirmDelete")}
           </Button>
         </DialogFooter>

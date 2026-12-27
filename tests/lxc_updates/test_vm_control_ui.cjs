@@ -7,15 +7,19 @@ const root = path.resolve(__dirname, '../../AppImage')
 const ts = require(path.join(root, 'node_modules/typescript'))
 const source = fs.readFileSync(path.join(root, 'components/virtual-machines.tsx'), 'utf8')
 const tree = ts.createSourceFile('vm.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
-let handler, footer
+const wanted = new Set(['handleVMControl', 'vmModalCacheRef', 'fetchVmBackups'])
+const definitions = []
+let footer
 function walk(node) {
-  if (ts.isVariableDeclaration(node) && node.name.getText(tree) === 'handleVMControl') handler = node.getText(tree)
+  if (ts.isVariableDeclaration(node) && wanted.has(node.name.getText(tree))) definitions.push(`const ${node.getText(tree)};`)
   if (ts.isJsxElement(node) && node.openingElement.tagName.getText(tree) === 'div'
     && node.openingElement.attributes.getText(tree).includes('lxcFooterStyles.footer'))
     footer = node.getText(tree)
   ts.forEachChild(node, walk)
 }
 walk(tree)
+assert.equal(definitions.length, wanted.size)
+assert.ok(footer)
 function compile(code, context) {
   vm.runInNewContext(ts.transpileModule(code, { compilerOptions: {
     module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX,
@@ -28,12 +32,17 @@ function buttons(node) {
   if (Array.isArray(node)) return node.flatMap(buttons)
   return [...(node.type === 'Button' ? [node] : []), ...buttons(node.props?.children)]
 }
+// An unresolved task must fail the test even if the event loop becomes empty.
+process.exitCode = 1
 ;(async () => {
+  const { isOciGuest } = compile(fs.readFileSync(path.join(root, 'lib/guest-type.ts'), 'utf8'), { exports: {} })
   for (const action of ['start', 'shutdown', 'reboot', 'stop']) {
     const completion = deferred(), accepted = deferred()
+    const reads = [], inventories = []
     const context = {
       exports: {}, console: { error() {} }, selectedVM: { vmid: 100, status: action === 'start' ? 'stopped' : 'running', type: 'lxc' },
-      selectedVMRef: { current: { vmid: 100 } }, controlRequestRef: { current: false },
+      selectedVMRef: { current: { vmid: 100, type: 'lxc' } }, controlRequestRef: { current: false },
+      isOciGuest, ociInstance: null, useRef: current => ({ current }),
       capabilities: { guests: true, terminal: true, admin: true }, removalHintId: 'removal-hint',
       lxcFooterStyles: { footer: 'lxc-footer', actions: 'lxc-actions' },
       cn: (...classes) => classes.join(' '),
@@ -50,9 +59,15 @@ function buttons(node) {
         assert.equal(context.rows[1].status, 'stopped', 'only the operated guest changes')
         context.publications++
       }, invalidateLxcApps() {},
-      vmModalCacheRef: { current: Object.fromEntries(['details','backups','mountPoints','schedule','firewall'].map(n => [n, new Map()])) },
+      vmData: [{ vmid: 100, type: 'lxc' }, { vmid: 200, type: 'qemu' }],
+      setLoadingBackups() {}, setBackupInventory: inventory => inventories.push(inventory),
       fetchApi: async (url, options) => {
         if (options?.method === 'POST') { context.posts++; return accepted.promise }
+        if (url.includes('/backups')) {
+          const read = deferred()
+          reads.push({ url, resolve: read.resolve })
+          return read.promise
+        }
         return { config: {} }
       },
       waitForVmControlTask: () => completion.promise,
@@ -60,14 +75,27 @@ function buttons(node) {
       require: () => ({ jsx: (type, props) => ({ type, props }), jsxs: (type, props) => ({ type, props }) }),
     }
     for (const name of ['Button','Terminal','Play','Power','RotateCcw','StopCircle','Loader2','Trash2']) context[name] = name
-    const ui = compile(`const ${handler}; exports.control = handleVMControl; exports.footer = () => (${footer});`, context)
+    const ui = compile(`${definitions.join('\n')}
+      exports.cache = vmModalCacheRef.current; exports.read = fetchVmBackups;
+      exports.control = handleVMControl; exports.footer = () => (${footer});`, context)
+    const { backups, backupReads } = ui.cache
+    const otherRead = Symbol()
+    backupReads.set(200, otherRead)
+    backups.set(100, { kind: 'lxc', backups: [], fetchedAt: Date.now() })
+    const before = ui.read(100)
+    const pending = backupReads.get(100)
+    assert.ok(pending)
     const run = ui.control(100, action)
     assert.equal(context.controlLoading, true, 'busy starts before the POST')
     accepted.resolve({ success: true, task: 'task-id' })
     await new Promise(resolve => setImmediate(resolve))
     assert.equal(context.controlLoading, true, 'accepted control must stay busy until the Proxmox task completes')
     assert.equal(context.publications, 0, 'acceptance never publishes an assumed final status')
-    assert(buttons(ui.footer()).filter(b => b.props.title).every(b => b.props.disabled), 'all power buttons stay disabled')
+    assert.equal(backupReads.get(100), pending, 'acceptance alone cannot invalidate a read')
+    assert.deepEqual(reads.map(r => r.url), ['/api/vms/100/backups'])
+    const controls = buttons(ui.footer()).filter(b => b.props.title?.startsWith('vmLxc.actions.'))
+    assert.equal(controls.length, 4)
+    assert(controls.every(b => b.props.disabled), 'all power buttons stay disabled')
     await ui.control(100, action)
     assert.equal(context.posts, 1, 'a double click never submits a second operation')
     completion.resolve({ guest_status: action === 'shutdown' || action === 'stop' ? 'stopped' : 'running',
@@ -81,8 +109,24 @@ function buttons(node) {
     assert.equal(context.controlAction, null)
     assert.equal(context.publications, 1)
     assert.equal(context.rows[0].status, action === 'shutdown' || action === 'stop' ? 'stopped' : 'running')
+    assert.deepEqual(reads.map(r => r.url), ['/api/vms/100/backups', '/api/vms/100/backups?fresh=1'])
+    assert.notEqual(backupReads.get(100), pending)
+    reads[1].resolve({ backups: [{ type: 'lxc', volid: 'new' }] })
+    await new Promise(resolve => setImmediate(resolve))
+    reads[0].resolve({ backups: [{ type: 'lxc', volid: 'old' }] })
+    await before
+    assert.deepEqual(inventories.map(i => i.backups[0].volid), ['new'], 'a late response cannot replace the retry')
+    assert.equal(backups.get(100).backups[0].volid, 'new')
+    assert.equal(backupReads.has(100), false)
+
+    await ui.control(100, action)
+    assert.equal(context.publications, 2)
+    assert.equal(backups.has(100), false)
+    assert.equal(reads.length, 2, 'no retry without a pending read')
+    const interrupted = ui.read(100)
+    const interruptedRead = backupReads.get(100)
+    assert.ok(interruptedRead)
     const failed = deferred()
-    context.fetchApi = async () => ({ task: 'task-id' })
     context.waitForVmControlTask = () => failed.promise
     const failureRun = ui.control(100, action)
     failed.reject(new Error('task failed'))
@@ -90,6 +134,7 @@ function buttons(node) {
     assert.equal(context.controlLoading, false)
     assert.equal(context.alerts.length, 1, 'a task error cannot look like completion')
     assert.equal(context.controlWarning, null, 'a new action clears a previous warning')
+    assert.equal(backupReads.get(100), interruptedRead, 'a failed task leaves ongoing reads alone')
     const switched = deferred()
     context.waitForVmControlTask = () => switched.promise
     const switchRun = ui.control(100, action)
@@ -97,6 +142,15 @@ function buttons(node) {
     context.selectedVM = { vmid: 200, status: 'stopped' }
     switched.resolve({ guest_status: 'running', warning_count: 1 })
     await switchRun
+    assert.equal(context.publications, 3)
+    assert.equal(context.alerts.length, 1)
+    assert.equal(backupReads.has(100), false, 'invalidate even after the selection changed')
+    assert.equal(backupReads.get(200), otherRead)
+    assert.equal(reads.length, 3, 'do not retry after switching guests')
+    reads[2].resolve({ backups: [{ type: 'lxc', volid: 'obsolete' }] })
+    await interrupted
+    assert.equal(backups.has(100), false, 'an invalidated read must not repopulate the cache')
+    assert.equal(inventories.length, 1)
     assert.equal(context.selectedVM.vmid, 200)
     assert.equal(context.selectedVM.status, 'stopped', 'completion cannot overwrite another guest')
     assert.equal(context.controlWarning, null, 'another guest cannot display the warning')
@@ -145,4 +199,5 @@ function buttons(node) {
   await assert.rejects(helper.waitForVmControlTask(100, 'start', 'task'), /controlNotConfirmed/)
   assert.equal(polls.length, 3, 'repeated read failures do not report success')
   console.log('PASS VM control UI: accepted/pending/completed, all actions, duplicate guard and task failure')
+  process.exitCode = 0
 })().catch(error => { console.error(error); process.exitCode = 1 })
