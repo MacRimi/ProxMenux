@@ -646,11 +646,11 @@ esac
 
     def test_vm_services_compare_only_the_same_instance(self):
         audit = engine.audit_vm
-        selected = [c for c in engine.registered_checks() if c.check_id == audit.FAILED]
+        selected = [c for c in engine.registered_checks() if c.check_id in (audit.FAILED, audit.RESTART)]
         def run(identity):
             return engine.run_assessment("full", vm_targets=[{"vmid": 200, "identity": identity * 64}])
-        failed = {engine.audit_lxc.FAILED: "lxcServiceFailed"}
-        healthy = {engine.audit_lxc.FAILED: None}
+        failed = {engine.audit_lxc.FAILED: "lxcServiceFailed", engine.audit_lxc.RESTART: "lxcRestartAttempts"}
+        healthy = {engine.audit_lxc.FAILED: None, engine.audit_lxc.RESTART: None}
         with patch.object(engine, "registered_checks", return_value=selected), patch.object(
                 engine.AuditContext, "run", return_value=(0, "")), patch.object(
                 engine.AuditContext, "monitor_snapshot", {}), patch.object(
@@ -658,11 +658,12 @@ esac
             self.assertEqual(store.get_findings(engine.run_assessment("full")), [])
             probe.assert_not_called()
             before, after, replacement, missing = run("a"), run("a"), run("b"), run("a")
-            self.assertEqual(len(engine.compare_runs(before, after)["resolved"]), 1)
+            self.assertEqual(probe.call_count, 4)
+            self.assertEqual(len(engine.compare_runs(before, after)["resolved"]), 2)
             for other in (replacement, missing):
                 diff = engine.compare_runs(before, other)
                 self.assertFalse(diff["resolved"])
-                self.assertEqual(len(diff["unverified"]), 1)
+                self.assertEqual(len(diff["unverified"]), 2)
 
     def test_vm_selection_is_ephemeral_and_reused_id_is_not_a_fix(self):
         audit = engine.audit_vm

@@ -7958,6 +7958,14 @@
             "evaluationFailed": "No se pudo evaluar la comprobación"
           }
         },
+        "vm_restart_attempts": {
+          "title": "Reinicios repetidos de servicios de systemd en las VM",
+          "rationale": "Busca servicios que esperan otro reinicio automático tras un fallo y ya registran al menos tres reinicios automáticos. Una sola lectura no confirma un bucle continuo.",
+          "summary": {
+            "result": "VM {selected} · Con reintentos pendientes {found} · Sin verificar {unread}",
+            "evaluationFailed": "No se pudo evaluar la comprobación"
+          }
+        },
         "lxc_restart_attempts": {
           "title": "Reinicios repetidos de servicios de systemd en los LXC",
           "rationale": "Busca servicios que esperan otro reinicio automático tras un fallo y ya registran al menos tres reinicios automáticos. Una sola lectura no confirma un bucle continuo.",
@@ -8677,7 +8685,7 @@
     "vm": {
       "run": "Evaluar con comprobaciones en VM",
       "title": "Comprobaciones de las VM",
-      "description": "Solo para esta evaluación, el agente de QEMU lee /etc/os-release para comprobar el soporte estándar de Debian y Ubuntu y consulta si hay servicios de systemd en estado de fallo en las VM Linux seleccionadas. Si faltan datos para una comprobación, queda sin verificar.",
+      "description": "Solo para esta evaluación, el agente de QEMU lee /etc/os-release para comprobar el soporte estándar de Debian y Ubuntu y consulta si hay servicios de systemd en estado de fallo o con reinicios automáticos repetidos en las VM Linux seleccionadas. Si faltan datos para una comprobación, queda sin verificar.",
       "select": "Selecciona hasta {limit} VM",
       "empty": "En este nodo no hay VM Linux en ejecución con el agente de QEMU habilitado.",
       "unavailable": "No se pudo cargar la lista de VM."

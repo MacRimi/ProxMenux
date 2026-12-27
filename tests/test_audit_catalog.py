@@ -62,6 +62,7 @@ EXPECTED = {
     "guests.lxc_release_support": "conformant",
     "guests.vm_release_support": "conformant",
     "guests.vm_failed_services": "conformant",
+    "guests.vm_restart_attempts": "conformant",
     "guests.privileged_containers": "conformant", "guests.qemu_without_agent": "conformant",
     "guests.autostart": "conformant", "guests.stuck_snapshots": "conformant",
     "guests.cpu_host_type": "conformant", "guests.replication_state": "conformant",
@@ -243,7 +244,7 @@ class CatalogTests(unittest.TestCase):
     @patch.object(audit_lxc, "_inspect", return_value={audit_lxc.FAIL2BAN: "absent", audit_lxc.LYNIS: (NOW, 80, 0),
                                                        audit_lxc.SSH_FAILURES: (0, 3)})
     @patch.object(audit_vm, "_release", return_value=("debian", "13"))
-    @patch.object(audit_vm, "_service_states", return_value={audit_lxc.FAILED: None})
+    @patch.object(audit_vm, "_service_states", return_value={audit_lxc.FAILED: None, audit_lxc.RESTART: None})
     def test_every_check_has_a_real_fixture(self, services, release, inspect):
         self.ctx.vm_targets = {200: "b" * 64}
         self.ctx.files["/usr/share/distro-info/debian.csv"] = "version,release,eol\n13,2025-08-09,2099-01-01\n"
@@ -895,6 +896,33 @@ class VmReleaseTests(unittest.TestCase):
         self.pid.unlink()
         self.assertEqual(self.services("ActiveState=active\n")["classification"], "unverified")
         self.run.assert_not_called()
+
+    def test_vm_restart_uses_the_same_service_snapshot(self):
+        retry = "ActiveState=activating\nSubState=auto-restart\nResult=exit-code\nNRestarts=3\n"
+        running = "ActiveState=active\nSubState=running\nResult=success\nNRestarts=900\n"
+        self.assertEqual(self.services(retry)["classification"], "conformant")
+        seen = checks._vm_restart_attempts(self.ctx)
+        self.assertEqual(seen["classification"], "warning")
+        self.assertEqual(seen["affected"][0]["reason_key"], "lxcRestartAttempts")
+        self.assertNotIn("exit-code", str(seen))
+        self.assertEqual(checks._vm_restart_attempts(self.ctx), seen)
+        self.run.assert_called_once()
+
+        # New assessment, new reading. Neither a historic counter nor a
+        # counter from another unit proves the current retry is repeated.
+        for data, expected in ((running, "conformant"),
+                               (retry.replace("=3", "=2") + "\n" + running, "conformant"),
+                               (retry.replace("exit-code", "success"), "conformant"),
+                               (retry.replace("auto-restart", "auto-restart-queued"), "warning"),
+                               ("ActiveState=failed\n", "unverified"),
+                               ("ActiveState=private\n", "unverified")):
+            with self.subTest(data=data):
+                self.services(data)
+                result = checks._vm_restart_attempts(self.ctx)
+                self.assertEqual(result["classification"], expected)
+                self.assertNotIn("private", str(result))
+        self.services(retry, **{"out-truncated": 1})
+        self.assertTrue(checks._vm_restart_attempts(self.ctx)["incomplete"])
 
     def test_inventory_and_command(self):
         self.run.assert_not_called()

@@ -7800,6 +7800,14 @@
             "evaluationFailed": "Kontrollen kunde inte utvärderas"
           }
         },
+        "vm_restart_attempts": {
+          "title": "Upprepade omstarter av systemd-tjänster i virtuella maskiner",
+          "rationale": "Söker efter tjänster som redan har startats om automatiskt minst tre gånger och väntar på en ny automatisk omstart efter ett fel. En ögonblicksbild bevisar inte en ständig omstartsloop.",
+          "summary": {
+            "result": "VM {selected} · Med väntande omstartsförsök {found} · Ej verifierade {unread}",
+            "evaluationFailed": "Kontrollen kunde inte utvärderas"
+          }
+        },
         "lxc_restart_attempts": {
           "title": "Upprepade omstarter av systemd-tjänster i LXC",
           "rationale": "Söker efter tjänster som redan har startats om automatiskt minst tre gånger och väntar på en ny automatisk omstart efter ett fel. En ögonblicksbild bevisar inte en ständig omstartsloop.",
@@ -8518,7 +8526,7 @@
     "vm": {
       "run": "Utvärdera med VM-kontroll",
       "title": "VM-kontroller",
-      "description": "Bara för den här granskningen läser QEMU:s gästagent /etc/os-release för att kontrollera ordinarie support för Debian och Ubuntu och frågar systemd om misslyckade tjänster i valda Linux-VM:ar. Om uppgifter saknas för en kontroll markeras den som ej verifierad.",
+      "description": "Bara för den här granskningen läser QEMU:s gästagent /etc/os-release för att kontrollera ordinarie support för Debian och Ubuntu och frågar systemd om misslyckade tjänster och upprepade automatiska omstarter i valda Linux-VM:ar. Om uppgifter saknas för en kontroll markeras den som ej verifierad.",
       "select": "Välj upp till {limit} virtuella maskiner",
       "empty": "Inga Linux-maskiner med aktiverad gästagent körs på den här noden.",
       "unavailable": "Kunde inte läsa in listan över virtuella maskiner."

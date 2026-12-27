@@ -7800,6 +7800,14 @@
             "evaluationFailed": "Non è stato possibile valutare il controllo"
           }
         },
+        "vm_restart_attempts": {
+          "title": "Riavvii ripetuti dei servizi systemd nelle VM",
+          "rationale": "Cerca servizi che attendono un altro riavvio automatico dopo un errore e registrano già almeno tre riavvii automatici. Una sola lettura non dimostra un ciclo continuo.",
+          "summary": {
+            "result": "VM {selected} · Con nuovi tentativi in attesa {found} · Non verificate {unread}",
+            "evaluationFailed": "Non è stato possibile valutare il controllo"
+          }
+        },
         "lxc_restart_attempts": {
           "title": "Riavvii ripetuti dei servizi systemd nei container LXC",
           "rationale": "Cerca servizi che attendono un altro riavvio automatico dopo un errore e registrano già almeno tre riavvii automatici. Una sola lettura non dimostra un ciclo continuo.",
@@ -8518,7 +8526,7 @@
     "vm": {
       "run": "Valuta con i controlli sulle VM",
       "title": "Controlli delle VM",
-      "description": "Solo per questa valutazione, sulle VM Linux selezionate il guest agent di QEMU legge /etc/os-release per verificare il supporto standard di Debian e Ubuntu e interroga systemd sui servizi in errore. Se mancano dati, il relativo controllo resta non verificato.",
+      "description": "Solo per questa valutazione, sulle VM Linux selezionate il guest agent di QEMU legge /etc/os-release per verificare il supporto standard di Debian e Ubuntu e interroga systemd sui servizi in errore e sui riavvii automatici ripetuti. Se mancano dati, il relativo controllo resta non verificato.",
       "select": "Seleziona fino a {limit} VM",
       "empty": "Nessuna VM Linux in esecuzione con guest agent abilitato su questo nodo.",
       "unavailable": "Impossibile caricare l’elenco delle VM."

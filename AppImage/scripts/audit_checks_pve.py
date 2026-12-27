@@ -488,6 +488,11 @@ def _vm_failed_services(ctx):
     return audit_vm.services(ctx)
 
 
+@register(audit_vm.RESTART, AREA_GUESTS, "WARNING", budget=audit_lxc.BUDGET)
+def _vm_restart_attempts(ctx):
+    return audit_vm.services(ctx, audit_vm.RESTART)
+
+
 @register(audit_lxc.SUPPORT, AREA_GUESTS, "WARNING", budget=audit_lxc.BUDGET)
 def _lxc_release_support(ctx):
     return audit_lxc.packages(ctx, audit_lxc.SUPPORT)
