@@ -13,6 +13,7 @@ import sys
 import tempfile
 
 PYTHON_FILES = (
+    "tests/test_system_log_events.py",
     "tests/test_host_update_jobs.py",
     "tests/test_host_update_platform.py",
     "tests/test_host_update_transport.py",

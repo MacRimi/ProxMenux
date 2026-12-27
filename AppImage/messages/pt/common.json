@@ -4617,7 +4617,8 @@
     },
     "errors": {
       "connectFailed": "Não foi possível conectar-se ao servidor.",
-      "loadFailed": "Não foi possível carregar os logs. Por favor, tente novamente."
+      "loadFailed": "Não foi possível carregar os logs. Por favor, tente novamente.",
+      "eventsFailed": "Não foi possível carregar os eventos do Proxmox. Os logs do sistema são mostrados sem eles."
     },
     "cards": {
       "totalEntries": "Total de entradas",

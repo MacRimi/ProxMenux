@@ -446,7 +446,7 @@
       {
         "endpoint": "/api/events",
         "method": "GET",
-        "use": "Attività ed eventi recenti del cluster Proxmox da <code>pvesh get /cluster/tasks</code>. Query: <code>?limit=</code> (predefinito 50)."
+        "use": "Attività ed eventi recenti del cluster Proxmox da <code>pvesh get /cluster/tasks</code>. Query: <code>?limit=</code> (predefinito 50). Il parametro facoltativo <code>since_days</code> (1–90) filtra le attività per ora di inizio prima di applicare il limite."
       },
       {
         "endpoint": "/api/task-log/<upid>",

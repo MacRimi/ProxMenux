@@ -5079,7 +5079,8 @@
     },
     "errors": {
       "connectFailed": "Could not connect to the server.",
-      "loadFailed": "Could not load the logs. Please try again."
+      "loadFailed": "Could not load the logs. Please try again.",
+      "eventsFailed": "Could not load Proxmox events. The system logs are shown without them."
     },
     "cards": {
       "totalEntries": "Total entries",

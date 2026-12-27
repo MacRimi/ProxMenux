@@ -446,7 +446,7 @@
       {
         "endpoint": "/api/events",
         "method": "GET",
-        "use": "Senaste Proxmox-klusteruppgifter och händelser från <code>pvesh get /cluster/tasks</code>. Query: <code>?limit=</code> (standard 50)."
+        "use": "Senaste Proxmox-klusteruppgifter och händelser från <code>pvesh get /cluster/tasks</code>. Query: <code>?limit=</code> (standard 50). Den valfria parametern <code>since_days</code> (1–90) filtrerar uppgifterna efter starttid innan antalet begränsas."
       },
       {
         "endpoint": "/api/task-log/<upid>",

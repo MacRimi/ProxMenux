@@ -4617,7 +4617,8 @@
     },
     "errors": {
       "connectFailed": "Kunde inte ansluta till servern.",
-      "loadFailed": "Det gick inte att ladda loggarna. Försök igen."
+      "loadFailed": "Det gick inte att ladda loggarna. Försök igen.",
+      "eventsFailed": "Det gick inte att ladda Proxmox-händelserna. Systemloggarna visas utan dem."
     },
     "cards": {
       "totalEntries": "Totalt antal poster",

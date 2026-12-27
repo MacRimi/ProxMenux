@@ -569,7 +569,7 @@ Below is a complete list of all API endpoints with descriptions and example resp
 | `/api/logs/download` | GET | Yes | Download logs as text file |
 | `/api/notifications` | GET | Yes | Proxmox notification history |
 | `/api/notifications/download` | GET | Yes | Download full notification log |
-| `/api/events` | GET | Yes | Recent Proxmox tasks and events |
+| `/api/events` | GET | Yes | Recent Proxmox tasks and events. Optional `since_days` (1–90) filters by task start time before applying `limit`. |
 | `/api/task-log/<upid>` | GET | Yes | Full log for specific task using UPID |
 
 **Example `/api/logs` Query Parameters:**
