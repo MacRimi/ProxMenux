@@ -168,25 +168,28 @@ async function checkPendingTickets() {
 
 const buttons = elements(bar, 'Button')
 const t = translator('en')
-assert.deepEqual(buttons.map(b => b['aria-label']), ['ESC', 'TAB',
+assert.equal(buttons[2].children[0], 'SPACE')
+const disabledButtons = elements(TerminalKeyBar({ ...actions, disabled: true }), 'Button')
+assert.ok(disabledButtons[2].disabled)
+assert.deepEqual(buttons.map(b => b['aria-label']), ['ESC', 'TAB', 'Space',
   ...['Up', 'Down', 'Left', 'Right'].map(dir => t('scriptTerminal.arrow' + dir)),
   'Enter', 'Ctrl · ' + t('scriptTerminal.controlSequences')])
-for (const button of buttons.slice(0, 7)) {
+for (const button of buttons.slice(0, -1)) {
   const event = new Event('pointerdown', { cancelable: true })
   button.onPointerDown(Object.assign(event, { button: 0 }))
   assert.ok(event.defaultPrevented && event.cancelBubble)
   button.onClick({ detail: 1 }) // A pointer press must not send the key twice.
 }
-assert.deepEqual(sent.splice(0), ['\x1b', '\t', '\x1bOA', '\x1bOB', '\x1bOD', '\x1bOC', '\r'])
+assert.deepEqual(sent.splice(0), ['\x1b', '\t', ' ', '\x1bOA', '\x1bOB', '\x1bOD', '\x1bOC', '\r'])
 // The running program can change cursor mode without a React render. An
 // interactive Linux console may expect CSI while an xterm menu expects SS3.
 const items = elements(bar, 'DropdownMenuItem')
 for (const applicationCursorKeysMode of [false, true, false]) {
   terminal.modes = { applicationCursorKeysMode }
-  for (const button of buttons.slice(0, 7)) button.onClick({ detail: 0 })
+  for (const button of buttons.slice(0, -1)) button.onClick({ detail: 0 })
   for (const item of items.slice(0, 4)) item.onSelect()
   const prefix = applicationCursorKeysMode ? '\x1bO' : '\x1b['
-  assert.deepEqual(sent.splice(0), ['\x1b', '\t', ...['A', 'B', 'D', 'C'].map(key => prefix + key),
+  assert.deepEqual(sent.splice(0), ['\x1b', '\t', ' ', ...['A', 'B', 'D', 'C'].map(key => prefix + key),
     '\r', '\x03', '\x04', '\x18', '\x12'])
 }
 
@@ -196,7 +199,7 @@ let focused = 0
 document.activeElement = Object.assign(new HTMLElement(), {
   isConnected: true, closest: selector => selector === '.xterm', focus() { focused++ },
 })
-buttons[7].onPointerDown()
+buttons.at(-1).onPointerDown()
 const close = new Event('closeAutoFocus', { cancelable: true })
 elements(bar, 'DropdownMenuContent')[0].onCloseAutoFocus(close)
 assert.ok(close.defaultPrevented)
@@ -214,7 +217,7 @@ async function checkPaste() {
   socket = { ...socket } // A pending paste belongs to the original connection.
   await pending
   socket.readyState = 3
-  buttons[6].onClick({ detail: 0 })
+  for (const button of buttons.slice(0, -1)) button.onClick({ detail: 0 })
   await actions.onPaste()
   assert.deepEqual(sent, [])
   await checkPendingTickets()

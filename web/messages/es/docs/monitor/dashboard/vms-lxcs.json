@@ -135,7 +135,7 @@
     "fwShotCaption": "Sección Rules de un contenedor: el orden es el orden en que Proxmox las aplica, y un aviso indica por qué aún no filtran.",
     "actionBarTitle": "Barra de acciones del pie",
     "actionBarIntro": "Siempre visible al pie de la modal independientemente de qué pestaña esté activa:",
-    "consoleItem": "<strong>Consola</strong>, solo para LXC en ejecución, abre <code>pct enter &lt;vmid&gt;</code> dentro del contenedor. Usa la misma conexión xterm.js y WebSocket que la <link>pestaña Terminal</link>, incluida la <strong>barra para móviles</strong> con ESC, TAB, flechas, Intro y Ctrl+C / Ctrl+X / Ctrl+R. Permite trabajar con móvil o tablet. Para VM usa la consola Proxmox noVNC.",
+    "consoleItem": "<strong>Consola</strong>, solo para LXC en ejecución, abre <code>pct enter &lt;vmid&gt;</code> dentro del contenedor. Usa la misma conexión xterm.js y WebSocket que la <link>pestaña Terminal</link>, incluida la <strong>barra para móviles</strong> con ESC, TAB, SPACE, flechas, Intro y Ctrl+C / Ctrl+D / Ctrl+X / Ctrl+R. Permite trabajar con móvil o tablet. Para VM usa la consola Proxmox noVNC.",
     "lifecycleIntro": "Debajo hay cuatro botones en rejilla 2×2. Cada uno envía <code>POST /api/vms/&lt;vmid&gt;/control</code> con su <code>action</code>. Se habilitan según el estado actual del invitado.",
     "headerButton": "Botón",
     "headerEnabled": "Habilitado cuando",

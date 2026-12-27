@@ -3429,7 +3429,7 @@
     },
     "miscellaneous": {
       "title": "Sonstiges",
-      "description": "ESC, TAB, Pfeiltasten, Eingabetaste und Strg auf Smartphones und Tablets sowie im Desktop-Browser anzeigen.",
+      "description": "ESC, TAB, SPACE, Pfeiltasten, Eingabetaste und Strg auf Smartphones und Tablets sowie im Desktop-Browser anzeigen.",
       "showTerminalKeys": "Terminaltasten auf allen Geräten anzeigen"
     },
     "storageDisplay": {

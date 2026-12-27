@@ -3429,7 +3429,7 @@
     },
     "miscellaneous": {
       "title": "Diversos",
-      "description": "Exibe ESC, TAB, setas, Enter e Ctrl nos navegadores de computador, além de celulares e tablets.",
+      "description": "Exibe ESC, TAB, SPACE, setas, Enter e Ctrl nos navegadores de computador, além de celulares e tablets.",
       "showTerminalKeys": "Mostrar as teclas do terminal em todos os dispositivos"
     },
     "storageDisplay": {

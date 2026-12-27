@@ -4,6 +4,7 @@ import { copyTerminalSelection, pasteFromClipboard } from "./terminal-clipboard"
 export const TERMINAL_KEYS = {
   ESC: "\x1b",
   TAB: "\t",
+  SPACE: "\x20",
   UP: "\x1bOA",
   DOWN: "\x1bOB",
   LEFT: "\x1bOD",

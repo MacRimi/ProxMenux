@@ -3429,7 +3429,7 @@
     },
     "miscellaneous": {
       "title": "Varie",
-      "description": "Mostra ESC, TAB, frecce, Invio e Ctrl anche nei browser desktop, oltre che su smartphone e tablet.",
+      "description": "Mostra ESC, TAB, SPACE, frecce, Invio e Ctrl anche nei browser desktop, oltre che su smartphone e tablet.",
       "showTerminalKeys": "Mostra i tasti del terminale su tutti i dispositivi"
     },
     "storageDisplay": {

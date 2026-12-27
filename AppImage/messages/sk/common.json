@@ -3580,7 +3580,7 @@
     },
     "miscellaneous": {
       "title": "Rôzne",
-      "description": "Zobraziť ESC, TAB, šípky, Enter a Ctrl aj v prehliadačoch na počítačoch, nielen na telefónoch a tabletoch.",
+      "description": "Zobraziť ESC, TAB, SPACE, šípky, Enter a Ctrl aj v prehliadačoch na počítačoch, nielen na telefónoch a tabletoch.",
       "showTerminalKeys": "Zobraziť klávesy terminálu na všetkých zariadeniach"
     },
     "storageDisplay": {

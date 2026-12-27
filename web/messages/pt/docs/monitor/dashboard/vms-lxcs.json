@@ -112,7 +112,7 @@
     "firewallTitle": "Página 7 — Firewall",
     "actionBarTitle": "Barra de ação inferior",
     "actionBarIntro": "Sempre visível no pé do modal, independentemente da aba ativa:",
-    "consoleItem": "<strong>Console</strong>, apenas em LXC ativos, abre <code>pct enter &lt;vmid&gt;</code> no contêiner. Usa xterm.js e WebSocket como a <link>aba Terminal</link>, com a <strong>barra móvel</strong>: ESC, TAB, setas, Enter e Ctrl+C / Ctrl+X / Ctrl+R. Funciona em celular ou tablet. Para VM use o console Proxmox noVNC.",
+    "consoleItem": "<strong>Console</strong>, apenas em LXC ativos, abre <code>pct enter &lt;vmid&gt;</code> no contêiner. Usa xterm.js e WebSocket como a <link>aba Terminal</link>, com a <strong>barra móvel</strong>: ESC, TAB, SPACE, setas, Enter e Ctrl+C / Ctrl+D / Ctrl+X / Ctrl+R. Funciona em celular ou tablet. Para VM use o console Proxmox noVNC.",
     "lifecycleIntro": "Quatro botões em grade 2×2 enviam <code>POST /api/vms/&lt;vmid&gt;/control</code> com a <code>action</code> correspondente. A disponibilidade depende do estado do sistema.",
     "headerButton": "Botão",
     "headerEnabled": "Ativado quando",

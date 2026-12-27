@@ -112,7 +112,7 @@
     "firewallTitle": "Tab 7 - Brandvägg",
     "actionBarTitle": "Åtgärdsfält längst ned",
     "actionBarIntro": "Alltid synlig vid foten av modalen oavsett vilken flik är aktiv:",
-    "consoleItem": "<strong>Konsol</strong>, bara för körande LXC, öppnar <code>pct enter &lt;vmid&gt;</code> i containern. Den använder xterm.js och WebSocket som <link>Terminalfliken</link>, med ett <strong>mobilanpassat verktygsfält</strong>: ESC, TAB, pilar, Enter och Ctrl+C / Ctrl+X / Ctrl+R. Den fungerar på telefon och surfplatta. För VM använder du Proxmox noVNC-konsol.",
+    "consoleItem": "<strong>Konsol</strong>, bara för körande LXC, öppnar <code>pct enter &lt;vmid&gt;</code> i containern. Den använder xterm.js och WebSocket som <link>Terminalfliken</link>, med ett <strong>mobilanpassat verktygsfält</strong>: ESC, TAB, SPACE, pilar, Enter och Ctrl+C / Ctrl+D / Ctrl+X / Ctrl+R. Den fungerar på telefon och surfplatta. För VM använder du Proxmox noVNC-konsol.",
     "lifecycleIntro": "Fyra knappar i ett 2×2-rutnät skickar <code>POST /api/vms/&lt;vmid&gt;/control</code> med motsvarande <code>action</code>. Tillgängligheten beror på gästens tillstånd.",
     "headerButton": "Knapp",
     "headerEnabled": "Aktiverad när",

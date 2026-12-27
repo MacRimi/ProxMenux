@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "ProxMenux Monitor — Tableau de bord : Terminal | Documentation ProxMenux",
-    "description": "Shell de l'hôte Proxmox dans le navigateur : jusqu'à 4 terminaux en grille, boutons de clavier pour mobiles (ESC, TAB, flèches, combinaisons Ctrl), aide-mémoire intégré avec cheat.sh et protection JWT."
+    "description": "Shell de l'hôte Proxmox dans le navigateur : jusqu'à 4 terminaux en grille, boutons de clavier pour mobiles (ESC, TAB, SPACE, flèches, combinaisons Ctrl), aide-mémoire intégré avec cheat.sh et protection JWT."
   },
   "header": {
     "title": "Tableau de bord : onglet terminal",
@@ -51,6 +51,11 @@
         "button": "TAB",
         "sends": "\\t",
         "use": "Complétion des chemins et navigation entre les champs dans dialog/whiptail."
+      },
+      {
+        "button": "SPACE",
+        "sends": "\\x20",
+        "use": "Insère une espace ou coche et décoche la case en surbrillance dans une liste."
       },
       {
         "button": "↑ ↓ ← →",

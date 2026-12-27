@@ -3429,7 +3429,7 @@
     },
     "miscellaneous": {
       "title": "Divers",
-      "description": "Afficher Échap, Tab, les flèches, Entrée et Ctrl dans les navigateurs de bureau ainsi que sur les téléphones et tablettes.",
+      "description": "Afficher Échap, Tab, Espace, les flèches, Entrée et Ctrl dans les navigateurs de bureau ainsi que sur les téléphones et tablettes.",
       "showTerminalKeys": "Afficher les touches du terminal sur tous les appareils"
     },
     "storageDisplay": {

@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "ProxMenux Monitor — Dashboard: Terminal | ProxMenux-Dokumentation",
-    "description": "Browser-Shell auf dem Proxmox-Host: bis zu 4 Terminals in Rasteransicht, Tastaturhilfen für Mobilgeräte (ESC, TAB, Pfeile, Ctrl-Kombinationen), integrierte Befehlsübersicht mit cheat.sh und JWT-Schutz."
+    "description": "Browser-Shell auf dem Proxmox-Host: bis zu 4 Terminals in Rasteransicht, Tastaturhilfen für Mobilgeräte (ESC, TAB, SPACE, Pfeile, Ctrl-Kombinationen), integrierte Befehlsübersicht mit cheat.sh und JWT-Schutz."
   },
   "header": {
     "title": "Dashboard: Terminal Tab",
@@ -51,6 +51,11 @@
         "button": "TAB",
         "sends": "\\t",
         "use": "Pfadvervollständigung und Feldnavigation in dialog/whiptail."
+      },
+      {
+        "button": "SPACE",
+        "sends": "\\x20",
+        "use": "Fügt ein Leerzeichen ein oder schaltet den hervorgehobenen Eintrag einer Checkliste um."
       },
       {
         "button": "↑ ↓ ← →",
