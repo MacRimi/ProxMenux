@@ -436,6 +436,11 @@ def _lxc_ssh_root(ctx):
     return audit_lxc.ssh_root(ctx)
 
 
+@register(audit_lxc.SSH_FAILURES, AREA_GUESTS, "INFO", budget=audit_lxc.BUDGET)
+def _lxc_ssh_failures(ctx):
+    return audit_lxc.ssh_failures(ctx)
+
+
 @register(audit_lxc.TCP, AREA_GUESTS, "INFO", budget=audit_lxc.BUDGET)
 def _lxc_wildcard_tcp(ctx):
     return audit_lxc.wildcard_tcp(ctx)
