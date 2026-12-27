@@ -60,6 +60,23 @@ class PreviewTests(unittest.TestCase):
         self.instance.assert_not_called()
         self.probe.assert_not_called()
 
+    def test_distro_details_and_package_logs_use_only_fixed_sources(self):
+        sources = {
+            "debian": "/etc/debian_version", "alpine": "/etc/alpine-release",
+            "locale": "/etc/locale.conf", "shells": "/etc/shells",
+            "kernel": "/var/log/kern.log", "aptterm": "/var/log/apt/term.log",
+            "apk": "/var/log/apk.log", "pacman": "/var/log/pacman.log",
+        }
+        self.probe.return_value = "\n".join([*sources.values(), "/etc/shadow", "/var/log/other"])
+        result = self.client.get(URL).json
+        self.assertEqual({f["key"]: f["path"] for f in result["files"]}, sources)
+        for key, path in sources.items():
+            self.probe.return_value = "hello\n"
+            self.assertEqual(self.client.get(URL + f"?key={key}&instance=token").json, {"text": "hello"})
+            self.assertEqual(self.probe.call_args.args[0][-1], path)
+        self.probe.return_value = ""
+        self.assertEqual(self.client.get(URL).json["files"], [])
+
     def test_only_known_files_are_listed_and_only_selected_file_is_read(self):
         self.probe.return_value = "/etc/hosts\n/other\n/etc/hosts\n"
         listing = self.client.get(URL)
