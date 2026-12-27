@@ -6,9 +6,10 @@
 # Copyright   : (c) 2026 MacRimi & contributors
 # License     : (GPL-3.0) (https://github.com/MacRimi/ProxMenux/blob/main/LICENSE)
 # Version     : 1.0
-# Last Updated: 16/10/2026
+# Last Updated: 27/12/2026
 # ==========================================================
 # Description:
+# Compares selected VM/CT backup settings with the current configuration.
 # Deletes explicitly selected VM/CT backups through the native Proxmox
 # storage API after a fresh inventory/protection check. Tracks native
 # deletion tasks so an accepted operation is not mistaken for completion.
@@ -22,9 +23,11 @@ import subprocess
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 
 MAX_SELECTION = 20
+BUILTIN_BACKUP_TYPES = {"dir", "nfs", "cifs", "cephfs", "btrfs", "glusterfs", "pbs"}
 REMOVED_RE = re.compile(r"Removed volume '[^'\n]+'")
 STORAGE_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}")
 NODE_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,62}")
@@ -66,6 +69,15 @@ def _node():
     return node
 
 
+def _volume(storage, volid):
+    if not isinstance(storage, str) or not STORAGE_RE.fullmatch(storage):
+        raise BackupArchiveError("Invalid backup storage")
+    if (not isinstance(volid, str) or not volid.startswith(storage + ":")
+            or len(volid) > 512 or not re.fullmatch(r"[A-Za-z0-9_:./+@-]+", volid)
+            or any(part in ("", ".", "..") for part in volid.split(":", 1)[1].split("/"))):
+        raise BackupArchiveError("Invalid backup volume ID")
+
+
 def _selection(vmid, data):
     if not 100 <= vmid <= 999999999:
         raise BackupArchiveError("Invalid VM/CT ID")
@@ -79,16 +91,137 @@ def _selection(vmid, data):
         if not isinstance(item, dict):
             raise BackupArchiveError("Invalid backup selection")
         storage, volid = item.get("storage"), item.get("volid")
-        if not isinstance(storage, str) or not STORAGE_RE.fullmatch(storage):
-            raise BackupArchiveError("Invalid backup storage")
-        if (not isinstance(volid, str) or not volid.startswith(storage + ":")
-                or len(volid) > 512 or not re.fullmatch(r"[A-Za-z0-9_:./+@-]+", volid)
-                or any(part in ("", ".", "..") for part in volid.split(":", 1)[1].split("/"))):
-            raise BackupArchiveError("Invalid backup volume ID")
+        _volume(storage, volid)
         if volid in seen:
             raise BackupArchiveError("Duplicate backup selection")
         seen.add(volid)
     return [{"storage": item["storage"], "volid": item["volid"]} for item in selected]
+
+
+def _inventory(node, storage, vmid):
+    entries = _pvesh(["get", f"/nodes/{node}/storage/{storage}/content",
+                      "--content", "backup", "--vmid", str(vmid)])
+    if not isinstance(entries, list):
+        raise BackupArchiveError("Invalid backup inventory", 502)
+    return [item for item in entries if isinstance(item, dict) and item.get("content") == "backup"
+            and isinstance(item.get("volid"), str)]
+
+
+_LOCAL = Path("/etc/pve/local")
+_SETTINGS = re.compile(
+    r"cores|cpu|cpulimit|cpuunits|sockets|vcpus|memory|balloon|swap|numa|hotplug|"
+    r"boot|bootdisk|onboot|startup|bios|machine|agent|features|unprivileged|"
+    r"nameserver|searchdomain|net[0-9]+|ipconfig[0-9]+|rootfs|mp[0-9]+|"
+    r"(?:dev|scsi|sata|virtio|ide|hostpci|usb)[0-9]+|scsihw|efidisk0|tpmstate0"
+)
+
+
+def _settings(text):
+    """Keep only active PVE settings. Snapshot and pending sections follow them."""
+    if not isinstance(text, str):
+        raise BackupArchiveError("Invalid guest configuration", 502)
+    fields = {}
+    for line in text.split("\n"):
+        if line.startswith("["):
+            break
+        key, sep, value = line.partition(":")
+        if key == "meta" or _SETTINGS.fullmatch(key):
+            if not sep or not value.strip() or key in fields:
+                raise BackupArchiveError("Invalid guest configuration", 502)
+            fields[key] = value.strip()
+    meta = fields.pop("meta", "")
+    identity = {}
+    for part in meta.split(","):
+        key, _, value = part.partition("=")
+        if key in ("uid", "ctime"):
+            if key in identity or not re.fullmatch(r"[a-z2-7]{20}" if key == "uid" else r"[1-9][0-9]*", value):
+                raise BackupArchiveError("Guest identity unavailable", 422)
+            identity[key] = value
+    if not fields:
+        raise BackupArchiveError("No comparable settings", 502)
+    return identity, fields
+
+
+def _same_guest(left, right):
+    # PVE keeps uid across restores, unlike rtime. Earlier releases only recorded ctime.
+    key = "uid" if "uid" in left and "uid" in right else "ctime"
+    if key not in left or key not in right:
+        raise BackupArchiveError("Guest identity unavailable", 422)
+    if left[key] != right[key]:
+        raise BackupArchiveError("Guest identity changed", 409)
+
+
+def compare_guest_backup(vmid, kind, storage, volid, *, target_storage=None, target_volid=None):
+    """Compare a backup to the current guest or another backup. Only return setting names."""
+    before, after, _, _ = _checked_settings(vmid, kind, storage, volid, target_storage, target_volid)
+    return {"added": sorted(after.keys() - before.keys()),
+            "removed": sorted(before.keys() - after.keys()),
+            "modified": sorted(k for k in before.keys() & after.keys() if before[k] != after[k])}
+
+
+def _checked_settings(vmid, kind, storage, volid, target_storage=None, target_volid=None):
+    if not 100 <= vmid <= 999999999 or kind not in ("lxc", "qemu"):
+        raise BackupArchiveError("Invalid guest")
+    selected = [(storage, volid)]
+    if target_storage is not None or target_volid is not None:
+        if volid == target_volid:
+            raise BackupArchiveError("Select two distinct backups")
+        selected.append((target_storage, target_volid))
+    group = "ct" if kind == "lxc" else "vm"
+    for store, volume in selected:
+        _volume(store, volume)
+        if not volume.startswith((f"{store}:backup/vzdump-{kind}-{vmid}-",
+                                  f"{store}:backup/{group}/{vmid}/")):
+            raise BackupArchiveError("Backup does not match the guest", 409)
+    node = _node()
+    path = _LOCAL / ("lxc" if kind == "lxc" else "qemu-server") / f"{vmid}.conf"
+    try:
+        current = path.read_text(encoding="utf-8")
+        inventories = {}
+        for store, volume in selected:
+            if store not in inventories:
+                inventories[store] = _inventory(node, store, vmid)
+            matches = [item for item in inventories[store] if item["volid"] == volume]
+            if (len(matches) != 1 or str(matches[0].get("vmid")) != str(vmid)
+                    or matches[0].get("subtype") != kind):
+                raise BackupArchiveError("Backup no longer matches the guest", 409)
+        archived = [_pvesh(["get", f"/nodes/{node}/vzdump/extractconfig", "--volume", volume])
+                    for _, volume in selected]
+        if path.read_text(encoding="utf-8") != current:
+            raise BackupArchiveError("Guest configuration changed", 409)
+    except FileNotFoundError:
+        raise BackupArchiveError("Guest no longer present on this node", 409) from None
+    except (OSError, UnicodeError, BackupArchiveError) as error:
+        if isinstance(error, BackupArchiveError) and error.code == 409:
+            raise
+        raise BackupArchiveError("Cannot read backup or current guest configuration", 502) from None
+    before_id, before = _settings(archived[0])
+    current_id, after = _settings(current)
+    _same_guest(before_id, current_id)
+    if len(archived) == 2:
+        after_id, after = _settings(archived[1])
+        _same_guest(after_id, current_id)
+        # A legacy current config can only check ctime. Compare both archive UIDs too.
+        _same_guest(before_id, after_id)
+    # Only single-archive callers consume the last verified volume’s timestamp.
+    return before, after, current, matches[0].get("ctime")
+
+
+def package_history(vmid, storage, volid):
+    """The same archive and guest checks as Compare, before any read inside a container."""
+    import lxc_files
+
+    _, _, config, stamp = _checked_settings(vmid, "lxc", storage, volid)
+    if type(stamp) is not int or not 0 < stamp <= time.time():
+        raise BackupArchiveError("Backup time unavailable", 422)
+    active = config.split("\n[", 1)[0]
+    if (re.findall(r"^ostype:[ \t]*(\S+)[ \t]*$", active, re.M) not in (["debian"], ["ubuntu"])
+            or re.search(r"^(?:entrypoint:|lxc\.environment\.runtime:|#.*proxmenux-instance=)", active, re.M)):
+        raise BackupArchiveError("Requires a Debian or Ubuntu system container", 422)
+    try:
+        return {"timestamp": stamp, "events": lxc_files.dpkg_since(vmid, config, stamp)}
+    except lxc_files.Unavailable:
+        raise BackupArchiveError("Package history unavailable", 409) from None
 
 
 def _protected(value):
@@ -119,14 +252,8 @@ def delete_guest_backups(vmid, data):
     # Preflight the entire batch before deleting anything. An unavailable
     # storage or a protected/stale/cross-guest selection fails the whole batch.
     for storage in sorted({item["storage"] for item in selected}):
-        entries = _pvesh(["get", f"/nodes/{node}/storage/{storage}/content",
-                          "--content", "backup", "--vmid", str(vmid)])
-        if not isinstance(entries, list):
-            raise BackupArchiveError("Invalid backup inventory", 502)
-        for entry in entries:
-            if (isinstance(entry, dict) and entry.get("content") == "backup"
-                    and isinstance(entry.get("volid"), str)):
-                inventory[(storage, entry.get("volid"))] = entry
+        for entry in _inventory(node, storage, vmid):
+            inventory[(storage, entry["volid"])] = entry
     for item in selected:
         entry = inventory.get((item["storage"], item["volid"]))
         if entry is None or str(entry.get("vmid")) != str(vmid):

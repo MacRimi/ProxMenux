@@ -47,6 +47,15 @@
       "<strong>Inline-Metriken</strong> — drei Prozent mit ihrem Symbol (CPU %, Memory %, Disk %). Jedes Symbol wird orange, wenn die Metrik eine Aufmerksamkeitsschwelle überschreitet (z. B. Speicher über 90 %), so dass ein schneller Scan Ihnen sagt, welcher Gast unter Druck steht, ohne ihn zu öffnen."
     ],
     "clickHint": "Ein Klick auf eine Zeile öffnet den Detaildialog, unabhängig davon, ob der Gast läuft oder gestoppt ist.",
+    "columnsTitle": "Image oder Betriebssystem anzeigen",
+    "columnsBody": "Die Spalte ist standardmäßig ausgeblendet. Öffnen Sie in der kompakten Liste <strong>Spalteneinstellungen</strong> und aktivieren Sie <strong>Image / OS</strong> unter <strong>Sichtbare Spalten</strong>. Blenden Sie auf dem Smartphone bei Platzmangel andere Spalten aus und nutzen Sie <strong>Sortieren nach</strong> zum Sortieren. Wenn in der Kopfzeile Spaltentrenner sichtbar sind, ziehen Sie daran, um die Spaltenbreite anzupassen. Das funktioniert auch auf einem iPad oder einem anderen Gerät mit Touchscreen.",
+    "columnsItems": [
+      "<strong>OCI-Gäste</strong> — verkürzte Image-Referenz ohne Registry, Namespace oder Digest; das exakte Tag bleibt erhalten (zum Beispiel <code>cloudflared-web:latest</code> oder <code>qbittorrent:5.3.1_v2.1.3-ls491</code>). Beim Überfahren mit der Maus wird die vollständige Referenz mit dem Digest, sofern er gespeichert wurde angezeigt.",
+      "<strong>LXC-Gäste</strong> — lesbare Distributionsbezeichnung aus <code>/etc/os-release</code> (zum Beispiel <code>Debian 13</code>, <code>Ubuntu 24.04</code> oder <code>Alpine 3.20.2</code>), aktualisiert bei jeder Aktualisierungsprüfung; ein gestoppter Gast kann den zuletzt bekannten Wert behalten. Die Bezeichnung erscheint, wenn die <strong>LXC-Update-Erkennung</strong> aktiviert ist und die Distribution Debian, Ubuntu, Alpine oder Debian-basiert ist; andernfalls zeigt die Spalte <code>—</code>.",
+      "<strong>QEMU-Gäste</strong> — schreibgeschützte Abfrage des QEMU-Gastagenten (<code>get-osinfo</code>), im Hintergrund zwischengespeichert und bis zu 24 Stunden zwischen Aktualisierungsprüfungen und Lebenszyklusereignissen wiederverwendet. In der VM wird nichts installiert oder geändert; ein gestoppter Gast kann den zuletzt bekannten Wert behalten.",
+      "<strong>Fehlende Daten</strong> — zeigt <code>—</code>, dasselbe Symbol wie bei keinen ausstehenden Aktualisierungen.",
+      "<strong>Geltungsbereich</strong> — nur der Gast wird abgefragt; Docker-Container innerhalb eines LXC werden für diese Spalte weder aufgelistet noch abgefragt."
+    ],
     "mobileTitle": "Die Liste ist für Mobilgeräte entworfen",
     "mobileBody": "Auf Telefonen und in schmalen Fenstern stehen Typ, Name, ID und die drei Prozentwerte untereinander wie im Bild. Auf breiten Ansichten verteilen sie sich horizontal. In beiden Fällen öffnet ein Tippen auf die gesamte Zeile die Details."
   },
@@ -101,17 +110,18 @@
     "logsBody": "Nur für Container aus OCI manager Apps. Zeigt die Hauptprozess-Konsole des Images aus <code>/var/log/proxmenux/oci/VMID.console.log</code>: letzte 100, 500 oder 1000 Zeilen, Live-Verfolgung bei laufendem Container, Filter und Download. Die Datei wird beim Öffnen neu gelesen, auch bei gestopptem Container. Details: <ociLink>OCI-Container in ProxMenux Monitor</ociLink>.",
     "backupsTitle": "Tab. 6 — Backups",
     "backupsImageCaption": "Alle Sicherungen dieses Gasts auf konfigurierten Proxmox-Speichern, neueste zuerst. Die Kopfzeile zeigt ihre Anzahl.",
-    "backupsIntro": "Listet alle Gastsicherungen auf konfigurierten Proxmox-Speichern, neueste zuerst. Der Zähler im Titel zeigt, ob Sicherungen vorhanden sind. Jede Zeile enthält :",
+    "backupsIntro": "Die Sicherungen dieser VM oder dieses LXC werden mit der neuesten zuerst angezeigt. Ist ein Speicher nicht lesbar, kann die Liste unvollständig sein. Die Anzahl wird dann ausgeblendet. Schlägt die Anfrage fehl, bleibt die bisherige Liste mit einem Hinweis sichtbar und das Löschen ist gesperrt. Klicken Sie zum erneuten Versuch auf Aktualisieren. Jede Zeile enthält:",
     "backupsItems": [
       "<strong>Zeitstempel</strong> — Datum und Uhrzeit des Laufs.",
-      "<strong>Zielanzeige</strong> — Speicherort (PBS-Cloud, PBS-Local, NFS-Backup, …), nach Zustand eingefärbt.",
-      "<strong>Größe</strong> — endgültige Größe der Sicherung auf dem Datenträger."
+      "<strong>Speicher</strong> zeigt das Sicherungsziel an. Die Farbe richtet sich nach dem Speichernamen und ist unabhängig vom Prüfergebnis.",
+      "<strong>Größe</strong> — endgültige Größe der Sicherung auf dem Datenträger.",
+      "<strong>PBS-Prüfung</strong> zeigt das letzte von Proxmox gemeldete Ergebnis an, sofern verfügbar. Aktualisieren ruft das Ergebnis erneut ab, ohne eine Prüfung zu starten."
     ],
-    "backupsOutro": "Die Schaltfläche <strong>+ Sicherung erstellen</strong> oben rechts öffnet einen Dialog, in dem Sie vor dem Start eines vzdump Speicher, Modus (snapshot / suspend / stop), Schutz und Notizen wählen. Die Wiederherstellung erfolgt in der Proxmox-Weboberfläche; Monitor zeigt aktuelle Sicherungen des Gasts und erstellt neue.",
+    "backupsOutro": "Mit der Sicherungsberechtigung sehen Sie unter <strong>Einstellungen vergleichen</strong>, welche Proxmox-Einstellungen seit der Sicherung hinzugekommen sind, entfernt oder geändert wurden. Um zwei Sicherungen zu vergleichen, wählen Sie die Ausgangssicherung und unter <strong>Vergleichen mit</strong> die zweite Sicherung aus. Hinzugefügte und entfernte Einstellungen beziehen sich auf die Ausgangssicherung. Die neueste Sicherung desselben Typs ist vorausgewählt. Auch geschützte Sicherungen sind auswählbar. Angezeigt werden nur die Namen der Einstellungen. Dateien und Datenträgerinhalte werden nicht verglichen. Die Schaltfläche <strong>+ Sicherung erstellen</strong> oben rechts öffnet einen Dialog, in dem Sie vor dem Start eines vzdump Speicher, Modus (snapshot / suspend / stop), Schutz und Notizen wählen. Die Wiederherstellung erfolgt in der Proxmox-Weboberfläche; Monitor zeigt aktuelle Sicherungen des Gasts und erstellt neue. Beim Vergleich eines Backups mit einem laufenden Debian- oder Ubuntu-LXC können angemeldete Administratoren <strong>Paketänderungen anzeigen</strong> wählen. Der Monitor liest dann bis zu 200 der letzten Paketaktionen aus der aktuellen dpkg.log. Es gilt die lokale Zeitzone des LXC. Zeitumstellungen und Protokollrotation können Aktionen verbergen. Ein Eintrag belegt keinen erfolgreichen Abschluss.",
     "firewallTitle": "Tab. 7 — Firewall",
     "actionBarTitle": "Untere Aktionsleiste",
     "actionBarIntro": "Immer sichtbar am Fuß des Modals, unabhängig davon, welcher Tab aktiv ist:",
-    "consoleItem": "<strong>Konsole</strong> öffnet bei laufenden LXCs <code>pct enter &lt;vmid&gt;</code> im Container. Sie nutzt wie der <link>Terminalreiter</link> xterm.js und WebSocket sowie die <strong>mobile Werkzeugleiste</strong> mit ESC, TAB, Pfeilen, Enter und Ctrl+C / Ctrl+X / Ctrl+R. Damit ist die Bedienung per Telefon oder Tablet möglich. VMs nutzen hier keine Konsole; verwenden Sie Proxmox noVNC.",
+    "consoleItem": "<strong>Konsole</strong> öffnet bei laufenden LXCs <code>pct enter &lt;vmid&gt;</code> im Container. Sie nutzt wie der <link>Terminalreiter</link> xterm.js und WebSocket sowie die <strong>mobile Werkzeugleiste</strong> mit ESC, TAB, SPACE, Pfeilen, Enter und Ctrl+C / Ctrl+D / Ctrl+X / Ctrl+R. Damit ist die Bedienung per Telefon oder Tablet möglich. VMs nutzen hier keine Konsole; verwenden Sie Proxmox noVNC.",
     "lifecycleIntro": "Darunter stehen vier Schaltflächen im 2×2-Raster. Jede sendet <code>POST /api/vms/&lt;vmid&gt;/control</code> mit der passenden <code>action</code>. Ihre Verfügbarkeit hängt vom Gastzustand ab.",
     "headerButton": "Schaltfläche",
     "headerEnabled": "Aktiviert, wenn",
@@ -169,7 +179,12 @@
       {
         "section": "Dateien",
         "endpoint": "/api/lxc/<vmid>/files",
-        "source": "Angemeldete Administratoren können ausgewählte Systemdateien und Protokolle laufender lokaler Container einsehen. Der Container benötigt eine Shell und head oder tail. Nur reguläre Dateien werden aufgelistet. Die Vorschau zeigt bis zu 200 Zeilen und lehnt Antworten über 64 KiB ab. Kopie bearbeiten öffnet eine lokale Kopie der ungefilterten Vorschau einer Systemdatei mit bis zu 200 Zeilen zum Bearbeiten, Ersetzen von exaktem Text und Herunterladen. Protokolle bleiben schreibgeschützt und der LXC bleibt unverändert. Beim Schließen einer geänderten Kopie wird vor dem Verwerfen nachgefragt; erhalten bleibt nur eine heruntergeladene Datei. Die Suche ist auf die aktuelle Vorschau beschränkt. Mit der Eingabetaste oder Umschalt+Eingabetaste wechseln Sie zwischen Treffern. Aktivieren Sie „Kontext anzeigen“, um die umliegenden Zeilen zu sehen. Die Zeilennummerierung beginnt in der Vorschau bei 1. Farben heben Einstellungen und gängige Protokollstufen hervor. Mit Folgen wird das Protokoll alle fünf Sekunden aktualisiert, bis Sie pausieren, den Browser-Tab ausblenden, die Vorschau verlassen oder ein Fehler auftritt. Sichtbare Zeilen herunterladen speichert nur die angezeigten Zeilen als reinen Text."
+        "source": "Angemeldete Administratoren können ausgewählte Systemdateien und Protokolle laufender lokaler Container einsehen. Für die Vorschau regulärer Dateien (bis zu 200 Zeilen) benötigt der Container eine Shell und head oder tail. Wenn verfügbar, zeigt journalctl erst nach Auswahl die letzten 200 Einträge des Systemjournals an. Der Browser filtert diese Einträge nach Dienst und genauer Protokollstufe, auch beim Mitlesen. Zeitangaben sind in UTC. Fehlende, binäre oder zu lange Meldungen erscheinen als Auslassungspunkte (…). Vorschautexte über 64 KiB werden abgelehnt. Kopie bearbeiten öffnet eine lokale Kopie der ungefilterten Vorschau einer Systemdatei mit bis zu 200 Zeilen zum Bearbeiten, Ersetzen von exaktem Text und Herunterladen. Wählen Sie einen Treffer mit den Pfeilschaltflächen oder im Suchfeld mit der Eingabetaste oder Umschalt+Eingabe aus. „Auswahl ersetzen“ ändert nur diesen Treffer. „Alle ersetzen“ ändert alle exakten Treffer in der Kopie. „Änderungen vergleichen“ zeigt nur entfernte Zeilen mit ihrer Nummer in der ursprünglichen Vorschau und hinzugefügte Zeilen mit ihrer Nummer in der bearbeiteten Kopie. Der Vergleich ist auf 1.000 Zeilen pro Version begrenzt. Protokolle bleiben schreibgeschützt und der LXC bleibt unverändert. Beim Schließen einer geänderten Kopie wird vor dem Verwerfen nachgefragt; erhalten bleibt nur eine heruntergeladene Datei. Die Suche ist auf die aktuelle Vorschau beschränkt. Mit der Eingabetaste oder Umschalt+Eingabetaste wechseln Sie zwischen Treffern. Aktivieren Sie „Kontext anzeigen“, um die umliegenden Zeilen zu sehen. Die Zeilennummerierung beginnt in der Vorschau bei 1. Farben heben Einstellungen und gängige Protokollstufen hervor. Mit Folgen wird das Protokoll alle fünf Sekunden aktualisiert, bis Sie pausieren, den Browser-Tab ausblenden, die Vorschau verlassen oder ein Fehler auftritt. Sichtbare Zeilen herunterladen speichert nur die angezeigten Zeilen als reinen Text."
+      },
+      {
+        "section": "VM-Journal",
+        "endpoint": "/api/qemu/<vmid>/journal",
+        "source": "Angemeldete Administratoren können auf einer laufenden lokalen Linux-VM (<code>l26</code>) <code>journalctl</code> auswählen. Beim Öffnen des Tabs werden noch keine Protokolle gelesen. Der QEMU-Gastagent muss <code>guest-exec</code> erlauben. Die schreibgeschützte Vorschau zeigt bis zu 200 Einträge (64 KiB) mit Filtern für Dienst und Priorität. Die Aktualisierung alle fünf Sekunden endet beim Pausieren, Ausblenden oder Schließen sowie bei einem Lesefehler. Protokolle können vertrauliche Daten enthalten. Prüfen Sie Downloads vor der Weitergabe."
       },
       {
         "section": "OCI-Konsolenprotokoll (Registerkarte Logs)",
@@ -179,7 +194,7 @@
       {
         "section": "Backups für Gäste verfügbar",
         "endpoint": "/api/vms/<vmid>/backups",
-        "source": "<code>pvesm list &lt;storage&gt;</code> durch VMID gefiltert."
+        "source": "<code>pvesh get /nodes/&lt;node&gt;/storage/&lt;storage&gt;/content --content backup</code> durch VMID gefiltert."
       },
       {
         "section": "Pro-Gast-Firewall-Log (Firewall-Tab)",

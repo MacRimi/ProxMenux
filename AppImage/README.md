@@ -20,6 +20,7 @@ A modern, responsive dashboard for monitoring Proxmox VE systems built with Next
   - [Generating API Tokens](#generating-api-tokens)
   - [Available Endpoints](#available-endpoints)
 - [Integration Examples](#integration-examples)
+  - [External OCI build reports](#external-oci-build-reports)
   - [Homepage Integration](#homepage-integration)
   - [Home Assistant Integration](#home-assistant-integration)
 - [License](#license)
@@ -141,6 +142,16 @@ A tour of the Monitor's main areas. See the [public documentation](https://proxm
 - **Dark / Light Theme** — Proxmox-inspired palette with live switch
 - **Responsive Design** — desktop, tablet and mobile layouts
 - **Release Notes** — automatic notification of new features on each Monitor upgrade
+
+### Read-only VM checks
+
+In **Audit & Report**, administrators can choose **Assess with VM checks** for one full or diagnostic assessment. Select up to eight running Linux VMs with the QEMU guest agent enabled. Opening the list reads only local configuration and process metadata. Cancelling leaves the guests untouched.
+
+Only the selected VMs receive a fixed `/bin/cat /etc/os-release` request through the agent. The Monitor checks Debian and Ubuntu against the host’s `distro-info-data` calendar and flags standard support ending within 90 days or already ended. Extended support is outside this check. A missing calendar, an unsupported distribution, an unavailable agent or a changed VM instance leaves the result unverified. If a VM restarted, select it again in a new assessment.
+
+A separate fixed `systemctl show` request checks for failed system services on each selected Linux VM. The same snapshot also flags a service waiting for an automatic restart after a failure when systemd has recorded at least three automatic restarts. A high count alone is insufficient. Missing counters keep the retry check unverified unless another service meets the threshold. Service names and raw output are not stored. Missing systemd, failed requests and incomplete output leave the service check unverified.
+
+For each selected VM, a separate unchecked option reads an existing `/var/log/lynis-report.dat` for this assessment. The same fixed Perl reader as in LXC returns only the report timestamp, hardening index and warning count. The VM needs Perl, and missing Perl or an unreadable report leaves the result unverified. If all selected reports are absent, this check is omitted. Neither this option nor the separate host scan starts Lynis in a VM.
 
 ## Technology Stack
 
@@ -506,32 +517,39 @@ Below is a complete list of all API endpoints with descriptions and example resp
 
 #### Virtual Machines & Containers
 
+**LXC file previews** — Signed-in administrators can list available sources with `GET /api/lxc/<vmid>/files` on a running local container. To read one, send its returned `key` and `instance` to the same endpoint. Refresh the list after a restart. Paths are fixed and symbolic links are excluded.
+
+System files show their first 200 lines: `/usr/lib/os-release`, `/etc/hostname`, `/etc/hosts`, `/etc/resolv.conf`, `/etc/timezone`, `/etc/debian_version`, `/etc/alpine-release`, `/etc/locale.conf` and `/etc/shells`. Logs show their last 200 lines: `/var/log/syslog`, `/var/log/messages`, `/var/log/daemon.log`, `/var/log/kern.log`, `/var/log/apk.log`, `/var/log/pacman.log`, `/var/log/apt/term.log`, `/var/log/dpkg.log`, `/var/log/apt/history.log` and the last 200 journal entries. Only sources present in the container are listed. Previews over 64 KiB are rejected. Logs can contain sensitive data.
+
 | Endpoint | Method | Auth Required | Description |
 |----------|--------|---------------|-------------|
 | `/api/vms` | GET | Yes | List of all VMs and LXC containers |
 | `/api/vms/<vmid>` | GET | Yes | Detailed configuration for specific VM/LXC |
 | `/api/vms/<vmid>/metrics` | GET | Yes | Historical metrics (RRD) for specific VM/LXC |
+| `/api/qemu/<vmid>/journal` | GET | Signed-in admin | Get the local instance token, then pass `?key=journal&instance=TOKEN` for up to 200 Linux VM journal entries via QEMU Guest Agent |
 | `/api/vms/<vmid>/logs` | GET | Yes | Download real logs for specific VM/LXC |
 | `/api/vms/<vmid>/control` | POST | Yes | Control VM/LXC (start, stop, shutdown, reboot) |
 | `/api/vms/<vmid>/config` | PUT | Yes | Update VM/LXC configuration (description/notes) |
 
-**Example `/api/vms` Response:**
+The optional **Image / OS** column uses `image_os`. It contains the full OCI image reference from the installation record, the distribution observed during an LXC update check, or the cached OS reported by the QEMU guest agent. Missing values are `null`. Reading the list does not trigger an OS probe.
+
+**Example `/api/vms` response (selected fields)**
+
 ```json
-{
-  "vms": [
-    {
-      "vmid": "100",
-      "name": "ubuntu-server",
-      "type": "qemu",
-      "status": "running",
-      "cpu": 2,
-      "maxcpu": 4,
-      "mem": 2147483648,
-      "maxmem": 4294967296,
-      "uptime": 86400
-    }
-  ]
-}
+[
+  {
+    "vmid": 100,
+    "name": "ubuntu-server",
+    "type": "qemu",
+    "image_os": "Ubuntu 24.04 LTS",
+    "status": "running",
+    "cpu": 2,
+    "maxcpu": 4,
+    "mem": 2147483648,
+    "maxmem": 4294967296,
+    "uptime": 86400
+  }
+]
 ```
 
 #### Hardware
@@ -569,7 +587,7 @@ Below is a complete list of all API endpoints with descriptions and example resp
 | `/api/logs/download` | GET | Yes | Download logs as text file |
 | `/api/notifications` | GET | Yes | Proxmox notification history |
 | `/api/notifications/download` | GET | Yes | Download full notification log |
-| `/api/events` | GET | Yes | Recent Proxmox tasks and events |
+| `/api/events` | GET | Yes | Recent Proxmox tasks and events. Optional `since_days` (1–90) filters by task start time before applying `limit`. |
 | `/api/task-log/<upid>` | GET | Yes | Full log for specific task using UPID |
 
 **Example `/api/logs` Query Parameters:**
@@ -611,6 +629,33 @@ Below is a complete list of all API endpoints with descriptions and example resp
 ---
 
 ## Integration Examples
+
+### External OCI build reports
+
+An administrator can opt in by publishing one local file for a registered, single-container OCI application. The Monitor reads it when opening the container. **Updates** shows the external source, report time, stable and candidate tags, candidate digest and any matching check result or planned UTC window. The installed version comes from the Monitor when available. External data never selects the update image, changes counts or notifications, or schedules a deployment.
+
+A trusted local adapter reads only the needed fields from `/usr/local/share/proxmenux/oci/instances/<VMID>/oci-compose.json`. Use `installation_id` for the file name and `observed.image.manifest_digest` for `installed_digest`. The latter identifies the installed archive and may differ from the registry digest. Never send the installation record to a builder or include credentials in a report.
+
+Write UTF-8 JSON (at most 4096 bytes) to `/usr/local/share/proxmenux/oci/pipeline-status/<installation_id>.json`. Use a root-owned directory (0700) and regular file (0600), no symlinks. Write a temporary file in that directory and atomically rename it. Delete the file to opt out. Reopen the container to refresh the snapshot.
+
+```json
+{
+  "schema_version": 1,
+  "reported_at": 1800000000,
+  "source": "Build 23",
+  "installed_digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "stable": "2.4.0",
+  "candidate": "2.4.1",
+  "candidate_digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "checks": {
+    "digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "result": "passed"
+  },
+  "window_utc": "02:00-03:00"
+}
+```
+
+Replace the example timestamp with Unix seconds at publication. Reports from the future, at least 24 hours old, malformed or for a different installed digest are ignored. Use a short source name (up to 64 ASCII characters, starting with a letter or digit, then letters, digits, spaces, dots, underscores or hyphens) and valid image tags. The two optional fields are `checks` (only `passed`, `failed` or `pending` for the exact candidate digest) and `window_utc` (`HH:MM-HH:MM`). The Monitor displays the adapter's claims without connecting to the builder or validating the build itself.
 
 ### Homepage Integration
 

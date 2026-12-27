@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "ProxMenux Monitor — Pannello: Terminale | Documentazione ProxMenux",
-    "description": "Shell dell'host Proxmox nel browser: fino a 4 terminali in griglia, pulsanti tastiera per dispositivi mobili (ESC, TAB, frecce, combinazioni Ctrl), prontuario di comandi integrato con cheat.sh e protezione JWT."
+    "description": "Shell dell'host Proxmox nel browser: fino a 4 terminali in griglia, pulsanti tastiera per dispositivi mobili (ESC, TAB, SPACE, frecce, combinazioni Ctrl), prontuario di comandi integrato con cheat.sh e protezione JWT."
   },
   "header": {
     "title": "Pannello: Terminale",
@@ -36,8 +36,8 @@
   "gridAlt": "Scheda terminale ProxMenux Monitor — visualizzazione griglia con quattro terminali host che eseguono ls, configurazione di rete, iftop e il menu principale ProxMenux fianco a fianco",
   "gridCaption": "Vista a griglia (4 / 4 terminali) — quattro PTY indipendenti in parallelo: elenco directory, <code>/etc/network/interfaces</code>, <code>iftop</code> e menu principale ProxMenux. Il selettore di disposizione nella barra alterna griglia e schede.",
   "keyboard": {
-    "heading": "Pulsanti tastiera per dispositivi mobili",
-    "intro": "Le tastiere di telefoni e tablet spesso non offrono ESC, TAB, frecce o combinazioni con modificatori. Servono per usare <code>vim</code>, <code>nano</code>, <code>htop</code> e menu TUI. Terminale aggiunge quindi una riga di pulsanti tattili sotto il terminale quando lo schermo è piccolo o il dispositivo supporta il tocco:",
+    "heading": "Tasti del terminale",
+    "intro": "La scheda Terminale, la console LXC e le finestre degli script interattivi condividono la stessa barra dei tasti. Per impostazione predefinita compare sotto i 768 px di larghezza e sui touchscreen da 768 a 1366 px. Per visualizzarla anche sul desktop, vai in Impostazioni → Varie, fai clic su Modifica, attiva «Mostra i tasti del terminale su tutti i dispositivi» e salva. La preferenza si applica al browser in uso. Il menu Ctrl permette anche di copiare la selezione e incollare.",
     "headerButton": "Pulsante",
     "headerSends": "Invia",
     "headerUse": "Uso tipico",
@@ -53,8 +53,13 @@
         "use": "Completamento dei percorsi e navigazione tra campi in dialog/whiptail."
       },
       {
+        "button": "SPACE",
+        "sends": "\\x20",
+        "use": "Inserisce uno spazio o seleziona e deseleziona la voce evidenziata in un elenco."
+      },
+      {
         "button": "↑ ↓ ← →",
-        "sends": "\\x1bO[ABCD]",
+        "sends": "CSI: \\x1b[ + A/B/D/C · DECCKM: \\x1bO + A/B/D/C",
         "use": "Cronologia della shell, movimento del cursore e navigazione dei menu."
       },
       {
@@ -68,9 +73,10 @@
         "useRich": true
       }
     ],
-    "ctrlIntro": "Tre sequenze di controllo:",
+    "ctrlIntro": "Quattro sequenze di controllo:",
     "ctrlItems": [
       "<code>Ctrl+C</code> — annullare / interrompere il comando in esecuzione (<code>\\x03</code>).",
+      "<code>Ctrl+D</code> — segnalare la fine dell’input (<code>\\x04</code>).",
       "<code>Ctrl+X</code> — esce da <code>nano</code> (<code>\\x18</code>).",
       "<code>Ctrl+R</code> — ricerca a ritroso nella cronologia bash (<code>\\x12</code>)."
     ],

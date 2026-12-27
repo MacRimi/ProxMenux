@@ -22,7 +22,7 @@
           "p": "<strong>Bewertung ausführen</strong> startet einen Durchlauf mit dem unter <strong>Bericht</strong> gewählten Profil. Die Ansicht zeigt das Datum des letzten Durchlaufs und die seitdem vergangene Zeit."
         },
         {
-          "p": "Wählen Sie unter Vollständiges Audit oder Schnelldiagnose die Option <strong>Mit LXC-Prüfung auswerten</strong>. Geprüft werden Kernel-Images, unvollständige Paketinstallationen und bei privilegierten Containern auch Docker-Engine-Pakete. Nur Administratoren können pro Prüfung bis zu acht Debian- oder Ubuntu-Container auswählen. Gestoppte oder nicht erreichbare Container gelten als ungeprüft. Der Bericht weist darauf hin, wenn der Standardsupport abgelaufen ist oder in den nächsten 90 Tagen endet. Bei unbekanntem Datum prüfe das Paket distro-info-data auf dem Host."
+          "p": "Wählen Sie unter Vollständiges Audit oder Schnelldiagnose die Option <strong>Mit LXC-Prüfung auswerten</strong>. Geprüft werden Kernel-Images, unvollständige Paketinstallationen, bei privilegierten Containern Docker-Engine-Pakete, fehlgeschlagene oder wiederholt neu startende systemd-Dienste, wegen Speichermangels beendete Prozesse, TCP-Listener auf allen Schnittstellen, leere Passwörter, nftables-Eingangsketten, die globale SSH-Richtlinie für root, Fehlermeldungen in als OpenSSH gekennzeichneten Einträgen, Fail2ban und vorhandene Lynis-Berichte. Nur Administratoren können pro Prüfung bis zu acht Debian- oder Ubuntu-Container auswählen. Gestoppte oder nicht erreichbare Container gelten als ungeprüft. Der Bericht weist darauf hin, wenn der Standardsupport abgelaufen ist oder in den nächsten 90 Tagen endet. Bei unbekanntem Datum prüfe das Paket distro-info-data auf dem Host. Klappe das Fail2ban-Ergebnis auf, um Dienststatus, Jails und aktive Sperren der ausgewählten Container zum Prüfzeitpunkt zu vergleichen. Jede Sperre zählt einmal pro Jail."
         }
       ]
     },
@@ -64,6 +64,9 @@
               ]
             ]
           }
+        },
+        {
+          "p": "Im vollständigen Audit oder in der Schnelldiagnose können Administratoren statt der LXC-Prüfungen <strong>Mit VM-Prüfung auswerten</strong> wählen. Die Auswahl von bis zu acht laufenden Linux-VMs mit aktiviertem QEMU-Gastagenten gilt nur für diesen Durchlauf."
         },
         {
           "p": "Der Inhalt jedes Dokuments wird unter <reportsLink>Berichte und Vergleiche</reportsLink> beschrieben."
@@ -153,6 +156,9 @@
       "id": "lynis",
       "title": "Lynis",
       "blocks": [
+        {
+          "p": "Für jede ausgewählte VM lässt sich das Lesen von /var/log/lynis-report.dat für diese Prüfung einzeln aktivieren. Angezeigt werden nur der Härtungsindex, die Anzahl der Warnungen und das Alter des Berichts. Auf der VM ist Perl erforderlich. Auch bei einer Prüfung des Hosts wird Lynis in der VM nicht gestartet."
+        },
         {
           "p": "Die Sicherheitsprüfung nutzt den Lynis-Bericht des Hosts. Wurde Lynis noch nicht ausgeführt oder ist der Bericht älter als die Richtlinie erlaubt, bietet ein Dialog <strong>Mit Lynis ausführen</strong>, was einige Minuten länger dauert, oder <strong>Ohne Lynis ausführen</strong>, das den vorhandenen Bericht nutzt."
         }

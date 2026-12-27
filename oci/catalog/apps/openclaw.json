@@ -50,10 +50,10 @@
     "service_name": "openclaw",
     "container_name": "openclaw",
     "image": {
-      "reference": "icewhaletech/openclaw:latest",
+      "reference": "icewhaletech/openclaw:2026.5.7",
       "registry": "docker.io",
       "repository": "icewhaletech/openclaw",
-      "tag": "latest",
+      "tag": "2026.5.7",
       "digest": null,
       "pull_policy": "resolve-selected-tag-to-architecture-digest-at-install"
     },
@@ -326,12 +326,12 @@
         "validation": "pending-per-application"
       },
       {
-        "id": "rolling-latest-image",
-        "upstream_behavior": "A discovered Compose may pin a release tag or digest.",
-        "native_lxc_behavior": "ProxMenux selects the same image repository with the latest tag for catalog installations.",
-        "reason": "The automatic catalog intentionally offers rolling latest images; pinned versions belong to the future manual installer.",
-        "behavioral_impact": "The installed release can be newer than the discovered Compose revision.",
-        "validation": "pending-per-application"
+        "id": "tracked-release-image",
+        "upstream_behavior": "The image repository publishes release tags and no tag that follows new releases.",
+        "native_lxc_behavior": "ProxMenux installs the newest release tag and follows newer releases that match lifecycle.version_tracking.",
+        "reason": "Catalog applications never stay on a fixed version; without a moving tag, the release tags are followed instead.",
+        "behavioral_impact": "Updates move to the newest published release.",
+        "validation": "upstream-image-metadata-reviewed"
       },
       {
         "id": "dedicated-lxc-network",
@@ -489,14 +489,20 @@
     "update_preserves_data": "pending"
   },
   "lifecycle": {
-    "update_strategy": "resolve-latest-image-then-apply-reviewed-native-lxc-update",
+    "update_strategy": "resolve-selected-tag-and-architecture-digest-then-apply-reviewed-native-lxc-update",
+    "version_tracking": [
+      {
+        "repository": "icewhaletech/openclaw",
+        "pattern": "^([0-9]{4})\\.([0-9]+)\\.([0-9]+)$"
+      }
+    ],
     "registry_state": {
       "resolved_architecture": null,
       "resolved_digest": null,
       "image_version_label": null,
       "image_created": null
     },
-    "change_detection": "compare-compose-sha256-and-resolved-latest-image-digest",
+    "change_detection": "compare-compose-sha256-and-resolved-image-digest",
     "automatic_unattended_updates": false
   }
 }

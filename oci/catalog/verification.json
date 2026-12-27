@@ -13,6 +13,14 @@
         "scenario": "Advanced configuration · Volume on Proxmox storage · Static address · No GPU · Proxmox VE 9.3.1 · image OCI · ghcr.io/martinbjeldbak/acestream-http-proxy:latest"
       }
     },
+    "actualbudget": {
+      "community_tested": {
+        "by": "jcastro",
+        "date": "2026-12-26",
+        "digest": "01c6e43e806705c96289b46b8ce91cfc1536766585483d4240517906dea5a366",
+        "scenario": "PVE 9.3.1 amd64, OCI defaults with isolated static IPv4, unprivileged LXC, managed ZFS volume, no GPU. Chrome sign-in page over localhost. Set a test password via API and verified login after restart and vzdump restore to another VMID with OCI registration."
+      }
+    },
     "adguard-home": {
       "status": "laboratory-validated"
     },
@@ -158,6 +166,14 @@
         "report": "https://github.com/MacRimi/ProxMenux/discussions/392#discussioncomment-18623868"
       }
     },
+    "gotify": {
+      "community_tested": {
+        "by": "jcastro",
+        "date": "2026-12-26",
+        "digest": "52ef667159da66e0af71b53f080ed7ebbb4690a5e828c78b3b78a9074f0ded5c",
+        "scenario": "PVE 9.3.1 amd64, OCI defaults with isolated static IPv4, unprivileged LXC, managed ZFS volume, no GPU. Chrome login page. Generated admin password and test notification verified via API after restart and vzdump restore to another VMID with OCI registration."
+      }
+    },
     "grafana": {
       "status": "laboratory-validated"
     },
@@ -295,6 +311,14 @@
         "date": "2026-11-08",
         "digest": "08d1bcaac74ad44d548b7ce683b3dded083512d2a0d26416f9a620b763f8ea3d",
         "scenario": "PVE 9.2 Intel amd64/ZFS; Sequoia Recovery, KVM/browser, guest HTTPS and APFS file; default/advanced, managed/host storage; restart/CPU-RAM Modify; 3.11 to 3.12, backup/restore/Manage and readiness rollback. Full desktop installation/login, AMD and GPU not tested."
+      }
+    },
+    "mailpit": {
+      "community_tested": {
+        "by": "jcastro",
+        "date": "2026-12-26",
+        "digest": "c77114b22db59fa1ce39612a85f000fd078fc518d8f75283310b7b08a54ade77",
+        "scenario": "PVE 9.3.1 amd64, OCI defaults with isolated static IPv4, unprivileged LXC, managed ZFS volume, no GPU. Captured a local SMTP message in Chrome. Verified it via API after restart and vzdump restore to another VMID with OCI registration."
       }
     },
     "mariadb": {

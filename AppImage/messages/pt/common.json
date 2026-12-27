@@ -1474,8 +1474,12 @@
     },
     "files": {
       "title": "Arquivos",
+      "vmTitle": "Registo da VM",
+      "vmHint": "Selecione journalctl para ler o registo do sistema Linux através do agente QEMU. Os registos podem conter dados sensíveis.",
+      "vmSelect": "Ainda não foram lidos registos da VM.",
+      "vmError": "Registo indisponível. Verifique se a VM está em execução, se o agente QEMU permite guest-exec e se o journalctl está instalado. Atualize para tentar novamente.",
       "hint": "Visualização somente leitura de alguns arquivos e registros do sistema.",
-      "select": "Escolha um arquivo.",
+      "select": "Selecione um arquivo para ver o conteúdo. Você pode recolher as pastas.",
       "empty": "Nenhum arquivo compatível encontrado.",
       "error": "Visualização indisponível. Atualize a lista e tente novamente.",
       "filter": "Filtrar linhas",
@@ -1489,13 +1493,18 @@
       "copyHint": "Você pode editar até as primeiras 200 linhas sem filtros. O LXC permanece inalterado. Baixe a cópia antes de sair.",
       "exact": "Buscar texto exato",
       "with": "Substituir por",
+      "replaceOne": "Substituir seleção",
       "replace": "Substituir tudo",
+      "compare": "Comparar alterações",
+      "compareHint": "− Linha da prévia original · + Linha da cópia editada",
+      "compareLimit": "A comparação aceita até 1.000 linhas por versão. Você ainda pode baixar a cópia.",
       "saveCopy": "Baixar cópia",
       "discard": "Descartar as alterações da cópia?",
       "tooLong": "O resultado ultrapassa 65.536 caracteres.",
       "download": "Baixar linhas visíveis",
       "noLines": "Nenhuma linha para exibir.",
       "first": "No máximo as primeiras 200 linhas",
+      "journal": "Registro do sistema · até as últimas 200 entradas",
       "last": "No máximo as últimas 200 linhas"
     },
     "logs": {
@@ -1541,12 +1550,29 @@
     "backups": {
       "title": "Backups",
       "create": "Criar backup",
+      "compare": "Comparar configurações",
+      "compareFrom": "Backup de origem",
+      "compareTo": "Comparar com",
+      "compareCurrent": "Configurações atuais",
+      "compareHint": "Alterações na configuração atual desde este backup. A comparação abrange algumas opções do Proxmox. Os arquivos e o conteúdo dos discos não são verificados.",
+      "comparePairHint": "Compare este backup com as configurações atuais ou com outro backup. A comparação inclui apenas algumas configurações do Proxmox e exclui arquivos e o conteúdo dos discos.",
+      "compareSame": "Nenhuma diferença nas opções comparadas.",
+      "compareChanged": "A seleção foi alterada ou pertence a outra máquina. Atualize a lista e tente novamente.",
+      "packageHistory": "Consultar alterações de pacotes",
+      "packageHint": "Num LXC Debian ou Ubuntu em execução, consultar no dpkg.log até às últimas 200 operações de pacotes posteriores a este backup. O registo pode estar incompleto.",
+      "packageError": "Histórico indisponível. Verifique o tipo de LXC, a identidade do backup e a disponibilidade do registo.",
+      "packageEmpty": "O dpkg.log atual não mostra operações de pacotes posteriores a este backup.",
+      "compareIdentity": "O Proxmox não consegue confirmar que as configurações selecionadas pertencem a esta VM ou a este LXC.",
+      "compareFailed": "Não foi possível ler as configurações selecionadas. Verifique o armazenamento e tente novamente.",
       "available": "Backups disponíveis",
       "loading": "Carregando backups...",
       "empty": "Nenhum backup encontrado",
       "emptyHint": "Crie seu primeiro backup usando o botão acima",
       "refresh": "Atualizar",
       "refreshFailed": "Não foi possível atualizar os backups. Atualize novamente para confirmar seu estado atual.",
+      "partial": "A lista de backups está incompleta. Não foi possível consultar alguns armazenamentos. Clique em Atualizar para tentar novamente.",
+      "stale": "A atualização falhou. A lista anterior de backups continua visível. Clique em Atualizar para tentar novamente.",
+      "unavailable": "Não foi possível consultar todos os armazenamentos de backups. Clique em Atualizar para tentar novamente.",
       "deleteSelected": "Eliminar selecionadas ({count})",
       "deletedCount": "{count} cópia(s) de segurança eliminada(s).",
       "unconfirmedCount": "A eliminação de {count} cópia(s) de segurança não foi confirmada. Atualize a lista e verifique as tarefas do Proxmox antes de tentar novamente.",
@@ -1554,6 +1580,9 @@
       "selectHint": "Selecione backups sem proteção (até 20 por lote)",
       "selectBackup": "Selecionar backup",
       "protected": "Protegida",
+      "verificationOk": "Última verificação do PBS bem-sucedida",
+      "verificationFailed": "Falha na última verificação do PBS",
+      "verificationUnknown": "Sem resultado da verificação do PBS",
       "confirmTitle": "Eliminar {count} cópia(s) de segurança?",
       "confirmDescription": "Estes arquivos de backup da VM/CT {vmid} serão eliminados permanentemente. As cópias protegidas estão excluídas. Isto não elimina o convidado.",
       "deleting": "À espera que o Proxmox termine de eliminar os arquivos selecionados…",
@@ -1749,7 +1778,7 @@
         "log": "Log"
       },
       "reading": "Lendo dados do firewall…",
-      "guestChanged": "Este convidado mudou ou mudou. Feche seus detalhes e abra-o novamente na lista.",
+      "guestChanged": "Esta VM ou este LXC foi movido ou alterado. Feche os detalhes e abra-os novamente pela lista.",
       "denied": "Você não tem permissão para ler esses dados do firewall.",
       "readError": "Não foi possível ler os dados do firewall do Proxmox.",
       "stale": "Mostrando a última leitura bem-sucedida.",
@@ -1878,6 +1907,16 @@
       "notAvailableHint": "O log do console é configurado quando o ProxMenux instala o contêiner a partir da sua imagem OCI."
     },
     "ociUpdates": {
+      "pipeline": "Compilação externa",
+      "stable": "Versão estável",
+      "candidate": "Versão candidata",
+      "window": "Implementação prevista",
+      "checks": {
+        "passed": "Verificações externas concluídas com êxito",
+        "failed": "Falha nas verificações externas",
+        "pending": "Verificações externas pendentes"
+      },
+      "reportOnly": "Apenas informativo. As atualizações manuais e agendadas continuam a usar a imagem configurada.",
       "blockUpdates": "Bloquear atualizações",
       "updatesBlocked": "Atualizações bloqueadas",
       "protectionHelp": "Bloqueia as atualizações manuais e agendadas de toda a aplicação. Os agendamentos são mantidos e continuará a receber notificações.",
@@ -2213,6 +2252,13 @@
       "osDockerScope": "As atualizações do sistema operacional também incluem o Docker quando ele está instalado como pacote do sistema.",
       "unverifiedTargetsHelp": "A disponibilidade de atualização de alguns itens selecionados não foi verificada. Ao iniciar, os métodos de atualização escolhidos serão executados mesmo sem uma nova versão confirmada.",
       "dockerImageMethod": "Imagem Docker"
+    },
+    "checkNow": {
+      "button": "Verificar agora",
+      "checking": "Verificando…",
+      "busy": "Já há uma verificação em andamento.",
+      "cooldown": "Uma verificação foi executada há menos de 5 minutos. Tente novamente mais tarde.",
+      "failed": "Não foi possível iniciar a verificação."
     },
     "appEditor": {
       "methodOciImage": "Imagem OCI (instalada pelo ProxMenux)",
@@ -2612,6 +2658,7 @@
       "columns": {
         "name": "Nome",
         "type": "Tipo · ID",
+        "imageOs": "Imagem / SO",
         "state": "Status",
         "tags": "Etiquetas",
         "ip": "endereço IP",
@@ -2630,6 +2677,7 @@
       "expandVisible": "Expandir visível",
       "collapseVisible": "Recolher visível",
       "visibleColumns": "colunas visíveis",
+      "imageOsHelp": "Imagem do contentor ou sistema operativo da VM ou do LXC",
       "keepIdentity": "Mantenha o Nome ou Tipo · ID visível.",
       "expandGuest": "Expandir {name}",
       "collapseGuest": "Recolher {name}",
@@ -2834,7 +2882,17 @@
       "enableLabel": "Habilitar detecção de atualização LXC",
       "loadFailed": "Não foi possível carregar a configuração de detecção de atualização LXC.",
       "saveFailed": "Não foi possível salvar a configuração de detecção de atualização LXC.",
-      "purgedMessage": "{count} Entradas LXC removidas do registro. Reativar a detecção irá preenchê-los novamente no próximo ciclo de verificação."
+      "purgedMessage": "{count} Entradas LXC removidas do registro. Reativar a detecção irá preenchê-los novamente no próximo ciclo de verificação.",
+      "intervalLabel": "Intervalo da verificação automática",
+      "everyHours": "A cada {hours} h",
+      "anchorLabel": "Horário de início (opcional)",
+      "anchorHelp": "Horário local do host. Deixe vazio para contar cada verificação a partir da anterior.",
+      "lastCheck": "Última verificação: {time}",
+      "nextCheck": "Próxima verificação automática: {time}",
+      "never": "nunca",
+      "soon": "em breve",
+      "probeInfo": "Atualizações aplicadas fora do ProxMenux, como apt upgrade dentro de um contêiner, são detectadas em até 15 minutos.",
+      "scheduleSaveFailed": "Não foi possível salvar o agendamento da verificação."
     },
     "githubApi": {
       "title": "API do GitHub",
@@ -3456,6 +3514,11 @@
       "notConnected": "Não conectado",
       "saveFailed": "Não foi possível salvar as exclusões do disco.",
       "help": "Um disco excluído não recebe temperatura programada ou SMART lê — nem mesmo uma consulta de modo de potência — por isso é deixado completamente sozinho. A abertura dos seus detalhes SMART ainda o lê."
+    },
+    "miscellaneous": {
+      "title": "Diversos",
+      "description": "Exibe ESC, TAB, SPACE, setas, Enter e Ctrl nos navegadores de computador, além de celulares e tablets.",
+      "showTerminalKeys": "Mostrar as teclas do terminal em todos os dispositivos"
     },
     "storageDisplay": {
       "title": "Exibição de armazenamento",
@@ -4647,7 +4710,8 @@
     },
     "errors": {
       "connectFailed": "Não foi possível conectar-se ao servidor.",
-      "loadFailed": "Não foi possível carregar os logs. Por favor, tente novamente."
+      "loadFailed": "Não foi possível carregar os logs. Por favor, tente novamente.",
+      "eventsFailed": "Não foi possível carregar os eventos do Proxmox. Os logs do sistema são mostrados sem eles."
     },
     "cards": {
       "totalEntries": "Total de entradas",
@@ -4882,9 +4946,11 @@
       "checkHostUpdates": "Verificar agora as atualizações do host — a linha Atualizações disponíveis do painel e a lista de atualizações recarregam sob demanda as listas de pacotes do host e contam as atualizações novamente.",
       "intelIgpuSriov": "SR-IOV da iGPU Intel — uma iGPU Intel compatível passa a fornecer até 7 GPUs virtuais para VMs com o driver do próprio kernel, a partir do menu de GPU ou do cartão da GPU no Monitor, e a iGPU continua disponível para o host e os seus contentores LXC.",
       "requireOidc": "Exigir OpenID Connect — um administrador conectado via OpenID Connect pode torná-lo a única forma de entrar no Monitor, e o menu do ProxMenux no host pode restaurar o login com senha se o provedor falhar (contribuição de @jcastro).",
-      "lxcFiles": "Aba Arquivos dos contêineres LXC — um administrador pode visualizar, somente leitura, logs e arquivos de sistema selecionados de um LXC em execução e pesquisar neles com um contador de correspondências (contribuição de @jcastro).",
-      "lxcPackageAudit": "Pacotes dos LXC em Auditoria e relatórios — uma auditoria pode verificar LXC Debian e Ubuntu em execução selecionados em busca de imagens do kernel instaladas e instalações incompletas de pacotes, e assinala o Docker Engine em um LXC privilegiado (contribuição de @jcastro).",
-      "ociImageTag": "Alterar a etiqueta da imagem de apps OCI — em Gerenciar aplicativos OCI instalados do menu do ProxMenux, um aplicativo independente compatível passa para outra etiqueta da mesma imagem, como uma versão fixa mais recente, através de uma atualização com seu backup e recuperação (contribuição de @jcastro)."
+      "lxcFiles": "Aba Arquivos dos contêineres LXC — um administrador pode visualizar, somente leitura, logs e arquivos de sistema selecionados e o registro do sistema de um LXC em execução, filtrar o registro do sistema por serviço e prioridade, pesquisar neles com contador de correspondências, seguir um log e baixar as linhas visíveis. Editar cópia percorre as correspondências e substitui a selecionada ou todas em uma cópia local de até 200 linhas; nada é gravado no contêiner (contribuição de @jcastro).",
+      "guestBackupChecks": "Verificação do PBS e comparação de configurações na aba Backups — cada backup do PBS de uma VM ou LXC mostra o resultado da sua última verificação, e Comparar configurações indica quais configurações foram adicionadas, alteradas ou removidas entre um backup e as configurações atuais ou outro backup, sem mostrar seus valores (contribuição de @jcastro).",
+      "lxcPackageAudit": "Verificações dos LXC em Auditoria e relatórios — uma auditoria pode verificar, somente leitura, LXC Debian e Ubuntu em execução selecionados: pacotes, suporte do sistema, serviços com falha ou em reinicialização, Fail2ban, acesso SSH como root e falhas de autenticação SSH, nftables, serviços TCP em todas as interfaces, senhas vazias e relatórios do Lynis existentes (contribuição de @jcastro).",
+      "ociImageTag": "Alterar a etiqueta da imagem de apps OCI — em Gerenciar aplicativos OCI instalados do menu do ProxMenux, um aplicativo independente compatível passa para outra etiqueta da mesma imagem, como uma versão fixa mais recente, através de uma atualização com seu backup e recuperação (contribuição de @jcastro).",
+      "terminalKeyBar": "Barra de teclas do terminal em qualquer dispositivo — a aba Terminal, o console LXC e as janelas de scripts interativos compartilham a mesma barra com ESC, TAB, setas, Enter e atalhos Ctrl. Ela aparece em celulares e tablets com tela sensível ao toque, e Configurações → Diversos pode exibi-la também nos navegadores de computador (contribuição de @jcastro)."
     }
   },
   "network": {
@@ -7103,6 +7169,10 @@
     ]
   },
   "scriptTerminal": {
+    "arrowUp": "Seta para cima",
+    "arrowDown": "Seta para baixo",
+    "arrowLeft": "Seta para a esquerda",
+    "arrowRight": "Seta para a direita",
     "processing": "Processamento...",
     "controlSequences": "Sequências de controle",
     "cancelInterrupt": "Cancelar/Interromper",
@@ -7337,12 +7407,39 @@
         "replicationOverdue": "Mais antiga do que o calendário da própria tarefa permite",
         "retentionNotDeclared": "Sem retenção declarada; todas as cópias são salvas",
         "retentionOnServer": "Podada no servidor de backup, sob tarefas que este nó não consegue ler",
+        "lxcFail2banRunning": "Serviço em execução",
+        "lxcFail2banAbsent": "Pacote não instalado",
+        "lxcFail2banInactive": "O Fail2ban está instalado, mas o serviço está inativo",
+        "lxcFail2banFailed": "O serviço Fail2ban falhou",
+        "lxcFail2banCountsUnknown": "O serviço está em execução, mas não foi possível verificar o número de jails e bloqueios",
+        "lxcFail2banUnknown": "Não foi possível verificar o estado do pacote ou do serviço",
+        "lxcSshUnknown": "Não foi possível verificar o pacote ou a política do servidor OpenSSH",
+        "lxcSshRootYes": "O valor global de PermitRootLogin é yes",
+        "lxcSshFailures": "Entradas identificadas como OpenSSH contêm mensagens de falha de autenticação",
+        "lxcSshLimited": "Somente as 200 entradas mais recentes identificadas como OpenSSH foram verificadas",
+        "lxcSshNoEntries": "Nenhuma entrada identificada como OpenSSH no período",
+        "lxcSshJournalUnknown": "Não foi possível ler ou verificar as entradas identificadas como OpenSSH",
+        "lxcTcpWildcard": "Um serviço TCP está à escuta em todas as interfaces IPv4 ou IPv6",
+        "lxcTcpWildcardUnknown": "Não foi possível verificar os serviços TCP à escuta",
+        "lxcEmptyPassword": "Há pelo menos uma conta sem palavra-passe",
+        "lxcEmptyPasswordUnknown": "Não foi possível verificar o estado das palavras-passe locais",
+        "lxcNftUnknown": "Não foi possível verificar o pacote nftables ou as regras",
+        "lxcNftEmpty": "Não foram detetadas regras de entrada nem uma política de descarte por omissão no nftables",
         "lxcKernelImage": "Há um pacote de imagem do kernel instalado",
         "lxcPrivilegedDocker": "Pacote do Docker Engine instalado em um contêiner privilegiado",
         "lxcPartialPackages": "Instalação ou configuração de pacote incompleta",
         "lxcSupportSoon": "O suporte padrão de {release} termina em {date}.",
         "lxcSupportEnded": "O suporte padrão de {release} terminou em {date}.",
         "lxcSupportUnknown": "Não foi possível verificar a versão ou as datas de suporte.",
+        "lxcServiceFailed": "Pelo menos um serviço do systemd está em estado de falha",
+        "lxcServiceUnknown": "Não foi possível verificar o estado dos serviços do systemd",
+        "lxcRestartAttempts": "Um serviço aguarda outra tentativa após várias reinicializações",
+        "lxcLynisWarnings": "O relatório contém avisos",
+        "lxcLynisMissing": "Nenhum relatório do Lynis encontrado",
+        "lxcLynisOld": "O relatório do Lynis está desatualizado",
+        "lxcLynisUnknown": "Não foi possível verificar o relatório do Lynis",
+        "lxcOomKilled": "Um processo foi terminado por falta de memória",
+        "lxcOomUnknown": "Não foi possível ler o contador de processos terminados por falta de memória",
         "lxcStopped": "Contêiner parado. Não avaliado.",
         "lxcUnreadable": "O contêiner mudou ou os dados dos pacotes estão indisponíveis",
         "runsPrivileged": "Executa com privilégios, compartilhando o espaço de nomes de usuário do host",
@@ -7356,6 +7453,8 @@
         "verificationFailedWithFallback": "A verificação leu a cópia mais recente e não estava íntegra; uma cópia anterior foi verificada",
         "verificationNotRun": "Nenhuma tarefa de verificação releu esta cópia"
       },
+      "fail2banJails": "Jails",
+      "fail2banBans": "Bloqueios ativos",
       "lynisTest": "Teste",
       "lynisWarning": "Aviso",
       "couldNotRead": "Não foi possível ler",
@@ -7661,6 +7760,55 @@
         }
       },
       "guests": {
+        "lxc_fail2ban": {
+          "title": "Fail2ban nos LXC",
+          "rationale": "Verifica o pacote opcional Fail2ban e o respetivo serviço. Quando está em execução, cada bloqueio é contado uma vez por jail. Os endereços IP não são guardados.",
+          "summary": {
+            "result": "LXC {selected} · Em execução {running} · Sem pacote {absent} · Inativo ou com falha {found} · Não verificado {unread}",
+            "counts": "LXC {selected} · Em execução (jails/bloqueios) {running} · Sem pacote {absent} · Inativo ou com falha {found} · Não verificado {unread}",
+            "evaluationFailed": "A verificação não pôde ser avaliada"
+          }
+        },
+        "lxc_ssh_root": {
+          "title": "Acesso SSH como root nos LXC",
+          "rationale": "Consulta PermitRootLogin com sshd -T quando o servidor OpenSSH está instalado. O acesso depende também dos blocos Match, dos métodos de autenticação e do estado do serviço. No Ubuntu com ativação por socket, o sshd -T falha até que a primeira conexão inicie o serviço, pelo que o resultado fica não verificado.",
+          "summary": {
+            "result": "LXC {selected} · Sim (total) {found} · Restrito {restricted} · Não {disabled} · Sem pacote {absent} · Não verificado (total) {unread}",
+            "evaluationFailed": "A verificação não pôde ser avaliada"
+          }
+        },
+        "lxc_ssh_failures": {
+          "title": "Mensagens de falha de autenticação SSH nos LXC",
+          "rationale": "Verifica até 200 das entradas mais recentes identificadas como OpenSSH desde a última inicialização, considerando apenas as últimas 24 horas. A identificação não confirma a origem. Uma mensagem de falha por si só não comprova um ataque.",
+          "summary": {
+            "result": "LXC {selected} · LXC com mensagens de falha {found} · VMID (mensagens/entradas verificadas) {counts} · LXC com resultado parcial ou sem verificação {unread}",
+            "evaluationFailed": "A verificação não pôde ser avaliada"
+          }
+        },
+        "lxc_wildcard_tcp": {
+          "title": "Serviços TCP à escuta em todas as interfaces dos LXC",
+          "rationale": "Verifica os sockets TCP locais com ss. Estar à escuta em todas as interfaces não garante o acesso a partir do exterior. Os endereços e as portas não são guardados.",
+          "summary": {
+            "result": "LXC {selected} · Total à escuta em todas as interfaces {found} · Sem resultados nos LXC {none} · Por verificar {unread}",
+            "evaluationFailed": "A verificação não pôde ser avaliada"
+          }
+        },
+        "lxc_empty_passwords": {
+          "title": "Palavras-passe em branco nos LXC",
+          "rationale": "Conta as entradas que o comando passwd assinala com NP no contentor. Exclui as palavras-passe bloqueadas. Não mostra nomes de contas nem tenta iniciar sessão.",
+          "summary": {
+            "result": "LXC {selected} · Total com palavras-passe em branco {found} · Sem resultados nos LXC {none} · Por verificar {unread}",
+            "evaluationFailed": "A verificação não pôde ser avaliada"
+          }
+        },
+        "lxc_nft_input": {
+          "title": "Cadeias de entrada do nftables nos LXC",
+          "rationale": "Procura regras ou uma política de descarte nas cadeias de entrada IPv4 ou IPv6. Não avalia a proteção efetiva, outras firewalls nem as regras do Proxmox.",
+          "summary": {
+            "result": "LXC {selected} · Com regras ou descarte {present} · Total sem ambos {found} · Não verificado {unread}",
+            "evaluationFailed": "A verificação não pôde ser avaliada"
+          }
+        },
         "lxc_kernel_images": {
           "title": "Imagens do kernel em LXC",
           "rationale": "Os contêineres usam o kernel do host. Pacotes linux-image instalados em um contêiner podem dificultar as atualizações.",
@@ -7677,6 +7825,14 @@
             "evaluationFailed": "A verificação não pôde ser avaliada"
           }
         },
+        "vm_release_support": {
+          "title": "Suporte padrão do sistema das VM",
+          "rationale": "Verifica se o suporte padrão já terminou ou termina nos próximos 90 dias com base nas datas de distro-info-data no host. A verificação não avalia a cobertura de Debian LTS, ELTS ou Ubuntu Pro.",
+          "summary": {
+            "result": "VM {selected} · Suporte encerrado ou perto do fim {found} · Sem verificação {unread}",
+            "evaluationFailed": "A verificação não pôde ser avaliada"
+          }
+        },
         "lxc_release_support": {
           "title": "Suporte padrão do sistema nos LXC",
           "rationale": "Verifica se o suporte padrão já terminou ou termina nos próximos 90 dias com base nas datas de distro-info-data no host. A verificação não avalia a cobertura de Debian LTS, ELTS ou Ubuntu Pro.",
@@ -7690,6 +7846,62 @@
           "rationale": "Verifica se o dpkg indica algum pacote instalado ou configurado apenas parcialmente nos contêineres selecionados. Se houver uma operação em andamento, verifique novamente quando ela terminar.",
           "summary": {
             "result": "LXC {selected} · Com pacotes incompletos {found} · Sem verificação {unread}",
+            "evaluationFailed": "A verificação não pôde ser avaliada"
+          }
+        },
+        "vm_failed_services": {
+          "title": "Serviços do systemd com falha nas VM",
+          "rationale": "Verifica se algum serviço do sistema carregado está em estado de falha. Os nomes dos serviços não são salvos.",
+          "summary": {
+            "result": "VM {selected} · VM com serviços em estado de falha {found} · Sem verificação {unread}",
+            "evaluationFailed": "A verificação não pôde ser avaliada"
+          }
+        },
+        "lxc_failed_services": {
+          "title": "Serviços do systemd com falha nos LXC",
+          "rationale": "Verifica se algum serviço do sistema carregado está em estado de falha. Os nomes dos serviços não são salvos.",
+          "summary": {
+            "result": "LXC {selected} · Contêineres com serviços em estado de falha {found} · Sem verificação {unread}",
+            "evaluationFailed": "A verificação não pôde ser avaliada"
+          }
+        },
+        "vm_restart_attempts": {
+          "title": "Reinicializações repetidas de serviços do systemd nas VMs",
+          "rationale": "Busca serviços que aguardam outra reinicialização automática após uma falha e já registram pelo menos três reinicializações automáticas. Uma única leitura não comprova um ciclo contínuo.",
+          "summary": {
+            "result": "VM {selected} · Com novas tentativas pendentes {found} · Sem verificação {unread}",
+            "evaluationFailed": "A verificação não pôde ser avaliada"
+          }
+        },
+        "lxc_restart_attempts": {
+          "title": "Reinicializações repetidas de serviços do systemd nos LXC",
+          "rationale": "Busca serviços que aguardam outra reinicialização automática após uma falha e já registram pelo menos três reinicializações automáticas. Uma única leitura não comprova um ciclo contínuo.",
+          "summary": {
+            "result": "LXC {selected} · Contêineres com novas tentativas {found} · Sem verificação {unread}",
+            "evaluationFailed": "A verificação não pôde ser avaliada"
+          }
+        },
+        "vm_lynis_report": {
+          "title": "Relatórios do Lynis nas VM",
+          "rationale": "Mostra o índice de segurança, o número de avisos e a idade do relatório. O prazo de validade é o mesmo do host. Sem relatórios, a verificação não se aplica.",
+          "summary": {
+            "result": "VM {selected} · Índice/avisos/idade em dias por VM {reports} · VM com avisos recentes {found} · Não verificadas {unread}",
+            "evaluationFailed": "A verificação não pôde ser avaliada"
+          }
+        },
+        "lxc_lynis_report": {
+          "title": "Relatórios do Lynis nos LXC",
+          "rationale": "Mostra o índice de segurança, o número de avisos e a idade do relatório. O prazo de validade é o mesmo do host. Sem relatórios, a verificação não se aplica.",
+          "summary": {
+            "result": "LXC {selected} · Índice/avisos/idade em dias por LXC {reports} · LXC com avisos recentes {found} · Não verificados {unread}",
+            "evaluationFailed": "A verificação não pôde ser avaliada"
+          }
+        },
+        "lxc_oom_kills": {
+          "title": "Processos terminados por falta de memória nos LXC",
+          "rationale": "Consulta o contador de cgroup v2 do anfitrião desde a criação do grupo de controlo atual do contentor. Não identifica reinícios nem as respetivas causas.",
+          "summary": {
+            "result": "LXC {selected} · Com processos terminados por falta de memória {found} · Sem verificação {unread}",
             "evaluationFailed": "A verificação não pôde ser avaliada"
           }
         },
@@ -8322,9 +8534,10 @@
     "activity": {
       "title": "LXC selecionados",
       "changed": "LXC com alterações",
-      "notice": "O relatório guarda as impressões digitais da configuração, um identificador da instância atual e o número de processos terminados por falta de memória. A verificação TLS é opcional para cada LXC.",
+      "notice": "O relatório guarda as impressões digitais da configuração, um identificador da instância atual e o número de processos terminados por falta de memória. Guarda também a hora de início estimada e o tipo de tarefa de início ou reinício correspondente, se existir. A verificação TLS é opcional para cada LXC.",
       "tlsOpt": "Verificar o certificado TLS predefinido de 127.0.0.1:443 no LXC {id}",
       "oom": "Processos terminados por falta de memória · {count}",
+      "oomIncrease": "Processos terminados por falta de memória desde a referência · +{count}",
       "unread": "Atividade indisponível",
       "expired": "TLS expirado · {date}",
       "soon": "TLS expira em 30 dias ou menos · {date}",
@@ -8341,8 +8554,11 @@
       "modified": "Opções alteradas",
       "firewallOn": "Opção de firewall ativada na interface",
       "firewallOff": "Opção de firewall desativada na interface",
+      "started": "Início estimado em {date}",
+      "vzstart": "Tarefa de início do PVE",
+      "vzreboot": "Tarefa de reinício do PVE",
       "nodeBoot": "Nó reiniciado",
-      "note": "O contador OOM refere-se ao cgroup atual. As alterações comparam o mesmo VMID com a auditoria de referência. Um novo processo por si só não indica a causa do reinício."
+      "note": "O contador OOM refere-se ao cgroup atual. As alterações comparam o mesmo VMID com a auditoria de referência. A coincidência com uma tarefa não comprova a causa do arranque."
     },
     "comparison": {
       "loading": "Comparando com a execução de referência…",
@@ -8380,11 +8596,28 @@
       "bodyNotRun": "Lynis está instalado, mas ainda não foi executado. Executá-lo agora completa a revisão de segurança, mas o processo pode demorar alguns minutos.",
       "bodyStale": "O relatório Lynis tem {days} dias. Você pode executá-lo agora para atualizar os dados (demora um pouco mais) ou continuar com o relatório existente."
     },
+    "vm": {
+      "lynisHostOnly": "Esta opção só se aplica ao host. O Lynis não será executado nas VM.",
+      "lynisOpt": "Ler o relatório existente do Lynis na VM {id} sem executar o Lynis",
+      "run": "Avaliar com verificações nas VM",
+      "title": "Verificações das VM",
+      "description": "Apenas para esta avaliação, o agente QEMU lê /etc/os-release para verificar o suporte padrão do Debian e do Ubuntu e consulta o systemd sobre serviços com falha e reinícios automáticos repetidos nas VM Linux selecionadas. Se faltarem dados, a respetiva verificação fica por concluir.",
+      "select": "Selecione até {limit} VM",
+      "empty": "Não há VM Linux em execução com o agente ativado neste nó.",
+      "unavailable": "Não foi possível carregar a lista de VM."
+    },
     "lxc": {
       "run": "Avaliar com verificações LXC",
-      "title": "Pacotes e suporte do sistema nos LXC",
-      "description": "Somente nesta avaliação, os contêineres Debian e Ubuntu selecionados serão verificados quanto a imagens do kernel, instalações incompletas de pacotes e, nos contêineres privilegiados, pacotes do Docker Engine. A verificação é somente leitura. Contêineres parados permanecem parados. O suporte padrão do sistema operacional também é verificado.",
+      "title": "Verificações dos LXC",
+      "description": "Somente nesta avaliação, os contêineres Debian e Ubuntu selecionados serão verificados quanto a imagens do kernel, instalações incompletas de pacotes e, nos contêineres privilegiados, pacotes do Docker Engine. A verificação é somente leitura. Contêineres parados permanecem parados. Também verifica falhas de serviços, reinicializações automáticas repetidas e processos encerrados por falta de memória. O suporte padrão do sistema operacional também é verificado.",
+      "wildcardTcp": "Verifica se há serviços TCP à escuta em todas as interfaces.",
+      "emptyPasswords": "Procura contas locais com a palavra-passe em branco.",
+      "lynisReport": "Consulta os relatórios existentes sem executar o Lynis.",
+      "nftInput": "Verifica também as cadeias de entrada do nftables.",
+      "sshRoot": "Também verifica a política global do OpenSSH para root.",
+      "sshFailures": "Conta as mensagens de falha nas entradas do registro identificadas como OpenSSH.",
       "select": "Selecione até {limit} contêineres",
+      "fail2ban": "Se o Fail2ban estiver instalado, verifica o serviço e conta as jails e os bloqueios ativos.",
       "empty": "Não há contêineres Debian ou Ubuntu compatíveis neste nó.",
       "unavailable": "Não foi possível carregar a lista de contêineres."
     },

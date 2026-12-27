@@ -25,6 +25,7 @@ const failedInterceptions = []
 const canceledRequests = new Set()
 const lxcRequests = []
 const fileReads = []
+const vmJournalReads = []
 const firewallRequests = []
 const firewallWrites = []
 const firewallSettingsRequests = []
@@ -80,11 +81,19 @@ const catalogTemplate = "ubuntu-24.04-standard_24.04_amd64.tar.zst"
 const downloadedTemplate = "local:vztmpl/" + catalogTemplate
 let lxcCreateStatus = "not_submitted"
 let lxcDownloaded = false
+let backupInventory
+const backupRequests = []
 let accessMode = "password"
 let isAdmin = true
 let sessionId
 let id = 0
 let buffer = ""
+
+const pipelineReport = {
+  source: "Build 23", reported_at: Math.floor(Date.now() / 1000), candidate: "2.4.1",
+  installed_digest: "sha256:" + "a".repeat(64), candidate_digest: "sha256:" + "b".repeat(64),
+  checks: "passed", window_utc: "02:00-03:00", stable: "2.4.0",
+}
 
 const guests = [
   { vmid: 100, type: "lxc", name: "demo-container-with-a-long-name", status: "running", cpu: 0.96, mem: 970, disk: 930,
@@ -105,6 +114,8 @@ function send(method, params = {}, targetSession = sessionId) {
 
 let protectedLxc = true
 let pendingProtectedLxc = true
+const backupComparisons = []
+const packageReads = []
 
 async function respond({ requestId, request }) {
   const url = new URL(request.url)
@@ -112,11 +123,53 @@ async function respond({ requestId, request }) {
     requestId, responseCode, body: Buffer.from(value).toString("base64"),
     responseHeaders: [{ name: "Content-Type", value: contentType }],
   })
+  if (backupInventory && url.origin === origin && url.pathname === "/api/vms/100/backups") {
+    assert.equal(request.method, "GET")
+    backupRequests.push(url.searchParams.get("fresh"))
+    return reply(200, JSON.stringify(backupInventory), "application/json")
+  }
   if (url.origin === origin && /^\/api\/vms\/\d+\/firewall\//.test(url.pathname)) {
     if (accessMode === "open" || accessMode === "read_only") {
       assert.ok(!Object.keys(request.headers).some(key => key.toLowerCase() === "authorization"))
     }
     if (accessMode === "read_only") assert.equal(request.method, "GET")
+  }
+  if (url.origin === origin && url.pathname === "/api/vms/100/backups/packages") {
+    assert.equal(request.method, "GET")
+    assert.deepEqual(Object.fromEntries(url.searchParams), { storage: "store", volid: "store:backup/recent" })
+    packageReads.push("recent")
+    if (packageReads.length === 2) return reply(409, '{"error":"private detail"}', "application/json")
+    return reply(200, JSON.stringify({ timestamp: 1798329635, events: packageReads.length === 1 ?
+      [{ time: "2026-12-27 00:01:00", action: "upgrade", package: "fixture:amd64" }] : [] }), "application/json")
+  }
+  const archive = /^\/api\/vms\/(100|202)\/backups(\/compare)?$/.exec(url.pathname)
+  if (url.origin === origin && archive) {
+    assert.equal(request.method, "GET")
+    const type = archive[1] === "100" ? "lxc" : "qemu"
+    const snapshots = ["foreign", "recent", "older"].map((id, i) => ({
+      volid: "store:backup/" + id, storage: "store", date: "2026-12-27 00:00", timestamp: 1798329600 + 55 - 20 * i,
+      size_human: "1 GB", protected: i === 1,
+      type: i ? type : type === "qemu" ? "lxc" : "qemu",
+    }))
+    if (!archive[2]) return reply(200, JSON.stringify({ backups: snapshots }), "application/json")
+    const volid = url.searchParams.get("volid")
+    if (url.searchParams.has("target_volid")) {
+      assert.deepEqual(Object.fromEntries(url.searchParams), {
+        kind: type, storage: "store", volid: snapshots[2].volid, target_storage: "store", target_volid: snapshots[1].volid,
+      })
+      backupComparisons.push("older to recent")
+      return reply(200, JSON.stringify({ added: ["cores"], modified: [], removed: ["onboot"] }), "application/json")
+    }
+    assert.deepEqual(Object.fromEntries(url.searchParams), { kind: type, storage: "store", volid })
+    assert.ok(volid === snapshots[1].volid || volid === snapshots[2].volid)
+    backupComparisons.push(volid)
+    if (volid === snapshots[2].volid) return reply(409, '{"error":"private detail"}', "application/json")
+    return reply(200, JSON.stringify({ added: [], modified: type === "lxc" ? ["memory"] : [], removed: [] }), "application/json")
+  }
+  if (url.origin === origin && url.pathname === "/api/lxc/350/oci-instance") {
+    assert.equal(request.method, "GET")
+    return reply(200, JSON.stringify({ vmid: 350, oci_instance: true, primary_vmid: 350, stack: false,
+      members: [], pending: false, pipeline: pipelineReport }), "application/json")
   }
   if (url.origin === origin && url.pathname === "/api/vms/202/firewall/objects") {
     let selected = url.searchParams.get("selected") || ""
@@ -143,18 +196,45 @@ async function respond({ requestId, request }) {
     hostFirewallWrites.push(JSON.parse(request.postData))
     return reply(200, JSON.stringify({ success: true }), "application/json")
   }
+  if (url.origin === origin && url.pathname === "/api/qemu/202/journal") {
+    assert.equal(request.method, "GET")
+    assert.equal(accessMode, "password")
+    const key = url.searchParams.get("key")
+    vmJournalReads.push(key)
+    if (!key) return reply(200, JSON.stringify({
+      instance: "vm-session", files: [{ key: "journal", path: "journalctl" }],
+    }), "application/json")
+    assert.deepEqual(Object.fromEntries(url.searchParams), { key: "journal", instance: "vm-session" })
+    if (vmJournalReads.length > 2) return reply(409, '{"error":"private detail"}', "application/json")
+    return reply(200, JSON.stringify({
+      text: "job: <b>vm-literal</b>", journal: [{ service: "job", priority: "4" }],
+    }), "application/json")
+  }
   if (url.origin === origin && url.pathname === "/api/lxc/100/files") {
     assert.equal(request.method, "GET")
     const key = url.searchParams.get("key")
     fileReads.push(key)
     if (!key) return reply(200, JSON.stringify({ instance: "fixture", files: [
       { key: "os", path: "/usr/lib/os-release" }, { key: "syslog", path: "/var/log/syslog" },
+      { key: "journal", path: "journalctl" },
     ] }), "application/json")
     assert.equal(url.searchParams.get("instance"), "fixture")
     if (key === "os") return reply(200, JSON.stringify({ text: "NAME=Example" }), "application/json")
+    if (key === "journal") {
+      assert.deepEqual([...url.searchParams.keys()].sort(), ["instance", "key"])
+      const n = fileReads.length
+      if (n === 9) return reply(200, JSON.stringify({
+        text: "other: rotated", journal: [{ service: "other", priority: "0" }],
+      }), "application/json")
+      return reply(200, JSON.stringify({
+        text: "service: <b>literal</b> " + n + "\nservice: ERROR in info\nother: enabled: literal",
+        journal: [{ service: "service", priority: "0" }, { service: "service", priority: "6" },
+          { service: "other", priority: "0" }],
+      }), "application/json")
+    }
     assert.equal(key, "syslog")
     if (fileReads.length > 6) return reply(409, "{}", "application/json")
-    const text = "WARNING sample\nERROR literal <b>text</b>\nINFO sample " + fileReads.length
+    const text = "WARNING sample {\"<b>job</b>\":1}\nERROR literal <b>text</b>\nINFO sample " + fileReads.length
     return reply(200, JSON.stringify({ text }), "application/json")
   }
   const removal = url.origin === origin && /^\/api\/vms\/(100|300|301|302)\/(remove-preview|remove-operation|remove|disable-removal-protection)$/.exec(url.pathname)
@@ -415,7 +495,7 @@ async function respond({ requestId, request }) {
     "/api/backups/storages": [],
     "/api/security/firewall/status": { success: true, pve_firewall_installed: true, pve_firewall_active: true,
       cluster_fw_enabled: true, host_fw_enabled: true, rules_count: 0, rules: [], monitor_port_open: true },
-  }[url.pathname] ?? (guest && { ...guest, config: {} })
+  }[url.pathname] ?? (guest && { ...guest, config: guest.vmid === 202 ? { ostype: "l26", agent: 1 } : {} })
   if (url.pathname.startsWith("/api/")) return reply(data ? 200 : 404, JSON.stringify(data ?? {}), "application/json")
   const file = path.join(output, url.pathname === "/" ? "index.html" : url.pathname)
   if (!fs.existsSync(file) || !fs.statSync(file).isFile()) return reply(404, "", "text/plain")
@@ -492,6 +572,43 @@ async function tap(selector) {
   await send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
 }
 
+async function verifyPipelineReport() {
+  const guest = { ...guests[0], vmid: 350, name: "pipeline-demo",
+    update_check: { is_oci_lxc: true, available: false, count: 0 },
+    app_watches: [{ name: "Demo", installed_via: "oci_image", installed_version: "2.3.9", update_available: false,
+      installed_digest: "sha256:" + "a".repeat(64) }] }
+  const previousUpdates = await evaluate(`(${status("Updates")}).textContent`)
+  guests.push(guest)
+  await send("Page.reload")
+  await openInventory()
+  const open = async () => {
+    await waitFor(`Boolean(${labelled("View details for pipeline-demo")})`)
+    await click(labelled("View details for pipeline-demo"))
+    await waitFor(`Boolean(${labelled("Firewall")})`)
+    await openGuestDetailTab("Updates")
+    await waitFor(firewallText("02:00-03:00 UTC"))
+  }
+  const close = async () => {
+    await send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 })
+    await waitFor(`!${firewallDialog}`)
+  }
+  await open()
+  for (const text of ["Build 23", "2.3.9", "2.4.0", "2.4.1", "External checks passed", "Up to date"]) {
+    assert.ok(await evaluate(firewallText(text)), text)
+  }
+  await close()
+  delete pipelineReport.checks
+  await open()
+  assert.ok(!await evaluate(firewallText("External checks passed")))
+  await close()
+  assert.equal(await evaluate(`(${status("Updates")}).textContent`), previousUpdates)
+  guests.pop()
+  await send("Page.reload")
+  await openInventory()
+  await waitFor(`Boolean(${labelled("View details for demo-running-vm")}) && !(${labelled("View details for pipeline-demo")})`)
+  console.log("OCI external build: candidate, matching checks and planned time without an update")
+}
+
 async function openInventory(tabLabel = "VMs & LXCs", filterLabel = "Filter by guest type") {
   const trigger = `[...document.querySelectorAll('[role=tab]')].find(button=>button.textContent.trim()===${JSON.stringify(tabLabel)})`
   await waitFor(`Boolean(${trigger})`)
@@ -520,6 +637,66 @@ async function openGuestDetailTab(label) {
   await waitFor(`${firewallDialog}.getAnimations().length === 0`)
 }
 
+async function verifyBackupInventory() {
+  const open = async () => {
+    await click(labelled("View details for demo-container-with-a-long-name"))
+    await waitFor(`Boolean(${firewallDialog})`)
+    await openGuestDetailTab("Backups")
+  }
+  const close = async () => {
+    await send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 })
+    await waitFor(`!${firewallDialog}`)
+  }
+  const refresh = async payload => {
+    backupInventory = payload
+    const button = `[...${firewallDialog}.querySelectorAll('button')].find(el => el.textContent.trim() === 'Refresh')`
+    await waitFor(`(${button})?.disabled === false`)
+    await click(button)
+  }
+  const archive = { volid: "store:backup/recent", type: "lxc", date: "Last saved", storage: "store", size_human: "32 MB" }
+  const empty = firewallText("No backups found")
+  const unavailable = firewallText("Could not check all backup storages")
+  const partial = firewallText("The backup list is incomplete")
+  backupInventory = { backups: [], incomplete: true }
+  await open()
+  await waitFor(`${unavailable} || ${empty}`)
+  assert.ok(await evaluate(`${unavailable} && !${empty}`), "A failed storage read is not an empty inventory")
+  await refresh({ backups: [archive], incomplete: true })
+  await waitFor(`${partial} && ${firewallText("Last saved")}`)
+  await close()
+  backupInventory = { backups: [] }
+  await open()
+  await waitFor(`${empty} && !${partial} && !${unavailable}`)
+  assert.equal(backupRequests.at(-1), "1", "Reopening after a partial listing must retry")
+  await refresh({ backups: [archive] })
+  await waitFor(firewallText("Last saved"))
+  const row = labelled("Select backup Last saved store")
+  await waitFor(`Boolean(${row})`)
+  await click(row)
+  await waitFor(firewallText("Delete selected (1)"))
+  await refresh({ backups: [], error: "private details" })
+  await waitFor(firewallText("Showing the previous backup list"))
+  assert.ok(await evaluate(`${firewallText("Last saved")} && !${empty} && !${firewallText("private details")}`))
+  assert.ok(await evaluate(`${row}.disabled && [...${firewallDialog}.querySelectorAll('button')]
+    .find(el => el.textContent.includes("Delete selected (1)")).disabled`))
+  await refresh({ backups: [] })
+  await waitFor(`${empty} && !${firewallText("Showing the previous backup list")}`)
+  await refresh({ backups: [archive] })
+  await waitFor(firewallText("Last saved"))
+  const guest = guests.find(item => item.vmid === 100)
+  guest.type = "qemu"
+  try {
+    await waitFor(firewallText("This guest moved or changed"))
+    assert.ok(await evaluate(`!${row} && !${firewallText("Create Backup")}`))
+  } finally {
+    guest.type = "lxc"
+  }
+  await waitFor(`!${firewallText("This guest moved or changed")}`)
+  await close()
+  backupInventory = undefined
+  console.log("Backups: failed and partial scans, retry on reopen, stale data and confirmed empty list")
+}
+
 async function firewallGeometry() {
   return evaluate(`(() => {
     const dialog = ${firewallDialog};
@@ -545,6 +722,85 @@ async function openFirewallSection(label) {
     (${tab}).parentElement.getAnimations({ subtree: true }).length === 0`)
 }
 
+async function verifyBackupComparison() {
+  const action = `[...${firewallDialog}.querySelectorAll('button')].find(el => el.textContent.trim() === 'Compare settings')`
+  const dialog = `document.querySelectorAll('[role=dialog]')[1]`
+  const escape = () => send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 })
+  const choose = async (index, label) => {
+    await evaluate(`${dialog}.querySelectorAll('[role=combobox]')[${index}].dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}))`)
+    const option = `[...document.querySelectorAll('[role=option]')].find(item => item.textContent.includes(${JSON.stringify(label)}))`
+    await waitFor(`Boolean(${option})`)
+    assert.equal(await evaluate("document.querySelectorAll('[role=option]').length"), 2)
+    await click(option)
+    await waitFor("!document.querySelector('[role=option]')")
+  }
+  for (const [name, expected] of [["demo-container-with-a-long-name", "Settings modified"], ["demo-running-vm", "No differences in the settings compared."]]) {
+    const previous = backupComparisons.length
+    await click(labelled("View details for " + name))
+    await waitFor(`Boolean(${firewallDialog})`)
+    await openGuestDetailTab("Backups")
+    await waitFor(`Boolean(${action})`)
+    assert.equal(backupComparisons.length, previous)
+    await click(action)
+    await waitFor(`${dialog}?.textContent.includes(${JSON.stringify(expected)})`)
+    const read = `[...${dialog}.querySelectorAll('button')].find(el => el.textContent.trim() === 'Read package changes')`
+    if (name.startsWith("demo-container")) {
+      assert.deepEqual(packageReads, [])
+      await click(read)
+      await waitFor(`${dialog}.textContent.includes("upgrade fixture:amd64")`)
+      await click(read)
+      await waitFor(`${dialog}.textContent.includes("Cannot read package history")`)
+      assert.equal(await evaluate(`${dialog}.textContent.includes("private detail") || ${dialog}.textContent.includes("fixture:amd64")`), false)
+      await click(read)
+      await waitFor(`${dialog}.textContent.includes("No package actions after this backup")`)
+    } else assert.equal(await evaluate(`Boolean(${read})`), false)
+    await choose(0, "00:00:15")
+    await waitFor(`${dialog}.querySelector('[role=alert]')?.textContent.includes("Refresh the list")`)
+    assert.equal(await evaluate(`${dialog}.textContent.includes("private detail") || ${dialog}.textContent.includes(${JSON.stringify(expected)})`), false)
+    await choose(1, "00:00:35")
+    await waitFor(`${dialog}.textContent.includes("cores") && ${dialog}.textContent.includes("onboot")`)
+    assert.ok(await evaluate(`!${dialog}.querySelector('[role=alert]')`))
+    assert.equal(await evaluate(`Boolean(${read})`), false)
+    await escape()
+    await waitFor(`!${dialog}`)
+    await click(action)
+    await waitFor(`${dialog}?.textContent.includes(${JSON.stringify(expected)})`)
+    assert.ok(await evaluate(`!${dialog}.textContent.includes("onboot")`))
+    await escape()
+    await waitFor(`!${dialog}`)
+    assert.deepEqual(backupComparisons.slice(previous), ["store:backup/recent", "store:backup/older", "older to recent", "store:backup/recent"])
+    await escape()
+    await waitFor(`!${firewallDialog}`)
+  }
+  assert.deepEqual(packageReads, ["recent", "recent", "recent"])
+  console.log("LXC package history: explicit read, failure, retry and hidden for archive pairs and VMs")
+  console.log("Backups: VM and LXC, current or protected target, same-minute snapshots, stale selection and Escape")
+}
+
+async function verifyVmJournal() {
+  const button = label => `[...${firewallDialog}.querySelectorAll('button')].find(el=>el.textContent.trim()===${JSON.stringify(label)})`
+  await click(labelled("View details for demo-running-vm"))
+  await waitFor(`Boolean(${labelled("VM journal")})`)
+  assert.deepEqual(vmJournalReads, [])
+  await openGuestDetailTab("VM journal")
+  await waitFor(`Boolean(${button("journalctl")})`)
+  assert.deepEqual(vmJournalReads, [null])
+  await click(button("journalctl"))
+  const journal = labelled("journalctl")
+  await waitFor(`${journal}?.textContent.includes("job: <b>vm-literal</b>")`)
+  assert.equal(await evaluate(`${journal}.querySelector("b")`), null)
+  assert.equal(await evaluate(`Boolean(${button("Edit copy")})`), false)
+  assert.deepEqual(vmJournalReads, [null, "journal"])
+  await click(button("Follow"))
+  await waitFor(firewallText("Journal unavailable."))
+  assert.equal(await evaluate(firewallText("vm-literal")), false)
+  assert.equal(await evaluate(firewallText("private detail")), false)
+  assert.deepEqual(vmJournalReads, [null, "journal", "journal"])
+  await send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 })
+  await waitFor(`!${firewallDialog}`)
+  console.log("VM journal: opt-in, escaped read-only preview, stale data cleared on follow failure")
+}
+
 async function verifyFilePreview() {
   const button = label => `[...${firewallDialog}.querySelectorAll('button')].find(el=>el.textContent.trim()===${JSON.stringify(label)})`
   await click(labelled("View details for demo-container-with-a-long-name"))
@@ -552,6 +808,19 @@ async function verifyFilePreview() {
   assert.deepEqual(fileReads, [])
   await openGuestDetailTab("Files")
   await waitFor(`Boolean(${button("/usr/lib/os-release")})`)
+  const folder = path => `[...${firewallDialog}.querySelectorAll('summary')].find(el=>el.title===${JSON.stringify(path)})`
+  const reads = fileReads.slice()
+  await click(folder("/usr"))
+  await waitFor(`!${folder("/usr")}.parentElement.open`)
+  assert.ok(await evaluate(`${button("/var/log/syslog")}.getClientRects().length > 0`))
+  assert.equal(await evaluate(`${button("journalctl")}.closest("details")`), null)
+  await click(folder("/usr"))
+  await click(folder("/usr/lib"))
+  await waitFor(`!${folder("/usr/lib")}.parentElement.open`)
+  await click(folder("/usr/lib"))
+  assert.deepEqual(fileReads, reads)
+  console.log("LXC folders: nested disclosure, independent branches, journal outside folders and no extra reads")
+  await click(folder("/var"))
   await click(button("/usr/lib/os-release"))
   await waitFor(`Boolean(${labelled("Download visible lines")})`)
   assert.equal(await evaluate(`Boolean(${button("Follow")})`), false)
@@ -560,15 +829,80 @@ async function verifyFilePreview() {
   await click(button("Edit copy"))
   const draft = labelled("Edit copy")
   await waitFor(`${draft}?.value === "NAME=Example"`)
+  const copyButton = name => `[...${draft}.closest('[role=dialog]').querySelectorAll('button')].find(el => el.textContent === ${JSON.stringify(name)})`
+  const comparison = labelled("Compare changes")
+  assert.equal(await evaluate(`${copyButton("Compare changes")}.disabled`), true)
   const setDraftField = (label, value) => evaluate(`(() => {
     const field = ${labelled(label)}
     Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), "value").set.call(field, ${JSON.stringify(value)})
     field.dispatchEvent(new Event("input", { bubbles: true }))
   })()`)
+  const replaceOne = `[...document.querySelectorAll("button")].find(b => b.textContent === "Replace selection")`
+  const selectDraftMatch = shiftKey => evaluate(`${labelled("Find exact text")}.dispatchEvent(
+    new KeyboardEvent("keydown", { key: "Enter", shiftKey: ${shiftKey}, bubbles: true }))`)
+  await setDraftField("Edit copy", "aa AA aa")
+  await setDraftField("Find exact text", "aa")
+  await setDraftField("Replace with", "$&")
+  assert.equal(await evaluate(`${replaceOne}.disabled`), true)
+  await selectDraftMatch(true)
+  await waitFor(`${draft}.selectionStart === 6 && ${draft}.selectionEnd === 8 && !${replaceOne}.disabled`)
+  await click(labelled("Next match"))
+  await waitFor(`${draft}.selectionStart === 0 && ${draft}.selectionEnd === 2`)
+  await click(labelled("Previous match"))
+  await waitFor(`${draft}.selectionStart === 6 && ${draft}.selectionEnd === 8`)
+  await click(replaceOne)
+  await waitFor(`${draft}.value === "aa AA $&" && ${replaceOne}.disabled`)
+  await selectDraftMatch(false)
+  await waitFor(`!${replaceOne}.disabled`)
+  await setDraftField("Edit copy", "aa aa")
+  await setDraftField("Replace with", "aab")
+  await selectDraftMatch(false)
+  await waitFor(`${draft}.selectionStart === 0 && !${replaceOne}.disabled`)
+  await click(replaceOne)
+  await waitFor(`${draft}.value === "aab aa" && ${replaceOne}.disabled`)
+  await click(labelled("Next match"))
+  await waitFor(`${draft}.selectionStart === 4 && ${draft}.selectionEnd === 6`)
+  await setDraftField("Replace with", "$&")
+  await setDraftField("Find exact text", "none")
+  await waitFor(`${replaceOne}.disabled && ${labelled("Next match")}.disabled`)
+  await setDraftField("Edit copy", "aa\n" + "foo\n".repeat(150) + "b".repeat(300) + "aa")
+  await setDraftField("Find exact text", "aa")
+  await evaluate(`${labelled("Find exact text")}.focus()`)
+  await selectDraftMatch(true)
+  await waitFor(`${draft}.selectionStart === 903 && ${draft}.scrollTop > 0 && ${draft}.scrollLeft > 0`)
+  await click(labelled("Next match"))
+  await waitFor(`${draft}.selectionStart === 0 && ${draft}.scrollTop === 0 && ${draft}.scrollLeft === 0`)
+  // Real key presses: repeated Enter keeps stepping and never types into the copy.
+  await setDraftField("Edit copy", "aa AA aa")
+  await evaluate(`${labelled("Find exact text")}.focus()`)
+  for (const offset of [0, 6, 0]) {
+    await send("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, text: "\r" })
+    await send("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 })
+    await waitFor(`${draft}.selectionStart === ${offset} && ${draft}.selectionEnd === ${offset + 2}`)
+  }
+  assert.equal(await evaluate(`${draft}.value`), "aa AA aa")
+  assert.equal(await evaluate(`document.activeElement === ${labelled("Find exact text")}`), true)
+  await setDraftField("Edit copy", "NAME=Example")
   await setDraftField("Find exact text", "Example")
   await setDraftField("Replace with", "$&<b>copy</b>")
   await click(`[...document.querySelectorAll("button")].find(b => b.textContent === "Replace all")`)
   await waitFor(`${draft}.value === "NAME=$&<b>copy</b>"`)
+  // The comparison is local, renders markup literally and never replaces
+  // the editor contents, the download or the underlying guest preview.
+  await click(copyButton("Compare changes"))
+  await waitFor(`Boolean(${comparison})`)
+  assert.equal(await evaluate(`${comparison}.textContent`), "-1 NAME=Example\n+1 NAME=$&<b>copy</b>\n")
+  assert.equal(await evaluate(`${comparison}.querySelector("b")`), null)
+  await click(copyButton("Edit copy"))
+  await waitFor(`!${comparison} && ${draft}.value === "NAME=$&<b>copy</b>"`)
+  await setDraftField("Edit copy", "\n".repeat(1000))
+  await click(copyButton("Compare changes"))
+  await waitFor(`${draft}.closest('[role=dialog]').textContent.includes("1,000 lines") && !${comparison}`)
+  await click(copyButton("Edit copy"))
+  await setDraftField("Edit copy", "NAME=$&<b>copy</b>")
+  await click(copyButton("Compare changes"))
+  await waitFor(`Boolean(${comparison})`)
+  console.log("LXC copy comparison: unchanged, escaped changes, line limit, return to editing and download")
   const captureDownload = () => evaluate(`(() => {
     delete window.previewText
     const click = HTMLAnchorElement.prototype.click
@@ -594,18 +928,26 @@ async function verifyFilePreview() {
   await evaluate("delete window.confirm")
   assert.equal(await evaluate(`${labelled("/usr/lib/os-release")}.textContent.includes("NAME=Example")`), true)
   assert.deepEqual(fileReads, [null, "os"])
+  assert.equal(await evaluate(`${folder("/var")}.parentElement.open`), false)
+  await click(folder("/var"))
   await click(button("/var/log/syslog"))
   const region = labelled("/var/log/syslog")
   await waitFor(`${region}?.textContent.includes("INFO sample 3")`)
   assert.equal(await evaluate(`Boolean(${button("Edit copy")})`), false)
   assert.equal(await evaluate(`${region}.querySelector("b")`), null)
   assert.equal(await evaluate(`new Set([...${region}.querySelectorAll(".whitespace-pre")].map(el => getComputedStyle(el).color)).size`), 3)
+  const firstLine = region + '.querySelector(".whitespace-pre")'
+  assert.equal(await evaluate(firstLine + ".textContent"), 'WARNING sample {"<b>job</b>":1}')
+  assert.equal(await evaluate(firstLine + '.querySelector("span")?.textContent'), '"<b>job</b>"')
   // Download only the filtered text. Neither markup nor hidden rows are added.
   const filter = value => evaluate(`(() => {
     const field = ${labelled("Filter lines")}
     Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), "value").set.call(field, ${JSON.stringify(value)})
     field.dispatchEvent(new Event("input", { bubbles: true }))
   })()`)
+  await filter("job")
+  await waitFor(`${region}.querySelector("mark")?.textContent === "job"`)
+  assert.equal(await evaluate(firstLine + ".textContent"), 'WARNING sample {"<b>job</b>":1}')
   await filter("literal")
   await waitFor(`${region}.children.length === 1`)
   await captureDownload()
@@ -630,6 +972,40 @@ async function verifyFilePreview() {
   await click(button("Follow"))
   await waitFor(`!document.querySelector('[aria-label="Download visible lines"]') && ${firewallDialog}.textContent.includes("Preview unavailable")`)
   assert.deepEqual(fileReads, [null, "os", "syslog", "syslog", "syslog", "syslog", "syslog"])
+  await click(button("journalctl"))
+  const journal = labelled("journalctl")
+  await waitFor(`${journal}?.textContent.includes("service: <b>literal</b> 8")`)
+  assert.equal(await evaluate(`${journal}.querySelector("b")`), null)
+  assert.equal(await evaluate(`Boolean(${button("Edit copy")})`), false)
+  assert.equal(await evaluate(journal + '.querySelector(".whitespace-pre span")?.textContent'), "enabled")
+  console.log("LXC files: literal JSON and YAML keys, search and safe rendering")
+  const chooseJournalFilter = async (label, choice) => {
+    await evaluate(`(${labelled(label)}).dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}))`)
+    const item = `[...document.querySelectorAll('[role=option]')].find(item => item.textContent.trim() === ${JSON.stringify(choice)})`
+    await waitFor(`Boolean(${item})`)
+    await click(item)
+    await waitFor(`!${labelled(label)}.getAttribute('data-state').includes('open')`)
+  }
+  await chooseJournalFilter("Filter by level", "Emergency")
+  await waitFor(`${journal}.children.length === 2 && !${journal}.textContent.includes("ERROR")`)
+  await chooseJournalFilter("Filter by service", "service")
+  await waitFor(`${journal}.children.length === 1`)
+  await filter("literal")
+  await click(button("Show context"))
+  await waitFor(`${journal}.querySelector("mark")?.textContent === "literal" && ${journal}.children.length === 1`)
+  await captureDownload()
+  await click(labelled("Download visible lines"))
+  await waitFor('typeof window.previewText === "string"')
+  assert.equal(await evaluate("window.previewText"), "service: <b>literal</b> 8")
+  assert.equal(fileReads.length, 8)
+  await click(button("Follow"))
+  await waitFor(`${journal}?.textContent.includes("No lines to show.")`)
+  await waitFor(`${journal}?.textContent.includes("service: <b>literal</b> 10") && ${journal}.children.length === 1`)
+  await click(button("Pause"))
+  assert.deepEqual(fileReads.slice(7), ["journal", "journal", "journal"])
+  await chooseJournalFilter("Filter by level", "All levels")
+  await chooseJournalFilter("Filter by service", "All services")
+  await waitFor(`${journal}.children.length === 3`)
   await send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 })
   await waitFor(`!${firewallDialog}`)
   console.log("LXC files: read-only syntax, severity, optional bounded follow, pause and identity change")
@@ -639,6 +1015,7 @@ async function verifyGuestFirewall() {
   const button = label => `[...${firewallDialog}.querySelectorAll('button')].find(el=>el.textContent.trim()===${JSON.stringify(label)})`
   await click(labelled("View details for demo-running-vm"))
   await waitFor(`Boolean(${labelled("Firewall")})`)
+  assert.equal(await evaluate(`Boolean(${labelled("VM journal")})`), false)
   assert.deepEqual(firewallRequests, [], "Firewall must be lazy")
   await waitFor(`${firewallDialog}.getAnimations().length === 0`)
   const vmFrame = await guestDetailFrame()
@@ -1655,8 +2032,12 @@ async function run() {
   ` })
   await send("Page.navigate", { url: origin + "/" })
   await openInventory()
+  await verifyBackupComparison()
   await verifyFilePreview()
+  await verifyVmJournal()
+  await verifyBackupInventory()
   await verifyPlainLxcWizard()
+  await verifyPipelineReport()
   await setFirewallAccessMode("open")
   await verifyGuestFirewall()
   await verifyGuestFirewallSettings()
@@ -1780,15 +2161,21 @@ async function run() {
   await send("Emulation.setTouchEmulationEnabled", { enabled: false })
   await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 960, deviceScaleFactor: 1, mobile: false })
   const currentLayout = () => evaluate("JSON.parse(localStorage.getItem('proxmenux.vmListLayout.v1'))")
-  const added = ["state", "tags", "uptime", "net", "io"]
+  const added = ["imageOs", "state", "tags", "uptime", "net", "io"]
   assert.ok(added.every(column => (initialSettings.hidden).includes(column)))
 
+  guests[0].image_os = "Debian 12"
+  guests[2].image_os = "Ubuntu 24.04"
+  const pinned = "lscr.io/linuxserver/qbittorrent:5.3.1_v2.1.3-ls491@sha256:" + "a".repeat(64)
+  const ociName = "pinned-image-fixture"
+  guests.push({ ...guests[0], vmid: 304, name: ociName, image_os: pinned,
+    update_check: { is_oci_lxc: true }, tags: "", netout: 0, netin: 0, diskread: 0, diskwrite: 0 })
   const legacy = { order: ["type","name","cpu","ip","memory","disk","updates"], hidden: ["ip"],
     widths: { type: 112 }, sort: { column: "cpu", direction: "desc" }, expanded: false, exceptions: ["qemu:201"] }
   await evaluate(`localStorage.setItem('proxmenux.vmListLayout.v1', ${JSON.stringify(JSON.stringify(legacy))})`)
   await send("Page.reload")
   await openInventory("VM a LXC", "Filtrovať podľa typu stroja")
-  await waitFor("JSON.parse(localStorage.getItem('proxmenux.vmListLayout.v1')).order.length===12")
+  await waitFor("JSON.parse(localStorage.getItem('proxmenux.vmListLayout.v1')).order.length===13")
   const migrated = await currentLayout()
   assert.deepEqual(migrated.order, [...legacy.order, ...added])
   assert.deepEqual(new Set(migrated.hidden), new Set([...legacy.hidden, ...added]))
@@ -1815,11 +2202,27 @@ async function run() {
   const runningVm = "demo-running-vm"
   await click(labelled("Zbaliť všetky"))
   await click(settings)
-  for (const label of ["Stav", "Značky", "Doba behu", "Sieť I/O", "Disk I/O"]) {
+  for (const label of ["Stav", "Značky", "Doba behu", "Sieť I/O", "Disk I/O", "Obraz / OS"]) {
     assert.ok(await evaluate(`!(${input(label)}).checked`))
     await click(input(label))
   }
-  assert.equal((await headers()).length,11)
+  assert.equal((await headers()).length,12)
+  assert.equal(await readCell(testLxc, "imageOs"), "Debian 12")
+  assert.equal(await readCell(stoppedVm, "imageOs"), "—")
+  assert.equal(await readCell(runningVm, "imageOs"), "Ubuntu 24.04")
+  assert.equal(await readCell(ociName, "imageOs"), "qbittorrent:5.3.1_v2.1.3-ls491")
+  const imagePosition = await evaluate(`(() => {
+    const target = (${cell(ociName,"imageOs")}).firstElementChild
+    target.scrollIntoView({block:"center",inline:"center"})
+    const rect = target.getBoundingClientRect()
+    return {x:rect.left+10, y:rect.top+5}
+  })()`)
+  await send("Input.dispatchMouseEvent", { type:"mouseMoved", ...imagePosition })
+  await waitFor(`document.querySelector('[role=tooltip]')?.textContent === ${JSON.stringify(pinned)}`)
+  await send("Input.dispatchMouseEvent", { type:"mouseMoved", x:0, y:0 })
+  await click(sortButton("imageOs"))
+  assert.deepEqual(await listOrder(), [testLxc, runningVm, stoppedVm])
+  console.log("Image / OS: hidden on migration, guest OS, pinned OCI tag, full tooltip and unknown values last")
   assert.match(await readCell(testLxc,"uptime"), /^6 d 2 h$/)
   assert.equal(await readCell(stoppedVm,"uptime"), "—")
   assert.equal(await readCell(runningVm,"uptime"), "< 1 min")
@@ -1869,7 +2272,34 @@ async function run() {
   await click(settings)
   await click(input("IP adresa"))
   await click(settings)
-  assert.equal((await headers()).length,12)
+  assert.equal((await headers()).length,13)
+
+  // Touch devices such as iPad keep a larger resize target.
+  await send("Emulation.setDeviceMetricsOverride", { width: 1024, height: 834, deviceScaleFactor: 1, mobile: true })
+  await send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 })
+  await waitFor("innerWidth===1024")
+  const touchResize = `(${sortButton("type")}).parentElement.querySelector('[aria-keyshortcuts="ArrowLeft ArrowRight"]')`
+  await waitFor(`matchMedia("(pointer: coarse)").matches`)
+  assert.equal(await evaluate(`(${touchResize}).getBoundingClientRect().width`), 24)
+  const resizeStart = await evaluate(`(() => {
+    const handle = ${touchResize};
+    const rect = handle.getBoundingClientRect();
+    return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2,
+      width: handle.parentElement.getBoundingClientRect().width };
+  })()`)
+  await send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: resizeStart.x, y: resizeStart.y }] })
+  for (const step of [1, 2, 3, 4]) {
+    await send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: resizeStart.x + step * 7, y: resizeStart.y }] })
+    await new Promise(resolve => setTimeout(resolve, 30))
+  }
+  await send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+  await waitFor(`JSON.parse(localStorage.getItem('proxmenux.vmListLayout.v1')).widths.type > ${Math.round(resizeStart.width) + 16}`)
+  const touchWidth = await evaluate(`(${sortButton("type")}).parentElement.getBoundingClientRect().width`)
+  assert.ok(touchWidth >= Math.round(resizeStart.width) + 16, `Touch resize: ${touchWidth} vs ${resizeStart.width}`)
+  console.log("Tablet touch: dragged a 24 px divider and saved the new column width")
+  await send("Emulation.setTouchEmulationEnabled", { enabled: false })
+  await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 960, deviceScaleFactor: 1, mobile: false })
+  await waitFor("innerWidth===1440")
 
   for (const width of [1194,1024,834,768]) {
     await send("Emulation.setDeviceMetricsOverride", { width, height: 834, deviceScaleFactor: 1, mobile: false })
@@ -1915,6 +2345,7 @@ async function run() {
         phoneColumns:[...row.children].filter(el=>el.id).length
       };
     })()`)
+    assert.equal(await evaluate(`[...${region}.querySelectorAll('[aria-keyshortcuts="ArrowLeft ArrowRight"]')].some(el => el.getClientRects().length)`), false)
     // A phone shows the name and its own columns: CPU, memory and disk by default.
     assert.deepEqual(frame,{noNestedScroll:true,rowHeight:44,rowFits:true,cardFits:true,phoneColumns:4})
     console.log("Mobile width",width,"fits with the phone columns")
@@ -1922,9 +2353,15 @@ async function run() {
   await click(settings)
   assert.ok(await evaluate(`(() => {
     const picker=document.getElementById((${settings}).getAttribute('aria-controls'));
-    return !picker.hidden && picker.querySelectorAll('input[type=checkbox]').length===11
+    return !picker.hidden && picker.querySelectorAll('input[type=checkbox]').length===12
       && picker.scrollWidth<=picker.clientWidth+1 && picker.getBoundingClientRect().right<=innerWidth;
   })()`))
+  assert.ok(await evaluate(`(${input("Obraz / OS")}).disabled`))
+  await click(input("CPU"))
+  await click(input("Pamäť"))
+  await click(input("Obraz / OS"))
+  await waitFor(`(${compact(runningVm)}).textContent.includes('Ubuntu 24.04')`)
+  assert.ok(await evaluate(`(${region}).scrollWidth <= (${region}).clientWidth + 1`))
   await click(settings)
   await tap(card(testLxc))
   await waitFor("document.querySelector('[role=dialog] h2')?.textContent.includes('demo-container-with-a-long-name')")

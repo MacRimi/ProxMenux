@@ -52,10 +52,10 @@
     "service_name": "toxiproxy",
     "container_name": "toxiproxy",
     "image": {
-      "reference": "ghcr.io/shopify/toxiproxy:2.13.0",
+      "reference": "ghcr.io/shopify/toxiproxy:latest",
       "registry": "ghcr.io",
       "repository": "shopify/toxiproxy",
-      "tag": "2.13.0",
+      "tag": "latest",
       "digest": null,
       "pull_policy": "resolve-selected-tag-to-architecture-digest-at-install"
     },
@@ -84,7 +84,7 @@
     "services": [
       {
         "name": "toxiproxy",
-        "image": "ghcr.io/shopify/toxiproxy:2.13.0",
+        "image": "ghcr.io/shopify/toxiproxy:latest",
         "is_main": true,
         "role": "frontend",
         "vmid_offset": 0,
@@ -92,7 +92,7 @@
         "frontend_network": true,
         "private_network": false,
         "compose": {
-          "image": "ghcr.io/shopify/toxiproxy:2.13.0",
+          "image": "ghcr.io/shopify/toxiproxy:latest",
           "restart": "unless-stopped",
           "ports": [
             "8474:8474/tcp"

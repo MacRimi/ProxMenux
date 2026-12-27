@@ -4,7 +4,8 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { ChevronDown, ChevronUp, Download, FolderOpen, Pause, Play, RefreshCw, X } from "lucide-react"
 import { useT } from "@/lib/i18n/provider"
 import { fetchApi } from "../lib/api-config"
-import { keepTabs, replaceInCopy, previewPrefix, previewTone, searchPreview, type FileTabs } from "../lib/lxc-file-search"
+import { copyChanges, copyMatches, keepTabs, replaceInCopy, previewPrefix, previewTone, searchPreview, stepMatch, type FileTabs } from "../lib/lxc-file-search"
+import { OptionSelect } from "./option-select"
 import { Button } from "./ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "./ui/dialog"
 import { Input } from "./ui/input"
@@ -12,19 +13,100 @@ import { Input } from "./ui/input"
 type GuestFile = { key: string, path: string }
 type Listing = { instance: string, files: GuestFile[] }
 
+// Group only the fixed sources in the listing. Opening a directory never
+// asks the host or the guest for a path. journalctl stays at the root.
+function FileFolders({ files, active, onOpen, prefix = "" }: {
+  files: GuestFile[], active: string, onOpen: (key: string) => void, prefix?: string
+}) {
+  const folders = new Map<string, GuestFile[]>()
+  const leaves: GuestFile[] = []
+  for (const file of files) {
+    const slash = file.path.indexOf("/", prefix.length || 1)
+    if (slash < 0) {
+      leaves.push(file)
+    } else {
+      const folder = file.path.slice(0, slash + 1)
+      if (!folders.has(folder)) folders.set(folder, [])
+      folders.get(folder)!.push(file)
+    }
+  }
+  return (
+    <>
+      {Array.from(folders, ([folder, children]) => (
+        <details key={folder} open>
+          <summary title={folder.slice(0, -1)} className="cursor-pointer rounded px-2 py-1 font-mono text-xs font-semibold hover:bg-muted">
+            {folder.slice(prefix.length, -1)}
+          </summary>
+          <div className="ml-3 border-l pl-1">
+            <FileFolders files={children} active={active} onOpen={onOpen} prefix={folder} />
+          </div>
+        </details>
+      ))}
+      {leaves.map(entry => (
+        <button key={entry.key} title={entry.path} onClick={() => onOpen(entry.key)} aria-pressed={active === entry.key}
+          className="block w-full rounded px-2 py-1.5 text-left font-mono text-xs hover:bg-muted aria-pressed:bg-muted aria-pressed:font-semibold aria-pressed:text-primary">
+          <span style={{ fontSize: 0 }}>{prefix}</span>{entry.path.slice(prefix.length)}
+        </button>
+      ))}
+    </>
+  )
+}
+
 function CopyEditor({ text, path, download }: {
   text: string, path: string, download: (copy: string) => void
 }) {
   const t = useT()
+  const [comparing, setComparing] = useState(false)
   const [copy, setCopy] = useState<string>()
   const [find, setFind] = useState("")
   const [replacement, setReplacement] = useState("")
+  const [current, setCurrent] = useState(-1)
+  const editor = useRef<HTMLTextAreaElement>(null)
+  const replaced = useRef<[number, number] | undefined>(undefined)
   const numbers = useRef<HTMLPreElement>(null)
+  const changes = useMemo(() => comparing && copy !== undefined ? copyChanges(text, copy) : undefined, [comparing, text, copy])
+  const matches = useMemo(() => copyMatches(copy ?? "", find), [copy, find])
   const result = copy === undefined ? undefined : replaceInCopy(copy, find, replacement)
+  const at = matches[current]
+  const selected = at === undefined || copy === undefined ? undefined : replaceInCopy(copy, find, replacement, at)
+
+  function move(step: number, focus = true) {
+    const field = editor.current
+    if (!field || !matches.length) return
+    const index = stepMatch(matches, current, step, replaced.current)
+    replaced.current = undefined
+    const at = matches[index]
+    field.setSelectionRange(at, at + find.length)
+    // From the search field, Enter would otherwise type over the selected match.
+    if (focus) field.focus()
+    // setSelectionRange doesn't reveal offscreen matches. Lines never wrap;
+    // measure the prefix with the editor font so tabs and wide glyphs count.
+    const prefix = field.value.slice(0, at)
+    const style = getComputedStyle(field)
+    const measure = document.createElement("span")
+    Object.assign(measure.style, { position: "fixed", visibility: "hidden", whiteSpace: "pre",
+      font: style.font, tabSize: style.tabSize })
+    measure.textContent = prefix.slice(prefix.lastIndexOf("\n") + 1)
+    document.body.append(measure)
+    field.scrollLeft = measure.offsetWidth - field.clientWidth / 3
+    measure.remove()
+    field.scrollTop = (prefix.split("\n").length - 1) * parseFloat(style.lineHeight) - field.clientHeight / 2
+    setCurrent(index)
+  }
+
+  function changeCopy(value: string, range?: [number, number]) {
+    replaced.current = range
+    setCopy(value)
+    setCurrent(-1)
+  }
+
   return (
     <Dialog open={copy !== undefined} onOpenChange={open => {
       if (!open && copy !== text && !window.confirm(t("vmLxc.files.discard"))) return
+      setComparing(false)
       setCopy(open ? text : undefined)
+      setCurrent(-1)
+      replaced.current = undefined
       setFind("")
       setReplacement("")
     }}>
@@ -34,27 +116,72 @@ function CopyEditor({ text, path, download }: {
       <DialogContent className="max-h-[95dvh] w-[96vw] max-w-3xl overflow-auto">
         <DialogTitle className="break-all pr-6">{path}</DialogTitle>
         <DialogDescription>{t("vmLxc.files.copyHint")}</DialogDescription>
-        <div className="flex flex-wrap gap-2">
-          <Input className="min-w-32 flex-1" value={find} onChange={e => setFind(e.target.value)}
+        <div className={comparing ? "hidden" : "flex flex-wrap gap-2"}>
+          <Input className="min-w-32 flex-1" value={find} onChange={e => { setFind(e.target.value); setCurrent(-1); replaced.current = undefined }}
+            onKeyDown={e => {
+              if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+                e.preventDefault()
+                move(e.shiftKey ? -1 : 1, false)
+              }
+            }}
             aria-label={t("vmLxc.files.exact")} placeholder={t("vmLxc.files.exact")}
             autoComplete="off" autoCapitalize="off" spellCheck={false} maxLength={256} />
+          <Button size="icon" variant="outline" disabled={!matches.length}
+            aria-label={t("vmLxc.files.previous")} title={t("vmLxc.files.previous")} onClick={() => move(-1)}>
+            <ChevronUp className="h-4 w-4" />
+          </Button>
+          <Button size="icon" variant="outline" disabled={!matches.length}
+            aria-label={t("vmLxc.files.next")} title={t("vmLxc.files.next")} onClick={() => move(1)}>
+            <ChevronDown className="h-4 w-4" />
+          </Button>
+          <span role="status" className="self-center text-xs tabular-nums text-muted-foreground">
+            {find && (!matches.length ? t("vmLxc.files.noMatches") : current >= 0 &&
+              t("vmLxc.files.match", { current: current + 1, total: matches.length }))}
+          </span>
+        </div>
+        <div className={comparing ? "hidden" : "flex flex-wrap gap-2"}>
           <Input className="min-w-32 flex-1" value={replacement} onChange={e => setReplacement(e.target.value)}
             aria-label={t("vmLxc.files.with")} placeholder={t("vmLxc.files.with")}
             autoComplete="off" autoCapitalize="off" spellCheck={false} maxLength={256} />
+          <Button variant="outline" disabled={selected == null || selected === copy}
+            onClick={() => { if (selected != null) changeCopy(selected, [at, at + replacement.length]) }}>{t("vmLxc.files.replaceOne")}</Button>
           <Button variant="outline" disabled={result == null || result === copy}
-            onClick={() => { if (result != null) setCopy(result) }}>{t("vmLxc.files.replace")}</Button>
+            onClick={() => { if (result != null) changeCopy(result) }}>{t("vmLxc.files.replace")}</Button>
         </div>
-        {result === null && <p role="alert">{t("vmLxc.files.tooLong")}</p>}
-        <div className="flex h-[42dvh] min-w-0 overflow-hidden rounded border font-mono text-sm leading-6">
+        {!comparing && result === null && <p role="alert">{t("vmLxc.files.replace")} · {t("vmLxc.files.tooLong")}</p>}
+        {changes === null && <p role="alert">{t("vmLxc.files.compareLimit")}</p>}
+        {changes && (
+          <div className="min-w-0 space-y-2">
+            <p className="text-sm">{t("vmLxc.files.compareHint")}</p>
+            <pre tabIndex={0} aria-label={t("vmLxc.files.compare")}
+              className="h-[42dvh] overflow-auto rounded border bg-card p-2 text-sm leading-6">
+              {changes.map(({ added, number, line }, index) => (
+                <span key={index} className={added ? "text-green-700 dark:text-green-300" : "text-red-700 dark:text-red-300"}>
+                  {added ? "+" : "-"}{number} {line}{"\n"}
+                </span>
+              ))}
+            </pre>
+          </div>
+        )}
+        <div className={comparing ? "hidden" : "flex h-[42dvh] min-w-0 overflow-hidden rounded border font-mono text-sm leading-6"}>
           <pre aria-hidden ref={numbers} className="overflow-hidden bg-muted px-2 py-2 text-right text-muted-foreground">
             {copy?.split("\n").map((_, i) => i + 1).join("\n")}
           </pre>
-          <textarea aria-label={t("vmLxc.files.editCopy")} className="min-w-0 flex-1 resize-none bg-background p-2"
+          <textarea ref={editor} aria-label={t("vmLxc.files.editCopy")} className="min-w-0 flex-1 resize-none bg-background p-2"
             value={copy ?? ""} spellCheck={false} autoComplete="off" autoCapitalize="off" wrap="off" maxLength={65536}
             onScroll={e => { if (numbers.current) numbers.current.scrollTop = e.currentTarget.scrollTop }}
-            onChange={e => setCopy(e.target.value)} />
+            onSelect={e => {
+              const { selectionStart, selectionEnd } = e.currentTarget
+              setCurrent(selectionEnd - selectionStart === find.length ? matches.indexOf(selectionStart) : -1)
+            }}
+            onChange={e => changeCopy(e.target.value)} />
         </div>
-        <Button onClick={() => { if (copy !== undefined) download(copy) }}>{t("vmLxc.files.saveCopy")}</Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" disabled={copy === text} onClick={() => setComparing(!comparing)}>
+            {t(comparing ? "vmLxc.files.editCopy" : "vmLxc.files.compare")}
+          </Button>
+          <Button onClick={() => { if (copy !== undefined) download(copy) }}>{t("vmLxc.files.saveCopy")}</Button>
+        </div>
       </DialogContent>
     </Dialog>
   )
@@ -68,24 +195,39 @@ const tones = {
   plain: "",
 }
 
+type Snapshot = { text: string, journal?: { service: string, priority: string }[] }
+const levels = ["emergency", "alert", "critical", "error", "warning", "notice", "info", "debug"]
+const journalTones = ["error", "error", "error", "error", "warning", "info", "info", "muted"] as const
+
 // Never retain file contents across tabs, refreshes or guest changes.
-function Preview({ endpoint, file, vmid }: { endpoint: string, file: GuestFile, vmid: number }) {
+function Preview({ endpoint, file, vmid, vmJournal }: { endpoint: string, file: GuestFile, vmid: number, vmJournal: boolean }) {
   const t = useT()
-  const [text, setText] = useState<string>()
+  const [snapshot, setSnapshot] = useState<Snapshot>()
+  const [service, setService] = useState("")
+  const [priority, setPriority] = useState("")
+  const text = snapshot?.text
+  const entries = snapshot?.journal
   const [state, setState] = useState<"loading" | "ready" | "following" | "failed">("loading")
-  const log = file.path.startsWith("/var/log/")
+  const journal = file.key === "journal"
+  const log = journal || file.path.startsWith("/var/log/")
   const following = state === "following"
   const scroller = useRef<HTMLDivElement>(null)
   const [query, setQuery] = useState("")
   const [context, setContext] = useState(false)
   const [current, setCurrent] = useState(0)
   const selected = useRef<HTMLElement>(null)
-  const { rows, count } = useMemo(() => searchPreview(text ?? "", query), [text, query])
+  // Filter the current snapshot before counting matches. Preserve line numbers
+  // and a selected service even when it rotates out of the follow window.
+  const services = useMemo(() => [...new Set([service, ...(entries ?? []).map(entry => entry.service)])]
+    .filter(Boolean).sort(), [entries, service])
+  const { rows, count } = useMemo(() => searchPreview(text ?? "", query, i =>
+    (!service || entries?.[i]?.service === service) && (!priority || entries?.[i]?.priority === priority)),
+    [text, query, service, priority, entries])
   const index = count ? current % count : 0
   useEffect(() => {
     if (following && !query && scroller.current) scroller.current.scrollTop = scroller.current.scrollHeight
     selected.current?.scrollIntoView({ block: "nearest", inline: "nearest" })
-  }, [index, query, context, following, text])
+  }, [index, query, context, following, text, service, priority])
 
   function move(step: number) {
     if (count) setCurrent(index => (index + step + count) % count)
@@ -111,9 +253,9 @@ function Preview({ endpoint, file, vmid }: { endpoint: string, file: GuestFile, 
         setState("failed")
       }, 12000)
       try {
-        const result = await fetchApi<{ text: string }>(endpoint, { signal })
+        const result = await fetchApi<Snapshot>(endpoint, { signal })
         if (signal.aborted) return
-        setText(result.text)
+        setSnapshot(result)
         // The API returns a bounded snapshot. Replace it, including on
         // rotation, and never overlap reads or append duplicate lines.
         if (following) timer = window.setTimeout(read, 5000)
@@ -134,7 +276,7 @@ function Preview({ endpoint, file, vmid }: { endpoint: string, file: GuestFile, 
     }
   }, [endpoint, following, state])
 
-  if (state === "failed") return <p role="alert" className="p-4 text-sm text-destructive">{t("vmLxc.files.error")}</p>
+  if (state === "failed") return <p role="alert" className="p-4 text-sm text-destructive">{t(vmJournal ? "vmLxc.files.vmError" : "vmLxc.files.error")}</p>
   if (text === undefined) return <p role="status" className="p-4 text-sm">{t("app.loading")}</p>
   const visible = query && !context ? rows.filter(row => row.offsets.length) : rows
   function download(copy?: string) {
@@ -142,7 +284,7 @@ function Preview({ endpoint, file, vmid }: { endpoint: string, file: GuestFile, 
     const blob = new Blob([copy ?? visible.map(row => row.line).join("\n")], { type: "text/plain;charset=utf-8" })
     const link = document.createElement("a")
     link.href = URL.createObjectURL(blob)
-    link.download = `ct-${vmid}-${file.key.replace(/[^a-z0-9_-]/gi, "")}-${copy === undefined ? "preview" : "copy"}.txt`
+    link.download = `${vmJournal ? "vm" : "ct"}-${vmid}-${file.key.replace(/[^a-z0-9_-]/gi, "")}-${copy === undefined ? "preview" : "copy"}.txt`
     link.click()
     window.setTimeout(() => URL.revokeObjectURL(link.href), 1000)
   }
@@ -151,7 +293,7 @@ function Preview({ endpoint, file, vmid }: { endpoint: string, file: GuestFile, 
     <>
       <div className="flex flex-wrap items-center justify-between gap-2 p-3">
         <span className="text-xs text-muted-foreground">
-          {t(log ? "vmLxc.files.last" : "vmLxc.files.first")}
+          {t(journal ? "vmLxc.files.journal" : log ? "vmLxc.files.last" : "vmLxc.files.first")}
         </span>
         <div className="flex items-center gap-1">
           {!log && <CopyEditor text={text} path={file.path} download={download} />}
@@ -177,6 +319,18 @@ function Preview({ endpoint, file, vmid }: { endpoint: string, file: GuestFile, 
           }}
           aria-label={label} placeholder={label} className="h-8 sm:max-w-56" />
       </div>
+      {journal && entries && (
+        <div className="flex flex-wrap gap-2 px-3 pb-2">
+          <OptionSelect ariaLabel={t("systemLogs.filters.byService")} className="h-8 min-w-0 max-w-full sm:w-56"
+            value={service && ":" + service} onChange={value => { setService(value.slice(1)); setCurrent(0) }}
+            options={[{ value: "", label: t("systemLogs.filters.allServices") },
+              ...services.map(name => ({ value: ":" + name, label: name }))]} />
+          <OptionSelect ariaLabel={t("systemLogs.filters.byLevel")} className="h-8 min-w-0 max-w-full sm:w-44"
+            value={priority} onChange={value => { setPriority(value); setCurrent(0) }}
+            options={[{ value: "", label: t("systemLogs.filters.allLevels") },
+              ...levels.map((level, value) => ({ value, label: t(`systemLogs.levels.${level}`) }))]} />
+        </div>
+      )}
       {query && (
         <div className="flex flex-wrap items-center gap-1 px-3 pb-2">
           <Button size="sm" variant="outline" aria-pressed={context} onClick={() => setContext(!context)}
@@ -202,17 +356,21 @@ function Preview({ endpoint, file, vmid }: { endpoint: string, file: GuestFile, 
           // A single repeated character can have 65,536 matches. Only the
           // current one needs an element, and guest data remains plain text.
           const start = offsets[index - first]
-          const prefix = previewPrefix(file.key, line)
+          const field = start === undefined && previewPrefix(file.key, line, entries?.[number - 1]?.service)
+          const level = entries?.[number - 1]?.priority
+          const tone = entries ? (level ? journalTones[Number(level)] : "plain") : previewTone(line, log)
           return (
             <div className="flex font-mono text-xs leading-5" key={number}>
               <span aria-hidden className="w-12 shrink-0 select-none pr-3 text-right text-muted-foreground">{number}</span>
-              <span className={`whitespace-pre pr-3 ${tones[previewTone(line, log)]}`}>
+              <span className={`whitespace-pre pr-3 ${tones[tone]}`}>
                 {start !== undefined ? (
                   <>{line.slice(0, start)}<mark ref={selected} className="bg-primary text-primary-foreground">
                     {line.slice(start, start + query.length)}
                   </mark>{line.slice(start + query.length)}</>
-                ) : prefix ? (
-                  <><span className="text-violet-700 dark:text-violet-300">{prefix}</span>{line.slice(prefix.length)}</>
+                ) : field ? (
+                  <>{line.slice(0, field.start)}<span className="text-violet-700 dark:text-violet-300">
+                    {line.slice(field.start, field.end)}
+                  </span>{line.slice(field.end)}</>
                 ) : line}
               </span>
             </div>
@@ -223,7 +381,7 @@ function Preview({ endpoint, file, vmid }: { endpoint: string, file: GuestFile, 
   )
 }
 
-export function LxcFilesPanel({ vmid }: { vmid: number }) {
+export function LxcFilesPanel({ vmid, vmJournal = false }: { vmid: number, vmJournal?: boolean }) {
   const t = useT()
   const [listing, setListing] = useState<Listing>()
   const [failed, setFailed] = useState(false)
@@ -231,7 +389,7 @@ export function LxcFilesPanel({ vmid }: { vmid: number }) {
   const activeTab = useRef<HTMLDivElement>(null)
   const [{ opened, active }, setTabs] = useState<FileTabs>({ opened: [], active: "" })
   const [revision, setRevision] = useState(0)
-  const base = `/api/lxc/${vmid}/files`
+  const base = vmJournal ? `/api/qemu/${vmid}/journal` : `/api/lxc/${vmid}/files`
 
   useEffect(() => {
     const controller = new AbortController()
@@ -271,22 +429,17 @@ export function LxcFilesPanel({ vmid }: { vmid: number }) {
   return (
     <div className="min-w-0 space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-sm text-muted-foreground">{t("vmLxc.files.hint")}</p>
+        <p className="text-sm text-muted-foreground">{t(vmJournal ? "vmLxc.files.vmHint" : "vmLxc.files.hint")}</p>
         <Button size="sm" variant="outline" onClick={refresh} disabled={!listing && !failed}>
           <RefreshCw className="mr-2 h-4 w-4" />{t("actions.refresh")}
         </Button>
       </div>
-      {failed ? <p role="alert" className="text-sm text-destructive">{t("vmLxc.files.error")}</p>
+      {failed ? <p role="alert" className="text-sm text-destructive">{t(vmJournal ? "vmLxc.files.vmError" : "vmLxc.files.error")}</p>
         : !listing ? <p role="status">{t("app.loading")}</p>
         : !listing.files.length ? <p className="text-sm">{t("vmLxc.files.empty")}</p>
         : <div className="grid overflow-hidden rounded-lg border md:grid-cols-[auto_minmax(0,1fr)]">
           <div className="max-h-44 overflow-auto border-b p-1 md:max-h-none md:border-b-0 md:border-r">
-            {listing.files.map(entry => (
-              <button key={entry.key} onClick={() => open(entry.key)} aria-pressed={active === entry.key}
-                className="block w-full rounded px-3 py-2 text-left font-mono text-xs hover:bg-muted aria-pressed:bg-muted">
-                {entry.path}
-              </button>
-            ))}
+            <FileFolders files={listing.files} active={active} onOpen={open} />
           </div>
           <div className="min-w-0">
             <div className="flex overflow-x-auto border-b empty:hidden">
@@ -304,10 +457,10 @@ export function LxcFilesPanel({ vmid }: { vmid: number }) {
                 )
               })}
             </div>
-            {file ? <Preview key={file.key} file={file} vmid={vmid}
+            {file ? <Preview key={file.key} file={file} vmid={vmid} vmJournal={vmJournal}
               endpoint={`${base}?key=${file.key}&instance=${listing.instance}`} />
               : <div className="flex items-center justify-center gap-2 p-6 text-sm text-muted-foreground">
-                <FolderOpen className="h-4 w-4" />{t("vmLxc.files.select")}
+                <FolderOpen className="h-4 w-4" />{t(vmJournal ? "vmLxc.files.vmSelect" : "vmLxc.files.select")}
               </div>}
           </div>
         </div>}

@@ -188,7 +188,7 @@
       {
         "endpoint": "/api/vms/<vmid>/backups",
         "method": "GET",
-        "use": "Listet bisherige Sicherungen einer VM oder eines LXC auf allen erreichbaren Speichern auf."
+        "use": "Listet bisherige Sicherungen einer VM oder eines LXC auf allen erreichbaren Speichern auf. Nur PBS-Sicherungen enthalten das Feld verification (ok, failed oder unknown). Mit ?fresh=1 wird der Cache umgangen."
       }
     ],
     "syncVsAsyncTitle": "Zwei Arten von Aktionen",
@@ -370,6 +370,11 @@
         "use": "CPU / Speicher / Festplatte I/O Zeitreihe für einen Gast (RRD)."
       },
       {
+        "endpoint": "/api/qemu/<vmid>/journal",
+        "method": "GET",
+        "use": "Nur für angemeldete Administratoren. Rufen Sie das Instanz-Token vom Host ab und verwenden Sie es in <code>?key=journal&instance=TOKEN</code>, um das Journal der Linux-VM über den QEMU-Gastagenten zu lesen."
+      },
+      {
         "endpoint": "/api/vms/<vmid>/logs",
         "method": "GET",
         "use": "Aktuelle Task-Protokolle dieses Gastes."
@@ -377,7 +382,17 @@
       {
         "endpoint": "/api/vms/<vmid>/backups",
         "method": "GET",
-        "use": "Für diesen Gast gespeicherte Sicherungen."
+        "use": "Für diesen Gast gespeicherte Sicherungen. Bei <code>incomplete: true</code> können Sicherungen fehlen, selbst wenn <code>total</code> null ist. Wiederholen Sie die Anfrage mit <code>?fresh=1</code>."
+      },
+      {
+        "endpoint": "/api/vms/<vmid>/backups/packages",
+        "method": "GET",
+        "use": "Anmeldung als Administrator erforderlich. storage und volid eines dem LXC zugeordneten Backups angeben. Liefert aktuelle dpkg-Aktionen nach dem Backup."
+      },
+      {
+        "endpoint": "/api/vms/<vmid>/backups/compare",
+        "method": "GET",
+        "use": "Vergleicht eine Sicherung mit den aktuellen Einstellungen oder einer zweiten Sicherung. Erfordert die Sicherungsberechtigung und die Parameter kind (lxc oder qemu), storage und volid. Für den Vergleich mit einer zweiten Sicherung statt mit den aktuellen Einstellungen sind target_storage und target_volid zusammen anzugeben. Gibt nur die Namen hinzugefügter, geänderter und entfernter Einstellungen zurück. Die Identität wird über meta.uid oder bei älteren Systemen über die weniger zuverlässige Erstellungszeit (meta.ctime) geprüft. Fehlen beide Angaben, ist kein Vergleich möglich."
       },
       {
         "endpoint": "/api/vms/<vmid>/control",
@@ -441,7 +456,7 @@
       {
         "endpoint": "/api/events",
         "method": "GET",
-        "use": "Aktuelle Proxmox-Cluster-Tasks und -Ereignisse aus <code>pvesh get /cluster/tasks</code>. Anfrage: <code>?limit=</code> (Standard 50)."
+        "use": "Aktuelle Proxmox-Cluster-Tasks und -Ereignisse aus <code>pvesh get /cluster/tasks</code>. Anfrage: <code>?limit=</code> (Standard 50). Der optionale Parameter <code>since_days</code> (1–90) filtert nach der Startzeit der Aufgaben, bevor das Limit angewendet wird."
       },
       {
         "endpoint": "/api/task-log/<upid>",

@@ -72,9 +72,33 @@ for (const locale of ['en', 'es', 'de', 'fr', 'it', 'pt', 'ru', 'sk', 'sv']) {
   assert(html.includes(action));
   assert(!render(locale, [], 'complete', 'security').html.includes(action));
   assert(!render(locale, [], 'complete', 'full', false).html.includes(action));
+  const vmAction = esc(t('audit.vm.run'));
+  assert(html.includes(vmAction));
+  assert(!render(locale, [], 'complete', 'security').html.includes(vmAction));
+  assert(!render(locale, [], 'complete', 'full', false).html.includes(vmAction));
+  const vm = {...finding('guests.vm_release_support', 'warn', 'WARNING'),
+    classification: 'warning', summary_key: 'result', summary_params: {selected: '200', found: 1, unread: 0},
+    affected: [{type: 'qemu', vmid: 200, classification: 'warning', reason_key: 'lxcSupportSoon',
+      release: 'Debian 12', support_end: '2026-07-11'}]};
+  const panelVm = render(locale, [vm], 'complete', 'diagnostic').html;
+  assert(panelVm.includes(esc(t('audit.checks.guests.vm_release_support.summary.result', vm.summary_params))));
+  assert(panelVm.includes('VM 200') && panelVm.includes('2026-07-11'));
+  const failedVm = {...vm, check_id: 'guests.vm_failed_services',
+    affected: [{type: 'qemu', vmid: 200, classification: 'warning', reason_key: 'lxcServiceFailed'}]};
+  const servicePanel = render(locale, [failedVm], 'complete', 'diagnostic').html;
+  assert(servicePanel.includes(esc(t('audit.checks.guests.vm_failed_services.summary.result', failedVm.summary_params))));
+  assert(servicePanel.includes('VM 200') && servicePanel.includes(esc(t('audit.presentation.reasons.lxcServiceFailed'))));
+  const retryVm = {...vm, check_id: 'guests.vm_restart_attempts',
+    affected: [{type: 'qemu', vmid: 200, classification: 'warning', reason_key: 'lxcRestartAttempts'}]};
+  const retryHtml = render(locale, [retryVm], 'complete', 'diagnostic').html;
+  assert(retryHtml.includes('VM 200') && retryHtml.includes(esc(t('audit.presentation.reasons.lxcRestartAttempts'))));
+  assert(retryHtml.includes(esc(t('audit.checks.guests.vm_restart_attempts.summary.result', retryVm.summary_params))));
   const lxc = [
     ['lxc_kernel_images', 'lxcKernelImage', 'warning'],
     ['lxc_privileged_docker', 'lxcPrivilegedDocker', 'observation'],
+    ['lxc_failed_services', 'lxcServiceFailed', 'warning'],
+    ['lxc_restart_attempts', 'lxcRestartAttempts', 'warning'],
+    ['lxc_oom_kills', 'lxcOomKilled', 'warning'],
     ['lxc_partial_packages', 'lxcPartialPackages', 'warning'],
     ['lxc_release_support', 'lxcSupportSoon', 'warning'],
   ].map(([check, reason, classification]) => ({
@@ -90,6 +114,81 @@ for (const locale of ['en', 'es', 'de', 'fr', 'it', 'pt', 'ru', 'sk', 'sv']) {
       { release: 'Debian 12', date: '2026-07-11' }))));
     assert(guest.html.includes(esc(t('audit.checks.' + item.check_id + '.summary.result', item.summary_params))));
   }
+  const ssh = {...finding('guests.lxc_ssh_root', 'observation', 'INFO'),
+    summary_key: 'result', summary_params: {selected: '101, 102, 103', found: 1, unread: 0, restricted: '102', disabled: '103', absent: '—'},
+    affected: [{type: 'lxc', vmid: 101, classification: 'observation', reason_key: 'lxcSshRootYes'}]};
+  const sshPanel = render(locale, [ssh], 'complete', 'diagnostic').html;
+  assert(sshPanel.includes(esc(t('audit.presentation.reasons.lxcSshRootYes'))));
+  assert(sshPanel.includes(esc(t('audit.checks.guests.lxc_ssh_root.summary.result', ssh.summary_params))));
+  const failures = {...finding('guests.lxc_ssh_failures', 'unknown', 'INFO', true),
+    summary_key: 'result', summary_params: {
+      selected: '101, 102, 103, 104, 105', found: 2, counts: '101 (2/53), 102 (0/12), 103 (1/200)', unread: 3},
+    affected: [
+      {type: 'lxc', vmid: 101, classification: 'observation', reason_key: 'lxcSshFailures'},
+      {type: 'lxc', vmid: 103, classification: 'unverified', reason_key: 'lxcSshLimited'},
+      {type: 'lxc', vmid: 104, classification: 'unverified', reason_key: 'lxcSshNoEntries'},
+      {type: 'lxc', vmid: 105, classification: 'unverified', reason_key: 'lxcSshJournalUnknown'},
+    ]};
+  const failurePanel = render(locale, [failures], 'complete', 'diagnostic').html;
+  const failureSummary = t('audit.checks.guests.lxc_ssh_failures.summary.result', failures.summary_params);
+  assert(!failureSummary.includes('{'));
+  assert(failureSummary.includes(failures.summary_params.counts));
+  assert(failurePanel.includes(esc(failureSummary)));
+  assert(failurePanel.includes(esc(t('audit.checks.guests.lxc_ssh_failures.rationale'))));
+  for (const row of failures.affected) {
+    assert(failurePanel.includes(esc(t('audit.presentation.reasons.' + row.reason_key))));
+  }
+  assert(!failurePanel.includes('audit.presentation.reasons.lxcSsh'));
+  assert(!failurePanel.includes('audit.checks.guests.lxc_ssh_failures'));
+  // An empty journal cannot be presented as a sample with zero failures.
+  const noEntries = {...finding('guests.lxc_ssh_failures', 'unknown', 'INFO', true),
+    summary_key: 'result', summary_params: {selected: '104', found: '—', counts: '—', unread: 1},
+    affected: failures.affected.filter(row => row.vmid === 104)};
+  const emptyJournal = render(locale, [noEntries], 'complete', 'diagnostic').html;
+  assert(emptyJournal.includes(esc(t('audit.checks.guests.lxc_ssh_failures.summary.result', noEntries.summary_params))));
+  assert(emptyJournal.includes(esc(t('audit.presentation.reasons.lxcSshNoEntries'))));
+  assert(!emptyJournal.includes(esc(t('audit.presentation.reasons.lxcSshFailures'))));
+  const tcp = {...finding('guests.lxc_wildcard_tcp', 'observation', 'INFO'),
+    summary_key: 'result', summary_params: {selected: '101, 102', found: 1, unread: 0, none: '102'},
+    affected: [{type: 'lxc', vmid: 101, classification: 'observation', reason_key: 'lxcTcpWildcard'}]};
+  const tcpPanel = render(locale, [tcp], 'complete', 'diagnostic').html;
+  assert(tcpPanel.includes(esc(t('audit.presentation.reasons.lxcTcpWildcard'))));
+  assert(tcpPanel.includes(esc(t('audit.checks.guests.lxc_wildcard_tcp.summary.result', tcp.summary_params))));
+  const empty = {...finding('guests.lxc_empty_passwords', 'observation', 'INFO'),
+    summary_key: 'result', summary_params: {selected: '101, 102', found: 1, unread: 0, none: '102'},
+    affected: [{type: 'lxc', vmid: 101, classification: 'observation', reason_key: 'lxcEmptyPassword'}]};
+  const emptyPanel = render(locale, [empty], 'complete', 'diagnostic').html;
+  assert(emptyPanel.includes(esc(t('audit.presentation.reasons.lxcEmptyPassword'))));
+  assert(emptyPanel.includes(esc(t('audit.checks.guests.lxc_empty_passwords.summary.result', empty.summary_params))));
+  const nft = {...finding('guests.lxc_nft_input', 'observation', 'INFO'),
+    summary_key: 'result', summary_params: {selected: '101, 102', found: 1, unread: 0, present: '102'},
+    affected: [{type: 'lxc', vmid: 101, classification: 'observation', reason_key: 'lxcNftEmpty'}]};
+  const nftPanel = render(locale, [nft], 'complete', 'diagnostic').html;
+  assert(nftPanel.includes(esc(t('audit.presentation.reasons.lxcNftEmpty'))));
+  assert(nftPanel.includes(esc(t('audit.checks.guests.lxc_nft_input.summary.result', nft.summary_params))));
+  const stored = {...finding('guests.lxc_lynis_report', 'warning', 'WARNING'),
+    summary_key: 'result', summary_params: {selected: '101', reports: '101 (64/3/2)', found: 1, unread: 0},
+    affected: [{type: 'lxc', vmid: 101, classification: 'warning', reason_key: 'lxcLynisWarnings'}]};
+  const vmStored = {...stored, check_id: 'guests.vm_lynis_report',
+    affected: [{...stored.affected[0], type: 'qemu'}]};
+  const vmPanel = render(locale, [vmStored], 'complete', 'diagnostic').html;
+  assert(vmPanel.includes(esc(t('audit.checks.guests.vm_lynis_report.summary.result', stored.summary_params))));
+  assert(vmPanel.includes('VM 101') && vmPanel.includes(esc(t('audit.presentation.reasons.lxcLynisWarnings'))));
+  assert(t('audit.vm.lynisOpt', {id: '101'}).includes('101'));
+  const storedPanel = render(locale, [stored], 'complete', 'diagnostic').html;
+  assert(storedPanel.includes(esc(t('audit.presentation.reasons.lxcLynisWarnings'))));
+  assert(storedPanel.includes(esc(t('audit.checks.guests.lxc_lynis_report.summary.result', stored.summary_params))));
+  const service = {...finding('guests.lxc_fail2ban', 'observation', 'INFO'),
+    summary_key: 'result', summary_params: {selected: '101, 102, 103', found: 1, unread: 0, running: '102', absent: '103'},
+    affected: [{type: 'lxc', vmid: 101, classification: 'observation', reason_key: 'lxcFail2banInactive'}]};
+  const panel = render(locale, [service], 'complete', 'diagnostic').html;
+  assert(panel.includes(esc(t('audit.presentation.reasons.lxcFail2banInactive'))));
+  assert(panel.includes(esc(t('audit.checks.guests.lxc_fail2ban.summary.result', service.summary_params))));
+  const counts = {...service, summary_key: 'counts',
+    summary_params: {...service.summary_params, running: '102 (2/3)'}};
+  const text = t('audit.checks.guests.lxc_fail2ban.summary.counts', counts.summary_params);
+  assert(text.includes('102 (2/3)'));
+  assert(render(locale, [counts], 'complete', 'diagnostic').html.includes(esc(text)));
   assert(html.includes(`aria-label="${t('audit.results')}"`));
   assert(html.includes(esc(t('audit.unverifiedChecks', {checks: [
     t('audit.checks.hardware.disk_service_life.title'), t('audit.checks.security.lynis_warnings.title'),
@@ -115,8 +214,9 @@ for (const locale of ['en', 'es', 'de', 'fr', 'it', 'pt', 'ru', 'sk', 'sv']) {
     lxc_keys: {101: {added: ['mp0'], removed: ['dev1'], modified: ['memory', 'net0', 'net1'],
       firewallOff: ['net0'], firewallOn: ['net1']}, 102: {added: ['hidden']}}};
   const activity = {
-    101: {kills: 0, tls: {date: '2027-01-03', state: 'soon'}},
-    102: {kills: 1, tls: null}, 103: null, 104: {kills: 3},
+    101: {kills: 0, started: '2026-01-01 10:11:12 UTC', task: 'vzreboot', tls: {date: '2027-01-03', state: 'soon'}},
+    102: {kills: 1, tls: null}, 103: null, 104: {kills: 3, started: '2026-02-01 10:11:12 UTC', task: 'vzstart'},
+    105: {kills: 0, started: '2026-01-01 11:12:13 UTC'},
   };
   const compiledModule = {exports: {}};
   const state = [comparison, {}, false, false, false, null];
@@ -132,7 +232,8 @@ for (const locale of ['en', 'es', 'de', 'fr', 'it', 'pt', 'ru', 'sk', 'sv']) {
   const html = renderToStaticMarkup(React.createElement(compiledModule.exports.AuditComparison, {
     activity, runId: 'b', isBaseline: false, onBaselineSet: () => {},
   }));
-  for (const key of ['session', 'storage', 'noTls', 'unread', 'changed',
+  assert(html.includes(esc(t('audit.activity.started', {date: activity[101].started}))));
+  for (const key of ['vzstart', 'vzreboot', 'session', 'storage', 'noTls', 'unread', 'changed',
     'added', 'removed', 'modified', 'firewallOff', 'firewallOn']) {
     assert(html.includes(esc(t('audit.activity.' + key))));
   }
@@ -147,9 +248,21 @@ for (const locale of ['en', 'es', 'de', 'fr', 'it', 'pt', 'ru', 'sk', 'sv']) {
   const renderDelta = (delta, runId = 'b') => {
     state.push(delta, {}, false, false, false, null);
     return renderToStaticMarkup(React.createElement(compiledModule.exports.AuditComparison, {
-      runId, isBaseline: false, onBaselineSet: () => {},
+      activity, runId, isBaseline: false, onBaselineSet: () => {},
     }));
   };
+  const oom = {from: 'a', to: 'b', lxc_oom_increases: {104: 2}};
+  const label = esc(t('audit.activity.oomIncrease', {count: '2'}));
+  const htmlWithIncrease = renderDelta(oom);
+  assert(htmlWithIncrease.includes(label));
+  assert(htmlWithIncrease.includes(esc(t('audit.activity.oom', {count: '3'}))));
+  assert(!htmlWithIncrease.includes('audit.activity.'));
+  assert(!htmlWithIncrease.includes(esc(t('audit.comparison.noChange'))));
+  assert(!renderDelta(oom, 'other').includes(label));
+  assert(!renderDelta({...oom, from: 'b'}).includes(label));
+  const both = renderDelta({...oom, lxc_changes: {104: ['resources']}});
+  assert(both.includes(esc(t('audit.activity.changed')) + ' · 1'));
+  assert(both.includes(esc(t('audit.activity.resources'))) && both.includes(label));
   const delta = {from:'a', to:'b', backup_exclusions:[
     {type:'lxc', vmid:101, volume:'mp1'}, {type:'qemu', vmid:102, volume:'scsi1'}]};
   const backups = renderDelta(delta);

@@ -14,6 +14,57 @@ def dynamic_mode(deployment):
                for d in deployment.get('devices', []))
 
 
+PLAIN_ENVIRONMENT = b'lxc.environment: '
+VARIABLE_NAME = re.compile(r'[A-Za-z_][A-Za-z0-9_]*')
+
+
+def _plain_entries(config, deployment):
+    """The lines of a configuration, and the index and entry of each plain
+    lxc.environment line the user wrote in Proxmox, in the current settings
+    only. In the dynamic NVIDIA profile the lines the engine writes are its
+    own. An entry without '=' would take the value of the host, and a name
+    the installer cannot write is refused as well."""
+    config = config.encode() if isinstance(config, str) else config or b''
+    lines = config.split(b'\n')
+    engine = dynamic.ENGINE_ENVIRONMENT if dynamic_mode(deployment or {}) else ()
+    entries = {}
+    for index, line in enumerate(lines):
+        if line.startswith(b'['):
+            break
+        if not line.startswith(PLAIN_ENVIRONMENT):
+            continue
+        entry = line[len(PLAIN_ENVIRONMENT):].decode(errors='replace')
+        name, separator, _ = entry.partition('=')
+        if name in engine:
+            continue
+        if not separator or not VARIABLE_NAME.fullmatch(name):
+            raise ValueError(f"{translate('Ambiguous or invalid environment variable')}: lxc.environment")
+        entries[index] = entry
+    return lines, entries
+
+
+def plain_environment_lines(config, deployment):
+    """The variables the user set in Proxmox as plain lxc.environment lines,
+    as written and in order."""
+    return list(_plain_entries(config, deployment)[1].values())
+
+
+def plain_environment(config, deployment):
+    """Those variables by name. A variable set twice takes its last value, as
+    it does in LXC."""
+    return dict(entry.split('=', 1) for entry in plain_environment_lines(config, deployment))
+
+
+def with_plain_environment(config, deployment):
+    """The configuration with those lines read as runtime variables where they
+    are, so each variable takes the value LXC gives it: the engine keeps them
+    as runtime variables."""
+    lines, entries = _plain_entries(config, deployment)
+    for index, entry in entries.items():
+        lines[index] = b'lxc.environment.runtime: ' + entry.encode()
+    return b'\n'.join(lines)
+
+
 def check_dynamic(config, value, deployment):
     import oci_console
     hooks = [line.split(': ', 1)[1] for line in config.decode().splitlines()

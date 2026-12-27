@@ -52,10 +52,10 @@
     "service_name": "jaeger",
     "container_name": "jaeger",
     "image": {
-      "reference": "jaegertracing/all-in-one:1.76.0",
+      "reference": "jaegertracing/all-in-one:latest",
       "registry": "docker.io",
       "repository": "jaegertracing/all-in-one",
-      "tag": "1.76.0",
+      "tag": "latest",
       "digest": null,
       "pull_policy": "resolve-selected-tag-to-architecture-digest-at-install"
     },
@@ -107,7 +107,7 @@
     "services": [
       {
         "name": "jaeger",
-        "image": "jaegertracing/all-in-one:1.76.0",
+        "image": "jaegertracing/all-in-one:latest",
         "is_main": true,
         "role": "frontend",
         "vmid_offset": 0,
@@ -115,7 +115,7 @@
         "frontend_network": true,
         "private_network": false,
         "compose": {
-          "image": "jaegertracing/all-in-one:1.76.0",
+          "image": "jaegertracing/all-in-one:latest",
           "restart": "unless-stopped",
           "ports": [
             "16686:16686/tcp",

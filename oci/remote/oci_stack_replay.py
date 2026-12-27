@@ -111,7 +111,7 @@ def immich_record(record):
         devices.append({'kind': 'character-device', 'host_path': path, 'container_path': path,
                         'gid_strategy': 'host-device-gid', 'mode': fields.get('mode', '0660'),
                         'drm_vendor_ids': vendors})
-    if projection['preserved_raw_runtime'] and not cuda:
+    if untranslated(projection) and not cuda:
         raise ValueError(translate('Immich runtime without a validated translation'))
     if cuda:
         import oci_accelerators
@@ -128,9 +128,39 @@ def immich_record(record):
         result['deployment']['environment'] = [e for e in result['deployment']['environment']
                                              if e['name'] != 'NVIDIA_DRIVER_CAPABILITIES']
         result['deployment']['environment'].append({'name': 'NVIDIA_DRIVER_CAPABILITIES', 'value': capabilities})
+    with_plain_variables(record, result, {'devices': devices})
     result['deployment']['machine_learning'] = copy.deepcopy(record['deployment'].get('machine_learning', {}))
     if 'video_transcoding' in record['deployment']:
         result['deployment']['video_transcoding'] = copy.deepcopy(record['deployment']['video_transcoding'])
+    return result
+
+
+def untranslated(projection):
+    """The raw lines of a member besides the plain lxc.environment lines: the
+    variables of those are carried by with_plain_variables."""
+    return [line for line in projection['preserved_raw_runtime'] if not line.startswith('lxc.environment: ')]
+
+
+def with_plain_variables(record, result, deployment):
+    """The converted member with the variables the user set in Proxmox as
+    plain lxc.environment lines, each with the value LXC gives it. The rebuilt
+    member does not keep those lines, so its record carries the variables. In
+    the dynamic NVIDIA profile its own lines stay the engine's."""
+    import oci_accelerators
+    config = record['observed']['config']
+    plain = oci_accelerators.plain_environment(config, deployment)
+    if not plain:
+        return result
+    values = {}
+    for line in oci_accelerators.with_plain_environment(config, deployment).decode().splitlines():
+        key, _, value = line.partition(': ')
+        entries = [value] if key == 'lxc.environment.runtime' else value.split('\0') if key == 'env' else []
+        for entry in entries:
+            name, _, content = entry.partition('=')
+            values[name] = content
+    result['deployment']['environment'] = (
+        [item for item in result['deployment']['environment'] if item['name'] not in plain]
+        + [{'name': name, 'value': values[name], 'sensitive': True} for name in plain])
     return result
 
 
@@ -294,7 +324,7 @@ def recorded_usb(record):
 
 def with_devices(record, result):
     result['deployment']['devices'] = translated_devices(normalize(record)) + recorded_usb(record)
-    return result
+    return with_plain_variables(record, result, {})
 
 
 def nextcloud_record(record):
@@ -410,7 +440,7 @@ def official_application_profile(record, adapter, adapted_entrypoints):
     recipe = record['deployment']['rootfs_replay']
     if recipe['adapter'] != adapter:
         raise ValueError(translate('Stack adapter not recognized by the translator'))
-    if projection.get('preserved_raw_runtime'):
+    if untranslated(projection):
         raise ValueError(translate('The stack contains devices or directives without a translation'))
     translated_devices(projection)
     runtime = projection['runtime']
@@ -453,7 +483,7 @@ def nextcloud_installer_profile(record):
     recipe = record['deployment']['rootfs_replay']
     if recipe['adapter'] != 'install_nextcloud_stack.sh':
         raise ValueError(translate('This translator only supports the Nextcloud stack'))
-    if projection.get('preserved_raw_runtime'):
+    if untranslated(projection):
         raise ValueError(translate('The stack contains devices or directives without a translation'))
     translated_devices(projection)
     runtime = projection['runtime']

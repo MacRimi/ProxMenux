@@ -37,6 +37,7 @@ each other.
 from __future__ import annotations
 
 import datetime
+import hashlib
 import json
 import os
 import re
@@ -418,6 +419,7 @@ def _get_oci_managed_vmids() -> dict[str, str]:
 _PCT_BIN = "/usr/sbin/pct"
 _LXC_EXEC_TIMEOUT_SEC = 10
 _LXC_OS_PROBE_TIMEOUT_SEC = 5
+_LXC_CONF_DIR = "/etc/pve/lxc"
 
 # User-toggle storage. The setting lives in the same SQLite DB that
 # notification_manager uses for user_settings, so we get atomic writes
@@ -886,7 +888,86 @@ def _infer_helper_slug(vmid: str, hostname: str) -> Optional[str]:
     return _identify_helper_slug(vmid, hostname)[0]
 
 
-def _probe_lxc_os(vmid: str, *, raise_on_read_error: bool = False) -> Optional[str]:
+def _lxc_os_identities(vmid) -> list[str]:
+    """Identities of the LXC now using this VMID; the first is the current one.
+
+    PVE 9.3 adds `uid=` and `rtime=` to older containers on their next config
+    write, so only the creation time counts. Containers created before 9.3
+    have no `meta:` line and fall back to the fields a recreation replaces.
+    Inactive snapshots are ignored.
+    """
+    import pve_mirror
+    try:
+        with open(os.path.join(_LXC_CONF_DIR, f"{int(vmid)}.conf"), encoding="utf-8") as handle:
+            config = pve_mirror.config_properties(
+                handle.read(), ("meta", "rootfs", "ostype", "arch", "hostname"))
+    except (OSError, ValueError, TypeError):
+        return []
+    root = config.get("rootfs", "").partition(",")[0].strip()
+    meta = config.get("meta", "")
+    ctime = pve_mirror.meta_value(meta, "ctime")
+    if ctime:
+        source = f"ctime={ctime}\n{root}"
+    elif not root:
+        return []
+    else:
+        fields = (config.get(key, "") for key in ("ostype", "arch", "hostname"))
+        source = "\n".join(("config", root, *fields))
+    identities = [hashlib.sha256(source.encode()).hexdigest()]
+    if meta:
+        # Format stored by earlier development builds.
+        identities.append(hashlib.sha256((meta + "\n" + root).encode()).hexdigest())
+    return identities
+
+
+def _lxc_os_identity(vmid) -> Optional[str]:
+    identities = _lxc_os_identities(vmid)
+    return identities[0] if identities else None
+
+
+def lxc_os_display(entry: dict) -> Optional[str]:
+    """Only show the last observed distribution for the same LXC."""
+    identity = entry.get("_os_identity")
+    if identity and identity in _lxc_os_identities(entry.get("_vmid")):
+        return entry.get("_os_display")
+    return None
+
+
+def _forget_os_display(entry: dict) -> bool:
+    found = "_os_display" in entry or "_os_identity" in entry
+    entry.pop("_os_display", None)
+    entry.pop("_os_identity", None)
+    return found
+
+
+def forget_lxc_os_display(vmid) -> Optional[threading.Thread]:
+    """A recreated LXC can reuse the VMID and its rootfs volume name.
+
+    Runs in the background: an update check holds the registry lock while it
+    visits every container.
+    """
+    try:
+        item_id = f"lxc:{int(vmid)}"
+    except (TypeError, ValueError):
+        return None
+    thread = threading.Thread(target=_forget_lxc_os_display, args=(item_id,),
+                              daemon=True, name=f"lxc-os-forget-{int(vmid)}")
+    thread.start()
+    return thread
+
+
+def _forget_lxc_os_display(item_id: str) -> None:
+    with _lock:
+        reg = _read_registry()
+        items = reg.get("items", [])
+        changed = [_forget_os_display(it) for it in items
+                   if isinstance(it, dict) and it.get("id") == item_id]
+        if any(changed):
+            _write_registry(reg)
+
+
+def _probe_lxc_os(vmid: str, *, raise_on_read_error: bool = False,
+                  display_entry: Optional[dict] = None) -> Optional[str]:
     """Return a normalized family identifier (``debian`` / ``ubuntu`` /
     ``alpine``) by reading ``/etc/os-release`` inside the running CT.
     Returns None for distributions whose package manager we don't yet
@@ -898,6 +979,7 @@ def _probe_lxc_os(vmid: str, *, raise_on_read_error: bool = False) -> Optional[s
     Strict checks distinguish an unreadable file (OSError) from a readable
     unsupported OS (None); legacy detection retains its Optional contract.
     """
+    guest = _lxc_os_identity(vmid) if display_entry is not None else None
     try:
         r = subprocess.run(
             guest_exec.command(vmid, ["cat", "/etc/os-release"]),
@@ -916,17 +998,25 @@ def _probe_lxc_os(vmid: str, *, raise_on_read_error: bool = False) -> Optional[s
     for line in r.stdout.splitlines():
         key, sep, value = line.partition("=")
         if sep:
-            release[key.strip()] = value.strip().strip('\"').strip("'").lower()
-    identity = release.get("ID", "")
+            release[key.strip()] = value.strip().strip('\"').strip("'")
+    identity = release.get("ID", "").lower()
     if not identity and raise_on_read_error:
         raise OSError('current OS release has no usable ID')
+    if display_entry is not None:
+        # ID_LIKE selects a package manager, not the distribution's name.
+        name = {"debian": "Debian", "ubuntu": "Ubuntu", "alpine": "Alpine"}.get(
+            identity, release.get("NAME", ""))
+        version = release.get("VERSION_ID", "")
+        label = f"{name} {version}".strip() if name else release.get("PRETTY_NAME", "")
+        display_entry["_os_display"] = label if label.isprintable() and 0 < len(label) <= 128 else None
+        display_entry["_os_identity"] = guest
     if identity == "ubuntu":
         return "ubuntu"
     if identity == "debian":
         return "debian"
     if identity == "alpine":
         return "alpine"
-    if "debian" in release.get("ID_LIKE", "").split():
+    if "debian" in release.get("ID_LIKE", "").lower().split():
         return "debian"
     # Future Phase 1.5: CentOS/Rocky/Alma (dnf check-update), Arch
     # (checkupdates), openSUSE (zypper list-updates). Each needs a
@@ -1091,6 +1181,7 @@ def _merge_detected_entry(existing: dict, entry: dict, now: str) -> dict:
     if existing.get("removed_at"):
         existing.pop("removed_at", None)
         existing["reactivated_at"] = now
+        _forget_os_display(existing)
     for key in ("name", "current_version", "menu_label", "menu_script"):
         if key in entry and entry[key] is not None:
             existing[key] = entry[key]
@@ -1385,18 +1476,30 @@ def _run_pct_pkg_listing(vmid: str, cmd: str) -> tuple[bool, str, str]:
     return True, r.stdout, ""
 
 
-# Refresh thresholds for the package-manager metadata cache. Threshold is
-# 24h to match the rest of the check cycle: if a CT was last refreshed
-# longer ago than that, we assume `apt list --upgradable` cannot reflect
-# the upstream state and proactively refresh once before listing.
+# Refresh threshold for the package-manager metadata cache: one automatic
+# check interval (Settings -> LXC Update Detection, 24 h by default). If a
+# CT was last refreshed longer ago than that, we assume `apt list
+# --upgradable` cannot reflect the upstream state and proactively refresh
+# once before listing.
 _LXC_CACHE_STALE_THRESHOLD_SEC = 24 * 3600
 _LXC_CACHE_REFRESH_TIMEOUT_SEC = 60
 
 
-def _refresh_lxc_pkg_cache_if_stale(vmid: str, family: str) -> dict:
+def _lxc_cache_stale_threshold() -> int:
+    try:
+        import lxc_update_schedule
+        # Half an hour short of the interval: a check that starts on its slot
+        # finds the index the previous one refreshed just under an interval old.
+        return lxc_update_schedule.interval_hours() * 3600 - 30 * 60
+    except Exception:
+        return _LXC_CACHE_STALE_THRESHOLD_SEC
+
+
+def _refresh_lxc_pkg_cache_if_stale(vmid: str, family: str, *, force: bool = False) -> dict:
     """Best-effort refresh of the CT's package-manager metadata cache.
 
-    If the local cache is older than ``_LXC_CACHE_STALE_THRESHOLD_SEC``,
+    If the local cache is older than one automatic check interval (or
+    ``force`` is set),
     run ``apt-get update`` / ``apk update`` from outside the CT once
     before the upgradable listing. Any failure (no network, broken
     repo, timeout) is swallowed silently — the listing below still
@@ -1450,7 +1553,7 @@ def _refresh_lxc_pkg_cache_if_stale(vmid: str, family: str) -> dict:
 
     now = int(time.time())
     cache_age = (now - cache_mtime) if cache_mtime > 0 else None
-    was_stale = cache_age is None or cache_age > _LXC_CACHE_STALE_THRESHOLD_SEC
+    was_stale = force or cache_age is None or cache_age > _lxc_cache_stale_threshold()
 
     if not was_stale:
         return {
@@ -1508,12 +1611,13 @@ def lxc_update_freshness(update: dict) -> dict:
             "stale_after_seconds": LXC_UPDATE_STALE_AFTER_SECONDS}
 
 
-def _check_lxc_updates(entry: dict, *, refresh_package_cache: bool = True) -> dict:
+def _check_lxc_updates(entry: dict, *, refresh_package_cache: bool = True,
+                       force_package_cache: bool = False) -> dict:
     """Inspect pending package updates inside the LXC and report them.
 
     Re-read /etc/os-release on every explicit/scheduled check, so a restore
     or external reinstall cannot keep the old registry family. If the CT's
-    local apt/apk metadata cache is older than 24h, the existing collector
+    local apt/apk metadata cache is older than one check interval, the collector
     runs a best-effort refresh first via
     ``_refresh_lxc_pkg_cache_if_stale`` — without this, CTs that no
     one ever runs ``apt update`` in (long-running appliances) report
@@ -1550,7 +1654,7 @@ def _check_lxc_updates(entry: dict, *, refresh_package_cache: bool = True) -> di
         }
 
     try:
-        family = _probe_lxc_os(str(vmid), raise_on_read_error=True)
+        family = _probe_lxc_os(str(vmid), raise_on_read_error=True, display_entry=entry)
     except OSError:
         # Keep the last known display hint, but never choose a package
         # manager from it after a failed read or report a verified zero.
@@ -1567,8 +1671,12 @@ def _check_lxc_updates(entry: dict, *, refresh_package_cache: bool = True) -> di
         }
 
     # The manual read-only action must never run apt-get/apk update.
-    refresh_diag = (_refresh_lxc_pkg_cache_if_stale(vmid, family)
-                    if refresh_package_cache else {})
+    if not refresh_package_cache:
+        refresh_diag = {}
+    elif force_package_cache:
+        refresh_diag = _refresh_lxc_pkg_cache_if_stale(vmid, family, force=True)
+    else:
+        refresh_diag = _refresh_lxc_pkg_cache_if_stale(vmid, family)
 
     if family in ("debian", "ubuntu"):
         ok, stdout, err = _run_pct_pkg_listing(
@@ -1777,7 +1885,7 @@ def _check_coral_host(entry: dict) -> dict:
             "error": f"unknown coral variant: {variant}"}
 
 
-_CHECKERS: dict[str, Callable[[dict], dict]] = {
+_CHECKERS: dict[str, Callable[..., dict]] = {
     "oci_app": _check_oci_app,
     "nvidia_xfree86": _check_nvidia_xfree86,
     "coral_host": _check_coral_host,
@@ -1839,7 +1947,7 @@ def refresh_oci_app(app_id: str) -> Optional[dict]:
     return None
 
 
-def check_for_updates(force: bool = False) -> list[dict]:
+def check_for_updates(force: bool = False, force_package_cache: bool = False) -> list[dict]:
     """Run every type-specific checker over active items, persist
     the updated state, return the list of items that have an update
     available right now.
@@ -1849,8 +1957,13 @@ def check_for_updates(force: bool = False) -> list[dict]:
     available" line.
 
     ``force`` is kept for callers; the NVIDIA installer and OCI keep
-    their own caches.
+    their own caches. ``force_package_cache`` ("Check now") refreshes
+    every running CT's package index whatever its age.
     """
+    # Manual and scheduled checks share this entry point. Wake the VM
+    # inventory worker without doing any guest-agent work under the lock.
+    import vm_os_cache
+    vm_os_cache.request_refresh()
     updates_available: list[dict] = []
     successful_lxc_checks: list[tuple[int, int]] = []
     with _lock:
@@ -1875,7 +1988,8 @@ def check_for_updates(force: bool = False) -> list[dict]:
                 continue
             check_started_ns = time.time_ns() if it.get('type') == 'lxc' else None
             try:
-                result = checker(it)
+                result = (checker(it, force_package_cache=True)
+                          if force_package_cache and it.get('type') == 'lxc' else checker(it))
             except Exception as e:
                 print(f"[ProxMenux] managed_installs checker failed for "
                       f"{it.get('id')}: {e}")

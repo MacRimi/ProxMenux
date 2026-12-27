@@ -38,7 +38,7 @@ export default async function SettingsTabPage({
         colourRows: ColourRow[]
         thresholdRows: ThresholdRow[]
       }
-      lxcDetection: { whatRunsItems: string[] }
+      lxcDetection: { whatRunsItems: string[]; scheduleItems: string[] }
       storageExclusions: { items: string[] }
       interfaceExclusions: { items: string[] }
       notifications: { items: string[] }
@@ -56,6 +56,7 @@ export default async function SettingsTabPage({
   const colourRows = s.thresholds.colourRows
   const thresholdRows = s.thresholds.thresholdRows
   const whatRunsItems = s.lxcDetection.whatRunsItems
+  const scheduleItems = s.lxcDetection.scheduleItems
   const storageItems = s.storageExclusions.items
   const interfaceItems = s.interfaceExclusions.items
   const notificationItems = s.notifications.items
@@ -322,6 +323,19 @@ export default async function SettingsTabPage({
       <Callout variant="tip" title={t("lxcDetection.refreshTitle")}>
         {t.rich("lxcDetection.refreshBody", { code })}
       </Callout>
+
+      <h3 className="text-lg font-semibold mt-6 mb-3 text-gray-900">{t("lxcDetection.scheduleTitle")}</h3>
+      <p className="mb-4 text-gray-800 leading-relaxed">{t("lxcDetection.scheduleIntro")}</p>
+      <ul className="list-disc pl-6 mb-4 text-gray-800 leading-relaxed space-y-1">
+        {scheduleItems.map((_, idx) => (
+          <li key={idx}>{t.rich(`lxcDetection.scheduleItems.${idx}`, { strong, code })}</li>
+        ))}
+      </ul>
+
+      <h3 className="text-lg font-semibold mt-6 mb-3 text-gray-900">{t("lxcDetection.probeTitle")}</h3>
+      <p className="mb-4 text-gray-800 leading-relaxed">
+        {t.rich("lxcDetection.probeBody", { code })}
+      </p>
 
       <h3 className="text-lg font-semibold mt-6 mb-3 text-gray-900">{t("lxcDetection.toggleTitle")}</h3>
       <p className="mb-4 text-gray-800 leading-relaxed">

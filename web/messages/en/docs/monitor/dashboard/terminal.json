@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "ProxMenux Monitor — Dashboard: Terminal tab | ProxMenux Documentation",
-    "description": "Browser-based shell to the Proxmox host: up to 4 terminals at once with grid view, mobile-friendly keyboard helpers (ESC, TAB, arrows, Ctrl combos), an integrated commands cheatsheet powered by cheat.sh, JWT-protected."
+    "description": "Browser-based shell to the Proxmox host: up to 4 terminals at once with grid view, mobile-friendly keyboard helpers (ESC, TAB, SPACE, arrows, Ctrl combos), an integrated commands cheatsheet powered by cheat.sh, JWT-protected."
   },
   "header": {
     "title": "Dashboard: Terminal tab",
@@ -36,8 +36,8 @@
   "gridAlt": "ProxMenux Monitor Terminal tab — grid view with four host terminals running ls, network config, iftop and the ProxMenux main menu side by side",
   "gridCaption": "Grid view (4 / 4 terminals) — four independent host PTYs running in parallel: directory listing, <code>/etc/network/interfaces</code> on one side, <code>iftop</code> on another, and the ProxMenux main menu on the fourth. Switch between grid and tabs with the layout toggle in the toolbar.",
   "keyboard": {
-    "heading": "Mobile-friendly keyboard helpers",
-    "intro": "Phone and tablet keyboards usually don't expose ESC, TAB, the arrow keys or modifier combinations. Without them, navigating <code>vim</code>, <code>nano</code>, <code>htop</code> or any TUI menu is impossible. The Terminal tab solves that by rendering a row of touch-friendly buttons under the terminal whenever the device is small enough or touch-capable:",
+    "heading": "Terminal keyboard buttons",
+    "intro": "The Terminal tab, LXC console and interactive script windows share a key bar. By default, it appears below 768 px and on touchscreens from 768 to 1366 px. To show it on desktop too, go to Settings → Miscellaneous, click Edit, enable “Show terminal keyboard buttons on all devices” and save. This preference applies to the current browser. The Ctrl menu also lets you copy the selection and paste.",
     "headerButton": "Button",
     "headerSends": "Sends",
     "headerUse": "Typical use",
@@ -53,8 +53,13 @@
         "use": "Path autocompletion, field navigation in dialog/whiptail."
       },
       {
+        "button": "SPACE",
+        "sends": "\\x20",
+        "use": "Insert a space or toggle the highlighted item in a checklist."
+      },
+      {
         "button": "↑ ↓ ← →",
-        "sends": "\\x1bO[ABCD]",
+        "sends": "CSI: \\x1b[ + A/B/D/C · DECCKM: \\x1bO + A/B/D/C",
         "use": "Shell history, cursor movement, menu navigation."
       },
       {
@@ -68,9 +73,10 @@
         "useRich": true
       }
     ],
-    "ctrlIntro": "Three control sequences:",
+    "ctrlIntro": "Four control sequences:",
     "ctrlItems": [
       "<code>Ctrl+C</code> — cancel / interrupt the running command (<code>\\x03</code>).",
+      "<code>Ctrl+D</code> — send end of input (<code>\\x04</code>).",
       "<code>Ctrl+X</code> — exit <code>nano</code> (<code>\\x18</code>).",
       "<code>Ctrl+R</code> — reverse history search in bash (<code>\\x12</code>)."
     ],

@@ -100,6 +100,27 @@ class CheckTests(unittest.TestCase):
         self.assertFalse(result["incomplete"])
         self.assertIn("not counted", result["evidence"])
 
+    def test_host_archive_listed_under_a_guest_number_is_not_a_copy(self):
+        host = "backups:backup/hostcfg-pve-101-20260905_000000.tar.zst tar.zst backup 1024 101\n"
+        ctx = Context(lxc_configs={101: ""}, responses={("pvesm", "list", "backups"): (0, HEADER + host)})
+        result = evaluate(checks._last_backup_age, ctx)
+        self.assertEqual(result["affected"][0]["reason_key"], "noStoredBackup")
+        self.assertFalse(result["incomplete"])
+        ctx.responses[("pvesm", "list", "backups")] = (0, HEADER + self.backup() + host)
+        result = evaluate(checks._last_backup_age, ctx)
+        self.assertEqual(result["classification"], "conformant")
+        self.assertFalse(result["incomplete"])
+        self.assertIn("hostcfg-pve-101", result["evidence"])
+
+    def test_unknown_plugin_row_with_guest_number_is_not_a_missing_copy(self):
+        row = "backups:backup/custom-101-20260905_000000.img img backup 1024 101\n"
+        ctx = Context(lxc_configs={101: ""}, storages=[{"id": "backups", "type": "thirdparty", "content": "backup"}],
+                      responses={("pvesm", "list", "backups"): (0, HEADER + row)})
+        result = evaluate(checks._last_backup_age, ctx)
+        self.assertEqual(result["classification"], "unverified")
+        self.assertTrue(result["incomplete"])
+        self.assertEqual(result.get("affected", []), [])
+
     def test_backup_without_vmid_column_can_use_vzdump_identity(self):
         ctx = Context(lxc_configs={101: ""}, responses={
             ("pvesm", "list", "backups"): (0, HEADER + self.backup().rsplit(" ", 1)[0] + "\n")})
@@ -172,11 +193,15 @@ class CheckTests(unittest.TestCase):
         ctx = Context(storages=[{"id": "remote", "type": "pbs", "nodes": "other"}])
         self.assertIsNone(evaluate(checks._destination_reachable, ctx))
 
+    def pbs_snapshot(self, storage, age=0):
+        stamp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - age))
+        return f"{storage}:backup/ct/101/{stamp} pbs-ct backup 1024 101\n"
+
     def two_destinations(self):
         return Context(lxc_configs={101: ""}, storages=[
             {"id": name, "type": "pbs", "content": "backup"} for name in ("backups", "second")],
             vzdump_jobs="vzdump: first\n all 1\n storage backups\n schedule daily\nvzdump: second\n all 1\n storage second\n schedule weekly\n",
-            responses={("pvesm", "list", "backups"): (0, HEADER + self.backup())})
+            responses={("pvesm", "list", "backups"): (0, HEADER + self.pbs_snapshot("backups"))})
 
     def test_recent_pbs_cannot_mask_missing_second_destination(self):
         result = evaluate(checks._last_backup_age, self.two_destinations())
@@ -193,9 +218,9 @@ class CheckTests(unittest.TestCase):
 
     def test_each_destination_has_own_schedule(self):
         ctx = self.two_destinations()
-        ctx.responses[("pvesm", "list", "second")] = (0, HEADER + self.backup(age=3 * 86400))
+        ctx.responses[("pvesm", "list", "second")] = (0, HEADER + self.pbs_snapshot("second", age=3 * 86400))
         self.assertEqual(evaluate(checks._last_backup_age, ctx)["classification"], "conformant")
-        ctx.responses[("pvesm", "list", "second")] = (0, HEADER + self.backup(age=11 * 86400))
+        ctx.responses[("pvesm", "list", "second")] = (0, HEADER + self.pbs_snapshot("second", age=11 * 86400))
         self.assertEqual(evaluate(checks._last_backup_age, ctx)["affected"][0]["storage"], "second")
 
     def test_missing_target_configuration_is_reported(self):
@@ -497,17 +522,204 @@ class StoreTests(unittest.TestCase):
             self.assertNotIn("lxc_activity", store.get_run(without)["metadata"])
             self.assertEqual(probe.call_count, 2)
 
+    def test_guest_ssh_summary_counts_only_openssh_failure_records(self):
+        import subprocess
+        *command, script = engine.audit_lxc._SSH_FAILURES
+        self.assertIn("'/usr/bin/journalctl'", script)
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / "journalctl"
+            path.write_text("""#!/bin/sh
+echo "private diagnostic" >&2
+case " $* " in
+    *" --boot=0 "*) ;;
+    *) exit 1 ;;
+esac
+case "$*" in
+    *--output-fields=_BOOT_ID*) exec cat boot ;;
+    *--since=-24h*--reverse*--lines=201*--output=export*--output-fields=MESSAGE*"-t sshd -t sshd-session -t sshd-auth"*)
+        cat journal
+        test ! -f failed ;;
+    *) exit 1 ;;
+esac
+""")
+            path.chmod(0o700)
+
+            def read(data, ok=True):
+                (Path(root) / "journal").write_text(data)
+                result = subprocess.run([*command, script.replace("'/usr/bin/journalctl'", "'./journalctl'")],
+                                        cwd=root, capture_output=True, text=True, timeout=3)
+                self.assertEqual(result.returncode == 0, ok)
+                self.assertFalse(result.stderr)
+                if not ok:
+                    self.assertFalse(result.stdout)
+                return result.stdout
+
+            def record(message):
+                return f"__CURSOR=test\n_MESSAGE_ID=123\nMESSAGE={message}\n\n"
+
+            read("", ok=False)  # No readable journal.
+            (Path(root) / "boot").write_text("a" * 32 + "\n")
+            self.assertEqual(read(""), "0 0\n")
+            failed = record("Failed password for invalid user private from 192.0.2.1 port 42 ssh2")
+            accepted = record("Accepted publickey for private from 192.0.2.1 port 42 ssh2")
+            related = record("Invalid user private") + record("pam_unix(sshd:auth): authentication failure")
+            self.assertEqual(read(related + failed + accepted), "1 4\n")
+            self.assertEqual(read(accepted * 200 + failed), "0 201\n")
+            self.assertEqual(read(failed + accepted * 200), "1 201\n")
+            for bad in (failed[:-1], failed.replace("MESSAGE=", "MESSAGE\n"), "private\n",
+                        accepted * 202, record("failure\nMESSAGE=Failed password for X")):
+                read(bad, ok=False)
+            (Path(root) / "failed").touch()
+            read(accepted, ok=False)
+
+    def test_persisted_ssh_counts_never_turn_partial_logs_into_a_complete_result(self):
+        from io import StringIO
+
+        audit = engine.audit_lxc
+        selected = [c for c in engine.registered_checks() if c.check_id == audit.SSH_FAILURES]
+        targets = [{"vmid": i, "identity": "a" * 64} for i in (101, 102)]
+        absent = {audit.SSH_FAILURES: "absent"}
+        sample = {audit.SSH_FAILURES: (1, 201)}
+        with patch.object(engine, "registered_checks", return_value=selected), patch.object(
+                engine.AuditContext, "run", return_value=(0, "")), patch.object(
+                engine.AuditContext, "monitor_snapshot", {}), patch.object(
+                audit, "_inspect", side_effect=[sample, absent, absent, absent,
+                                               audit.native.ProbeError("PRIVATE"), absent]):
+            with self.assertNoLogs(), patch("sys.stdout", new_callable=StringIO) as out, patch(
+                    "sys.stderr", new_callable=StringIO) as err:
+                partial, missing, failed = [engine.run_assessment("full", lxc_targets=targets) for _ in range(3)]
+        self.assertNotIn("PRIVATE", out.getvalue() + err.getvalue())
+        finding, = store.get_findings(partial)
+        self.assertTrue(finding["incomplete"])
+        self.assertEqual(finding["classification"], "unverified")
+        self.assertEqual(finding["affected"][0]["classification"], "observation")
+        self.assertEqual(finding["affected"][0]["reason_key"], "lxcSshFailures")
+        self.assertEqual(finding["summary_params"], {"selected": "101", "found": 1,
+                         "counts": "101 (1/200)", "unread": 1})
+        self.assertEqual(store.get_findings(missing)[0]["classification"], "not_applicable")
+        self.assertEqual(store.get_findings(failed)[0]["classification"], "unverified")
+        self.assertNotIn("PRIVATE", json.dumps(store.get_findings(failed)))
+        self.assertNotIn("PRIVATE", json.dumps(store.get_run(failed)))
+
+    def test_guest_lynis_summary_does_not_export_warning_text(self):
+        import subprocess
+        *command, script = engine.audit_lxc._LYNIS
+        self.assertIn("'/var/log/lynis-report.dat'", script)
+        script = script.replace("'/var", "'fixture")
+        with tempfile.TemporaryDirectory() as root:
+            report = Path(root) / "fixture/log/lynis-report.dat"
+            report.parent.mkdir(parents=True)
+            def run():
+                return subprocess.run([*command, script], cwd=root, capture_output=True,
+                                      text=True, timeout=3)
+            self.assertEqual(run().stdout, "absent\n")
+            body = "lynis_tests_done=249\nhardening_index=64\nwarning[]=TEST|private|\n"
+            valid = body + "finish=true\n"
+            report.write_text(valid)
+            result = run()
+            self.assertEqual(result.returncode, 0)
+            self.assertEqual(result.stdout, f"{int(report.stat().st_mtime)} 64 1\n")
+            self.assertFalse(result.stderr)
+            for invalid in (body, valid + valid, valid.replace("249", "0"),
+                            valid.replace("private", "\x00"), valid[:-1]):
+                report.write_text(invalid)
+                self.assertNotEqual(run().returncode, 0)
+            target = report.with_suffix(".orig")
+            report.rename(target)
+            target.write_text(valid)
+            report.symlink_to(target)
+            self.assertNotEqual(run().returncode, 0)
+
+    def test_new_cgroup_without_kills_is_not_proof_of_recovery(self):
+        audit = engine.audit_lxc
+        selected = [c for c in engine.registered_checks() if c.check_id == audit.OOM]
+        targets = [{"vmid": 101, "identity": "a" * 64}]
+        with patch.object(engine, "registered_checks", return_value=selected), patch.object(
+                engine.AuditContext, "run", return_value=(0, "")), patch.object(
+                engine.AuditContext, "monitor_snapshot", {}), patch.object(
+                audit, "_inspect", side_effect=[{}, {audit.OOM: "lxcOomKilled"}, {}]):
+            clean, killed, restarted = [engine.run_assessment("full", lxc_targets=targets) for _ in range(3)]
+        self.assertEqual(len(engine.compare_runs(clean, killed)["new"]), 1)
+        comparison = engine.compare_runs(killed, restarted)
+        self.assertFalse(comparison["resolved"])
+        self.assertEqual(len(comparison["unverified"]), 1)
+
+    def test_vm_services_compare_only_the_same_instance(self):
+        audit = engine.audit_vm
+        selected = [c for c in engine.registered_checks() if c.check_id in (audit.FAILED, audit.RESTART)]
+        def run(identity):
+            return engine.run_assessment("full", vm_targets=[{"vmid": 200, "identity": identity * 64}])
+        failed = {engine.audit_lxc.FAILED: "lxcServiceFailed", engine.audit_lxc.RESTART: "lxcRestartAttempts"}
+        healthy = {engine.audit_lxc.FAILED: None, engine.audit_lxc.RESTART: None}
+        with patch.object(engine, "registered_checks", return_value=selected), patch.object(
+                engine.AuditContext, "run", return_value=(0, "")), patch.object(
+                engine.AuditContext, "monitor_snapshot", {}), patch.object(
+                audit, "_service_states", side_effect=[failed, healthy, healthy, None]) as probe:
+            self.assertEqual(store.get_findings(engine.run_assessment("full")), [])
+            probe.assert_not_called()
+            before, after, replacement, missing = run("a"), run("a"), run("b"), run("a")
+            self.assertEqual(probe.call_count, 4)
+            self.assertEqual(len(engine.compare_runs(before, after)["resolved"]), 2)
+            for other in (replacement, missing):
+                diff = engine.compare_runs(before, other)
+                self.assertFalse(diff["resolved"])
+                self.assertEqual(len(diff["unverified"]), 2)
+
+    def test_vm_lynis_comparison_requires_the_same_opted_in_instances(self):
+        audit = engine.audit_vm
+        selected = [c for c in engine.registered_checks() if c.check_id == audit.LYNIS]
+
+        def run(opted_in, identity="a"):
+            return engine.run_assessment("full", vm_targets=[
+                {"vmid": i, "identity": identity * 64, "lynis_report": i == opted_in} for i in (200, 201)])
+
+        now = int(time.time())
+        with patch.object(engine, "registered_checks", return_value=selected), patch.object(
+                engine.AuditContext, "run", return_value=(0, "")), patch.object(
+                engine.AuditContext, "monitor_snapshot", {}), patch.object(
+                engine.AuditContext, "policy", audit_policy.Policy()), patch.object(
+                audit, "_read", side_effect=[f"{now} 80 {n}\n" for n in (1, 0, 0, 0)]) as read:
+            self.assertEqual(store.get_findings(run(None)), [])
+            read.assert_not_called()
+            warning, clean, replacement, different = run(200), run(200), run(200, "b"), run(201)
+            self.assertEqual([call.args[1] for call in read.call_args_list], [200, 200, 200, 201])
+            self.assertEqual(len(engine.compare_runs(warning, clean)["resolved"]), 1)
+            for other in (replacement, different):
+                diff = engine.compare_runs(warning, other)
+                self.assertFalse(diff["resolved"])
+                self.assertEqual(len(diff["unverified"]), 1)
+
+    def test_vm_selection_is_ephemeral_and_reused_id_is_not_a_fix(self):
+        audit = engine.audit_vm
+        selected = [c for c in engine.registered_checks() if c.check_id == audit.SUPPORT]
+        def run(identity):
+            return engine.run_assessment("full", vm_targets=[{"vmid": 200, "identity": identity * 64}])
+        with patch.object(engine, "registered_checks", return_value=selected), patch.object(
+                engine.AuditContext, "run", return_value=(0, "")), patch.object(
+                engine.AuditContext, "monitor_snapshot", {}), patch.object(
+                engine.AuditContext, "read", return_value="version,release,eol\n10,2019-01-01,2020-01-01\n13,2025-01-01,2099-01-01\n"), patch.object(
+                audit, "_release", side_effect=[("debian", "10"), ("debian", "13"), ("debian", "13")]) as probe:
+            before, after, replacement = run("a"), run("a"), run("b")
+            plain = engine.run_assessment("full")
+            self.assertEqual(probe.call_count, 3)
+            self.assertNotIn("vm_targets", store.get_run(plain)["metadata"])
+            self.assertEqual(len(engine.compare_runs(before, after)["resolved"]), 1)
+            diff = engine.compare_runs(before, replacement)
+            self.assertFalse(diff["resolved"])
+            self.assertEqual(len(diff["unverified"]), 1)
+
     def test_guest_selection_is_persisted_and_different_targets_are_not_a_fix(self):
         audit = engine.audit_lxc
         selected = [c for c in engine.registered_checks() if c.check_id in audit.CHECKS]
-        affected = {audit.CHECK: "lxcKernelImage", audit.PARTIAL: "lxcPartialPackages"}
+        absent = {audit.FAIL2BAN: "absent"}
+        affected = {**absent, audit.CHECK: "lxcKernelImage", audit.PARTIAL: "lxcPartialPackages"}
         def run(*ids):
             targets = [{"vmid": i, "identity": "a" * 64} for i in ids]
             return engine.run_assessment("full", lxc_targets=targets or None)
         with patch.object(engine, "registered_checks", return_value=selected), patch.object(
                 engine.AuditContext, "run", return_value=(0, "")), patch.object(
                 engine.AuditContext, "monitor_snapshot", {}), patch.object(
-                audit, "_inspect", side_effect=[affected, {}, {}, affected, {}, {}, {}]) as probe:
+                audit, "_inspect", side_effect=[affected, absent, absent, affected, absent, absent, absent]) as probe:
             self.assertEqual(store.get_findings(run()), [])
             probe.assert_not_called()
             warning, swapped, different, fixed = run(101, 102), run(101, 102), run(102), run(101, 102)

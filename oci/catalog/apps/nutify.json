@@ -51,10 +51,10 @@
     "service_name": "nutify",
     "container_name": "nutify",
     "image": {
-      "reference": "dartsteven/nutify:0.3.0-amd64",
+      "reference": "dartsteven/nutify:latest-amd64",
       "registry": "docker.io",
       "repository": "dartsteven/nutify",
-      "tag": "0.3.0-amd64",
+      "tag": "latest-amd64",
       "digest": null,
       "pull_policy": "resolve-selected-tag-to-architecture-digest-at-install"
     },
@@ -252,7 +252,7 @@
     "services": [
       {
         "name": "nutify",
-        "image": "dartsteven/nutify:0.3.0-amd64",
+        "image": "dartsteven/nutify:latest-amd64",
         "is_main": true,
         "role": "frontend",
         "vmid_offset": 0,
@@ -260,7 +260,7 @@
         "frontend_network": true,
         "private_network": false,
         "compose": {
-          "image": "dartsteven/nutify:0.3.0-amd64",
+          "image": "dartsteven/nutify:latest-amd64",
           "container_name": "nutify",
           "restart": "always",
           "cap_add": [
@@ -366,6 +366,10 @@
         "source": "compose-metadata"
       }
     ],
+    "version_file": {
+      "path": "/app/nutify/version.txt",
+      "regex": "(?m)^VERSION = ([0-9]+(?:\\.[0-9]+)+)"
+    },
     "credentials": []
   },
   "proxmox": {
@@ -476,10 +480,10 @@
       },
       {
         "id": "per-architecture-tags",
-        "upstream_behavior": "The project publishes one tag per architecture (0.3.0-amd64, 0.3.0-mac-arm64, 0.3.0-raspberrypi5-arm64) instead of a multi-architecture manifest.",
-        "native_lxc_behavior": "The curated profile pins 0.3.0-amd64 for amd64 hosts.",
+        "upstream_behavior": "The project publishes one moving tag per architecture (latest-amd64, latest-mac-arm64, latest-raspberrypi5-arm64, latest-raspberrypi4-armv7) instead of a multi-architecture manifest.",
+        "native_lxc_behavior": "The curated profile uses latest-amd64 for amd64 hosts.",
         "reason": "One catalog entry can only name one image reference, and the project's own default is the amd64 tag.",
-        "behavioral_impact": "arm64 and arm hosts must replace the reference with the matching tag before installing; an amd64 host resolves the digest of 0.3.0-amd64.",
+        "behavioral_impact": "arm64 and arm hosts must replace the reference with the matching tag before installing; an amd64 host resolves the digest of latest-amd64 at every check.",
         "validation": "reviewed-from-upstream-compose"
       },
       {

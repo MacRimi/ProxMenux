@@ -22,7 +22,7 @@
           "p": "<strong>Run assessment</strong> starts a run with the profile selected in <strong>Report</strong>. The view shows the date of the last run and how long ago it was."
         },
         {
-          "p": "In Full audit or Quick diagnosis, choose <strong>Assess with LXC checks</strong> to check up to eight Debian or Ubuntu containers for kernel images, incomplete packages and Docker Engine packages in privileged containers. Only administrators can select containers, for this run only. Stopped or unreadable containers are marked unverified. The report flags releases whose standard support has ended or will end within 90 days. If the date is unknown, check the host’s distro-info-data package."
+          "p": "In Full audit or Quick diagnosis, choose <strong>Assess with LXC checks</strong> to check up to eight Debian or Ubuntu containers for kernel images, incomplete packages, Docker Engine packages in privileged containers, failed or repeatedly restarting systemd services, out-of-memory kills, TCP listeners on all interfaces, empty passwords, nftables input chains, the global SSH root policy, failure messages in entries tagged as OpenSSH, Fail2ban and existing Lynis reports. Only administrators can select containers, for this run only. Stopped or unreadable containers are marked unverified. The report flags releases whose standard support has ended or will end within 90 days. If the date is unknown, check the host’s distro-info-data package. Expand the Fail2ban finding to compare the service state, jails and active bans for each selected container at the time of the assessment. Each ban counts once per jail."
         }
       ]
     },
@@ -43,6 +43,9 @@
               ["Capacity and wear", "Growth margin, memory, space usage and the service life of the disks."]
             ]
           }
+        },
+        {
+          "p": "In Full audit or Quick diagnosis, administrators can choose <strong>Assess with VM checks</strong> instead of LXC checks. Select up to eight running Linux VMs with the QEMU guest agent enabled. The selection applies to one run only."
         },
         {
           "p": "The contents of each document are described in <reportsLink>Reports and comparisons</reportsLink>."
@@ -93,6 +96,9 @@
       "id": "lynis",
       "title": "Lynis",
       "blocks": [
+        {
+          "p": "For each selected VM, you can separately enable the reading of /var/log/lynis-report.dat for this assessment. Only the hardening index, warning count and report age are shown. The VM needs Perl. No Lynis scan runs in the VM, even if you run one on the host."
+        },
         {
           "p": "The security review uses the Lynis report of the host. When Lynis has not been run yet, or its report is older than the threshold of the policy, a dialog offers <strong>Run with Lynis</strong>, which takes a few minutes longer, or <strong>Run without Lynis</strong>, which uses the existing report."
         }

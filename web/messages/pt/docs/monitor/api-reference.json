@@ -188,7 +188,7 @@
       {
         "endpoint": "/api/vms/<vmid>/backups",
         "method": "GET",
-        "use": "Listar backups anteriores para um VM ou LXC em todos os armazenamentos alcançáveis."
+        "use": "Listar backups anteriores para um VM ou LXC em todos os armazenamentos alcançáveis. Somente os backups do PBS incluem o campo verification (ok, failed ou unknown). Use ?fresh=1 para ignorar o cache."
       }
     ],
     "syncVsAsyncTitle": "Dois tipos de ações",
@@ -370,6 +370,11 @@
         "use": "Séries temporais de CPU, memória e E/S de disco de um sistema convidado (RRD)."
       },
       {
+        "endpoint": "/api/qemu/<vmid>/journal",
+        "method": "GET",
+        "use": "Apenas para administradores com sessão iniciada. Obtenha o token da instância no anfitrião e use-o em <code>?key=journal&instance=TOKEN</code> para ler o registo da VM Linux através do agente QEMU."
+      },
+      {
         "endpoint": "/api/vms/<vmid>/logs",
         "method": "GET",
         "use": "Registros de tarefas recentes desse hóspede."
@@ -377,7 +382,17 @@
       {
         "endpoint": "/api/vms/<vmid>/backups",
         "method": "GET",
-        "use": "Backups salvas para este sistema convidado."
+        "use": "Lista os backups desta VM ou deste LXC. Se a resposta incluir <code>incomplete: true</code>, podem faltar backups mesmo que <code>total</code> seja zero. Tente novamente com <code>?fresh=1</code>."
+      },
+      {
+        "endpoint": "/api/vms/<vmid>/backups/packages",
+        "method": "GET",
+        "use": "Requer sessão de administrador. Indique storage e volid de um backup associado ao LXC. Devolve as operações recentes do dpkg posteriores ao backup."
+      },
+      {
+        "endpoint": "/api/vms/<vmid>/backups/compare",
+        "method": "GET",
+        "use": "Compara um backup com as configurações atuais ou com outro backup. Requer permissão de backup e os parâmetros kind (lxc ou qemu), storage e volid. Para comparar com outro backup em vez das configurações atuais, informe os dois parâmetros target_storage e target_volid. Retorna apenas os nomes das opções adicionadas, alteradas e removidas. A identidade é verificada por meta.uid ou, em sistemas antigos, pela data de criação (meta.ctime), que é menos confiável. Sem esses dados, a comparação fica indisponível."
       },
       {
         "endpoint": "/api/vms/<vmid>/control",
@@ -441,7 +456,7 @@
       {
         "endpoint": "/api/events",
         "method": "GET",
-        "use": "Tarefas e eventos recentes do cluster Proxmox a partir de <code>pvesh get /cluster/tasks</code>. Consulta: <code>?limit=</code> (padrão 50)."
+        "use": "Tarefas e eventos recentes do cluster Proxmox a partir de <code>pvesh get /cluster/tasks</code>. Consulta: <code>?limit=</code> (padrão 50). O parâmetro opcional <code>since_days</code> (1–90) filtra as tarefas pela hora de início antes de aplicar o limite."
       },
       {
         "endpoint": "/api/task-log/<upid>",

@@ -52,10 +52,10 @@
     "service_name": "valkey",
     "container_name": "valkey",
     "image": {
-      "reference": "valkey/valkey:9.1.2",
+      "reference": "valkey/valkey:latest",
       "registry": "docker.io",
       "repository": "valkey/valkey",
-      "tag": "9.1.2",
+      "tag": "latest",
       "digest": null,
       "pull_policy": "resolve-selected-tag-to-architecture-digest-at-install"
     },
@@ -101,7 +101,7 @@
     "services": [
       {
         "name": "valkey",
-        "image": "valkey/valkey:9.1.2",
+        "image": "valkey/valkey:latest",
         "is_main": true,
         "role": "dependency",
         "vmid_offset": 0,
@@ -109,7 +109,7 @@
         "frontend_network": true,
         "private_network": false,
         "compose": {
-          "image": "valkey/valkey:9.1.2",
+          "image": "valkey/valkey:latest",
           "restart": "unless-stopped",
           "ports": [
             "6379:6379/tcp"

@@ -294,8 +294,19 @@
 }
 
 @media (pointer: coarse) {
+  /* Keep column resizing available on tablets: use a wider touch target. */
   .resize {
-    display: none;
+    inset-inline-end: -12px;
+    width: 24px;
+  }
+
+  .resize::after {
+    width: 2px;
+    height: 18px;
+  }
+
+  .resize:active::after {
+    background: #3b82f6;
   }
 
   .row {

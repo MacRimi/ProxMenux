@@ -1474,8 +1474,12 @@
     },
     "files": {
       "title": "Filer",
+      "vmTitle": "VM-logg",
+      "vmHint": "Välj journalctl för att läsa systemloggen i Linux via QEMU:s gästagent. Loggarna kan innehålla känsliga uppgifter.",
+      "vmSelect": "Inga loggar från VM:n har lästs ännu.",
+      "vmError": "Loggen är inte tillgänglig. Kontrollera att VM:n körs, att QEMU:s gästagent tillåter guest-exec och att journalctl är installerat. Uppdatera för att försöka igen.",
       "hint": "Vissa systemfiler och loggar kan förhandsvisas i skrivskyddat läge.",
-      "select": "Välj en fil.",
+      "select": "Välj en fil för att förhandsvisa den. Du kan fälla ihop mapparna.",
       "empty": "Inga filer som stöds hittades.",
       "error": "Förhandsvisningen är inte tillgänglig. Uppdatera listan och försök igen.",
       "filter": "Filtrera rader",
@@ -1489,13 +1493,18 @@
       "copyHint": "Du kan redigera högst de första 200 raderna utan filter. LXC-behållaren ändras inte. Ladda ned kopian innan du lämnar sidan.",
       "exact": "Sök exakt text",
       "with": "Ersätt med",
+      "replaceOne": "Ersätt markering",
       "replace": "Ersätt alla",
+      "compare": "Jämför ändringar",
+      "compareHint": "− Rad i den ursprungliga förhandsvisningen · + Rad i den redigerade kopian",
+      "compareLimit": "Jämförelsen är begränsad till 1 000 rader per version. Du kan fortfarande ladda ned kopian.",
       "saveCopy": "Ladda ned kopia",
       "discard": "Kasta ändringarna i kopian?",
       "tooLong": "Resultatet överstiger 65 536 tecken.",
       "download": "Hämta synliga rader",
       "noLines": "Inga rader att visa.",
       "first": "Högst de första 200 raderna",
+      "journal": "Systemjournal · högst de 200 senaste posterna",
       "last": "Högst de sista 200 raderna"
     },
     "logs": {
@@ -1541,12 +1550,29 @@
     "backups": {
       "title": "Säkerhetskopieringar",
       "create": "Skapa säkerhetskopia",
+      "compare": "Jämför inställningar",
+      "compareFrom": "Utgå från säkerhetskopia",
+      "compareTo": "Jämför med",
+      "compareCurrent": "Aktuella inställningar",
+      "compareHint": "Ändringar i den aktuella konfigurationen sedan säkerhetskopian skapades. Jämförelsen gäller utvalda Proxmox-inställningar. Filer och diskinnehåll kontrolleras inte.",
+      "comparePairHint": "Jämför säkerhetskopian med aktuella inställningar eller en annan säkerhetskopia. Bara utvalda Proxmox-inställningar jämförs. Filer och diskinnehåll ingår inte.",
+      "compareSame": "Inga skillnader i de jämförda inställningarna.",
+      "compareChanged": "Urvalet har ändrats eller tillhör en annan maskin. Uppdatera listan och försök igen.",
+      "packageHistory": "Visa paketändringar",
+      "packageHint": "Läs upp till de 200 senaste paketåtgärderna sedan denna säkerhetskopia från dpkg.log på en aktiv LXC med Debian eller Ubuntu. Loggen kan vara ofullständig.",
+      "packageError": "Historiken är inte tillgänglig. Kontrollera typen av LXC, säkerhetskopians identitet och att loggen går att läsa.",
+      "packageEmpty": "Aktuell dpkg.log innehåller inga paketåtgärder sedan denna säkerhetskopia.",
+      "compareIdentity": "Proxmox kan inte bekräfta att de valda konfigurationerna tillhör denna VM eller LXC.",
+      "compareFailed": "Det gick inte att läsa de valda konfigurationerna. Kontrollera lagringen och försök igen.",
       "available": "Tillgängliga säkerhetskopior",
       "loading": "Laddar säkerhetskopior...",
       "empty": "Inga säkerhetskopior hittades",
       "emptyHint": "Skapa din första säkerhetskopia med knappen ovan",
       "refresh": "Uppdatera",
       "refreshFailed": "Det gick inte att uppdatera säkerhetskopiorna. Uppdatera igen för att bekräfta deras aktuella tillstånd.",
+      "partial": "Listan med säkerhetskopior är ofullständig. Vissa lagringsplatser kunde inte kontrolleras. Klicka på Uppdatera för att försöka igen.",
+      "stale": "Uppdateringen misslyckades. Den tidigare listan med säkerhetskopior visas. Klicka på Uppdatera för att försöka igen.",
+      "unavailable": "Det gick inte att kontrollera alla lagringsplatser för säkerhetskopior. Klicka på Uppdatera för att försöka igen.",
       "deleteSelected": "Ta bort markerade ({count})",
       "deletedCount": "{count} säkerhetskopior har tagits bort.",
       "unconfirmedCount": "Borttagning av {count} säkerhetskopior har inte bekräftats. Uppdatera listan och kontrollera Proxmox uppgifter innan du försöker igen.",
@@ -1554,6 +1580,9 @@
       "selectHint": "Välj oskyddade säkerhetskopior (upp till 20 per omgång)",
       "selectBackup": "Välj säkerhetskopia",
       "protected": "Skyddad",
+      "verificationOk": "Senaste PBS-verifieringen lyckades",
+      "verificationFailed": "Senaste PBS-verifieringen misslyckades",
+      "verificationUnknown": "Inget resultat från PBS-verifieringen",
       "confirmTitle": "Ta bort {count} säkerhetskopior?",
       "confirmDescription": "Dessa säkerhetskopieringsarkiv för VM/CT {vmid} kommer att tas bort permanent. Skyddade säkerhetskopior är undantagna. Detta tar inte bort gästen.",
       "deleting": "Väntar på att Proxmox ska slutföra borttagningen av de valda arkiven…",
@@ -1749,7 +1778,7 @@
         "log": "Loggning"
       },
       "reading": "Läser brandväggsdata...",
-      "guestChanged": "Den här gästen flyttade eller ändrade sig. Stäng dess detaljer och öppna den igen från listan.",
+      "guestChanged": "Den här virtuella maskinen eller LXC-containern har flyttats eller ändrats. Stäng detaljvyn och öppna den igen från listan.",
       "denied": "Du har inte behörighet att läsa dessa brandväggsdata.",
       "readError": "Kunde inte läsa brandväggsdata från Proxmox.",
       "stale": "Visar den senaste lyckade läsningen.",
@@ -1878,6 +1907,16 @@
       "notAvailableHint": "Konsolloggen konfigureras när ProxMenux installerar containern från dess OCI-avbild."
     },
     "ociUpdates": {
+      "pipeline": "Externt bygge",
+      "stable": "Stabil version",
+      "candidate": "Kandidat",
+      "window": "Planerad driftsättning",
+      "checks": {
+        "passed": "Externa kontroller godkända",
+        "failed": "Externa kontroller misslyckades",
+        "pending": "Väntar på externa kontroller"
+      },
+      "reportOnly": "Endast för information. Manuella och schemalagda uppdateringar använder fortfarande den konfigurerade avbilden.",
       "blockUpdates": "Blockera uppdateringar",
       "updatesBlocked": "Uppdateringar blockerade",
       "protectionHelp": "Blockerar manuella och schemalagda uppdateringar för hela applikationen. Schemat sparas och du fortsätter att få aviseringar.",
@@ -2213,6 +2252,13 @@
       "osDockerScope": "OS-uppdateringar omfattar även Docker när det är installerat som systempaket.",
       "unverifiedTargetsHelp": "För vissa valda objekt är det inte verifierat om en uppdatering finns. Vid start körs de valda uppdateringsmetoderna även utan en bekräftad ny version.",
       "dockerImageMethod": "Docker-avbildning"
+    },
+    "checkNow": {
+      "button": "Kontrollera nu",
+      "checking": "Kontrollerar…",
+      "busy": "En kontroll pågår redan.",
+      "cooldown": "En kontroll kördes för mindre än 5 minuter sedan. Försök igen senare.",
+      "failed": "Det gick inte att starta kontrollen."
     },
     "appEditor": {
       "methodOciImage": "OCI-avbild (installerad av ProxMenux)",
@@ -2612,6 +2658,7 @@
       "columns": {
         "name": "Namn",
         "type": "Skriv · ID",
+        "imageOs": "Avbild / OS",
         "state": "Status",
         "tags": "Taggar",
         "ip": "IP-adress",
@@ -2630,6 +2677,7 @@
       "expandVisible": "Expandera synligt",
       "collapseVisible": "Kollaps synlig",
       "visibleColumns": "Synliga kolumner",
+      "imageOsHelp": "Containeravbild eller operativsystem för den virtuella maskinen eller LXC-containern",
       "keepIdentity": "Håll namn eller typ · ID synligt.",
       "expandGuest": "Expandera {name}",
       "collapseGuest": "Komprimera {name}",
@@ -2834,7 +2882,17 @@
       "enableLabel": "Aktivera LXC-uppdateringsdetektering",
       "loadFailed": "Det gick inte att ladda inställningen för LXC-uppdateringsdetektering.",
       "saveFailed": "Det gick inte att spara inställningen för upptäckt av LXC-uppdatering.",
-      "purgedMessage": "{count} LXC-poster har tagits bort från registret. Om detektering återaktiveras kommer de att fyllas på igen vid nästa skanningscykel."
+      "purgedMessage": "{count} LXC-poster har tagits bort från registret. Om detektering återaktiveras kommer de att fyllas på igen vid nästa skanningscykel.",
+      "intervalLabel": "Automatiskt kontrollintervall",
+      "everyHours": "Var {hours}:e timme",
+      "anchorLabel": "Starttid (valfritt)",
+      "anchorHelp": "Värdens lokala tid. Lämna tomt för att räkna varje kontroll från den föregående.",
+      "lastCheck": "Senaste kontroll: {time}",
+      "nextCheck": "Nästa automatiska kontroll: {time}",
+      "never": "aldrig",
+      "soon": "snart",
+      "probeInfo": "Uppdateringar som tillämpas utanför ProxMenux, som apt upgrade i en container, upptäcks inom 15 minuter.",
+      "scheduleSaveFailed": "Det gick inte att spara kontrollschemat."
     },
     "githubApi": {
       "title": "GitHub API",
@@ -3456,6 +3514,11 @@
       "notConnected": "Inte ansluten",
       "saveFailed": "Kunde inte spara diskutslag.",
       "help": "En exkluderad disk får ingen schemalagd temperatur eller SMART läser - inte ens en power-mode fråga - så det lämnas helt ensam. Öppna SMART-detaljerna läser det fortfarande."
+    },
+    "miscellaneous": {
+      "title": "Övrigt",
+      "description": "Visa ESC, TAB, SPACE, piltangenter, Enter och Ctrl även i webbläsare på datorer, utöver mobiltelefoner och surfplattor.",
+      "showTerminalKeys": "Visa terminalens tangenter på alla enheter"
     },
     "storageDisplay": {
       "title": "Storage Display",
@@ -4647,7 +4710,8 @@
     },
     "errors": {
       "connectFailed": "Kunde inte ansluta till servern.",
-      "loadFailed": "Det gick inte att ladda loggarna. Försök igen."
+      "loadFailed": "Det gick inte att ladda loggarna. Försök igen.",
+      "eventsFailed": "Det gick inte att ladda Proxmox-händelserna. Systemloggarna visas utan dem."
     },
     "cards": {
       "totalEntries": "Totalt antal poster",
@@ -4882,9 +4946,11 @@
       "checkHostUpdates": "Kontrollera nu efter värduppdateringar — raden Tillgängliga uppdateringar på instrumentpanelen och uppdateringslistan läser vid behov in värdens paketlistor igen och räknar om uppdateringarna.",
       "intelIgpuSriov": "SR-IOV för Intel-iGPU — en Intel-iGPU som stöds blir upp till 7 virtuella GPU:er för VM:ar med kärnans drivrutin, från GPU-menyn eller GPU-kortet i Monitor, medan iGPU:n finns kvar för värden och dess LXC-containrar.",
       "requireOidc": "Kräv OpenID Connect — en administratör som loggat in med OpenID Connect kan göra det till det enda sättet att logga in på Monitor, och ProxMenux-menyn på värden kan återställa inloggning med lösenord om leverantören slutar fungera (bidraget av @jcastro).",
-      "lxcFiles": "Fliken Filer för LXC-containrar — en administratör kan förhandsgranska utvalda logg- och systemfiler i en körande LXC, skrivskyddat, och söka i dem med en träffräknare (bidraget av @jcastro).",
-      "lxcPackageAudit": "LXC-paket i Granskning och rapporter — en granskning kan kontrollera utvalda körande Debian- och Ubuntu-LXC:er efter installerade kärnavbilder och ofullständiga paketinstallationer, och noterar Docker Engine i en privilegierad LXC (bidraget av @jcastro).",
-      "ociImageTag": "Byt avbildningstagg för OCI-appar — under Hantera installerade OCI-program i ProxMenux-menyn flyttas en fristående applikation som stöds till en annan tagg av samma avbildning, till exempel en nyare fast version, som en uppdatering med backup och återställning (bidraget av @jcastro)."
+      "lxcFiles": "Fliken Filer för LXC-containrar — en administratör kan förhandsgranska utvalda logg- och systemfiler samt systemjournalen i en körande LXC, skrivskyddat, filtrera journalen efter tjänst och prioritet, söka i dem med träffräknare, följa en logg och hämta de synliga raderna. Redigera kopia stegar mellan träffar och ersätter den markerade eller alla i en lokal kopia på upp till 200 rader; inget skrivs till containern (bidraget av @jcastro).",
+      "guestBackupChecks": "PBS-verifiering och jämförelse av inställningar på fliken Säkerhetskopieringar — varje PBS-säkerhetskopia av en VM eller LXC visar resultatet av den senaste verifieringen, och Jämför inställningar visar vilka inställningar som lagts till, ändrats eller tagits bort mellan en säkerhetskopia och de aktuella inställningarna eller en annan säkerhetskopia, utan deras värden (bidraget av @jcastro).",
+      "lxcPackageAudit": "LXC-kontroller i Granskning och rapporter — en granskning kan kontrollera utvalda körande Debian- och Ubuntu-LXC:er, skrivskyddat, efter paket, OS-support, misslyckade eller omstartande tjänster, Fail2ban, SSH-inloggning som root och misslyckade SSH-autentiseringar, nftables, TCP-tjänster på alla gränssnitt, tomma lösenord och befintliga Lynis-rapporter (bidraget av @jcastro).",
+      "ociImageTag": "Byt avbildningstagg för OCI-appar — under Hantera installerade OCI-program i ProxMenux-menyn flyttas en fristående applikation som stöds till en annan tagg av samma avbildning, till exempel en nyare fast version, som en uppdatering med backup och återställning (bidraget av @jcastro).",
+      "terminalKeyBar": "Terminalens tangentfält på alla enheter — fliken Terminal, LXC-konsolen och interaktiva skriptfönster har samma tangentfält med ESC, TAB, piltangenter, Enter och Ctrl-kortkommandon. Det visas på mobiltelefoner och pekplattor, och under Inställningar → Övrigt kan det visas även i webbläsare på datorer (bidraget av @jcastro)."
     }
   },
   "network": {
@@ -7103,6 +7169,10 @@
     ]
   },
   "scriptTerminal": {
+    "arrowUp": "Pil upp",
+    "arrowDown": "Pil ned",
+    "arrowLeft": "Pil vänster",
+    "arrowRight": "Pil höger",
     "processing": "Bearbetar...",
     "controlSequences": "Kontrollsekvenser",
     "cancelInterrupt": "Avbryt/avbryt",
@@ -7337,12 +7407,39 @@
         "replicationOverdue": "Äldre än jobbets eget schema tillåter",
         "retentionNotDeclared": "Ingen lagringstid deklarerad; varje kopia behålls",
         "retentionOnServer": "Gallras på säkerhetskopieringsservern, av jobb noden inte kan läsa",
+        "lxcFail2banRunning": "Tjänsten körs",
+        "lxcFail2banAbsent": "Paketet är inte installerat",
+        "lxcFail2banInactive": "Fail2ban är installerat men tjänsten är inaktiv",
+        "lxcFail2banFailed": "Fail2ban-tjänsten har misslyckats",
+        "lxcFail2banCountsUnknown": "Tjänsten körs men antalet jails och blockeringar kunde inte verifieras",
+        "lxcFail2banUnknown": "Det gick inte att verifiera paketets eller tjänstens status",
+        "lxcSshUnknown": "Kunde inte verifiera OpenSSH-serverns paket eller policy",
+        "lxcSshRootYes": "PermitRootLogin är globalt satt till yes",
+        "lxcSshFailures": "Poster märkta med OpenSSH innehåller meddelanden om misslyckade inloggningar",
+        "lxcSshLimited": "Endast de senaste 200 posterna märkta med OpenSSH granskades",
+        "lxcSshNoEntries": "Inga poster märkta med OpenSSH hittades för perioden",
+        "lxcSshJournalUnknown": "Det gick inte att läsa eller verifiera journalposter märkta med OpenSSH",
+        "lxcTcpWildcard": "En TCP-tjänst lyssnar på alla IPv4- eller IPv6-gränssnitt",
+        "lxcTcpWildcardUnknown": "Kunde inte kontrollera lyssnande TCP-tjänster",
+        "lxcEmptyPassword": "Minst ett konto saknar lösenord",
+        "lxcEmptyPasswordUnknown": "Kunde inte kontrollera status för lokala lösenord",
+        "lxcNftUnknown": "Kunde inte verifiera nftables-paketet eller dess regler",
+        "lxcNftEmpty": "Inga inkommande regler eller förvald drop-policy hittades i nftables",
         "lxcKernelImage": "Ett paket med en kärnavbild är installerat",
         "lxcPrivilegedDocker": "Docker Engine-paket installerat i en privilegierad container",
         "lxcPartialPackages": "Ett paket har inte installerats eller konfigurerats klart",
         "lxcSupportSoon": "Standardsupporten för {release} upphör {date}.",
         "lxcSupportEnded": "Standardsupporten för {release} upphörde {date}.",
         "lxcSupportUnknown": "Det gick inte att verifiera versionen eller supportperioden.",
+        "lxcServiceFailed": "Minst en systemd-tjänst har statusen failed",
+        "lxcServiceUnknown": "Det gick inte att kontrollera statusen för systemd-tjänsterna",
+        "lxcRestartAttempts": "En tjänst väntar på ett nytt försök efter flera omstarter",
+        "lxcLynisWarnings": "Rapporten innehåller varningar",
+        "lxcLynisMissing": "Ingen Lynis-rapport hittades",
+        "lxcLynisOld": "Lynis-rapporten är för gammal",
+        "lxcLynisUnknown": "Det gick inte att verifiera Lynis-rapporten",
+        "lxcOomKilled": "En process avslutades på grund av minnesbrist",
+        "lxcOomUnknown": "Det gick inte att läsa räknaren för processer som avslutats på grund av minnesbrist",
         "lxcStopped": "Containern är stoppad. Ingen kontroll gjordes.",
         "lxcUnreadable": "Containern har ändrats eller paketuppgifterna är inte tillgängliga",
         "runsPrivileged": "Körs privilegierat och delar värdens användarnamnrymd",
@@ -7356,6 +7453,8 @@
         "verificationFailedWithFallback": "Verifieringen läste den senaste kopian och den var inte intakt; en tidigare kopia verifierades",
         "verificationNotRun": "Inget verifieringsjobb har läst tillbaka den här kopian"
       },
+      "fail2banJails": "Jails",
+      "fail2banBans": "Aktiva blockeringar",
       "lynisTest": "Test",
       "lynisWarning": "Varning",
       "couldNotRead": "Kunde inte läsas",
@@ -7661,6 +7760,55 @@
         }
       },
       "guests": {
+        "lxc_fail2ban": {
+          "title": "Fail2ban i LXC",
+          "rationale": "Kontrollerar det valfria paketet Fail2ban och dess tjänst. När tjänsten körs räknas varje blockering en gång per jail. Inga IP-adresser sparas.",
+          "summary": {
+            "result": "LXC {selected} · Körs {running} · Paket saknas {absent} · Inaktiv eller misslyckad {found} · Ej verifierad {unread}",
+            "counts": "LXC {selected} · Körs (jails/blockeringar) {running} · Paket saknas {absent} · Inaktiv eller misslyckad {found} · Ej verifierad {unread}",
+            "evaluationFailed": "Kontrollen kunde inte utvärderas"
+          }
+        },
+        "lxc_ssh_root": {
+          "title": "SSH-inloggning som root i LXC",
+          "rationale": "Läser PermitRootLogin med sshd -T när OpenSSH-servern är installerad. Inloggning beror också på Match-block, autentiseringsmetoder och tjänstens status. På Ubuntu med socketaktivering misslyckas sshd -T tills den första anslutningen startar tjänsten, så resultatet förblir ej verifierat.",
+          "summary": {
+            "result": "LXC {selected} · Ja (antal) {found} · Begränsad {restricted} · Nej {disabled} · Paket saknas {absent} · Ej verifierat (antal) {unread}",
+            "evaluationFailed": "Kontrollen kunde inte utvärderas"
+          }
+        },
+        "lxc_ssh_failures": {
+          "title": "Meddelanden om misslyckade SSH-inloggningar i LXC",
+          "rationale": "Granskar upp till 200 av de senaste journalposterna märkta med OpenSSH sedan senaste start, högst 24 timmar bakåt. Märkningen bekräftar inte ursprunget. Ett enstaka felmeddelande är inget bevis för en attack.",
+          "summary": {
+            "result": "LXC {selected} · LXC med felmeddelanden {found} · VMID (meddelanden/granskade poster) {counts} · LXC med ofullständigt eller ej verifierat resultat {unread}",
+            "evaluationFailed": "Kontrollen kunde inte utvärderas"
+          }
+        },
+        "lxc_wildcard_tcp": {
+          "title": "TCP-tjänster på alla LXC-gränssnitt",
+          "rationale": "Kontrollerar lokala TCP-uttag med ss. Att en tjänst lyssnar på alla gränssnitt innebär inte att den kan nås utifrån. Adresser och portar sparas inte.",
+          "summary": {
+            "result": "LXC {selected} · Antal som lyssnar på alla gränssnitt {found} · Inga träffar i LXC {none} · Ej verifierade {unread}",
+            "evaluationFailed": "Kontrollen kunde inte utvärderas"
+          }
+        },
+        "lxc_empty_passwords": {
+          "title": "Tomma lösenord i LXC",
+          "rationale": "Räknar konton som passwd markerar med NP i behållaren. Låsta lösenord räknas inte. Inga kontonamn visas och inga inloggningsförsök görs.",
+          "summary": {
+            "result": "LXC {selected} · Antal med tomma lösenord {found} · Inga träffar i LXC {none} · Ej verifierade {unread}",
+            "evaluationFailed": "Kontrollen kunde inte utvärderas"
+          }
+        },
+        "lxc_nft_input": {
+          "title": "Indatakedjor i nftables för LXC",
+          "rationale": "Söker efter regler eller en drop-policy i indatakedjor för IPv4 eller IPv6. Bedömer inte det faktiska skyddet, andra brandväggar eller Proxmox-regler.",
+          "summary": {
+            "result": "LXC {selected} · Med regler eller drop {present} · Antal utan båda {found} · Ej verifierat {unread}",
+            "evaluationFailed": "Kontrollen kunde inte utvärderas"
+          }
+        },
         "lxc_kernel_images": {
           "title": "Kärnavbilder i LXC",
           "rationale": "Containrar använder värdens kärna. Paket av typen linux-image som installerats i en container kan störa uppgraderingar.",
@@ -7677,6 +7825,14 @@
             "evaluationFailed": "Kontrollen kunde inte utvärderas"
           }
         },
+        "vm_release_support": {
+          "title": "Standardsupport för operativsystem i virtuella maskiner",
+          "rationale": "Kontrollerar om standardsupporten har upphört eller upphör inom 90 dagar enligt distro-info-data på värden. Kontrollen omfattar inte utökad support via Debian LTS, ELTS eller Ubuntu Pro.",
+          "summary": {
+            "result": "VM {selected} · Supporten har upphört eller upphör snart {found} · Ej verifierade {unread}",
+            "evaluationFailed": "Kontrollen kunde inte utvärderas"
+          }
+        },
         "lxc_release_support": {
           "title": "Standardsupport för operativsystemet i LXC",
           "rationale": "Kontrollerar om standardsupporten har upphört eller upphör inom 90 dagar enligt distro-info-data på värden. Kontrollen omfattar inte utökad support via Debian LTS, ELTS eller Ubuntu Pro.",
@@ -7690,6 +7846,62 @@
           "rationale": "Kontrollerar om dpkg rapporterar något paket som bara delvis installerat eller konfigurerat i de valda containrarna. Om en åtgärd pågår kan du kontrollera igen när den är klar.",
           "summary": {
             "result": "LXC {selected} · Med ofullständiga paket {found} · Ej verifierade {unread}",
+            "evaluationFailed": "Kontrollen kunde inte utvärderas"
+          }
+        },
+        "vm_failed_services": {
+          "title": "Misslyckade systemd-tjänster i virtuella maskiner",
+          "rationale": "Kontrollerar om någon inläst systemtjänst har statusen failed. Tjänsternas namn sparas inte.",
+          "summary": {
+            "result": "VM {selected} · VM:ar med misslyckade tjänster {found} · Ej verifierade {unread}",
+            "evaluationFailed": "Kontrollen kunde inte utvärderas"
+          }
+        },
+        "lxc_failed_services": {
+          "title": "Systemd-tjänster som har misslyckats i LXC",
+          "rationale": "Kontrollerar om någon inläst systemtjänst har statusen failed. Tjänsternas namn sparas inte.",
+          "summary": {
+            "result": "LXC {selected} · Behållare med misslyckade tjänster {found} · Ej verifierade {unread}",
+            "evaluationFailed": "Kontrollen kunde inte utvärderas"
+          }
+        },
+        "vm_restart_attempts": {
+          "title": "Upprepade omstarter av systemd-tjänster i virtuella maskiner",
+          "rationale": "Söker efter tjänster som redan har startats om automatiskt minst tre gånger och väntar på en ny automatisk omstart efter ett fel. En ögonblicksbild bevisar inte en ständig omstartsloop.",
+          "summary": {
+            "result": "VM {selected} · Med väntande omstartsförsök {found} · Ej verifierade {unread}",
+            "evaluationFailed": "Kontrollen kunde inte utvärderas"
+          }
+        },
+        "lxc_restart_attempts": {
+          "title": "Upprepade omstarter av systemd-tjänster i LXC",
+          "rationale": "Söker efter tjänster som redan har startats om automatiskt minst tre gånger och väntar på en ny automatisk omstart efter ett fel. En ögonblicksbild bevisar inte en ständig omstartsloop.",
+          "summary": {
+            "result": "LXC {selected} · Behållare med nya försök {found} · Ej verifierade {unread}",
+            "evaluationFailed": "Kontrollen kunde inte utvärderas"
+          }
+        },
+        "vm_lynis_report": {
+          "title": "Lynis-rapporter i virtuella maskiner",
+          "rationale": "Visar härdningsindex, antal varningar och rapportens ålder. Samma åldersgräns gäller som på värden. Kontrollen gäller inte om rapporter saknas.",
+          "summary": {
+            "result": "VM {selected} · Index/varningar/ålder i dagar per VM {reports} · VM med aktuella varningar {found} · Ej verifierade {unread}",
+            "evaluationFailed": "Kontrollen kunde inte utvärderas"
+          }
+        },
+        "lxc_lynis_report": {
+          "title": "Lynis-rapporter i LXC",
+          "rationale": "Visar härdningsindex, antal varningar och rapportens ålder. Samma åldersgräns gäller som på värden. Kontrollen gäller inte om rapporter saknas.",
+          "summary": {
+            "result": "LXC {selected} · Index/varningar/ålder i dagar per LXC {reports} · LXC med aktuella varningar {found} · Ej verifierade {unread}",
+            "evaluationFailed": "Kontrollen kunde inte utvärderas"
+          }
+        },
+        "lxc_oom_kills": {
+          "title": "Processer avslutade på grund av minnesbrist i LXC",
+          "rationale": "Läser värdens cgroup v2-räknare sedan containerns aktuella kontrollgrupp skapades. Den visar inte om en omstart har skett eller vad som orsakade den.",
+          "summary": {
+            "result": "LXC {selected} · Med avslutade processer på grund av minnesbrist {found} · Ej verifierade {unread}",
             "evaluationFailed": "Kontrollen kunde inte utvärderas"
           }
         },
@@ -8322,9 +8534,10 @@
     "activity": {
       "title": "Valda LXC",
       "changed": "LXC med ändringar",
-      "notice": "Rapporten sparar konfigurationens kontrollsummor, en identifierare för den aktuella containerinstansen och antalet processer som avslutats på grund av minnesbrist. TLS-kontrollen är valfri för varje LXC.",
+      "notice": "Rapporten sparar konfigurationens kontrollsummor, en identifierare för den aktuella containerinstansen och antalet processer som avslutats på grund av minnesbrist. Den sparar även beräknad starttid och typen av eventuell matchande start- eller omstartsuppgift. TLS-kontrollen är valfri för varje LXC.",
       "tlsOpt": "Kontrollera standardcertifikatet för TLS på 127.0.0.1:443 i LXC {id}",
       "oom": "Avslutade på grund av minnesbrist · {count}",
+      "oomIncrease": "Avslutade på grund av minnesbrist sedan referensgranskningen · +{count}",
       "unread": "Aktivitet saknas",
       "expired": "TLS har gått ut · {date}",
       "soon": "TLS går ut inom 30 dagar · {date}",
@@ -8341,8 +8554,11 @@
       "modified": "Ändrade inställningar",
       "firewallOn": "Brandväggsalternativ aktiverat på gränssnittet",
       "firewallOff": "Brandväggsalternativ inaktiverat på gränssnittet",
+      "started": "Beräknad starttid {date}",
+      "vzstart": "Startuppgift i PVE",
+      "vzreboot": "Omstartsuppgift i PVE",
       "nodeBoot": "Värden har startats om",
-      "note": "OOM-räknaren gäller aktuell cgroup. Ändringar jämförs med samma VMID i referensgranskningen. En ny process i sig visar inte varför behållaren startades om."
+      "note": "OOM-räknaren gäller aktuell cgroup. Ändringar jämförs med samma VMID i referensgranskningen. Att en uppgift sammanfaller med starten visar inte orsaken."
     },
     "comparison": {
       "loading": "Jämför med referenskörningen…",
@@ -8380,11 +8596,28 @@
       "bodyNotRun": "Lynis är installerad men har inte körts ännu. Kör det nu slutför säkerhetsgranskningen, men processen kan ta några minuter.",
       "bodyStale": "Lynis-rapporten är {days} dagar gammal. Du kan köra det nu för att uppdatera data (det tar lite längre) eller fortsätta med den befintliga rapporten."
     },
+    "vm": {
+      "lynisHostOnly": "Valet gäller endast värden. Lynis körs inte i de virtuella maskinerna.",
+      "lynisOpt": "Läs den befintliga Lynis-rapporten på VM {id} utan att starta Lynis",
+      "run": "Utvärdera med VM-kontroll",
+      "title": "VM-kontroller",
+      "description": "Bara för den här granskningen läser QEMU:s gästagent /etc/os-release för att kontrollera ordinarie support för Debian och Ubuntu och frågar systemd om misslyckade tjänster och upprepade automatiska omstarter i valda Linux-VM:ar. Om uppgifter saknas för en kontroll markeras den som ej verifierad.",
+      "select": "Välj upp till {limit} virtuella maskiner",
+      "empty": "Inga Linux-maskiner med aktiverad gästagent körs på den här noden.",
+      "unavailable": "Kunde inte läsa in listan över virtuella maskiner."
+    },
     "lxc": {
       "run": "Utvärdera med LXC-kontroll",
-      "title": "Paket och systemstöd i LXC",
-      "description": "Endast vid denna granskning kontrolleras de valda Debian- och Ubuntu-containrarna för kärnavbilder, ofullständiga paketinstallationer och, i privilegierade containrar, Docker Engine-paket. Kontrollen läser bara data. Stoppade containrar startas inte. Kontrollen omfattar även operativsystemets standardsupport.",
+      "title": "LXC-kontroller",
+      "description": "Endast vid denna granskning kontrolleras de valda Debian- och Ubuntu-containrarna för kärnavbilder, ofullständiga paketinstallationer och, i privilegierade containrar, Docker Engine-paket. Kontrollen läser bara data. Stoppade containrar startas inte. Kontrollen omfattar även misslyckade tjänster, upprepade automatiska omstarter och processer som avslutats på grund av minnesbrist. Kontrollen omfattar även operativsystemets standardsupport.",
+      "wildcardTcp": "Kontrollerar om TCP-tjänster lyssnar på alla gränssnitt.",
+      "emptyPasswords": "Söker efter lokala konton med tomma lösenord.",
+      "lynisReport": "Läs befintliga rapporter utan att köra Lynis.",
+      "nftInput": "Kontrollerar även indatakedjor i nftables.",
+      "sshRoot": "Läser även den globala OpenSSH-policyn för root.",
+      "sshFailures": "Räknar felmeddelanden i journalposter märkta med OpenSSH.",
       "select": "Välj högst {limit} containrar",
+      "fail2ban": "Om Fail2ban är installerat kontrolleras tjänsten och antalet jails och aktiva blockeringar.",
       "empty": "Inga lämpliga Debian- eller Ubuntu-containrar på den här noden.",
       "unavailable": "Det gick inte att läsa in listan över containrar."
     },

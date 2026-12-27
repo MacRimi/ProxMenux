@@ -13,6 +13,7 @@ import sys
 import tempfile
 
 PYTHON_FILES = (
+    "tests/test_system_log_events.py",
     "tests/test_host_update_jobs.py",
     "tests/test_host_update_platform.py",
     "tests/test_host_update_transport.py",
@@ -25,6 +26,7 @@ PYTHON_FILES = (
     "tests/test_host_update_packaging.py",
     "tests/test_host_update_version.py",
     "tests/test_lxc_update_jobs.py",
+    "tests/test_oci_pipeline_status.py",
     "tests/test_post_install_i18n.py",
     "tests/test_remaining_cli_i18n.py",
     "AppImage/scripts/tests/test_pbs_i18n.py",
@@ -42,10 +44,12 @@ PYTHON_FILES = (
     "tests/test_audit_safety_wording.py",
     "tests/test_audit_policy.py",
     "tests/test_audit_report.py",
+    "tests/test_audit_api.py",
     "tests/test_audit_catalog.py",
     "tests/storage/test_nvme_status_message.py",
     "tests/test_fastfetch_config_generation.py",
     "tests/test_notification_active_payloads.py",
+    "tests/test_proxmenux_update_flags.py",
     "tests/test_guest_snapshots.py",
     "AppImage/scripts/tests/test_guest_snapshot_delivery.py",
     "tests/test_security_health_notifications.py",
@@ -78,6 +82,9 @@ PYTHON_FILES = (
     "AppImage/scripts/tests/test_intel_gpu_xe_and_sriov.py",
     "tests/test_intel_sriov_scripts.py",
     "tests/lxc_updates/test_docker_repo_digests.py",
+    "tests/lxc_updates/test_observed_state.py",
+    "AppImage/scripts/tests/test_lxc_update_schedule.py",
+    "AppImage/scripts/tests/test_lxc_change_probe.py",
 )
 NODE_FILES = (
     "AppImage/tests/access-capabilities.cjs",
@@ -90,6 +97,7 @@ NODE_FILES = (
     "tests/test_proxmenux_version_row.cjs",
     "tests/test_lxc_update_jobs.cjs",
     "tests/lxc_updates/test_lxc_remove_ui.cjs",
+    "tests/lxc_updates/test_observed_state_ui.cjs",
     "tests/test_api_import_boundaries.cjs",
     "tests/test_api_errors.cjs",
     "tests/test_optimization_labels.cjs",
@@ -118,12 +126,16 @@ NODE_FILES = (
     "tests/test_storage_cleanup.cjs",
     "tests/test_health_text.cjs",
     "tests/test_guest_snapshots.cjs",
+    "tests/test_guest_image_os.cjs",
+    "tests/lxc_updates/test_vm_control_ui.cjs",
     "tests/test_overview_chart_axis_gutters.cjs",
     "tests/test_lxc_terminal_prompt.cjs",
+    "tests/test_terminal_keyboard.cjs",
     "tests/test_lxc_file_search.cjs",
     "tests/test_secure_gateway_setup_ui.cjs",
     "tests/test_gpu_switch_mode_sriov.cjs",
     "AppImage/tests/count-forms.cjs",
+    "tests/test_lxc_check_times.cjs",
 )
 
 # unittest's CLI accepts a missing pattern as a successful zero-test run.

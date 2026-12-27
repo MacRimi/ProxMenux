@@ -22,7 +22,7 @@
           "p": "<strong>Spustiť hodnotenie</strong> spustí profil vybraný v položke <strong>Správa</strong>. Zobrazenie ukazuje dátum posledného spustenia a uplynutý čas."
         },
         {
-          "p": "V profile Úplný audit alebo Rýchla diagnostika vyberte možnosť <strong>Vyhodnotiť aj s kontrolou LXC</strong>. Kontrola vyhľadá obrazy jadra, nedokončené inštalácie balíkov a v privilegovaných kontajneroch aj balíky Docker Engine. Iba správcovia môžu pre jedno hodnotenie vybrať najviac osem kontajnerov Debian alebo Ubuntu. Zastavené alebo nedostupné kontajnery sa označia ako neoverené. Správa upozorní na verzie, ktorých štandardná podpora sa skončila alebo sa skončí do 90 dní. Ak dátum chýba, skontrolujte balík distro-info-data na hostiteľovi."
+          "p": "V profile Úplný audit alebo Rýchla diagnostika vyberte možnosť <strong>Vyhodnotiť aj s kontrolou LXC</strong>. Kontrola vyhľadá obrazy jadra, nedokončené inštalácie balíkov, balíky Docker Engine v privilegovaných kontajneroch, zlyhané alebo opakovane reštartované služby systemd, procesy ukončené pre nedostatok pamäte, TCP sokety na všetkých rozhraniach, prázdne heslá, vstupné reťazce nftables, globálnu politiku SSH pre root, správy o zlyhaní v záznamoch označených ako OpenSSH, Fail2ban a existujúce správy Lynis. Iba správcovia môžu pre jedno hodnotenie vybrať najviac osem kontajnerov Debian alebo Ubuntu. Zastavené alebo nedostupné kontajnery sa označia ako neoverené. Správa upozorní na verzie, ktorých štandardná podpora sa skončila alebo sa skončí do 90 dní. Ak dátum chýba, skontrolujte balík distro-info-data na hostiteľovi. Rozbaľte výsledok kontroly Fail2ban a porovnajte stav služby, počet jailov a aktívnych blokovaní vo vybraných kontajneroch v čase kontroly. Každé blokovanie sa započítava raz za každý jail."
         }
       ]
     },
@@ -64,6 +64,9 @@
               ]
             ]
           }
+        },
+        {
+          "p": "Pri úplnom audite alebo rýchlej diagnostike môže správca vybrať <strong>Vyhodnotiť aj s kontrolou VM</strong> namiesto kontrol LXC. Možno vybrať najviac osem spustených VM s Linuxom a povoleným hosťovským agentom QEMU. Výber platí len pre toto hodnotenie."
         },
         {
           "p": "Obsah každého dokumentu je popísaný v <reportsLink>Správy a porovnania</reportsLink>."
@@ -153,6 +156,9 @@
       "id": "lynis",
       "title": "Lynis",
       "blocks": [
+        {
+          "p": "Pre každú vybranú VM môžete povoliť čítanie /var/log/lynis-report.dat len pre toto hodnotenie. Zobrazí sa len index zabezpečenia, počet upozornení a vek správy. Vo VM je potrebný Perl. Lynis sa vo VM nespustí ani vtedy, keď ho spustíte na hostiteľovi."
+        },
         {
           "p": "Bezpečnostná kontrola používa správu Lynis z hostiteľa. Ak Lynis ešte nebol spustený alebo je správa staršia než povoľuje politika, dialóg ponúkne <strong>Spustiť s Lynis</strong>, čo trvá o niekoľko minút dlhšie, alebo <strong>Spustiť bez Lynis</strong>, čo použije existujúcu správu."
         }
