@@ -37,7 +37,34 @@ export function previewTone(line: string, log: boolean) {
   return "plain"
 }
 
-export function previewPrefix(key: string, line: string) {
+// Highlight one field at most, even for a single huge JSON log entry.
+// These are visual hints, not a parser. Never format or decode guest text.
+export function previewPrefix(key: string, line: string, service?: string) {
+  const prefix = filePrefix(key, line)
+  if (prefix) return { start: 0, end: prefix.length }
+  if (key !== "syslog" && key !== "messages" && key !== "daemon" && key !== "journal") return
+
+  // A JSON message can follow a syslog timestamp, process and severity.
+  const json = /(?:^|[{,])\s*("(?:[^"\\]|\\.){1,128}")(?=\s*:)/.exec(line)
+  if (json) {
+    const end = json.index + json[0].length
+    return { start: end - json[1].length, end }
+  }
+
+  // Skip the journal's own UTC timestamp and service before looking for
+  // a simple YAML mapping or key=value at the start of the message.
+  let start = 0
+  if (key === "journal") {
+    start = line.match(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ /)?.[0].length ?? 0
+    if (service && line.startsWith(service + ": ", start)) start += service.length + 2
+  }
+  const field = /^\s*(?:-\s+)?([A-Za-z_][\w.-]{0,127})(?==|:(?:\s|$))/.exec(line.slice(start))
+  if (!field || previewTone(field[1], true) !== "plain") return
+  const end = start + field[0].length
+  return { start: end - field[1].length, end }
+}
+
+function filePrefix(key: string, line: string) {
   if (key === "os") return line.match(/^\s*[A-Za-z_]\w*(?==)/)?.[0]
   if (key === "hosts") return line.match(/^\s*[\da-f.:]+(?=\s)/i)?.[0]
   if (key === "resolvers") return line.match(/^\s*(?:nameserver|domain|search|sortlist|options)\b/)?.[0]
