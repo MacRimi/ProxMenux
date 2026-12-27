@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card"
-import { Package, Ruler, HeartPulse, Cpu, MemoryStick, HardDrive, CircleDot, Network, Server, Settings2, FileText, RefreshCw, Shield, AlertTriangle, Info, Loader2, Check, Database, CloudOff, Code, X, Copy, Sparkles, ArrowUpCircle, BellOff, Globe2, Github } from "lucide-react"
+import { Package, Ruler, HeartPulse, Cpu, MemoryStick, HardDrive, CircleDot, Network, Server, Settings2, FileText, RefreshCw, Shield, AlertTriangle, Info, Loader2, Check, Database, CloudOff, Code, X, Copy, Sparkles, ArrowUpCircle, BellOff, Globe2, Github, Keyboard } from "lucide-react"
 import { Badge } from "./ui/badge"
 import { Button } from "./ui/button"
 import { NotificationSettings } from "./notification-settings"
@@ -20,7 +20,8 @@ import { SUPPORTED_LANGUAGES, useI18n } from "../lib/i18n/provider"
 import { useIsPbs } from "../lib/use-platform"
 import type { LanguageCode } from "../lib/i18n/languages"
 import { NavTabOrderCard } from "./nav-tab-order-card"
-import { StorageDisplayCard } from "./storage-display-card"
+import { DisplayPreferenceCard, StorageDisplayCard } from "./storage-display-card"
+import { useAlwaysShowTerminalKeys } from "../hooks/use-terminal-device"
 import { optimizationSourceError, optimizationSourceName, type OptimizationSourceError, type OptimizationSourceResponse } from "../lib/optimization-source-errors"
 import { useAccess } from "../lib/access"
 
@@ -320,6 +321,7 @@ export function Settings() {
   const { capabilities } = useAccess()
   const { language, setLanguage, t } = useI18n()
   const isPbs = useIsPbs()
+  const [alwaysShowTerminalKeys, setAlwaysShowTerminalKeys] = useAlwaysShowTerminalKeys()
   const tFallback = (key: string, fallback: string) => {
     const translated = t(key)
     return translated === key ? fallback : translated
@@ -2188,6 +2190,16 @@ export function Settings() {
           )}
         </CardContent>
       </Card>
+
+      <DisplayPreferenceCard
+        id="always-show-terminal-keys"
+        icon={Keyboard}
+        title={t("settings.miscellaneous.title")}
+        description={t("settings.miscellaneous.description")}
+        label={t("settings.miscellaneous.showTerminalKeys")}
+        enabled={alwaysShowTerminalKeys}
+        onSave={setAlwaysShowTerminalKeys}
+      />
 
       {/* Code Viewer Modal */}
       {codeModal.open && (

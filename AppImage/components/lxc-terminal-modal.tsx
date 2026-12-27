@@ -6,31 +6,17 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import {
   Activity,
-  ArrowUp,
-  ArrowDown,
-  ArrowLeft,
-  ArrowRight,
-  CornerDownLeft,
   GripHorizontal,
-  ChevronDown,
   Search,
   Send,
   Lightbulb,
   Terminal,
   Trash2,
   X,
-  Copy,
-  Clipboard,
 } from "lucide-react"
-import { copyTerminalSelection, pasteFromClipboard } from "@/lib/terminal-clipboard"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-  DropdownMenuSeparator,
-  DropdownMenuLabel,
-} from "@/components/ui/dropdown-menu"
+import { TerminalKeyBar } from "./terminal-key-bar"
+import { useTerminalDevice } from "../hooks/use-terminal-device"
+import { terminalKeyActions } from "../lib/terminal-keys"
 import { DialogHeader, DialogDescription } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Dialog as SearchDialog, DialogContent as SearchDialogContent, DialogTitle as SearchDialogTitle } from "@/components/ui/dialog"
@@ -115,8 +101,7 @@ export function LxcTerminalModal({
   const pingIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
   const [connectionStatus, setConnectionStatus] = useState<"connecting" | "online" | "offline">("connecting")
-  const [isMobile, setIsMobile] = useState(false)
-  const [isTablet, setIsTablet] = useState(false)
+  const { showKeyBar } = useTerminalDevice()
   const isInsideLxcRef = useRef(false)
   const outputBufferRef = useRef<string>("")
   const enterFallbackRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -147,18 +132,6 @@ export function LxcTerminalModal({
   useEffect(() => {
     setFilteredCommands(localCommands)
   }, [localCommands])
-
-  // Detect mobile/tablet
-  useEffect(() => {
-    const checkDevice = () => {
-      const width = window.innerWidth
-      setIsMobile(width < 640)
-      setIsTablet(width >= 640 && width < 1024)
-    }
-    checkDevice()
-    window.addEventListener("resize", checkDevice)
-    return () => window.removeEventListener("resize", checkDevice)
-  }, [])
 
   // Cleanup on close
   useEffect(() => {
@@ -410,7 +383,7 @@ export function LxcTerminalModal({
   // Resize handling
   useEffect(() => {
     if (termRef.current && fitAddonRef.current && isOpen) {
-      setTimeout(() => {
+      const timer = setTimeout(() => {
         fitAddonRef.current?.fit()
         if (wsRef.current?.readyState === WebSocket.OPEN) {
           wsRef.current.send(JSON.stringify({
@@ -420,8 +393,9 @@ export function LxcTerminalModal({
           }))
         }
       }, 100)
+      return () => clearTimeout(timer)
     }
-  }, [modalHeight, isOpen])
+  }, [modalHeight, isOpen, showKeyBar])
 
   // Resize bar handlers
   const handleResizeStart = useCallback((e: React.MouseEvent | React.TouchEvent) => {
@@ -458,30 +432,6 @@ export function LxcTerminalModal({
       document.removeEventListener("touchend", handleEnd)
     }
   }, [isResizing])
-
-  // Send key helpers for mobile/tablet
-  const sendKey = useCallback((key: string) => {
-    if (wsRef.current?.readyState === WebSocket.OPEN) {
-      wsRef.current.send(key)
-    }
-  }, [])
-
-  const sendEsc = useCallback(() => sendKey("\x1b"), [sendKey])
-  const sendTab = useCallback(() => sendKey("\t"), [sendKey])
-  const sendArrowUp = useCallback(() => sendKey("\x1b[A"), [sendKey])
-  const sendArrowDown = useCallback(() => sendKey("\x1b[B"), [sendKey])
-  const sendArrowLeft = useCallback(() => sendKey("\x1b[D"), [sendKey])
-  const sendArrowRight = useCallback(() => sendKey("\x1b[C"), [sendKey])
-  const sendEnter = useCallback(() => sendKey("\r"), [sendKey])
-  const sendCtrlC = useCallback(() => sendKey("\x03"), [sendKey]) // Ctrl+C
-
-  // Mobile clipboard helpers — see lib/terminal-clipboard.ts for the rationale.
-  const handleCopy = useCallback(async () => {
-    await copyTerminalSelection(termRef.current)
-  }, [])
-  const handlePaste = useCallback(async () => {
-    await pasteFromClipboard(sendKey)
-  }, [sendKey])
 
   // Search effect - debounced search with cheat.sh
   useEffect(() => {
@@ -553,8 +503,6 @@ export function LxcTerminalModal({
     }
   }, [])
 
-  const showMobileControls = isMobile || isTablet
-
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <DialogContent
@@ -610,111 +558,15 @@ export function LxcTerminalModal({
           />
         </div>
 
-        {/* Mobile/Tablet control buttons */}
-        {showMobileControls && (
-          <div className="px-2 py-2 bg-zinc-900 border-t border-zinc-800">
-            <div className="flex items-center justify-center gap-1.5">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={sendEsc}
-                className="h-8 px-2 text-xs bg-zinc-800 border-zinc-700 text-zinc-300"
-              >
-                ESC
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={sendTab}
-                className="h-8 px-2 text-xs bg-zinc-800 border-zinc-700 text-zinc-300"
-              >
-                TAB
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={sendArrowUp}
-                className="h-8 w-8 p-0 bg-zinc-800 border-zinc-700"
-              >
-                <ArrowUp className="h-4 w-4" />
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={sendArrowDown}
-                className="h-8 w-8 p-0 bg-zinc-800 border-zinc-700"
-              >
-                <ArrowDown className="h-4 w-4" />
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={sendArrowLeft}
-                className="h-8 w-8 p-0 bg-zinc-800 border-zinc-700"
-              >
-                <ArrowLeft className="h-4 w-4" />
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={sendArrowRight}
-                className="h-8 w-8 p-0 bg-zinc-800 border-zinc-700"
-              >
-                <ArrowRight className="h-4 w-4" />
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={sendEnter}
-                className="h-8 px-2 text-xs bg-blue-600/20 border-blue-600/50 text-blue-400 hover:bg-blue-600/30"
-              >
-                <CornerDownLeft className="h-4 w-4 mr-1" />
-                Enter
-              </Button>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="h-8 px-2 text-xs bg-zinc-800 border-zinc-700 text-zinc-300 gap-1"
-                  >
-                    Ctrl
-                    <ChevronDown className="h-3 w-3" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-56">
-                  <DropdownMenuLabel className="text-xs text-muted-foreground">{t("scriptTerminal.controlSequences")}</DropdownMenuLabel>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem onSelect={() => sendKey("\x03")}>
-                    <span className="font-mono text-xs mr-2">Ctrl+C</span>
-                    <span className="text-muted-foreground text-xs">{t("scriptTerminal.cancelInterrupt")}</span>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => sendKey("\x04")}>
-                    <span className="font-mono text-xs mr-2">Ctrl+D</span>
-                    <span className="text-muted-foreground text-xs">{t("scriptTerminal.endOfInput")}</span>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => sendKey("\x18")}>
-                    <span className="font-mono text-xs mr-2">Ctrl+X</span>
-                    <span className="text-muted-foreground text-xs">{t("scriptTerminal.exitNano")}</span>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => sendKey("\x12")}>
-                    <span className="font-mono text-xs mr-2">Ctrl+R</span>
-                    <span className="text-muted-foreground text-xs">{t("scriptTerminal.searchHistory")}</span>
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuLabel className="text-xs text-muted-foreground">{t("scriptTerminal.clipboard")}</DropdownMenuLabel>
-                  <DropdownMenuItem onSelect={() => { void handleCopy() }}>
-                    <Copy className="h-3.5 w-3.5 mr-2" />
-                    <span className="text-xs">{t("scriptTerminal.copySelection")}</span>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => { void handlePaste() }}>
-                    <Clipboard className="h-3.5 w-3.5 mr-2" />
-                    <span className="text-xs">{t("scriptTerminal.paste")}</span>
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-          </div>
+        {showKeyBar && (
+          <TerminalKeyBar
+            disabled={connectionStatus !== "online"}
+            {...terminalKeyActions(
+              // The host socket opens before pct enter has reached the guest.
+              () => isInsideLxcRef.current ? wsRef.current : null,
+              () => termRef.current,
+            )}
+          />
         )}
 
         {/* Status bar at bottom */}

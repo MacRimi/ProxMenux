@@ -58,12 +58,14 @@ assert.equal(prompt.lastOutputLine('~ # '), '~ # ')
 const source = fs.readFileSync(path.join(root, 'components/lxc-terminal-modal.tsx'), 'utf8')
 const tree = ts.createSourceFile('modal.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
 const handlers = {}
-let fallbackMs
+let fallbackMs, keySocket
 function walk(node) {
   if (ts.isBinaryExpression(node) && /^ws\.(onmessage|onclose)$/.test(node.left.getText(tree)))
     handlers[node.left.name.text] = node.right.getText(tree)
   if (ts.isVariableDeclaration(node) && node.name.getText(tree) === 'LXC_ENTER_FALLBACK_MS')
     fallbackMs = Number(node.initializer.getText(tree))
+  if (ts.isCallExpression(node) && node.expression.getText(tree) === 'terminalKeyActions')
+    keySocket = node.arguments[0].getText(tree)
   ts.forEachChild(node, walk)
 }
 walk(tree)
@@ -97,12 +99,18 @@ function session() {
 
 // Alpine `~ # ` prompt: written at once, no fallback left pending.
 let s = session()
+// The key bar must not send input to the host while pct enter is pending.
+assert.ok(keySocket)
+const getSocket = vm.runInContext('(' + keySocket + ')', s.context)
+s.context.wsRef = { current: s.ws }
+assert.equal(getSocket(), null)
 s.message(echo())
 assert.equal(s.timers.size, 0)
 assert.equal(s.output.join(''), '')
 s.message('~ # ')
 assert.equal(s.output.join(''), '~ # ')
 assert.equal(s.context.isInsideLxcRef.current, true)
+assert.equal(getSocket(), s.ws)
 assert.equal(s.context.enterFallbackRef.current, null)
 assert.equal(s.timers.size, 0)
 s.message('ls\r\n')

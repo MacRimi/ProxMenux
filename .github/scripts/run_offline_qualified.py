@@ -13,6 +13,7 @@ import sys
 import tempfile
 
 PYTHON_FILES = (
+    "tests/test_system_log_events.py",
     "tests/test_host_update_jobs.py",
     "tests/test_host_update_platform.py",
     "tests/test_host_update_transport.py",
@@ -119,6 +120,7 @@ NODE_FILES = (
     "tests/lxc_updates/test_vm_control_ui.cjs",
     "tests/test_overview_chart_axis_gutters.cjs",
     "tests/test_lxc_terminal_prompt.cjs",
+    "tests/test_terminal_keyboard.cjs",
     "tests/test_lxc_file_search.cjs",
     "tests/test_secure_gateway_setup_ui.cjs",
     "tests/test_gpu_switch_mode_sriov.cjs",

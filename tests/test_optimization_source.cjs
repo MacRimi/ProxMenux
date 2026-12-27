@@ -49,6 +49,7 @@ function fixture(locale='sk',catalog=tools){
   if(name.includes('optimization-descriptions'))return descriptions.exports
   if(name.includes('api-config'))return api.exports
   if(name.includes('i18n/provider'))return{SUPPORTED_LANGUAGES:[],useI18n:()=>({t,language,setLanguage:value=>language=value})}
+  if(name.includes('use-terminal-device'))return{useAlwaysShowTerminalKeys:()=>[false,()=>true]}
   if(name.includes('use-platform'))return{useIsPbs:()=>false}
   if(name.includes('format-network'))return{getNetworkUnit:()=> 'Bytes'}
   if(name.includes('lib/access'))return require('./access-fixture.cjs')

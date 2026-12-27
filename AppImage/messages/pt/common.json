@@ -1441,6 +1441,7 @@
       "copyHint": "Você pode editar até as primeiras 200 linhas sem filtros. O LXC permanece inalterado. Baixe a cópia antes de sair.",
       "exact": "Buscar texto exato",
       "with": "Substituir por",
+      "replaceOne": "Substituir seleção",
       "replace": "Substituir tudo",
       "saveCopy": "Baixar cópia",
       "discard": "Descartar as alterações da cópia?",
@@ -1495,11 +1496,15 @@
       "title": "Backups",
       "create": "Criar backup",
       "compare": "Comparar configurações",
+      "compareFrom": "Backup de origem",
+      "compareTo": "Comparar com",
+      "compareCurrent": "Configurações atuais",
       "compareHint": "Alterações na configuração atual desde este backup. A comparação abrange algumas opções do Proxmox. Os arquivos e o conteúdo dos discos não são verificados.",
+      "comparePairHint": "Compare este backup com as configurações atuais ou com outro backup. A comparação inclui apenas algumas configurações do Proxmox e exclui arquivos e o conteúdo dos discos.",
       "compareSame": "Nenhuma diferença nas opções comparadas.",
-      "compareChanged": "O backup ou a configuração atual mudou, ou o backup pertence a outra máquina. Atualize a lista e tente novamente.",
-      "compareIdentity": "Faltam dados para confirmar se o backup pertence a esta VM ou a este LXC.",
-      "compareFailed": "Não foi possível ler o backup ou a configuração atual. Verifique o armazenamento e tente novamente.",
+      "compareChanged": "A seleção foi alterada ou pertence a outra máquina. Atualize a lista e tente novamente.",
+      "compareIdentity": "O Proxmox não consegue confirmar que as configurações selecionadas pertencem a esta VM ou a este LXC.",
+      "compareFailed": "Não foi possível ler as configurações selecionadas. Verifique o armazenamento e tente novamente.",
       "available": "Backups disponíveis",
       "loading": "Carregando backups...",
       "empty": "Nenhum backup encontrado",
@@ -3424,6 +3429,11 @@
       "saveFailed": "Não foi possível salvar as exclusões do disco.",
       "help": "Um disco excluído não recebe temperatura programada ou SMART lê — nem mesmo uma consulta de modo de potência — por isso é deixado completamente sozinho. A abertura dos seus detalhes SMART ainda o lê."
     },
+    "miscellaneous": {
+      "title": "Diversos",
+      "description": "Exibe ESC, TAB, setas, Enter e Ctrl nos navegadores de computador, além de celulares e tablets.",
+      "showTerminalKeys": "Mostrar as teclas do terminal em todos os dispositivos"
+    },
     "storageDisplay": {
       "title": "Exibição de armazenamento",
       "description": "alterar a disposição dos discos na página Armazenamento",
@@ -4614,7 +4624,8 @@
     },
     "errors": {
       "connectFailed": "Não foi possível conectar-se ao servidor.",
-      "loadFailed": "Não foi possível carregar os logs. Por favor, tente novamente."
+      "loadFailed": "Não foi possível carregar os logs. Por favor, tente novamente.",
+      "eventsFailed": "Não foi possível carregar os eventos do Proxmox. Os logs do sistema são mostrados sem eles."
     },
     "cards": {
       "totalEntries": "Total de entradas",
@@ -7071,6 +7082,10 @@
     ]
   },
   "scriptTerminal": {
+    "arrowUp": "Seta para cima",
+    "arrowDown": "Seta para baixo",
+    "arrowLeft": "Seta para a esquerda",
+    "arrowRight": "Seta para a direita",
     "processing": "Processamento...",
     "controlSequences": "Sequências de controle",
     "cancelInterrupt": "Cancelar/Interromper",

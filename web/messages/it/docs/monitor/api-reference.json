@@ -382,7 +382,7 @@
       {
         "endpoint": "/api/vms/<vmid>/backups/compare",
         "method": "GET",
-        "use": "Confronta le impostazioni attuali con un backup. Richiede il permesso di backup e i parametri kind (lxc o qemu), storage e volid. Restituisce solo i nomi delle impostazioni aggiunte, modificate e rimosse. L’identità viene verificata tramite meta.uid o, sui sistemi meno recenti, tramite la data di creazione (meta.ctime), meno affidabile. Senza questi dati il confronto non è disponibile."
+        "use": "Confronta un backup con le impostazioni attuali o con un altro backup. Richiede il permesso di backup e i parametri kind (lxc o qemu), storage e volid. Per confrontare con un secondo backup anziché con le impostazioni attuali, indica sia target_storage sia target_volid. Restituisce solo i nomi delle impostazioni aggiunte, modificate e rimosse. L’identità viene verificata tramite meta.uid o, sui sistemi meno recenti, tramite la data di creazione (meta.ctime), meno affidabile. Senza questi dati il confronto non è disponibile."
       },
       {
         "endpoint": "/api/vms/<vmid>/control",
@@ -446,7 +446,7 @@
       {
         "endpoint": "/api/events",
         "method": "GET",
-        "use": "Attività ed eventi recenti del cluster Proxmox da <code>pvesh get /cluster/tasks</code>. Query: <code>?limit=</code> (predefinito 50)."
+        "use": "Attività ed eventi recenti del cluster Proxmox da <code>pvesh get /cluster/tasks</code>. Query: <code>?limit=</code> (predefinito 50). Il parametro facoltativo <code>since_days</code> (1–90) filtra le attività per ora di inizio prima di applicare il limite."
       },
       {
         "endpoint": "/api/task-log/<upid>",

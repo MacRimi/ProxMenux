@@ -1441,6 +1441,7 @@
       "copyHint": "Vous pouvez modifier les 200 premières lignes au maximum, sans filtre. Le LXC reste intact. Téléchargez votre copie avant de quitter.",
       "exact": "Rechercher le texte exact",
       "with": "Remplacer par",
+      "replaceOne": "Remplacer la sélection",
       "replace": "Tout remplacer",
       "saveCopy": "Télécharger la copie",
       "discard": "Abandonner les modifications de la copie ?",
@@ -1495,11 +1496,15 @@
       "title": "Sauvegardes",
       "create": "Créer une sauvegarde",
       "compare": "Comparer les paramètres",
+      "compareFrom": "Sauvegarde de référence",
+      "compareTo": "Comparer avec",
+      "compareCurrent": "Paramètres actuels",
       "compareHint": "Modifications de la configuration actuelle depuis cette sauvegarde. La comparaison porte sur certains paramètres de Proxmox. Les fichiers et le contenu des disques ne sont pas examinés.",
+      "comparePairHint": "Comparez cette sauvegarde aux paramètres actuels ou à une autre sauvegarde. La comparaison porte sur certains paramètres Proxmox et exclut les fichiers et le contenu des disques.",
       "compareSame": "Aucune différence entre les paramètres comparés.",
-      "compareChanged": "La sauvegarde ou la configuration actuelle a changé, ou la sauvegarde appartient à une autre machine. Actualisez la liste et réessayez.",
-      "compareIdentity": "Les informations disponibles ne permettent pas de confirmer que la sauvegarde appartient à cette VM ou à ce LXC.",
-      "compareFailed": "Impossible de lire la sauvegarde ou la configuration actuelle. Vérifiez le stockage et réessayez.",
+      "compareChanged": "La sélection a changé ou appartient à une autre machine. Actualisez la liste et réessayez.",
+      "compareIdentity": "Proxmox ne peut pas confirmer que les configurations sélectionnées appartiennent à cette VM ou à ce LXC.",
+      "compareFailed": "Impossible de lire les configurations sélectionnées. Vérifiez le stockage et réessayez.",
       "available": "Sauvegardes disponibles",
       "loading": "Chargement des sauvegardes…",
       "empty": "Aucune sauvegarde trouvée",
@@ -3424,6 +3429,11 @@
       "saveFailed": "Impossible d'enregistrer les exclusions de disques.",
       "help": "Un disque exclu ne fait l'objet d'aucune lecture planifiée de température ou SMART — pas même une requête d'état d'alimentation — il est donc laissé totalement tranquille. L'ouverture de ses détails SMART le lit toutefois."
     },
+    "miscellaneous": {
+      "title": "Divers",
+      "description": "Afficher Échap, Tab, les flèches, Entrée et Ctrl dans les navigateurs de bureau ainsi que sur les téléphones et tablettes.",
+      "showTerminalKeys": "Afficher les touches du terminal sur tous les appareils"
+    },
     "storageDisplay": {
       "title": "Affichage du stockage",
       "description": "Modifier la disposition des disques sur la page Stockage",
@@ -4614,7 +4624,8 @@
     },
     "errors": {
       "connectFailed": "Impossible de se connecter au serveur.",
-      "loadFailed": "Impossible de charger les journaux. Veuillez réessayer."
+      "loadFailed": "Impossible de charger les journaux. Veuillez réessayer.",
+      "eventsFailed": "Impossible de charger les événements Proxmox. Les journaux système sont affichés sans eux."
     },
     "cards": {
       "totalEntries": "Total des entrées",
@@ -7071,6 +7082,10 @@
     ]
   },
   "scriptTerminal": {
+    "arrowUp": "Flèche vers le haut",
+    "arrowDown": "Flèche vers le bas",
+    "arrowLeft": "Flèche vers la gauche",
+    "arrowRight": "Flèche vers la droite",
     "processing": "Traitement…",
     "controlSequences": "Séquences de contrôle",
     "cancelInterrupt": "Annuler/Interrompre",

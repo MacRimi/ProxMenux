@@ -36,8 +36,8 @@
   "gridAlt": "ProxMenux Monitor Terminal-fliken - rutnätsvy med fyra värdterminaler som kör ls, nätverkskonfig, iftop och ProxMenux huvudmenyn sida vid sida",
   "gridCaption": "Rutnätsvy (4 / 4 terminaler) — fyra oberoende PTY:er samtidigt: kataloglista, <code>/etc/network/interfaces</code>, <code>iftop</code> och ProxMenux huvudmeny. Växla mellan rutnät och flikar med layoutreglaget i verktygsfältet.",
   "keyboard": {
-    "heading": "Tangentbordsknappar för mobila enheter",
-    "intro": "Tangentbord på telefoner och surfplattor saknar ofta ESC, TAB, piltangenter och kombinationer med modifierartangenter. De behövs i <code>vim</code>, <code>nano</code>, <code>htop</code> och TUI-menyer. Terminalfliken visar därför en rad pekknappar under terminalen på små skärmar eller enheter med pekstöd:",
+    "heading": "Terminalens tangenter",
+    "intro": "Fliken Terminal, LXC-konsolen och interaktiva skriptfönster har samma tangentfält. Som standard visas det vid bredder under 768 px och på pekskärmar med en bredd på 768 till 1366 px. Om du vill visa det även på datorn går du till Inställningar → Övrigt, klickar på Redigera, aktiverar ”Visa terminalens tangenter på alla enheter” och sparar. Inställningen gäller för den aktuella webbläsaren. I Ctrl-menyn kan du också kopiera markeringen och klistra in text.",
     "headerButton": "Knapp",
     "headerSends": "Skickar",
     "headerUse": "Typisk användning",
@@ -54,7 +54,7 @@
       },
       {
         "button": "↑ ↓ ← →",
-        "sends": "\\x1bO[ABCD]",
+        "sends": "CSI: \\x1b[ + A/B/D/C · DECCKM: \\x1bO + A/B/D/C",
         "use": "Skalhistorik, markörförflyttning och menynavigering."
       },
       {
@@ -68,9 +68,10 @@
         "useRich": true
       }
     ],
-    "ctrlIntro": "Tre kontrollsekvenser:",
+    "ctrlIntro": "Fyra kontrollsekvenser:",
     "ctrlItems": [
       "<code>Ctrl+C</code> — avbryt kommandot som körs (<code>\\x03</code>).",
+      "<code>Ctrl+D</code> — markera slutet på inmatningen (<code>\\x04</code>).",
       "<code>Ctrl+X</code> — avsluta <code>nano</code> (<code>\\x18</code>).",
       "<code>Ctrl+R</code> — sök bakåt i bash-historiken (<code>\\x12</code>)."
     ],

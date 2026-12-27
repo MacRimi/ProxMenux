@@ -1973,6 +1973,7 @@
       "copyHint": "Edit the first 200 lines at most, without filters. The LXC stays unchanged. Download your copy before leaving.",
       "exact": "Find exact text",
       "with": "Replace with",
+      "replaceOne": "Replace selection",
       "replace": "Replace all",
       "saveCopy": "Download copy",
       "discard": "Discard your changes to the copy?",
@@ -2095,11 +2096,15 @@
       "title": "Backups",
       "create": "Create Backup",
       "compare": "Compare settings",
+      "compareFrom": "From backup",
+      "compareTo": "Compare with",
+      "compareCurrent": "Current settings",
       "compareHint": "Changes in the current configuration since this backup. Only selected Proxmox settings are compared. Files and disk contents are not checked.",
+      "comparePairHint": "See what changed from this backup to the current settings or another backup. Only selected Proxmox settings are compared, excluding files and disk contents.",
       "compareSame": "No differences in the settings compared.",
-      "compareChanged": "The backup or current configuration changed, or the backup belongs to a different machine. Refresh the list and try again.",
-      "compareIdentity": "Missing identity information. Proxmox cannot confirm that this backup belongs to this VM or LXC.",
-      "compareFailed": "Could not read the backup or the current configuration. Check the storage and try again.",
+      "compareChanged": "The selection changed or belongs to a different machine. Refresh the list and try again.",
+      "compareIdentity": "Proxmox cannot confirm that the selected configurations belong to this VM or LXC.",
+      "compareFailed": "Could not read the selected configurations. Check the storage and try again.",
       "available": "Available backups",
       "loading": "Loading backups...",
       "empty": "No backups found",
@@ -3174,6 +3179,11 @@
       "label": "Network Unit Display",
       "bytes": "Bytes",
       "bits": "Bits"
+    },
+    "miscellaneous": {
+      "title": "Miscellaneous",
+      "description": "Show ESC, TAB, arrows, Enter and Ctrl in desktop browsers as well as on phones and tablets.",
+      "showTerminalKeys": "Show terminal keyboard buttons on all devices"
     },
     "storageDisplay": {
       "title": "Storage Display",
@@ -5076,7 +5086,8 @@
     },
     "errors": {
       "connectFailed": "Could not connect to the server.",
-      "loadFailed": "Could not load the logs. Please try again."
+      "loadFailed": "Could not load the logs. Please try again.",
+      "eventsFailed": "Could not load Proxmox events. The system logs are shown without them."
     },
     "cards": {
       "totalEntries": "Total entries",
@@ -7533,6 +7544,10 @@
     ]
   },
   "scriptTerminal": {
+    "arrowUp": "Up arrow",
+    "arrowDown": "Down arrow",
+    "arrowLeft": "Left arrow",
+    "arrowRight": "Right arrow",
     "processing": "Processing...",
     "controlSequences": "Control Sequences",
     "cancelInterrupt": "Cancel/Interrupt",

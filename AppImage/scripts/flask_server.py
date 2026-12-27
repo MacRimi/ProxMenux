@@ -13819,11 +13819,12 @@ def api_create_backup(vmid):
 @app.route('/api/vms/<int:vmid>/backups/compare', methods=['GET'])
 @require_auth
 def api_compare_vm_backup(vmid):
-    """Compare one restore point against the current local VM or LXC, on demand."""
+    """Compare a restore point with this local guest or a second restore point."""
     try:
-        if (set(request.args) != {'kind', 'storage', 'volid'}
+        required = {'kind', 'storage', 'volid'}
+        if (set(request.args) not in (required, required | {'target_storage', 'target_volid'})
                 or any(len(request.args.getlist(key)) != 1 for key in request.args)):
-            raise BackupArchiveError("Select exactly one backup")
+            raise BackupArchiveError("Invalid backup comparison parameters")
         response = jsonify(compare_guest_backup(vmid, **request.args.to_dict()))
     except BackupArchiveError as error:
         response = jsonify({'error': str(error)})
@@ -14051,6 +14052,16 @@ def api_vm_backups(vmid):
 def api_events():
     """Get recent Proxmox events and tasks"""
     try:
+        # Filter Proxmox task timestamps before formatting them in host local
+        # time. Callers without a range keep the original recent-task list.
+        since_days = request.args.get('since_days')
+        cutoff = None
+        if since_days is not None:
+            try:
+                days = max(1, min(int(since_days), 90))
+            except (TypeError, ValueError):
+                days = 1
+            cutoff = int(time.time()) - days * 86400
         limit = request.args.get('limit', '50')
         events = []
         
@@ -14058,9 +14069,17 @@ def api_events():
             result = subprocess.run(['pvesh', 'get', '/cluster/tasks', '--output-format', 'json'], 
                                   capture_output=True, text=True, timeout=10)
             
+            if result.returncode != 0 and cutoff is not None:
+                return jsonify({'error': 'Could not load Proxmox events', 'events': [], 'total': 0})
+
             if result.returncode == 0:
                 tasks = json.loads(result.stdout)
                 
+                if cutoff is not None:
+                    tasks = [task for task in tasks
+                             if isinstance(task.get('starttime'), (int, float))
+                             and task['starttime'] >= cutoff]
+
                 for task in tasks[:int(limit)]:
                     upid = task.get('upid', '')
                     task_type = task.get('type', 'unknown')
@@ -14105,9 +14124,9 @@ def api_events():
                         'endtime': datetime.fromtimestamp(endtime).strftime('%Y-%m-%d %H:%M:%S') if endtime else 'Running',
                         'duration': duration
                     })
-        except Exception as e:
-            # print(f"Error getting events: {e}")
-            pass
+        except Exception:
+            if cutoff is not None:
+                return jsonify({'error': 'Could not load Proxmox events', 'events': [], 'total': 0})
         
         return jsonify({
             'events': events,

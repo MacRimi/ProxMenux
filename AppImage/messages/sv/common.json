@@ -1441,6 +1441,7 @@
       "copyHint": "Du kan redigera högst de första 200 raderna utan filter. LXC-behållaren ändras inte. Ladda ned kopian innan du lämnar sidan.",
       "exact": "Sök exakt text",
       "with": "Ersätt med",
+      "replaceOne": "Ersätt markering",
       "replace": "Ersätt alla",
       "saveCopy": "Ladda ned kopia",
       "discard": "Kasta ändringarna i kopian?",
@@ -1495,11 +1496,15 @@
       "title": "Säkerhetskopieringar",
       "create": "Skapa säkerhetskopia",
       "compare": "Jämför inställningar",
+      "compareFrom": "Utgå från säkerhetskopia",
+      "compareTo": "Jämför med",
+      "compareCurrent": "Aktuella inställningar",
       "compareHint": "Ändringar i den aktuella konfigurationen sedan säkerhetskopian skapades. Jämförelsen gäller utvalda Proxmox-inställningar. Filer och diskinnehåll kontrolleras inte.",
+      "comparePairHint": "Jämför säkerhetskopian med aktuella inställningar eller en annan säkerhetskopia. Bara utvalda Proxmox-inställningar jämförs. Filer och diskinnehåll ingår inte.",
       "compareSame": "Inga skillnader i de jämförda inställningarna.",
-      "compareChanged": "Säkerhetskopian eller den aktuella konfigurationen har ändrats, eller så tillhör säkerhetskopian en annan maskin. Uppdatera listan och försök igen.",
-      "compareIdentity": "Det saknas uppgifter för att bekräfta att säkerhetskopian tillhör den här virtuella maskinen eller LXC-containern.",
-      "compareFailed": "Det gick inte att läsa säkerhetskopian eller den aktuella konfigurationen. Kontrollera lagringen och försök igen.",
+      "compareChanged": "Urvalet har ändrats eller tillhör en annan maskin. Uppdatera listan och försök igen.",
+      "compareIdentity": "Proxmox kan inte bekräfta att de valda konfigurationerna tillhör denna VM eller LXC.",
+      "compareFailed": "Det gick inte att läsa de valda konfigurationerna. Kontrollera lagringen och försök igen.",
       "available": "Tillgängliga säkerhetskopior",
       "loading": "Laddar säkerhetskopior...",
       "empty": "Inga säkerhetskopior hittades",
@@ -3424,6 +3429,11 @@
       "saveFailed": "Kunde inte spara diskutslag.",
       "help": "En exkluderad disk får ingen schemalagd temperatur eller SMART läser - inte ens en power-mode fråga - så det lämnas helt ensam. Öppna SMART-detaljerna läser det fortfarande."
     },
+    "miscellaneous": {
+      "title": "Övrigt",
+      "description": "Visa ESC, TAB, piltangenter, Enter och Ctrl även i webbläsare på datorer, utöver mobiltelefoner och surfplattor.",
+      "showTerminalKeys": "Visa terminalens tangenter på alla enheter"
+    },
     "storageDisplay": {
       "title": "Storage Display",
       "description": "Ändra hur diskar läggs ut på sidan Lagring",
@@ -4614,7 +4624,8 @@
     },
     "errors": {
       "connectFailed": "Kunde inte ansluta till servern.",
-      "loadFailed": "Det gick inte att ladda loggarna. Försök igen."
+      "loadFailed": "Det gick inte att ladda loggarna. Försök igen.",
+      "eventsFailed": "Det gick inte att ladda Proxmox-händelserna. Systemloggarna visas utan dem."
     },
     "cards": {
       "totalEntries": "Totalt antal poster",
@@ -7071,6 +7082,10 @@
     ]
   },
   "scriptTerminal": {
+    "arrowUp": "Pil upp",
+    "arrowDown": "Pil ned",
+    "arrowLeft": "Pil vänster",
+    "arrowRight": "Pil höger",
     "processing": "Bearbetar...",
     "controlSequences": "Kontrollsekvenser",
     "cancelInterrupt": "Avbryt/avbryt",

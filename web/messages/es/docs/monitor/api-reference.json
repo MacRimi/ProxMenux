@@ -382,7 +382,7 @@
       {
         "endpoint": "/api/vms/<vmid>/backups/compare",
         "method": "GET",
-        "use": "Compara la configuración actual con un backup. Requiere permiso de backup y los parámetros kind (lxc o qemu), storage y volid. Devuelve únicamente los nombres de las opciones añadidas, modificadas y eliminadas. Se comprueba la identidad mediante meta.uid o, en sistemas antiguos, la fecha de creación (meta.ctime), que es menos fiable. Sin ninguno de estos datos no se puede comparar."
+        "use": "Compara un backup con la configuración actual o con otro backup. Requiere permiso de backup y los parámetros kind (lxc o qemu), storage y volid. Para comparar con otro backup en lugar de la configuración actual, indica tanto target_storage como target_volid. Devuelve únicamente los nombres de las opciones añadidas, modificadas y eliminadas. Se comprueba la identidad mediante meta.uid o, en sistemas antiguos, la fecha de creación (meta.ctime), que es menos fiable. Sin ninguno de estos datos no se puede comparar."
       },
       {
         "endpoint": "/api/vms/<vmid>/control",
@@ -446,7 +446,7 @@
       {
         "endpoint": "/api/events",
         "method": "GET",
-        "use": "Tareas y eventos recientes del cluster de Proxmox desde <code>pvesh get /cluster/tasks</code>. Query: <code>?limit=</code> (por defecto 50)."
+        "use": "Tareas y eventos recientes del clúster de Proxmox desde <code>pvesh get /cluster/tasks</code>. Consulta: <code>?limit=</code> (por defecto 50). El parámetro opcional <code>since_days</code> (1–90) filtra por la hora de inicio de la tarea antes de aplicar el límite."
       },
       {
         "endpoint": "/api/task-log/<upid>",
