@@ -2058,6 +2058,8 @@ async function run() {
   await send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 })
   await waitFor("innerWidth===1024")
   const touchResize = `(${sortButton("type")}).parentElement.querySelector('[aria-keyshortcuts="ArrowLeft ArrowRight"]')`
+  await waitFor(`matchMedia("(pointer: coarse)").matches`)
+  assert.equal(await evaluate(`(${touchResize}).getBoundingClientRect().width`), 24)
   const resizeStart = await evaluate(`(() => {
     const handle = ${touchResize};
     const rect = handle.getBoundingClientRect();
@@ -2073,6 +2075,7 @@ async function run() {
   await waitFor(`JSON.parse(localStorage.getItem('proxmenux.vmListLayout.v1')).widths.type > ${Math.round(resizeStart.width) + 16}`)
   const touchWidth = await evaluate(`(${sortButton("type")}).parentElement.getBoundingClientRect().width`)
   assert.ok(touchWidth >= Math.round(resizeStart.width) + 16, `Touch resize: ${touchWidth} vs ${resizeStart.width}`)
+  console.log("Tablet touch: dragged a 24 px divider and saved the new column width")
   await send("Emulation.setTouchEmulationEnabled", { enabled: false })
   await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 960, deviceScaleFactor: 1, mobile: false })
   await waitFor("innerWidth===1440")
@@ -2121,6 +2124,7 @@ async function run() {
         phoneColumns:[...row.children].filter(el=>el.id).length
       };
     })()`)
+    assert.equal(await evaluate(`[...${region}.querySelectorAll('[aria-keyshortcuts="ArrowLeft ArrowRight"]')].some(el => el.getClientRects().length)`), false)
     // A phone shows the name and its own columns: CPU, memory and disk by default.
     assert.deepEqual(frame,{noNestedScroll:true,rowHeight:44,rowFits:true,cardFits:true,phoneColumns:4})
     console.log("Mobile width",width,"fits with the phone columns")
