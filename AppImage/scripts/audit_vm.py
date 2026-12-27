@@ -12,14 +12,12 @@ import pve_mirror
 SUPPORT = "guests.vm_release_support"
 FAILED = "guests.vm_failed_services"
 RESTART = "guests.vm_restart_attempts"
-CHECKS = frozenset((SUPPORT, FAILED, RESTART))
+LYNIS = "guests.vm_lynis_report"
+CHECKS = frozenset((SUPPORT, FAILED, RESTART, LYNIS))
 
 
 def selection(items, profile, areas):
-    targets = audit_lxc.selection(items, profile, areas)
-    if any("tls" in item for item in items):
-        raise ValueError
-    return targets
+    return audit_lxc.selection(items, profile, areas, option="lynis_report")
 
 
 def _target(node, vmid, config):
@@ -77,6 +75,19 @@ def _read(ctx, vmid, identity, command, output_bytes=16384):
         return text
     except (OSError, ValueError, IndexError, RecursionError, native.ProbeError):
         return None
+
+
+def lynis(ctx):
+    targets = {vmid: identity for vmid, identity in getattr(ctx, "vm_targets", {}).items()
+               if vmid in getattr(ctx, "vm_lynis", ())}
+    if not targets:
+        return None
+
+    def read(vmid, identity):
+        text = _read(ctx, vmid, identity, audit_lxc._LYNIS)
+        return audit_lxc._report_counts(text) if text else "lxcUnreadable"
+
+    return audit_lxc.lynis_summary(ctx, targets, "qemu", read)
 
 
 def _release(ctx, vmid, identity):

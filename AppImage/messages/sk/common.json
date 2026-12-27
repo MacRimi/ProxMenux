@@ -7527,6 +7527,8 @@
     "lastRun": "Posledná kontrola: {when}",
     "stale": "pred {days} dňami",
     "vm": {
+      "lynisHostOnly": "Táto voľba sa týka iba hostiteľa. Vo VM sa Lynis nespustí.",
+      "lynisOpt": "Prečítať existujúcu správu Lynis vo VM {id} bez spustenia Lynis",
       "run": "Vyhodnotiť aj s kontrolou VM",
       "title": "Kontroly VM",
       "description": "Len pri tomto hodnotení hosťovský agent QEMU vo vybraných VM s Linuxom načíta /etc/os-release na kontrolu štandardnej podpory Debianu a Ubuntu a zistí, či niektorá služba systemd zlyhala alebo sa opakovane automaticky reštartuje. Ak chýbajú údaje, výsledok príslušnej kontroly zostane neoverený.",
@@ -7964,6 +7966,14 @@
           "rationale": "Hľadá služby, ktoré po zlyhaní čakajú na ďalší automatický reštart a už majú zaznamenané aspoň tri automatické reštarty. Jedna kontrola nepotvrdzuje nepretržitú slučku.",
           "summary": {
             "result": "LXC {selected} · Kontajnery s opakovanými pokusmi {found} · Neoverené {unread}",
+            "evaluationFailed": "Kontrolu sa nepodarilo vyhodnotiť"
+          }
+        },
+        "vm_lynis_report": {
+          "title": "Správy Lynis vo VM",
+          "rationale": "Zobrazuje index zabezpečenia, počet upozornení a vek správy. Platí rovnaký vekový limit ako na hostiteľovi. Ak správy chýbajú, kontrola sa neuplatní.",
+          "summary": {
+            "result": "VM {selected} · Index/upozornenia/vek v dňoch podľa VM {reports} · VM s aktuálnymi upozorneniami {found} · Neoverené {unread}",
             "evaluationFailed": "Kontrolu sa nepodarilo vyhodnotiť"
           }
         },

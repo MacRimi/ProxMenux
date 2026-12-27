@@ -478,6 +478,11 @@ def _lxc_partial_packages(ctx):
     return audit_lxc.packages(ctx, audit_lxc.PARTIAL)
 
 
+@register(audit_vm.LYNIS, AREA_GUESTS, "WARNING", budget=audit_lxc.BUDGET)
+def _vm_lynis_report(ctx):
+    return audit_vm.lynis(ctx)
+
+
 @register(audit_vm.SUPPORT, AREA_GUESTS, "WARNING", budget=audit_lxc.BUDGET)
 def _vm_release_support(ctx):
     return audit_vm.release_support(ctx)

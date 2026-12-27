@@ -90,15 +90,15 @@ def choices(ctx):
             if 100 <= vmid <= 999999999 and (target := _target(ctx.node, vmid, text))]
 
 
-def selection(items, profile, areas):
+def selection(items, profile, areas, *, option="tls"):
     """Validate the request before starting a worker. No 'all' or saved choices."""
     if (profile not in ("full", "diagnostic") or (areas is not None and "guests" not in areas)
             or not isinstance(items, list) or not 1 <= len(items) <= LIMIT):
         raise ValueError
     selected = {}
     for item in items:
-        if (not isinstance(item, dict) or set(item) - {"tls"} != {"vmid", "identity"}
-                or not isinstance(item.get("tls", False), bool)):
+        if (not isinstance(item, dict) or set(item) - {option} != {"vmid", "identity"}
+                or not isinstance(item.get(option, False), bool)):
             raise ValueError
         vmid, identity = item["vmid"], item["identity"]
         if (type(vmid) is not int or not 100 <= vmid <= 999999999 or vmid in selected
@@ -437,11 +437,20 @@ def lynis(ctx):
     targets = getattr(ctx, "lxc_targets", {})
     if not targets:
         return None
+
+    def read(vmid, identity):
+        results = ctx._once(f"lxc:{vmid}:packages", lambda: _findings(ctx, vmid, identity))
+        return results.get(LYNIS, "lxcUnreadable") if results is not None else "lxcUnreadable"
+
+    return lynis_summary(ctx, targets, "lxc", read)
+
+
+def lynis_summary(ctx, targets, guest_type, read):
+    """Apply the same freshness and warning rules to LXC and VM snapshots."""
     reports, affected = [], []
     found = unread = absent = 0
     for vmid, identity in sorted(targets.items()):
-        results = ctx._once(f"lxc:{vmid}:packages", lambda: _findings(ctx, vmid, identity))
-        state = results.get(LYNIS, "lxcUnreadable") if results is not None else "lxcUnreadable"
+        state = read(vmid, identity)
         reason = "lxcStopped" if state == "lxcStopped" else "lxcLynisUnknown"
         level = audit_store.CLASS_UNVERIFIED
         if isinstance(state, tuple):
@@ -461,7 +470,7 @@ def lynis(ctx):
             found += 1
         else:
             unread += 1
-        affected.append({"type": "lxc", "vmid": vmid, "guest_identity": identity,
+        affected.append({"type": guest_type, "vmid": vmid, "guest_identity": identity,
                          "classification": level, "reason_key": reason})
     if absent == len(targets):
         return None

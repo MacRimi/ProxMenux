@@ -7838,6 +7838,8 @@
     "lastRun": "Last assessed on {when}",
     "stale": "{days} days ago",
     "vm": {
+      "lynisHostOnly": "This choice only affects the host. Lynis will not run in the VMs.",
+      "lynisOpt": "Read the existing Lynis report on VM {id} without running Lynis",
       "run": "Assess with VM checks",
       "title": "VM checks",
       "description": "For this assessment only, the QEMU guest agent reads /etc/os-release to check standard support for Debian and Ubuntu and queries systemd for failed services and repeated automatic restarts on the selected Linux VMs. Each check is marked unverified if its data is unavailable.",
@@ -8277,6 +8279,14 @@
           "rationale": "Looks for services awaiting another automatic restart after a failure with at least three automatic restarts recorded. This snapshot cannot prove a continuous loop.",
           "summary": {
             "result": "LXC {selected} · Containers retrying {found} · Unverified {unread}",
+            "evaluationFailed": "The check could not be evaluated"
+          }
+        },
+        "vm_lynis_report": {
+          "title": "Lynis reports in VMs",
+          "rationale": "Reports the hardening index, warning count and report age. Stale reports use the same age limit as the host. If no reports exist, this check does not apply.",
+          "summary": {
+            "result": "VM {selected} · Index/warnings/age in days by VM {reports} · VM with current warnings {found} · Unverified {unread}",
             "evaluationFailed": "The check could not be evaluated"
           }
         },

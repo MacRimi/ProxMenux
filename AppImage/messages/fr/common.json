@@ -7789,6 +7789,14 @@
             "evaluationFailed": "La vérification n'a pas pu être évaluée"
           }
         },
+        "vm_lynis_report": {
+          "title": "Rapports Lynis des VM",
+          "rationale": "Seuls l’indice de durcissement, le nombre d’avertissements et l’âge du rapport sont affichés. La limite d’âge est la même que pour l’hôte. Sans rapport, ce contrôle ne s’applique pas.",
+          "summary": {
+            "result": "VM {selected} · Indice/avertissements/âge en jours par VM {reports} · VM avec avertissements récents {found} · Non vérifiés {unread}",
+            "evaluationFailed": "La vérification n'a pas pu être évaluée"
+          }
+        },
         "lxc_lynis_report": {
           "title": "Rapports Lynis des LXC",
           "rationale": "Seuls l’indice de durcissement, le nombre d’avertissements et l’âge du rapport sont affichés. La limite d’âge est la même que pour l’hôte. Sans rapport, ce contrôle ne s’applique pas.",
@@ -8497,6 +8505,8 @@
       "bodyStale": "Le rapport Lynis date de {days} jours. Vous pouvez l'exécuter maintenant pour actualiser les données (cela prend un peu plus de temps) ou continuer avec le rapport existant."
     },
     "vm": {
+      "lynisHostOnly": "Ce choix ne concerne que l’hôte. Lynis ne sera pas exécuté dans les VM.",
+      "lynisOpt": "Lire le rapport Lynis existant de la VM {id} sans lancer Lynis",
       "run": "Évaluer avec les contrôles des VM",
       "title": "Vérifications des VM",
       "description": "Pour cette évaluation uniquement, l’agent invité QEMU lit /etc/os-release afin de vérifier le support standard de Debian et Ubuntu et interroge systemd sur les services en échec et les redémarrages automatiques répétés dans les VM Linux sélectionnées. Un contrôle sans données exploitables reste non vérifié.",

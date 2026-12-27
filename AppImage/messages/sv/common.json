@@ -7789,6 +7789,14 @@
             "evaluationFailed": "Kontrollen kunde inte utvärderas"
           }
         },
+        "vm_lynis_report": {
+          "title": "Lynis-rapporter i virtuella maskiner",
+          "rationale": "Visar härdningsindex, antal varningar och rapportens ålder. Samma åldersgräns gäller som på värden. Kontrollen gäller inte om rapporter saknas.",
+          "summary": {
+            "result": "VM {selected} · Index/varningar/ålder i dagar per VM {reports} · VM med aktuella varningar {found} · Ej verifierade {unread}",
+            "evaluationFailed": "Kontrollen kunde inte utvärderas"
+          }
+        },
         "lxc_lynis_report": {
           "title": "Lynis-rapporter i LXC",
           "rationale": "Visar härdningsindex, antal varningar och rapportens ålder. Samma åldersgräns gäller som på värden. Kontrollen gäller inte om rapporter saknas.",
@@ -8497,6 +8505,8 @@
       "bodyStale": "Lynis-rapporten är {days} dagar gammal. Du kan köra det nu för att uppdatera data (det tar lite längre) eller fortsätta med den befintliga rapporten."
     },
     "vm": {
+      "lynisHostOnly": "Valet gäller endast värden. Lynis körs inte i de virtuella maskinerna.",
+      "lynisOpt": "Läs den befintliga Lynis-rapporten på VM {id} utan att starta Lynis",
       "run": "Utvärdera med VM-kontroll",
       "title": "VM-kontroller",
       "description": "Bara för den här granskningen läser QEMU:s gästagent /etc/os-release för att kontrollera ordinarie support för Debian och Ubuntu och frågar systemd om misslyckade tjänster och upprepade automatiska omstarter i valda Linux-VM:ar. Om uppgifter saknas för en kontroll markeras den som ej verifierad.",

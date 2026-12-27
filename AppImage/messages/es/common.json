@@ -7947,6 +7947,14 @@
             "evaluationFailed": "No se pudo evaluar la comprobación"
           }
         },
+        "vm_lynis_report": {
+          "title": "Informes de Lynis en las VM",
+          "rationale": "Se muestran el índice de seguridad, el número de avisos y la antigüedad del informe. Se aplica el mismo límite de antigüedad que en el host. Si no hay informes, la comprobación no se aplica.",
+          "summary": {
+            "result": "VM {selected} · Índice/avisos/antigüedad en días por VM {reports} · VM con avisos vigentes {found} · Sin verificar {unread}",
+            "evaluationFailed": "No se pudo evaluar la comprobación"
+          }
+        },
         "lxc_lynis_report": {
           "title": "Informes de Lynis en los LXC",
           "rationale": "Se muestran el índice de seguridad, el número de avisos y la antigüedad del informe. Se aplica el mismo límite de antigüedad que en el host. Si no hay informes, la comprobación no se aplica.",
@@ -8656,6 +8664,8 @@
       "cancel": "Cancelar"
     },
     "vm": {
+      "lynisHostOnly": "Esta opción solo afecta al host. Lynis no se ejecutará en las VM.",
+      "lynisOpt": "Leer el informe existente de Lynis en la VM {id} sin ejecutar Lynis",
       "run": "Evaluar con comprobaciones en VM",
       "title": "Comprobaciones de las VM",
       "description": "Solo para esta evaluación, el agente de QEMU lee /etc/os-release para comprobar el soporte estándar de Debian y Ubuntu y consulta si hay servicios de systemd en estado de fallo o con reinicios automáticos repetidos en las VM Linux seleccionadas. Si faltan datos para una comprobación, queda sin verificar.",

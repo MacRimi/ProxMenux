@@ -157,6 +157,9 @@
       "title": "Lynis",
       "blocks": [
         {
+          "p": "En cada VM seleccionada puedes activar la lectura de /var/log/lynis-report.dat solo para esta evaluación. Se muestran el índice de seguridad, el número de avisos y la antigüedad del informe. La VM necesita Perl. Aunque ejecutes Lynis en el host, no se ejecutará en la VM."
+        },
+        {
           "p": "La revisión de seguridad usa el informe Lynis del host. Si Lynis nunca se ha ejecutado o el informe supera la antigüedad permitida por la política, un diálogo ofrece <strong>Ejecutar con Lynis</strong>, que tarda unos minutos más, o <strong>Ejecutar sin Lynis</strong>, que usa el informe existente."
         }
       ]
