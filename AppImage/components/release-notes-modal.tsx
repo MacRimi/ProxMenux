@@ -28,8 +28,9 @@ export const CHANGELOG: Record<string, ReleaseNote> = {
         "Check now refreshes the host's package lists from the Available updates row of the dashboard and the updates list, and counts the updates again.",
         "A supported Intel iGPU becomes up to 7 virtual GPUs (SR-IOV) for VMs with the driver of the kernel, from the GPU menu or the GPU card of the Monitor.",
         "An administrator signed in with OpenID Connect can make it the only way to sign in to the Monitor (contributed by @jcastro).",
-        "The Files tab previews and searches selected log and system files and the system journal of a running LXC, read-only, follows a log, downloads the visible lines and edits up to 200 lines in a local copy (contributed by @jcastro).",
-        "Audit & Report checks selected running Debian and Ubuntu LXCs, read-only, for packages, release support, failed or restarting services, Fail2ban, SSH root login, nftables, TCP listeners on all interfaces, empty passwords and existing Lynis reports (contributed by @jcastro).",
+        "The Files tab previews and searches selected log and system files and the system journal of a running LXC, read-only, filters the journal by service and priority, follows a log, downloads the visible lines and edits up to 200 lines in a local copy (contributed by @jcastro).",
+        "The Backups tab of a VM or LXC shows the last verification result of each PBS backup and compares the current settings with a selected backup (contributed by @jcastro).",
+        "Audit & Report checks selected running Debian and Ubuntu LXCs, read-only, for packages, release support, failed or restarting services, Fail2ban, SSH root login and authentication failures, nftables, TCP listeners on all interfaces, empty passwords and existing Lynis reports (contributed by @jcastro).",
         "Change image tag in Manage installed OCI applications of the ProxMenux menu moves an eligible standalone application to another tag of its image (contributed by @jcastro).",
       ],
       changed: [
@@ -455,12 +456,17 @@ const CURRENT_VERSION_FEATURES = [
   {
     icon: <ScrollText className="h-5 w-5" />,
     key: "releaseNotes.currentFeatures.lxcFiles",
-    text: "Files tab for LXC containers — an administrator can preview selected log and system files and the system journal of a running LXC, read-only, search them with highlighting and a match counter, follow a log, download the visible lines and edit up to 200 lines in a local copy; nothing is written to the container (contributed by @jcastro).",
+    text: "Files tab for LXC containers — an administrator can preview selected log and system files and the system journal of a running LXC, read-only, filter the journal by service and priority, search with highlighting and a match counter, follow a log, download the visible lines and edit up to 200 lines in a local copy; nothing is written to the container (contributed by @jcastro).",
+  },
+  {
+    icon: <DatabaseBackup className="h-5 w-5" />,
+    key: "releaseNotes.currentFeatures.guestBackupChecks",
+    text: "PBS verification and Compare settings in the Backups tab — each PBS backup of a VM or LXC shows its last verification result, and Compare settings names the settings added, changed or removed since a selected backup, without their values (contributed by @jcastro).",
   },
   {
     icon: <Search className="h-5 w-5" />,
     key: "releaseNotes.currentFeatures.lxcPackageAudit",
-    text: "LXC checks in Audit & Report — an audit run can check selected running Debian and Ubuntu LXCs, read-only, for packages, release support, failed or restarting services, Fail2ban, SSH root login, nftables, TCP listeners on all interfaces, empty passwords and existing Lynis reports (contributed by @jcastro).",
+    text: "LXC checks in Audit & Report — an audit run can check selected running Debian and Ubuntu LXCs, read-only, for packages, release support, failed or restarting services, Fail2ban, SSH root login and authentication failures, nftables, TCP listeners on all interfaces, empty passwords and existing Lynis reports (contributed by @jcastro).",
   },
   {
     icon: <Package className="h-5 w-5" />,
