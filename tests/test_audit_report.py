@@ -677,6 +677,7 @@ esac
         with patch.object(engine, "registered_checks", return_value=selected), patch.object(
                 engine.AuditContext, "run", return_value=(0, "")), patch.object(
                 engine.AuditContext, "monitor_snapshot", {}), patch.object(
+                engine.AuditContext, "policy", audit_policy.Policy()), patch.object(
                 audit, "_read", side_effect=[f"{now} 80 {n}\n" for n in (1, 0, 0, 0)]) as read:
             self.assertEqual(store.get_findings(run(None)), [])
             read.assert_not_called()
