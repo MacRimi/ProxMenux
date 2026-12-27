@@ -567,7 +567,8 @@ esac
         finding, = store.get_findings(partial)
         self.assertTrue(finding["incomplete"])
         self.assertEqual(finding["classification"], "unverified")
-        self.assertEqual(finding["affected"][0]["reason_key"], "lxcSshLimited")
+        self.assertEqual(finding["affected"][0]["classification"], "observation")
+        self.assertEqual(finding["affected"][0]["reason_key"], "lxcSshFailures")
         self.assertEqual(finding["summary_params"], {"selected": "101", "found": 1,
                          "counts": "101 (1/200)", "unread": 1})
         self.assertEqual(store.get_findings(missing)[0]["classification"], "not_applicable")

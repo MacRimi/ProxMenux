@@ -574,27 +574,28 @@ def ssh_failures(ctx):
         selected.append(str(vmid))
         level = audit_store.CLASS_UNVERIFIED
         reason = "lxcStopped" if state == "lxcStopped" else "lxcSshJournalUnknown"
+        partial = True
         if state == (0, 0):
             reason = "lxcSshNoEntries"
         elif isinstance(state, tuple):
             failed, seen = state
             counts.append(f"{vmid} ({failed}/{min(seen, 200)})")
-            found += int(failed > 0)
-            if seen > 200:
-                reason = "lxcSshLimited"
-            elif failed:
+            # Failures in a limited sample are proven; only their absence is not.
+            partial = seen > 200
+            if failed:
+                found += 1
                 level, reason = audit_store.CLASS_OBSERVATION, "lxcSshFailures"
+            elif partial:
+                reason = "lxcSshLimited"
             else:
                 continue
-        if reason != "lxcSshFailures":
-            unread += 1
+        unread += partial
         affected.append({"type": "lxc", "vmid": vmid, "guest_identity": identity,
                          "classification": level, "reason_key": reason})
     if not selected:
         return None
-    # Keep available counts, but a limited sample cannot verify the whole selection.
-    return {"classification": audit_store.CLASS_UNVERIFIED if unread else
-            audit_store.CLASS_OBSERVATION if found else audit_store.CLASS_CONFORMANT,
+    return {"classification": audit_store.CLASS_OBSERVATION if found else
+            audit_store.CLASS_UNVERIFIED if unread else audit_store.CLASS_CONFORMANT,
             "summary_key": "result", "incomplete": bool(unread), "affected": affected,
             "summary_params": {"selected": ", ".join(selected), "counts": ", ".join(counts) or "—",
                                "found": found if counts else "—", "unread": unread}}

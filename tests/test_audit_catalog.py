@@ -1094,7 +1094,7 @@ class LxcKernelTests(unittest.TestCase):
         self.packages += "installed openssh-server\n"
         self.ssh = "permitrootlogin no\n"
         for self.ssh_counts, reason in (("0 0\n", "lxcSshNoEntries"), ("0 201\n", "lxcSshLimited"),
-                                        ("1 201\n", "lxcSshLimited")):
+                                        ("1 201\n", "lxcSshFailures")):
             result = self.result(checks._lxc_ssh_failures)
             self.assertEqual(result["affected"][0]["reason_key"], reason)
             self.assertTrue(result["incomplete"])
@@ -1119,8 +1119,9 @@ class LxcKernelTests(unittest.TestCase):
         result = checks._lxc_ssh_failures(self.ctx)
         self.assertEqual(result["summary_params"], {"selected": "101, 102, 103, 105",
                          "counts": "101 (3/200), 102 (0/9)", "found": 1, "unread": 3})
-        self.assertEqual(result["classification"], "unverified")
-        self.assertEqual([row["vmid"] for row in result["affected"]], [101, 103, 105])
+        self.assertEqual(result["classification"], "observation")
+        self.assertEqual([(row["vmid"], row["classification"]) for row in result["affected"]],
+                         [(101, "observation"), (103, "unverified"), (105, "unverified")])
         self.assertTrue(result["incomplete"])
 
     def test_tcp_listener_local_endpoints_only(self):
