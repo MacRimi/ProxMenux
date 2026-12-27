@@ -45,7 +45,7 @@ function FileFolders({ files, active, onOpen, prefix = "" }: {
       {leaves.map(entry => (
         <button key={entry.key} title={entry.path} onClick={() => onOpen(entry.key)} aria-pressed={active === entry.key}
           className="block w-full rounded px-2 py-1.5 text-left font-mono text-xs hover:bg-muted aria-pressed:bg-muted aria-pressed:font-semibold aria-pressed:text-primary">
-          <span className="sr-only">{prefix}</span>{entry.path.slice(prefix.length)}
+          <span style={{ fontSize: 0 }}>{prefix}</span>{entry.path.slice(prefix.length)}
         </button>
       ))}
     </>
