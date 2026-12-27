@@ -130,7 +130,7 @@ from flask_cloud_vm_routes import cloud_vm_bp  # noqa: E402
 from flask_zfs_boot_routes import zfs_boot_bp  # noqa: E402
 from flask_lxc_removal_routes import lxc_removal_bp, reconcile_link_detachments  # noqa: E402
 from flask_vm_backup_routes import active_vzdump  # noqa: E402
-from guest_backup_archives import (BackupArchiveError, compare_guest_backup, delete_guest_backups,
+from guest_backup_archives import (BUILTIN_BACKUP_TYPES, BackupArchiveError, compare_guest_backup, delete_guest_backups,
                                    guest_backup_deletion_status)  # noqa: E402
 from notification_manager import notification_manager, resolve_notification_hostname  # noqa: E402
 from notification_templates import health_linked_event  # noqa: E402
@@ -13905,8 +13905,8 @@ def _scan_backup_storages(vmid=None):
                 volname = str(item.get('volid', '')).partition(':backup/')[2]
                 if item['content'] != 'backup' or volname.startswith('host/'):
                     continue
-                # Archives without a guest, such as host backups, are not guest copies.
-                if item.get('vmid') in (None, '') and not volname.startswith(('vzdump-', 'ct/', 'vm/')):
+                guest_name = volname.startswith(('vzdump-', 'ct/', 'vm/'))
+                if item.get('vmid') in (None, '') and not guest_name:
                     continue
                 # Never assign unfiltered or malformed rows to the caller's VMID.
                 owner = str(item.get('vmid'))
@@ -13918,6 +13918,13 @@ def _scan_backup_storages(vmid=None):
                     continue
                 owner = int(owner)
                 if vmid is not None and owner != vmid:
+                    continue
+                # PVE can infer a VMID from -NNN- in a host archive filename.
+                # Keep unrecognised plugin names and malformed guest rows visible as incomplete.
+                if (not guest_name and storage.get('type') in BUILTIN_BACKUP_TYPES
+                        and item.get('subtype') in (None, '', 'unknown')
+                        and item.get('volid', '').startswith(f'{storage_id}:backup/')
+                        and '/' not in volname and f'-{owner}-' in volname):
                     continue
                 found.append((owner, _backup_entry(item, storage_id, storage.get('type'))))
         except Exception:

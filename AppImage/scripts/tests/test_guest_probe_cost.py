@@ -21,6 +21,7 @@ from flask import Flask, jsonify, request
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 import guest_exec  # noqa: E402
+from guest_backup_archives import BUILTIN_BACKUP_TYPES  # noqa: E402
 import lxc_mount_points  # noqa: E402
 
 
@@ -84,6 +85,7 @@ def backup_functions(run):
              if isinstance(node, (ast.FunctionDef, ast.ClassDef)) and node.name in names]
     namespace = {"subprocess": SimpleNamespace(run=run, TimeoutExpired=subprocess.TimeoutExpired), "json": json,
                  "datetime": datetime, "format_bytes": lambda size: f"{size} B",
+                 "BUILTIN_BACKUP_TYPES": BUILTIN_BACKUP_TYPES,
                  "get_proxmox_node_name": lambda: "pve",
                  "pve_mirror": SimpleNamespace(storage_list=lambda: [
                      {"storage": "local", "content": "iso,backup"},
@@ -142,6 +144,45 @@ class BackupScanTests(unittest.TestCase):
                                   "size": 5, "ctime": 4})
         self.assertTrue(backup_functions(lambda command, **_: completed(json.dumps(listings[command[2].split("/")[4]])))[
             "_scan_backup_storages"]().incomplete)
+
+    def test_host_archive_with_a_guest_number_does_not_prevent_caching(self):
+        host = {"content": "backup", "volid": "local:backup/hostcfg-pve-100-20260905_000000.tar.zst",
+                "vmid": 100, "subtype": "unknown", "size": 5, "ctime": 4}
+        guest = {"content": "backup", "volid": "local:backup/vzdump-lxc-100-a.tar.zst",
+                 "vmid": 100, "size": 10, "ctime": 1}
+        for rows in ([host], [host, guest]):
+            f = backup_functions(lambda *args, **kwargs: completed(json.dumps(rows)))
+            f["pve_mirror"].storage_list = lambda: [{"storage": "local", "content": "backup", "type": "dir"}]
+            for scope in (None, 100):
+                with self.subTest(scope=scope, with_guest=guest in rows):
+                    found = f["_scan_backup_storages"](scope)
+                    payload = f["_guest_backups_payload"](100, found, "lxc")
+                    self.assertNotIn("incomplete", payload)
+                    self.assertEqual([row["volid"] for row in payload["backups"]],
+                                     [guest["volid"]] if guest in rows else [])
+                    marker, _ = f["_begin_backup_read"](100, "lxc", fresh=True)
+                    f["_finish_backup_read"](100, "lxc", marker, payload)
+                    self.assertEqual(f["_begin_backup_read"](100, "lxc")[1], payload)
+
+    def test_unrecognised_guest_backups_still_warn(self):
+        for plugin, name, subtype in (
+            ("thirdparty", "custom-100.tar.zst", "unknown"),
+            ("dir", "vzdump-lxc-100-bad.vma.zst", "unknown"),
+            ("dir", "custom-100.tar.zst", "lxc"),
+            ("dir", "vm/100/snapshot", "unknown"),
+            ("dir", "other-101-archive.tar.zst", "unknown"),
+            ("dir", "group/host-100-archive.tar.zst", "unknown"),
+            ("dir", "", "unknown"),
+        ):
+            with self.subTest(plugin=plugin, name=name):
+                row = {"content": "backup", "volid": "local:backup/" + name, "vmid": 100,
+                       "subtype": subtype, "size": 10, "ctime": 1}
+                f = backup_functions(lambda *args, **kwargs: completed(json.dumps([row])))
+                f["pve_mirror"].storage_list = lambda: [{"storage": "local", "content": "backup", "type": plugin}]
+                found = f["_scan_backup_storages"]()
+                result = f["_guest_backups_payload"](100, found, "lxc")
+                self.assertTrue(result.get("incomplete"))
+                self.assertEqual(result["backups"], [])
 
     def test_only_pbs_reports_its_last_result_and_a_refresh_replaces_it(self):
         calls = []
@@ -207,6 +248,15 @@ class BackupInventoryTests(unittest.TestCase):
 
     def bulk(self):
         return self.client.get("/api/vms/modal-cache-all").get_json()["guests"]
+
+    def test_guest_names_from_another_storage_without_a_vmid_still_warn(self):
+        for name in ("vzdump-qemu-100-b.vma.zst", "ct/100/snapshot"):
+            with self.subTest(name=name):
+                self.answers["local"] = [{"content": "backup", "volid": "elsewhere:backup/" + name}]
+                result = self.fetch(fresh=True)
+                self.assertTrue(result.get("incomplete"))
+                self.assertEqual([row["storage"] for row in result["backups"]], ["pbs"])
+                self.assertIsNone(self.bulk()[0]["backups"])
 
     def test_partial_refresh_drops_old_snapshot_and_a_normal_read_recovers(self):
         self.assertEqual(self.fetch()["total"], 2)

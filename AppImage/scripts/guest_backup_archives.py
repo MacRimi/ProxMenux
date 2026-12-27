@@ -27,6 +27,7 @@ from pathlib import Path
 
 
 MAX_SELECTION = 20
+BUILTIN_BACKUP_TYPES = {"dir", "nfs", "cifs", "cephfs", "btrfs", "glusterfs", "pbs"}
 REMOVED_RE = re.compile(r"Removed volume '[^'\n]+'")
 STORAGE_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}")
 NODE_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,62}")
