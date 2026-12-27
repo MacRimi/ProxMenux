@@ -95,6 +95,7 @@ _READING = {
     "/api/audit/inventory": "admin",
     "/api/audit/lynis-readiness": "admin",
     "/api/audit/lxc-targets": "admin",
+    "/api/audit/vm-targets": "admin",
     "/api/audit/policy": "admin",
     "/api/audit/profiles": "admin",
     "/api/audit/runs": "admin",

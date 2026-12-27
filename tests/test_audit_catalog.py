@@ -18,6 +18,7 @@ import audit_checks_pve as checks
 import audit_policy
 import audit_profiles
 import audit_lxc
+import audit_vm
 import audit_lxc_activity as activity
 import audit_store
 
@@ -59,6 +60,7 @@ EXPECTED = {
     "guests.lxc_kernel_images": "conformant",
     "guests.lxc_privileged_docker": "conformant", "guests.lxc_partial_packages": "conformant",
     "guests.lxc_release_support": "conformant",
+    "guests.vm_release_support": "conformant",
     "guests.privileged_containers": "conformant", "guests.qemu_without_agent": "conformant",
     "guests.autostart": "conformant", "guests.stuck_snapshots": "conformant",
     "guests.cpu_host_type": "conformant", "guests.replication_state": "conformant",
@@ -239,7 +241,10 @@ class CatalogTests(unittest.TestCase):
 
     @patch.object(audit_lxc, "_inspect", return_value={audit_lxc.FAIL2BAN: "absent", audit_lxc.LYNIS: (NOW, 80, 0),
                                                        audit_lxc.SSH_FAILURES: (0, 3)})
-    def test_every_check_has_a_real_fixture(self, inspect):
+    @patch.object(audit_vm, "_release", return_value=("debian", "13"))
+    def test_every_check_has_a_real_fixture(self, release, inspect):
+        self.ctx.vm_targets = {200: "b" * 64}
+        self.ctx.files["/usr/share/distro-info/debian.csv"] = "version,release,eol\n13,2025-08-09,2099-01-01\n"
         self.ctx.lxc_targets = {101: "a" * 64}
         self.ctx.lxc_activity = {}
         self.ctx._once = engine.AuditContext()._once
@@ -814,6 +819,95 @@ class CatalogTests(unittest.TestCase):
         self.assertEqual(self.result(checks._guest_coverage)['classification'],'observation')
         self.ctx.policy=audit_policy.Policy({'defaults':{'backup':'required'}})
         self.assertEqual(self.result(checks._guest_coverage)['classification'],'warning')
+
+
+class VmReleaseTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        root = Path(self.temp.name)
+        for key in ("PVE_DIR", "PROC_DIR", "QEMU_RUN_DIR"):
+            p = patch.object(audit_vm.pve_mirror, key, str(root))
+            p.start()
+            self.addCleanup(p.stop)
+        (root / "qemu-server").mkdir()
+        (root / "123").mkdir()
+        self.config = root / "qemu-server/200.conf"
+        self.text = "ostype: l26\nagent: enabled=1\nname: qa\n# private\n"
+        self.config.write_text(self.text)
+        self.pid = root / "200.pid"
+        self.pid.write_text("123\n")
+        (root / "123/cmdline").write_bytes(b"kvm\0-pidfile\0" + bytes(self.pid) + b"\0")
+        self.stat = root / "123/stat"
+        self.stat.write_text("123 (kvm) S " + "0 " * 18 + "100")
+        self.ctx = Context(qemu_configs={200: self.text}, _check_deadline=999, _run_deadline=888)
+        self.ctx._once = lambda key, fn: date(2026, 12, 1)
+        self.ctx.files["/usr/share/distro-info/debian.csv"] = (
+            "version,release,eol\n12,2023-06-10,2026-06-10\n13,2025-08-09,2028-08-09\n")
+        self.ctx.files["/usr/share/distro-info/ubuntu.csv"] = (
+            "version,release,eol\n22.04 LTS,2022-04-21,2027-01-30\n")
+        probe = patch.object(audit_vm.native, "bounded_run")
+        self.run = probe.start()
+        self.addCleanup(probe.stop)
+        self.row, = audit_vm.choices(self.ctx)
+        self.ctx.vm_targets = {200: self.row["identity"]}
+
+    def check(self, data, **extra):
+        self.run.return_value = json.dumps({"exited": 1, "exitcode": 0, "out-data": data, **extra})
+        return audit_vm.release_support(self.ctx)
+
+    def test_inventory_and_command(self):
+        self.run.assert_not_called()
+        self.assertNotIn("private", str(self.row))
+        for text in ("ostype: l26\n[PENDING]\nagent: 1", "ostype: win11\nagent: 1",
+                     self.text + "lock: migrate", self.text + "template: 1"):
+            self.ctx.qemu_configs = {200: text}
+            self.assertEqual(audit_vm.choices(self.ctx), [])
+        self.run.assert_not_called()
+        self.assertEqual(self.check('ID=debian\nVERSION_ID="13"\n')["classification"], "conformant")
+        self.run.assert_called_once_with(
+            ["/usr/sbin/qm", "guest", "exec", "200", "--timeout", "2", "--", "/bin/cat", "/etc/os-release"],
+            888, output_bytes=16384)
+        warning = self.check("ID=debian\nVERSION_ID=12\nNAME=secret\n")
+        self.assertEqual(warning["affected"][0]["reason_key"], "lxcSupportEnded")
+        self.assertNotIn("secret", str(warning))
+        result = self.check('ID="ubuntu"\nVERSION_ID=22.04\n')
+        self.assertEqual(result["affected"][0]["reason_key"], "lxcSupportSoon")
+        self.assertEqual(result["affected"][0]["type"], "qemu")
+
+    def test_cannot_read_or_misreport_a_changed_vm(self):
+        self.config.write_text(self.text + "cores: 2\n")
+        self.assertEqual(self.check("")["classification"], "unverified")
+        self.config.write_text(self.text)
+        self.stat.write_text(self.stat.read_text().replace("100", "101"))
+        self.assertEqual(self.check("")["classification"], "unverified")
+        self.pid.unlink()
+        self.assertEqual(self.check("")["classification"], "unverified")
+        self.assertFalse(audit_vm.choices(self.ctx))
+        self.run.assert_not_called()
+
+    def test_config_with_invalid_bytes_keeps_its_identity(self):
+        self.config.write_bytes(self.text.encode() + b"# \xff\n")
+        self.ctx.qemu_configs = {200: self.config.read_text(errors="replace")}
+        self.row, = audit_vm.choices(self.ctx)
+        self.ctx.vm_targets = {200: self.row["identity"]}
+        self.assertEqual(self.check('ID=debian\nVERSION_ID="13"\n')["classification"], "conformant")
+
+    def test_stopped_during_read_and_failed_reads_do_not_pass(self):
+        valid = "ID=debian\nVERSION_ID=13\n"
+        for text in ("", "ID=arch\n", valid + "ID=ubuntu\n", valid + "VERSION_ID=13\n",
+                     valid[:-1], "ID=debian\nVERSION_ID=$(id)\n", "ID=debian\nVERSION_ID=14\n"):
+            self.assertEqual(self.check(text)["classification"], "unverified")
+        for extra in ({"out-truncated": 1}, {"exitcode": 1}, {"exitcode": False},
+                      {"err-data": "bad"}, {"exited": 0}, {"signal": 9}):
+            self.assertTrue(self.check(valid, **extra)["incomplete"])
+        self.run.side_effect = audit_vm.native.ProbeError("deadline")
+        self.assertEqual(self.check(valid)["classification"], "unverified")
+        def stop(*args, **kwargs):
+            self.pid.unlink()
+            return self.run.return_value
+        self.run.side_effect = stop
+        self.assertEqual(self.check(valid)["classification"], "unverified")
 
 
 class LxcKernelTests(unittest.TestCase):

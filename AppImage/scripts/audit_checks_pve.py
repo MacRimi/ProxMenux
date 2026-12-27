@@ -23,6 +23,7 @@ from pathlib import Path
 
 import audit_store
 import audit_lxc
+import audit_vm
 from audit_checks import (
     AREA_BACKUP, AREA_GUESTS, AREA_HARDWARE, AREA_NETWORK, AREA_SECURITY,
     AREA_STORAGE, AREA_SYSTEM, LYNIS_RUN_BUDGET, register,
@@ -475,6 +476,11 @@ def _lxc_fail2ban(ctx):
 @register(audit_lxc.PARTIAL, AREA_GUESTS, "WARNING", budget=audit_lxc.BUDGET)
 def _lxc_partial_packages(ctx):
     return audit_lxc.packages(ctx, audit_lxc.PARTIAL)
+
+
+@register(audit_vm.SUPPORT, AREA_GUESTS, "WARNING", budget=audit_lxc.BUDGET)
+def _vm_release_support(ctx):
+    return audit_vm.release_support(ctx)
 
 
 @register(audit_lxc.SUPPORT, AREA_GUESTS, "WARNING", budget=audit_lxc.BUDGET)

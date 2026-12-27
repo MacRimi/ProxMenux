@@ -66,6 +66,9 @@
           }
         },
         {
+          "p": "Vid fullständig granskning eller snabbdiagnos kan administratörer välja <strong>Kontrollera OS-support för VM</strong> i stället för LXC-kontroller. Välj upp till åtta Linux-maskiner som körs med QEMU:s gästagent aktiverad. Valet gäller bara för den här granskningen."
+        },
+        {
           "p": "Innehållet i varje dokument beskrivs i <reportsLink>Rapporter och jämförelser</reportsLink>."
         }
       ]

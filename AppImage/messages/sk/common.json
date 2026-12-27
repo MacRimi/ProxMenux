@@ -7553,6 +7553,14 @@
     "neverRun": "Tento server ešte nebol skontrolovaný.",
     "lastRun": "Posledná kontrola: {when}",
     "stale": "pred {days} dňami",
+    "vm": {
+      "run": "Overiť podporu OS vo VM",
+      "title": "Štandardná podpora operačných systémov VM",
+      "description": "Len pri tomto hodnotení sa cez hosťovského agenta QEMU prečíta súbor /etc/os-release vo vybraných spustených VM s Linuxom. Hodnotia sa len Debian a Ubuntu. Ostatné systémy a VM s nedostupným agentom zostanú neoverené.",
+      "select": "Vyberte najviac {limit} VM",
+      "empty": "Na tomto uzle nie sú spustené žiadne VM s Linuxom a povoleným hosťovským agentom.",
+      "unavailable": "Zoznam VM sa nepodarilo načítať."
+    },
     "lxc": {
       "run": "Vyhodnotiť aj s kontrolou LXC",
       "title": "Kontroly LXC",
@@ -7927,6 +7935,14 @@
           "rationale": "Kontroluje, či je vo vybraných privilegovaných kontajneroch nainštalovaný balík docker.io alebo docker-ce. Kontrola nezisťuje, či je Docker spustený.",
           "summary": {
             "result": "LXC {selected} · Privilegované s balíkmi Docker {found} · Neoverené {unread}",
+            "evaluationFailed": "Kontrolu sa nepodarilo vyhodnotiť"
+          }
+        },
+        "vm_release_support": {
+          "title": "Štandardná podpora operačných systémov VM",
+          "rationale": "Podľa údajov balíka distro-info-data na hostiteľovi kontroluje, či sa štandardná podpora už skončila alebo sa skončí do 90 dní. Podporu v rámci Debian LTS, ELTS ani Ubuntu Pro neoveruje.",
+          "summary": {
+            "result": "VM {selected} · Podpora sa skončila alebo čoskoro skončí {found} · Neoverené {unread}",
             "evaluationFailed": "Kontrolu sa nepodarilo vyhodnotiť"
           }
         },

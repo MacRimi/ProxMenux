@@ -66,6 +66,9 @@
           }
         },
         {
+          "p": "Em Auditoria completa ou Diagnóstico rápido, os administradores podem escolher <strong>Verificar suporte do SO das VM</strong> em vez das verificações dos LXC. Selecione até oito VM Linux em execução com o agente QEMU ativado. A seleção só se aplica a esta avaliação."
+        },
+        {
           "p": "O conteúdo de cada documento está descrito em <reportsLink>Relatórios e comparações</reportsLink>."
         }
       ]
