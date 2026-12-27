@@ -157,6 +157,9 @@
       "title": "Lynis",
       "blocks": [
         {
+          "p": "Für jede ausgewählte VM lässt sich das Lesen von /var/log/lynis-report.dat für diese Prüfung einzeln aktivieren. Angezeigt werden nur der Härtungsindex, die Anzahl der Warnungen und das Alter des Berichts. Auf der VM ist Perl erforderlich. Auch bei einer Prüfung des Hosts wird Lynis in der VM nicht gestartet."
+        },
+        {
           "p": "Die Sicherheitsprüfung nutzt den Lynis-Bericht des Hosts. Wurde Lynis noch nicht ausgeführt oder ist der Bericht älter als die Richtlinie erlaubt, bietet ein Dialog <strong>Mit Lynis ausführen</strong>, was einige Minuten länger dauert, oder <strong>Ohne Lynis ausführen</strong>, das den vorhandenen Bericht nutzt."
         }
       ]

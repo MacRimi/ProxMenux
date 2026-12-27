@@ -7816,6 +7816,14 @@
             "evaluationFailed": "Non è stato possibile valutare il controllo"
           }
         },
+        "vm_lynis_report": {
+          "title": "Rapporti Lynis nelle VM",
+          "rationale": "Vengono mostrati l’indice di sicurezza, il numero di avvisi e l’età del rapporto. Si applica lo stesso limite di età dell’host. Senza rapporti il controllo non si applica.",
+          "summary": {
+            "result": "VM {selected} · Indice/avvisi/età in giorni per VM {reports} · VM con avvisi recenti {found} · Non verificate {unread}",
+            "evaluationFailed": "Non è stato possibile valutare il controllo"
+          }
+        },
         "lxc_lynis_report": {
           "title": "Rapporti Lynis negli LXC",
           "rationale": "Vengono mostrati l’indice di sicurezza, il numero di avvisi e l’età del rapporto. Si applica lo stesso limite di età dell’host. Senza rapporti il controllo non si applica.",
@@ -8524,6 +8532,8 @@
       "bodyStale": "Età del report di Lynis in giorni: {days}. Puoi eseguire Lynis ora per aggiornare i dati (richiede più tempo) o continuare con il report esistente."
     },
     "vm": {
+      "lynisHostOnly": "La scelta riguarda solo l’host. Lynis non verrà eseguito nelle VM.",
+      "lynisOpt": "Leggi il rapporto Lynis esistente nella VM {id} senza avviare Lynis",
       "run": "Valuta con i controlli sulle VM",
       "title": "Controlli delle VM",
       "description": "Solo per questa valutazione, sulle VM Linux selezionate il guest agent di QEMU legge /etc/os-release per verificare il supporto standard di Debian e Ubuntu e interroga systemd sui servizi in errore e sui riavvii automatici ripetuti. Se mancano dati, il relativo controllo resta non verificato.",

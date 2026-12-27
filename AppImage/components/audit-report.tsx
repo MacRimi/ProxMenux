@@ -852,6 +852,7 @@ export function AuditReport() {
               {lynisPrompt?.stale
                 ? t("audit.lynis.bodyStale", { days: String(lynisPrompt?.ageDays ?? "") })
                 : t("audit.lynis.bodyNotRun")}
+              {lynisPrompt?.targets && "vm_targets" in lynisPrompt.targets && <> {t("audit.vm.lynisHostOnly")}</>}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className="flex-col gap-2 sm:flex-row">

@@ -120,6 +120,7 @@ class AuditApiTests(unittest.TestCase):
         with patch.object(self.routes.threading, "Thread") as worker, patch.object(
                 self.routes.audit_checks, "run_assessment") as assess:
             for bad in (None, [], [target, target], [dict(target, tls=False)],
+                        [dict(target, lynis_report=1)], [dict(target, lynis_report="yes")],
                         [dict(target, command="id")], [dict(target, path="/etc/passwd")]):
                 self.assertEqual(self.client.post("/api/audit/run", json={"vm_targets": bad}).status_code, 400)
             for extra in ({"lxc_targets": [target]}, {"profile": "inventory"}, {"areas": ["backup"]}):
@@ -129,6 +130,17 @@ class AuditApiTests(unittest.TestCase):
             worker.call_args.kwargs["target"]()
             self.assertEqual(assess.call_args.kwargs["vm_targets"], [target])
             self.assertIsNone(assess.call_args.kwargs["lxc_targets"])
+
+    def test_vm_lynis_consent_is_separate_from_running_lynis_on_the_host(self):
+        target = {"vmid": 200, "identity": "a" * 64, "lynis_report": True}
+        with patch.object(self.routes.threading, "Thread") as worker, patch.object(
+                self.routes.audit_checks, "run_assessment") as assess:
+            self.assertEqual(self.client.post("/api/audit/run", json={"lxc_targets": [target]}).status_code, 400)
+            worker.assert_not_called()
+            self.assertEqual(self.client.post("/api/audit/run", json={"vm_targets": [target]}).status_code, 200)
+            worker.call_args.kwargs["target"]()
+            self.assertEqual(assess.call_args.kwargs["vm_targets"], [target])
+            self.assertFalse(assess.call_args.kwargs["run_lynis"])
 
     def test_local_inventory_is_reduced_and_selection_is_single_use(self):
         with patch.object(self.routes.audit_checks, "AuditContext") as context:

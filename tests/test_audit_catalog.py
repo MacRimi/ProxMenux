@@ -61,6 +61,7 @@ EXPECTED = {
     "guests.lxc_privileged_docker": "conformant", "guests.lxc_partial_packages": "conformant",
     "guests.lxc_release_support": "conformant",
     "guests.vm_release_support": "conformant",
+    "guests.vm_lynis_report": "conformant",
     "guests.vm_failed_services": "conformant",
     "guests.vm_restart_attempts": "conformant",
     "guests.privileged_containers": "conformant", "guests.qemu_without_agent": "conformant",
@@ -245,7 +246,9 @@ class CatalogTests(unittest.TestCase):
                                                        audit_lxc.SSH_FAILURES: (0, 3)})
     @patch.object(audit_vm, "_release", return_value=("debian", "13"))
     @patch.object(audit_vm, "_service_states", return_value={audit_lxc.FAILED: None, audit_lxc.RESTART: None})
-    def test_every_check_has_a_real_fixture(self, services, release, inspect):
+    @patch.object(audit_vm, "_read", return_value=f"{NOW} 82 0\n")
+    def test_every_check_has_a_real_fixture(self, read, services, release, inspect):
+        self.ctx.vm_lynis = {200}
         self.ctx.vm_targets = {200: "b" * 64}
         self.ctx.files["/usr/share/distro-info/debian.csv"] = "version,release,eol\n13,2025-08-09,2099-01-01\n"
         self.ctx.lxc_targets = {101: "a" * 64}
@@ -923,6 +926,40 @@ class VmReleaseTests(unittest.TestCase):
                 self.assertNotIn("private", str(result))
         self.services(retry, **{"out-truncated": 1})
         self.assertTrue(checks._vm_restart_attempts(self.ctx)["incomplete"])
+
+    def test_vm_lynis_reads_only_opted_in_vm_and_uses_lxc_rules(self):
+        self.assertIsNone(audit_vm.lynis(self.ctx))
+        self.run.assert_not_called()
+        self.ctx.vm_lynis = {200}
+        self.ctx.vm_targets[201] = "b" * 64
+
+        def check(data, **extra):
+            self.run.return_value = json.dumps({"exited": 1, "exitcode": 0, "out-data": data, **extra})
+            with patch.object(time, "time", return_value=NOW):
+                return audit_vm.lynis(self.ctx)
+
+        result = check(f"{NOW} 74 2\n")
+        self.run.assert_called_once_with(
+            ["/usr/sbin/qm", "guest", "exec", "200", "--timeout", "2", "--", *audit_lxc._LYNIS],
+            888, output_bytes=16384)
+        self.assertEqual(result["summary_params"], {"selected": "200", "reports": "200 (74/2/0)",
+                                                    "found": 1, "unread": 0})
+        self.assertEqual(result["affected"][0]["type"], "qemu")
+        self.assertEqual(result["classification"], "warning")
+        self.assertEqual(check(f"{NOW} 78 0\n")["classification"], "conformant")
+        self.assertIsNone(check("absent\n"))
+        stale = check(f"{NOW - 90 * 86400} 76 2\n")
+        self.assertEqual(stale["affected"][0]["reason_key"], "lxcLynisOld")
+        for text in ("", "warning[]=private\n", f"{NOW} 101 0\n", f"{NOW+301} 80 0\n"):
+            invalid = check(text)
+            self.assertEqual(invalid["classification"], "unverified")
+            self.assertNotIn("private", str(invalid))
+        for failure in ({"exitcode": 1}, {"out-truncated": 1}):
+            self.assertTrue(check(f"{NOW} 74 0\n", **failure)["incomplete"])
+        self.pid.unlink()
+        self.run.reset_mock()
+        self.assertEqual(check(f"{NOW} 78 0\n")["classification"], "unverified")
+        self.run.assert_not_called()
 
     def test_inventory_and_command(self):
         self.run.assert_not_called()

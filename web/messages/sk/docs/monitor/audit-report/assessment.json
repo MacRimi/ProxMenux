@@ -157,6 +157,9 @@
       "title": "Lynis",
       "blocks": [
         {
+          "p": "Pre každú vybranú VM môžete povoliť čítanie /var/log/lynis-report.dat len pre toto hodnotenie. Zobrazí sa len index zabezpečenia, počet upozornení a vek správy. Vo VM je potrebný Perl. Lynis sa vo VM nespustí ani vtedy, keď ho spustíte na hostiteľovi."
+        },
+        {
           "p": "Bezpečnostná kontrola používa správu Lynis z hostiteľa. Ak Lynis ešte nebol spustený alebo je správa staršia než povoľuje politika, dialóg ponúkne <strong>Spustiť s Lynis</strong>, čo trvá o niekoľko minút dlhšie, alebo <strong>Spustiť bez Lynis</strong>, čo použije existujúcu správu."
         }
       ]

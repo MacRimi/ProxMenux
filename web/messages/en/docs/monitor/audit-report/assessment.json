@@ -97,6 +97,9 @@
       "title": "Lynis",
       "blocks": [
         {
+          "p": "For each selected VM, you can separately enable the reading of /var/log/lynis-report.dat for this assessment. Only the hardening index, warning count and report age are shown. The VM needs Perl. No Lynis scan runs in the VM, even if you run one on the host."
+        },
+        {
           "p": "The security review uses the Lynis report of the host. When Lynis has not been run yet, or its report is older than the threshold of the policy, a dialog offers <strong>Run with Lynis</strong>, which takes a few minutes longer, or <strong>Run without Lynis</strong>, which uses the existing report."
         }
       ]

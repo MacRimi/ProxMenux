@@ -151,6 +151,8 @@ Only the selected VMs receive a fixed `/bin/cat /etc/os-release` request through
 
 A separate fixed `systemctl show` request checks for failed system services on each selected Linux VM. The same snapshot also flags a service waiting for an automatic restart after a failure when systemd has recorded at least three automatic restarts. A high count alone is insufficient. Missing counters keep the retry check unverified unless another service meets the threshold. Service names and raw output are not stored. Missing systemd, failed requests and incomplete output leave the service check unverified.
 
+For each selected VM, a separate unchecked option reads an existing `/var/log/lynis-report.dat` for this assessment. The same fixed Perl reader as in LXC returns only the report timestamp, hardening index and warning count. The VM needs Perl, and missing Perl or an unreadable report leaves the result unverified. If all selected reports are absent, this check is omitted. Neither this option nor the separate host scan starts Lynis in a VM.
+
 ## Technology Stack
 
 - **Frontend**: Next.js 15, React 19, TypeScript

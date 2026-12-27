@@ -169,6 +169,12 @@ for (const locale of ['en', 'es', 'de', 'fr', 'it', 'pt', 'ru', 'sk', 'sv']) {
   const stored = {...finding('guests.lxc_lynis_report', 'warning', 'WARNING'),
     summary_key: 'result', summary_params: {selected: '101', reports: '101 (64/3/2)', found: 1, unread: 0},
     affected: [{type: 'lxc', vmid: 101, classification: 'warning', reason_key: 'lxcLynisWarnings'}]};
+  const vmStored = {...stored, check_id: 'guests.vm_lynis_report',
+    affected: [{...stored.affected[0], type: 'qemu'}]};
+  const vmPanel = render(locale, [vmStored], 'complete', 'diagnostic').html;
+  assert(vmPanel.includes(esc(t('audit.checks.guests.vm_lynis_report.summary.result', stored.summary_params))));
+  assert(vmPanel.includes('VM 101') && vmPanel.includes(esc(t('audit.presentation.reasons.lxcLynisWarnings'))));
+  assert(t('audit.vm.lynisOpt', {id: '101'}).includes('101'));
   const storedPanel = render(locale, [stored], 'complete', 'diagnostic').html;
   assert(storedPanel.includes(esc(t('audit.presentation.reasons.lxcLynisWarnings'))));
   assert(storedPanel.includes(esc(t('audit.checks.guests.lxc_lynis_report.summary.result', stored.summary_params))));
