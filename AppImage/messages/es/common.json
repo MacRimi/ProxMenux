@@ -1584,7 +1584,7 @@
       "vmSelect": "Aún no se han leído registros de la VM.",
       "vmError": "Diario no disponible. Comprueba que la VM esté en ejecución, que el agente QEMU permita guest-exec y que journalctl esté instalado. Actualiza para volver a intentarlo.",
       "hint": "Vista de solo lectura de algunos archivos y registros del sistema.",
-      "select": "Elige un archivo.",
+      "select": "Elige un archivo para ver su contenido. Puedes plegar las carpetas.",
       "empty": "No se han encontrado archivos compatibles.",
       "error": "Vista previa no disponible. Actualiza la lista y vuelve a intentarlo.",
       "filter": "Filtrar líneas",

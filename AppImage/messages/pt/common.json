@@ -1431,7 +1431,7 @@
       "vmSelect": "Ainda não foram lidos registos da VM.",
       "vmError": "Registo indisponível. Verifique se a VM está em execução, se o agente QEMU permite guest-exec e se o journalctl está instalado. Atualize para tentar novamente.",
       "hint": "Visualização somente leitura de alguns arquivos e registros do sistema.",
-      "select": "Escolha um arquivo.",
+      "select": "Selecione um arquivo para ver o conteúdo. Você pode recolher as pastas.",
       "empty": "Nenhum arquivo compatível encontrado.",
       "error": "Visualização indisponível. Atualize a lista e tente novamente.",
       "filter": "Filtrar linhas",

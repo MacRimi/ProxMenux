@@ -101,7 +101,7 @@ async function check(browser, mode) {
       assert.equal(await modal.getByRole('region', { name: '/etc/hostname' }).locator('b').count(), 0)
       instance = 'replacement'
       await button('Refresh').click()
-      await modal.getByText('Choose a file.').waitFor()
+      await modal.getByText('Select a file to preview it. You can collapse folders.').waitFor()
       assert.equal(await text.count(), 0)
       assert.deepEqual(reads, [null, 'hostname', 'hosts', 'hostname', 'hosts', null, 'hostname', null])
 

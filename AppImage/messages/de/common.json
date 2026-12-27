@@ -1431,7 +1431,7 @@
       "vmSelect": "Es wurden noch keine VM-Protokolle gelesen.",
       "vmError": "Journal nicht verfügbar. Prüfen Sie, ob die VM läuft, der QEMU-Gastagent guest-exec erlaubt und journalctl installiert ist. Aktualisieren Sie die Ansicht, um es erneut zu versuchen.",
       "hint": "Ausgewählte Systemdateien und Protokolle können nur gelesen werden.",
-      "select": "Datei auswählen.",
+      "select": "Wählen Sie eine Datei für die Vorschau aus. Sie können Ordner einklappen.",
       "empty": "Keine unterstützten Dateien gefunden.",
       "error": "Vorschau nicht verfügbar. Liste aktualisieren und erneut versuchen.",
       "filter": "Zeilen filtern",

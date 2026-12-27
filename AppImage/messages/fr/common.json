@@ -1431,7 +1431,7 @@
       "vmSelect": "Aucun journal de la VM n’a encore été lu.",
       "vmError": "Journal indisponible. Vérifiez que la VM est en marche, que l’agent invité QEMU autorise guest-exec et que journalctl est installé. Actualisez pour réessayer.",
       "hint": "Aperçu en lecture seule de certains fichiers et journaux système.",
-      "select": "Choisissez un fichier.",
+      "select": "Sélectionnez un fichier pour le prévisualiser. Vous pouvez replier les dossiers.",
       "empty": "Aucun fichier compatible trouvé.",
       "error": "Aperçu indisponible. Actualisez la liste et réessayez.",
       "filter": "Filtrer les lignes",

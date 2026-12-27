@@ -1431,7 +1431,7 @@
       "vmSelect": "Non è stato ancora letto alcun registro della VM.",
       "vmError": "Registro non disponibile. Verifica che la VM sia in esecuzione, che l’agente guest QEMU consenta guest-exec e che journalctl sia installato. Aggiorna per riprovare.",
       "hint": "Anteprima in sola lettura di alcuni file di sistema e registri.",
-      "select": "Scegli un file.",
+      "select": "Seleziona un file per visualizzarne il contenuto. Puoi comprimere le cartelle.",
       "empty": "Nessun file supportato trovato.",
       "error": "Anteprima non disponibile. Aggiorna l’elenco e riprova.",
       "filter": "Filtra righe",

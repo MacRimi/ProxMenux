@@ -1431,7 +1431,7 @@
       "vmSelect": "Inga loggar från VM:n har lästs ännu.",
       "vmError": "Loggen är inte tillgänglig. Kontrollera att VM:n körs, att QEMU:s gästagent tillåter guest-exec och att journalctl är installerat. Uppdatera för att försöka igen.",
       "hint": "Vissa systemfiler och loggar kan förhandsvisas i skrivskyddat läge.",
-      "select": "Välj en fil.",
+      "select": "Välj en fil för att förhandsvisa den. Du kan fälla ihop mapparna.",
       "empty": "Inga filer som stöds hittades.",
       "error": "Förhandsvisningen är inte tillgänglig. Uppdatera listan och försök igen.",
       "filter": "Filtrera rader",
