@@ -106,13 +106,17 @@ export function GuestBackupList({ vmid, backups, loading, onRefresh, storageColo
         {t("vmLxc.backups.selectHint")}
       </label>
       <div className="space-y-2 flex-1 overflow-y-auto min-h-0 pr-1 -mr-1">
-        {backups.map(backup => <label key={backup.volid} className="flex items-center gap-2 p-3 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors">
+        {backups.map(backup => <label key={backup.volid} className="flex flex-wrap items-center gap-2 p-3 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors">
           <Checkbox aria-label={`${t("vmLxc.backups.selectBackup")} ${backup.date} ${backup.storage}`} checked={selected.includes(backup.volid)}
             disabled={disabled || !!backup.protected || (chosen.length >= 20 && !selected.includes(backup.volid))}
             onCheckedChange={checked => setSelected(previous => checked ? [...previous, backup.volid] : previous.filter(id => id !== backup.volid))} />
-          <div className="w-2 h-2 rounded-full bg-green-500 shrink-0" />
           <Clock className="h-4 w-4 text-muted-foreground shrink-0" />
-          <span className="text-sm min-w-0 truncate" title={backup.volid}>{backup.date}</span>
+          <span className="flex flex-col min-w-0">
+            <span className="text-sm" title={backup.volid}>{backup.date}</span>
+            {backup.verification === "ok" && <span className="text-xs text-green-700 dark:text-green-400">{t("vmLxc.backups.verificationOk")}</span>}
+            {backup.verification === "failed" && <span className="text-xs text-destructive">{t("vmLxc.backups.verificationFailed")}</span>}
+            {backup.verification === "unknown" && <span className="text-xs text-muted-foreground">{t("vmLxc.backups.verificationUnknown")}</span>}
+          </span>
           {backup.protected && <Badge variant="secondary" className="gap-1 text-xs"><LockKeyhole className="h-3 w-3" />{t("vmLxc.backups.protected")}</Badge>}
           <Badge variant="outline" className={`text-xs ml-auto shrink-0 ${storageClass(backup.storage)}`}>{backup.storage}</Badge>
           <Badge variant="outline" className="font-mono shrink-0">{backup.size_human}</Badge>

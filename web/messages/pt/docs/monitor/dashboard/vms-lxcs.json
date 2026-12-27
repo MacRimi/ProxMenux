@@ -104,8 +104,9 @@
     "backupsIntro": "Lista as cópias do sistema nos armazenamentos Proxmox, da mais recente à mais antiga. O contador no título permite ver se existem cópias. Cada linha mostra:",
     "backupsItems": [
       "<strong>Data e hora</strong> — momento da execução.",
-      "<strong>Destino</strong> — armazenamento (PBS-Cloud, PBS-Local, NFS-Backup, …), colorido conforme o estado.",
-      "<strong>Tamanho</strong> — tamanho final em disco da cópia."
+      "<strong>Armazenamento</strong> indica o destino do backup. A cor depende do nome do armazenamento e não indica o resultado da verificação.",
+      "<strong>Tamanho</strong> — tamanho final em disco da cópia.",
+      "<strong>Verificação do PBS</strong> mostra o último resultado informado pelo Proxmox, se disponível. Atualizar consulta o resultado novamente sem iniciar uma verificação."
     ],
     "backupsOutro": "O botão <strong>+ Criar backup</strong>, no canto superior direito, abre uma janela para escolher o armazenamento, o modo (snapshot / suspend / stop), a proteção e as notas antes de iniciar um vzdump. A restauração faz-se na interface web Proxmox; o Monitor mostra se o sistema tem cópias recentes, mas não o fluxo de recuperação.",
     "firewallTitle": "Página 7 — Firewall",
@@ -179,7 +180,7 @@
       {
         "section": "Backups disponíveis para hóspedes",
         "endpoint": "/api/vms/<vmid>/backups",
-        "source": "<code>pvesm list &lt;storage&gt;</code> filtrado por VMID."
+        "source": "<code>pvesh get /nodes/&lt;node&gt;/storage/&lt;storage&gt;/content --content backup</code> filtrado por VMID."
       },
       {
         "section": "Registro do firewall do sistema convidado (aba Firewall)",

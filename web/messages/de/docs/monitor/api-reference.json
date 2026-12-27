@@ -188,7 +188,7 @@
       {
         "endpoint": "/api/vms/<vmid>/backups",
         "method": "GET",
-        "use": "Listet bisherige Sicherungen einer VM oder eines LXC auf allen erreichbaren Speichern auf."
+        "use": "Listet bisherige Sicherungen einer VM oder eines LXC auf allen erreichbaren Speichern auf. Nur PBS-Sicherungen enthalten das Feld verification (ok, failed oder unknown). Mit ?fresh=1 wird der Cache umgangen."
       }
     ],
     "syncVsAsyncTitle": "Zwei Arten von Aktionen",

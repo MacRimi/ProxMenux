@@ -104,8 +104,9 @@
     "backupsIntro": "Uvádza zálohy systému na úložiskách Proxmox, od najnovšej. Počítadlo v názve ukazuje, či zálohy existujú. Každý riadok obsahuje:",
     "backupsItems": [
       "<strong>Časová pečiatka</strong> — dátum a čas behu.",
-      "<strong>Cieľ</strong> — úložisko (PBS-Cloud, PBS-Local, NFS-Backup, …), farebne podľa stavu.",
-      "<strong>Veľkosť</strong> — konečná veľkosť zálohy na disku."
+      "<strong>Úložisko</strong> označuje cieľ zálohy. Farba závisí od názvu úložiska a nesúvisí s výsledkom overenia.",
+      "<strong>Veľkosť</strong> — konečná veľkosť zálohy na disku.",
+      "<strong>Overenie PBS</strong> zobrazuje posledný výsledok, ak ho Proxmox poskytuje. Tlačidlo Obnoviť znova načíta výsledok bez spustenia overenia."
     ],
     "backupsOutro": "Tlačidlo <strong>+ Vytvoriť zálohu</strong> vpravo hore otvorí dialóg na výber úložiska, režimu (snapshot / suspend / stop), ochrany a poznámok pred spustením vzdump. Obnova sa vykonáva vo webovom rozhraní Proxmox; Monitor ukazuje pohľad „bola táto VM nedávno zálohovaná?“, nie postup obnovy.",
     "firewallTitle": "Karta 7 — Firewall",
@@ -179,7 +180,7 @@
       {
         "section": "Zálohy k dispozícii pre hostí",
         "endpoint": "/api/vms/<vmid>/backups",
-        "source": "<code>pvesm list &lt;storage&gt;</code> filtrované VMID."
+        "source": "<code>pvesh get /nodes/&lt;node&gt;/storage/&lt;storage&gt;/content --content backup</code> filtrované VMID."
       },
       {
         "section": "Záznam firewallu hosťovského systému (karta Firewall)",

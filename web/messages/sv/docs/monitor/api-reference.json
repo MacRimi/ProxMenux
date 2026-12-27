@@ -188,7 +188,7 @@
       {
         "endpoint": "/api/vms/<vmid>/backups",
         "method": "GET",
-        "use": "Lista tidigare säkerhetskopior för en VM eller LXC över alla tillgängliga lager."
+        "use": "Lista tidigare säkerhetskopior för en VM eller LXC över alla tillgängliga lager. Endast PBS-säkerhetskopior innehåller fältet verification (ok, failed eller unknown). Använd ?fresh=1 för att kringgå cacheminnet."
       }
     ],
     "syncVsAsyncTitle": "Två typer av åtgärder",

@@ -188,7 +188,7 @@
       {
         "endpoint": "/api/vms/<vmid>/backups",
         "method": "GET",
-        "use": "List previous backups for a VM or LXC across all reachable storages."
+        "use": "List previous backups for a VM or LXC across all reachable storages. Only PBS backups include verification (ok, failed or unknown). Use ?fresh=1 to bypass the cache."
       }
     ],
     "syncVsAsyncTitle": "Two flavours of action",

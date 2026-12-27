@@ -104,8 +104,9 @@
     "backupsIntro": "Liste les sauvegardes de l'invité sur les stockages Proxmox, de la plus récente à la plus ancienne. Le compteur du titre permet de voir si des copies existent. Chaque ligne affiche :",
     "backupsItems": [
       "<strong>Horodatage</strong> — date et heure de l'exécution.",
-      "<strong>Destination</strong> — stockage (PBS-Cloud, PBS-Local, NFS-Backup, …), coloré selon son état.",
-      "<strong>Taille</strong> — taille finale sur disque de la sauvegarde."
+      "<strong>Stockage</strong> indique la destination de la sauvegarde. La couleur dépend du nom du stockage et ne reflète pas le résultat de la vérification.",
+      "<strong>Taille</strong> — taille finale sur disque de la sauvegarde.",
+      "<strong>Vérification PBS</strong> affiche le dernier résultat communiqué par Proxmox, si disponible. Actualiser relit ce résultat sans lancer de vérification."
     ],
     "backupsOutro": "Le bouton <strong>+ Créer une sauvegarde</strong> en haut à droite ouvre une fenêtre pour choisir le stockage, le mode (snapshot / suspend / stop), la protection et les notes avant de lancer un vzdump. La restauration se fait dans l’interface web Proxmox ; Monitor montre les sauvegardes récentes de l’invité, pas le processus de récupération.",
     "firewallTitle": "Onglet 7 — Pare-feu",
@@ -179,7 +180,7 @@
       {
         "section": "Sauvegardes disponibles pour les invités",
         "endpoint": "/api/vms/<vmid>/backups",
-        "source": "<code>pvesm list &lt;storage&gt;</code> filtré par VMID."
+        "source": "<code>pvesh get /nodes/&lt;node&gt;/storage/&lt;storage&gt;/content --content backup</code> filtré par VMID."
       },
       {
         "section": "Journal du pare-feu par invité (onglet Pare-feu)",

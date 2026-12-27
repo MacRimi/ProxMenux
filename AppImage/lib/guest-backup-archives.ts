@@ -10,6 +10,7 @@ export interface GuestBackup {
   date: string
   notes?: string
   protected?: boolean
+  verification?: "ok" | "failed" | "unknown"
 }
 
 export interface BackupDeletionResult {
