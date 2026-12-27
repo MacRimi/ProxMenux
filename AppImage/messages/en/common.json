@@ -2446,6 +2446,16 @@
       "notAvailableHint": "The console log is set up when ProxMenux installs the container from its OCI image."
     },
     "ociUpdates": {
+      "pipeline": "External build",
+      "stable": "Stable",
+      "candidate": "Candidate",
+      "window": "Planned deployment",
+      "checks": {
+        "passed": "External checks passed",
+        "failed": "External checks failed",
+        "pending": "External checks pending"
+      },
+      "reportOnly": "For information only. Manual and scheduled updates still follow the configured image.",
       "blockUpdates": "Block updates",
       "updatesBlocked": "Updates blocked",
       "protectionHelp": "Blocks manual and scheduled updates for the entire application. Notifications continue and schedules are kept.",

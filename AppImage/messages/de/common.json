@@ -1848,6 +1848,16 @@
       "notAvailableHint": "Das Konsolen-Log wird eingerichtet, wenn ProxMenux den Container aus seinem OCI-Image installiert."
     },
     "ociUpdates": {
+      "pipeline": "Externer Build",
+      "stable": "Stabile Version",
+      "candidate": "Kandidat",
+      "window": "Geplante Bereitstellung",
+      "checks": {
+        "passed": "Externe Prüfungen bestanden",
+        "failed": "Externe Prüfungen fehlgeschlagen",
+        "pending": "Externe Prüfungen ausstehend"
+      },
+      "reportOnly": "Nur zur Information. Manuelle und geplante Updates verwenden weiterhin das konfigurierte Image.",
       "blockUpdates": "Updates sperren",
       "updatesBlocked": "Updates gesperrt",
       "protectionHelp": "Sperrt manuelle und geplante Updates für die gesamte Anwendung. Benachrichtigungen bleiben aktiv und Zeitpläne bleiben erhalten.",

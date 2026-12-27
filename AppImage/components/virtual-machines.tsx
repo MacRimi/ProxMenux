@@ -39,6 +39,7 @@ import { GuestFirewallPanel } from "./guest-firewall-panel"
 import type { GuestBackup } from "../lib/guest-backup-archives"
 import { LxcFilesPanel } from "./lxc-files-panel"
 import { OciConsoleLogPanel } from "./oci-console-log-panel"
+import { OciPipelineStatus, type PipelineReport } from "./oci-pipeline-status"
 import { OciUpdateProtection } from "./oci-update-protection"
 import { AppUpdaterEditor, type AppUpdateMethod } from "./app-updater-editor"
 import { formatStorage } from "../lib/utils"
@@ -83,6 +84,7 @@ interface LxcPackageUpdate {
 }
 // A container installed by OCI manager Apps, read from its record.
 interface OciInstanceInfo {
+  pipeline?: PipelineReport
   vmid: number
   oci_instance: boolean
   console_log: boolean
@@ -5769,6 +5771,14 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
                                   <span>{t("vmLxc.ociUpdates.installedImage")} <code className="text-foreground/80">{installedLabel || "—"}</code></span>
                                 </div>
                               )}
+                              {ociInstance.pipeline && !ociInstance.stack && ociInstance.vmid === selectedVM.vmid &&
+                                (!ociApp?.installed_digest || ociApp.installed_digest === ociInstance.pipeline.installed_digest) && (
+                                  <OciPipelineStatus
+                                    key={ociInstance.pipeline.reported_at}
+                                    report={ociInstance.pipeline}
+                                    installed={ociApp?.installed_digest ? ociApp.installed_version : null}
+                                  />
+                                )}
                               {typeof ociInstance.updates_blocked === "boolean" && (
                                 <OciUpdateProtection
                                   key={`${selectedVM.vmid}:${ociInstance.installation_id}:${ociInstance.updates_blocked}`}

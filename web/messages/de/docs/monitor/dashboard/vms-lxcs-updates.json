@@ -16,6 +16,7 @@
     "heading": "Was der Tab enthält",
     "lead": "Jedes verfügbare Ziel hat seinen eigenen Abschnitt und seine eigene Aktion:",
     "items": [
+      "Bei OCI-Apps mit einem Container kann ein lokaler Adapter die stabile Version, den Kandidaten und das geplante Zeitfenster anzeigen. Prüfergebnisse erscheinen nur bei übereinstimmendem Digest des Kandidaten. Die optionalen Berichte verfallen nach 24 Stunden und beeinflussen weder Updates noch Benachrichtigungen.",
       "<strong>Betriebssystempakete</strong> für Debian-, Ubuntu- und Alpine-Container.",
       "Ein Abschnitt je <strong>registrierter Anwendung</strong>, auch für Datensätze mit nur einem Link.",
       "Ein <strong>Docker</strong>-Abschnitt, wenn Docker registriert ist, wobei Docker Engine und getaggte Images gruppiert sind.",

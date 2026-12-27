@@ -2135,6 +2135,16 @@
       "notAvailableHint": "Log konzoly bude k dispozícii, keď ProxMenux nainštaluje kontajner z OCI obrazu."
     },
     "ociUpdates": {
+      "pipeline": "Externé zostavenie",
+      "stable": "Stabilná verzia",
+      "candidate": "Kandidátska verzia",
+      "window": "Plánované nasadenie",
+      "checks": {
+        "passed": "Externé kontroly boli úspešné",
+        "failed": "Externé kontroly zlyhali",
+        "pending": "Čaká sa na externé kontroly"
+      },
+      "reportOnly": "Len pre informáciu. Manuálne aj plánované aktualizácie naďalej používajú nastavený obraz.",
       "blockUpdates": "Zablokovať aktualizácie",
       "updatesBlocked": "Aktualizácie sú zablokované",
       "protectionHelp": "Zablokuje manuálne aj plánované aktualizácie celej aplikácie. Plán sa zachová a upozornenia budete dostávať aj naďalej.",

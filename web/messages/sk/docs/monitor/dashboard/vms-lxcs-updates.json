@@ -16,6 +16,7 @@
     "heading": "Obsah karty",
     "lead": "Každý dostupný cieľ má vlastnú sekciu a akciu:",
     "items": [
+      "Pri aplikácii OCI s jedným kontajnerom môže lokálny adaptér zobraziť stabilnú aj kandidátsku verziu a plánovaný čas nasadenia. Výsledky kontrol sa zobrazia iba pri zhode odtlačku kandidátskeho obrazu. Voliteľné správy platia 24 hodín a neovplyvňujú aktualizácie ani upozornenia.",
       "<strong>Balíky OS</strong> pre kontajnery Debian, Ubuntu a Alpine.",
       "Samostatnú sekciu pre každú <strong>registrovanú aplikáciu</strong> vrátane záznamov iba s odkazom.",
       "Sekciu <strong>Docker</strong> po registrácii Dockeru, v ktorej sú spolu Docker Engine a označené obrazy.",

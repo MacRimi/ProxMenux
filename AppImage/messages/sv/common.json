@@ -1848,6 +1848,16 @@
       "notAvailableHint": "Konsolloggen konfigureras när ProxMenux installerar containern från dess OCI-avbild."
     },
     "ociUpdates": {
+      "pipeline": "Externt bygge",
+      "stable": "Stabil version",
+      "candidate": "Kandidat",
+      "window": "Planerad driftsättning",
+      "checks": {
+        "passed": "Externa kontroller godkända",
+        "failed": "Externa kontroller misslyckades",
+        "pending": "Väntar på externa kontroller"
+      },
+      "reportOnly": "Endast för information. Manuella och schemalagda uppdateringar använder fortfarande den konfigurerade avbilden.",
       "blockUpdates": "Blockera uppdateringar",
       "updatesBlocked": "Uppdateringar blockerade",
       "protectionHelp": "Blockerar manuella och schemalagda uppdateringar för hela applikationen. Schemat sparas och du fortsätter att få aviseringar.",

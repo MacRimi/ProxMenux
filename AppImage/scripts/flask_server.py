@@ -16453,7 +16453,7 @@ def api_lxc_oci_instance(vmid):
     cached; it also says whether the console log exists (Logs tab)."""
     try:
         import oci_instance_info
-        return jsonify(oci_instance_info.info(vmid))
+        return jsonify(oci_instance_info.info(vmid, with_pipeline=True))
     except Exception as e:
         return jsonify({"ok": False, "error": str(e)}), 500
 

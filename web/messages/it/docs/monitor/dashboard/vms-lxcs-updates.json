@@ -16,6 +16,7 @@
     "heading": "Cosa contiene la scheda",
     "lead": "Ogni target disponibile ha la sua sezione e azione:",
     "items": [
+      "Per un’app OCI con un solo container, un adattatore locale può mostrare la versione stabile, la candidata e la finestra di distribuzione prevista. I risultati delle verifiche appaiono solo se il digest corrisponde a quello della candidata. I report facoltativi scadono dopo 24 ore e non influiscono su aggiornamenti o notifiche.",
       "<strong>Pacchetti del sistema</strong> per container Debian, Ubuntu e Alpine.",
       "Una sezione per ogni <strong>applicazione registrata</strong>, inclusi i record con soli link.",
       "Una sezione <strong>Docker</strong> quando Docker è registrato, con Docker Engine e immagini contrassegnate raggruppate insieme.",

@@ -1848,6 +1848,16 @@
       "notAvailableHint": "Le journal de console est configuré lorsque ProxMenux installe le conteneur depuis son image OCI."
     },
     "ociUpdates": {
+      "pipeline": "Compilation externe",
+      "stable": "Version stable",
+      "candidate": "Version candidate",
+      "window": "Déploiement prévu",
+      "checks": {
+        "passed": "Vérifications externes réussies",
+        "failed": "Échec des vérifications externes",
+        "pending": "Vérifications externes en attente"
+      },
+      "reportOnly": "À titre indicatif. Les mises à jour manuelles et planifiées utilisent toujours l’image configurée.",
       "blockUpdates": "Bloquer les mises à jour",
       "updatesBlocked": "Mises à jour bloquées",
       "protectionHelp": "Bloque les mises à jour manuelles et planifiées de toute l’application. La planification est conservée et vous continuez à recevoir les notifications.",

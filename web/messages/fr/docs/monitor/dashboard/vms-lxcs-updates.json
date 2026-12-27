@@ -16,6 +16,7 @@
     "heading": "Que contient l'onglet",
     "lead": "Chaque cible disponible a sa propre section et action:",
     "items": [
+      "Pour une application OCI à un seul conteneur, un adaptateur local peut indiquer les versions stable et candidate et le créneau de déploiement prévu. Les résultats des vérifications ne sont affichés que si le digest correspond à celui de la version candidate. Ces rapports facultatifs expirent après 24 heures et ne modifient ni les mises à jour ni les notifications.",
       "<strong>Paquets du système</strong> pour les conteneurs Debian, Ubuntu et Alpine.",
       "Une section par <strong>application enregistrée</strong>, y compris les fiches avec seulement un lien.",
       "Une section <strong>Docker</strong> lorsque le Docker est enregistré, avec Docker Engine et des images marquées regroupées.",
