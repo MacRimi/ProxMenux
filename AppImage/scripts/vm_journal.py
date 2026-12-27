@@ -47,9 +47,15 @@ def preview(vmid, key=None, instance=None):
                 or result.get("out-truncated") or result.get("signal") or result.get("err-data")):
             raise Unavailable
         output = result.get("out-data", "")
-        if (not isinstance(output, str) or len(output.encode()) > 192 * 1024
-                or _instance(vmid) != current):
+        if not isinstance(output, str):
             raise Unavailable
-        return journal_preview(output)
+        # qm prints the guest's bytes as Latin-1 characters in UTF-8 JSON.
+        try:
+            data = output.encode("latin-1")
+        except UnicodeEncodeError:
+            data = output.encode()
+        if len(data) > 192 * 1024 or _instance(vmid) != current:
+            raise Unavailable
+        return journal_preview(data.decode("utf-8"))
     except (OSError, ProbeError, IndexError, ValueError, RecursionError):
         raise Unavailable from None

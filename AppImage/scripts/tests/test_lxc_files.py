@@ -297,6 +297,13 @@ class VMJournalTests(unittest.TestCase):
         self.assertEqual(self.probe.call_args.kwargs, {"max_seconds": 6, "output_bytes": 384 * 1024})
         self.probe.return_value = '{"exited": 1, "exitcode": 0}'
         self.assertEqual(self.client.get(selected).json, {"text": "", "journal": []})
+        # qm serializes the decoded guest bytes as Latin-1 characters.
+        entry = json.dumps({"MESSAGE": "mañana €", "UNIT": "job"}, ensure_ascii=False)
+        self.probe.return_value = json.dumps({"exited": 1, "exitcode": 0,
+                                              "out-data": entry.encode().decode("latin-1")})
+        self.assertEqual(self.client.get(selected).json["text"], "job: mañana €")
+        self.probe.return_value = json.dumps({"exited": 1, "exitcode": 0, "out-data": "\xff"})
+        self.assertEqual(self.client.get(selected).status_code, 409)
 
     def test_failures_truncation_and_replacement_never_release_partial_data(self):
         selected = self.selection()
