@@ -47,6 +47,15 @@
       "<strong>Vložené metriky</strong> 3 percentá s ikonou (CPU %, % pamäte, % disku). Každá ikona sa zmení na oranžovú, keď metrika prekročí prah pozornosti (napr. pamäť nad 90 %), takže rýchly sken vám povie, ktorý hosť je pod tlakom bez otvorenia."
     ],
     "clickHint": "Kliknutie na riadok otvorí podrobnosti, či systém beží alebo je zastavený.",
+    "columnsTitle": "Stĺpce a stĺpec Obraz / OS",
+    "columnsBody": "Pomocou <strong>Nastavenia stĺpcov</strong> môžete stĺpce zobraziť alebo skryť, pretiahnutím zmeniť ich poradie, zmeniť šírku alebo podľa nich triediť. <strong>Obraz / OS</strong> je predvolene viditeľný napravo od <strong>Typ · ID</strong> a zobrazuje obraz hosta OCI alebo distribúciu spustenú vo VM či LXC.",
+    "columnsItems": [
+      "<strong>Hostia OCI</strong> — skrátený odkaz na obraz bez registra, menného priestoru a digestu, so zachovaním presnej značky (napríklad <code>cloudflared-web:latest</code> alebo <code>qbittorrent:5.3.1_v2.1.3-ls491</code>). Pri prejdení myšou sa zobrazí úplný odkaz vrátane digestu.",
+      "<strong>Hostia LXC</strong> — čitateľný názov distribúcie z <code>/etc/os-release</code> (napríklad <code>Debian 13.7</code>, <code>Ubuntu 24.04</code> alebo <code>Alpine 3.20.2</code>), aktualizovaný pri každej kontrole aktualizácií.",
+      "<strong>Hostia QEMU</strong> — dopyt iba na čítanie hosťovskému agentovi QEMU (<code>get-osinfo</code>), uložený v pamäti na pozadí. Vo VM sa nič neinštaluje ani nemení.",
+      "<strong>Chýbajúce údaje</strong> — zobrazí <code>—</code>, rovnaký symbol ako pri žiadnych čakajúcich aktualizáciách.",
+      "<strong>Rozsah</strong> — kontroluje sa iba hosť; kontajnery Docker bežiace v LXC sa pre tento stĺpec neuvádzajú ani neopytujú."
+    ],
     "mobileTitle": "Zoznam navrhnutý pre mobilné zariadenia",
     "mobileBody": "Na telefónoch a v úzkych oknách sa typ, názov, ID a tri percentá ukladajú do jedného stĺpca ako na snímke. Široké zobrazenie ich rozloží vodorovne. V oboch prípadoch celý riadok otvorí podrobnosti."
   },
