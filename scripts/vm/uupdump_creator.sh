@@ -49,7 +49,7 @@ function run_uupdump_creator() {
         destination=$(dialog --backtitle "ProxMenux" --inputbox "$(translate "Enter destination path for ISO file")" 10 80 "" 3>&1 1>&2 2>&3) || return 1
         [[ -n "$destination" ]] || return 1
     else
-        probe=$(iso_download_path "$store:iso/proxmenux-uup.iso") || return 1
+        probe=$(iso_download_path "$store:iso/proxmenux-uup.iso") || { sleep 2; return 1; }
         destination="${probe%/*}"
     fi
     base=$(dialog --clear --inputbox "$(translate "Enter base folder for temporary files and converter (default:") $destination):" 10 76 "$destination" 3>&1 1>&2 2>&3) || return 1
@@ -74,11 +74,13 @@ function run_uupdump_creator() {
 
     if [[ "$base" != /* || "$destination" != /* ]]; then
         msg_error "$(translate "Path must be absolute (start with /).")"
+        sleep 2
         return 1
     fi
     if [[ "$store" == @ ]]; then
         if ! mkdir -p -- "$destination" || [[ ! -w "$destination" ]]; then
             msg_error "$(translate "No write permissions on:") $destination"
+            sleep 2
             return 1
         fi
         destination=$(realpath -e -- "$destination") || return 1
@@ -121,9 +123,10 @@ function run_uupdump_creator() {
         return 1
     fi
 
-    uup_check_destination "$store" "$destination/proxmenux-uup.iso" "$probe" || return 1
+    uup_check_destination "$store" "$destination/proxmenux-uup.iso" "$probe" || { sleep 2; return 1; }
     if ! mkdir -p -- "$base" || [[ ! -w "$base" ]]; then
         msg_error "$(translate "No write permissions on:") $base"
+        sleep 2
         return 1
     fi
 
@@ -184,8 +187,9 @@ function build_uupdump_iso() (
         return 1
     }
     trap 'rm -rf -- "$work"; if [[ -n "$staging" ]]; then rm -rf -- "$staging"; fi' EXIT
-    # Upstream also calls mktemp without a directory for its WIM extraction.
-    export TMPDIR="$work"
+    # Upstream also calls mktemp without a directory and does not quote the
+    # result in its wimlib commands: a relative path never has spaces.
+    export TMPDIR=..
     TMP_DIR="$work/uup-temp"
     CONVERTER="$work/uup-converter"
     mkdir -- "$TMP_DIR" "$CONVERTER" || return 1
@@ -207,7 +211,7 @@ function build_uupdump_iso() (
     # parameters as a URL argument, never by interpolating them into a script.
     echo "📦 $(translate "Downloading UUP converter...")"
     wget -q https://git.uupdump.net/uup-dump/converter/archive/refs/heads/master.tar.gz -O converter.tar.gz \
-      && tar -xzf converter.tar.gz -C "$CONVERTER" --strip-components=1 || return 1
+      && tar --no-same-owner -xzf converter.tar.gz -C "$CONVERTER" --strip-components=1 || return 1
 
     aria2c --no-conf --console-log-level=warn --log-level=info --log="aria2_download.log" \
       -o "download-list.txt" --allow-overwrite=true --auto-file-renaming=false \

@@ -92,7 +92,7 @@ genisoimage() { :; }
 chntpw() { :; }
 aria2c() { echo "list" > download-list.txt; mkdir -p UUPs; }
 tar() {
-    printf '#!/bin/bash\n[[ "$TMPDIR/uup-temp" == "$PWD" ]] || exit 98\nprintf windows > built.ISO\nexit %s\n' \
+    printf '#!/bin/bash\n[[ "$TMPDIR/uup-temp" -ef "$PWD" ]] || exit 98\nprintf windows > built.ISO\nexit %s\n' \
         "${CONVERTER_RC:-0}" > "$CONVERTER/convert.sh"
 }
 '''
