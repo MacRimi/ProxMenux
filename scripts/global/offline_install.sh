@@ -37,7 +37,10 @@ pmx_check_local_source() {
             return 1
         fi
     done
-    select_monitor_appimage_arch || return 1
+    select_monitor_appimage_arch || {
+        echo "ProxMenux Monitor is not available for this architecture ($(uname -m))." >&2
+        return 1
+    }
     image=$(detect_latest_appimage) || {
         echo "Missing Monitor AppImage for $PMX_APPIMAGE_ARCH." >&2
         return 1
