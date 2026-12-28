@@ -28,6 +28,7 @@ class ReleaseTest(unittest.TestCase):
         self.state = Mock(return_value={'state': 'idle'})
         self.run = Mock(return_value=(True, {}))
         self.system = self.enterContext(patch.object(release.subprocess, 'run'))
+        self.system.return_value.returncode = 0
         self.data = dict(confirm=True, expected_channel='stable', channel='stable',
                          installed='1.3.0', expected_version='1.3.1')
 
@@ -83,6 +84,7 @@ class ReleaseTest(unittest.TestCase):
         def execute(argv, **kwargs):
             if argv[0] == 'wget':
                 Path(argv[-2]).write_text('exit 0')
+            return Mock(returncode=0)
         self.system.side_effect = execute
         with patch.object(release, '_monitor_id', return_value='unchanged'):
             with self.assertRaisesRegex(RuntimeError, 'did not restart'):
@@ -102,6 +104,7 @@ class ReleaseTest(unittest.TestCase):
                 Path(argv[-2]).write_text('exit 0')
             elif argv[-1] == '--update':
                 beta.unlink()
+            return Mock(returncode=0)
 
         self.system.side_effect = execute
         with patch.object(release, '_monitor_id', side_effect=['old', 'new']):

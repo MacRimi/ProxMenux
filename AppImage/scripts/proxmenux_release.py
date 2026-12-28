@@ -45,9 +45,11 @@ def start(data, run, state):
         # RemainAfterExit keeps successful units loaded. Never stop a running installer.
         if previous == 'success':
             try:
-                subprocess.run(['systemctl', 'stop', UNIT + '.service'], check=True,
-                               timeout=10, capture_output=True)
+                stopped = subprocess.run(['systemctl', 'stop', UNIT + '.service'],
+                                         timeout=10, capture_output=True).returncode
             except (OSError, subprocess.SubprocessError):
+                stopped = None
+            if stopped not in (0, 5):  # 5: the unit is no longer loaded.
                 return {'error': 'Cannot release the previous update unit'}, 503
         ok, error = run(UNIT, ['/usr/bin/flock', '-n', '-E', '75', '--close', LOCK,
                                '/usr/bin/python3', '-B', str(Path(__file__).resolve()),
@@ -83,11 +85,14 @@ def install(source, installed, target, version):
             raise RuntimeError('Installation changed while downloading')
         previous = _monitor_id()
         subprocess.run(['/bin/bash', str(script), '--update'], check=True)
-    # The upstream installer can return zero after a Monitor installation warning.
+    # The upstream installer can return zero after a Monitor installation warning,
+    # and a failed verification or extraction leaves the service stopped.
+    if subprocess.run(['systemctl', 'is-active', '--quiet', 'proxmenux-monitor.service']).returncode:
+        subprocess.run(['systemctl', 'start', 'proxmenux-monitor.service'])
+        raise RuntimeError('Installer left Monitor stopped')
     if previous == _monitor_id():
         raise RuntimeError('Installer did not restart Monitor')
-    subprocess.run(['systemctl', 'is-active', '--quiet', 'proxmenux-monitor.service'], check=True)
-    if active_channel() != target or _read_version(target) != version:
+    if active_channel() != target:
         raise RuntimeError('Installed release does not match the confirmed release')
     if source != target:
         (ROOT / 'monitor-releases.json').unlink(missing_ok=True)
@@ -106,6 +111,8 @@ def install(source, installed, target, version):
                     monitor['status'] = 'updated'
                 _write_json(path, config)
             (ROOT / 'install_proxmenux_beta.sh').unlink(missing_ok=True)
+    if _read_version(target) != version:
+        raise RuntimeError('Installed release does not match the confirmed release')
 
 
 if __name__ == '__main__':
