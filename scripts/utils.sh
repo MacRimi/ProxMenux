@@ -333,6 +333,50 @@ proxmenux_header_title() {
     printf '%s' "ProxMenux"
 }
 
+PROXMENUX_TITLE="$(proxmenux_header_title)"
+export PROXMENUX_TITLE
+
+# Keep dialog/whiptail backtitles in sync without editing every caller.
+_pmx_with_versioned_backtitle() {
+    local command_name="$1"
+    shift
+    local -a args=()
+    local expect_title=0 arg
+    for arg in "$@"; do
+        if (( expect_title )); then
+            case "$arg" in
+                ProxMenux|ProxMenuX)
+                    arg="${PROXMENUX_TITLE:-ProxMenux}" ;;
+                ProxMenux*)
+                    arg="${PROXMENUX_TITLE:-ProxMenux}${arg#ProxMenux}" ;;
+                ProxMenuX*)
+                    arg="${PROXMENUX_TITLE:-ProxMenux}${arg#ProxMenuX}" ;;
+            esac
+            expect_title=0
+        elif [[ "$arg" == "--backtitle" ]]; then
+            expect_title=1
+        elif [[ "$arg" == --backtitle=ProxMenux* || "$arg" == --backtitle=ProxMenuX* ]]; then
+            if [[ "$arg" == --backtitle=ProxMenuX* ]]; then
+                arg="--backtitle=${PROXMENUX_TITLE:-ProxMenux}${arg#--backtitle=ProxMenuX}"
+            else
+                arg="--backtitle=${PROXMENUX_TITLE:-ProxMenux}${arg#--backtitle=ProxMenux}"
+            fi
+        fi
+        args+=("$arg")
+    done
+    command "$command_name" "${args[@]}"
+}
+
+export -f _pmx_with_versioned_backtitle
+if ! declare -F dialog >/dev/null 2>&1; then
+    dialog() { _pmx_with_versioned_backtitle dialog "$@"; }
+    export -f dialog
+fi
+if ! declare -F whiptail >/dev/null 2>&1; then
+    whiptail() { _pmx_with_versioned_backtitle whiptail "$@"; }
+    export -f whiptail
+fi
+
 show_proxmenux_logo() {
 local title
 title=$(proxmenux_header_title)

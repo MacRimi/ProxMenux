@@ -59,6 +59,54 @@ show_proxmenux_logo
         self.stable.unlink()
         self.render(True, 'ProxMenux')
 
+    def test_exported_title_and_dialog_backtitles(self):
+        bindir = self.root / 'bin'
+        bindir.mkdir()
+        for name in ('dialog', 'whiptail'):
+            stub = bindir / name
+            stub.write_text('#!/bin/sh\nprintf "%s\\n" "$@"\n')
+            stub.chmod(0o755)
+        env = {'PATH': f'{bindir}:{os.environ["PATH"]}', 'TERM': 'xterm'}
+
+        def run(command):
+            result = subprocess.run(['bash', '--noprofile', '--norc', '-c', command],
+                                    cwd=self.root, capture_output=True, text=True, timeout=5,
+                                    env=env)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            return result.stdout.splitlines()
+
+        self.assertEqual(run('source ./utils.sh; printf "%s" "$PROXMENUX_TITLE"')[0],
+                         'ProxMenux - 1.3.1')
+        lines = run('source ./utils.sh; dialog --backtitle "ProxMenux" --title Test --msgbox Body 8 40')
+        self.assertEqual(lines[1], 'ProxMenux - 1.3.1')
+        lines = run('source ./utils.sh; whiptail --backtitle "ProxMenux Configuration" --title Test --msgbox Body 8 40')
+        self.assertEqual(lines[1], 'ProxMenux - 1.3.1 Configuration')
+        self.config.write_text('{"beta_program":{"status":"active"}}')
+        self.beta.write_text('1.4.0\n')
+        lines = run('source ./utils.sh; dialog --backtitle=ProxMenux --title Test --msgbox Body 8 40')
+        self.assertEqual(lines[0], '--backtitle=ProxMenux - 1.4.0 beta')
+        lines = run('source ./utils.sh; whiptail --backtitle "ProxMenuX" --title Test --msgbox Body 8 40')
+        self.assertEqual(lines[1], 'ProxMenux - 1.4.0 beta')
+        lines = run('source ./utils.sh; bash -c \'dialog --backtitle "ProxMenux" --title Test --msgbox Body 8 40\'')
+        self.assertEqual(lines[1], 'ProxMenux - 1.4.0 beta')
+
+        root = Path(__file__).resolve().parents[1]
+        oci_src = root / 'oci' / 'src'
+        script = (
+            'import os, sys; sys.path.insert(0, sys.argv[1]); '
+            'from proxmenux_oci import ui, console; '
+            'assert ui.DialogUI().backtitle == "ProxMenux - 1.4.0 beta"; '
+            'calls = []; '
+            'console.subprocess.run = lambda cmd, **kw: calls.append(cmd) or type("R", (), {"returncode": 0})(); '
+            'console.ask_yes_no("Continue?"); '
+            'assert calls and calls[0][2] == "ProxMenux - 1.4.0 beta" and calls[0][4] == "ProxMenux - 1.4.0 beta"'
+        )
+        result = subprocess.run(['python3', '-c', script, str(oci_src)],
+                                cwd=self.root, capture_output=True, text=True, timeout=5,
+                                env=dict(env, PROXMENUX_TITLE='ProxMenux - 1.4.0 beta',
+                                         PYTHONPATH=str(oci_src)))
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_missing_invalid_or_empty_inputs_keep_brand_only(self):
         self.config.unlink()
         self.render(True, 'ProxMenux')

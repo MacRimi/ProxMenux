@@ -100,7 +100,8 @@ def ask_yes_no(text: str, default_yes: bool = True) -> bool:
     terminal and restores it, so what was printed stays on screen."""
     width = 74
     lines = sum(max(1, len(textwrap.wrap(line, width - 6) or [''])) for line in text.splitlines() or [''])
-    widget = ['whiptail', '--backtitle', 'ProxMenux', '--title', 'ProxMenux',
+    title = os.environ.get('PROXMENUX_TITLE', 'ProxMenux')
+    widget = ['whiptail', '--backtitle', title, '--title', title,
               '--yes-button', translate('Yes'), '--no-button', translate('No'),
               '--yesno', text, str(min(lines + 8, 20)), str(width)]
     if not default_yes:

@@ -596,7 +596,7 @@ def dialog(kind, title, text, rows=(), initial='', width=100, height=23):
     width = max(40, min(width, terminal.columns))
     height = max(8, min(height, terminal.lines - 2))
     # The heading of the results is lined up with spaces, which are kept.
-    args = ['dialog', '--clear', '--no-collapse', '--backtitle', 'ProxMenux', '--title', title]
+    args = ['dialog', '--clear', '--no-collapse', '--backtitle', os.environ.get('PROXMENUX_TITLE', 'ProxMenux'), '--title', title]
     if kind == 'menu':
         args += ['--menu', text, str(height), str(width), str(max(3, min(len(rows), height - 6)))]
         for tag, label in rows:

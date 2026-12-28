@@ -346,7 +346,7 @@ class Dialog:
             visible_rows = max(1, int(dimensions[0]) - 7 - self.text_rows(text, int(dimensions[1])))
             args = (str(visible_rows), *args[1:])
         navigation = ['--extra-button', '--extra-label', self.t(N_('Back'))] if widget in ('--menu', '--inputbox', '--passwordbox') else []
-        result = subprocess.run(["dialog", "--clear", "--backtitle", "ProxMenux", "--title", title,
+        result = subprocess.run(["dialog", "--clear", "--backtitle", os.environ.get("PROXMENUX_TITLE", "ProxMenux"), "--title", title,
                                  *self.button_labels(), *selection, *presentation, *navigation,
                                  *mask, widget, text, *dimensions, *args],
                                 stderr=subprocess.PIPE, text=True, pass_fds=pass_fds,
@@ -402,7 +402,7 @@ class Dialog:
     def review_plan(self, step, text):
         """The checked plan with its two actions: create it, or modify a part."""
         title = f"{step}/5  {self.t(TITLES[step - 1])}"
-        result = subprocess.run(["dialog", "--clear", "--backtitle", "ProxMenux", "--title", title,
+        result = subprocess.run(["dialog", "--clear", "--backtitle", os.environ.get("PROXMENUX_TITLE", "ProxMenux"), "--title", title,
                                  "--yes-label", self.t(N_("Create")), "--no-label", self.t(N_("Cancel")),
                                  "--extra-button", "--extra-label", self.t(N_("Modify")),
                                  "--yesno", text, *self.dimensions(text, detail=True)],
@@ -458,7 +458,7 @@ class Dialog:
         dimensions = self.dimensions(text)
         # The open pipe keeps the window visible. EOF closes it before the
         # summary or error dialog takes over.
-        with subprocess.Popen(["dialog", "--backtitle", "ProxMenux", "--title", title, *self.button_labels(),
+        with subprocess.Popen(["dialog", "--backtitle", os.environ.get("PROXMENUX_TITLE", "ProxMenux"), "--title", title, *self.button_labels(),
                                "--progressbox", text, *dimensions],
                               stdin=subprocess.PIPE, stderr=subprocess.DEVNULL,
                               env=self.paint_environment()) as display:
