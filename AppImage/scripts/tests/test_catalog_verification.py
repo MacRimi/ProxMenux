@@ -119,20 +119,36 @@ class InstalledOciVerificationTests(unittest.TestCase):
         summary = catalog_tab.lxc_apps._summarise_app({
             "id": "f3ed29acec50", "name": "AceStream HTTP Proxy", "installed_via": "oci_image",
             "helper_slug": "image-acestream-http-proxy", "state": {},
-        })
+        }, {"vmid": 100, "template": {"id": "image-acestream-http-proxy"}})
         self.assertEqual(summary["verification"], {"laboratory": False, "community": COMMUNITY})
 
     def test_a_lab_app_is_verified_in_the_installed_summary(self):
         summary = catalog_tab.lxc_apps._summarise_app({
             "id": "x", "name": "AdGuard Home", "installed_via": "oci_image",
             "helper_slug": "image-adguard-home", "state": {},
-        })
+        }, {"vmid": 100, "template": {"id": "image-adguard-home"}})
         self.assertEqual(summary["verification"], {"laboratory": True})
+
+    def test_the_installation_record_says_which_recipe_was_installed(self):
+        app = {"id": "x", "name": "App", "installed_via": "oci_image",
+               "helper_slug": "image-adguard-home", "state": {}}
+        stack = {"vmid": 100, "template": {"id": "image-server"},
+                 "stack": {"template": {"id": "image-adguard-home"}},
+                 "stack_member": {"primary_vmid": 100, "name": "server"}}
+        member = {"vmid": 101, "template": {"id": "image-adguard-home"},
+                  "stack_member": {"primary_vmid": 100, "name": "adguard-home"}}
+        custom = {"vmid": 100, "template": {"id": "image-adguard-home",
+                                            "proxmox": {"custom_definition": True}}}
+        summarise = catalog_tab.lxc_apps._summarise_app
+        self.assertEqual(summarise(app, stack)["verification"], {"laboratory": True})
+        self.assertNotIn("verification", summarise(app, member))
+        self.assertNotIn("verification", summarise(app, custom))
 
     def test_a_non_oci_or_unknown_app_has_no_verification(self):
         plain = catalog_tab.lxc_apps._summarise_app({"id": "x", "name": "Plain", "installed_via": "manual", "state": {}})
         unknown = catalog_tab.lxc_apps._summarise_app({
-            "id": "x", "name": "Other", "installed_via": "oci_image", "helper_slug": "image-other", "state": {}})
+            "id": "x", "name": "Other", "installed_via": "oci_image", "helper_slug": "image-other", "state": {}},
+            {"vmid": 100, "template": {"id": "image-other"}})
         self.assertNotIn("verification", plain)
         self.assertNotIn("verification", unknown)
 

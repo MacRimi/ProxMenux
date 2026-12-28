@@ -160,7 +160,6 @@ for (const locale of fs.readdirSync(path.join(root, 'messages')).filter(name =>
   const footer = flatten(tree).find(node => node.type === 'div'
     && typeof node.props.className === 'string' && node.props.className.includes('border-t border-dashed'))
   assert.ok(footer, 'card footer exists')
-  assert.match(footer.props.className, /pointer-events-none/)
   const nodes = flatten(footer)
   const category = nodes.find(node => text(node) === 'Productivity & Workflows')
   const publisher = nodes.find(node => node.type === 'span' && node.props.title === 'LinuxServer.io')

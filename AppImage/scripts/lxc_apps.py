@@ -5111,7 +5111,7 @@ def refresh_all_apps(force: bool = False, notify: bool = True, max_age: Optional
     return n
 
 
-def _summarise_app(app: dict) -> dict:
+def _summarise_app(app: dict, record: dict | None = None) -> dict:
     """Compact summary used by /api/vms to decorate LXC rows without
     forcing the frontend to fetch the full sidecar. Includes ports
     so the modal header can render clickable web links inline."""
@@ -5163,7 +5163,7 @@ def _summarise_app(app: dict) -> dict:
         "latest_image_created": state.get("latest_image_created"),
         "latest_digest": state.get("latest_digest"),
     }
-    verification = _oci_app_verification(app)
+    verification = _oci_app_verification(app, record)
     if verification:
         summary["verification"] = verification
     return summary
@@ -5359,8 +5359,10 @@ def get_active_apps() -> dict:
         apps = sidecar.get("apps") or []
         if not apps:
             continue
+        record = (_read_oci_record(vmid)
+                  if any(a.get("installed_via") == "oci_image" for a in apps) else None)
         out[str(vmid)] = [
-            {**_summarise_app(a), 'state_revision': sidecar.get('_revision'),
+            {**_summarise_app(a, record), 'state_revision': sidecar.get('_revision'),
              'registration_mismatch': bool(sidecar.get('registration_mismatch'))}
             for a in apps
         ]
@@ -6052,18 +6054,18 @@ def _oci_catalog_applications() -> dict:
     return apps
 
 
-def _oci_app_verification(app: dict) -> dict | None:
-    if not isinstance(app, dict) or app.get("installed_via") != "oci_image":
+def _oci_app_verification(app: dict, record: dict | None) -> dict | None:
+    """The tests of the catalog recipe an installed application was made from.
+    The main container of a stack stands for the stack. A definition of the
+    user is not verified because it is named like a catalog application."""
+    if app.get("installed_via") != "oci_image" or not record or _oci_secondary_member(record):
         return None
-    catalog = _oci_catalog_applications()
-    entries = oci_catalog_verification_entries()
-    for key in (app.get("helper_slug"), app.get("id")):
-        if not isinstance(key, str) or not key:
-            continue
-        item = catalog.get(key)
-        if item:
-            return oci_verification_details(item, entries)
-    return None
+    stack = record.get("stack") if isinstance(record.get("stack"), dict) else {}
+    recipe = stack.get("template") or record.get("template")
+    if not isinstance(recipe, dict) or (recipe.get("proxmox") or {}).get("custom_definition"):
+        return None
+    item = _oci_catalog_applications().get(str(recipe.get("id") or ""))
+    return oci_verification_details(item, oci_catalog_verification_entries()) if item else None
 
 
 def _oci_catalog_icons() -> dict:

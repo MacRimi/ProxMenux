@@ -114,6 +114,8 @@ export function OciVerifiedMark({ name, tested, verification, size = "card" }: {
             <button type="button" data-catalog-verified
               aria-label={t("catalog.verification.open", { name })}
               aria-haspopup="dialog"
+              // A window that opens puts the focus here: the hint is for hover only.
+              onFocus={event => event.preventDefault()}
               onClick={event => { event.stopPropagation(); setDetails(true) }}
               className={`pointer-events-auto inline-flex items-center rounded-sm font-medium text-green-500 hover:text-green-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${header ? "gap-1 text-xs leading-none" : "gap-0.5"}`}>
               <Check className={header ? "h-4 w-4 flex-shrink-0" : "h-3 w-3"} aria-hidden="true" />{t("catalog.tested")}
