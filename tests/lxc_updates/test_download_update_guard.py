@@ -11,7 +11,7 @@ import tempfile
 import threading
 import time
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'AppImage/scripts'))
@@ -28,10 +28,14 @@ class DownloadGuardTests(unittest.TestCase):
         self.folder = Path(folder.name)
         self.bin = self.folder / 'bin'
         self.bin.mkdir()
+        # Run the actual guest shell against a private addon directory.
+        self.runner = self.folder / "apply_updates.sh"
+        self.runner.write_text((ROOT / "scripts/lxc/apply_updates.sh").read_text().replace(
+            "/usr/local/bin/update_*", "$ADDON_FIXTURE/update_*"))
         self.env = {**os.environ, 'PATH': f'{self.bin}:{os.environ["PATH"]}',
                     'PYTHONPATH': str(ROOT / 'AppImage/scripts'),
                     'FETCH_STATUS': '8', 'FETCH_BODY': '', 'VMID': '101',
-                    'TARGET': 'app', 'BACKUP': '0', 'RESTART': '0',
+                    'ADDON_FIXTURE': str(self.bin), 'TARGET': 'app', 'BACKUP': '0', 'RESTART': '0',
                     'RUN_HELPER': '0', 'UPDATE_COMMAND': '',
                     'PROXMENUX_LOCK_DIR': str(self.folder)}
         for tool in ('wget', 'curl'):
@@ -114,12 +118,35 @@ esac
         self.assertNotIn('NEXT_APP', self.shell(command, 0, 'exit 23').stdout)
         self.assertIn('NEXT_APP', self.shell(command, 0, 'exit 0').stdout)
 
+    def test_silent_helper_warns_without_running_or_listing_addons(self):
+        def run(body='exit 0', status='0', **options):
+            return subprocess.run(['/bin/bash', str(self.runner)], capture_output=True,
+                text=True, timeout=15, env={**self.env, 'RUN_HELPER': '1',
+                    'FETCH_BODY': body, 'FETCH_STATUS': status, **options})
+
+        warning = 'Silent Community Scripts updates skip add-ons'
+        self.assertNotIn(warning, run().stderr)
+        (self.bin / 'update_directory').mkdir()
+        self.assertNotIn(warning, run().stderr)
+        marker = self.folder / 'unexpected'
+        self.write('update_private name', '#!/bin/sh\ntouch ' + shlex.quote(str(marker)))
+        self.write('update_second', 'exit 1')
+        for mode in ('web', 'scheduled'):
+            for status in (0, 23):
+                result = run(f'exit {status}', EXECUTION_MODE=mode)
+                self.assertEqual(result.returncode, 4 if status else 0, result.stderr)
+                self.assertEqual(result.stderr.count(warning), 1)
+                self.assertNotIn('private name', result.stdout + result.stderr)
+        self.assertFalse(marker.exists())
+        self.assertNotIn(warning, run(status='8').stderr)
+        self.assertNotIn(warning, run(UPDATE_COMMAND='true').stderr)
+
     def test_real_runner_reports_failure_for_both_methods(self):
         for method in ('helper', 'custom'):
             for status, body, expected in ((8, '', 4), (8, 'echo BAD_EXECUTION', 4),
                                            (0, '', 4), (0, 'exit 23', 4), (0, 'exit 0', 0)):
                 with self.subTest(method=method, status=status, body=body):
-                    result = subprocess.run(['/bin/bash', str(ROOT / 'scripts/lxc/apply_updates.sh')],
+                    result = subprocess.run(['/bin/bash', str(self.runner)],
                         capture_output=True, text=True, timeout=15, env={**self.env,
                             'RUN_HELPER': '1' if method == 'helper' else '0',
                             'UPDATE_COMMAND': LEGACY if method == 'custom' else '',
@@ -151,9 +178,13 @@ esac
                   get_proxmox_node_name=lambda: 'fixture-node')
         exec(compile(ast.Module(body=nodes, type_ignores=[]), 'completion', 'exec'), ns)
         params = {'RUN_ID': 'fixture-run', 'VMID': '101', 'TARGET': 'app'}
-        for _ in range(2):
-            ns['_terminal_lxc_update_completed'](script_path=ns['_LXC_APPLY_UPDATES_SCRIPT'],
-                params=params, exit_code=exit_code, duration_seconds=1)
+        observation = Mock()
+        observation.read.return_value = None
+        observation.read_started.return_value = False
+        with patch.dict(sys.modules, lxc_update_observation=observation, managed_installs=Mock()):
+            for _ in range(2):
+                ns['_terminal_lxc_update_completed'](script_path=ns['_LXC_APPLY_UPDATES_SCRIPT'],
+                    params=params, exit_code=exit_code, duration_seconds=1)
         notification.emit_event.assert_called_once()
         event = notification.emit_event.call_args.kwargs
         self.assertEqual(event['data']['result'], 'succeeded' if exit_code == 0 else 'failed')

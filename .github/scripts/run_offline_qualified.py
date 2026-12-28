@@ -79,6 +79,7 @@ PYTHON_FILES = (
     "AppImage/scripts/tests/test_host_backup_log_paths.py",
     "AppImage/scripts/tests/test_intel_gpu_xe_and_sriov.py",
     "tests/test_intel_sriov_scripts.py",
+    "tests/lxc_updates/test_download_update_guard.py",
     "tests/lxc_updates/test_docker_repo_digests.py",
     "tests/lxc_updates/test_observed_state.py",
     "AppImage/scripts/tests/test_lxc_update_schedule.py",
