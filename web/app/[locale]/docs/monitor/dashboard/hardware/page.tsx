@@ -464,7 +464,7 @@ export default async function HardwareTabPage({
       <h2 className="text-2xl font-semibold mt-10 mb-4 text-gray-900">
         {t("fans.heading")} <em>{t("fans.subHeading")}</em>
       </h2>
-      <p className="mb-4 text-gray-800 leading-relaxed">{t("fans.body")}</p>
+      <p className="mb-4 text-gray-800 leading-relaxed">{t.rich("fans.body", { code })}</p>
 
       <h2 className="text-2xl font-semibold mt-10 mb-4 text-gray-900">
         {t("ups.heading")} <em>{t("ups.subHeading")}</em>
