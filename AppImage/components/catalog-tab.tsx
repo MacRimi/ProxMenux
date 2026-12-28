@@ -17,6 +17,7 @@ import { getCategoryLabel } from "../lib/category-label"
 import { ThemeAwareLogo, followIconThemes } from "./lxc-app-panel"
 import { CategoryIcon, CategoryTile, SymbolIcon, hasSymbol } from "./category-icons"
 import { Dialog, DialogContent, DialogTitle } from "./ui/dialog"
+import { OciVerifiedMark, type Verification } from "./oci-verification-mark"
 import { Button } from "./ui/button"
 import { Switch } from "./ui/switch"
 import { ScriptTerminalModal } from "./script-terminal-modal"
@@ -42,6 +43,7 @@ interface CatalogItem {
   terms?: string
   multi?: boolean
   tested?: boolean
+  verification?: Verification | null
   privileged?: boolean
   type?: "lxc" | "vm" | "host" | "addon"
   updateable?: boolean
@@ -528,20 +530,24 @@ function ItemCard({ item, onOpen }: { item: CatalogItem; onOpen: () => void }) {
   const isLight = useIsLightTheme()
   const titles = useContext(SectionTitles)
   return (
-    <button
-      type="button"
-      onClick={onOpen}
-      className="group flex w-full min-w-0 flex-col gap-2 overflow-hidden p-3.5 text-left bg-card border border-border rounded-xl hover:bg-white/5 hover:border-border/80 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:translate-y-px"
+    <div
+      className="group relative flex w-full min-w-0 flex-col gap-2 overflow-hidden p-3.5 text-left bg-card border border-border rounded-xl hover:bg-white/5 hover:border-border/80 transition-colors active:translate-y-px"
     >
-      <div className="flex w-full min-w-0 items-center gap-3">
+      <button
+        type="button"
+        onClick={onOpen}
+        aria-label={item.name}
+        className="absolute inset-0 z-0 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+      />
+      <div className="pointer-events-none relative z-10 flex w-full min-w-0 items-center gap-3">
         <div className="w-14 h-14 rounded-md bg-muted/40 grid place-items-center flex-shrink-0 overflow-hidden">
           <ItemIcon item={item} size="card" />
         </div>
         <span className="flex-1 min-w-0 text-base font-semibold text-foreground leading-tight line-clamp-2 break-words" title={item.name}>{item.name}</span>
         <SourceMark item={item} />
       </div>
-      {item.summary && <p className="w-full text-sm text-muted-foreground line-clamp-2 m-0">{item.summary}</p>}
-      <div className="flex w-full flex-wrap items-center gap-1.5 mt-auto pt-2 border-t border-dashed border-border/60 text-[11px] text-muted-foreground">
+      {item.summary && <p className="pointer-events-none relative z-10 w-full text-sm text-muted-foreground line-clamp-2 m-0">{item.summary}</p>}
+      <div className="pointer-events-none relative z-10 flex w-full flex-wrap items-center gap-1.5 mt-auto pt-2 border-t border-dashed border-border/60 text-[11px] text-muted-foreground">
         <InstalledBadge item={item} />
         {item.category && (
           <span className="max-w-full truncate rounded-full border px-2 py-0.5" style={categoryChipStyle(chipKey(item), isLight)}>
@@ -552,9 +558,10 @@ function ItemCard({ item, onOpen }: { item: CatalogItem; onOpen: () => void }) {
           <TypeBadge item={item} size="card" />
         )}
         {item.kind === "oci" && <PublisherMark item={item} />}
+        {item.kind === "oci" && <OciVerifiedMark name={item.name} tested={item.tested} verification={item.verification} />}
         {item.architectures.length > 0 && <span className="ml-auto font-mono text-indigo-400">{item.architectures.join(" · ")}</span>}
       </div>
-    </button>
+    </div>
   )
 }
 
@@ -713,14 +720,10 @@ function Sheet({ item, onClose, onRun, related, onOpenOther }: {
       {item.kind === "cs" && item.updateable && (
         <span className="rounded-full border border-green-500/30 bg-green-500/10 px-2.5 py-0.5 text-xs font-medium text-green-500">{t("catalog.updateable")}</span>
       )}
-      {item.tested && (
-        <span className="inline-flex items-center gap-1 rounded-full border border-green-500/30 bg-green-500/10 px-2.5 py-0.5 text-xs font-medium text-green-500">
-          <Check className="h-3 w-3" />{t("catalog.tested")}
-        </span>
-      )}
       {item.architectures.length > 0 && (
         <span className="rounded-full border border-indigo-500/30 bg-indigo-500/10 px-2.5 py-0.5 text-xs font-mono text-indigo-400">{item.architectures.join(" · ")}</span>
       )}
+      {item.kind === "oci" && <OciVerifiedMark name={item.name} tested={item.tested} verification={item.verification} size="header" />}
     </>
   )
 
