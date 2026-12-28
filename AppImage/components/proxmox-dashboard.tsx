@@ -358,11 +358,15 @@ function MonitorDashboard({ product }: { product: Product }) {
     }
 
     healthInterval = setInterval(refreshHealth, 30000)
+    window.addEventListener("proxmenux-updated", fetchUpdateStatus)
+    window.addEventListener("proxmenux-update-settings", fetchUpdateStatus)
     window.addEventListener("focus", refreshHealth)
     document.addEventListener("visibilitychange", refreshHealth)
     return () => {
       if (interval) clearInterval(interval)
       if (healthInterval) clearInterval(healthInterval)
+      window.removeEventListener("proxmenux-updated", fetchUpdateStatus)
+      window.removeEventListener("proxmenux-update-settings", fetchUpdateStatus)
       window.removeEventListener("focus", refreshHealth)
       document.removeEventListener("visibilitychange", refreshHealth)
       const controller = healthRequest.current

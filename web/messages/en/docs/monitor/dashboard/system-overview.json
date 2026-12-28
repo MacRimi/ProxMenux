@@ -106,7 +106,8 @@
       "<strong>Storage card</strong> — refresh every 60 s. SMART data is cached longer (the Storage tab triggers a fresh read on demand).",
       "<strong>Network card</strong> — summary refreshes every 59 s and the traffic chart every 60 s on the active timeframe.",
       "<strong>Manual refresh</strong> — the Refresh button in the header forces all panels to re-fetch immediately.",
-      "<strong>Available updates</strong> — the count in the System Information card follows the package lists that Proxmox refreshes once a day; <strong>Check now</strong>, next to the count and in the package list, refreshes them on demand for profiles with the update permission, without installing anything."
+      "<strong>Available updates</strong> — the count in the System Information card follows the package lists that Proxmox refreshes once a day; <strong>Check now</strong>, next to the count and in the package list, refreshes them on demand for profiles with the update permission, without installing anything.",
+      "<strong>ProxMenux</strong> — open the health panel from the header and expand Updates. With update permission, review the channel and version before confirming. The host runs the installer even while Monitor restarts. If the connection does not return, check <code>systemctl status proxmenux-action-self-update.service</code> on the host before trying again."
     ]
   },
   "dataCollected": {

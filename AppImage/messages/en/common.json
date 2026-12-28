@@ -7068,6 +7068,22 @@
       "beta": "Beta channel",
       "checked": "Last successful check: {time}"
     },
+    "selfUpdate": {
+      "open": "Update ProxMenux",
+      "impact": "Monitor will restart and the connection will briefly drop. The installer continues on the host.",
+      "target": "Target channel and version",
+      "beta": "Beta builds are for testing and may contain bugs or unfinished features. Both channels are shown by default.",
+      "stable": "This leaves the beta program and replaces the beta version with the stable release. Beta visibility and notifications will turn off. You can enable them again in Settings → Miscellaneous.",
+      "risk": "I understand the risks",
+      "leave": "I want to leave the beta program",
+      "confirm": "Confirm update",
+      "running": "Updating ProxMenux…",
+      "connecting": "Checking the installer. Monitor may be restarting…",
+      "completed": "The installer finished. Check the installed version.",
+      "failed": "The installer failed or stopped. Check the service log on the host before retrying.",
+      "uncertain": "The result could not be verified. Check the installer status on the host before retrying.",
+      "changed": "The update could not start. Check permissions, running jobs and the available version."
+    },
     "hostUpdate": {
       "running": "The host update continues even if you sign out. Reopen it after signing in.",
       "finished": "The last host update has finished. Its result is available.",

@@ -6796,6 +6796,22 @@
       "beta": "Beta-Kanal",
       "checked": "Letzte erfolgreiche Prüfung: {time}"
     },
+    "selfUpdate": {
+      "open": "ProxMenux aktualisieren",
+      "impact": "Monitor startet neu. Die Verbindung wird kurz unterbrochen, während die Installation auf dem Host weiterläuft.",
+      "target": "Zielkanal und Version",
+      "beta": "Betaversionen sind für Tests gedacht und können Fehler oder unfertige Funktionen enthalten. Standardmäßig werden beide Kanäle angezeigt.",
+      "stable": "Sie verlassen das Betaprogramm. Die stabile Version ersetzt die Betaversion. Die Anzeige von Betaversionen und die zugehörigen Benachrichtigungen werden deaktiviert. Unter Einstellungen → Sonstiges können Sie beides wieder aktivieren.",
+      "risk": "Ich verstehe die Risiken",
+      "leave": "Ich möchte das Betaprogramm verlassen",
+      "confirm": "Aktualisierung bestätigen",
+      "running": "ProxMenux wird aktualisiert…",
+      "connecting": "Installation wird geprüft. Möglicherweise startet Monitor gerade neu…",
+      "completed": "Die Installation ist abgeschlossen. Prüfen Sie die installierte Version.",
+      "failed": "Die Installation ist fehlgeschlagen oder wurde angehalten. Prüfen Sie vor einem erneuten Versuch das Dienstprotokoll auf dem Host.",
+      "uncertain": "Das Ergebnis konnte nicht bestätigt werden. Prüfen Sie vor einem erneuten Versuch den Installationsstatus auf dem Host.",
+      "changed": "Die Aktualisierung konnte nicht gestartet werden. Prüfen Sie die Berechtigungen, laufende Aufgaben und die verfügbare Version."
+    },
     "hostUpdate": {
       "running": "Das Host-Update wird auch dann fortgesetzt, wenn Sie sich abmelden. Öffnen Sie es nach der Anmeldung erneut.",
       "finished": "Das letzte Host-Update ist abgeschlossen. Das Ergebnis liegt vor.",

@@ -6949,6 +6949,22 @@
       "beta": "canal Beta",
       "checked": "Última verificación exitosa: {time}"
     },
+    "selfUpdate": {
+      "open": "Actualizar ProxMenux",
+      "impact": "Monitor se reiniciará y la conexión se interrumpirá unos instantes. El instalador seguirá ejecutándose en el host.",
+      "target": "Canal y versión de destino",
+      "beta": "Las versiones beta son para pruebas y pueden contener errores o funciones incompletas. Por defecto se muestran ambos canales.",
+      "stable": "Saldrás del programa beta y la versión estable sustituirá a la beta. Se ocultarán las versiones beta y se desactivarán sus notificaciones. Puedes volver a activarlas en Ajustes → Varios.",
+      "risk": "Entiendo los riesgos",
+      "leave": "Quiero salir del programa beta",
+      "confirm": "Confirmar actualización",
+      "running": "Actualizando ProxMenux…",
+      "connecting": "Comprobando el instalador. Puede que Monitor se esté reiniciando…",
+      "completed": "El instalador ha terminado. Comprueba la versión instalada.",
+      "failed": "El instalador ha fallado o se ha detenido. Revisa el registro del servicio en el host antes de volver a intentarlo.",
+      "uncertain": "No se ha podido verificar el resultado. Comprueba el estado del instalador en el host antes de volver a intentarlo.",
+      "changed": "No se ha podido iniciar la actualización. Comprueba los permisos, las tareas en curso y la versión disponible."
+    },
     "hostUpdate": {
       "running": "la actualización del host continúa incluso si cierra sesión. Vuelva a abrirlo después de iniciar sesión.",
       "finished": "La última actualización del host ha finalizado. Su resultado está disponible.",

@@ -6796,6 +6796,22 @@
       "beta": "Beta kanal",
       "checked": "Senaste lyckade kontroll: {time}"
     },
+    "selfUpdate": {
+      "open": "Uppdatera ProxMenux",
+      "impact": "Monitor startas om och anslutningen bryts en kort stund. Installationen fortsätter på värden.",
+      "target": "Målkanal och version",
+      "beta": "Betaversioner är avsedda för testning och kan innehålla fel eller ofärdiga funktioner. Båda kanalerna visas som standard.",
+      "stable": "Du lämnar betaprogrammet och den stabila versionen ersätter betaversionen. Betaversionerna döljs och aviseringarna för dem stängs av. Du kan aktivera dem igen under Inställningar → Övrigt.",
+      "risk": "Jag förstår riskerna",
+      "leave": "Jag vill lämna betaprogrammet",
+      "confirm": "Bekräfta uppdatering",
+      "running": "Uppdaterar ProxMenux…",
+      "connecting": "Kontrollerar installationen. Monitor kanske startas om…",
+      "completed": "Installationen är klar. Kontrollera den installerade versionen.",
+      "failed": "Installationen misslyckades eller stoppades. Kontrollera tjänstens logg på värden innan du försöker igen.",
+      "uncertain": "Det gick inte att verifiera resultatet. Kontrollera installationens status på värden innan du försöker igen.",
+      "changed": "Det gick inte att starta uppdateringen. Kontrollera behörigheter, pågående uppgifter och tillgänglig version."
+    },
     "hostUpdate": {
       "running": "Värduppdateringen fortsätter även om du loggar ut. Öppna den igen efter att ha loggat in.",
       "finished": "Den senaste värduppdateringen har slutförts. Resultatet är tillgängligt.",

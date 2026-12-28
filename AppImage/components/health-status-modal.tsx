@@ -1002,7 +1002,7 @@ export function HealthStatusModal({ open, onOpenChange, getApiUrl }: HealthStatu
                             )}
                           </div>
                         )}
-                        {key === "updates" && <ProxMenuxVersionCard getApiUrl={getApiUrl} />}
+                        {key === "updates" && <ProxMenuxVersionCard getApiUrl={getApiUrl} busy={hostJobs.some(job => job.state !== "complete")} />}
                       </div>
                     )}
                   </div>

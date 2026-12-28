@@ -106,7 +106,8 @@
       "<strong>Karta úložiska</strong> — aktualizácia každých ~60 s. Dáta SMART sa uchovávajú v pamäti dlhšie; karta Úložisko na požiadanie načíta nové.",
       "<strong>Karta siete</strong> — súhrn každých 59 s a graf prevádzky každých 60 s pre aktívne obdobie.",
       "<strong>Manuálne obnovenie</strong> — tlačidlo Obnoviť v hlavičke okamžite načíta všetky panely znova.",
-      "<strong>Dostupné aktualizácie</strong> — počet na karte Informácie o systéme vychádza zo zoznamov balíkov, ktoré Proxmox obnovuje raz denne; <strong>Skontrolovať teraz</strong> vedľa počtu a v zozname balíkov ich na požiadanie obnoví pre profily s oprávnením na aktualizácie, bez inštalácie čohokoľvek."
+      "<strong>Dostupné aktualizácie</strong> — počet na karte Informácie o systéme vychádza zo zoznamov balíkov, ktoré Proxmox obnovuje raz denne; <strong>Skontrolovať teraz</strong> vedľa počtu a v zozname balíkov ich na požiadanie obnoví pre profily s oprávnením na aktualizácie, bez inštalácie čohokoľvek.",
+      "<strong>ProxMenux</strong> — v hlavičke otvorte panel stavu a rozbaľte Aktualizácie. Ak máte oprávnenie na aktualizáciu, pred potvrdením skontrolujte kanál a verziu. Inštalácia na hostiteľovi pokračuje počas reštartu Monitora. Ak sa spojenie neobnoví, pred ďalším pokusom skontrolujte na hostiteľovi <code>systemctl status proxmenux-action-self-update.service</code>."
     ]
   },
   "dataCollected": {

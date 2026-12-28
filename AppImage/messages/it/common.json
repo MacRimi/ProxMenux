@@ -6796,6 +6796,22 @@
       "beta": "Canale beta",
       "checked": "Ultimo controllo riuscito: {time}"
     },
+    "selfUpdate": {
+      "open": "Aggiorna ProxMenux",
+      "impact": "Monitor si riavvierà e la connessione si interromperà per qualche istante. L’installazione continuerà sull’host.",
+      "target": "Canale e versione di destinazione",
+      "beta": "Le versioni beta sono destinate ai test e possono contenere errori o funzioni incomplete. Per impostazione predefinita vengono mostrati entrambi i canali.",
+      "stable": "Uscirai dal programma beta e la versione stabile sostituirà la beta. Le versioni beta verranno nascoste e le relative notifiche disattivate. Puoi riattivarle in Impostazioni → Varie.",
+      "risk": "Comprendo i rischi",
+      "leave": "Voglio uscire dal programma beta",
+      "confirm": "Conferma aggiornamento",
+      "running": "Aggiornamento di ProxMenux…",
+      "connecting": "Verifica dell’installazione. Monitor potrebbe essere in fase di riavvio…",
+      "completed": "Installazione terminata. Verifica la versione installata.",
+      "failed": "Installazione non riuscita o interrotta. Controlla il registro del servizio sull’host prima di riprovare.",
+      "uncertain": "Impossibile verificare il risultato. Controlla lo stato dell’installazione sull’host prima di riprovare.",
+      "changed": "Impossibile avviare l’aggiornamento. Verifica le autorizzazioni, le attività in corso e la versione disponibile."
+    },
     "hostUpdate": {
       "running": "L’aggiornamento dell’host continua anche se ti disconnetti. Riaprilo dopo aver effettuato l’accesso.",
       "finished": "L’ultimo aggiornamento dell’host è terminato. Il risultato è disponibile.",

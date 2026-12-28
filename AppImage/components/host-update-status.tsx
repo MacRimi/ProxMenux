@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import * as Confirm from "@radix-ui/react-alert-dialog"
+import { SelfUpdate, type Versions } from "./self-update"
 import { Button } from "./ui/button"
 import { getAuthToken } from "@/lib/api-config"
 import { useT } from "@/lib/i18n/provider"
@@ -115,9 +116,18 @@ export function RestartAfterUpdate({ getApiUrl, disabled, unavailable = false, l
   </section>
 }
 
-type Versions = { installed: string | null; available: string | null; state: "available" | "current" | "unknown"; checked_at: string | null; channel: "stable" | "beta" }
-export function ProxMenuxVersionCard({ getApiUrl }: { getApiUrl: Url }) {
+export function ProxMenuxVersionCard({ getApiUrl, busy = false }: { getApiUrl: Url; busy?: boolean }) {
   const t = useT()
+  const [revision, setRevision] = useState(0)
+  useEffect(() => {
+    const refresh = () => setRevision(n => n + 1)
+    window.addEventListener("proxmenux-updated", refresh)
+    window.addEventListener("proxmenux-update-settings", refresh)
+    return () => {
+      window.removeEventListener("proxmenux-updated", refresh)
+      window.removeEventListener("proxmenux-update-settings", refresh)
+    }
+  }, [])
   const [value, setValue] = useState<Versions | null>(null)
   useEffect(() => {
     let disposed = false, reading = false
@@ -126,7 +136,7 @@ export function ProxMenuxVersionCard({ getApiUrl }: { getApiUrl: Url }) {
       if (reading || document.visibilityState !== "visible") return
       reading = true
       const controller = new AbortController(); active = controller
-      const timeout = setTimeout(() => controller.abort(), 6000)
+      const timeout = setTimeout(() => controller.abort(), 12000)
       try {
         const response = await fetch(getApiUrl("/api/health/proxmenux-version"), { headers: headers(), signal: controller.signal })
         if (!response.ok) throw Error("unavailable")
@@ -139,14 +149,14 @@ export function ProxMenuxVersionCard({ getApiUrl }: { getApiUrl: Url }) {
             (data.state !== "unknown" && (!validVersion(data.installed) || !validVersion(data.available) || !data.checked_at)) ||
             (data.checked_at !== null && !Number.isFinite(Date.parse(data.checked_at)))) throw Error("invalid")
         if (!disposed) setValue(data)
-      } catch { if (!disposed) setValue(previous => previous ? { ...previous, state: "unknown" } : null) }
+      } catch { if (!disposed) setValue(previous => previous ? { ...previous, channels: undefined, state: "unknown" } : null) }
       finally { clearTimeout(timeout); reading = false }
     }
     void read()
     const interval = setInterval(read, 300000)
     window.addEventListener("focus", read); document.addEventListener("visibilitychange", read)
     return () => { disposed = true; active?.abort(); clearInterval(interval); window.removeEventListener("focus", read); document.removeEventListener("visibilitychange", read) }
-  }, [getApiUrl])
+  }, [getApiUrl, revision])
   const state = value?.state ?? "unknown"
   const versions = <dl className="grid grid-cols-2 gap-4">
       <div><dt className="text-muted-foreground mb-1">{t("healthStatus.versions.installed")}</dt><dd className="font-mono font-semibold">{value?.installed ?? t("healthStatus.versions.unverified")}</dd></div>
@@ -156,7 +166,8 @@ export function ProxMenuxVersionCard({ getApiUrl }: { getApiUrl: Url }) {
     {value && <p className="mt-3 text-muted-foreground">{t(`healthStatus.versions.${value.channel}`)}</p>}
     {value?.checked_at && <p className="mt-1 text-muted-foreground">{t("healthStatus.versions.checked", { time: new Date(value.checked_at).toLocaleString() })}</p>}
   </>
-  if (state !== "available") return <details aria-label={t("healthStatus.versions.title")} className="group text-[10px] sm:text-xs">
+  return <>
+  {state !== "available" ? <details aria-label={t("healthStatus.versions.title")} className="group text-[10px] sm:text-xs">
     <summary className="flex items-start gap-2 py-1.5 px-2 sm:px-3 rounded-md hover:bg-muted/40 cursor-pointer list-none [&::-webkit-details-marker]:hidden">
       {state === "current" ? <CheckCircle2 aria-hidden="true" className="h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0 text-green-500" /> : <AlertTriangle aria-hidden="true" className="h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0 text-amber-500" />}
       <span className="font-medium shrink-0">ProxMenux</span>
@@ -169,11 +180,12 @@ export function ProxMenuxVersionCard({ getApiUrl }: { getApiUrl: Url }) {
       {state === "unknown" && versions}
       {metadata}
     </div>
-  </details>
-  return <section aria-label={t("healthStatus.versions.title")} className="mt-3 mx-2 sm:mx-3 rounded-lg border bg-muted/10 p-3 text-[10px] sm:text-xs">
+  </details> : <section aria-label={t("healthStatus.versions.title")} className="mt-3 mx-2 sm:mx-3 rounded-lg border bg-muted/10 p-3 text-[10px] sm:text-xs">
     <div className="flex flex-wrap items-center justify-between gap-2 mb-3"><h3 className="font-semibold">{t("healthStatus.versions.title")}</h3>
       <span className="flex items-center gap-1.5 text-blue-500"><Info aria-hidden="true" className="h-3.5 w-3.5" />{t("healthStatus.versions.available")}</span></div>
     {versions}
     {metadata}
-  </section>
+  </section>}
+  <SelfUpdate value={value} getApiUrl={getApiUrl} busy={busy} />
+  </>
 }
