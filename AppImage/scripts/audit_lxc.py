@@ -711,15 +711,21 @@ def nft_input(ctx):
 
 
 def _policy(ctx, check, normal, observation, unknown):
-    targets = getattr(ctx, "lxc_targets", {})
+    def read(vmid, identity):
+        results = ctx._once(f"lxc:{vmid}:packages", lambda: _findings(ctx, vmid, identity))
+        return results.get(check, "absent") if results is not None else "lxcUnreadable"
+
+    return policy_summary(getattr(ctx, "lxc_targets", {}), "lxc", read, normal, observation, unknown)
+
+
+def policy_summary(targets, guest_type, read, normal, observation, unknown):
     if not targets:
         return None
     groups = {name: [] for name in normal}
     affected = []
     found = unread = 0
     for vmid, identity in sorted(targets.items()):
-        results = ctx._once(f"lxc:{vmid}:packages", lambda: _findings(ctx, vmid, identity))
-        state = results.get(check, "absent") if results is not None else "lxcUnreadable"
+        state = read(vmid, identity)
         if state in groups:
             groups[state].append(str(vmid))
             continue
@@ -731,7 +737,7 @@ def _policy(ctx, check, normal, observation, unknown):
             level = audit_store.CLASS_UNVERIFIED
             if state != "lxcStopped":
                 state = unknown
-        affected.append({"type": "lxc", "vmid": vmid, "guest_identity": identity,
+        affected.append({"type": guest_type, "vmid": vmid, "guest_identity": identity,
                          "classification": level, "reason_key": state})
     return {"classification": audit_store.CLASS_OBSERVATION if found else
             audit_store.CLASS_UNVERIFIED if unread else audit_store.CLASS_CONFORMANT,

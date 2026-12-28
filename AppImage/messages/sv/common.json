@@ -7780,6 +7780,22 @@
             "evaluationFailed": "Kontrollen kunde inte utvärderas"
           }
         },
+        "vm_wildcard_tcp": {
+          "title": "TCP-tjänster på alla VM-gränssnitt",
+          "rationale": "Kontrollerar lokala TCP-uttag med ss. Att en tjänst lyssnar på alla gränssnitt innebär inte att den kan nås utifrån. Adresser och portar sparas inte.",
+          "summary": {
+            "result": "VM {selected} · Antal som lyssnar på alla gränssnitt {found} · Inga träffar i VM {none} · Ej verifierade {unread}",
+            "evaluationFailed": "Kontrollen kunde inte utvärderas"
+          }
+        },
+        "vm_nft_input": {
+          "title": "Indatakedjor i nftables för VM",
+          "rationale": "Söker efter regler eller en drop-policy i indatakedjor för IPv4 eller IPv6. Bedömer inte det faktiska skyddet, andra brandväggar eller Proxmox-regler.",
+          "summary": {
+            "result": "VM {selected} · Med regler eller drop {present} · Antal utan båda {found} · Ej verifierat {unread}",
+            "evaluationFailed": "Kontrollen kunde inte utvärderas"
+          }
+        },
         "vm_release_support": {
           "title": "Standardsupport för operativsystem i virtuella maskiner",
           "rationale": "Kontrollerar om standardsupporten har upphört eller upphör inom 90 dagar enligt distro-info-data på värden. Kontrollen omfattar inte utökad support via Debian LTS, ELTS eller Ubuntu Pro.",

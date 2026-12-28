@@ -7938,6 +7938,22 @@
             "evaluationFailed": "No se pudo evaluar la comprobación"
           }
         },
+        "vm_wildcard_tcp": {
+          "title": "Servicios TCP en todas las interfaces de las VM",
+          "rationale": "Consulta los sockets TCP locales con ss. Escuchar en todas las interfaces no implica que se pueda acceder desde fuera. No se guardan direcciones ni puertos.",
+          "summary": {
+            "result": "VM {selected} · Total con escucha en todas las interfaces {found} · Sin coincidencias en las VM {none} · Sin verificar {unread}",
+            "evaluationFailed": "No se pudo evaluar la comprobación"
+          }
+        },
+        "vm_nft_input": {
+          "title": "Cadenas de entrada de nftables en las VM",
+          "rationale": "Busca reglas o una política de descarte en las cadenas de entrada IPv4 o IPv6. No evalúa la protección efectiva, otros cortafuegos ni las reglas de Proxmox.",
+          "summary": {
+            "result": "VM {selected} · Con reglas o descarte {present} · Total sin reglas ni descarte {found} · Sin verificar {unread}",
+            "evaluationFailed": "No se pudo evaluar la comprobación"
+          }
+        },
         "vm_release_support": {
           "title": "Soporte estándar del sistema en las VM",
           "rationale": "Comprueba si el soporte estándar ha terminado o termina en los próximos 90 días. Las fechas proceden de distro-info-data en el host. La comprobación no incluye la cobertura de Debian LTS, ELTS ni Ubuntu Pro.",

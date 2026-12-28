@@ -7780,6 +7780,22 @@
             "evaluationFailed": "Die Überprüfung konnte nicht ausgewertet werden"
           }
         },
+        "vm_wildcard_tcp": {
+          "title": "TCP-Dienste an allen VM-Schnittstellen",
+          "rationale": "Prüft lokale TCP-Sockets mit ss. Das Lauschen an allen Schnittstellen belegt keine Erreichbarkeit von außen. Adressen und Ports werden nicht gespeichert.",
+          "summary": {
+            "result": "VM {selected} · Anzahl mit Bindung an alle Schnittstellen {found} · Keine Treffer bei VM {none} · Ungeprüft {unread}",
+            "evaluationFailed": "Die Überprüfung konnte nicht ausgewertet werden"
+          }
+        },
+        "vm_nft_input": {
+          "title": "nftables-Eingangsketten in VM",
+          "rationale": "Sucht in den IPv4- und IPv6-Eingangsketten nach Regeln oder einer Drop-Richtlinie. Der tatsächliche Schutz, andere Firewalls und Proxmox-Regeln werden nicht bewertet.",
+          "summary": {
+            "result": "VM {selected} · Mit Regeln oder Drop {present} · Anzahl ohne beides {found} · Ungeprüft {unread}",
+            "evaluationFailed": "Die Überprüfung konnte nicht ausgewertet werden"
+          }
+        },
         "vm_release_support": {
           "title": "Standardsupport für VM-Betriebssysteme",
           "rationale": "Prüft anhand von distro-info-data auf dem Host, ob der Standardsupport bereits abgelaufen ist oder innerhalb von 90 Tagen endet. Debian LTS, ELTS und Ubuntu Pro werden dabei nicht berücksichtigt.",

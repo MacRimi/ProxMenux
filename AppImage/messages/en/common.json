@@ -8273,6 +8273,22 @@
             "evaluationFailed": "The check could not be evaluated"
           }
         },
+        "vm_wildcard_tcp": {
+          "title": "TCP listeners on all VM interfaces",
+          "rationale": "Checks local TCP sockets with ss. A wildcard address does not establish external reachability. Addresses and ports are not stored.",
+          "summary": {
+            "result": "VM {selected} · Total with wildcard listeners {found} · None detected on VM {none} · Unverified {unread}",
+            "evaluationFailed": "The check could not be evaluated"
+          }
+        },
+        "vm_nft_input": {
+          "title": "VM input chains in nftables",
+          "rationale": "Looks for rules or a drop policy on IPv4 or IPv6 input chains. This does not evaluate protection, other firewalls or Proxmox rules.",
+          "summary": {
+            "result": "VM {selected} · With rules or drop policy {present} · Empty (count) {found} · Unverified {unread}",
+            "evaluationFailed": "The check could not be evaluated"
+          }
+        },
         "vm_release_support": {
           "title": "Standard support for VM operating systems",
           "rationale": "Checks whether standard support has ended or will end within 90 days. Dates come from distro-info-data on the host. Debian LTS, ELTS and Ubuntu Pro coverage are outside this check.",

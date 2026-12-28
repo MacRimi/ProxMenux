@@ -13,7 +13,9 @@ SUPPORT = "guests.vm_release_support"
 FAILED = "guests.vm_failed_services"
 RESTART = "guests.vm_restart_attempts"
 LYNIS = "guests.vm_lynis_report"
-CHECKS = frozenset((SUPPORT, FAILED, RESTART, LYNIS))
+TCP = "guests.vm_wildcard_tcp"
+NFT = "guests.vm_nft_input"
+CHECKS = frozenset((SUPPORT, FAILED, RESTART, LYNIS, TCP, NFT))
 
 
 def selection(items, profile, areas):
@@ -75,6 +77,20 @@ def _read(ctx, vmid, identity, command, output_bytes=16384):
         return text
     except (OSError, ValueError, IndexError, RecursionError, native.ProbeError):
         return None
+
+
+def network(ctx, check):
+    command, parse, normal, observed, unknown = {
+        TCP: (audit_lxc._SS, audit_lxc._tcp_listeners, "none", "lxcTcpWildcard", "lxcTcpWildcardUnknown"),
+        NFT: (audit_lxc._NFT, audit_lxc._nft_input, "present", "lxcNftEmpty", "lxcNftUnknown"),
+    }[check]
+
+    def read(vmid, identity):
+        data = _read(ctx, vmid, identity, command, output_bytes=131072)
+        return parse(data) if data else unknown
+
+    return audit_lxc.policy_summary(getattr(ctx, "vm_targets", {}), "qemu", read,
+                                    (normal,), observed, unknown)
 
 
 def lynis(ctx):

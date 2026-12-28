@@ -60,6 +60,8 @@ EXPECTED = {
     "guests.lxc_kernel_images": "conformant",
     "guests.lxc_privileged_docker": "conformant", "guests.lxc_partial_packages": "conformant",
     "guests.lxc_release_support": "conformant",
+    "guests.vm_wildcard_tcp": "unverified",
+    "guests.vm_nft_input": "unverified",
     "guests.vm_release_support": "conformant",
     "guests.vm_lynis_report": "conformant",
     "guests.vm_failed_services": "conformant",
@@ -899,6 +901,30 @@ class VmReleaseTests(unittest.TestCase):
         self.pid.unlink()
         self.assertEqual(self.services("ActiveState=active\n")["classification"], "unverified")
         self.run.assert_not_called()
+
+    def test_vm_network_uses_fixed_reads_and_keeps_only_the_verdict(self):
+        header = "State Recv-Q Send-Q Local Address:Port Peer Address:Port\n"
+        rules = {"nftables": [{"metainfo": {"json_schema_version": 1}}]}
+        for check in (checks._vm_wildcard_tcp, checks._vm_nft_input):
+            self.assertIsNone(check(Context()))
+        self.run.assert_not_called()
+        for check, command, clean, issue in (
+            (checks._vm_wildcard_tcp, audit_lxc._SS, header,
+             header + "LISTEN 0 42 0.0.0.0:9001 0.0.0.0:*\n"),
+            (checks._vm_nft_input, audit_lxc._NFT,
+             json.dumps({"nftables": rules["nftables"] + [{"chain": {"family": "inet", "table": "filter",
+                         "name": "in", "hook": "input", "policy": "drop", "type": "filter"}}]}) + "\n",
+             json.dumps(rules) + "\n"),
+        ):
+            for payload, expected in ((None, "unverified"), ("broken\n", "unverified"),
+                                      (clean, "conformant"), (issue, "observation")):
+                with patch.object(audit_vm, "_read", return_value=payload) as read:
+                    result = check(self.ctx)
+                read.assert_called_once_with(self.ctx, 200, self.row["identity"], command, output_bytes=131072)
+                self.assertEqual(result["classification"], expected)
+                self.assertNotIn("9001", str(result))
+                if result["affected"]:
+                    self.assertEqual(result["affected"][0]["type"], "qemu")
 
     def test_vm_restart_uses_the_same_service_snapshot(self):
         retry = "ActiveState=activating\nSubState=auto-restart\nResult=exit-code\nNRestarts=3\n"
