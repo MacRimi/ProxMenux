@@ -187,15 +187,29 @@ remove_install_tree() {
         rm -rf "$TEMP_DIR"
     fi
 }
-trap remove_install_tree EXIT
+# Only an online clone belongs to this process. Never clean a local source.
+LOCAL_INSTALL=0
+if [[ "${1:-}" == "--update" && "${2:-}" == "--offline" ]]; then
+    set -- --offline --update "${@:3}"
+fi
+if [[ "${1:-}" == "--offline" ]]; then
+    LOCAL_INSTALL=1
+    shift
+    if [[ $# -gt 1 || ( $# -eq 1 && "$1" != "--update" ) ]]; then
+        echo "Usage: bash ${BASH_SOURCE[0]} --offline [--update]" >&2
+        exit 2
+    fi
+else
+    trap remove_install_tree EXIT
 
-# Clones left in /tmp by earlier runs whose process no longer exists.
-for _pmx_leftover in /tmp/proxmenux-install-* /tmp/proxmenux-beta-install-*; do
-    _pmx_pid=${_pmx_leftover##*-}
-    [[ -d "$_pmx_leftover" && ! -L "$_pmx_leftover" && -O "$_pmx_leftover" && "$_pmx_pid" =~ ^[0-9]+$ ]] || continue
-    kill -0 "$_pmx_pid" 2>/dev/null || rm -rf "$_pmx_leftover"
-done
-unset _pmx_leftover _pmx_pid
+    # Clones left in /tmp by earlier runs whose process no longer exists.
+    for _pmx_leftover in /tmp/proxmenux-install-* /tmp/proxmenux-beta-install-*; do
+        _pmx_pid=${_pmx_leftover##*-}
+        [[ -d "$_pmx_leftover" && ! -L "$_pmx_leftover" && -O "$_pmx_leftover" && "$_pmx_pid" =~ ^[0-9]+$ ]] || continue
+        kill -0 "$_pmx_pid" 2>/dev/null || rm -rf "$_pmx_leftover"
+    done
+    unset _pmx_leftover _pmx_pid
+fi
 
 # ── Logo ───────────────────────────────────────────────────
 show_proxmenux_logo() {
@@ -744,30 +758,7 @@ swap_oci_engine() {
     fi
 }
 
-install_beta() {
-    local total_steps=5
-    local current_step=1
-
-    # ── Step 1: Language selection ────────────────────────
-    # Pre-built translations in lang/<locale>.json make every beta install
-    # multilingual-capable. Ask the operator once up front; subsequent
-    # update runs reuse the saved choice without re-prompting.
-    show_progress $current_step $total_steps "Language selection"
-    select_language
-    ((current_step++))
-
-    # Purge the legacy googletrans virtualenv if a previous install left it
-    # behind. Runtime translation is now a static JSON lookup — the venv
-    # is dead weight on disk now.
-    if [[ -d "$LEGACY_VENV_PATH" ]]; then
-        msg_info "Removing legacy translation virtualenv at $LEGACY_VENV_PATH..."
-        rm -rf "$LEGACY_VENV_PATH"
-        msg_ok "Legacy translation virtualenv removed."
-    fi
-
-    # ── Step 2: Dependencies ──────────────────────────────
-    show_progress $current_step $total_steps "Installing system dependencies"
-
+prepare_online_install() {
     msg_info "Refreshing apt cache..."
     if run_apt update -y; then
         msg_ok "apt cache refreshed."
@@ -834,6 +825,38 @@ install_beta() {
         exit 1
     fi
     msg_ok "Repository cloned successfully (branch: ${REPO_BRANCH})."
+}
+
+install_beta() {
+    local total_steps=5
+    local current_step=1
+
+    # ── Step 1: Language selection ────────────────────────
+    # Pre-built translations in lang/<locale>.json make every beta install
+    # multilingual-capable. Ask the operator once up front; subsequent
+    # update runs reuse the saved choice without re-prompting.
+    show_progress $current_step $total_steps "Language selection"
+    select_language
+    ((current_step++))
+
+    # Purge the legacy googletrans virtualenv if a previous install left it
+    # behind. Runtime translation is now a static JSON lookup — the venv
+    # is dead weight on disk now.
+    if [[ -d "$LEGACY_VENV_PATH" ]]; then
+        msg_info "Removing legacy translation virtualenv at $LEGACY_VENV_PATH..."
+        rm -rf "$LEGACY_VENV_PATH"
+        msg_ok "Legacy translation virtualenv removed."
+    fi
+
+    # ── Step 2: Dependencies ──────────────────────────────
+    show_progress $current_step $total_steps "Installing system dependencies"
+
+    if [[ "$LOCAL_INSTALL" == 1 ]]; then
+        msg_ok "Using the verified local installation files."
+        ((current_step++))
+    else
+        prepare_online_install || return 1
+    fi
 
     # Read beta version if available
     local beta_version="unknown"
@@ -841,7 +864,7 @@ install_beta() {
         beta_version=$(cat "$TEMP_DIR/beta_version.txt" | tr -d '[:space:]')
     fi
 
-    cd "$TEMP_DIR"
+    cd "$TEMP_DIR" || return 1
 
     # ── Step 4: Files ─────────────────────────────────────
     ((current_step++))
@@ -993,6 +1016,12 @@ fi
 if [ "$(id -u)" -ne 0 ]; then
     echo -e "${RD}[ERROR] This script must be run as root.${CL}"
     exit 1
+fi
+
+if [[ "$LOCAL_INSTALL" == 1 ]]; then
+    TEMP_DIR=$(cd -P -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P) || exit 1
+    source "$TEMP_DIR/scripts/global/offline_install.sh" || exit 1
+    pmx_check_local_source beta_version.txt || exit 1
 fi
 
 cleanup_corrupted_files

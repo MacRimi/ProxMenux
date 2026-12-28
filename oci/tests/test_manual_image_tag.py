@@ -79,6 +79,16 @@ class ManualImageTag(unittest.TestCase):
         self.assertNotIn('not-for-display', str(command) + summary)
         self.assertEqual(self.record, original)
 
+    def test_typed_release_tag_survives_preview_and_handoff(self):
+        tag = '1.37.0-rc.1'
+        self.ui.ask.return_value = tag
+        self.assertTrue(self.manage())
+        self.resolve.assert_called_once_with(REPOSITORY + ':' + tag, 'arm64')
+        self.assertIn(REPOSITORY + ':' + tag, self.ui.review.call_args.args[0])
+        command = self.run_lifecycle.call_args.args[0]
+        self.assertEqual(command[3:6], ['--pinned-digest', DIGEST, '--tag-selection'])
+        self.assertEqual(command[7], tag)
+
     def test_same_tag_invalid_reference_and_cancel_never_update(self):
         for tag in ('1.0', 'other/app:1', 'a:2', 'latest@sha256:abc', '-x', 'x' * 129, ''):
             with self.subTest(tag=tag):

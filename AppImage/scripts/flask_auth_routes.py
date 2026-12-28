@@ -3,6 +3,7 @@ Flask Authentication Routes
 Provides REST API endpoints for authentication management
 """
 
+import json
 import logging
 import logging.handlers
 import os
@@ -55,8 +56,16 @@ class _LoginRateLimiter:
                     self._buckets.pop(k, None)
             return True, 0
 
+    def release(self, ip):
+        """Give back the last attempt of `ip`: a confirmed one is not a guess."""
+        with self._lock:
+            bucket = self._buckets.get(ip or "unknown")
+            if bucket:
+                bucket.pop()
+
 
 _login_limiter = _LoginRateLimiter(max_attempts=5, window_seconds=300)
+_terminal_limiter = _LoginRateLimiter(max_attempts=5, window_seconds=300)
 
 # Dedicated logger for auth failures (Fail2Ban reads this file)
 auth_logger = logging.getLogger("proxmenux-auth")
@@ -161,11 +170,26 @@ def _tokens_owner(username, scope):
 
 auth_bp = Blueprint('auth', __name__)
 
+def monitor_default_language(path="/usr/local/share/proxmenux/config.json"):
+    """Read the current TUI preference without exposing the configuration."""
+    try:
+        with open(path, encoding="utf-8") as stream:
+            config = json.load(stream)
+    except (OSError, ValueError):
+        return None
+    if isinstance(config, dict) and config.get("monitor_language_source") == "tui":
+        code = config.get("language")
+        if code in ("en", "de", "es", "fr", "it", "pt", "sk", "sv", "ru"):
+            return code
+    return None
+
+
 @auth_bp.route('/api/auth/status', methods=['GET'])
 def auth_status():
     """Get current authentication status"""
     try:
         status = auth_manager.get_auth_status()
+        status["default_language"] = monitor_default_language()
         # The sign-in page names the Proxmox accounts of this host before anyone
         # is signed in, so it reads the product here rather than /api/platform.
         try:
@@ -461,6 +485,36 @@ def auth_decline():
         return _choose_mode("open", request.get_json(silent=True))
     except Exception as e:
         return jsonify({"success": False, "message": str(e)}), 500
+
+
+def confirm_terminal(user, data):
+    """Confirm the current local account without replacing the browser session."""
+    ip = _get_client_ip()
+    allowed, retry = _terminal_limiter.check_and_record(ip)
+    if not allowed:
+        return jsonify(error="rate_limit", retry_after=retry), 429
+    password = data.get("password")
+    code = data.get("totp_token")
+    if not isinstance(password, str) or not isinstance(code, (str, type(None))):
+        return jsonify(error="invalid_credentials"), 400
+    if auth_manager.oidc_only():
+        return jsonify(error="oidc_only"), 403
+    ok, _, needs_code, _ = auth_manager.authenticate(user, password, code)
+    if needs_code:
+        return jsonify(requires_totp=True)
+    if not ok:
+        auth_logger.warning("authentication failure; rhost=%s user=%s", ip, user)
+        access_log.record("login", user, detail={"method": "terminal"}, ok=False)
+        return jsonify(error="invalid_credentials"), 403
+    # Re-check the bearer after verification in case its permissions changed.
+    error = permission_error("terminal")
+    if error:
+        return error
+    if g.identity["username"] != user or auth_manager.oidc_only():
+        return jsonify(error="session_changed"), 403
+    _terminal_limiter.release(ip)
+    access_log.record("login", user, detail={"method": "terminal"})
+    return None
 
 
 @auth_bp.route('/api/auth/login', methods=['POST'])

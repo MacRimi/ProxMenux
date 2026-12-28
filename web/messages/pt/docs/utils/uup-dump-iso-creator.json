@@ -13,7 +13,7 @@
   },
   "intro": {
     "title": "O que este script faz",
-    "body": "Forneça o URL gerado por uupdump.net após escolher a compilação, a língua e a edição. O script instala as dependências ausentes, baixa o conversor UUP Dump e os arquivos UUP, cria uma ISO de inicialização do Windows e move-a para o diretório de saída escolhido. O armazenamento ISO Proxmox detectado é proposto como destino padrão."
+    "body": "Forneça o URL gerado por uupdump.net após escolher a compilação, a língua e a edição. O script instala as dependências ausentes, baixa o conversor UUP Dump e os arquivos UUP, cria uma ISO de inicialização do Windows e move-a para o diretório de saída escolhido."
   },
   "hero": {
     "imageAlt": "UUP Dump ISO Creator entrada em ProxMenux",
@@ -35,12 +35,12 @@
   },
   "dependencies": {
     "heading": "Dependências",
-    "intro": "O script começa por verificar as ferramentas necessárias para baixar os arquivos UUP e criar a ISO. As que faltam são instaladas com <code>apt-get</code>:",
+    "intro": "Depois de receber um URL válido, o script verifica as ferramentas necessárias e instala os pacotes em falta.",
     "headerPackage": "Pacote",
     "headerRole": "Papel",
     "rows": [
       {
-        "pkg": "curl",
+        "pkg": "curl, wget",
         "roleRich": "Downloads HTTP para iniciar o conversor."
       },
       {
@@ -65,15 +65,15 @@
       }
     ],
     "manualIntro": "Equivalente manual – se você precisar instalá-los você mesmo:",
-    "manualCode": "apt-get install curl aria2 cabextract wimtools genisoimage chntpw"
+    "manualCode": "apt-get install curl aria2 cabextract wimtools genisoimage chntpw wget"
   },
   "flow": {
     "heading": "Download e conversão",
     "steps": [
-      "Detecta o armazenamento ISO Proxmox (via <code>pvesm status -content iso</code>) ou volta para <code>/var/lib/vz/template/iso</code>.",
-      "Pede uma pasta base para arquivos temporários (padrão <code>/root/uup-temp</code>).",
-      "Baixa o conversor UUP Dump de <code>git.uupdump.net</code>.",
+      "Escolha um armazenamento de ISO ativo no Proxmox ou selecione <code>@</code> para introduzir um caminho absoluto.",
+      "Por predefinição, os ficheiros temporários ficam na pasta de destino. Pode escolher outra pasta de trabalho.",
       "Extrai <code>id</code>, <code>pack</code> e <code>edition</code> do URL colado.",
+      "Baixa o conversor UUP Dump de <code>git.uupdump.net</code>.",
       "Chama <code>https://uupdump.net/get.php?…&aria2=2</code> para gerar uma lista de download aria2.",
       "Baixa todos os arquivos UUP para <code>UUPs/</code> com aria2, em paralelo e com possibilidade de retoma.",
       "Executa <code>convert.sh wim UUPs 1</code> do conversor para produzir a ISO final.",
@@ -138,7 +138,7 @@
         "title": "Iniciar UUP Dump ISO Creator",
         "img": "/iso-creator/start-uupdump-iso-creator.png",
         "caption": "Iniciar UUP Dump ISO Creator de ProxMenux",
-        "bodyRich": "No ProxMenux, abra <strong>Utilities → UUP Dump ISO Creator</strong>. O script verifica as dependências e o diretório ISO antes de pedir os dados."
+        "bodyRich": "No ProxMenux, abra <strong>Utilities → UUP Dump ISO Creator</strong>. Escolha onde guardar a imagem ISO e onde a criar."
       },
       {
         "title": "Colar o URL UUP Dump",
@@ -156,6 +156,6 @@
   },
   "tempFiles": {
     "title": "Arquivos temporários",
-    "body": "A pasta temporária padrão é <code>/root/uup-temp</code>, com os downloads em <code>UUPs/</code> e o conversor em <code>converter/</code>. Um caminho base personalizado recebe um subdiretório de sessão separado. Os ramos de criação bem-sucedida e de ausência de ISO gerada eliminam a sessão temporária. Falhas ou cancelamentos anteriores podem deixar arquivos temporários."
+    "body": "Cada execução usa um diretório privado na pasta de trabalho escolhida. No final, apenas os ficheiros temporários dessa sessão são eliminados. Uma imagem ISO com o mesmo nome nunca é substituída."
   }
 }

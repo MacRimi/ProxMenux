@@ -13,7 +13,7 @@
   },
   "intro": {
     "title": "Was dieses Skript macht",
-    "body": "Geben Sie eine von uupdump.net nach Auswahl von Build, Sprache und Edition erzeugte URL an. Das Skript installiert fehlende Abhängigkeiten, lädt den UUP-Dump-Konverter und die UUP-Dateien herunter, erstellt eine bootfähige Windows-ISO und verschiebt sie in das gewählte Ausgabeverzeichnis. Als Standardziel wird der erkannte Proxmox-ISO-Speicher angeboten."
+    "body": "Geben Sie eine von uupdump.net nach Auswahl von Build, Sprache und Edition erzeugte URL an. Das Skript installiert fehlende Abhängigkeiten, lädt den UUP-Dump-Konverter und die UUP-Dateien herunter, erstellt eine bootfähige Windows-ISO und verschiebt sie in das gewählte Ausgabeverzeichnis."
   },
   "hero": {
     "imageAlt": "UUP Dump ISO Creator Eintrag in ProxMenux",
@@ -35,12 +35,12 @@
   },
   "dependencies": {
     "heading": "Abhängigkeiten",
-    "intro": "Das erste, was das Skript tut, ist die Suche nach den Tools, die zum Herunterladen von UUP-Nutzlasten und zum Zusammenbauen der ISO erforderlich sind. Alle, die fehlen, werden mit <code>apt-get</code> installiert:",
+    "intro": "Nach Eingabe einer gültigen URL prüft das Skript die benötigten Werkzeuge und installiert fehlende Pakete.",
     "headerPackage": "Paket",
     "headerRole": "Rolle",
     "rows": [
       {
-        "pkg": "curl",
+        "pkg": "curl, wget",
         "roleRich": "HTTP-Downloads für den Start des Konverters."
       },
       {
@@ -65,15 +65,15 @@
       }
     ],
     "manualIntro": "Manuelles Äquivalent - wenn Sie sie jemals selbst installieren müssen:",
-    "manualCode": "apt-get install curl aria2 cabextract wimtools genisoimage chntpw"
+    "manualCode": "apt-get install curl aria2 cabextract wimtools genisoimage chntpw wget"
   },
   "flow": {
     "heading": "Download und Konvertierung",
     "steps": [
-      "Erkennt den Proxmox ISO-Speicher (über <code>pvesm status -content iso</code>) oder fällt auf <code>/var/lib/vz/template/iso</code> zurück.",
-      "Bittet um einen Basisordner für temporäre Dateien (Standard <code>/root/uup-temp</code>).",
-      "Lädt den UUP-Dump-Konverter von <code>git.uupdump.net</code> herunter.",
+      "Wählen Sie einen aktiven ISO-Speicher in Proxmox oder geben Sie über <code>@</code> einen absoluten Pfad ein.",
+      "Temporäre Dateien liegen standardmäßig im Zielordner. Sie können einen anderen Arbeitsordner wählen.",
       "Liest <code>id</code>, <code>pack</code> und <code>edition</code> aus der eingefügten URL.",
+      "Lädt den UUP-Dump-Konverter von <code>git.uupdump.net</code> herunter.",
       "Ruft <code>https://uupdump.net/get.php?…&aria2=2</code> auf, um eine aria2-Downloadliste zu erstellen.",
       "Lädt alle UUP-Dateien mit aria2 nach <code>UUPs/</code> herunter, parallel und fortsetzbar.",
       "Führt <code>convert.sh wim UUPs 1</code> aus dem Konverter aus, um die fertige ISO zu erstellen.",
@@ -138,7 +138,7 @@
         "title": "Starten Sie UUP Dump ISO Creator",
         "img": "/iso-creator/start-uupdump-iso-creator.png",
         "caption": "Starten Sie UUP Dump ISO Creator von ProxMenux",
-        "bodyRich": "Öffnen Sie in ProxMenux <strong>Utilities → UUP Dump ISO Creator</strong>. Das Skript prüft vor der Eingabeaufforderung die Abhängigkeiten und das ISO-Speicherverzeichnis."
+        "bodyRich": "Öffnen Sie in ProxMenux <strong>Utilities → UUP Dump ISO Creator</strong>. Wählen Sie den Speicherort und den Arbeitsordner für die Erstellung des ISO-Abbilds."
       },
       {
         "title": "Fügen Sie die UUP Dump URL ein",
@@ -156,6 +156,6 @@
   },
   "tempFiles": {
     "title": "Temporäre Dateien",
-    "body": "Der temporäre Standardordner ist <code>/root/uup-temp</code>. Downloads liegen in <code>UUPs/</code>, der Konverter in <code>converter/</code>. Bei einem eigenen Basispfad wird ein separates Sitzungsunterverzeichnis angelegt. Nach erfolgreicher Erstellung oder im Zweig ohne erzeugte ISO wird die temporäre Sitzung entfernt. Bei früheren Fehlern oder einem Abbruch können temporäre Dateien zurückbleiben."
+    "body": "Für jeden Durchlauf wird ein eigenes Verzeichnis im gewählten Arbeitsordner angelegt. Am Ende werden nur die temporären Dateien dieses Durchlaufs entfernt. Ein gleichnamiges ISO-Abbild wird nicht überschrieben."
   }
 }

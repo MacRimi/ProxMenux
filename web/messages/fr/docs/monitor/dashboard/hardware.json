@@ -152,7 +152,7 @@
   "fans": {
     "heading": "Ventilateurs système",
     "subHeading": "(conditionnel)",
-    "body": "Vitesse de chaque ventilateur en tr/min avec mini-courbe si disponible. Sans mesures individuelles, une seule valeur de ventilateur du châssis est affichée."
+    "body": "Monitor affiche la vitesse de chaque ventilateur détecté. Si <code>sensors</code> ne renvoie rien, Monitor lit le nombre de tours par minute dans <code>/sys/class/hwmon/hwmon*/fan*_input</code>. Les mesures IPMI sont indépendantes. Si les ventilateurs d’un contrôleur ITE 86/87 n’y figurent pas, vérifiez que le noyau de l’hôte prend en charge le modèle exact de la puce et que son pilote est actif. Monitor n’installe aucun pilote et ne force aucun identifiant de puce."
   },
   "ups": {
     "heading": "Statut UPS",

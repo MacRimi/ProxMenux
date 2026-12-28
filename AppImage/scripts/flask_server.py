@@ -7981,9 +7981,9 @@ def identify_fan(sensor_name, adapter, chip_name=None):
 def _parse_sensor_fans(sensors_output):
     """Parse fan entries from `sensors` output. Extracted for reuse between
     get_hardware_info (static full payload) and get_hardware_live_info (live endpoint)."""
-    fans = []
     if not sensors_output:
-        return fans
+        return hardware_sysfs.fan_readings()
+    fans = []
     for current_chip, current_adapter, sensor_name, value_part in hardware_sysfs.iter_sensor_readings(sensors_output):
         if 'RPM' in value_part:
             rpm_match = re.search(r'([\d.]+)\s*RPM', value_part)
@@ -16632,6 +16632,33 @@ def api_vm_journal(vmid):
 def api_lxc_files(vmid):
     import lxc_files
     return _guest_preview(vmid, lxc_files)
+
+
+@app.route('/api/lxc/<int:vmid>/config-files', methods=['POST'])
+@require_admin_scope
+def api_lxc_config_files(vmid):
+    """Use a JSON body for paths and drafts so neither appears in access URLs."""
+    import access_log
+    import lxc_files
+    actor = (getattr(g, 'identity', None) or {}).get('username')
+    if not actor:
+        return jsonify(error="Sign in as an administrator"), 403
+    if (request.args or not request.is_json or not request.content_length
+            or request.content_length > 400000):
+        return jsonify(error="Invalid file request"), 400
+    data = request.get_json(silent=True)
+    try:
+        response = jsonify(lxc_files.config_file(vmid, data))
+    except ValueError:
+        response = jsonify(error="Invalid file request")
+        response.status_code = 400
+    except lxc_files.Unavailable:
+        response = jsonify(error="Check the file and reopen the directory")
+        response.status_code = 409
+    if isinstance(data, dict) and data.get('action') == 'save':
+        access_log.record('lxc_config_save', actor=actor, target=str(vmid), ok=response.status_code == 200)
+    response.headers['Cache-Control'] = 'no-store'
+    return response
 
 
 def _guest_preview(vmid, source):

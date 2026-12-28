@@ -145,8 +145,7 @@ def _oci_architectures(declared) -> list:
 
 def _oci_item(item: dict, table: dict | None = None) -> dict:
     containers, architectures = _catalog_recipes()[2].get(item["id"], (1, item.get("architectures") or []))
-    tested = (item.get("template_status") == "laboratory-validated"
-              or bool((item.get("community_tested") or {}).get("by")))
+    verification = lxc_apps.oci_verification_details(item, lxc_apps.oci_catalog_verification_entries())
     return {
         "key": f"oci:{item['id']}",
         "kind": "oci",
@@ -162,7 +161,8 @@ def _oci_item(item: dict, table: dict | None = None) -> dict:
         "multi": bool(item.get("multi_container")) or containers > 1,
         "publisher": _publisher(item),
         "shot": _shot(f"oci:{item['id']}"),
-        "tested": tested,
+        "tested": verification is not None,
+        "verification": verification,
         "privileged": bool(item.get("requires_privileged_lxc")),
     }
 

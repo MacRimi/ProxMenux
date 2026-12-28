@@ -34,6 +34,7 @@ import { sortVmRows, useVmListLayout, VmCardTooltip, VmListActions, VmListColumn
 import { markUpdateJobViewed, type LxcUpdateJob } from "../lib/lxc-update-jobs"
 import { OCI_CANCELLED_EXIT_CODE, shouldRefreshOciAfterCompletion } from "@/lib/script-completion"
 import { LxcAppPanel, ThemeAwareLogo, ociImageLabel } from "./lxc-app-panel"
+import { OciVerifiedMark, type Verification } from "./oci-verification-mark"
 import { GuestBackupList } from "./guest-backup-list"
 import { GuestSnapshotList, type GuestSnapshot } from "./guest-snapshot-list"
 import { GuestFirewallPanel } from "./guest-firewall-panel"
@@ -205,6 +206,8 @@ interface LxcAppWatch {
   installed_digest?: string | null
   latest_image_created?: string | null
   latest_digest?: string | null
+  // Real tests recorded for the catalog application, as the CLI shows them.
+  verification?: Verification | null
   // Set for the synthetic entry that represents a ProxMenux-managed
   // OCI app (Secure Gateway). The frontend renders it read-only +
   // wires the Update action to /api/oci/installed/<id>/update.
@@ -3128,6 +3131,12 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
     )
   }
 
+  const renderOciVerified = (vm: VMData) => {
+    if (vm.type !== "lxc") return null
+    const app = (vm.app_watches || []).find((a) => a.installed_via === "oci_image" && a.verification)
+    return app ? <OciVerifiedMark name={app.name || vm.name} verification={app.verification} size="header" /> : null
+  }
+
   // Total allocated RAM for ALL VMs/LXCs (running + stopped)
   const totalAllocatedMemoryGB = useMemo(() => {
     return (safeVMData.reduce((sum, vm) => sum + (vm.maxmem || 0), 0) / 1024 ** 3).toFixed(1)
@@ -4149,6 +4158,7 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
                                   {renderLxcAppBadge(a, false, () => setActiveModalTab("app"))}
                                 </span>
                               ))}
+                          {renderOciVerified(selectedVM)}
                         </div>
                       </>
                     )}
@@ -4180,6 +4190,7 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
                             false,
                             () => setActiveModalTab("updates"),
                           )}
+                        {renderOciVerified(selectedVM)}
                       </div>
                     )}
                   </div>

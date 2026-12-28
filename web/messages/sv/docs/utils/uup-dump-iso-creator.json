@@ -13,7 +13,7 @@
   },
   "intro": {
     "title": "Vad skriptet gör",
-    "body": "Ange en URL som uupdump.net skapar efter val av version, språk och utgåva. Skriptet installerar saknade beroenden, laddar ner UUP Dump-konverteraren och UUP-filerna, skapar en startbar Windows-ISO och flyttar den till den valda utdatakatalogen. Den identifierade ISO-lagringen i Proxmox föreslås som standardmål."
+    "body": "Ange en URL som uupdump.net skapar efter val av version, språk och utgåva. Skriptet installerar saknade beroenden, laddar ner UUP Dump-konverteraren och UUP-filerna, skapar en startbar Windows-ISO och flyttar den till den valda utdatakatalogen."
   },
   "hero": {
     "imageAlt": "UUP Dump ISO Creator i ProxMenux-menyn",
@@ -35,12 +35,12 @@
   },
   "dependencies": {
     "heading": "Beroenden",
-    "intro": "Skriptet kontrollerar först verktygen som behövs för att ladda ner UUP-filer och skapa ISO-filen. Verktyg som saknas installeras med <code>apt-get</code>:",
+    "intro": "När du har angett en giltig webbadress kontrollerar skriptet de verktyg som behövs och installerar saknade paket.",
     "headerPackage": "Paket",
     "headerRole": "Funktion",
     "rows": [
       {
-        "pkg": "curl",
+        "pkg": "curl, wget",
         "roleRich": "HTTP-nedladdningar för att starta konverteraren."
       },
       {
@@ -65,15 +65,15 @@
       }
     ],
     "manualIntro": "Manuell motsvarighet - om du någonsin behöver installera dem själv:",
-    "manualCode": "apt-get install curl aria2 cabextract wimtools genisoimage chntpw"
+    "manualCode": "apt-get install curl aria2 cabextract wimtools genisoimage chntpw wget"
   },
   "flow": {
     "heading": "Nedladdning och konvertering",
     "steps": [
-      "Identifierar Proxmox ISO-lagring med <code>pvesm status -content iso</code> eller använder <code>/var/lib/vz/template/iso</code> som reserv.",
-      "Begär en basmapp för tillfälliga filer (standard <code>/root/uup-temp</code>).",
-      "Laddar ner UUP Dump-konverteraren från <code>git.uupdump.net</code>.",
+      "Välj en aktiv ISO-lagring i Proxmox eller välj <code>@</code> för att ange en absolut sökväg.",
+      "Som standard sparas temporära filer i målmappen. Du kan välja en annan arbetsmapp.",
       "Läser <code>id</code>, <code>pack</code> och <code>edition</code> från URL:en som du klistrar in.",
+      "Laddar ner UUP Dump-konverteraren från <code>git.uupdump.net</code>.",
       "Anropar <code>https://uupdump.net/get.php?…&aria2=2</code> för att skapa en aria2-nedladdningslista.",
       "Laddar ner alla UUP-filer till <code>UUPs/</code> med aria2, parallellt och med möjlighet att återuppta.",
       "Kör <code>convert.sh wim UUPs 1</code> från omvandlaren för att producera den slutliga ISO.",
@@ -138,7 +138,7 @@
         "title": "Starta UUP Dump ISO Creator",
         "img": "/iso-creator/start-uupdump-iso-creator.png",
         "caption": "Starta UUP Dump ISO Creator från ProxMenux",
-        "bodyRich": "Öppna <strong>Utilities → UUP Dump ISO Creator</strong> i ProxMenux. Skriptet kontrollerar beroenden och ISO-katalogen innan det frågar efter uppgifter."
+        "bodyRich": "Öppna <strong>Utilities → UUP Dump ISO Creator</strong>. Välj var ISO-filen ska sparas och var den ska skapas."
       },
       {
         "title": "Klistra in UUP Dump-URL:en",
@@ -156,6 +156,6 @@
   },
   "tempFiles": {
     "title": "Tillfälliga filer",
-    "body": "Den tillfälliga standardmappen är <code>/root/uup-temp</code>, med nedladdningar i <code>UUPs/</code> och konverteraren i <code>converter/</code>. En egen bassökväg får en separat sessionsunderkatalog. Grenarna för lyckat skapande och utebliven ISO-fil tar bort den tillfälliga sessionen. Tidigare fel eller avbrott kan lämna kvar tillfälliga filer."
+    "body": "Varje körning får en egen privat katalog i den valda arbetsmappen. När körningen är klar tas bara den sessionens temporära filer bort. En befintlig ISO-fil med samma namn skrivs aldrig över."
   }
 }

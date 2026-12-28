@@ -17,12 +17,12 @@
     "intro": "Vyberte jazyk <strong>webového rozhrania Monitora</strong>. Zmena platí ihneď, bez reštartu služby či zmeny jazyka terminálových ponúk ProxMenux.",
     "items": [
       "ProxMenux Monitor v súčasnosti ponúka angličtinu, nemčinu, španielčinu, francúzštinu, taliančinu, portugalčinu, slovenčinu a švédčinu.",
-      "Pri prvej návšteve použije jazyk prehliadača, ak je podporovaný; inak angličtinu.",
+      "Automaticky sa predvolene použije jazyk prehliadača. V termináli v časti Nastavenia → Zmeniť jazyk môžete nastaviť jazyk ponuky aj pre prihlasovaciu obrazovku.",
       "Zmena výberu upraví jazyk stránky a zosúladí ostatné otvorené karty rovnakého profilu prehliadača.",
       "Ak chýba preklad, iba daný text sa zobrazí v angličtine namiesto chybného kľúča alebo zástupného textu."
     ],
     "scopeTitle": "Lokálna predvoľba prehliadača",
-    "scopeBody": "Výber je uložený v <code>localStorage</code> pod <code>proxmenux-ui-language</code>. Platí pre tento profil prehliadača a zariadenie, nie pre celý uzol. Každý správca si môže vybrať vlastný jazyk."
+    "scopeBody": "Uložená voľba v prehliadači má prednosť. Zrušíte ju výberom možnosti Automaticky. Výber je uložený v <code>localStorage</code> pod <code>proxmenux-ui-language</code>. Platí pre tento profil prehliadača a zariadenie, nie pre celý uzol. Každý správca si môže vybrať vlastný jazyk."
   },
   "navigationOrder": {
     "heading": "Poradie navigácie",
@@ -295,7 +295,7 @@
       {
         "card": "Jazyk rozhrania",
         "endpoint": "localStorage",
-        "source": "Voľba prehliadača <code>proxmenux-ui-language</code>; ak nie je uložený výber, najprv sa použije jazyk prehliadača."
+        "source": "<code>proxmenux-ui-language</code> — Uložená voľba v prehliadači má prednosť. Zrušíte ju výberom možnosti Automaticky."
       },
       {
         "card": "Poradie navigácie",
