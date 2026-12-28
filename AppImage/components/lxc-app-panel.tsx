@@ -562,12 +562,18 @@ const HTTPS_HINT_PORTS = new Set([443, 4443, 8443, 9443])
 const defaultSchemeFor = (port: number | ""): "http" | "https" =>
   HTTPS_HINT_PORTS.has(Number(port)) ? "https" : "http"
 
-function buildWebUrl(ip: string | undefined | null, port: number | "", scheme?: "http" | "https", customUrl?: string) {
-  const custom = (customUrl || "").trim()
+// The Apps dashboard and the LXC App tab open the same saved registration.
+export function buildWebUrl(
+  ip: string | undefined | null,
+  entry: Pick<PortEntry, "port" | "scheme" | "web_path" | "custom_url">,
+) {
+  const custom = entry.custom_url?.trim()
   if (custom) return custom
-  if (!ip || ip === "DHCP" || !port) return null
-  const host = ip.includes(":") && !ip.startsWith("[") ? `[${ip}]` : ip
-  return `${scheme || defaultSchemeFor(port)}://${host}:${port}`
+  const raw = ip?.trim().split("/")[0]
+  if (!raw || raw === "DHCP" || !entry.port) return null
+  const host = raw.includes(":") && !raw.startsWith("[") ? `[${raw}]` : raw
+  const path = entry.web_path ? `/${entry.web_path.replace(/^\/+/, "")}` : ""
+  return `${entry.scheme || defaultSchemeFor(entry.port)}://${host}:${entry.port}${path}`
 }
 
 // Suggest a dpkg/apk package name from a friendly app name — lowercase,
@@ -3262,7 +3268,7 @@ export function LxcAppPanel({ vmid, ctIp, onChange, managed, initialData, oci, c
               {!!app.ports?.length && (
                 <div className="mb-3 space-y-4">
                   {app.ports.map((p) => {
-                    const url = buildWebUrl(ctIp, p.port, p.scheme, p.custom_url)
+                    const url = buildWebUrl(ctIp, p)
                     if (!url) return null
                     const label = p.description || app.name
                     return (
