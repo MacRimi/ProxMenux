@@ -103,6 +103,15 @@
     "crafty": {
       "status": "laboratory-validated"
     },
+    "cups": {
+      "community_tested": {
+        "by": "WRCAs",
+        "date": "2026-12-28",
+        "report": "https://github.com/MacRimi/ProxMenux/issues/953",
+        "digest": "de0a4709",
+        "scenario": "Advanced configuration · Volume on Proxmox storage · Static address · No GPU · Proxmox VE 9.3.1 · image ydkn/cups:latest"
+      }
+    },
     "ddclient": {
       "status": "laboratory-validated"
     },
