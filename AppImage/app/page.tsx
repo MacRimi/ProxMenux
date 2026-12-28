@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react"
 import { ProxmoxDashboard } from "../components/proxmox-dashboard"
+import { ShellConfirmation } from "../components/shell-confirmation"
 import { Login } from "../components/login"
 import { AuthSetup } from "../components/auth-setup"
 import { getApiUrl } from "../lib/api-config"
@@ -214,6 +215,7 @@ export default function Home() {
 
   return (
     <AccessProvider value={{ mode: authStatus.accessMode, capabilities: authStatus.capabilities }}>
+      <ShellConfirmation />
       <ProxmoxDashboard />
     </AccessProvider>
   )

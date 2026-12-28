@@ -8840,7 +8840,8 @@
     "methods": {
       "local": "cuenta local",
       "pve": "{product}",
-      "oidc": "OpenID Connect"
+      "oidc": "OpenID Connect",
+      "terminal": "confirmación de terminal"
     },
     "modes": {
       "read_only": "solo lectura",

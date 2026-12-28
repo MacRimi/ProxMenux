@@ -23,6 +23,7 @@ def wire_fixture():
     from simple_websocket import Client
     sys.path.insert(0, str(ROOT / 'AppImage/scripts'))
     auth = ModuleType('auth_manager')
+    auth.OIDC_PREFIX = 'oidc:'
     auth.load_auth_config = lambda: {'enabled': True}
     auth.access_mode = lambda config=None: 'password'
     auth.verify_token = lambda token: 'fixture' if token == 'valid' else None
@@ -56,6 +57,7 @@ def wire_fixture():
     try:
         with tempfile.TemporaryDirectory(prefix='host-update-wire-') as folder:
             folder = Path(folder)
+            auth.CONFIG_DIR = folder
             gate, events, script = [folder / n for n in ('release', 'events', 'update.sh')]
             script.write_text(f'echo start >> {shlex.quote(str(events))}\n'
                               f'while [ ! -f {shlex.quote(str(gate))} ]; do sleep .02; done\n'

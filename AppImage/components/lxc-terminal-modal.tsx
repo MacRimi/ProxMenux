@@ -230,7 +230,13 @@ export function LxcTerminalModal({
       // (`?ticket=...`) which the backend consumes on handshake — see
       // lib/terminal-ws.ts and AppImage/scripts/flask_terminal_routes.py.
       const wsUrl = getWebSocketUrl()
-      const ws = new WebSocket(await getTicketedWsUrl(wsUrl))
+      const url = await getTicketedWsUrl(wsUrl, true)
+      if (cancelled || termRef.current !== term) return
+      if (!url) {
+        onClose()
+        return
+      }
+      const ws = new WebSocket(url)
       wsRef.current = ws
       
       // Reset state for new connection

@@ -13,7 +13,23 @@
 
 import { fetchApi } from "@/lib/api-config"
 
+export type ShellChallenge = {
+  username: string
+  requires_totp: boolean
+}
+
+type ShellPrompt = (challenge: ShellChallenge | null) => Promise<string | null>
+let shellPrompt: ShellPrompt | null = null
+
+export function registerShellPrompt(prompt: ShellPrompt) {
+  shellPrompt = prompt
+  return () => { if (shellPrompt === prompt) shellPrompt = null }
+}
+
 type TicketResponse = {
+  confirm_terminal?: boolean
+  username?: string
+  requires_totp?: boolean
   success?: boolean
   ticket?: string
   ttl_seconds?: number
@@ -36,11 +52,28 @@ export async function fetchTerminalTicket(): Promise<string | null> {
 
 /**
  * Take a base WebSocket URL (e.g. "ws://host:8008/ws/terminal") and return a
- * URL with `?ticket=<value>` appended. If the ticket fetch fails the original
- * URL is returned unchanged so the handshake can still succeed in unauth mode.
+ * URL with `?ticket=<value>` appended. Only non-shell callers may fall back
+ * to an unticketed handshake. An empty shell URL cancels the connection.
  */
-export async function getTicketedWsUrl(baseUrl: string): Promise<string> {
-  const ticket = await fetchTerminalTicket()
+export async function getTicketedWsUrl(baseUrl: string, shell = false): Promise<string> {
+  let ticket: string | null
+  if (shell) {
+    // A cancelled or failed shell challenge must never open a socket.
+    try {
+      const result = await fetchApi<TicketResponse>("/api/terminal/ticket", {
+        method: "POST", body: JSON.stringify({ shell: true }),
+      })
+      ticket = result.confirm_terminal
+        ? await shellPrompt?.({ username: result.username ?? "", requires_totp: !!result.requires_totp }) ?? null
+        : result.ticket ?? null
+      if (!ticket) return ""
+    } catch {
+      await shellPrompt?.(null)
+      return ""
+    }
+  } else {
+    ticket = await fetchTerminalTicket()
+  }
   if (!ticket) return baseUrl
   const sep = baseUrl.includes("?") ? "&" : "?"
   return `${baseUrl}${sep}ticket=${encodeURIComponent(ticket)}`

@@ -9788,7 +9788,8 @@
     "methods": {
       "local": "локальная учётная запись",
       "pve": "{product}",
-      "oidc": "OpenID Connect"
+      "oidc": "OpenID Connect",
+      "terminal": "подтверждение терминала"
     },
     "modes": {
       "read_only": "только чтение",
