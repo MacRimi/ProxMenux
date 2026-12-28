@@ -53,6 +53,19 @@ class AppImageArchitectureTests(unittest.TestCase):
         self.assertIn('Unsupported Monitor AppImage architecture: loongarch64', result.stderr)
         self.assertNotIn('Building ProxMenux', result.stdout)
 
+    def test_catalog_collections_copy_is_mandatory(self):
+        source = (SCRIPTS / 'build_appimage.sh').read_text()
+        copy = 'cp "$SCRIPT_DIR/catalog_collections.py" "$APP_DIR/usr/bin/"'
+        self.assertIn('set -e', source.splitlines())
+        self.assertIn(copy, source.splitlines())
+        with tempfile.TemporaryDirectory() as folder:
+            app = Path(folder) / 'AppDir'
+            (app / 'usr/bin').mkdir(parents=True)
+            result = subprocess.run(['bash', '-e', '-c', copy],
+                env=dict(os.environ, SCRIPT_DIR=folder, APP_DIR=str(app)),
+                capture_output=True, text=True)
+        self.assertNotEqual(result.returncode, 0)
+
     def test_gevent_wheel_installer_uses_native_platform_for_both_abis(self):
         source = (SCRIPTS / 'build_appimage.sh').read_text()
         function = source[source.index('install_gevent_runtime() {'):source.index('\ninstall_gevent_runtime "3.11"')]
