@@ -170,6 +170,8 @@ class AccessModes(unittest.TestCase):
                                return_value=("changed", 403)):
             self.assertEqual(issue(proof).status_code, 403)
         self.assertEqual(take(issue(proof)), {"terminal"})
+        for _ in range(2):
+            self.assertEqual(issue({**proof, "password": "wrong"}).status_code, 403)
         self.assertEqual(issue(proof).status_code, 429)
         self.assertFalse(tickets["_TERMINAL_TICKETS"])
         import pyotp

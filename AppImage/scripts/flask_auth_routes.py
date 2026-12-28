@@ -55,6 +55,13 @@ class _LoginRateLimiter:
                     self._buckets.pop(k, None)
             return True, 0
 
+    def release(self, ip):
+        """Give back the last attempt of `ip`: a confirmed one is not a guess."""
+        with self._lock:
+            bucket = self._buckets.get(ip or "unknown")
+            if bucket:
+                bucket.pop()
+
 
 _login_limiter = _LoginRateLimiter(max_attempts=5, window_seconds=300)
 _terminal_limiter = _LoginRateLimiter(max_attempts=5, window_seconds=300)
@@ -487,6 +494,7 @@ def confirm_terminal(user, data):
         return error
     if g.identity["username"] != user or auth_manager.oidc_only():
         return jsonify(error="session_changed"), 403
+    _terminal_limiter.release(ip)
     access_log.record("login", user, detail={"method": "terminal"})
     return None
 

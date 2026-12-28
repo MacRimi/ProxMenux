@@ -9932,7 +9932,8 @@
     "methods": {
       "local": "lokálny účet",
       "pve": "{product}",
-      "oidc": "OpenID Connect"
+      "oidc": "OpenID Connect",
+      "terminal": "potvrdenie terminálu"
     },
     "modes": {
       "read_only": "len na čítanie",

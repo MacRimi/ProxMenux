@@ -9141,7 +9141,8 @@
     "methods": {
       "local": "local account",
       "pve": "{product}",
-      "oidc": "OpenID Connect"
+      "oidc": "OpenID Connect",
+      "terminal": "terminal confirmation"
     },
     "modes": {
       "read_only": "read-only",

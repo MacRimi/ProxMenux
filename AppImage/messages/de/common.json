@@ -9781,7 +9781,8 @@
     "methods": {
       "local": "lokales Konto",
       "pve": "{product}",
-      "oidc": "OpenID Connect"
+      "oidc": "OpenID Connect",
+      "terminal": "Terminal-Bestätigung"
     },
     "modes": {
       "read_only": "schreibgeschützt",

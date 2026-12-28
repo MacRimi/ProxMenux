@@ -9781,7 +9781,8 @@
     "methods": {
       "local": "compte local",
       "pve": "{product}",
-      "oidc": "OpenID Connect"
+      "oidc": "OpenID Connect",
+      "terminal": "confirmation du terminal"
     },
     "modes": {
       "read_only": "lecture seule",
