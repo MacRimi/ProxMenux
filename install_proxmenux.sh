@@ -286,15 +286,29 @@ remove_install_tree() {
         rm -rf "$TEMP_DIR"
     fi
 }
-trap remove_install_tree EXIT
+# Only an online clone belongs to this process. Never clean a local source.
+LOCAL_INSTALL=0
+if [[ "${1:-}" == "--update" && "${2:-}" == "--offline" ]]; then
+    set -- --offline --update "${@:3}"
+fi
+if [[ "${1:-}" == "--offline" ]]; then
+    LOCAL_INSTALL=1
+    shift
+    if [[ $# -gt 1 || ( $# -eq 1 && "$1" != "--update" ) ]]; then
+        echo "Usage: bash ${BASH_SOURCE[0]} --offline [--update]" >&2
+        exit 2
+    fi
+else
+    trap remove_install_tree EXIT
 
-# Clones left in /tmp by earlier runs whose process no longer exists.
-for _pmx_leftover in /tmp/proxmenux-install-* /tmp/proxmenux-beta-install-*; do
-    _pmx_pid=${_pmx_leftover##*-}
-    [[ -d "$_pmx_leftover" && ! -L "$_pmx_leftover" && -O "$_pmx_leftover" && "$_pmx_pid" =~ ^[0-9]+$ ]] || continue
-    kill -0 "$_pmx_pid" 2>/dev/null || rm -rf "$_pmx_leftover"
-done
-unset _pmx_leftover _pmx_pid
+    # Clones left in /tmp by earlier runs whose process no longer exists.
+    for _pmx_leftover in /tmp/proxmenux-install-* /tmp/proxmenux-beta-install-*; do
+        _pmx_pid=${_pmx_leftover##*-}
+        [[ -d "$_pmx_leftover" && ! -L "$_pmx_leftover" && -O "$_pmx_leftover" && "$_pmx_pid" =~ ^[0-9]+$ ]] || continue
+        kill -0 "$_pmx_pid" 2>/dev/null || rm -rf "$_pmx_leftover"
+    done
+    unset _pmx_leftover _pmx_pid
+fi
 
 
 # ==========================================================
@@ -813,28 +827,7 @@ swap_oci_engine() {
     fi
 }
 
-install_normal_version() {
-    local total_steps=6
-    local current_step=1
-
-    # Translations now live as pre-generated JSON files under lang/, so
-    # asking the language up front is the right place — every install is
-    # multilingual-capable and the user picks once.
-    show_progress $current_step $total_steps "Language selection"
-    select_language
-    ((current_step++))
-
-    # Purge the legacy googletrans virtualenv if a previous install left it
-    # behind. The new translate flow has no runtime Python/googletrans
-    # dependency — the venv is dead weight on disk now.
-    if [[ -d "$LEGACY_VENV_PATH" ]]; then
-        msg_info "Removing legacy translation virtualenv at $LEGACY_VENV_PATH..."
-        rm -rf "$LEGACY_VENV_PATH"
-        msg_ok "Legacy translation virtualenv removed."
-    fi
-
-    show_progress $current_step $total_steps "Installing basic dependencies."
-
+prepare_online_install() {
     msg_info "Refreshing apt cache..."
     if run_apt update -y; then
         msg_ok "apt cache refreshed."
@@ -940,8 +933,38 @@ install_normal_version() {
     fi
 
     msg_ok "Repository cloned successfully."
+}
 
-    cd "$TEMP_DIR"
+install_normal_version() {
+    local total_steps=6
+    local current_step=1
+
+    # Translations now live as pre-generated JSON files under lang/, so
+    # asking the language up front is the right place — every install is
+    # multilingual-capable and the user picks once.
+    show_progress $current_step $total_steps "Language selection"
+    select_language
+    ((current_step++))
+
+    # Purge the legacy googletrans virtualenv if a previous install left it
+    # behind. The new translate flow has no runtime Python/googletrans
+    # dependency — the venv is dead weight on disk now.
+    if [[ -d "$LEGACY_VENV_PATH" ]]; then
+        msg_info "Removing legacy translation virtualenv at $LEGACY_VENV_PATH..."
+        rm -rf "$LEGACY_VENV_PATH"
+        msg_ok "Legacy translation virtualenv removed."
+    fi
+
+    show_progress $current_step $total_steps "Installing basic dependencies."
+
+    if [[ "$LOCAL_INSTALL" == 1 ]]; then
+        msg_ok "Using the verified local installation files."
+        ((current_step++))
+    else
+        prepare_online_install || return 1
+    fi
+
+    cd "$TEMP_DIR" || return 1
 
     ((current_step++))
     
@@ -1160,6 +1183,12 @@ fi
 if [ "$(id -u)" -ne 0 ]; then
     msg_error "This script must be run as root."
     exit 1
+fi
+
+if [[ "$LOCAL_INSTALL" == 1 ]]; then
+    TEMP_DIR=$(cd -P -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P) || exit 1
+    source "$TEMP_DIR/scripts/global/offline_install.sh" || exit 1
+    pmx_check_local_source || exit 1
 fi
 
 cleanup_corrupted_files
