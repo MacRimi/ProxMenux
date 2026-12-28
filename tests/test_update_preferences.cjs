@@ -6,7 +6,7 @@ const { fixture } = require('./optimization-settings-fixture.cjs')
 const { FULL_ACCESS } = require('./access-fixture.cjs')
 
 for (const locale of Object.keys(catalogs)) {
-  for (const key of ['updates', 'updatesHint', 'betaHint', 'allChannels', 'notifyBeta', 'loadUpdatesFailed']) {
+  for (const key of ['updates', 'updatesHint', 'betaHint', 'updatesConflict', 'allChannels', 'notifyBeta', 'loadUpdatesFailed']) {
     assert.ok(catalogs[locale].settings.miscellaneous[key], locale + ': ' + key)
   }
 }
@@ -97,10 +97,26 @@ async function exercise(channel) {
   response = { ...state, notify_beta: !enabled }
   click('Save')
   await settle()
-  assert.deepEqual(calls.slice(2), [response, response])
+  const sent = { ...response, expected: { show_all_channels: enabled, notify_beta: enabled } }
+  assert.deepEqual(calls.slice(2), [sent, sent])
   assert.deepEqual(events, ['proxmenux-update-settings'])
   assert.ok(button('Edit') && all().disabled && notify().disabled)
   assert.equal(notify().checked, !enabled)
   assert.equal(all().checked, enabled)
+
+  click('Edit')
+  notify().onCheckedChange(enabled)
+  render()
+  response = Object.assign(new Error('stale'), { status: 409 })
+  click('Save')
+  await new Promise(resolve => setImmediate(resolve))
+  response = state
+  await settle()
+  assert.equal(calls.at(-1), 'GET')
+  assert.deepEqual(calls.at(-2), { ...state, expected: { show_all_channels: enabled, notify_beta: !enabled } })
+  assert.ok(button('Edit') && notify().disabled)
+  assert.equal(notify().checked, enabled)
+  assert.ok(flatten(tree).some(el => el.role === 'alert' && el.children.includes(catalogs.en.settings.miscellaneous.updatesConflict)))
+  assert.deepEqual(events, ['proxmenux-update-settings'])
 }
 Promise.all(['stable', 'beta'].map(exercise)).then(() => console.log('PASS host update preferences'))

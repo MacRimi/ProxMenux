@@ -3625,6 +3625,7 @@
       "updates": "Aktualizácie ProxMenux",
       "updatesHint": "Tieto nastavenia platia pre tento server. Nemenia kanál vydaní ani neinštalujú aktualizácie.",
       "betaHint": "V beta kanáli sa vždy zobrazujú oba kanály. Zmena upozornení nespustí inštaláciu aktualizácií.",
+      "updatesConflict": "Nastavenia aktualizácií sa zmenili inde. Nič sa neuložilo. Pred ďalším pokusom skontrolujte aktuálne hodnoty.",
       "allChannels": "Zobraziť aktualizácie zo stabilného aj beta kanála",
       "notifyBeta": "Upozorniť na novú beta verziu",
       "loadUpdatesFailed": "Nastavenia aktualizácií sa nepodarilo načítať."

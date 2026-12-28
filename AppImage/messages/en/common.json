@@ -3215,6 +3215,7 @@
       "updates": "ProxMenux updates",
       "updatesHint": "These settings apply to this server. They do not change the release channel or install updates.",
       "betaHint": "Beta servers always show both channels. Changing notifications does not install updates.",
+      "updatesConflict": "The update settings changed elsewhere. Nothing was saved. Review the latest values before trying again.",
       "allChannels": "Show updates from both stable and beta channels",
       "notifyBeta": "Notify me when a new beta is available",
       "loadUpdatesFailed": "Could not load update preferences."

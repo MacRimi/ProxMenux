@@ -3474,6 +3474,7 @@
       "updates": "Mises à jour de ProxMenux",
       "updatesHint": "Ces réglages s’appliquent à ce serveur. Ils ne changent pas le canal de diffusion et n’installent aucune mise à jour.",
       "betaHint": "Sur le canal bêta, les deux canaux restent visibles. Modifier les notifications n’installe aucune mise à jour.",
+      "updatesConflict": "Les préférences de mise à jour ont été modifiées ailleurs. Rien n’a été enregistré. Vérifiez les valeurs actuelles avant de réessayer.",
       "allChannels": "Afficher les mises à jour des canaux stable et bêta",
       "notifyBeta": "Me prévenir dès qu’une nouvelle version bêta est disponible",
       "loadUpdatesFailed": "Impossible de charger les préférences de mise à jour."

@@ -30,6 +30,7 @@ export function UpdatePreferences() {
   const t = useT()
   const [current, setCurrent] = useState<Preferences | null>(null)
   const [draft, setDraft] = useState<Preferences | null>(null)
+  const [conflict, setConflict] = useState(false)
   const [reload, setReload] = useState(0)
   const [status, setStatus] = useState<"loading" | "unavailable" | "ready" | "saving" | "failed" | "saved">("loading")
 
@@ -56,15 +57,24 @@ export function UpdatePreferences() {
   }
 
   async function save() {
-    if (!changed || saving) return
+    if (!changed || saving || !current) return
     setStatus("saving")
     try {
-      const result = await preferences({ method: "POST", body: JSON.stringify(draft) })
+      const expected = { show_all_channels: current.show_all_channels, notify_beta: current.notify_beta }
+      const result = await preferences({ method: "POST", body: JSON.stringify({ ...draft, expected }) })
       setCurrent(result)
       setDraft(null)
       setStatus("saved")
       window.dispatchEvent(new Event("proxmenux-update-settings"))
-    } catch {
+    } catch (error) {
+      if ((error as { status?: number } | null)?.status === 409) {
+        setCurrent(null)
+        setDraft(null)
+        setConflict(true)
+        setStatus("loading")
+        setReload(n => n + 1)
+        return
+      }
       setStatus("failed")
     }
   }
@@ -88,12 +98,13 @@ export function UpdatePreferences() {
             </>
           ) : (
             <button type="button" className="flex items-center gap-1.5 h-7 px-3 text-xs rounded-md border border-border bg-background hover:bg-muted"
-              onClick={() => { setDraft(current); setStatus("ready") }}>
+              onClick={() => { setConflict(false); setDraft(current); setStatus("ready") }}>
               <Settings2 className="h-3 w-3" />{t("actions.edit")}
             </button>
           ))}
         </div>
       </div>
+      {conflict && <p role="alert" className="text-sm text-amber-600 dark:text-amber-400">{t("settings.miscellaneous.updatesConflict")}</p>}
       {status === "unavailable" && (
         <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-destructive">
           {t("settings.miscellaneous.loadUpdatesFailed")}

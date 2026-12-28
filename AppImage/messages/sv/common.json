@@ -3474,6 +3474,7 @@
       "updates": "Uppdateringar för ProxMenux",
       "updatesHint": "Inställningarna gäller för den här servern. De ändrar inte uppdateringskanalen och installerar inga uppdateringar.",
       "betaHint": "På betakanalen visas alltid båda kanalerna. Inga uppdateringar installeras när du ändrar aviseringarna.",
+      "updatesConflict": "Uppdateringsinställningarna har ändrats på annat håll. Inget har sparats. Kontrollera de aktuella värdena innan du försöker igen.",
       "allChannels": "Visa uppdateringar från både den stabila kanalen och betakanalen",
       "notifyBeta": "Meddela mig när en ny betaversion finns tillgänglig",
       "loadUpdatesFailed": "Det gick inte att läsa in uppdateringsinställningarna."

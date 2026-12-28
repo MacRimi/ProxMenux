@@ -3474,6 +3474,7 @@
       "updates": "Atualizações do ProxMenux",
       "updatesHint": "Estas configurações valem para este servidor. Elas não alteram o canal de atualização nem instalam atualizações.",
       "betaHint": "No canal beta, os dois canais ficam sempre visíveis. Alterar as notificações não instala atualizações.",
+      "updatesConflict": "As configurações de atualização foram alteradas em outro lugar. Nada foi salvo. Confira os valores atuais antes de tentar novamente.",
       "allChannels": "Mostrar atualizações dos canais estável e beta",
       "notifyBeta": "Avisar quando estiver disponível uma nova versão beta",
       "loadUpdatesFailed": "Não foi possível carregar as configurações de atualização."
