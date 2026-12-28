@@ -220,6 +220,14 @@ class PVEAccounts(unittest.TestCase):
         self.assertEqual((status["username"], status["auth_method"], status["capabilities"]["terminal"]),
                          ("auditor@pve", "pve", False))
 
+    def test_an_account_with_read_only_privileges_changes_its_own_profile(self):
+        self.proxmox_mode()
+        headers = self.as_ticket(AUDITOR)
+        self.assertEqual(self.client.put("/api/auth/profile", json={"display_name": "Auditor"},
+                                         headers=headers).status_code, 200)
+        capabilities = self.client.get("/api/auth/status", headers=headers).json["capabilities"]
+        self.assertEqual((capabilities["self"], capabilities["admin"]), (True, False))
+
     def test_tickets_mean_nothing_while_the_accounts_are_off(self):
         self.assertTrue(auth_manager.setup_auth("admin", PASSWORD)[0])
         self.assertEqual(self.client.get("/api/read", headers=self.as_ticket(ADMIN)).status_code, 401)

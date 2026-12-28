@@ -83,6 +83,11 @@ def request_identity():
     if not profile:
         return mode, None, (jsonify({"error": "Invalid or expired token",
                                      "message": "Please log in again"}), 401)
+    # The scope of a Proxmox VE ticket comes from its privileges, already in
+    # the profile: only a read-only token limits the account it belongs to.
+    import pve_auth
+    if pve_auth.is_ticket(request.headers['Authorization'].split()[1]):
+        scope = None
     return mode, _identity(username, profile, scope), None
 
 

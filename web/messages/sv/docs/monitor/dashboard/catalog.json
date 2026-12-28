@@ -138,7 +138,7 @@
               "<strong>Spara i en samling</strong>: öppnar väljaren från ett kort eller bladet. Ett objekt kan finnas i flera samlingar; när du väljer en samling läggs det till eller tas bort direkt, och bokmärket är fyllt när det finns i minst en.",
               "<strong>Spara</strong>: med ett nytt namn skapas samlingen och objektet läggs till; utan ett nytt namn stängs väljaren när minst en samling är vald.",
               "<strong>Samlingsvy</strong>: öppnas från rutan under Utvalda och listar objekten i den. <strong>Byt namn</strong> och <strong>Ta bort</strong> visas bara för dina egna samlingar; <strong>Sparade</strong> kan inte byta namn på eller tas bort.",
-              "<strong>Monitor med skrivskydd och skrivskyddade omfång</strong> (till exempel en read_only-API-token eller ett Proxmox VE-konto med skrivskyddade behörigheter): samlingarna syns, men bokmärkena och åtgärderna som ändrar dem är inaktiverade. Endast ett inloggat konto vars omfång tillåter skrivning kan hantera sina egna samlingar; ett read_only-omfång kan inte det. En lokal Observatör med fullständigt omfång kan."
+              "<strong>Monitor med skrivskydd och skrivskyddade omfång</strong> (till exempel en read_only-API-token): samlingarna syns, men bokmärkena och åtgärderna som ändrar dem är inaktiverade. Endast ett inloggat konto vars omfång tillåter skrivning kan hantera sina egna samlingar; ett read_only-omfång kan inte det. En lokal Observatör med fullständigt omfång kan."
             ]
           }
         },

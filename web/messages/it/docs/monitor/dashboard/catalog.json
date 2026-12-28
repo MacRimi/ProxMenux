@@ -138,7 +138,7 @@
               "<strong>Salva in una collezione</strong>: apre il selettore da una card o dalla scheda informativa. Un elemento può essere in più collezioni; scegliendo una collezione lo si aggiunge o rimuove immediatamente e il segnalibro è pieno quando si trova in almeno una.",
               "<strong>Salva</strong>: con un nuovo nome, crea la collezione e aggiunge l’elemento; senza un nuovo nome, chiude il selettore quando è selezionata almeno una collezione.",
               "<strong>Vista della collezione</strong>: si apre dal riquadro sotto In evidenza e mostra gli elementi che contiene. <strong>Rinomina</strong> ed <strong>Elimina</strong> compaiono solo per le tue collezioni; <strong>Salvate</strong> non può essere rinominata o eliminata.",
-              "<strong>Monitor in sola lettura e ambiti di sola lettura</strong> (come un token API read_only o un account Proxmox VE con privilegi di sola lettura): le collezioni sono visibili, ma i segnalibri e le azioni che le modificano sono disattivati. Solo un account connesso il cui ambito consente la scrittura può gestire le proprie collezioni; un ambito read_only non può. Un Osservatore locale con un ambito completo può farlo."
+              "<strong>Monitor in sola lettura e ambiti di sola lettura</strong> (come un token API read_only): le collezioni sono visibili, ma i segnalibri e le azioni che le modificano sono disattivati. Solo un account connesso il cui ambito consente la scrittura può gestire le proprie collezioni; un ambito read_only non può. Un Osservatore locale con un ambito completo può farlo."
             ]
           }
         },

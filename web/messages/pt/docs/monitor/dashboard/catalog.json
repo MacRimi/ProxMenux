@@ -138,7 +138,7 @@
               "<strong>Guardar numa coleção</strong>: abre o seletor a partir de um cartão ou da ficha. Um item pode estar em mais do que uma coleção; escolher uma coleção adiciona-o ou remove-o imediatamente, e o marcador fica preenchido quando está em pelo menos uma.",
               "<strong>Guardar</strong>: com um nome novo, cria a coleção e adiciona o item; sem um nome novo, fecha o seletor quando pelo menos uma coleção está selecionada.",
               "<strong>Vista da coleção</strong>: abre-se a partir do bloco sob Em destaque e lista os itens que contém. <strong>Mudar o nome</strong> e <strong>Eliminar</strong> só aparecem nas tuas coleções; <strong>Guardadas</strong> não pode ser mudada de nome nem eliminada.",
-              "<strong>Monitor só de leitura e âmbitos só de leitura</strong> (como um token API read_only ou uma conta do Proxmox VE com privilégios só de leitura): as coleções são visíveis, mas os marcadores e as ações que as alteram estão desativados. Apenas uma conta com sessão iniciada cujo âmbito permita escrita pode gerir as suas próprias coleções; um âmbito read_only não pode. Um Observador local com um âmbito completo pode fazê-lo."
+              "<strong>Monitor só de leitura e âmbitos só de leitura</strong> (como um token API read_only): as coleções são visíveis, mas os marcadores e as ações que as alteram estão desativados. Apenas uma conta com sessão iniciada cujo âmbito permita escrita pode gerir as suas próprias coleções; um âmbito read_only não pode. Um Observador local com um âmbito completo pode fazê-lo."
             ]
           }
         },
