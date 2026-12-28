@@ -83,8 +83,8 @@ function follow(job: Job | null, pending: Pending): Step {
   return "connecting"
 }
 
-export function SelfUpdate({ value, getApiUrl, busy }: {
-  value: Versions | null; getApiUrl: (path: string) => string; busy: boolean
+export function SelfUpdate({ value, getApiUrl, busy, onBusyChange }: {
+  value: Versions | null; getApiUrl: (path: string) => string; busy: boolean; onBusyChange?: (active: boolean) => void
 }) {
   const t = useT()
   const { mode, capabilities } = useAccess()
@@ -127,6 +127,13 @@ export function SelfUpdate({ value, getApiUrl, busy }: {
     return () => { disposed = true; clearTimeout(timer) }
   }, [pending, getApiUrl, allowed])
 
+  const following = !!pending || step === "running" || step === "connecting"
+  useEffect(() => {
+    if (!following || !onBusyChange) return
+    onBusyChange(true)
+    return () => onBusyChange(false)
+  }, [following, onBusyChange])
+
   if (!value && !step && !pending) return null
   const other = value?.channel === "beta" ? "stable" : "beta"
   const options: Channel[] = dialog ? [dialog.channel] : []
@@ -137,7 +144,7 @@ export function SelfUpdate({ value, getApiUrl, busy }: {
   const switching = dialog?.channel !== channel
   const changed = !value || !dialog || value.channel !== dialog.channel || value.installed !== dialog.installed ||
     (!!plan && plan.expected_version !== targetPlan(value, channel)?.expected_version)
-  const locked = busy || !!pending || step === "running" || step === "connecting"
+  const locked = busy || following
   const canSend = allowed && !locked && !changed && !!plan && (!switching || accepted)
   const submit = async () => {
     if (sending.current || !canSend || !plan) return

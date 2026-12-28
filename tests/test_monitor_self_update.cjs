@@ -15,7 +15,8 @@ const offer = (channel = "stable") => {
 
 function harness({ mode = "password", update = true, busy = false, channel = "stable" } = {}) {
   const calls = [], effects = [], hooks = [], timeouts = [], storage = new Map(), events = []
-  const props = { value: offer(channel), busy, getApiUrl: p => p }
+  const locks = []
+  const props = { value: offer(channel), busy, getApiUrl: p => p, onBusyChange: value => locks.push(value) }
   const jsx = (type, props) => ({ type, ...props })
   const exports = {}
   let index, tree, previous = { state: "success", started_at: "old" }
@@ -30,9 +31,11 @@ function harness({ mode = "password", update = true, busy = false, channel = "st
       useRef: current => hooks[index++] ??= { current },
       useEffect: (run, deps) => {
         const i = index++
-        if (hooks[i] && deps.every((item, k) => hooks[i][k] === item)) return
-        hooks[i] = deps
-        effects.push(run)
+        if (hooks[i] && deps.every((item, k) => hooks[i].deps[k] === item)) return
+        effects.push(() => {
+          hooks[i]?.cleanup?.()
+          hooks[i] = { deps, cleanup:run() }
+        })
       }
     },
     "react/jsx-runtime": { jsx, jsxs: jsx, Fragment: "Fragment" },
@@ -72,7 +75,7 @@ function harness({ mode = "password", update = true, busy = false, channel = "st
   function button(key) { return find(x => x.type === "Button" && x.children === "healthStatus.selfUpdate." + key) }
   const flush = async () => { await new Promise(resolve => setImmediate(resolve)); render() }
   render()
-  return { props, calls, replies, events, button, find, render, flush,
+  return { props, calls, replies, events, locks, button, find, render, flush,
     open() { button("open").onClick(); render() },
     switch() { find(x => x.type === "radio" && !x.checked).onChange(); render() },
     accept() { find(x => x.type === "checkbox").onChange({ target: { checked: true } }); render() },
@@ -128,12 +131,14 @@ async function main() {
       confirm:true, confirm_channel_change:true,
     }])
     assert.equal(h.find(x=>x.role==="status").children, "healthStatus.selfUpdate.connecting")
+    assert.deepEqual(h.locks, [true], "host actions remain blocked through the restart")
     await h.tick(); await h.tick()
     assert.equal(h.find(x=>x.role==="status").children, "healthStatus.selfUpdate.running")
     await h.tick()
     assert.equal(h.find(x=>x.role==="status").children, "healthStatus.selfUpdate.completed")
     assert.equal(h.calls.filter(c=>c[0]==="POST").length, 1)
     assert.deepEqual(h.events, ["proxmenux-updated"])
+    assert.deepEqual(h.locks, [true, false])
   }
   for (const [result, started, expected] of [["failed","new","failed"],["success","other","uncertain"]]) {
     const h = harness()
@@ -141,6 +146,7 @@ async function main() {
     h.replies.push({ state:"running", started_at:"new" }, { state:result, started_at:started })
     h.button("confirm").onClick()
     await h.flush(); await h.flush()
+    assert.deepEqual(h.locks, [true, false], "a failed or replaced run releases the host controls")
     assert.equal(h.calls[1][2].confirm_channel_change, false)
     assert.equal(h.find(x=>x.role==="status").children, "healthStatus.selfUpdate."+expected)
   }

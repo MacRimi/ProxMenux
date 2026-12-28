@@ -116,7 +116,9 @@ export function RestartAfterUpdate({ getApiUrl, disabled, unavailable = false, l
   </section>
 }
 
-export function ProxMenuxVersionCard({ getApiUrl, busy = false }: { getApiUrl: Url; busy?: boolean }) {
+export function ProxMenuxVersionCard({ getApiUrl, busy = false, onBusyChange }: {
+  getApiUrl: Url; busy?: boolean; onBusyChange?: (active: boolean) => void
+}) {
   const t = useT()
   const [revision, setRevision] = useState(0)
   useEffect(() => {
@@ -186,6 +188,6 @@ export function ProxMenuxVersionCard({ getApiUrl, busy = false }: { getApiUrl: U
     {versions}
     {metadata}
   </section>}
-  <SelfUpdate value={value} getApiUrl={getApiUrl} busy={busy} />
+  <SelfUpdate value={value} getApiUrl={getApiUrl} busy={busy} onBusyChange={onBusyChange} />
   </>
 }
