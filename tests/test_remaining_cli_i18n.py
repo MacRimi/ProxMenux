@@ -7,7 +7,7 @@ ROOT=Path(__file__).resolve().parents[1]
 SPEC=importlib.util.spec_from_file_location('official_i18n',ROOT/'.github/scripts/build_translation_cache.py')
 OFFICIAL=importlib.util.module_from_spec(SPEC);SPEC.loader.exec_module(OFFICIAL)
 TRANSLATE=re.search(r'(?ms)^translate\(\) \{.*?^\}',(ROOT/'scripts/utils.sh').read_text()).group()
-FILES=('scripts/vm/synology.sh','scripts/utilities/uup_dump_iso_creator.sh')
+FILES=('scripts/vm/synology.sh','scripts/utilities/uup_dump_iso_creator.sh','scripts/vm/uupdump_creator.sh')
 DISPLAY=re.compile(r'^\s*(?:msg_(?:info2?|ok|warn|error|success|title)|echo -[en])\s+".*"\s*(?:>&2)?\s*$')
 
 def display_calls(source):
@@ -59,12 +59,11 @@ class RemainingCliI18n(unittest.TestCase):
                 self.assertEqual(blocked.read_text(),'')
                 self.assertIn('Zrušiť' if action=='default_settings' else 'Ukončiť skript',dialog_log.read_text())
                 self.assertNotIn('command not found',result.stderr)
-    def test_generated_uup_helper_is_localized_and_valid_without_execution(self):
-        source=(ROOT/FILES[1]).read_text();body=source.split('cat > uup_download_linux.sh <<EOF\n',1)[1].split('\nEOF',1)[0]
-        script='LANGUAGE=sk\nLANG_DIR='+shlex.quote(str(ROOT/'lang'))+'\n'+TRANSLATE+'\ncat <<EOF\n'+body+'\nEOF\n'
-        generated=subprocess.check_output(['bash','-c',script],text=True,timeout=10)
-        self.assertIn('Príkaz sa nenašiel.',generated);self.assertIn('Vytvorenie zoznamu súborov UUP',generated)
-        subprocess.run(['bash','-n'],input=generated,text=True,check=True)
+    def test_shared_uup_builder_errors_are_localized_without_execution(self):
+        source=(ROOT/FILES[2]).read_text()
+        translated=render(display_calls(source),'sk')
+        self.assertIn('Vytvorenie zoznamu súborov UUP',translated)
+        self.assertIn('ISO bolo úspešne vytvorené:',translated)
     def test_slovak_display_errors_without_host_calls(self):
         for file in FILES:
             translated=render(display_calls((ROOT/file).read_text()),'sk')

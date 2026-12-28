@@ -13,7 +13,7 @@
   },
   "intro": {
     "title": "Cosa fa questo script",
-    "body": "Fornisci l’URL generato da uupdump.net dopo aver scelto build, lingua ed edizione. Lo script installa le dipendenze mancanti, scarica il convertitore UUP Dump e i file UUP, crea una ISO Windows avviabile e la sposta nella directory di uscita scelta. Lo storage ISO Proxmox rilevato viene proposto come destinazione predefinita."
+    "body": "Fornisci l’URL generato da uupdump.net dopo aver scelto build, lingua ed edizione. Lo script installa le dipendenze mancanti, scarica il convertitore UUP Dump e i file UUP, crea una ISO Windows avviabile e la sposta nella directory di uscita scelta."
   },
   "hero": {
     "imageAlt": "UUP Dump ISO Creator voce in ProxMenux",
@@ -35,12 +35,12 @@
   },
   "dependencies": {
     "heading": "Dipendenze",
-    "intro": "Lo script controlla innanzitutto gli strumenti necessari per scaricare i file UUP e creare la ISO. Quelli mancanti vengono installati con <code>apt-get</code>:",
+    "intro": "Dopo aver ricevuto un URL valido, lo script verifica gli strumenti necessari e installa i pacchetti mancanti.",
     "headerPackage": "Pacchetto",
     "headerRole": "Ruolo",
     "rows": [
       {
-        "pkg": "curl",
+        "pkg": "curl, wget",
         "roleRich": "Download HTTP (avvio iniziale del convertitore)."
       },
       {
@@ -65,15 +65,15 @@
       }
     ],
     "manualIntro": "Equivalente manuale — se avete mai bisogno di installarli voi stessi:",
-    "manualCode": "apt-get install curl aria2 cabextract wimtools genisoimage chntpw"
+    "manualCode": "apt-get install curl aria2 cabextract wimtools genisoimage chntpw wget"
   },
   "flow": {
     "heading": "Download e conversione",
     "steps": [
-      "Rileva lo storage ISO Proxmox tramite <code>pvesm status -content iso</code> oppure usa <code>/var/lib/vz/template/iso</code> come alternativa.",
-      "Richiede una cartella di base per i file temporanei (default <code>/root/uup-temp</code>).",
-      "Scarica il convertitore UUP Dump da <code>git.uupdump.net</code>.",
+      "Scegli uno storage ISO attivo di Proxmox oppure seleziona <code>@</code> per inserire un percorso assoluto.",
+      "Per impostazione predefinita i file temporanei vengono salvati nella cartella di destinazione. Puoi scegliere un’altra cartella di lavoro.",
       "Estrae <code>id</code>, <code>pack</code> ed <code>edition</code> dall’URL incollato.",
+      "Scarica il convertitore UUP Dump da <code>git.uupdump.net</code>.",
       "Chiama <code>https://uupdump.net/get.php?…&aria2=2</code> per generare un elenco di download di aria2.",
       "Scarica tutti i file UUP in <code>UUPs/</code> con aria2, in parallelo e con possibilità di ripresa.",
       "Esegue <code>convert.sh wim UUPs 1</code> dal convertitore per produrre l'ISO finale.",
@@ -138,7 +138,7 @@
         "title": "Avviare UUP Dump ISO Creator",
         "img": "/iso-creator/start-uupdump-iso-creator.png",
         "caption": "Avviare UUP Dump ISO Creator da ProxMenux",
-        "bodyRich": "In ProxMenux, apri <strong>Utilities → UUP Dump ISO Creator</strong>. Lo script controlla dipendenze e directory ISO prima di chiedere i dati."
+        "bodyRich": "In ProxMenux, apri <strong>Utilities → UUP Dump ISO Creator</strong>. Scegli dove salvare l’immagine ISO e dove crearla."
       },
       {
         "title": "Incolla l'URL di UUP Dump",
@@ -156,6 +156,6 @@
   },
   "tempFiles": {
     "title": "File temporanei",
-    "body": "La cartella temporanea predefinita è <code>/root/uup-temp</code>, con i download in <code>UUPs/</code> e il convertitore in <code>converter/</code>. Un percorso di base personalizzato riceve una sottocartella di sessione separata. I rami di creazione riuscita e di assenza di ISO generata eliminano la sessione temporanea. Errori o annullamenti precedenti possono lasciare file temporanei."
+    "body": "Ogni esecuzione usa una directory privata nella cartella di lavoro scelta. Al termine vengono eliminati solo i file temporanei della sessione. Un’immagine ISO con lo stesso nome non viene sovrascritta."
   }
 }

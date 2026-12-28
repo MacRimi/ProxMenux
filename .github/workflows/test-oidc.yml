@@ -4,6 +4,11 @@ on:
   pull_request:
     paths:
       - '.github/workflows/test-oidc.yml'
+      - 'AppImage/components/shell-confirmation.tsx'
+      - 'AppImage/lib/terminal-ws.ts'
+      - 'AppImage/tests/shell-confirmation.cjs'
+      - 'AppImage/components/terminal-panel.tsx'
+      - 'AppImage/components/lxc-terminal-modal.tsx'
       - 'AppImage/scripts/*oidc*.py'
       - 'AppImage/scripts/auth_manager.py'
       - 'AppImage/scripts/jwt_middleware.py'
@@ -23,7 +28,13 @@ on:
   push:
     branches: [main, develop]
     paths:
+      - 'AppImage/components/shell-confirmation.tsx'
+      - 'AppImage/lib/terminal-ws.ts'
+      - 'AppImage/tests/shell-confirmation.cjs'
+      - 'AppImage/components/terminal-panel.tsx'
+      - 'AppImage/components/lxc-terminal-modal.tsx'
       - 'AppImage/scripts/*oidc*.py'
+      - 'AppImage/scripts/tests/test_access_modes.py'
       - 'AppImage/scripts/auth_manager.py'
       - 'AppImage/scripts/jwt_middleware.py'
       - 'AppImage/scripts/permissions.py'
@@ -90,3 +101,4 @@ jobs:
         run: |
           npm ci --prefix .github/ci/offline-node --legacy-peer-deps --ignore-scripts --no-audit --no-fund
           NODE_PATH="$PWD/.github/ci/offline-node/node_modules" node AppImage/tests/oidc-login.cjs
+          NODE_PATH="$PWD/.github/ci/offline-node/node_modules" node AppImage/tests/shell-confirmation.cjs

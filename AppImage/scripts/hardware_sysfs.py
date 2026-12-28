@@ -6,6 +6,7 @@ what the kernel exposes (hwmon, thermal zones, the device tree, the bus a
 device hangs from), never from board names.
 """
 
+from collections import Counter
 import os
 import re
 from typing import Any, Callable, Dict, Iterator, List, Optional, Tuple
@@ -107,6 +108,49 @@ def _read(path: str) -> str:
             return handle.read().split(b"\x00", 1)[0].decode("utf-8", "ignore").strip()
     except OSError:
         return ""
+
+
+def fan_readings() -> List[Dict[str, Any]]:
+    """Read kernel fan channels only when lm-sensors produced no output."""
+    fans = []
+    names = Counter()
+    try:
+        entries = os.listdir(HWMON_ROOT)
+    except OSError:
+        return fans
+    for entry in sorted(entries):
+        if not re.fullmatch(r"hwmon[0-9]+", entry):
+            continue
+        path = os.path.join(HWMON_ROOT, entry)
+        chip = _read(os.path.join(path, "name"))
+        if not chip:
+            continue
+        try:
+            channels = [name[:-6] for name in os.listdir(path)
+                        if re.fullmatch(r"fan[1-9][0-9]*_input", name)]
+        except OSError:
+            continue
+        for channel in sorted(channels, key=lambda name: int(name[3:])):
+            base = os.path.join(path, channel)
+            if _read(base + "_enable") == "0" or _read(base + "_fault") == "1":
+                continue
+            rpm = _read(base + "_input")
+            if not re.fullmatch(r"[0-9]{1,10}", rpm):
+                continue
+            label = _read(base + "_label")
+            if not label or not label.isprintable() or '"' in label or "\\" in label:
+                label = channel
+            fans.append({"name": label, "original_name": channel, "speed": int(rpm),
+                         "unit": "RPM", "adapter": chip, "source": entry})
+            names[label.replace(" ", "_")] += 1
+    # The exporter identifies a fan by its display name alone.
+    for fan in fans:
+        source = fan.pop("source")
+        if names[fan["name"].replace(" ", "_")] > 1:
+            if fan["name"] != fan["original_name"]:
+                source += " " + fan["original_name"]
+            fan["name"] += f" ({source})"
+    return fans
 
 
 def _read_list(path: str) -> List[str]:

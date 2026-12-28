@@ -33,6 +33,23 @@
     "sourceOci": "OCI manager Apps",
     "sourceCs": "Community Scripts",
     "tested": "Verifierad",
+    "verification": {
+      "hover": "OCI-applikation verifierad i verkliga installationer. Klicka för att se vad som testades och vad det innebär.",
+      "open": "Visa verifieringsdetaljer för {name}",
+      "title": "Verifiering av {name}",
+      "intro": "Den här OCI-applikationen har testats på riktigt innan den erbjöds som verifierad.",
+      "laboratoryTitle": "Testad i ProxMenux-laboratoriet",
+      "laboratoryBody": "ProxMenux-teamet installerade den och kontrollerade att den fungerar på riktigt med OCI-katalogen och motorn; det är inte en allmän bildkontroll.",
+      "communityTitle": "Testad av communityn",
+      "testedBy": "Testad av",
+      "date": "Datum",
+      "image": "Testad avbild",
+      "scenario": "Testat scenario",
+      "report": "Rapport",
+      "reportLink": "Visa rapport",
+      "scopeTitle": "Vad det innebär",
+      "scopeBody": "Verifieringen täcker det angivna scenariot och den angivna avbilden, inte alla möjliga konfigurationer. En nyare avbild räknas inte som testad förrän någon rapporterar det."
+    },
     "updateable": "Uppdateringsbar",
     "stack": "Flera containrar",
     "oneContainer": "1 container",
@@ -1442,6 +1459,12 @@
       "previous": "Föregående träff",
       "next": "Nästa träff",
       "editCopy": "Redigera kopia",
+      "browse": "Bläddra i /etc",
+      "configHint": "Endast för oprivilegierade LXC med Python 3. Hela UTF-8-filer upp till 64 KiB (.conf, .cfg, .ini, .toml). Varje gång du sparar skapas en säkerhetskopia i /root. Tjänsterna startas inte om.",
+      "configError": "Kan inte öppna sökvägen. Kontrollera containern, Python 3, filtypen och behörigheterna.",
+      "confirmSave": "Ersätt {path} som root i CT {vmid}?",
+      "saved": "Sparat. Den tidigare versionen finns i {backup}.",
+      "saveError": "Det gick inte att bekräfta att filen sparades. Kontrollera filen och säkerhetskopiorna i /root innan du försöker igen.",
       "copyHint": "Du kan redigera högst de första 200 raderna utan filter. LXC-behållaren ändras inte. Ladda ned kopian innan du lämnar sidan.",
       "exact": "Sök exakt text",
       "with": "Ersätt med",
@@ -2731,6 +2754,7 @@
       "alerts": "Varningar"
     },
     "interfaceLanguage": {
+      "automatic": "Automatiskt",
       "title": "Gränssnittsspråk",
       "description": "Välj språket som används av Monitor-panelen.",
       "label": "Språk på instrumentpanelen",
@@ -9762,6 +9786,7 @@
     "rules": "regler: {count}",
     "subjects": "identifierare: {count}",
     "events": {
+      "lxc_config_save": "Sparande av konfigurationsfil i LXC",
       "login": "Inloggning",
       "account": {
         "created": "Konto skapat"
@@ -9804,7 +9829,8 @@
     "methods": {
       "local": "lokalt konto",
       "pve": "{product}",
-      "oidc": "OpenID Connect"
+      "oidc": "OpenID Connect",
+      "terminal": "terminalbekräftelse"
     },
     "modes": {
       "read_only": "skrivskyddat",

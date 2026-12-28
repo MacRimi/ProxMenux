@@ -44,6 +44,7 @@ BASE_DIR="/usr/local/share/proxmenux"
 CONFIG_FILE="$BASE_DIR/config.json"
 LANG_DIR="$BASE_DIR/lang"
 LOCAL_VERSION_FILE="$BASE_DIR/version.txt"
+BETA_VERSION_FILE="$BASE_DIR/beta_version.txt"
 MENU_SCRIPT="menu"
 COMPONENTS_STATUS_FILE="$BASE_DIR/components_status.json"
 
@@ -304,7 +305,37 @@ translate() {
 
 
 
+proxmenux_header_title() {
+    local beta_flag suffix="" file version
+    local -a files=("$LOCAL_VERSION_FILE")
+
+    if [[ ! -f "$CONFIG_FILE" || ! -r "$CONFIG_FILE" ]] ||
+        ! beta_flag=$(jq -er 'select(type == "object") | .beta_program.status // ""' "$CONFIG_FILE" 2>/dev/null); then
+        printf '%s' "ProxMenux"
+        return
+    fi
+    if [[ "$beta_flag" == "active" ]]; then
+        files=("$BETA_VERSION_FILE" "$LOCAL_VERSION_FILE")
+        suffix=" beta"
+    fi
+
+    for file in "${files[@]}"; do
+        [[ -f "$file" && -r "$file" ]] || continue
+        version=""
+        IFS= read -r version 2>/dev/null < "$file" || [[ -n "$version" ]] || continue
+        version="${version#"${version%%[![:space:]]*}"}"
+        version="${version%"${version##*[![:space:]]}"}"
+        # Both logo layouts use echo -e, so never pass terminal escapes through.
+        [[ "$version" =~ ^[[:alnum:]][[:alnum:].+_-]*$ ]] || continue
+        printf 'ProxMenux - %s%s' "$version" "$suffix"
+        return
+    done
+    printf '%s' "ProxMenux"
+}
+
 show_proxmenux_logo() {
+local title
+title=$(proxmenux_header_title)
 clear
 
 if [[ -z "$SSH_TTY" && -z "$(who am i | awk '{print $NF}' | grep -E '([0-9]{1,3}\.){3}[0-9]{1,3}')" ]]; then
@@ -329,7 +360,7 @@ EOF
 TEXT=(
     ""
     ""
-    "${BOLD}ProxMenux${RESET}"
+    "${BOLD}${title}${RESET}"
     ""
     "${BOLD}${NEON_PURPLE_BLUE}An Interactive Menu for${RESET}"
     "${BOLD}${NEON_PURPLE_BLUE}Proxmox VE management${RESET}"
@@ -356,7 +387,7 @@ TEXT=(
     ""
     ""
     ""
-    "${BOLD}ProxMenux${RESET}"
+    "${BOLD}${title}${RESET}"
     ""
     "${BOLD}${NEON_PURPLE_BLUE}An Interactive Menu for${RESET}"
     "${BOLD}${NEON_PURPLE_BLUE}Proxmox VE management${RESET}"

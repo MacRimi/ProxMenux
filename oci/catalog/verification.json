@@ -59,6 +59,15 @@
         "scenario": "Advanced configuration · Volume on Proxmox storage · Static address · No GPU · Proxmox VE 9.3.1 · image henrygd/beszel:latest (v0.21.2)"
       }
     },
+    "bichon": {
+      "community_tested": {
+        "by": "WRCAs",
+        "date": "2026-12-28",
+        "report": "https://github.com/MacRimi/ProxMenux/issues/954",
+        "digest": "74abd7d2",
+        "scenario": "Advanced configuration · Volume on Proxmox storage · Static address · No GPU · Proxmox VE 9.3.1 · image docker.io/rustmailer/bichon:latest"
+      }
+    },
     "bookorbit": {
       "status": "laboratory-validated"
     },
@@ -102,6 +111,15 @@
     },
     "crafty": {
       "status": "laboratory-validated"
+    },
+    "cups": {
+      "community_tested": {
+        "by": "WRCAs",
+        "date": "2026-12-28",
+        "report": "https://github.com/MacRimi/ProxMenux/issues/953",
+        "digest": "de0a4709",
+        "scenario": "Advanced configuration · Volume on Proxmox storage · Static address · No GPU · Proxmox VE 9.3.1 · image ydkn/cups:latest"
+      }
     },
     "ddclient": {
       "status": "laboratory-validated"
@@ -147,6 +165,15 @@
     },
     "flexget": {
       "status": "laboratory-validated"
+    },
+    "forgejo": {
+      "community_tested": {
+        "by": "WRCAs",
+        "date": "2026-12-28",
+        "report": "https://github.com/MacRimi/ProxMenux/issues/955",
+        "digest": "f9b2824c",
+        "scenario": "Advanced configuration · Volume on Proxmox storage · DHCP · No GPU · Proxmox VE 9.3.1 · image codeberg.org/forgejo/forgejo:17"
+      }
     },
     "frigate": {
       "status": "laboratory-validated"
@@ -602,6 +629,15 @@
     "scanopy": {
       "status": "laboratory-validated"
     },
+    "scrutiny": {
+      "community_tested": {
+        "by": "WRCAs",
+        "date": "2026-12-28",
+        "report": "https://github.com/MacRimi/ProxMenux/issues/957",
+        "digest": "0f11899b",
+        "scenario": "Advanced configuration · Volume on Proxmox storage · DHCP · No GPU · Proxmox VE 9.3.1 · image ghcr.io/analogj/scrutiny:latest-omnibus"
+      }
+    },
     "seafile-ce": {
       "community_tested": {
         "by": "jcastro",
@@ -651,6 +687,15 @@
     },
     "sonarr": {
       "status": "laboratory-validated"
+    },
+    "stirling-pdf": {
+      "community_tested": {
+        "by": "WRCAs",
+        "date": "2026-12-28",
+        "report": "https://github.com/MacRimi/ProxMenux/issues/956",
+        "digest": "5f31be8f",
+        "scenario": "Advanced configuration · Volume on Proxmox storage · Static address · No GPU · Proxmox VE 9.3.1 · image ghcr.io/stirling-tools/stirling-pdf:latest"
+      }
     },
     "stopliga": {
       "community_tested": {

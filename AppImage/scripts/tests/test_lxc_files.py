@@ -350,3 +350,131 @@ class VMJournalTests(unittest.TestCase):
         response = self.client.get(selected)
         self.assertEqual(response.status_code, 409)
         self.assertNotIn("private", response.get_data(as_text=True))
+
+
+class ConfigTests(unittest.TestCase):
+    def setUp(self):
+        scope = functions(SCRIPTS / "flask_server.py", "api_lxc_config_files",
+                          g=g, request=request, jsonify=jsonify)
+        app = Flask(__name__)
+        self.route = "/api/lxc/<int:vmid>/config-files"
+        app.add_url_rule(self.route, view_func=auth.require_admin_scope(scope["api_lxc_config_files"]),
+                         methods=["POST"])
+        self.client = app.test_client()
+        self.url = "/api/lxc/301/config-files"
+        self.identity = self.enterContext(patch.object(auth, "request_identity"))
+        self.identity.return_value = ("password", auth._identity("example", "admin"), None)
+        self.enterContext(patch("access_log.refused"))
+        self.audit = self.enterContext(patch("access_log.record"))
+        self.tmp = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.enterContext(patch.object(files, "_CONFIG", self.tmp))
+        self.enterContext(patch.object(files, "_OCI_ROOT", self.tmp / "instances"))
+        self.enterContext(patch.object(files.guest_exec, "status", return_value=(True, str(os.getpid()))))
+        self.instance = self.enterContext(patch.object(files, "_instance", return_value="token"))
+        self.conf = self.tmp / "301.conf"
+        self.conf.write_text("ostype: debian\nunprivileged: 1\n")
+        self.save = dict(action="save", path="/etc/sample/config.ini", instance="token",
+                         revision="e" * 64, text="private draft\n")
+
+    def test_signed_in_admin_required_even_for_browsing(self):
+        self.assertEqual(auth.permissions.required(self.route, "POST"), "admin")
+        for mode, name, profile in [
+            ("open", None, "admin"), ("read_only", None, "observer"),
+            ("password", "test", "observer"), ("proxmox", "test", "operator"),
+        ]:
+            self.identity.return_value = (mode, auth._identity(name, profile), None)
+            for data in (self.save, dict(action="list", path="/etc", instance="token")):
+                self.assertEqual(self.client.post(self.url, json=data).status_code, 403)
+        self.instance.assert_not_called()
+
+    def test_read_only_token_downgrades_even_an_admin(self):
+        import auth_manager
+        with patch.object(auth_manager, "find_user", return_value={"profile": "admin"}):
+            role = auth_manager.profile_for("password", "example", "read_only")
+        self.identity.return_value = ("password", auth._identity("example", role), None)
+        self.assertEqual(self.client.post(self.url, json=self.save).status_code, 403)
+        self.instance.assert_not_called()
+
+    def test_editor_visibility_requires_python_and_eligible_container(self):
+        with patch.object(files, "bounded_run", return_value="config-editor\n") as probe:
+            self.assertTrue(files.preview(301)["configEditor"])
+            self.conf.write_text("unprivileged: 0\n")
+            self.assertNotIn("configEditor", files.preview(301))
+            self.conf.write_text("unprivileged: 1\n")
+            probe.return_value = ""
+            self.assertNotIn("configEditor", files.preview(301))
+
+    def test_reject_invalid_requests_without_accessing_the_guest(self):
+        for bad in [{"path": s} for s in ("/etc/../abc.ini", "/etc/.ssh/config.ini", "/etc/hosts",
+                                          "/etc//bad.conf", "/root/private.ini", "/etc/foo.conf\n")] + [
+            {"text": "a\x00b"}, {"text": "é" * 32769}, {"text": "a\rb"}, {"text": 1},
+            {"command": []}, {"action": "write"}, {"revision": ""}, {"action": "read"},
+        ]:
+            response = self.client.post(self.url, json=dict(self.save, **bad))
+            self.assertEqual(response.status_code, 400, bad.keys())
+        self.instance.assert_not_called()
+        self.assertNotIn("private draft", str(self.audit.call_args_list))
+
+    def test_reject_changed_instance_privileged_and_managed(self):
+        with patch.object(files, "bounded_run") as probe:
+            self.assertEqual(self.client.post(self.url, json=dict(self.save, instance="old")).status_code, 409)
+            for conf in ("", "unprivileged: 0", "unprivileged: 1\nostype: unmanaged"):
+                self.conf.write_text(conf)
+                self.assertEqual(self.client.post(self.url, json=self.save).status_code, 409)
+            self.conf.write_text("unprivileged: 1\n")
+            directory = files._OCI_ROOT / "301"
+            directory.mkdir(parents=True)
+            (directory / "oci-compose.json").write_text("{}")
+            self.assertEqual(self.client.post(self.url, json=self.save).status_code, 409)
+            probe.assert_not_called()
+
+    @unittest.skipUnless(sys.platform == "linux", "Linux procfs and memfd")
+    def test_guest_script_and_route_in_an_isolated_tree(self):
+        root = self.tmp
+        folder = root / "etc/sample"
+        folder.mkdir(parents=True)
+        (root / "root").mkdir()
+        path = folder / "config.ini"
+        path.write_text("previous\n")
+        path.chmod(0o640)
+        (folder / "link.ini").symlink_to(path)
+        # Bind the fixed helper to a synthetic root, owned by the CI runner.
+        def run(argv, deadline, *, stdin, **limits):
+            self.assertNotIn("private draft", str(argv))
+            self.assertEqual(argv[-1], files._CONFIG_EDITOR)
+            script = (argv[-1].replace("os.open('/', os.O_DIRECTORY)", "os.open('.', os.O_DIRECTORY)")
+                      .replace("os.stat(path,", "os.stat('.' + path,")
+                      .replace("s.st_uid == 0", "s.st_uid == os.getuid()")
+                      .replace("os.fchown(fd, 0,", "os.fchown(fd, os.getuid(),"))
+            proc = subprocess.run([sys.executable, "-ISB", "-c", script], cwd=root,
+                                  stdin=stdin, capture_output=True, timeout=5)
+            if proc.returncode:
+                raise files.ProbeError("private failure")
+            return proc.stdout.decode()
+
+        self.enterContext(patch.object(files, "bounded_run", side_effect=run))
+        def post(**fields):
+            return self.client.post(self.url, json=dict(instance="token", **fields))
+
+        listing = post(action="list", path="/etc/sample")
+        self.assertEqual(listing.json["entries"], [{"directory": False, "name": "config.ini"}])
+        self.assertEqual(post(action="read", path="/etc/sample/link.ini").status_code, 409)
+        before = post(action="read", path=self.save["path"]).json
+        self.assertEqual(before["text"], "previous\n")
+        self.save["revision"] = before["revision"]
+        self.assertEqual(self.client.post(self.url, json=dict(self.save, text=before["text"])).json, before)
+        self.assertFalse(list((root / "root").iterdir()))
+        saved = self.client.post(self.url, json=self.save)
+        self.assertEqual(saved.headers["Cache-Control"], "no-store")
+        self.assertEqual(path.read_text(), self.save["text"])
+        self.assertEqual(path.stat().st_mode & 0o777, 0o640)
+        backup = root / saved.json["backup"].lstrip("/")
+        self.assertEqual(backup.stat().st_mode & 0o777, 0o600)
+        self.assertEqual(backup.read_text(), before["text"])
+        path.write_text("another editor")
+        conflict = self.client.post(self.url, json=self.save)
+        self.assertEqual(conflict.status_code, 409)
+        self.assertNotIn("private", conflict.get_data(as_text=True))
+        self.assertEqual(path.read_text(), "another editor")
+        self.assertEqual(list((root / "root").iterdir()), [backup])
+        self.assertNotIn("private draft", str(self.audit.call_args_list))

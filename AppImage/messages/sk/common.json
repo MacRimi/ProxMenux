@@ -185,6 +185,23 @@
     "sourceOci": "OCI manager Apps",
     "sourceCs": "Community Scripts",
     "tested": "Overené",
+    "verification": {
+      "hover": "Aplikácia OCI overená v reálnych inštaláciách. Kliknutím zobrazíte, čo sa testovalo a čo to znamená.",
+      "open": "Zobraziť podrobnosti overenia aplikácie {name}",
+      "title": "Overenie aplikácie {name}",
+      "intro": "Táto aplikácia OCI bola pred ponúknutím ako overená skutočne otestovaná.",
+      "laboratoryTitle": "Testované v laboratóriu ProxMenux",
+      "laboratoryBody": "Tím ProxMenux ju nainštaloval a overil jej reálne fungovanie s katalógom a motorom OCI; nejde o všeobecnú kontrolu obrazu.",
+      "communityTitle": "Testované komunitou",
+      "testedBy": "Testoval",
+      "date": "Dátum",
+      "image": "Testovaný obraz",
+      "scenario": "Testovaný scenár",
+      "report": "Správa",
+      "reportLink": "Zobraziť správu",
+      "scopeTitle": "Čo to znamená",
+      "scopeBody": "Overenie pokrýva uvedený scenár a obraz, nie všetky možné konfigurácie. Novší obraz sa nepovažuje za otestovaný, kým to niekto nenahlási."
+    },
     "updateable": "Aktualizovateľné",
     "stack": "Viac kontajnerov",
     "oneContainer": "1 kontajner",
@@ -1663,6 +1680,12 @@
       "previous": "Predchádzajúca zhoda",
       "next": "Nasledujúca zhoda",
       "editCopy": "Upraviť kópiu",
+      "browse": "Prehľadávať /etc",
+      "configHint": "Len pre neprivilegované LXC s Pythonom 3. Celé súbory UTF-8 do 64 KiB (.conf, .cfg, .ini, .toml). Pri každom uložení sa vytvorí záloha v /root. Služby sa nereštartujú.",
+      "configError": "Cestu nemožno otvoriť. Skontrolujte kontajner, Python 3, typ súboru a oprávnenia.",
+      "confirmSave": "Nahradiť {path} ako root v CT {vmid}?",
+      "saved": "Uložené. Predchádzajúca verzia je v {backup}.",
+      "saveError": "Uloženie sa nepotvrdilo. Pred ďalším pokusom skontrolujte súbor a zálohy v /root.",
       "copyHint": "Upraviť môžete najviac prvých 200 riadkov bez filtrov. LXC zostane nezmenený. Pred odchodom si kópiu stiahnite.",
       "exact": "Hľadať presný text",
       "with": "Nahradiť textom",
@@ -2882,6 +2905,7 @@
       "alerts": "Upozornenia"
     },
     "interfaceLanguage": {
+      "automatic": "Automaticky",
       "title": "Jazyk rozhrania",
       "description": "Vyberte jazyk používaný v paneli Monitor.",
       "label": "Jazyk rozhrania",
@@ -9913,6 +9937,7 @@
     "rules": "pravidlá: {count}",
     "subjects": "identifikátory: {count}",
     "events": {
+      "lxc_config_save": "Uloženie konfiguračného súboru LXC",
       "login": "Prihlásenie",
       "account": {
         "created": "Účet vytvorený"
@@ -9955,7 +9980,8 @@
     "methods": {
       "local": "lokálny účet",
       "pve": "{product}",
-      "oidc": "OpenID Connect"
+      "oidc": "OpenID Connect",
+      "terminal": "potvrdenie terminálu"
     },
     "modes": {
       "read_only": "len na čítanie",

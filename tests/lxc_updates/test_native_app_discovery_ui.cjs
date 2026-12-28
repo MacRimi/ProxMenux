@@ -170,6 +170,27 @@ function fixture({nativeCandidate = candidate, dockerCandidate = null, apps = []
 }
 
 async function main() {
+  // Render the saved registration as the LXC App tab does. A custom URL
+  // replaces the entire generated link, even when DHCP has no address yet.
+  const apps = [{id: 'web', name: 'Web', installed_via: 'manual', ports: [
+    {port: 8080, scheme: 'http', web_path: '/admin/'},
+    {port: 4443, web_path: '///ui'},
+    {port: 8443, scheme: 'http'},
+    {port: 1234, custom_url: ' https://example.test/cloud ', web_path: '/internal'},
+  ]}]
+  const panel = fixture({apps})
+  const links = ctIp => flatten(panel.render({vmid: 101, ctIp,
+    initialData: {sidecar: {vmid: 101, apps}, suggestions: {extras: []}},
+  })).filter(n => n.type === 'a').map(n => n.props.href)
+  assert.deepEqual(links('192.0.2.1/24'), [
+    'http://192.0.2.1:8080/admin/', 'https://192.0.2.1:4443/ui',
+    'http://192.0.2.1:8443', 'https://example.test/cloud',
+  ])
+  assert.equal(links('2001:db8::1/64')[0], 'http://[2001:db8::1]:8080/admin/')
+  assert.equal(links('[2001:db8::1]')[0], 'http://[2001:db8::1]:8080/admin/')
+  assert.deepEqual(links('DHCP'), ['https://example.test/cloud'])
+  assert.deepEqual(links(null), ['https://example.test/cloud'])
+
   const f = fixture()
   f.render(); await f.settle()
   assert.equal(f.calls.filter(c => c.method === 'POST').length, 0, 'mount and cache reads never scan')

@@ -152,7 +152,7 @@
   "fans": {
     "heading": "Ventilátory systému",
     "subHeading": "(podmienečné)",
-    "body": "Otáčky každého ventilátora v RPM s minigrafom, ak je podporovaný. Bez jednotlivých údajov ukáže jednu hodnotu ventilátora skrinky."
+    "body": "Monitor zobrazuje otáčky každého zisteného ventilátora. Ak príkaz <code>sensors</code> nič nevypíše, Monitor načíta otáčky za minútu zo súborov <code>/sys/class/hwmon/hwmon*/fan*_input</code>. Údaje z IPMI sú nezávislé. Ak tam chýbajú ventilátory radiča ITE 86/87, overte, či jadro hostiteľa podporuje presný model čipu a či je jeho ovládač aktívny. Monitor neinštaluje ovládače ani nevynucuje identifikátory čipov."
   },
   "ups": {
     "heading": "Stav UPS",

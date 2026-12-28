@@ -13,7 +13,7 @@
   },
   "intro": {
     "title": "Qué hace este script",
-    "body": "Proporciona una URL generada por uupdump.net tras elegir una compilación, un idioma y una edición. El script instala las dependencias que falten, descarga el conversor de UUP Dump y los archivos UUP, crea una ISO arrancable de Windows y la mueve al directorio de salida elegido. Como destino predeterminado ofrece el almacenamiento de ISOs de Proxmox detectado."
+    "body": "Proporciona una URL generada por uupdump.net tras elegir una compilación, un idioma y una edición. El script instala las dependencias que falten, descarga el conversor de UUP Dump y los archivos UUP, crea una ISO arrancable de Windows y la mueve al directorio de salida elegido."
   },
   "hero": {
     "imageAlt": "Entrada UUP Dump ISO Creator en ProxMenux",
@@ -35,12 +35,12 @@
   },
   "dependencies": {
     "heading": "Dependencias",
-    "intro": "Lo primero que hace el script es comprobar las herramientas necesarias para descargar los payloads UUP y ensamblar la ISO. Las que falten se instalan con <code>apt-get</code>:",
+    "intro": "Tras introducir una URL válida, el script comprueba las herramientas necesarias e instala los paquetes que falten.",
     "headerPackage": "Paquete",
     "headerRole": "Rol",
     "rows": [
       {
-        "pkg": "curl",
+        "pkg": "curl, wget",
         "roleRich": "Peticiones HTTP (bootstrap del conversor)."
       },
       {
@@ -65,15 +65,15 @@
       }
     ],
     "manualIntro": "Equivalente manual — si alguna vez necesitas instalarlas tú mismo:",
-    "manualCode": "apt-get install curl aria2 cabextract wimtools genisoimage chntpw"
+    "manualCode": "apt-get install curl aria2 cabextract wimtools genisoimage chntpw wget"
   },
   "flow": {
     "heading": "Descarga y conversión",
     "steps": [
-      "Detecta el almacenamiento de ISOs de Proxmox (vía <code>pvesm status -content iso</code>) o recae en <code>/var/lib/vz/template/iso</code>.",
-      "Pregunta por una carpeta base para archivos temporales (por defecto <code>/root/uup-temp</code>).",
-      "Descarga el conversor de UUP Dump desde <code>git.uupdump.net</code>.",
+      "Elige un almacenamiento de ISO activo de Proxmox o selecciona <code>@</code> para introducir una ruta absoluta.",
+      "Por defecto, los archivos temporales se guardan en la carpeta de destino. Puedes elegir otra carpeta de trabajo.",
       "Extrae <code>id</code>, <code>pack</code> y <code>edition</code> de la URL pegada.",
+      "Descarga el conversor de UUP Dump desde <code>git.uupdump.net</code>.",
       "Llama a <code>https://uupdump.net/get.php?…&aria2=2</code> para generar una lista de descargas de aria2.",
       "Descarga cada payload UUP en <code>UUPs/</code> con aria2 (paralelo, reanudable).",
       "Ejecuta <code>convert.sh wim UUPs 1</code> del conversor para producir la ISO final.",
@@ -138,7 +138,7 @@
         "title": "Arranca UUP Dump ISO Creator",
         "img": "/iso-creator/start-uupdump-iso-creator.png",
         "caption": "Arranca UUP Dump ISO Creator desde ProxMenux",
-        "bodyRich": "En ProxMenux ve a <strong>Utilities → UUP Dump ISO Creator</strong>. El script comprueba dependencias y el directorio de almacenamiento de ISOs antes de pedir entrada."
+        "bodyRich": "En ProxMenux ve a <strong>Utilities → UUP Dump ISO Creator</strong>. Elige dónde guardar la ISO y dónde generarla."
       },
       {
         "title": "Pega la URL de UUP Dump",
@@ -156,6 +156,6 @@
   },
   "tempFiles": {
     "title": "Archivos temporales",
-    "body": "La carpeta temporal predeterminada es <code>/root/uup-temp</code>, con las descargas en <code>UUPs/</code> y el conversor en <code>converter/</code>. Si eliges otra ruta base, se crea un subdirectorio de sesión independiente. Las ramas de creación correcta y de ausencia de ISO eliminan la sesión temporal. Los fallos o las cancelaciones anteriores pueden dejar archivos temporales."
+    "body": "Cada ejecución usa un directorio privado dentro de la carpeta de trabajo elegida. Al terminar solo se eliminan los archivos temporales de esa sesión. Si ya hay una ISO con el mismo nombre, se conserva."
   }
 }

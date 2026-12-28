@@ -17,12 +17,12 @@
     "intro": "Elige el idioma de la <strong>interfaz web del Monitor</strong>. Se aplica de inmediato, sin reiniciar el servicio ni cambiar el idioma de los menús de terminal de ProxMenux.",
     "items": [
       "ProxMenux Monitor ofrece actualmente inglés, alemán, español, francés, italiano, portugués, eslovaco y sueco.",
-      "En la primera visita usa el idioma del navegador si está disponible; en caso contrario, inglés.",
+      "Automático usa por defecto el idioma del navegador. En la terminal puedes elegir Configuración → Cambiar idioma → Origen del idioma de Monitor para seguir el idioma del menú incluso antes de iniciar sesión.",
       "Cambiar la selección actualiza el idioma de la página y lo sincroniza con las demás pestañas del mismo perfil del navegador.",
       "Si falta una traducción, solo ese texto aparece en inglés en lugar de una clave o marcador roto."
     ],
     "scopeTitle": "Preferencia local del navegador",
-    "scopeBody": "La selección se guarda en <code>localStorage</code> con la clave <code>proxmenux-ui-language</code>. Pertenece al perfil y dispositivo actuales, no a todo el nodo. Cada administrador puede elegir su idioma."
+    "scopeBody": "Tiene prioridad el idioma guardado en el navegador. Elige Automático para borrar esa preferencia. La selección se guarda en <code>localStorage</code> con la clave <code>proxmenux-ui-language</code>. Pertenece al perfil y dispositivo actuales, no a todo el nodo. Cada administrador puede elegir su idioma."
   },
   "navigationOrder": {
     "heading": "Orden de navegación",
@@ -295,7 +295,7 @@
       {
         "card": "Idioma de la interfaz",
         "endpoint": "localStorage",
-        "source": "Preferencia <code>proxmenux-ui-language</code> del navegador; inicialmente usa su idioma si no hay una elección guardada."
+        "source": "<code>proxmenux-ui-language</code> — Tiene prioridad el idioma guardado en el navegador. Elige Automático para borrar esa preferencia."
       },
       {
         "card": "Orden de navegación",

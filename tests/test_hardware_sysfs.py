@@ -559,6 +559,59 @@ def flask_functions(*names):
     return namespace
 
 
+class HwmonFanTests(Fixture):
+    def setUp(self):
+        super().setUp()
+        self.parse = flask_functions("_parse_sensor_fans", "identify_fan")["_parse_sensor_fans"]
+        root = patch.object(hardware_sysfs, "HWMON_ROOT", self.hwmon_root)
+        root.start()
+        self.addCleanup(root.stop)
+
+    def add_chip(self, number, name):
+        self.sys.hwmon(number, name, self.sys.device(f"platform/controller{number}"))
+        return Path(self.hwmon_root) / f"hwmon{number}"
+
+    def test_missing_sensors_reads_ite_fans_including_stopped_channels(self):
+        chip = self.add_chip(3, "it8613")
+        (chip / "fan10_input").write_text("0\n")
+        (chip / "fan2_input").write_text("1350\n")
+        (chip / "fan2_label").write_text("CPU Fan\n")
+        first = self.parse("")
+        self.assertEqual([(f["name"], f["speed"], f["unit"], f["adapter"]) for f in first],
+                         [("CPU Fan", 1350, "RPM", "it8613"), ("fan10", 0, "RPM", "it8613")])
+        self.assertEqual(first, self.parse(None))
+        (chip / "fan2_input").write_text("800")
+        self.assertEqual(self.parse("")[0]["speed"], 800)
+
+    def test_faults_disabled_channels_and_missing_inputs_are_not_zero(self):
+        chip = self.add_chip(8, "it8728")
+        for number, value in enumerate(["-1", "N/A", "999", "123", "1500"], 1):
+            (chip / f"fan{number}_input").write_text(value)
+        (chip / "fan3_fault").write_text("1")
+        (chip / "fan4_enable").write_text("0")
+        (chip / "fan5_fault").write_text("0")
+        (chip / "fan6_input").symlink_to(chip / "gone")
+        (chip / "fan7_min").write_text("700")
+        self.assertEqual([f["speed"] for f in self.parse("")], [1500])
+        with patch.object(hardware_sysfs, "HWMON_ROOT", str(chip / "gone")):
+            self.assertEqual(self.parse(""), [])
+
+    def test_separate_chips_and_unusable_labels(self):
+        for number, name in [(3, "it8613"), (6, "pwmfan")]:
+            chip = self.add_chip(number, name)
+            (chip / "fan1_input").write_text("780")
+            (chip / "fan1_label").write_text('invalid "label"')
+        self.assertEqual([(f["name"], f["adapter"]) for f in self.parse("")],
+                         [("fan1 (hwmon3)", "it8613"), ("fan1 (hwmon6)", "pwmfan")])
+
+    def test_sensors_remains_authoritative_including_ignored_channels(self):
+        chip = self.add_chip(1, "it8613")
+        (chip / "fan1_input").write_text("812")
+        output = "it8613-isa-0290\nAdapter: ISA adapter\nCPU: 1200 RPM\n"
+        self.assertEqual([(f["name"], f["speed"]) for f in self.parse(output)], [("CPU", 1200)])
+        self.assertEqual(self.parse(X86_SENSORS), [])
+
+
 class FlaskSensorRuleTests(unittest.TestCase):
     def test_the_super_io_rule_stays_on_x86_only(self):
         identify = flask_functions("identify_temperature_sensor")["identify_temperature_sensor"]

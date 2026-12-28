@@ -12,7 +12,7 @@
   },
   "intro": {
     "title": "Vad detta är",
-    "body": "En dialog visar de åtta språken som stöds. ProxMenux sparar ditt val i <code>config.json</code> som <code>.language</code> och startar sedan om <code>config_menu.sh</code> så att det används direkt."
+    "body": "En dialog visar de åtta språken som stöds. ProxMenux sparar ditt val i <code>config.json</code> som <code>.language</code> och startar sedan om <code>config_menu.sh</code> så att det används direkt. Under Byt språk väljer du om Monitor ska följa webbläsarens språk (standard) eller det aktuella språket i ProxMenux-menyn. Läs sedan in Monitor på nytt."
   },
   "warn": {
     "title": "Tillgängligt i varje installation",
