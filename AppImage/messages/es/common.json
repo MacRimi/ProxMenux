@@ -8796,6 +8796,7 @@
     "rules": "reglas: {count}",
     "subjects": "identificadores: {count}",
     "events": {
+      "lxc_config_save": "Guardado de archivo de configuración del LXC",
       "login": "Inicio de sesión",
       "account": {
         "created": "Cuenta creada"

@@ -9745,6 +9745,7 @@
     "rules": "regras: {count}",
     "subjects": "identificadores: {count}",
     "events": {
+      "lxc_config_save": "Gravação do arquivo de configuração do LXC",
       "login": "Login",
       "account": {
         "created": "Conta criada"

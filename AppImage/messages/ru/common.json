@@ -9744,6 +9744,7 @@
     "rules": "правил: {count}",
     "subjects": "идентификаторов: {count}",
     "events": {
+      "lxc_config_save": "Сохранение файла конфигурации LXC",
       "login": "Вход",
       "account": {
         "created": "Учётная запись создана"

@@ -9745,6 +9745,7 @@
     "rules": "Regeln: {count}",
     "subjects": "Subjects: {count}",
     "events": {
+      "lxc_config_save": "Speichern einer LXC-Konfigurationsdatei",
       "login": "Anmeldung",
       "account": {
         "created": "Konto erstellt"

@@ -9745,6 +9745,7 @@
     "rules": "regler: {count}",
     "subjects": "identifierare: {count}",
     "events": {
+      "lxc_config_save": "Sparande av konfigurationsfil i LXC",
       "login": "Inloggning",
       "account": {
         "created": "Konto skapat"

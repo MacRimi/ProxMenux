@@ -9105,6 +9105,7 @@
     "rules": "rules: {count}",
     "subjects": "subjects: {count}",
     "events": {
+      "lxc_config_save": "LXC configuration file save",
       "login": "Sign-in",
       "account": {
         "created": "Account created"

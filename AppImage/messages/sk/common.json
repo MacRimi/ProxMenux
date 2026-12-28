@@ -9896,6 +9896,7 @@
     "rules": "pravidlá: {count}",
     "subjects": "identifikátory: {count}",
     "events": {
+      "lxc_config_save": "Uloženie konfiguračného súboru LXC",
       "login": "Prihlásenie",
       "account": {
         "created": "Účet vytvorený"
