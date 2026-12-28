@@ -679,6 +679,15 @@
     "sonarr": {
       "status": "laboratory-validated"
     },
+    "stirling-pdf": {
+      "community_tested": {
+        "by": "WRCAs",
+        "date": "2026-12-28",
+        "report": "https://github.com/MacRimi/ProxMenux/issues/956",
+        "digest": "5f31be8f",
+        "scenario": "Advanced configuration · Volume on Proxmox storage · Static address · No GPU · Proxmox VE 9.3.1 · image ghcr.io/stirling-tools/stirling-pdf:latest"
+      }
+    },
     "stopliga": {
       "community_tested": {
         "by": "jcastro",

@@ -2,7 +2,7 @@
 
 <!-- Generated from oci/catalog/verification.json by .github/scripts/oci_validation.py. Do not edit by hand. -->
 
-137 applications of the OCI catalog have been tested for real: 71 in the ProxMenux lab and 70 by the community. The OCI installer shows them as verified, with a ✓ in the lists.
+138 applications of the OCI catalog have been tested for real: 71 in the ProxMenux lab and 71 by the community. The OCI installer shows them as verified, with a ✓ in the lists.
 
 Each test describes the scenario that was run and names the image it ran on. It does not cover every possible configuration of the application, and a newer image has not been tested until someone reports it.
 
@@ -85,6 +85,7 @@ Questions and ideas about OCI testing go in [discussion #440](https://github.com
 | Semaphore UI | [@jcastro](https://github.com/jcastro) | 2026-11-07 | `426816c986cc` | PVE 9.2 amd64/ZFS; default and advanced; managed/host persistence; browser login; restart/Modify; 2.19.16 to 2.19.17; rollback; backup/restore/Manage; removal and PBS cleanup. | — |
 | Shlink | [@jcastro](https://github.com/jcastro) | 2026-11-21 | `248d38c8d7fd` | PVE 9.2.32 amd64/ZFS; default/advanced, private PostgreSQL 18, generated key and real link/redirect. Reboot, cold two-CT restore/Manage, writable restored DB, CPU/RAM Modify and stock same-digest Update passed. Remove/disks/PBS checked. | — |
 | Snipe-IT | [@jcastro](https://github.com/jcastro) | 2026-11-07 | `2917d721b97e` | PVE 9.2 amd64/ZFS; default/advanced; browser login and inventory; managed/host uploads; restart/Modify; native 8.8.2 to 8.8.3; rollback; full-group backup/restore/Manage; removal/PBS cleanup. | — |
+| Stirling-PDF | [@WRCAs](https://github.com/WRCAs) | 2026-12-28 | `5f31be8f` | Advanced configuration · Volume on Proxmox storage · Static address · No GPU · Proxmox VE 9.3.1 · image ghcr.io/stirling-tools/stirling-pdf:latest | [Report](https://github.com/MacRimi/ProxMenux/issues/956) |
 | StopLiga | [@jcastro](https://github.com/jcastro) | 2026-11-08 | `9332aa8ad286` | PVE 9.2 amd64/ZFS; UniFi dry-run authentication/health; default/advanced, managed data, restart/Modify, 0.1.29 to 0.1.30, rollback, backup/restore/Manage and removal. No router writes or arm64 runtime test. | — |
 | Tailscale | [@WRCAs](https://github.com/WRCAs) | 2026-12-06 | `91b7c58c` | Advanced configuration · Volume on Proxmox storage · Static address · No GPU · Proxmox VE 9.3.1 · image OCI · tailscale/tailscale:latest | [Report](https://github.com/MacRimi/ProxMenux/issues/771) |
 | TeslaMate | [@jcastro](https://github.com/jcastro) | 2026-10-29 | `c85b3d447502` | MS03/amd64: default and advanced install, browser login, volumes/restart, Modify, 4.3 to 4.4 update, controlled rollback, native backup/restore to new VMIDs and removal. No vehicle tokens used. | — |
