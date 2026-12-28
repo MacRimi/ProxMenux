@@ -13,7 +13,7 @@
   },
   "intro": {
     "title": "Čo robí tento skript",
-    "body": "Zadajte URL vytvorenú službou uupdump.net po výbere zostavy, jazyka a edície. Skript nainštaluje chýbajúce závislosti, stiahne konvertor UUP Dump aj súbory UUP, vytvorí zavádzací obraz ISO systému Windows a presunie ho do vybraného výstupného adresára. Ako predvolený cieľ ponúkne rozpoznané úložisko ISO Proxmox."
+    "body": "Zadajte URL vytvorenú službou uupdump.net po výbere zostavy, jazyka a edície. Skript nainštaluje chýbajúce závislosti, stiahne konvertor UUP Dump aj súbory UUP, vytvorí zavádzací obraz ISO systému Windows a presunie ho do vybraného výstupného adresára."
   },
   "hero": {
     "imageAlt": "Položka UUP Dump ISO Creator v ProxMenux",
@@ -35,12 +35,12 @@
   },
   "dependencies": {
     "heading": "Závislosti",
-    "intro": "Skript najprv skontroluje nástroje potrebné na stiahnutie súborov UUP a vytvorenie obrazu ISO. Chýbajúce nástroje nainštaluje pomocou <code>apt-get</code>:",
+    "intro": "Po zadaní platnej adresy URL skript overí potrebné nástroje a nainštaluje chýbajúce balíky.",
     "headerPackage": "Balík",
     "headerRole": "Úloha",
     "rows": [
       {
-        "pkg": "curl",
+        "pkg": "curl, wget",
         "roleRich": "Sťahovanie cez HTTP na spustenie konvertora."
       },
       {
@@ -65,15 +65,15 @@
       }
     ],
     "manualIntro": "Ručný ekvivalent, ak budete musieť nástroje nainštalovať sami:",
-    "manualCode": "apt-get install curl aria2 cabextract wimtools genisoimage chntpw"
+    "manualCode": "apt-get install curl aria2 cabextract wimtools genisoimage chntpw wget"
   },
   "flow": {
     "heading": "Sťahovanie a konverzia",
     "steps": [
-      "Rozpozná úložisko ISO Proxmox cez <code>pvesm status -content iso</code> alebo použije náhradnú cestu <code>/var/lib/vz/template/iso</code>.",
-      "Vyžiada základný priečinok pre dočasné súbory (predvolene <code>/root/uup-temp</code>).",
-      "Stiahne konvertor UUP Dump z <code>git.uupdump.net</code>.",
+      "Vyberte aktívne úložisko ISO v Proxmoxe alebo zvoľte <code>@</code> a zadajte absolútnu cestu.",
+      "Dočasné súbory sa predvolene ukladajú do cieľového priečinka. Môžete vybrať iný pracovný priečinok.",
       "Z vloženej URL načíta <code>id</code>, <code>pack</code> a <code>edition</code>.",
+      "Stiahne konvertor UUP Dump z <code>git.uupdump.net</code>.",
       "Zavolá <code>https://uupdump.net/get.php?…&aria2=2</code> a vytvorí zoznam na sťahovanie cez aria2.",
       "Stiahne všetky súbory UUP do <code>UUPs/</code> pomocou aria2, paralelne a s možnosťou pokračovania.",
       "Spustí <code>convert.sh wim UUPs 1</code> z konvertora a vytvorí výsledný obraz ISO.",
@@ -138,7 +138,7 @@
         "title": "Spustiť UUP Dump ISO Creator",
         "img": "/iso-creator/start-uupdump-iso-creator.png",
         "caption": "Spustiť UUP Dump ISO Creator z ProxMenux",
-        "bodyRich": "V ProxMenux otvorte <strong>Utilities → UUP Dump ISO Creator</strong>. Skript skontroluje závislosti a adresár ISO pred vyžiadaním údajov."
+        "bodyRich": "V ProxMenux otvorte <strong>Utilities → UUP Dump ISO Creator</strong>. Vyberte, kam uložiť obraz ISO a kde ho vytvoriť."
       },
       {
         "title": "Vložiť UUP Dump URL",
@@ -156,6 +156,6 @@
   },
   "tempFiles": {
     "title": "Dočasné súbory",
-    "body": "Predvolený dočasný priečinok je <code>/root/uup-temp</code>, so stiahnutými súbormi v <code>UUPs/</code> a konvertorom v <code>converter/</code>. Vlastná základná cesta dostane samostatný podadresár relácie. Vetvy úspešného vytvorenia a nevytvoreného ISO odstránia dočasnú reláciu. Skoršie chyby alebo zrušenie môžu zanechať dočasné súbory."
+    "body": "Pri každom spustení sa vo vybranom pracovnom priečinku vytvorí súkromný podpriečinok. Po skončení sa odstránia iba dočasné súbory tejto relácie. Existujúci obraz ISO s rovnakým názvom sa neprepíše."
   }
 }

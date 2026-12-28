@@ -110,6 +110,11 @@ iso_choose_storage() {
     choices+=("$name" "$details")
   done < <(iso_active_storages)
 
+  # Only the standalone UUP utility also accepts a non-PVE output folder.
+  if [[ "${2:-}" == include-directory ]]; then
+    choices+=("@" "$(translate "Enter destination path for ISO file")")
+  fi
+
   case "${#choices[@]}" in
     0) dialog --backtitle "ProxMenux" --msgbox "$(translate "No active ISO storage is available.")" 8 70 >&2; return 1 ;;
     2) printf '%s\n' "${choices[0]}"; return 0 ;;
