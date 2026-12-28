@@ -166,6 +166,15 @@
     "flexget": {
       "status": "laboratory-validated"
     },
+    "forgejo": {
+      "community_tested": {
+        "by": "WRCAs",
+        "date": "2026-12-28",
+        "report": "https://github.com/MacRimi/ProxMenux/issues/955",
+        "digest": "f9b2824c",
+        "scenario": "Advanced configuration · Volume on Proxmox storage · DHCP · No GPU · Proxmox VE 9.3.1 · image codeberg.org/forgejo/forgejo:17"
+      }
+    },
     "frigate": {
       "status": "laboratory-validated"
     },

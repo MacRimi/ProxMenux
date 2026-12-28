@@ -2,7 +2,7 @@
 
 <!-- Generated from oci/catalog/verification.json by .github/scripts/oci_validation.py. Do not edit by hand. -->
 
-136 applications of the OCI catalog have been tested for real: 71 in the ProxMenux lab and 69 by the community. The OCI installer shows them as verified, with a ✓ in the lists.
+137 applications of the OCI catalog have been tested for real: 71 in the ProxMenux lab and 70 by the community. The OCI installer shows them as verified, with a ✓ in the lists.
 
 Each test describes the scenario that was run and names the image it ran on. It does not cover every possible configuration of the application, and a newer image has not been tested until someone reports it.
 
@@ -37,6 +37,7 @@ Questions and ideas about OCI testing go in [discussion #440](https://github.com
 | Dispatcharr | [@jcastro](https://github.com/jcastro) | 2026-11-21 | `3716ebb0aba1` | PVE 9.2.32 amd64/ZFS; default/advanced, Chrome login, channel group/reboot, in-place Modify, cold restore/Manage, same-digest no-op and 0.34.0 to 0.34.1 update preserved data, resources, MAC/IP and storage. PostgreSQL, Redis and Daphne remained on loopback. | — |
 | Documenso | [@jcastro](https://github.com/jcastro) | 2026-12-10 | `f9976d2142d3` | PVE 9.3.1 amd64/ZFS; default install with SMTP, account verification, login, PKCS#12 and signed PDF. Advanced, reboot, Modify, unchanged-image Update and two-CT backup/restore passed on the prior digest. ARM64 manifest only. | — |
 | Ente Photos | [@jcastro](https://github.com/jcastro) | 2026-11-07 | `5224466c15f7` | PVE 9.2 amd64/ZFS; default/advanced; browser page, real OTP auth and Museum-configured S3; managed/host data; restart/Modify; cached refresh and automatic readiness rollback; five-CT backup/restore/Manage. S3 host data external; browser password/SRP and uploads not tested. | — |
+| Forgejo | [@WRCAs](https://github.com/WRCAs) | 2026-12-28 | `f9b2824c` | Advanced configuration · Volume on Proxmox storage · DHCP · No GPU · Proxmox VE 9.3.1 · image codeberg.org/forgejo/forgejo:17 | [Report](https://github.com/MacRimi/ProxMenux/issues/955) |
 | GitLab CE | [@jcastro](https://github.com/jcastro) | 2026-11-07 | `60fc37e470ac` | PVE 9.2 amd64/ZFS; default/advanced managed storage; browser/root login; restart; CPU/RAM/timezone Modify; cached recreation; native failed-candidate recovery; backup/restore/Manage; Remove/PBS audit. Host-bind not offered. CLI trigger and cross-release upgrades not E2E-tested. | — |
 | Glances | [@Vaso73](https://github.com/Vaso73) | 2026-09-27 | — | — | [Report](https://github.com/MacRimi/ProxMenux/discussions/392#discussioncomment-18623868) |
 | Gotify | [@jcastro](https://github.com/jcastro) | 2026-12-26 | `52ef667159da` | PVE 9.3.1 amd64, OCI defaults with isolated static IPv4, unprivileged LXC, managed ZFS volume, no GPU. Chrome login page. Generated admin password and test notification verified via API after restart and vzdump restore to another VMID with OCI registration. | — |
