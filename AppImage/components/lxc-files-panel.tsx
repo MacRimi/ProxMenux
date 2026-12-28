@@ -131,18 +131,22 @@ function CopyEditor({ text, path, download, config }: {
   const t = useT()
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState(false)
+  const [rejected, setRejected] = useState(false)
   const [backup, setBackup] = useState("")
 
   async function save() {
     if (!config || saving || saveError || copy === undefined || copy === text ||
         !window.confirm(t("vmLxc.files.confirmSave", { vmid: config.vmid, path }))) return
     setSaving(true)
+    setRejected(false)
     setBackup("")
     try {
       setBackup(await config.save(copy))
       setComparing(false)
-    } catch {
-      setSaveError(true)
+    } catch (error) {
+      // A 400 is refused before the guest is contacted, so the draft can be corrected.
+      if ((error as { status?: number }).status === 400) setRejected(true)
+      else setSaveError(true)
     } finally {
       setSaving(false)
     }
@@ -188,6 +192,7 @@ function CopyEditor({ text, path, download, config }: {
 
   function changeCopy(value: string, range?: [number, number]) {
     if (saving) return
+    setRejected(false)
     replaced.current = range
     setCopy(value)
     setCurrent(-1)
@@ -210,7 +215,9 @@ function CopyEditor({ text, path, download, config }: {
       </DialogTrigger>}
       <DialogContent className="max-h-[95dvh] w-[96vw] max-w-3xl overflow-auto">
         <DialogTitle className="break-all pr-6">{path}</DialogTitle>
-        <DialogDescription>{t(config ? "vmLxc.files.configHint" : "vmLxc.files.copyHint")}</DialogDescription>
+        <DialogDescription role={rejected ? "alert" : undefined} className={rejected ? "text-destructive" : undefined}>
+          {t(config ? "vmLxc.files.configHint" : "vmLxc.files.copyHint")}
+        </DialogDescription>
         {backup && <p role="status" className="break-all text-sm">{t("vmLxc.files.saved", { backup })}</p>}
         {saveError && <p role="alert" className="text-sm text-destructive">{t("vmLxc.files.saveError")}</p>}
         <div className={comparing ? "hidden" : "flex flex-wrap gap-2"}>
