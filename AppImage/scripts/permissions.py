@@ -108,6 +108,7 @@ _READING = {
     "/api/notifications/proxmox/read-cfg": "admin",
     "/api/proxmenux/snippets-storage": "admin",
     "/api/terminal/search-command": "terminal",
+    "/api/proxmenux/self-update/preferences": "update",
     "/api/host-update-jobs": "update",
     "/api/host-update-jobs/<run_id>/result": "update",
     "/api/system/updates/refresh-check/<job_id>": "update",

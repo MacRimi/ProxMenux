@@ -1,0 +1,112 @@
+"""Run a confirmed Monitor release change independently of the web service."""
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import threading
+
+from host_update_controls import LOCK
+from proxmenux_version_status import ROOT, _read_version, _write_json, active_channel, version_status
+
+INSTALLERS = {
+    'stable': 'https://raw.githubusercontent.com/MacRimi/ProxMenux/main/install_proxmenux.sh',
+    'beta': 'https://raw.githubusercontent.com/MacRimi/ProxMenux/develop/install_proxmenux_beta.sh',
+}
+UNIT = 'proxmenux-action-self-update'
+_launch = threading.Lock()
+
+
+def start(data, run, state):
+    if not isinstance(data, dict) or data.get('confirm') is not True:
+        return {'error': 'Confirmation required'}, 400
+    target = data.get('channel')
+    if target not in ('stable', 'beta'):
+        return {'error': 'Unknown release channel'}, 400
+    if not _launch.acquire(blocking=False):
+        return {'error': 'Update already in progress'}, 409
+    try:
+        previous = state(UNIT)['state']
+        if previous not in ('idle', 'success', 'failed', 'cancelled'):
+            return {'error': 'Update in progress or state unavailable'}, 409
+        source = active_channel()
+        if data.get('expected_channel') != source:
+            return {'error': 'Installed channel changed'}, 409
+        if target != source and data.get('confirm_channel_change') is not True:
+            return {'error': 'Channel change acknowledgement required'}, 400
+        status = version_status(force=True)
+        release = status['channels'].get(target, {})
+        if (status['channel'] != source or not status['installed']
+                or status['installed'] != data.get('installed')
+                or release.get('state') not in ('current', 'available')
+                or release['available'] != data.get('expected_version')
+                or (source == target and release['state'] != 'available')):
+            return {'error': 'Release unavailable or changed. Refresh and confirm again.'}, 409
+        # RemainAfterExit keeps successful units loaded. Never stop a running installer.
+        if previous == 'success':
+            try:
+                subprocess.run(['systemctl', 'stop', UNIT + '.service'], check=True,
+                               timeout=10, capture_output=True)
+            except (OSError, subprocess.SubprocessError):
+                return {'error': 'Cannot release the previous update unit'}, 503
+        ok, error = run(UNIT, ['/usr/bin/flock', '-n', '-E', '75', '--close', LOCK,
+                               '/usr/bin/python3', '-B', str(Path(__file__).resolve()),
+                               source, status['installed'], target, release['available']],
+                        description='ProxMenux Monitor release update')
+        if not ok:
+            return {'error': error.get('error', 'Cannot start update')}, error.get('status', 500)
+        return state(UNIT), 202
+    finally:
+        _launch.release()
+
+
+def _monitor_id():
+    value = subprocess.run(['systemctl', 'show', '-p', 'InvocationID', '--value',
+                            'proxmenux-monitor.service'], capture_output=True,
+                           text=True, timeout=10, check=True).stdout.strip()
+    if not value:
+        raise RuntimeError('Cannot identify the running Monitor')
+    return value
+
+
+def install(source, installed, target, version):
+    # Load all helpers before starting. The installer may replace the AppImage.
+    url = INSTALLERS[target]
+    with tempfile.TemporaryDirectory(prefix='proxmenux-release-') as folder:
+        script = Path(folder) / 'install.sh'
+        subprocess.run(['wget', '-q', '--timeout=30', '--tries=2', '-O', str(script), url],
+                       check=True, timeout=90)
+        if not script.stat().st_size:
+            raise RuntimeError('Empty installer')
+        subprocess.run(['/bin/bash', '-n', str(script)], check=True)
+        if source != active_channel() or installed != _read_version(source):
+            raise RuntimeError('Installation changed while downloading')
+        previous = _monitor_id()
+        subprocess.run(['/bin/bash', str(script), '--update'], check=True)
+    # The upstream installer can return zero after a Monitor installation warning.
+    if previous == _monitor_id():
+        raise RuntimeError('Installer did not restart Monitor')
+    subprocess.run(['systemctl', 'is-active', '--quiet', 'proxmenux-monitor.service'], check=True)
+    if active_channel() != target or _read_version(target) != version:
+        raise RuntimeError('Installed release does not match the confirmed release')
+    if source != target:
+        (ROOT / 'monitor-releases.json').unlink(missing_ok=True)
+        if target == 'stable':
+            # Match set_stable_release_config in the console.
+            path = ROOT / 'config.json'
+            if path.exists():
+                config = json.loads(path.read_text())
+                for key in ('beta_program', 'beta_version', 'install_branch'):
+                    config.pop(key, None)
+                flags = config.get('update_available', {})
+                flags.pop('beta', None)
+                flags.pop('beta_version', None)
+                monitor = config.get('proxmenux_monitor', {})
+                if monitor.get('status') == 'beta_updated':
+                    monitor['status'] = 'updated'
+                _write_json(path, config)
+            (ROOT / 'install_proxmenux_beta.sh').unlink(missing_ok=True)
+
+
+if __name__ == '__main__':
+    install(*sys.argv[1:])
