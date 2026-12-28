@@ -20,6 +20,7 @@ import { SUPPORTED_LANGUAGES, useI18n } from "../lib/i18n/provider"
 import { useIsPbs } from "../lib/use-platform"
 import type { LanguageCode } from "../lib/i18n/languages"
 import { NavTabOrderCard } from "./nav-tab-order-card"
+import { UpdatePreferences } from "./update-preferences"
 import { DisplayPreferenceCard, StorageDisplayCard } from "./storage-display-card"
 import { useAlwaysShowTerminalKeys } from "../hooks/use-terminal-device"
 import { optimizationSourceError, optimizationSourceName, type OptimizationSourceError, type OptimizationSourceResponse } from "../lib/optimization-source-errors"
@@ -2200,7 +2201,9 @@ export function Settings() {
         label={t("settings.miscellaneous.showTerminalKeys")}
         enabled={alwaysShowTerminalKeys}
         onSave={setAlwaysShowTerminalKeys}
-      />
+      >
+        {capabilities.update && <UpdatePreferences />}
+      </DisplayPreferenceCard>
 
       {/* Code Viewer Modal */}
       {codeModal.open && (

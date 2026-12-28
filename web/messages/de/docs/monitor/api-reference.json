@@ -166,9 +166,19 @@
         "use": "Bricht ein laufendes PVE-Update mit SIGTERM ab."
       },
       {
+        "endpoint": "/api/health/proxmenux-version",
+        "method": "GET",
+        "use": "Installierte Version, aktiver Kanal und letzte erfolgreiche Prüfung je Kanal. Bei unbekanntem Status ist kein Update möglich."
+      },
+      {
+        "endpoint": "/api/proxmenux/self-update/preferences",
+        "method": "GET / POST",
+        "use": "Hosteinstellungen lesen oder alle drei Felder gemeinsam speichern. Die Anzeige von Betaversionen aktiviert keine Benachrichtigungen. <code>channel, show_all_channels, notify_beta, expected</code>. Die bisherigen Werte beider Optionen in <code>expected</code> senden. Bei HTTP 409 die Einstellungen erneut laden."
+      },
+      {
         "endpoint": "/api/proxmenux/self-update/run",
         "method": "POST",
-        "use": "Aktualisiert ProxMenux mit dem Installer des eingestellten Stable- oder Beta-Kanals. Eine eigene systemd-Unit lässt den Auftrag den vom Installer ausgelösten proxmenux-monitor-Neustart überstehen."
+        "use": "Installierte Version und Zielversion bestätigen. Ein Kanalwechsel erfordert eine zusätzliche Bestätigung. Der Auftrag läuft beim Neustart von Monitor weiter. Nach HTTP 202 den Status abfragen. <code>confirm=true, installed, expected_channel, channel, expected_version, confirm_channel_change</code>"
       },
       {
         "endpoint": "/api/proxmenux/self-update/status",
@@ -592,7 +602,7 @@
       {
         "endpoint": "/api/proxmenux/update-status",
         "method": "GET",
-        "use": "Verfügbarkeit eines ProxMenux-Monitor-Updates sowie installierte und neueste Version."
+        "use": "Updatehinweise für die auf diesem Host sichtbaren Kanäle."
       },
       {
         "endpoint": "/api/proxmenux/installed-tools",

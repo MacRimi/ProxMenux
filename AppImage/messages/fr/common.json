@@ -3494,7 +3494,14 @@
     "miscellaneous": {
       "title": "Divers",
       "description": "Afficher Échap, Tab, Espace, les flèches, Entrée et Ctrl dans les navigateurs de bureau ainsi que sur les téléphones et tablettes.",
-      "showTerminalKeys": "Afficher les touches du terminal sur tous les appareils"
+      "showTerminalKeys": "Afficher les touches du terminal sur tous les appareils",
+      "updates": "Mises à jour de ProxMenux",
+      "updatesHint": "Ces réglages s’appliquent à ce serveur. Ils ne changent pas le canal de diffusion et n’installent aucune mise à jour.",
+      "betaHint": "Sur le canal bêta, les deux canaux restent visibles. Modifier les notifications n’installe aucune mise à jour.",
+      "updatesConflict": "Les préférences de mise à jour ont été modifiées ailleurs. Rien n’a été enregistré. Vérifiez les valeurs actuelles avant de réessayer.",
+      "allChannels": "Afficher les mises à jour des canaux stable et bêta",
+      "notifyBeta": "Envoyer des notifications pour les nouvelles versions bêta",
+      "loadUpdatesFailed": "Impossible de charger les préférences de mise à jour."
     },
     "storageDisplay": {
       "title": "Affichage du stockage",
@@ -6812,6 +6819,22 @@
       "stable": "Canal stable",
       "beta": "Canal bêta",
       "checked": "Dernière vérification réussie : {time}"
+    },
+    "selfUpdate": {
+      "open": "Mettre à jour ProxMenux",
+      "impact": "Monitor va redémarrer et la connexion sera brièvement interrompue. Le programme d’installation continue sur l’hôte.",
+      "target": "Canal et version cibles",
+      "beta": "Les versions bêta sont destinées aux tests et peuvent comporter des erreurs ou des fonctions inachevées. Les deux canaux sont affichés par défaut.",
+      "stable": "Vous quitterez le programme bêta et la version stable remplacera la bêta. Les versions bêta seront masquées et leurs notifications désactivées. Vous pourrez les réactiver dans Paramètres → Divers.",
+      "risk": "Je comprends les risques",
+      "leave": "Je souhaite quitter le programme bêta",
+      "confirm": "Confirmer la mise à jour",
+      "running": "Mise à jour de ProxMenux…",
+      "connecting": "Vérification de l’installation. Monitor est peut-être en cours de redémarrage…",
+      "completed": "L’installation est terminée. Vérifiez la version installée.",
+      "failed": "L’installation a échoué ou s’est arrêtée. Consultez le journal du service sur l’hôte avant de réessayer.",
+      "uncertain": "Impossible de vérifier le résultat. Vérifiez l’état de l’installation sur l’hôte avant de réessayer.",
+      "changed": "Impossible de lancer la mise à jour. Vérifiez les autorisations, les tâches en cours et la version disponible."
     },
     "hostUpdate": {
       "running": "La mise à jour de l'hôte se poursuit même si vous vous déconnectez. Rouvrez-la après vous être reconnecté.",

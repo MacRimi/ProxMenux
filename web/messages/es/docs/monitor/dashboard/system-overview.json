@@ -106,7 +106,8 @@
       "<strong>Tarjeta de almacenamiento</strong> — refresco cada 60 s. Los datos SMART se cachean más tiempo (la pestaña Almacenamiento dispara una lectura fresca bajo demanda).",
       "<strong>Tarjeta de red</strong>: resumen cada 59 s y gráfica de tráfico cada 60 s en el intervalo activo.",
       "<strong>Actualización manual</strong>: el botón Actualizar de la cabecera vuelve a cargar todos los paneles inmediatamente.",
-      "<strong>Actualizaciones disponibles</strong>: el recuento de la tarjeta Información del sistema sigue las listas de paquetes que Proxmox actualiza una vez al día; <strong>Comprobar ahora</strong>, junto al recuento y en la lista de paquetes, las actualiza al momento para los perfiles con permiso de actualización, sin instalar nada."
+      "<strong>Actualizaciones disponibles</strong>: el recuento de la tarjeta Información del sistema sigue las listas de paquetes que Proxmox actualiza una vez al día; <strong>Comprobar ahora</strong>, junto al recuento y en la lista de paquetes, las actualiza al momento para los perfiles con permiso de actualización, sin instalar nada.",
+      "<strong>ProxMenux</strong> — abre el panel de estado desde la cabecera y despliega Actualizaciones. Si tienes permiso para actualizar, revisa el canal y la versión antes de confirmar. El instalador sigue ejecutándose en el host mientras Monitor se reinicia. Si la conexión no se restablece, comprueba <code>systemctl status proxmenux-action-self-update.service</code> en el host antes de volver a intentarlo. En Ajustes → Miscelánea puedes mostrar ambos canales y activar por separado los avisos de versiones beta para el nodo. En estable, ambas opciones están desactivadas por defecto. En beta siempre se muestran ambos canales y los avisos están activados por defecto."
     ]
   },
   "dataCollected": {

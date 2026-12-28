@@ -166,9 +166,19 @@
         "use": "Cancela uma atualização PVE em curso com SIGTERM."
       },
       {
+        "endpoint": "/api/health/proxmenux-version",
+        "method": "GET",
+        "use": "Versão instalada, canal ativo e última verificação bem-sucedida de cada canal. Um estado desconhecido impede a atualização."
+      },
+      {
+        "endpoint": "/api/proxmenux/self-update/preferences",
+        "method": "GET / POST",
+        "use": "Consulte as configurações do host ou salve os três campos juntos. Exibir versões beta não ativa as notificações. <code>channel, show_all_channels, notify_beta, expected</code>. Envie os valores anteriores das duas opções em <code>expected</code>. Recarregue as configurações após uma resposta HTTP 409."
+      },
+      {
         "endpoint": "/api/proxmenux/self-update/run",
         "method": "POST",
-        "use": "Atualiza o ProxMenux com o instalador do canal estável ou beta configurado. Uma unidade systemd própria permite continuar durante o reinício de proxmenux-monitor feito pelo instalador."
+        "use": "Confirme a versão instalada e a de destino. A troca de canal exige uma confirmação adicional. A tarefa continua durante a reinicialização do Monitor. Após a resposta HTTP 202, consulte o estado. <code>confirm=true, installed, expected_channel, channel, expected_version, confirm_channel_change</code>"
       },
       {
         "endpoint": "/api/proxmenux/self-update/status",
@@ -592,7 +602,7 @@
       {
         "endpoint": "/api/proxmenux/update-status",
         "method": "GET",
-        "use": "Disponibilidade de atualização do ProxMenux Monitor, versão instalada e mais recente."
+        "use": "Avisos de atualização dos canais visíveis neste host."
       },
       {
         "endpoint": "/api/proxmenux/installed-tools",

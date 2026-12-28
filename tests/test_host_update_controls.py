@@ -34,15 +34,17 @@ class VersionStatus(unittest.TestCase):
         (self.root/'version.txt').write_text('1.2.7\n')
         self.now = 1000.
         self.clock = patch.object(versions.time, 'monotonic', side_effect=lambda:self.now); self.clock.start(); self.addCleanup(self.clock.stop)
-        self.remote = Mock(return_value=io.BytesIO(b'1.2.8\n'))
+        self.payload = b'1.2.8\n'
+        self.remote = Mock(side_effect=lambda *a, **k: io.BytesIO(self.payload))
         self.network = patch.object(versions.urllib.request, 'urlopen', self.remote); self.network.start(); self.addCleanup(self.network.stop)
 
     def test_real_contract_stable_and_beta_use_only_fixed_urls(self):
         result = versions.version_status()
         self.assertEqual((result['state'], result['installed'], result['available']), ('available','1.2.7','1.2.8'))
-        self.assertEqual(self.remote.call_args.args[0].full_url, versions.URLS['stable'])
+        self.assertEqual([call.args[0].full_url for call in self.remote.call_args_list], list(versions.URLS.values()))
         (self.root/'beta_version.txt').write_text('1.2.9')
-        self.remote.return_value = io.BytesIO(b'1.2.10')
+        self.payload = b'1.2.10'
+        self.now += versions.TTL
         result = versions.version_status()
         self.assertEqual((result['channel'], result['state'], result['available']), ('beta','available','1.2.10'))
         self.assertEqual(self.remote.call_args.args[0].full_url, versions.URLS['beta'])
@@ -52,12 +54,12 @@ class VersionStatus(unittest.TestCase):
         for age in (0,1799.999):
             self.now = 1000+age
             self.assertEqual(versions.version_status()['state'],'available')
-        self.assertEqual(self.remote.call_count,1)
-        self.now=2800
-        self.remote.return_value = io.BytesIO(b'1.2.7')
-        self.assertEqual(versions.version_status()['state'],'current')
         self.assertEqual(self.remote.call_count,2)
-        self.now=4600.001;self.remote.return_value=io.BytesIO(b'1.2.9')
+        self.now=2800
+        self.payload = b'1.2.7'
+        self.assertEqual(versions.version_status()['state'],'current')
+        self.assertEqual(self.remote.call_count,4)
+        self.now=4600.001;self.payload=b'1.2.9'
         self.assertEqual(versions.version_status()['state'],'available')
 
     def test_failed_refresh_keeps_last_known_and_retries_after_sixty_seconds(self):
@@ -67,8 +69,8 @@ class VersionStatus(unittest.TestCase):
         self.assertEqual(failed['state'],'unknown')
         self.assertEqual(failed['available'],first['available'])
         self.assertEqual(failed['checked_at'],first['checked_at'])
-        self.now=2859.999;versions.version_status();self.assertEqual(self.remote.call_count,2)
-        self.now=2860;versions.version_status();self.assertEqual(self.remote.call_count,3)
+        self.now=2859.999;versions.version_status();self.assertEqual(self.remote.call_count,4)
+        self.now=2860;versions.version_status();self.assertEqual(self.remote.call_count,6)
 
     def test_missing_or_invalid_installed_never_probes_network(self):
         for text in ('', 'junk', '1.2.7\npartial', '1.2.7-rc1'):
@@ -81,7 +83,7 @@ class VersionStatus(unittest.TestCase):
     def test_bad_remote_and_http_failure_never_mean_current_or_write_local_files(self):
         before={p.name:p.read_bytes() for p in self.root.iterdir()}
         for content in (b'',b'<html>error</html>',b'1.2.8\npartial',b'1.'+b'9'*128,b'\xff'):
-            versions._cache.clear(); self.remote.return_value=io.BytesIO(content)
+            versions._cache.clear(); self.payload=content
             self.assertEqual(versions.version_status()['state'],'unknown')
         versions._cache.clear(); self.remote.side_effect=TimeoutError('fixture')
         self.assertEqual(versions.version_status()['state'],'unknown')
@@ -91,7 +93,7 @@ class VersionStatus(unittest.TestCase):
         versions.version_status()
         (self.root/'version.txt').write_text('1.2.10')
         self.assertEqual(versions.version_status()['state'],'current')
-        self.assertEqual(self.remote.call_count,1)
+        self.assertEqual(self.remote.call_count,2)
         self.assertEqual(versions._version('1.2'),versions._version('1.2.0'))
 
 
@@ -254,8 +256,8 @@ class Routes(unittest.TestCase):
         auth.load_auth_config=lambda:{'enabled':True}
         auth.access_mode=lambda config=None:'password'
         auth.verify_token=lambda token:'fixture' if token=='admin' else None
-        auth.verify_token_full=lambda token:('fixture','full_admin') if token=='admin' else ('fixture','read_only') if token=='reader' else (None,None)
-        auth.profile_for=lambda mode, username=None, scope=None: {'full_admin': 'admin', 'read_only': 'observer'}.get(scope)
+        auth.verify_token_full=lambda token:('fixture','operator') if token=='operator' else ('fixture','full_admin') if token=='admin' else ('fixture','read_only') if token=='reader' else (None,None)
+        auth.profile_for=lambda mode, username=None, scope=None: {'full_admin': 'admin', 'read_only': 'observer', 'operator': 'operator'}.get(scope)
         patches={'auth_manager':auth,'health_monitor':SimpleNamespace(health_monitor=object()),
                  'health_persistence':SimpleNamespace(health_persistence=object()),'mount_monitor':ModuleType('mount_monitor')}
         self.modules=patch.dict(sys.modules,patches);self.modules.start();self.addCleanup(self.modules.stop)
@@ -266,6 +268,7 @@ class Routes(unittest.TestCase):
         self.mw=patch.dict(sys.modules,{'jwt_middleware':middleware});self.mw.start();self.addCleanup(self.mw.stop)
         routes=load('controls_routes','flask_health_routes.py')
         self.app=Flask(__name__);self.app.register_blueprint(routes.health_bp)
+        self.app.register_blueprint(load('release_routes','flask_proxmenux_routes.py').proxmenux_bp)
         self.run=Mock(return_value=(True,{}));self.state=Mock(return_value={'state':'running'})
         self.app.extensions['host_update_power']={'run':self.run,'state':self.state}
         self.real_context=controls.reboot_context
@@ -337,6 +340,25 @@ class Routes(unittest.TestCase):
     def test_stale_or_other_server_boot_identity_never_launches(self):
         self.assertEqual(self.client.post('/api/health/reboot-after-update',json=dict(self.body,boot_id='another-boot'),headers={'Authorization':'Bearer admin'}).status_code,409)
         self.run.assert_not_called()
+
+    def test_release_settings_reject_read_only_and_wrong_channel(self):
+        path = '/api/proxmenux/self-update/preferences'
+        admin = {'Authorization': 'Bearer admin'}
+        reader = {'Authorization': 'Bearer reader'}
+        op = {'Authorization': 'Bearer operator'}
+        result = dict(channel='stable', show_all_channels=True, notify_beta=False)
+        data = dict(result, expected=dict(show_all_channels=False, notify_beta=False))
+        with tempfile.TemporaryDirectory() as folder, patch.object(versions, 'ROOT', Path(folder)):
+            self.assertEqual(self.client.post(path, json=data).status_code, 401)
+            self.assertEqual(self.client.post(path, json=data, headers=reader).status_code, 403)
+            self.assertFalse(any(Path(folder).iterdir()))
+            self.assertEqual(self.client.get(path, headers=reader).status_code, 403)
+            self.assertEqual(self.client.get(path, headers=op).status_code, 200)
+            self.assertEqual(self.client.post(path, json=data, headers=op).json, result)
+            self.assertEqual(self.client.post(path, json=data, headers=admin).status_code, 409)
+            self.assertEqual(self.client.get(path, headers=admin).json, result)
+            (Path(folder) / 'beta_version.txt').write_text('1.2.3')
+            self.assertEqual(self.client.post(path, json=data, headers=admin).status_code, 409)
 
     def test_allowed_confirmation_queues_only_fixed_guarded_action_and_preserves_existing_api(self):
         response=self.client.post('/api/health/reboot-after-update',json=self.body,headers={'Authorization':'Bearer admin'})

@@ -3494,7 +3494,14 @@
     "miscellaneous": {
       "title": "Diversos",
       "description": "Exibe ESC, TAB, SPACE, setas, Enter e Ctrl nos navegadores de computador, além de celulares e tablets.",
-      "showTerminalKeys": "Mostrar as teclas do terminal em todos os dispositivos"
+      "showTerminalKeys": "Mostrar as teclas do terminal em todos os dispositivos",
+      "updates": "Atualizações do ProxMenux",
+      "updatesHint": "Estas configurações valem para este servidor. Elas não alteram o canal de atualização nem instalam atualizações.",
+      "betaHint": "No canal beta, os dois canais ficam sempre visíveis. Alterar as notificações não instala atualizações.",
+      "updatesConflict": "As configurações de atualização foram alteradas em outro lugar. Nada foi salvo. Confira os valores atuais antes de tentar novamente.",
+      "allChannels": "Mostrar atualizações dos canais estável e beta",
+      "notifyBeta": "Enviar notificações de novas versões beta",
+      "loadUpdatesFailed": "Não foi possível carregar as configurações de atualização."
     },
     "storageDisplay": {
       "title": "Exibição de armazenamento",
@@ -6812,6 +6819,22 @@
       "stable": "canal estável",
       "beta": "canal Beta",
       "checked": "Última verificação bem-sucedida: {time}"
+    },
+    "selfUpdate": {
+      "open": "Atualizar ProxMenux",
+      "impact": "O Monitor vai reiniciar e a conexão será interrompida por instantes. A instalação continua no host.",
+      "target": "Canal e versão de destino",
+      "beta": "As versões beta são para testes e podem ter erros ou funcionalidades incompletas. Por padrão, são apresentados ambos os canais.",
+      "stable": "Vai sair do programa beta e a versão estável substituirá a beta. As versões beta ficarão ocultas e as notificações correspondentes serão desativadas. Pode voltar a ativá-las em Configurações → Diversos.",
+      "risk": "Compreendo os riscos",
+      "leave": "Quero sair do programa beta",
+      "confirm": "Confirmar atualização",
+      "running": "Atualizando o ProxMenux…",
+      "connecting": "Verificando a instalação. O Monitor pode estar reiniciando…",
+      "completed": "A instalação terminou. Verifique a versão instalada.",
+      "failed": "A instalação falhou ou foi interrompida. Consulte o registro do serviço no host antes de tentar novamente.",
+      "uncertain": "Não foi possível verificar o resultado. Verifique o estado da instalação no host antes de tentar novamente.",
+      "changed": "Não foi possível iniciar a atualização. Verifique as permissões, as tarefas em curso e a versão disponível."
     },
     "hostUpdate": {
       "running": "A atualização do host continua mesmo se você sair. Reabra-o após fazer login.",

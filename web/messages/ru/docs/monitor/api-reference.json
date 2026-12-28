@@ -166,9 +166,19 @@
         "use": "Отменить выполняющееся обновление PVE (отправить SIGTERM запущенному скрипту)."
       },
       {
+        "endpoint": "/api/health/proxmenux-version",
+        "method": "GET",
+        "use": "Установленная версия, активный канал и последняя успешная проверка каждого канала. При неизвестном статусе обновление недоступно."
+      },
+      {
+        "endpoint": "/api/proxmenux/self-update/preferences",
+        "method": "GET / POST",
+        "use": "Просмотрите настройки узла или сохраните все три поля вместе. Показ бета-версий не включает уведомления. <code>channel, show_all_channels, notify_beta, expected</code>. Передайте прежние значения обеих настроек в <code>expected</code>. При ответе HTTP 409 загрузите настройки заново."
+      },
+      {
         "endpoint": "/api/proxmenux/self-update/run",
         "method": "POST",
-        "use": "Обновить ProxMenux с помощью установщика для настроенного стабильного или бета-канала. Операция выполняется в отдельном юните systemd, поэтому задание может продолжить работу после перезапуска службы proxmenux-monitor, выполняемого установщиком."
+        "use": "Подтвердите текущую и целевую версии. Для смены канала требуется отдельное подтверждение. Задача продолжится при перезапуске Monitor. После ответа HTTP 202 проверьте состояние задачи. <code>confirm=true, installed, expected_channel, channel, expected_version, confirm_channel_change</code>"
       },
       {
         "endpoint": "/api/proxmenux/self-update/status",
@@ -592,7 +602,7 @@
       {
         "endpoint": "/api/proxmenux/update-status",
         "method": "GET",
-        "use": "Наличие обновления для ProxMenux Monitor, текущая и последняя версии."
+        "use": "Уведомления об обновлениях для каналов, видимых на этом узле."
       },
       {
         "endpoint": "/api/proxmenux/installed-tools",

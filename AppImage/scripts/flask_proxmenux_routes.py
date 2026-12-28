@@ -180,41 +180,24 @@ def _extract_bash_function(function_name: str) -> dict:
 @proxmenux_bp.route('/api/proxmenux/update-status', methods=['GET'])
 @require_auth
 def get_update_status():
-    """Get ProxMenux update availability status from config.json"""
-    config_path = '/usr/local/share/proxmenux/config.json'
-    
+    from proxmenux_version_status import update_flags, version_status
+    return jsonify(success=True, update_available=update_flags(version_status()))
+
+
+@proxmenux_bp.route('/api/proxmenux/self-update/preferences', methods=['GET', 'POST'])
+@require_admin_scope
+def release_preferences():
+    from proxmenux_version_status import StalePreferences, preferences, save_preferences
+    if request.method == 'GET':
+        return jsonify(preferences())
     try:
-        if not os.path.exists(config_path):
-            return jsonify({
-                'success': True,
-                'update_available': {
-                    'stable': False,
-                    'stable_version': '',
-                    'beta': False,
-                    'beta_version': ''
-                }
-            })
-        
-        with open(config_path, 'r') as f:
-            config = json.load(f)
-        
-        update_status = config.get('update_available', {
-            'stable': False,
-            'stable_version': '',
-            'beta': False,
-            'beta_version': ''
-        })
-        
-        return jsonify({
-            'success': True,
-            'update_available': update_status
-        })
-    
-    except Exception as e:
-        return jsonify({
-            'success': False,
-            'error': str(e)
-        }), 500
+        return jsonify(save_preferences(request.get_json(silent=True)))
+    except StalePreferences:
+        return jsonify(error='Release settings changed'), 409
+    except ValueError:
+        return jsonify(error='Invalid release settings'), 400
+    except OSError:
+        return jsonify(error='Could not save release settings'), 500
 
 
 @proxmenux_bp.route('/api/proxmenux/installed-tools', methods=['GET'])

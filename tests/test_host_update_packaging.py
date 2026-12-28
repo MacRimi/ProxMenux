@@ -17,10 +17,10 @@ class Packaging(unittest.TestCase):
             folder=Path(temporary);(folder/'usr/bin').mkdir(parents=True)
             result=subprocess.run(['bash','-eu','-c',recipe],env=dict(os.environ,SCRIPT_DIR=str(ROOT/'AppImage/scripts'),APP_DIR=str(folder)),capture_output=True,text=True,timeout=10)
             self.assertEqual(result.returncode,0,result.stderr)
-            for name in ('host_update_controls.py','proxmenux_version_status.py','kernel_reboot.py','host_update_jobs.py'):
+            for name in ('host_update_controls.py','proxmenux_version_status.py','proxmenux_release.py','kernel_reboot.py','host_update_jobs.py'):
                 self.assertTrue((folder/'usr/bin'/name).is_file(),name+' omitted from AppImage')
                 self.assertEqual((folder/'usr/bin'/name).read_bytes(),(ROOT/'AppImage/scripts'/name).read_bytes())
-            code='import sys;sys.path.insert(0,sys.argv[1]);import host_update_controls,proxmenux_version_status'
+            code='import sys;sys.path.insert(0,sys.argv[1]);import host_update_controls,proxmenux_version_status,proxmenux_release'
             result=subprocess.run([sys.executable,'-I','-B','-c',code,str(folder/'usr/bin')],capture_output=True,text=True,timeout=5)
             self.assertEqual(result.returncode,0,result.stderr)
 

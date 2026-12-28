@@ -3645,7 +3645,14 @@
     "miscellaneous": {
       "title": "Rôzne",
       "description": "Zobraziť ESC, TAB, SPACE, šípky, Enter a Ctrl aj v prehliadačoch na počítačoch, nielen na telefónoch a tabletoch.",
-      "showTerminalKeys": "Zobraziť klávesy terminálu na všetkých zariadeniach"
+      "showTerminalKeys": "Zobraziť klávesy terminálu na všetkých zariadeniach",
+      "updates": "Aktualizácie ProxMenux",
+      "updatesHint": "Tieto nastavenia platia pre tento server. Nemenia kanál vydaní ani neinštalujú aktualizácie.",
+      "betaHint": "V beta kanáli sa vždy zobrazujú oba kanály. Zmena upozornení nespustí inštaláciu aktualizácií.",
+      "updatesConflict": "Nastavenia aktualizácií sa zmenili inde. Nič sa neuložilo. Pred ďalším pokusom skontrolujte aktuálne hodnoty.",
+      "allChannels": "Zobraziť aktualizácie zo stabilného aj beta kanála",
+      "notifyBeta": "Posielať upozornenia na nové beta verzie",
+      "loadUpdatesFailed": "Nastavenia aktualizácií sa nepodarilo načítať."
     },
     "storageDisplay": {
       "title": "Zobrazenie úložiska",
@@ -6773,6 +6780,22 @@
       "stable": "Stabilný kanál",
       "beta": "Beta kanál",
       "checked": "Posledná úspešná kontrola: {time}"
+    },
+    "selfUpdate": {
+      "open": "Aktualizovať ProxMenux",
+      "impact": "Monitor sa reštartuje a spojenie sa na chvíľu preruší. Inštalácia pokračuje na hostiteľovi.",
+      "target": "Cieľový kanál a verzia",
+      "beta": "Beta verzie sú určené na testovanie a môžu obsahovať chyby alebo nedokončené funkcie. Predvolene sa zobrazujú oba kanály.",
+      "stable": "Opustíte beta program a stabilná verzia nahradí beta verziu. Beta verzie sa skryjú a upozornenia na ne sa vypnú. Môžete ich znova zapnúť v časti Nastavenia → Ostatné.",
+      "risk": "Rozumiem rizikám",
+      "leave": "Chcem opustiť beta program",
+      "confirm": "Potvrdiť aktualizáciu",
+      "running": "Aktualizuje sa ProxMenux…",
+      "connecting": "Kontroluje sa inštalácia. Monitor sa možno práve reštartuje…",
+      "completed": "Inštalácia sa skončila. Skontrolujte nainštalovanú verziu.",
+      "failed": "Inštalácia zlyhala alebo sa zastavila. Pred ďalším pokusom skontrolujte denník služby na hostiteľovi.",
+      "uncertain": "Výsledok sa nepodarilo overiť. Pred ďalším pokusom skontrolujte stav inštalácie na hostiteľovi.",
+      "changed": "Aktualizáciu sa nepodarilo spustiť. Skontrolujte oprávnenia, spustené úlohy a dostupnú verziu."
     },
     "hostUpdate": {
       "running": "Aktualizácia servera pokračuje aj po odhlásení. Po prihlásení ju môžete znova otvoriť.",

@@ -166,9 +166,19 @@
         "use": "Cancel a PVE update in progress (SIGTERM to the running script)."
       },
       {
+        "endpoint": "/api/health/proxmenux-version",
+        "method": "GET",
+        "use": "Installed version, active channel and last successful check for each channel. An unknown result cannot authorize an update."
+      },
+      {
+        "endpoint": "/api/proxmenux/self-update/preferences",
+        "method": "GET / POST",
+        "use": "Read host settings or save all three fields together. Showing beta versions does not subscribe you to notifications. <code>channel, show_all_channels, notify_beta, expected</code>. Send the previous values of both switches in <code>expected</code>. If they changed, reload after HTTP 409."
+      },
+      {
         "endpoint": "/api/proxmenux/self-update/run",
         "method": "POST",
-        "use": "Update ProxMenux using the installer for the configured stable or beta channel. It runs in its own systemd unit so the job can survive the proxmenux-monitor service restart performed by the installer."
+        "use": "Confirm the installed and target versions. A channel switch needs separate consent. The job survives the Monitor restart. Poll the status endpoint after HTTP 202. <code>confirm=true, installed, expected_channel, channel, expected_version, confirm_channel_change</code>"
       },
       {
         "endpoint": "/api/proxmenux/self-update/status",
@@ -592,7 +602,7 @@
       {
         "endpoint": "/api/proxmenux/update-status",
         "method": "GET",
-        "use": "Whether ProxMenux Monitor has an update available, current and latest version."
+        "use": "Update indicators for the channels shown on this host."
       },
       {
         "endpoint": "/api/proxmenux/installed-tools",

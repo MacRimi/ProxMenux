@@ -217,7 +217,7 @@ export default async function SystemOverviewTabPage({
       </p>
       <ul className="list-disc pl-6 mb-6 text-gray-800 leading-relaxed space-y-1">
         {refreshItems.map((_, idx) => (
-          <li key={idx}>{t.rich(`refresh.items.${idx}`, { strong })}</li>
+          <li key={idx}>{t.rich(`refresh.items.${idx}`, { strong, code })}</li>
         ))}
       </ul>
 

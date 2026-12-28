@@ -3882,136 +3882,36 @@ class PollingCollector:
     
     # ── ProxMenux update check ────────────────────────────────
     
-    PROXMENUX_VERSION_FILE = '/usr/local/share/proxmenux/version.txt'
-    PROXMENUX_BETA_VERSION_FILE = '/usr/local/share/proxmenux/beta_version.txt'
-    REPO_MAIN_VERSION_URL = 'https://raw.githubusercontent.com/MacRimi/ProxMenux/main/version.txt'
-    REPO_DEVELOP_VERSION_URL = 'https://raw.githubusercontent.com/MacRimi/ProxMenux/develop/beta_version.txt'
-    
     def _check_proxmenux_updates(self):
-        """Check for ProxMenux updates (main and beta channels).
-        
-        Compares local version files with remote GitHub repository versions
-        and emits notifications when updates are available.
-        Uses same 24h interval as system updates.
-        """
-        import urllib.request
-        
+        from proxmenux_version_status import record_updates, version_status
+
         now = time.time()
         if now - self._last_proxmenux_check < self.UPDATE_CHECK_INTERVAL:
             return
-        
         self._last_proxmenux_check = now
-        
-        def read_local_version(path: str) -> str | None:
-            """Read version from local file."""
-            try:
-                if os.path.exists(path):
-                    with open(path, 'r') as f:
-                        return f.read().strip()
-            except Exception:
-                pass
-            return None
-        
-        def read_remote_version(url: str) -> str | None:
-            """Fetch version from remote URL."""
-            try:
-                req = urllib.request.Request(url, headers={'User-Agent': 'ProxMenux-Monitor/1.0'})
-                with urllib.request.urlopen(req, timeout=10) as resp:
-                    return resp.read().decode('utf-8').strip()
-            except Exception:
-                pass
-            return None
-        
-        def version_tuple(v: str) -> tuple:
-            """Convert version string to tuple for comparison."""
-            try:
-                return tuple(int(x) for x in v.split('.'))
-            except Exception:
-                return (0,)
-        
-        def update_config_json(stable: bool = None, stable_version: str = None, 
-                               beta: bool = None, beta_version: str = None):
-            """Update update_available status in config.json."""
-            config_path = Path('/usr/local/share/proxmenux/config.json')
-            try:
-                config = {}
-                if config_path.exists():
-                    with open(config_path, 'r') as f:
-                        config = json.load(f)
-                
-                if 'update_available' not in config:
-                    config['update_available'] = {
-                        'stable': False, 'stable_version': '',
-                        'beta': False, 'beta_version': ''
-                    }
-                
-                if stable is not None:
-                    config['update_available']['stable'] = stable
-                    config['update_available']['stable_version'] = stable_version or ''
-                if beta is not None:
-                    config['update_available']['beta'] = beta
-                    config['update_available']['beta_version'] = beta_version or ''
-                
-                with open(config_path, 'w') as f:
-                    json.dump(config, f, indent=2)
-            except Exception as e:
-                print(f"[PollingCollector] Failed to update config.json: {e}")
-        
+        status = version_status()
         try:
-            # Check main version
-            local_main = read_local_version(self.PROXMENUX_VERSION_FILE)
-            if local_main:
-                remote_main = read_remote_version(self.REPO_MAIN_VERSION_URL)
-                if remote_main and version_tuple(remote_main) > version_tuple(local_main):
-                    # Update config.json with stable update status
-                    update_config_json(stable=True, stable_version=remote_main)
-                    # Only notify if we haven't already notified for this version
-                    if self._notified_proxmenux_version != remote_main:
-                        self._notified_proxmenux_version = remote_main
-                        data = {
-                            'hostname': self._hostname,
-                            'current_version': local_main,
-                            'new_version': remote_main,
-                        }
-                        self._queue.put(NotificationEvent(
-                            'proxmenux_update', 'INFO', data,
-                            source='polling', entity='node', entity_id='',
-                        ))
-                else:
-                    # No update available - reset the flag
-                    update_config_json(stable=False, stable_version='')
-                    self._notified_proxmenux_version = None
-            
-            # Check beta version (only if user has beta file)
-            local_beta = read_local_version(self.PROXMENUX_BETA_VERSION_FILE)
-            if local_beta:
-                remote_beta = read_remote_version(self.REPO_DEVELOP_VERSION_URL)
-                if remote_beta and version_tuple(remote_beta) > version_tuple(local_beta):
-                    # Update config.json with beta update status
-                    update_config_json(beta=True, beta_version=remote_beta)
-                    # Only notify if we haven't already notified for this version
-                    if self._notified_proxmenux_beta_version != remote_beta:
-                        self._notified_proxmenux_beta_version = remote_beta
-                        data = {
-                            'hostname': self._hostname,
-                            'current_version': local_beta,
-                            'new_version': f'{remote_beta} (Beta)',
-                        }
-                        # Use same event_type - single toggle controls both
-                        self._queue.put(NotificationEvent(
-                            'proxmenux_update', 'INFO', data,
-                            source='polling', entity='node', entity_id='',
-                        ))
-                else:
-                    # No beta update available - reset the flag
-                    update_config_json(beta=False, beta_version='')
-                    self._notified_proxmenux_beta_version = None
-            else:
-                # A host that left the beta keeps no beta update pending.
-                update_config_json(beta=False, beta_version='')
-                self._notified_proxmenux_beta_version = None
-        except Exception:
-            pass
+            record_updates(status)
+        except (OSError, ValueError):
+            print("[PollingCollector] Cannot save ProxMenux update flags")
+        for channel, attr in (('stable', '_notified_proxmenux_version'),
+                              ('beta', '_notified_proxmenux_beta_version')):
+            info = status['channels'].get(channel, {})
+            enabled = channel == 'stable' or status['notify_beta']
+            if not enabled or info.get('state') == 'current' or not info:
+                setattr(self, attr, None)
+                continue
+            if info['state'] != 'available' or getattr(self, attr) == info['available']:
+                continue
+            data = {
+                'hostname': self._hostname,
+                'current_version': info['installed'],
+                'new_version': f"{info['available']} ({channel.title()})",
+            }
+            self._queue.put(NotificationEvent(
+                'proxmenux_update', 'INFO', data, source='polling', entity='node', entity_id=channel,
+            ))
+            setattr(self, attr, info['available'])
 
     # ── Post-install function updates check (Sprint 12D) ────────────
 

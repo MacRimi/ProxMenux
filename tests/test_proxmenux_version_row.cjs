@@ -12,6 +12,7 @@ for(const locale of ['en','sk']){
  let value, effects=0
  const exports={}
  vm.runInNewContext(code,{exports,require:name=>{
+  if(name==='./self-update')return { SelfUpdate:()=>null }
   if(name==='react')return {...react,useState:()=>[value,()=>{}],useEffect:()=>{},useRef:()=>({current:null})}
   if(name==='react/jsx-runtime')return require(path.join(app,'node_modules/react/jsx-runtime'))
   if(name==='@radix-ui/react-alert-dialog'||name==='./ui/button')return {}

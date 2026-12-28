@@ -140,6 +140,8 @@ export function HealthStatusModal({ open, onOpenChange, getApiUrl }: HealthStatu
   const [showUpdatesList, setShowUpdatesList] = useState(false)
   const [hostJob, setHostJob] = useState<{ runId: string; resume: boolean; kind: "host" } | null>(null)
   const [hostJobs, setHostJobs] = useState<HostUpdateJob[]>([])
+  const [monitorUpdating, setMonitorUpdating] = useState(false)
+  const hostUpdating = hostJobs.some(job => job.state !== "complete")
   const [resultJobId, setResultJobId] = useState<string | null>(null)
   const healthRequest = useRef<AbortController | null>(null)
   const previousAutoExpanded = useRef<Set<string>>(new Set())
@@ -754,7 +756,7 @@ export function HealthStatusModal({ open, onOpenChange, getApiUrl }: HealthStatu
           if (categoryKey === "updates" && checkKey === "reboot_required" && checkData.status === "INFO") {
             return <RestartAfterUpdate key={checkKey} getApiUrl={getApiUrl}
               unavailable={loading || snapshotUnavailable || !!error}
-              disabled={hostJobs.some(job => job.state !== "complete")} label={formatCheckLabel(checkKey)}
+              disabled={hostUpdating || monitorUpdating} label={formatCheckLabel(checkKey)}
               detail={translateHealthText(checkData.detail)} icon={getStatusIcon(checkData.status, "sm")} />
           }
           const isDismissable = checkData.dismissable === true
@@ -987,7 +989,7 @@ export function HealthStatusModal({ open, onOpenChange, getApiUrl }: HealthStatu
                             {capabilities.update && (
                             <Button
                               size="sm"
-                              disabled={hostJobs.some(job => job.state !== "complete")}
+                              disabled={hostUpdating || monitorUpdating}
                               onClick={() => {
                                 const runId = window.crypto?.randomUUID?.()
                                   || `host-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
@@ -1002,7 +1004,7 @@ export function HealthStatusModal({ open, onOpenChange, getApiUrl }: HealthStatu
                             )}
                           </div>
                         )}
-                        {key === "updates" && <ProxMenuxVersionCard getApiUrl={getApiUrl} />}
+                        {key === "updates" && <ProxMenuxVersionCard getApiUrl={getApiUrl} busy={hostUpdating} onBusyChange={setMonitorUpdating} />}
                       </div>
                     )}
                   </div>
