@@ -7230,6 +7230,30 @@
     "customLinkBindingHelp": "Bind denna länk till en VM eller CT för att lägga till sitt ID +-namn till kortet och hoppa till gästen med ett klick."
   },
   "audit": {
+    "tools": {
+      "title": "LXC-verktyg",
+      "notice": "Inloggade administratörer kan kontrollera varje LXC med Debian eller Ubuntu separat. Bara bekräftade åtgärder gör ändringar. Uppdatera varje rad för att se aktuella resultat. Ändringar kräver en oprivilegierad LXC med systemd.",
+      "inspect": "Kontrollera status",
+      "install": "Installera och aktivera Fail2ban",
+      "risk": "Detta kan installera Fail2ban och nftables samt blockera anslutningar, även din egen. Behåll åtkomst till konsolen.",
+      "enable": "Aktivera Lynis-timern",
+      "disable": "Inaktivera Lynis-timern",
+      "schedule": "Ändringen av lynis.timer gäller direkt och vid uppstart. Schemat anges i containern. En pågående kontroll fortsätter även om timern inaktiveras.",
+      "active": "Aktiv och aktiverad",
+      "inactive": "Inaktiv och inaktiverad",
+      "partial": "Kontrollera startinställningar",
+      "missing": "Inte installerad",
+      "failed": "Misslyckades",
+      "pending": "Installation pågår",
+      "submitted": "Begäran skickad. Uppdatera för att kontrollera.",
+      "jobFailed": "Kontrollera journalctl -u proxmenux-install-fail2ban.service i LXC.",
+      "busy": "Upptagen. Uppdatera innan du försöker igen.",
+      "noTimer": "Lynis-timern är inte tillgänglig",
+      "unchanged": "Redan konfigurerad",
+      "done": "Ändringen har verifierats",
+      "unknown": "Kunde inte verifiera. Kontrollera LXC-status och uppdatera innan du försöker igen.",
+      "bans": "Blockerade adresser"
+    },
     "presentation": {
       "backupAge": "Kopians ålder",
       "backupLimit": "Använd gräns",

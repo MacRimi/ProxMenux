@@ -1,0 +1,128 @@
+"""Explicit, per-container administrative actions, never invoked by an assessment."""
+import re
+import threading
+import time
+
+import audit_lxc
+import guest_exec
+import native_app_discovery as native
+
+# The named transient unit survives a browser disconnect. It also excludes
+# competing installers inside the container. Never replay a request on timeout.
+_INSTALL = r"""
+set -eu
+export DEBIAN_FRONTEND=noninteractive
+if ! dpkg-query -s fail2ban 2>/dev/null | grep -qx 'Status: install ok installed'; then
+    apt-get -o Acquire::Retries=1 update
+    apt-get -y --no-install-recommends --no-remove install fail2ban nftables
+fi
+systemctl enable --now fail2ban.service
+systemctl is-active --quiet fail2ban.service
+"""
+_JOB = "proxmenux-install-fail2ban.service"
+_F2B = "fail2ban.service"
+_TIMER = "lynis.timer"
+_ACTIONS = {
+    "install": ("/usr/bin/systemd-run", "--quiet", "--no-block", "--unit=" + _JOB,
+                "--property=Type=oneshot", "--property=TimeoutStartSec=15min", "/bin/sh", "-ec", _INSTALL),
+    "enable": ("/usr/bin/systemctl", "enable", "--now", _TIMER),
+    "disable": ("/usr/bin/systemctl", "disable", "--now", _TIMER),
+}
+_lock = threading.Lock()
+
+
+def _state(read, unit):
+    output = read(("/usr/bin/systemctl", "show", "--no-pager",
+                   "--property=LoadState,ActiveState,UnitFileState", unit))
+    fields = dict(line.split("=", 1) for line in output.splitlines())
+    if fields.get("LoadState") == "not-found":
+        return "missing"
+    if fields.get("LoadState") != "loaded":
+        return "unknown"
+    state = fields.get("ActiveState")
+    if state == "failed":
+        return "failed"
+    if unit == _JOB and state in ("activating", "active"):
+        return "pending"
+    if state in ("active", "inactive"):
+        if unit != _JOB and fields.get("UnitFileState") != ("enabled" if state == "active" else "disabled"):
+            return "partial"
+        return state
+    return "unknown"
+
+
+def _execute(read, action):
+    job = _state(read, _JOB)
+    fail2ban = _state(read, _F2B)
+    timer = _state(read, _TIMER)
+    if action == "inspect":
+        bans = None
+        if fail2ban in ("active", "partial"):
+            try:
+                bans = audit_lxc.banned_addresses(read(("/usr/bin/fail2ban-client", "banned")))
+            except native.ProbeError:
+                pass
+        return {"job": job, "fail2ban": fail2ban, "timer": timer, "bans": bans}
+    if job in ("pending", "unknown"):
+        return {"result": "busy"}
+    if action == "install":
+        if fail2ban == "active":
+            return {"result": "unchanged"}
+        if job == "failed":
+            read(("/usr/bin/systemctl", "reset-failed", _JOB))
+        read(_ACTIONS[action])
+        return {"result": "submitted"}
+    if timer in ("missing", "unknown"):
+        return {"result": "noTimer"}
+    expected = "active" if action == "enable" else "inactive"
+    if timer == expected:
+        return {"result": "unchanged"}
+    read(_ACTIONS[action])
+    return {"result": "done" if _state(read, _TIMER) == expected else "failed"}
+
+
+def validate(body):
+    if (not isinstance(body, dict) or set(body) != {"target", "action", "confirm"}
+            or not isinstance(body["action"], str) or body["action"] not in (*_ACTIONS, "inspect")
+            or body["confirm"] is not (body["action"] != "inspect")
+            or not isinstance(body["target"], dict) or set(body["target"]) != {"vmid", "identity"}):
+        raise ValueError
+    return next(iter(audit_lxc.selection([body["target"]], "full", None).items()))
+
+
+def run(node, vmid, identity, action):
+    if not _lock.acquire(blocking=False):
+        return {"result": "busy"}
+    try:
+        deadline = time.monotonic() + 12
+        with native._scan_reservation(vmid):
+            system, config = audit_lxc._verify(node, vmid, identity)
+            writable = audit_lxc.privileged(config) is False
+            if action != "inspect" and not writable:
+                return {"result": "unknown"}
+            native._guard(vmid, deadline, native.bounded_run)
+            running, pid = guest_exec.status(vmid)
+            if not running or not pid:
+                raise native.ProbeError("stopped")
+
+            def check():
+                audit_lxc._verify(node, vmid, identity)
+                if guest_exec.status(vmid) != (True, pid):
+                    raise native.ProbeError("changed")
+
+            def read(argv):
+                check()
+                return audit_lxc._read(vmid, argv, deadline)
+
+            release = read(audit_lxc._RELEASE)
+            if re.findall(r"^ID=(.*)$", release, re.M) not in ([system], [f'"{system}"'], [f"'{system}'"]):
+                raise native.ProbeError("unsupported")
+            result = _execute(read, action)
+            check()
+            if action == "inspect":
+                result["writable"] = writable
+            return result
+    except (OSError, ValueError, native.ProbeError):
+        return {"result": "unknown"}
+    finally:
+        _lock.release()

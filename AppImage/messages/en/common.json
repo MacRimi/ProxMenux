@@ -7692,6 +7692,30 @@
     }
   },
   "audit": {
+    "tools": {
+      "title": "LXC tools",
+      "notice": "Signed-in administrators can check each Debian or Ubuntu LXC separately. Only confirmed actions make changes. Refresh each row to see current results. Changes require an unprivileged LXC with systemd.",
+      "inspect": "Check status",
+      "install": "Install and enable Fail2ban",
+      "risk": "This can install Fail2ban and nftables and start blocking connections, including yours. Keep console access available.",
+      "enable": "Enable Lynis timer",
+      "disable": "Disable Lynis timer",
+      "schedule": "This changes the installed lynis.timer now and at boot. Its schedule is defined inside the container. Disabling it does not stop a running scan.",
+      "active": "Active and enabled",
+      "inactive": "Inactive and disabled",
+      "partial": "Check startup settings",
+      "missing": "Not installed",
+      "failed": "Failed",
+      "pending": "Installation in progress",
+      "submitted": "Request submitted. Refresh to verify.",
+      "jobFailed": "Check journalctl -u proxmenux-install-fail2ban.service inside the LXC.",
+      "busy": "Busy. Refresh before retrying.",
+      "noTimer": "No usable Lynis timer",
+      "unchanged": "Already configured",
+      "done": "Change verified",
+      "unknown": "Unable to verify. Check the LXC status and refresh before retrying.",
+      "bans": "Blocked addresses"
+    },
     "presentation": {
       "backupAge": "Backup age",
       "backupLimit": "Limit used",

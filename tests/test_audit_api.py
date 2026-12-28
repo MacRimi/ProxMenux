@@ -114,6 +114,94 @@ class AuditApiTests(unittest.TestCase):
                 self.assertEqual(response.status_code, 403)
             worker.assert_not_called()
 
+    def test_guest_tools_require_admin_identity_and_confirmed_fixed_actions(self):
+        from flask import g, request
+        path = "/api/audit/lxc-tools"
+        target = {"vmid": 101, "identity": "a" * 64}
+        body = {"action": "install", "confirm": True, "target": target}
+
+        @self.app.before_request
+        def sign():
+            if "Authorization" in request.headers:
+                g.identity = {"username": "fixture"}
+
+        self.assertEqual(self.client.post(path, json=body).status_code, 403)
+        self.client.environ_base["HTTP_AUTHORIZATION"] = "Bearer fixture"
+
+        with patch.object(self.routes.audit_lxc_tools, "run") as run, patch.object(
+                self.routes.access_log, "record") as log, patch.object(self.routes.audit_checks, "AuditContext") as ctx:
+            ctx.return_value.node = "fixture"
+            for bad in (None, {}, dict(body, confirm=1), dict(body, confirm=False),
+                        dict(body, action="exec"), dict(body, action="inspect"), dict(body, command="bad"),
+                        dict(body, target=dict(target, tls=True)), dict(body, target=dict(target, vmid="101"))):
+                self.assertEqual(self.client.post(path, json=bad).status_code, 400)
+            run.assert_not_called()
+            log.assert_not_called()
+            run.return_value = {"result": "submitted"}
+            reply = self.client.post(path, json=body)
+            self.assertEqual(reply.headers["Cache-Control"], "no-store")
+            self.assertEqual(reply.json["result"], "submitted")
+            log.assert_called_once_with("lxc.tools", "fixture", "LXC 101",
+                                        {"action": "install", "result": "submitted"}, ok=True, ip="")
+            run.assert_called_once_with("fixture", 101, "a" * 64, "install")
+            run.return_value = {"bans": ["192.0.2.1"]}
+            self.client.post(path, json=dict(body, action="inspect", confirm=False))
+            self.assertEqual(log.call_count, 1)
+
+    def test_lxc_tools_validate_bans_and_never_repeat_install(self):
+        tools = self.routes.audit_lxc_tools
+        parse = tools.audit_lxc.banned_addresses
+        self.assertEqual(parse("[{'ssh': ['192.0.2.1']}, {'other': ['192.0.2.1', '2001:db8::1']}]\n"),
+                         ["192.0.2.1", "2001:db8::1"])
+        for bad in ("", "[]", "[{'ssh': ['<invalid>']}]\n", "[{'ssh': ['192.0.2.1', 'bad']}]\n"):
+            self.assertIsNone(parse(bad))
+        from unittest.mock import Mock
+        for state, action, result in (
+                (["missing", "active", "active"], "install", "unchanged"),
+                (["pending", "missing", "inactive"], "install", "busy"),
+                (["missing", "inactive", "active"], "enable", "unchanged"),
+                (["missing", "inactive", "inactive"], "disable", "unchanged"),
+                (["missing", "inactive", "missing"], "enable", "noTimer")):
+            with patch.object(tools, "_state", side_effect=state):
+                read = Mock()
+                self.assertEqual(tools._execute(read, action), {"result": result})
+                read.assert_not_called()
+        for action in ("enable", "disable"):
+            target = "active" if action == "enable" else "inactive"
+            with patch.object(tools, "_state", side_effect=["missing", "active", "partial", target]):
+                read = Mock()
+                self.assertEqual(tools._execute(read, action), {"result": "done"})
+                read.assert_called_once_with(tools._ACTIONS[action])
+        read = Mock(return_value="LoadState=loaded\nActiveState=failed\n")
+        self.assertEqual(tools._state(read, tools._JOB), "failed")
+        read = Mock()
+        with patch.object(tools, "_state", side_effect=["failed", "missing", "missing"]):
+            self.assertEqual(tools._execute(read, "install"), {"result": "submitted"})
+            self.assertEqual(read.call_count, 2)
+            self.assertIn("--no-block", read.call_args.args[0])
+            self.assertIn("--property=TimeoutStartSec=15min", read.call_args.args[0])
+
+    def test_lxc_tools_refuse_privileged_changed_busy_or_stopped_container(self):
+        tools = self.routes.audit_lxc_tools
+        with patch.object(tools.native, "_scan_reservation"), patch.object(tools.native, "_guard") as guard, \
+                patch.object(tools.audit_lxc, "_verify") as verify, patch.object(tools.guest_exec, "status") as status, \
+                patch.object(tools.audit_lxc, "_read") as read:
+            def refused():
+                self.assertEqual(tools.run("node", 101, "a" * 64, "install"), {"result": "unknown"})
+                read.assert_not_called()
+            for config in ("", "unprivileged: 0", "unprivileged: invalid"):
+                verify.return_value = "debian", config
+                refused()
+            verify.return_value = "debian", "unprivileged: 1"
+            status.return_value = False, ""
+            refused()
+            status.side_effect = [(True, "2"), (True, "3")]
+            refused()
+            guard.side_effect = tools.native.ProbeError("guest_busy")
+            refused()
+            verify.side_effect = tools.native.ProbeError("changed")
+            refused()
+
     def test_vm_targets_are_explicit_and_never_merged_with_lxc(self):
         target = {"vmid": 200, "identity": "a" * 64}
         body = {"vm_targets": [target]}

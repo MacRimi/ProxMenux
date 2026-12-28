@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Loader2 } from "lucide-react"
 import { fetchApi } from "../lib/api-config"
 import { useT } from "../lib/i18n/provider"
@@ -85,4 +85,104 @@ export function AuditLxc({ vm, onClose, onRun }: { vm: boolean; onClose: () => v
       </DialogContent>
     </Dialog>
   )
+}
+
+type ToolAction = "install" | "enable" | "disable"
+type Inspection = { writable: boolean; job: string; fail2ban: string; timer: string; bans: string[] | null }
+type ToolResult = { result: string } | Inspection
+
+// The live view never enters the assessment, report or session cache.
+export function LxcTools({ onClose }: { onClose: () => void }) {
+  const t = useT()
+  const label = (name: string) => t(`audit.tools.${name}`)
+  const [inventory, setInventory] = useState<Choice[] | null>(null)
+  const inFlight = useRef(false)
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const [rows, setRows] = useState<Record<number, ToolResult>>({})
+  const [confirm, setConfirm] = useState<{ item: Choice; action: ToolAction } | null>(null)
+  useEffect(() => {
+    let active = true
+    fetchApi<{ targets: Choice[] }>("/api/audit/lxc-targets").then(data => {
+      if (active) setInventory(data.targets)
+    }).catch(() => { if (active) setFailed(true) })
+    return () => { active = false }
+  }, [])
+
+  async function run({ vmid, identity }: Choice, action: ToolAction | "inspect") {
+    if (inFlight.current) return
+    inFlight.current = true
+    setConfirm(null)
+    setBusy(true)
+    try {
+      const row = await fetchApi<ToolResult>("/api/audit/lxc-tools", {
+        method: "POST", body: JSON.stringify({ target: { vmid, identity }, action, confirm: action !== "inspect" }),
+      })
+      setRows(old => ({ ...old, [vmid]: row }))
+    } catch {
+      setRows(old => ({ ...old, [vmid]: { result: "unknown" } }))
+    } finally { inFlight.current = false; setBusy(false) }
+  }
+
+  const addresses = new Map<string, string[]>()
+  for (const [id, row] of Object.entries(rows)) {
+    if ("bans" in row) for (const address of row.bans ?? []) {
+      addresses.set(address, [...(addresses.get(address) ?? []), id])
+    }
+  }
+  return <Dialog open onOpenChange={open => {
+    if (!open && !busy) {
+      if (confirm) setConfirm(null)
+      else onClose()
+    }
+  }}>
+    <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
+      <DialogHeader>
+        <DialogTitle>{label("title")}</DialogTitle>
+        <DialogDescription>{label("notice")}</DialogDescription>
+      </DialogHeader>
+      {confirm ? <>
+        <p className="text-sm break-words">LXC {confirm.item.vmid} · {confirm.item.name} — {label(confirm.action)}</p>
+        <p className="text-sm text-muted-foreground">{label(confirm.action === "install" ? "risk" : "schedule")}</p>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => setConfirm(null)}>{t("actions.cancel")}</Button>
+          <Button className="whitespace-normal h-auto" onClick={() => run(confirm.item, confirm.action)}>{label(confirm.action)}</Button>
+        </DialogFooter>
+      </> : <>
+        {busy && <Loader2 role="status" aria-label={t("app.loading")} className="size-4 animate-spin" />}
+        {failed ? <p role="alert">{t("audit.lxc.unavailable")}</p> : !inventory ? t("app.loading") : !inventory.length ? t("audit.lxc.empty") :
+          inventory.map(item => {
+            const row = rows[item.vmid]
+            const button = (action: ToolAction) => <Button variant="outline" size="sm" disabled={busy}
+              className="h-auto whitespace-normal" onClick={() => setConfirm({ item, action })}>{label(action)}</Button>
+            return <section key={item.vmid} className="space-y-2 rounded-md border p-3 text-sm">
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <strong className="break-all">LXC {item.vmid} · {item.name || item.os}</strong>
+                <Button variant="outline" size="sm" disabled={busy} onClick={() => run(item, "inspect")}>
+                  {row ? t("actions.refresh") : label("inspect")}
+                </Button>
+              </div>
+              {row && ("result" in row ? <p role="status">{label(row.result)}</p> : <>
+                <p>Fail2ban · {label(row.fail2ban)} · {label("bans")} {row.bans?.length ?? "—"}</p>
+                <p>lynis.timer · {label(row.timer)}</p>
+                {row.job === "failed" && <p role="alert">{label("jobFailed")}</p>}
+                {row.job === "pending" ? <p>{label("pending")}</p> : row.writable &&
+                  <div className="flex flex-wrap gap-2">
+                    {row.fail2ban !== "active" && button("install")}
+                    {row.timer !== "missing" && row.timer !== "unknown" && <>
+                      {row.timer !== "active" && button("enable")}
+                      {row.timer !== "inactive" && button("disable")}
+                    </>}
+                  </div>}
+              </>)}
+            </section>
+          })}
+        {addresses.size > 0 && <section className="text-sm break-all">
+          <h3 className="font-semibold">{label("bans")}</h3>
+          {Array.from(addresses, ([address, ids]) => <p key={address}>{address} · LXC {ids.join(", ")}</p>)}
+        </section>}
+        <DialogFooter><Button variant="outline" disabled={busy} onClick={onClose}>{t("actions.close")}</Button></DialogFooter>
+      </>}
+    </DialogContent>
+  </Dialog>
 }

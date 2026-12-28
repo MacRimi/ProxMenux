@@ -74,6 +74,9 @@ export function AccessLog() {
     if (typeof d.scope === "string") parts.push(label(`accessLog.scopes.${d.scope}`, d.scope))
     if (typeof d.rules === "number") parts.push(t("accessLog.rules", { count: d.rules }))
     if (typeof d.subjects === "number") parts.push(t("accessLog.subjects", { count: d.subjects }))
+    if (event.event === "lxc.tools") {
+      parts.push(t(`audit.tools.${d.action}`), t(`audit.tools.${d.result}`))
+    }
     return parts
   }
 
@@ -106,7 +109,7 @@ export function AccessLog() {
         {events.map(event => (
           <div key={event.id} className="rounded-lg border border-border p-3 text-sm space-y-1">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="font-medium">{label(`accessLog.events.${event.event}`, event.event)}</span>
+              <span className="font-medium">{event.event === "lxc.tools" ? t("audit.tools.title") : label(`accessLog.events.${event.event}`, event.event)}</span>
               {!event.ok && (
                 <Badge variant="outline" className="text-red-500 border-red-500/40">
                   {t(event.event === "access.refused" ? "accessLog.refused" : "accessLog.failed")}

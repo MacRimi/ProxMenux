@@ -449,6 +449,8 @@ class Enforcement(unittest.TestCase):
         import flask_audit_routes as audit
 
         inventory, run = "/api/audit/lxc-targets", "/api/audit/run"
+        tools = "/api/audit/lxc-tools"
+        self.client.application.add_url_rule(tools, "tools", audit.lxc_tools, methods=["POST"])
         vms = "/api/audit/vm-targets"
         self.client.application.add_url_rule(vms, "vms", audit.vm_targets, methods=["GET"])
         self.client.application.add_url_rule(inventory, "targets", audit.lxc_targets, methods=["GET"])
@@ -464,12 +466,14 @@ class Enforcement(unittest.TestCase):
                 with self.as_profile(role):
                     self.assertEqual(self.call("GET", inventory), 403)
                     self.assertEqual(self.call("GET", vms), 403)
+                    self.assertEqual(self.call("POST", tools, json={}), 403)
                     self.assertEqual(self.call("POST", run, json={"vm_targets": []}), 403)
                     self.assertEqual(self.call("POST", run, json={"lxc_targets": []}), 403)
             context.assert_not_called()
             with self.as_profile("admin"):
                 self.assertEqual(self.call("GET", inventory), 200)
                 self.assertEqual(self.call("GET", vms), 200)
+                self.assertEqual(self.call("POST", tools, json={}), 400)
                 self.assertEqual(self.call("POST", run, json={"lxc_targets": []}), 400)
             start.assert_not_called()
 

@@ -7230,6 +7230,30 @@
     "customLinkBindingHelp": "Liez ce lien à une VM ou un CT pour ajouter son ID et son nom à la carte et accéder à l'invité en un clic."
   },
   "audit": {
+    "tools": {
+      "title": "Outils LXC",
+      "notice": "Les administrateurs connectés peuvent vérifier chaque LXC Debian ou Ubuntu séparément. Seules les actions confirmées apportent des modifications. Actualisez chaque ligne pour voir les résultats actuels. Les modifications nécessitent un LXC non privilégié avec systemd.",
+      "inspect": "Vérifier l’état",
+      "install": "Installer et activer Fail2ban",
+      "risk": "Cette action peut installer Fail2ban et nftables et bloquer des connexions, y compris la vôtre. Gardez un accès à la console.",
+      "enable": "Activer le minuteur Lynis",
+      "disable": "Désactiver le minuteur Lynis",
+      "schedule": "La modification de lynis.timer prend effet immédiatement et au démarrage. Le calendrier est défini dans le conteneur. Une analyse en cours continue après désactivation.",
+      "active": "Actif et activé",
+      "inactive": "Inactif et désactivé",
+      "partial": "Vérifier le démarrage",
+      "missing": "Non installé",
+      "failed": "Échec",
+      "pending": "Installation en cours",
+      "submitted": "Demande envoyée. Actualisez pour vérifier.",
+      "jobFailed": "Consultez journalctl -u proxmenux-install-fail2ban.service dans le LXC.",
+      "busy": "Occupé. Actualisez avant de réessayer.",
+      "noTimer": "Minuteur Lynis indisponible",
+      "unchanged": "Déjà configuré",
+      "done": "Modification vérifiée",
+      "unknown": "Vérification impossible. Vérifiez l’état du LXC et actualisez avant de réessayer.",
+      "bans": "Adresses bloquées"
+    },
     "presentation": {
       "backupAge": "Ancienneté de la copie",
       "backupLimit": "Limite utilisée",

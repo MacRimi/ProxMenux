@@ -482,6 +482,18 @@ def lynis_summary(ctx, targets, guest_type, read):
 
 
 def _jail_counts(text):
+    return _parse_bans(text, None)
+
+
+def banned_addresses(text):
+    # For the administrator's live view only. Never include these in an audit.
+    addresses = set()
+    if _parse_bans(text, addresses) is None:
+        return None
+    return sorted(addresses)
+
+
+def _parse_bans(text, addresses):
     # The client prints a list of single-entry dictionaries, not JSON.
     # Accept only that flat format. Never evaluate guest text, invoke a
     # command with a returned name, or keep names/addresses in the report.
@@ -508,6 +520,8 @@ def _jail_counts(text):
                 if network in seen:
                     return None
                 seen.add(network)
+                if addresses is not None:
+                    addresses.add(str(network.network_address if network.prefixlen == network.max_prefixlen else network))
                 bans += 1
     return (len(names), bans)
 

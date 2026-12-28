@@ -7230,6 +7230,30 @@
     "customLinkBindingHelp": "Binden Sie diesen Link an eine VM oder CT, um die ID + den Namen der Karte hinzuzufügen und mit einem Klick zum Gast zu springen."
   },
   "audit": {
+    "tools": {
+      "title": "LXC-Werkzeuge",
+      "notice": "Angemeldete Administratoren können jeden Debian- oder Ubuntu-LXC einzeln prüfen. Nur bestätigte Aktionen ändern etwas. Jede Zeile lässt sich aktualisieren. Änderungen erfordern einen unprivilegierten LXC mit systemd.",
+      "inspect": "Status prüfen",
+      "install": "Fail2ban installieren und aktivieren",
+      "risk": "Dies kann Fail2ban und nftables installieren und auch die eigene Verbindung sperren. Halte den Konsolenzugriff bereit.",
+      "enable": "Lynis-Timer aktivieren",
+      "disable": "Lynis-Timer deaktivieren",
+      "schedule": "Die Änderung gilt für lynis.timer sofort und beim Systemstart. Der Zeitplan liegt im Container. Laufende Prüfungen werden beim Deaktivieren fortgesetzt.",
+      "active": "Aktiv und aktiviert",
+      "inactive": "Inaktiv und deaktiviert",
+      "partial": "Starteinstellungen prüfen",
+      "missing": "Nicht installiert",
+      "failed": "Fehlgeschlagen",
+      "pending": "Installation läuft",
+      "submitted": "Anfrage gesendet. Zum Prüfen aktualisieren.",
+      "jobFailed": "Im LXC journalctl -u proxmenux-install-fail2ban.service prüfen.",
+      "busy": "Belegt. Vor dem nächsten Versuch aktualisieren.",
+      "noTimer": "Lynis-Timer nicht verfügbar",
+      "unchanged": "Bereits eingerichtet",
+      "done": "Änderung bestätigt",
+      "unknown": "Prüfung nicht möglich. Vor dem nächsten Versuch LXC-Status prüfen und aktualisieren.",
+      "bans": "Gesperrte Adressen"
+    },
     "presentation": {
       "backupAge": "Alter der Sicherung",
       "backupLimit": "Verwendeter Grenzwert",

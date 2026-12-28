@@ -47,7 +47,7 @@ function render(locale, findings, status = 'partial', profile = 'full', admin = 
     './audit-evidence': load(path.join(app,'components/audit-evidence.tsx')),
     './audit-finding-data': load(path.join(app,'components/audit-finding-data.tsx')),
     '../lib/audit-presentation': load(path.join(app,'lib/audit-presentation.ts')),
-    '../lib/access': {useAccess: () => ({capabilities: require('./access-fixture.cjs').withAreas({admin})})},
+    '../lib/access': {useAccess: () => ({mode: 'password', capabilities: require('./access-fixture.cjs').withAreas({admin})})},
   };
   const module = {exports: {}};
   new Function('require', 'module', 'exports', compiled)(name => imports[name] || appRequire(name), module, module.exports);
@@ -72,6 +72,9 @@ for (const locale of ['en', 'es', 'de', 'fr', 'it', 'pt', 'ru', 'sk', 'sv']) {
   assert(html.includes(action));
   assert(!render(locale, [], 'complete', 'security').html.includes(action));
   assert(!render(locale, [], 'complete', 'full', false).html.includes(action));
+  const tools = esc(t('audit.tools.title'));
+  assert(html.includes(tools));
+  assert(!render(locale, [], 'complete', 'full', false).html.includes(tools));
   const vmAction = esc(t('audit.vm.run'));
   assert(html.includes(vmAction));
   assert(!render(locale, [], 'complete', 'security').html.includes(vmAction));
@@ -224,7 +227,7 @@ for (const locale of ['en', 'es', 'de', 'fr', 'it', 'pt', 'ru', 'sk', 'sv']) {
     react: {...React, useState: () => [state.shift(), () => {}], useCallback: cb => cb, useEffect: () => {}},
     './ui/badge': {Badge: ({children}) => React.createElement('span', null, children)},
     './ui/button': {}, '../lib/api-config': {},
-    '../lib/access': {useAccess: () => ({capabilities: {admin: false}})},
+    '../lib/access': {useAccess: () => ({mode: 'password', capabilities: {admin: false}})},
     '../lib/i18n/provider': {useT: () => t, useI18n: () => ({language: locale})},
   };
   new Function('require', 'module', 'exports', comparisonCode)(

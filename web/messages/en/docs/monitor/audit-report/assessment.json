@@ -23,6 +23,9 @@
         },
         {
           "p": "In Full audit or Quick diagnosis, choose <strong>Assess with LXC checks</strong> to check up to eight Debian or Ubuntu containers for kernel images, incomplete packages, Docker Engine packages in privileged containers, failed or repeatedly restarting systemd services, out-of-memory kills, TCP listeners on all interfaces, empty passwords, nftables input chains, the global SSH root policy, failure messages in entries tagged as OpenSSH, Fail2ban and existing Lynis reports. Only administrators can select containers, for this run only. Stopped or unreadable containers are marked unverified. The report flags releases whose standard support has ended or will end within 90 days. If the date is unknown, check the host’s distro-info-data package. Expand the Fail2ban finding to compare the service state, jails and active bans for each selected container at the time of the assessment. Each ban counts once per jail."
+        },
+        {
+          "p": "<strong>LXC tools</strong> · Signed-in administrators can check each Debian or Ubuntu LXC separately. Only confirmed actions make changes. Refresh each row to see current results. Changes require an unprivileged LXC with systemd. Install and enable Fail2ban — This can install Fail2ban and nftables and start blocking connections, including yours. Keep console access available. Enable Lynis timer / Disable Lynis timer — This changes the installed lynis.timer now and at boot. Its schedule is defined inside the container. Disabling it does not stop a running scan."
         }
       ]
     },
@@ -45,7 +48,7 @@
           }
         },
         {
-          "p": "In Full audit or Quick diagnosis, administrators can choose <strong>Assess with VM checks</strong> instead of LXC checks. Select up to eight running Linux VMs with the QEMU guest agent enabled. The selection applies to one run only."
+          "p": "In Full audit or Quick diagnosis, administrators can choose <strong>Assess with VM checks</strong> instead of LXC checks. Select up to eight running Linux VMs with the QEMU guest agent enabled. The selection applies to one run only. The VM checks also examine TCP listeners on all interfaces and nftables input chains."
         },
         {
           "p": "The contents of each document are described in <reportsLink>Reports and comparisons</reportsLink>."

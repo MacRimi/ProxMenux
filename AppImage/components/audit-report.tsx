@@ -16,7 +16,7 @@ import {
 import { fetchApi } from "../lib/api-config"
 import { useT } from "../lib/i18n/provider"
 import { AuditPolicy } from "./audit-policy"
-import { AuditLxc, type LxcTarget } from "./audit-lxc"
+import { AuditLxc, LxcTools, type LxcTarget } from "./audit-lxc"
 import { AuditChanges } from "./audit-changes"
 import { AuditComparison, type LxcActivity } from "./audit-comparison"
 import { Label } from "./ui/label"
@@ -112,7 +112,7 @@ const STALE_AFTER_DAYS = 30
 const SUMMARY_BADGE_CLASS = "h-6 gap-1.5 whitespace-nowrap px-2.5 py-0 text-xs"
 
 export function AuditReport() {
-  const { capabilities } = useAccess()
+  const { capabilities, mode } = useAccess()
   const t = useT()
   const { language } = useI18n()
   // Assessment and inventory answer different questions and are
@@ -143,6 +143,7 @@ export function AuditReport() {
   }>(null)
   const [selector, setSelector] = useState<"lxc" | "vm" | null>(null)
   const [building, setBuilding] = useState(false)
+  const [tools, setTools] = useState(false)
 
   const loadRun = useCallback(async (runId: string) => {
     try {
@@ -572,6 +573,11 @@ export function AuditReport() {
                     {t("audit.vm.run")}
                   </Button>
                 </>}
+              {capabilities.admin && (mode === "password" || mode === "proxmox") && (
+                <Button variant="outline" disabled={running} onClick={() => setTools(true)}>
+                  {t("audit.tools.title")}
+                </Button>
+              )}
               <Button onClick={() => startRun()} disabled={running}
                 className="bg-blue-600 hover:bg-blue-700 text-white disabled:opacity-60">
                 {running
@@ -842,6 +848,7 @@ export function AuditReport() {
         })}
       </div>
 
+      {tools && <LxcTools onClose={() => setTools(false)} />}
       {selector && <AuditLxc key={selector} vm={selector === "vm"} onClose={() => setSelector(null)}
         onRun={items => startRun(selector === "vm" ? { vm_targets: items } : { lxc_targets: items })} />}
       <Dialog open={lynisPrompt !== null} onOpenChange={(o) => !o && setLynisPrompt(null)}>

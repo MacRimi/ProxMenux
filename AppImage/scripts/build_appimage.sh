@@ -275,6 +275,7 @@ cp "$SCRIPT_DIR/audit_store.py" "$APP_DIR/usr/bin/" 2>/dev/null || echo "⚠️ 
 cp "$SCRIPT_DIR/audit_checks.py" "$APP_DIR/usr/bin/" 2>/dev/null || echo "⚠️  audit_checks.py not found"
 cp "$SCRIPT_DIR/audit_vm.py" "$APP_DIR/usr/bin/"
 cp "$SCRIPT_DIR/audit_lxc.py" "$APP_DIR/usr/bin/"
+cp "$SCRIPT_DIR/audit_lxc_tools.py" "$APP_DIR/usr/bin/"
 cp "$SCRIPT_DIR/audit_lxc_activity.py" "$APP_DIR/usr/bin/"
 cp "$SCRIPT_DIR/audit_profiles.py" "$APP_DIR/usr/bin/" 2>/dev/null || echo "⚠️  audit_profiles.py not found"
 cp "$SCRIPT_DIR/audit_policy.py" "$APP_DIR/usr/bin/" 2>/dev/null || echo "⚠️  audit_policy.py not found"

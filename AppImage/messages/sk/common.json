@@ -7381,6 +7381,30 @@
     }
   },
   "audit": {
+    "tools": {
+      "title": "Nástroje LXC",
+      "notice": "Prihlásení správcovia môžu skontrolovať každý LXC s Debianom alebo Ubuntu samostatne. Zmeny vykonajú len potvrdené akcie. Aktuálne výsledky získate obnovením každého riadka. Zmeny vyžadujú neprivilegovaný LXC so systemd.",
+      "inspect": "Skontrolovať stav",
+      "install": "Nainštalovať a povoliť Fail2ban",
+      "risk": "Táto akcia môže nainštalovať Fail2ban a nftables a zablokovať aj vaše pripojenie. Zachovajte si prístup ku konzole.",
+      "enable": "Povoliť časovač Lynis",
+      "disable": "Zakázať časovač Lynis",
+      "schedule": "Zmena lynis.timer platí ihneď aj pri štarte. Plán je nastavený v kontajneri. Vypnutím sa prebiehajúca kontrola nepreruší.",
+      "active": "Aktívny a povolený",
+      "inactive": "Neaktívny a zakázaný",
+      "partial": "Overte nastavenia spustenia",
+      "missing": "Nenainštalované",
+      "failed": "Zlyhanie",
+      "pending": "Prebieha inštalácia",
+      "submitted": "Žiadosť bola odoslaná. Obnovte údaje na overenie.",
+      "jobFailed": "V LXC skontrolujte journalctl -u proxmenux-install-fail2ban.service.",
+      "busy": "Obsadené. Pred ďalším pokusom obnovte údaje.",
+      "noTimer": "Časovač Lynis nie je dostupný",
+      "unchanged": "Už nastavené",
+      "done": "Zmena overená",
+      "unknown": "Overenie zlyhalo. Pred ďalším pokusom skontrolujte stav LXC a obnovte údaje.",
+      "bans": "Blokované adresy"
+    },
     "presentation": {
       "backupAge": "Vek zálohy",
       "backupLimit": "Použitý limit",
