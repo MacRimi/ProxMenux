@@ -107,7 +107,7 @@
       "<strong>Carte réseau</strong> — résumé toutes les 59 s et graphique du trafic toutes les 60 s pour la période sélectionnée.",
       "<strong>Actualisation manuelle</strong> — le bouton Actualiser de l'en-tête recharge immédiatement tous les panneaux.",
       "<strong>Mises à jour disponibles</strong> — le nombre affiché dans la carte Informations système suit les listes de paquets que Proxmox actualise une fois par jour ; <strong>Vérifier maintenant</strong>, à côté du nombre et dans la liste des paquets, les actualise à la demande pour les profils disposant de l'autorisation de mise à jour, sans rien installer.",
-      "<strong>ProxMenux</strong> — ouvrez le panneau d’état depuis l’en-tête et développez Mises à jour. Si vous avez le droit de mettre à jour, vérifiez le canal et la version avant de confirmer. L’installation continue sur l’hôte pendant le redémarrage de Monitor. Si la connexion ne revient pas, vérifiez <code>systemctl status proxmenux-action-self-update.service</code> sur l’hôte avant de réessayer."
+      "<strong>ProxMenux</strong> — ouvrez le panneau d’état depuis l’en-tête et développez Mises à jour. Si vous avez le droit de mettre à jour, vérifiez le canal et la version avant de confirmer. L’installation continue sur l’hôte pendant le redémarrage de Monitor. Si la connexion ne revient pas, vérifiez <code>systemctl status proxmenux-action-self-update.service</code> sur l’hôte avant de réessayer. Dans Paramètres → Divers, choisissez séparément l’affichage des deux canaux et les notifications bêta pour l’hôte. En version stable, les deux options sont désactivées par défaut. En bêta, les deux canaux restent visibles et les notifications sont activées par défaut."
     ]
   },
   "dataCollected": {

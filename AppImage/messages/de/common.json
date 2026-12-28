@@ -3476,7 +3476,7 @@
       "betaHint": "Im Beta-Kanal sind immer beide Kanäle sichtbar. Das Ändern der Benachrichtigungen installiert keine Updates.",
       "updatesConflict": "Die Update-Einstellungen wurden an anderer Stelle geändert. Es wurde nichts gespeichert. Prüfe vor dem nächsten Versuch die aktuellen Werte.",
       "allChannels": "Updates aus dem stabilen Kanal und dem Beta-Kanal anzeigen",
-      "notifyBeta": "Bei einer neuen Beta-Version benachrichtigen",
+      "notifyBeta": "Benachrichtigungen zu neuen Betaversionen senden",
       "loadUpdatesFailed": "Die Update-Einstellungen konnten nicht geladen werden."
     },
     "storageDisplay": {

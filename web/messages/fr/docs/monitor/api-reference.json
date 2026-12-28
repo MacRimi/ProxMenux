@@ -173,7 +173,7 @@
       {
         "endpoint": "/api/proxmenux/self-update/preferences",
         "method": "GET / POST",
-        "use": "Consultez les réglages de l’hôte ou enregistrez les trois champs ensemble. Afficher les versions bêta n’active pas les notifications. <code>channel, show_all_channels, notify_beta, expected</code> (HTTP 409)"
+        "use": "Consultez les réglages de l’hôte ou enregistrez les trois champs ensemble. Afficher les versions bêta n’active pas les notifications. <code>channel, show_all_channels, notify_beta, expected</code>. Envoyez les valeurs précédentes des deux options dans <code>expected</code>. Rechargez les réglages après une réponse HTTP 409."
       },
       {
         "endpoint": "/api/proxmenux/self-update/run",

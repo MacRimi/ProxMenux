@@ -107,7 +107,7 @@
       "<strong>Cartão de rede</strong> — resumo a cada 59 s e gráfico de tráfego a cada 60 s no período ativo.",
       "<strong>Atualização manual</strong> — o botão Atualizar no cabeçalho volta a carregar todos os painéis imediatamente.",
       "<strong>Atualizações disponíveis</strong> — a contagem no cartão Informações do sistema segue as listas de pacotes que o Proxmox atualiza uma vez por dia; <strong>Verificar agora</strong>, ao lado da contagem e na lista de pacotes, atualiza-as sob demanda para perfis com permissão de atualização, sem instalar nada.",
-      "<strong>ProxMenux</strong> — abra o painel de estado no cabeçalho e expanda Atualizações. Se tiver permissão para atualizar, verifique o canal e a versão antes de confirmar. A instalação continua no host enquanto o Monitor reinicia. Se a conexão não for restabelecida, verifique <code>systemctl status proxmenux-action-self-update.service</code> no host antes de tentar novamente."
+      "<strong>ProxMenux</strong> — abra o painel de estado no cabeçalho e expanda Atualizações. Se tiver permissão para atualizar, verifique o canal e a versão antes de confirmar. A instalação continua no host enquanto o Monitor reinicia. Se a conexão não for restabelecida, verifique <code>systemctl status proxmenux-action-self-update.service</code> no host antes de tentar novamente. Em Configurações → Diversos, escolha separadamente se deseja exibir os dois canais e enviar notificações beta para o host. No canal estável, as duas opções ficam desativadas por padrão. Na versão beta, os dois canais ficam sempre visíveis e as notificações são ativadas por padrão."
     ]
   },
   "dataCollected": {

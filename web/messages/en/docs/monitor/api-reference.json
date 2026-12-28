@@ -173,7 +173,7 @@
       {
         "endpoint": "/api/proxmenux/self-update/preferences",
         "method": "GET / POST",
-        "use": "Read host settings or save all three fields together. Showing beta versions does not subscribe you to notifications. <code>channel, show_all_channels, notify_beta, expected</code> (HTTP 409)"
+        "use": "Read host settings or save all three fields together. Showing beta versions does not subscribe you to notifications. <code>channel, show_all_channels, notify_beta, expected</code>. Send the previous values of both switches in <code>expected</code>. If they changed, reload after HTTP 409."
       },
       {
         "endpoint": "/api/proxmenux/self-update/run",

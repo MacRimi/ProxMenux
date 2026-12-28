@@ -47,7 +47,8 @@ class ReleaseTest(unittest.TestCase):
 
     def test_same_channel_and_acknowledged_switch(self):
         self.assertEqual(self.request(), 202)
-        self.assertIn('/run/proxmenux-host-update.lock', self.run.call_args.args[1])
+        self.assertEqual(self.run.call_args.args[1][:6],
+                         ['/usr/bin/flock', '-n', '-E', '75', '--close', release.LOCK])
         self.assertEqual(self.run.call_args.args[1][-4:], ['stable', '1.3.0', 'stable', '1.3.1'])
         self.assertEqual(self.request(channel='beta', confirm_channel_change=True), 202)
         self.assertEqual(self.run.call_args.args[1][-2:], ['beta', '1.3.1'])

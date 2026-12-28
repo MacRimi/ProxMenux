@@ -173,7 +173,7 @@
       {
         "endpoint": "/api/proxmenux/self-update/preferences",
         "method": "GET / POST",
-        "use": "Leggi le impostazioni del nodo o salva i tre campi insieme. Mostrare le versioni beta non attiva le notifiche. <code>channel, show_all_channels, notify_beta, expected</code> (HTTP 409)"
+        "use": "Leggi le impostazioni del nodo o salva i tre campi insieme. Mostrare le versioni beta non attiva le notifiche. <code>channel, show_all_channels, notify_beta, expected</code>. Invia i valori precedenti delle due opzioni in <code>expected</code>. Dopo una risposta HTTP 409, ricarica le impostazioni."
       },
       {
         "endpoint": "/api/proxmenux/self-update/run",

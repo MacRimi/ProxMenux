@@ -173,7 +173,7 @@
       {
         "endpoint": "/api/proxmenux/self-update/preferences",
         "method": "GET / POST",
-        "use": "Hosteinstellungen lesen oder alle drei Felder gemeinsam speichern. Die Anzeige von Betaversionen aktiviert keine Benachrichtigungen. <code>channel, show_all_channels, notify_beta, expected</code> (HTTP 409)"
+        "use": "Hosteinstellungen lesen oder alle drei Felder gemeinsam speichern. Die Anzeige von Betaversionen aktiviert keine Benachrichtigungen. <code>channel, show_all_channels, notify_beta, expected</code>. Die bisherigen Werte beider Optionen in <code>expected</code> senden. Bei HTTP 409 die Einstellungen erneut laden."
       },
       {
         "endpoint": "/api/proxmenux/self-update/run",

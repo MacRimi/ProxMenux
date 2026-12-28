@@ -3476,7 +3476,7 @@
       "betaHint": "Sur le canal bêta, les deux canaux restent visibles. Modifier les notifications n’installe aucune mise à jour.",
       "updatesConflict": "Les préférences de mise à jour ont été modifiées ailleurs. Rien n’a été enregistré. Vérifiez les valeurs actuelles avant de réessayer.",
       "allChannels": "Afficher les mises à jour des canaux stable et bêta",
-      "notifyBeta": "Me prévenir dès qu’une nouvelle version bêta est disponible",
+      "notifyBeta": "Envoyer des notifications pour les nouvelles versions bêta",
       "loadUpdatesFailed": "Impossible de charger les préférences de mise à jour."
     },
     "storageDisplay": {

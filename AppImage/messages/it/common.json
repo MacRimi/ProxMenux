@@ -3476,7 +3476,7 @@
       "betaHint": "Sul canale beta vengono sempre mostrati entrambi i canali. Modificare le notifiche non installa aggiornamenti.",
       "updatesConflict": "Le preferenze di aggiornamento sono state modificate altrove. Nessuna modifica salvata. Controlla i valori attuali prima di riprovare.",
       "allChannels": "Mostra gli aggiornamenti dei canali stabile e beta",
-      "notifyBeta": "Avvisami quando è disponibile una nuova versione beta",
+      "notifyBeta": "Invia notifiche per le nuove versioni beta",
       "loadUpdatesFailed": "Impossibile caricare le preferenze di aggiornamento."
     },
     "storageDisplay": {

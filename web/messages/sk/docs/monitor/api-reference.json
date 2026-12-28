@@ -173,7 +173,7 @@
       {
         "endpoint": "/api/proxmenux/self-update/preferences",
         "method": "GET / POST",
-        "use": "Zobrazte nastavenia uzla alebo uložte všetky tri polia naraz. Zobrazenie beta verzií nezapína upozornenia. <code>channel, show_all_channels, notify_beta, expected</code> (HTTP 409)"
+        "use": "Zobrazte nastavenia uzla alebo uložte všetky tri polia naraz. Zobrazenie beta verzií nezapína upozornenia. <code>channel, show_all_channels, notify_beta, expected</code>. Pošlite pôvodné hodnoty oboch možností v <code>expected</code>. Po odpovedi HTTP 409 znova načítajte nastavenia."
       },
       {
         "endpoint": "/api/proxmenux/self-update/run",
