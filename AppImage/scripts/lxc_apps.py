@@ -5111,12 +5111,12 @@ def refresh_all_apps(force: bool = False, notify: bool = True, max_age: Optional
     return n
 
 
-def _summarise_app(app: dict) -> dict:
+def _summarise_app(app: dict, record: dict | None = None) -> dict:
     """Compact summary used by /api/vms to decorate LXC rows without
     forcing the frontend to fetch the full sidecar. Includes ports
     so the modal header can render clickable web links inline."""
     state = app.get("state") or {}
-    return {
+    summary = {
         "id": app.get("id"),
         "name": app.get("name"),
         "installed_via": app.get("installed_via"),
@@ -5163,6 +5163,10 @@ def _summarise_app(app: dict) -> dict:
         "latest_image_created": state.get("latest_image_created"),
         "latest_digest": state.get("latest_digest"),
     }
+    verification = _oci_app_verification(app, record)
+    if verification:
+        summary["verification"] = verification
+    return summary
 
 
 def get_category_presets() -> list:
@@ -5355,8 +5359,10 @@ def get_active_apps() -> dict:
         apps = sidecar.get("apps") or []
         if not apps:
             continue
+        record = (_read_oci_record(vmid)
+                  if any(a.get("installed_via") == "oci_image" for a in apps) else None)
         out[str(vmid)] = [
-            {**_summarise_app(a), 'state_revision': sidecar.get('_revision'),
+            {**_summarise_app(a, record), 'state_revision': sidecar.get('_revision'),
              'registration_mismatch': bool(sidecar.get('registration_mismatch'))}
             for a in apps
         ]
@@ -5960,6 +5966,106 @@ def _oci_catalog_stamp() -> tuple:
         return path, os.stat(path).st_mtime
     except OSError:
         return path, 0.0
+
+
+_VERIFICATION_REPORT = re.compile(
+    r"^https://github\.com/MacRimi/ProxMenux/"
+    r"(?:issues/[0-9]+|discussions/[0-9]+(?:#discussioncomment-[0-9]+)?)$")
+_verification_lock = threading.Lock()
+_verification_cache: tuple[str, int, dict | None] = ("", -1, None)
+_oci_catalog_apps_cache: tuple[tuple, dict] | None = None
+_oci_catalog_apps_lock = threading.Lock()
+
+
+def oci_catalog_verification_entries():
+    """The real tests recorded in verification.json of the catalog in use,
+    the same record the CLI applies to its index before showing Verified."""
+    global _verification_cache
+    path = os.path.join(oci_catalog_dir(), "verification.json")
+    try:
+        mtime = os.stat(path).st_mtime_ns
+    except OSError:
+        return None
+    with _verification_lock:
+        if _verification_cache[0] == path and _verification_cache[1] == mtime:
+            return _verification_cache[2]
+    try:
+        with open(path, encoding="utf-8") as handle:
+            data = json.load(handle)
+    except (OSError, ValueError):
+        return None
+    entries = data.get("applications") if isinstance(data, dict) else None
+    entries = entries if isinstance(entries, dict) else None
+    with _verification_lock:
+        _verification_cache = (path, mtime, entries)
+    return entries
+
+
+def oci_community_test(value) -> dict | None:
+    if not isinstance(value, dict) or not value.get("by"):
+        return None
+    details = {}
+    for key in ("by", "date", "digest", "scenario"):
+        text = value.get(key)
+        if isinstance(text, str) and text.strip():
+            details[key] = text.strip()
+    report = value.get("report")
+    if isinstance(report, str) and _VERIFICATION_REPORT.fullmatch(report):
+        details["report"] = report
+    return details if details.get("by") else None
+
+
+def oci_verification_details(item: dict, entries) -> dict | None:
+    if entries is None:
+        laboratory = item.get("template_status") == "laboratory-validated"
+        community = oci_community_test(item.get("community_tested"))
+    else:
+        entry = entries.get(str(item.get("id") or ""))
+        entry = entry if isinstance(entry, dict) else {}
+        laboratory = (item.get("template_status") == "laboratory-validated"
+                      or (entry.get("status") == "laboratory-validated"
+                          and bool(item.get("automatic_install_candidate"))))
+        community = oci_community_test(entry.get("community_tested"))
+    if not laboratory and not community:
+        return None
+    return {"laboratory": laboratory, **({"community": community} if community else {})}
+
+
+def _oci_catalog_applications() -> dict:
+    """Catalog index entries keyed by both application id and template id."""
+    global _oci_catalog_apps_cache
+    stamp = _oci_catalog_stamp()
+    with _oci_catalog_apps_lock:
+        if _oci_catalog_apps_cache and _oci_catalog_apps_cache[0] == stamp:
+            return _oci_catalog_apps_cache[1]
+    apps: dict = {}
+    try:
+        with open(stamp[0], encoding="utf-8") as handle:
+            for item in (json.load(handle) or {}).get("applications", []):
+                if not isinstance(item, dict):
+                    continue
+                for key in (item.get("template_id"), item.get("id")):
+                    if isinstance(key, str) and key:
+                        apps.setdefault(key, item)
+    except (OSError, ValueError, TypeError):
+        pass
+    with _oci_catalog_apps_lock:
+        _oci_catalog_apps_cache = (stamp, apps)
+    return apps
+
+
+def _oci_app_verification(app: dict, record: dict | None) -> dict | None:
+    """The tests of the catalog recipe an installed application was made from.
+    The main container of a stack stands for the stack. A definition of the
+    user is not verified because it is named like a catalog application."""
+    if app.get("installed_via") != "oci_image" or not record or _oci_secondary_member(record):
+        return None
+    stack = record.get("stack") if isinstance(record.get("stack"), dict) else {}
+    recipe = stack.get("template") or record.get("template")
+    if not isinstance(recipe, dict) or (recipe.get("proxmox") or {}).get("custom_definition"):
+        return None
+    item = _oci_catalog_applications().get(str(recipe.get("id") or ""))
+    return oci_verification_details(item, oci_catalog_verification_entries()) if item else None
 
 
 def _oci_catalog_icons() -> dict:
