@@ -142,7 +142,7 @@ class AuditApiTests(unittest.TestCase):
             self.assertEqual(reply.headers["Cache-Control"], "no-store")
             self.assertEqual(reply.json["result"], "submitted")
             log.assert_called_once_with("lxc.tools", "fixture", "LXC 101",
-                                        {"action": "install", "result": "submitted"}, ok=True, ip="")
+                                        {"action": "install", "result": "submitted"}, ok=True)
             run.assert_called_once_with("fixture", 101, "a" * 64, "install")
             run.return_value = {"bans": ["192.0.2.1"]}
             self.client.post(path, json=dict(body, action="inspect", confirm=False))

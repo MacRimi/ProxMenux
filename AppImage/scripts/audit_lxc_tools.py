@@ -9,15 +9,25 @@ import native_app_discovery as native
 
 # The named transient unit survives a browser disconnect. It also excludes
 # competing installers inside the container. Never replay a request on timeout.
+# The package defaults of Debian 12 and Ubuntu 22.04 need auth.log and iptables:
+# take those of Debian 13. The jail.local of the user still overrides them.
+# No "$" or "%" in the script: systemd-run expands them.
 _INSTALL = r"""
 set -eu
 export DEBIAN_FRONTEND=noninteractive
 if ! dpkg-query -s fail2ban 2>/dev/null | grep -qx 'Status: install ok installed'; then
     apt-get -o Acquire::Retries=1 update
-    apt-get -y --no-install-recommends --no-remove install fail2ban nftables
+    mkdir -p /etc/fail2ban/jail.d
+    [ -e /etc/fail2ban/jail.d/proxmenux.conf ] || printf '[DEFAULT]\nbanaction = nftables\nbanaction_allports = nftables[type=allports]\n\n[sshd]\nbackend = systemd\njournalmatch = _SYSTEMD_UNIT=ssh.service + _COMM=sshd\n' > /etc/fail2ban/jail.d/proxmenux.conf
+    apt-get -y --no-install-recommends --no-remove install fail2ban nftables python3-systemd
 fi
 systemctl enable --now fail2ban.service
-systemctl is-active --quiet fail2ban.service
+# The unit is Type=simple: only a reply proves that its configuration loaded.
+for attempt in 1 2 3 4 5 6 7 8 9 10; do
+    sleep 1
+    if fail2ban-client ping >/dev/null 2>&1; then exit 0; fi
+done
+exit 1
 """
 _JOB = "proxmenux-install-fail2ban.service"
 _F2B = "fail2ban.service"

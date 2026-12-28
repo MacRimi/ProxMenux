@@ -163,7 +163,7 @@ def lxc_tools():
         status = result["result"]
         access_log.record("lxc.tools", g.identity["username"], f"LXC {vmid}",
                           {"action": body["action"], "result": status},
-                          ok=status in ("done", "submitted", "unchanged"), ip="")
+                          ok=status in ("done", "submitted", "unchanged"))
     response = jsonify(success=True, **result)
     response.headers["Cache-Control"] = "no-store"
     return response
