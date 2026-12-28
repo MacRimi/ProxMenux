@@ -50,6 +50,7 @@ PYTHON_FILES = (
     "tests/test_fastfetch_config_generation.py",
     "tests/test_notification_active_payloads.py",
     "tests/test_proxmenux_update_flags.py",
+    "tests/test_cli_release_header.py",
     "tests/test_guest_snapshots.py",
     "AppImage/scripts/tests/test_guest_snapshot_delivery.py",
     "tests/test_security_health_notifications.py",
