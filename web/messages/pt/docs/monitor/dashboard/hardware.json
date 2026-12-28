@@ -152,7 +152,7 @@
   "fans": {
     "heading": "Ventiladores do sistema",
     "subHeading": "(condicional)",
-    "body": "RPM de cada ventoinha com minigráfico, se suportado. Sem dados individuais apresenta uma única leitura da ventoinha do chassis."
+    "body": "O Monitor mostra a velocidade de cada ventoinha detectada. Se <code>sensors</code> não retornar dados, o Monitor lê as RPM em <code>/sys/class/hwmon/hwmon*/fan*_input</code>. As leituras de IPMI são independentes. Se as ventoinhas de um controlador ITE 86/87 não aparecerem aí, verifique se o kernel do host suporta o modelo exato do chip e se o respectivo driver está ativo. O Monitor não instala drivers nem força identificadores de chips."
   },
   "ups": {
     "heading": "Status do no-break",

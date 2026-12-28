@@ -173,7 +173,7 @@
   "fans": {
     "heading": "System Fans",
     "subHeading": "(conditional)",
-    "body": "Per-fan RPM with a small sparkline (when supported). On boards without per-fan reporting the section falls back to a single chassis-fan reading."
+    "body": "Monitor shows the speed of each reported fan. If <code>sensors</code> returns no output, Monitor reads RPM from <code>/sys/class/hwmon/hwmon*/fan*_input</code>. IPMI readings are independent. If an ITE 86/87 controller has no fan inputs there, check that the host kernel supports the exact chip and that its driver is active. Monitor does not install drivers or force chip IDs."
   },
   "ups": {
     "heading": "UPS Status",

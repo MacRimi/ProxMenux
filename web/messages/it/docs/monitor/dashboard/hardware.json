@@ -153,7 +153,7 @@
   "fans": {
     "heading": "Ventole sistema",
     "subHeading": "(condizionale)",
-    "body": "RPM di ogni ventola con minigrafico, se supportato. Senza dati individuali mostra una sola lettura della ventola del telaio."
+    "body": "Monitor mostra la velocità di ogni ventola rilevata. Se <code>sensors</code> non restituisce nulla, Monitor legge i giri al minuto da <code>/sys/class/hwmon/hwmon*/fan*_input</code>. Le letture IPMI sono indipendenti. Se mancano le ventole di un controller ITE 86/87, verifica che il kernel dell’host supporti il modello esatto del chip e che il driver sia attivo. Monitor non installa driver e non forza gli ID dei chip."
   },
   "ups": {
     "heading": "Stato UPS",

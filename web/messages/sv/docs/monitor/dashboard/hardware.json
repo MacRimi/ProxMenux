@@ -152,7 +152,7 @@
   "fans": {
     "heading": "Systemfläktar",
     "subHeading": "(villkorligt)",
-    "body": "Varvtal per fläkt med minidiagram när det stöds. Utan individuella värden visas en enda avläsning för chassifläkten."
+    "body": "Monitor visar varvtalet för varje identifierad fläkt. Om <code>sensors</code> inte ger några utdata läser Monitor antalet varv per minut från <code>/sys/class/hwmon/hwmon*/fan*_input</code>. IPMI rapporterar mätvärden separat. Om fläktarna för en ITE 86/87-styrenhet saknas där bör du kontrollera att värdsystemets kärna stöder den exakta kretsmodellen och att drivrutinen är aktiv. Monitor installerar inga drivrutiner och tvingar inte fram något krets-ID."
   },
   "ups": {
     "heading": "UPS-status",

@@ -7981,9 +7981,9 @@ def identify_fan(sensor_name, adapter, chip_name=None):
 def _parse_sensor_fans(sensors_output):
     """Parse fan entries from `sensors` output. Extracted for reuse between
     get_hardware_info (static full payload) and get_hardware_live_info (live endpoint)."""
-    fans = []
     if not sensors_output:
-        return fans
+        return hardware_sysfs.fan_readings()
+    fans = []
     for current_chip, current_adapter, sensor_name, value_part in hardware_sysfs.iter_sensor_readings(sensors_output):
         if 'RPM' in value_part:
             rpm_match = re.search(r'([\d.]+)\s*RPM', value_part)
