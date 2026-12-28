@@ -3,6 +3,7 @@ Flask Authentication Routes
 Provides REST API endpoints for authentication management
 """
 
+import json
 import logging
 import logging.handlers
 import os
@@ -161,11 +162,26 @@ def _tokens_owner(username, scope):
 
 auth_bp = Blueprint('auth', __name__)
 
+def monitor_default_language(path="/usr/local/share/proxmenux/config.json"):
+    """Read the current TUI preference without exposing the configuration."""
+    try:
+        with open(path, encoding="utf-8") as stream:
+            config = json.load(stream)
+    except (OSError, ValueError):
+        return None
+    if isinstance(config, dict) and config.get("monitor_language_source") == "tui":
+        code = config.get("language")
+        if code in ("en", "de", "es", "fr", "it", "pt", "sk", "sv", "ru"):
+            return code
+    return None
+
+
 @auth_bp.route('/api/auth/status', methods=['GET'])
 def auth_status():
     """Get current authentication status"""
     try:
         status = auth_manager.get_auth_status()
+        status["default_language"] = monitor_default_language()
         # The sign-in page names the Proxmox accounts of this host before anyone
         # is signed in, so it reads the product here rather than /api/platform.
         try:

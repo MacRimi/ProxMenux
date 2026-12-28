@@ -2731,6 +2731,7 @@
       "alerts": "Varningar"
     },
     "interfaceLanguage": {
+      "automatic": "Automatiskt",
       "title": "Gränssnittsspråk",
       "description": "Välj språket som används av Monitor-panelen.",
       "label": "Språk på instrumentpanelen",

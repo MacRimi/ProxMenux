@@ -2884,6 +2884,7 @@
       "alerts": "Alertas"
     },
     "interfaceLanguage": {
+      "automatic": "Automático",
       "title": "Idioma de la interfaz",
       "description": "Elige el idioma utilizado por el panel de Monitor.",
       "label": "Idioma del panel",

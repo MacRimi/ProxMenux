@@ -17,12 +17,12 @@
     "intro": "Choose the language used by the <strong>web Monitor</strong>. The change is applied immediately to the current interface; it does not restart the service and does not alter the language used by ProxMenux shell menus.",
     "items": [
       "ProxMenux Monitor currently offers English, German, Spanish, French, Italian, Portuguese, Slovak and Swedish.",
-      "On the first visit, the Monitor uses the browser language when it is supported; otherwise it falls back to English.",
+      "Automatic uses the browser language by default. Settings → Change Language → Monitor language source in the shell can make it follow the menu instead, even before sign-in.",
       "Changing the selection updates the page language and synchronizes other open tabs from the same browser profile.",
       "If a translated key is missing, only that text falls back to English instead of rendering a broken placeholder."
     ],
     "scopeTitle": "Browser-local preference",
-    "scopeBody": "The selection is stored in <code>localStorage</code> under <code>proxmenux-ui-language</code>. It is therefore specific to this browser profile and device, not a node-wide setting. Each user can choose a different Monitor language."
+    "scopeBody": "An existing browser choice takes precedence. Choose Automatic to remove it. The selection is stored in <code>localStorage</code> under <code>proxmenux-ui-language</code>. It is therefore specific to this browser profile and device, not a node-wide setting. Each user can choose a different Monitor language."
   },
   "navigationOrder": {
     "heading": "Navigation order",
@@ -295,7 +295,7 @@
       {
         "card": "Interface Language",
         "endpoint": "localStorage",
-        "source": "Browser preference <code>proxmenux-ui-language</code>, initially derived from the browser locale when no saved choice exists."
+        "source": "<code>proxmenux-ui-language</code> — An existing browser choice takes precedence. Choose Automatic to remove it."
       },
       {
         "card": "Navigation order",

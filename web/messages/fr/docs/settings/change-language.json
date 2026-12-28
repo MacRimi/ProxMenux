@@ -12,7 +12,7 @@
   },
   "intro": {
     "title": "Ce que c'est",
-    "body": "Un dialogue répertorie les huit langues prises en charge. ProxMenux enregistre votre choix dans <code>config.json</code> sous <code>.language</code>, puis relance <code>config_menu.sh</code> pour l'appliquer immédiatement."
+    "body": "Un dialogue répertorie les huit langues prises en charge. ProxMenux enregistre votre choix dans <code>config.json</code> sous <code>.language</code>, puis relance <code>config_menu.sh</code> pour l'appliquer immédiatement. Dans Changer de langue, choisissez la source de la langue de Monitor. Utilisez la langue du navigateur par défaut ou celle du menu ProxMenux. Rechargez Monitor après la modification."
   },
   "warn": {
     "title": "Disponible sur chaque installation",

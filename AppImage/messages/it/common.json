@@ -2731,6 +2731,7 @@
       "alerts": "Avvisi"
     },
     "interfaceLanguage": {
+      "automatic": "Automatico",
       "title": "Lingua interfaccia",
       "description": "Scegli la lingua della dashboard Monitor.",
       "label": "Lingua dashboard",

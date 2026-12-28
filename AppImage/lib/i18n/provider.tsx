@@ -16,24 +16,13 @@ type TranslationParams = Record<string, string | number>
 
 interface I18nContextValue {
   language: LanguageCode
-  setLanguage: (language: LanguageCode) => void
+  preference: LanguageCode | null
+  setLanguage: (language: LanguageCode | null) => void
+  setDefaultLanguage: (value: string | null | undefined) => void
   t: (key: string, params?: TranslationParams) => string
 }
 
 const I18nContext = createContext<I18nContextValue | null>(null)
-
-function getInitialLanguage(): LanguageCode {
-  if (typeof window === "undefined") return DEFAULT_LANGUAGE
-
-  try {
-    const stored = window.localStorage.getItem(LANGUAGE_STORAGE_KEY)
-    if (isSupportedLanguage(stored)) return stored
-  } catch {
-    // localStorage may be unavailable in private browsing.
-  }
-
-  return detectBrowserLanguage()
-}
 
 function getMessage(messages: MessageTree, key: string): string | undefined {
   const value = key.split(".").reduce<unknown>((cursor, segment) => {
@@ -54,38 +43,44 @@ function interpolate(template: string, params?: TranslationParams): string {
 }
 
 export function I18nProvider({ children }: { children: React.ReactNode }) {
-  const [language, setLanguageState] = useState<LanguageCode>(DEFAULT_LANGUAGE)
-  const [isHydrated, setIsHydrated] = useState(false)
+  const [preference, setPreference] = useState<LanguageCode | null>(null)
+  const [fallback, setFallback] = useState<LanguageCode>(DEFAULT_LANGUAGE)
+  const language = preference ?? fallback
 
-  useEffect(() => {
-    setLanguageState(getInitialLanguage())
-    setIsHydrated(true)
+  const setDefaultLanguage = useCallback((value: string | null | undefined) => {
+    setFallback(isSupportedLanguage(value) ? value : detectBrowserLanguage())
   }, [])
 
   useEffect(() => {
-    if (!isHydrated) return
-
-    document.documentElement.lang = language
+    setDefaultLanguage(null)
     try {
-      window.localStorage.setItem(LANGUAGE_STORAGE_KEY, language)
+      // Older versions saved automatic and explicit choices under the same key.
+      const saved = window.localStorage.getItem(LANGUAGE_STORAGE_KEY)
+      if (isSupportedLanguage(saved)) setPreference(saved)
     } catch {
-      // Best-effort; the in-memory language still works for this session.
+      // The session still works without storage.
     }
-  }, [isHydrated, language])
-
-  useEffect(() => {
     const onStorage = (event: StorageEvent) => {
-      if (event.key === LANGUAGE_STORAGE_KEY && isSupportedLanguage(event.newValue)) {
-        setLanguageState(event.newValue)
+      if (event.key === LANGUAGE_STORAGE_KEY || event.key === null) {
+        setPreference(isSupportedLanguage(event.newValue) ? event.newValue : null)
       }
     }
-
     window.addEventListener("storage", onStorage)
     return () => window.removeEventListener("storage", onStorage)
-  }, [])
+  }, [setDefaultLanguage])
 
-  const setLanguage = useCallback((nextLanguage: LanguageCode) => {
-    setLanguageState(nextLanguage)
+  useEffect(() => {
+    document.documentElement.lang = language
+  }, [language])
+
+  const setLanguage = useCallback((choice: LanguageCode | null) => {
+    setPreference(choice)
+    try {
+      if (choice === null) window.localStorage.removeItem(LANGUAGE_STORAGE_KEY)
+      else window.localStorage.setItem(LANGUAGE_STORAGE_KEY, choice)
+    } catch {
+      // Best-effort persistence.
+    }
   }, [])
 
   const t = useCallback(
@@ -97,7 +92,8 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
     [language],
   )
 
-  const value = useMemo<I18nContextValue>(() => ({ language, setLanguage, t }), [language, setLanguage, t])
+  const value = useMemo<I18nContextValue>(() => ({ language, preference, setLanguage, setDefaultLanguage, t }),
+    [language, preference, setLanguage, setDefaultLanguage, t])
 
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>
 }

@@ -2731,6 +2731,7 @@
       "alerts": "Warnungen"
     },
     "interfaceLanguage": {
+      "automatic": "Automatisch",
       "title": "Anzeigesprache",
       "description": "Wählen Sie die Sprache für das Monitor-Dashboard.",
       "label": "Dashboard-Sprache",

@@ -2882,6 +2882,7 @@
       "alerts": "Upozornenia"
     },
     "interfaceLanguage": {
+      "automatic": "Automaticky",
       "title": "Jazyk rozhrania",
       "description": "Vyberte jazyk používaný v paneli Monitor.",
       "label": "Jazyk rozhrania",
