@@ -34,15 +34,15 @@ on:
       - 'AppImage/scripts/permissions.py'
       - 'AppImage/scripts/pve_auth.py'
       - 'AppImage/scripts/flask_*.py'
-      - 'AppImage/scripts/build_appimage.sh'
       - 'AppImage/scripts/tests/test_oidc.py'
       - 'AppImage/scripts/tests/test_catalog_collections.py'
       - 'AppImage/scripts/tests/test_catalog_collections_routes.py'
       - 'AppImage/scripts/tests/test_script_socket_and_readers.py'
       - 'AppImage/scripts/tests/test_access_modes.py'
       - 'AppImage/scripts/tests/test_pve_auth.py'
-      - 'AppImage/scripts/tests/test_permissions.py'
       - 'AppImage/scripts/tests/test_users.py'
+      - 'AppImage/scripts/build_appimage.sh'
+      - 'AppImage/scripts/tests/test_permissions.py'
       - '.github/workflows/test-oidc.yml'
   workflow_dispatch:
 
