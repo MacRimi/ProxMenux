@@ -38,6 +38,8 @@ import lxc_hardware as hardware
 import oci_usb_passthrough as usb_passthrough
 
 HOOK = OCI_REMOTE / 'nvidia_lxc_mount_lab.sh'
+# Written by intel_igpu_sriov.sh while ProxMenux manages SR-IOV on the iGPU.
+SRIOV_STATE = Path('/usr/local/share/proxmenux/igpu-sriov.conf')
 HOOK_DIRECTORY = Path('/usr/local/lib/proxmenux/oci')
 CAPABILITIES = 'compute,utility,video'
 
@@ -221,11 +223,29 @@ def usb_identifiers(path, sysroot=Path('/sys'), identity=None):
         raise LxcError('resource_unavailable') from None
 
 
-def device_policy(path, identity, sysroot=Path('/sys')):
+def managed_sriov_pf(state=SRIOV_STATE):
+    """The PCI address of the iGPU whose SR-IOV ProxMenux manages, or None."""
+    try:
+        lines = state.read_text().splitlines()
+    except (OSError, UnicodeError):
+        return None
+    value = None
+    for line in lines:
+        key, _, found = line.strip().partition('=')
+        if key == 'PF':
+            value = found.strip().strip('"\'').lower()
+    if value and not value.startswith('0000:'):
+        value = '0000:' + value
+    return value if value and re.fullmatch(r'[0-9a-f]{4}:[0-9a-f]{2}:[0-9a-f]{2}\.[0-7]', value) else None
+
+
+def device_policy(path, identity, sysroot=Path('/sys'), sriov_state=SRIOV_STATE):
     """Keep the existing GPU helper's VF/active-PF/VFIO exclusion policy.
 
     Unlike its broad globs, selection binds one kernel node. Accelerator nodes
     without an unambiguous PCI parent are not advertised as safe passthrough.
+    The PF whose SR-IOV ProxMenux manages is shared through its own nodes,
+    as add_gpu_lxc.sh shares it; its VFs stay refused.
     """
     if path.startswith(('/dev/bus/usb/', '/dev/ttyUSB', '/dev/ttyACM')):
         usb_identifiers(path,sysroot,identity)
@@ -250,6 +270,8 @@ def device_policy(path, identity, sysroot=Path('/sys')):
         if pci is None or (pci/'physfn').is_symlink() or (pci/'physfn').exists():
             raise LxcError('resource_unavailable')
         count = (pci/'sriov_numvfs').read_text().strip() if (pci/'sriov_numvfs').exists() else '0'
+        if count != '0' and pci.name.lower() == managed_sriov_pf(sriov_state):
+            count = '0'
         if count != '0' or (pci/'driver').resolve(strict=True).name == 'vfio-pci':
             raise LxcError('resource_unavailable')
     except (OSError, ValueError, RuntimeError):

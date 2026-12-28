@@ -141,7 +141,7 @@
   "installOptions": {
     "heading": "Možnosti inštalácie Linuxu",
     "officialHeading": "Oficiálna ISO (tradičná inštalácia)",
-    "officialBody": "ProxMenux obsahuje vybraný zoznam oficiálnych ISO Linuxu. Vyberte jedno a skript ho stiahne zo zrkadlového servera distribúcie do <code>/var/lib/vz/template/iso</code>, potom ho pripojí k VM.",
+    "officialBody": "Vyberte oficiálny obraz ISO Linuxu. Ak obrazy ISO podporuje viacero aktívnych úložísk Proxmoxu, vyberte jedno z nich. ProxMenux použije existujúci obraz alebo ho stiahne priamo do zvoleného úložiska a potom ho pripojí k VM.",
     "officialImageAlt": "Výber distribúcie Linuxu",
     "officialImageCaption": "Výber distribúcie Linuxu",
     "localHeading": "Miestne ISO",

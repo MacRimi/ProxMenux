@@ -151,7 +151,7 @@ export function PBSPanel({ localOnly = false, view = "all" }: { localOnly?: bool
       <Button variant="outline" size="sm" disabled={isLoading || !selected} onClick={() => mutate()}>
         <RefreshCw className={`mr-2 h-4 w-4 ${isLoading ? "animate-spin" : ""}`} />{t("pbs.refresh")}
       </Button>
-      {capabilities.backup && (<Button variant="outline" size="sm" onClick={() => openManage()}>
+      {capabilities.admin && (<Button variant="outline" size="sm" onClick={() => openManage()}>
         <Settings2 className="mr-2 h-4 w-4" />{t("pbs.manage")}
       </Button>)}
     </div>}
@@ -169,7 +169,7 @@ export function PBSPanel({ localOnly = false, view = "all" }: { localOnly?: bool
             <span className="block truncate text-sm font-medium text-foreground">{row.name}</span>
             <span className="block break-all font-mono text-xs text-muted-foreground">{row.url}</span>
           </span>
-          {capabilities.backup && (<Button size="sm" className="bg-blue-600 text-white hover:bg-blue-700"
+          {capabilities.admin && (<Button size="sm" className="bg-blue-600 text-white hover:bg-blue-700"
             onClick={() => openManage({ ...emptyForm, name: row.name, url: row.url, fingerprint: row.fingerprint })}>
             {t("pbs.connect")}
           </Button>)}

@@ -61,6 +61,9 @@ export default async function AddGpuToLxcPage({
   const nvidiaLink = (chunks: React.ReactNode) => (
     <Link href="/docs/hardware/nvidia-host" className="text-blue-700 hover:underline">{chunks}</Link>
   )
+  const sriovLink = (chunks: React.ReactNode) => (
+    <Link href="/docs/hardware/igpu-sriov" className="text-blue-700 hover:underline">{chunks}</Link>
+  )
 
   return (
     <div>
@@ -181,7 +184,7 @@ export default async function AddGpuToLxcPage({
           <p className="mb-3 text-gray-800">{t("walkthrough.preflight.intro")}</p>
           <ul className="list-disc pl-6 space-y-1 text-gray-800 mb-3">
             {preflightItems.map((_, idx) => (
-              <li key={idx}>{t.rich(`walkthrough.preflight.items.${idx}`, { strong, code, switchLink })}</li>
+              <li key={idx}>{t.rich(`walkthrough.preflight.items.${idx}`, { strong, code, switchLink, sriovLink })}</li>
             ))}
           </ul>
         </Steps.Step>

@@ -204,6 +204,11 @@
         "tail": "— che cosa fa l'interruttore in linea su ogni scheda GPU all'host."
       },
       {
+        "label": "SR-IOV su iGPU Intel",
+        "href": "/docs/hardware/igpu-sriov",
+        "tail": " — cosa cambiano sull’host le azioni SR-IOV della scheda della iGPU Intel."
+      },
+      {
         "label": "Installare Coral TPU sull'host",
         "href": "/docs/hardware/install-coral-tpu-host",
         "tail": " — installazione del modulo kernel e del runtime Coral."

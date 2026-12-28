@@ -1,0 +1,257 @@
+{
+  "meta": {
+    "title": "SR-IOV pre Intel iGPU | Dokumentácia ProxMenux",
+    "description": "Rozdelenie jednej Intel iGPU až na 7 virtuálnych GPU a priradenie každej z nich k VM v Proxmoxe, pričom host si ponechá fyzickú iGPU a môže ju naďalej zdieľať s LXC. ProxMenux používa ovládač xe z jadra: nastaví dva parametre zavádzania, pri každom štarte vytvorí virtuálne GPU a priradí ich k VM."
+  },
+  "header": {
+    "title": "SR-IOV pre Intel iGPU",
+    "description": "Až 7 virtuálnych GPU z jednej integrovanej GPU Intel, každá priradená k jednej VM. Fyzická iGPU zostáva hostu, takže ju možno naďalej zdieľať s kontajnermi LXC. Všetko beží na ovládači xe, ktorý je súčasťou jadra Proxmox VE: bez modulu DKMS a bez kódu tretích strán.",
+    "section": "Hardvér: grafické karty a Coral TPU"
+  },
+  "intro": {
+    "title": "Čo táto funkcia robí",
+    "body": "SR-IOV umožňuje jednému zariadeniu PCI ponúknuť popri svojej <strong>fyzickej funkcii</strong> (PF) niekoľko <strong>virtuálnych funkcií</strong> (VF). Na podporovanej Intel iGPU je PF <code>0000:00:02.0</code> a VF sa zobrazia ako <code>0000:00:02.1</code> až <code>0000:00:02.7</code>. Každá VF je samostatné zariadenie PCI vo vlastnej skupine IOMMU a možno ju priradiť jednej VM. VF nemá obrazový výstup: k VM, ktorá ju používa, sa pristupuje cez vzdialenú plochu alebo SSH, nie cez monitor pripojený k hostu."
+  },
+  "compare": {
+    "heading": "SR-IOV v porovnaní s ostatnými možnosťami GPU",
+    "intro": "ProxMenux ponúka tri spôsoby, ako používať Intel iGPU. Riešia rôzne potreby a odovzdanie celej iGPU sa nedá kombinovať so SR-IOV.",
+    "headerFeature": "Vlastnosť",
+    "headerVf": "Virtuálna GPU SR-IOV (táto stránka)",
+    "headerWhole": "Odovzdanie celej iGPU",
+    "headerLxc": "Zdieľanie s LXC",
+    "rows": [
+      {
+        "feature": "Host naďalej používa iGPU",
+        "vf": "Áno",
+        "whole": "Nie",
+        "lxc": "Áno"
+      },
+      {
+        "feature": "Viac VM naraz",
+        "vf": "Áno, až 7 (jedna VF na VM)",
+        "whole": "Nie, jedna VM",
+        "lxc": "Netýka sa"
+      },
+      {
+        "feature": "Kontajnery LXC môžu používať iGPU",
+        "vf": "Áno, cez fyzickú iGPU",
+        "whole": "Nie",
+        "lxc": "Áno"
+      },
+      {
+        "feature": "Obrazový výstup (HDMI / DisplayPort)",
+        "vf": "Nie, len vzdialená plocha",
+        "whole": "Možný, závisí od hardvéru",
+        "lxc": "Len na hoste"
+      },
+      {
+        "feature": "Požiadavky vo VM alebo v kontajneri",
+        "vf": "Ovládač s podporou VF",
+        "whole": "Bežný ovládač GPU",
+        "lxc": "Aktuálny multimediálny ovládač pre ovládač jadra xe"
+      }
+    ]
+  },
+  "prereqs": {
+    "title": "Skôr než začnete",
+    "host": "<strong>Host Proxmox VE x86_64.</strong> Proxmox Backup Server, hosty ARM a GPU AMD alebo NVIDIA táto funkcia nepodporuje.",
+    "kernel": "<strong>Jadro 7.0 alebo novšie</strong> s modulom xe, ktorý má parameter <code>max_vfs</code>. ProxMenux kontroluje bežiace jadro a staršie odmietne.",
+    "kernelCheck": "uname -r; modinfo -p xe | grep max_vfs",
+    "platform": "<strong>Intel iGPU podporovanej platformy</strong> (pozrite zoznam nižšie) na adrese PCI <code>0000:00:02.0</code>.",
+    "platformCheck": "lspci -nn -s 00:02.0",
+    "iommu": "<strong>VT-d zapnuté vo firmvéri.</strong> Každá VF potrebuje vlastnú skupinu IOMMU, aby ju bolo možné priradiť k VM. Ak IOMMU v Linuxe ešte nie je aktívne, ProxMenux pridá parametre jadra, ktoré ho zapnú. Ak firmvér ponúka voľbu SR-IOV, musí byť tiež zapnutá.",
+    "iommuCheck": "ls /sys/kernel/iommu_groups/ | wc -l"
+  },
+  "platforms": {
+    "heading": "Podporované platformy",
+    "intro": "Zoznam vychádza z platforiem, ktoré ovládač xe v Linuxe 7.0 označuje ako podporujúce SR-IOV. ProxMenux ho spolu s identifikátormi zariadení PCI každej platformy číta zo súboru <code>scripts/gpu_tpu/intel_sriov_platforms.json</code>.",
+    "headerPlatform": "Platforma",
+    "headerIds": "Identifikátory zariadení PCI (8086:…)",
+    "headerStatus": "Stav",
+    "verifiedLabel": "Overená",
+    "listedLabel": "Podporovaná ovládačom, neoverená",
+    "verifiedTitle": "Overený hardvér",
+    "verifiedBody": "Celý postup (konfigurácia hosta, VF a VM s Linuxom) bol overený na Alder Lake-P (<code>8086:46a3</code>) s Proxmox VE 9.2 a jadrom 7.0.14. Na ostatných platformách ovládač jadra SR-IOV zapína, ProxMenux ich však neoveril. Rocket Lake, Meteor Lake, Arrow Lake, Lunar Lake a staršie generácie nemajú v ovládači xe podporu SR-IOV a sú označené ako nepodporované."
+  },
+  "howItWorks": {
+    "heading": "Ako to funguje",
+    "driver": "Proxmox VE predvolene načíta pre Intel iGPU ovládač i915 a i915 nedokáže vytvárať VF. ProxMenux pridá dva parametre jadra, aby toto jedno zariadenie prevzal ovládač xe: <code>xe.force_probe=&lt;device-id&gt;</code> a <code>i915.force_probe=!&lt;device-id&gt;</code>. Oba určujú len iGPU, takže i915 zostáva k dispozícii pre všetky ostatné zariadenia Intel. Po reštarte xe riadi iGPU v režime SR-IOV PF. Ak IOMMU nie je aktívne, ProxMenux pridá aj <code>intel_iommu=on iommu=pt</code> a pri vypnutí SR-IOV ich znova odstráni; VT-d musí byť aj naďalej zapnuté vo firmvéri.",
+    "service": "VF reštart samy neprežijú. Jednotka <code>proxmenux-igpu-sriov.service</code> sa spúšťa pri každom štarte ešte pred spustením VM: počká, kým xe prevezme iGPU, vytvorí nastavený počet VF a každú vyhradí pre <code>vfio-pci</code>. VF nie sú pripojené k žiadnemu ovládaču hosta, takže v <code>/dev/dri</code> na hoste nepribudnú ďalšie uzly.",
+    "files": "Súbory, ktoré ProxMenux zapisuje na hoste:",
+    "fileItems": [
+      {
+        "path": "/usr/local/share/proxmenux/igpu-sriov.conf",
+        "desc": "Nastavenia: adresa PF, identifikátor zariadenia, počet VF, zavádzač a parametre jadra, ktoré pridal ProxMenux."
+      },
+      {
+        "path": "/usr/local/share/proxmenux/igpu-sriov-status.json",
+        "desc": "Aktuálny stav, ktorý číta ponuka a ProxMenux Monitor."
+      },
+      {
+        "path": "/etc/systemd/system/proxmenux-igpu-sriov.service",
+        "desc": "Služba pri štarte, ktorá vytvára VF."
+      },
+      {
+        "path": "/etc/default/grub.d/proxmenux-igpu-sriov.cfg",
+        "desc": "Parametre jadra na hostoch, ktoré štartujú cez GRUB, použité príkazom update-grub."
+      },
+      {
+        "path": "/etc/kernel/cmdline",
+        "desc": "Parametre jadra na hostoch, ktoré štartujú cez systemd-boot, použité príkazom proxmox-boot-tool refresh."
+      }
+    ]
+  },
+  "menu": {
+    "heading": "Použitie z ponuky",
+    "body": "V ProxMenux je možnosť v časti <strong>Hardvér: grafické karty a Coral TPU → Intel iGPU SR-IOV (virtuálne GPU)</strong>. Najprv zobrazí aktuálny stav a potom akcie, ktoré k nemu patria:",
+    "actions": [
+      "<strong>Zapnúť SR-IOV</strong>: skontroluje host, opýta sa na počet VF a nastaví parametre zavádzania a službu. Je potrebný reštart.",
+      "<strong>Zmeniť počet virtuálnych GPU</strong>: nastaví nový počet od 1 po maximum, ktoré hlási iGPU (zvyčajne 7). VF, ktoré by zanikli, treba najprv odobrať z ich VM; kým spustená VM používa VF, nový počet platí od ďalšieho štartu.",
+      "<strong>Priradiť virtuálne GPU k VM</strong> a <strong>Zrušiť priradenie virtuálneho GPU</strong>. Odobratie zo spustenej VM sa uplatní, keď sa VM zastaví.",
+      "<strong>Opraviť mapovanie GPU v LXC</strong>: nasmeruje kontajnery, ktoré používajú iGPU, na jej aktuálne uzly zariadení.",
+      "<strong>Vypnúť SR-IOV</strong>: vráti všetky zmeny, ktoré urobil ProxMenux."
+    ]
+  },
+  "enable": {
+    "heading": "Zapnutie SR-IOV",
+    "checks": {
+      "title": "Kontroly hosta",
+      "body": "ProxMenux skontroluje architektúru, verziu jadra, modul xe, identifikátor zariadenia iGPU podľa zoznamu platforiem a stav IOMMU. Nepokračuje ani vtedy, keď je iGPU pripravená na odovzdanie celého zariadenia (pripojená k <code>vfio-pci</code>, i915 na čiernej listine alebo priradená k VM ako <code>0000:00:02.0</code>)."
+    },
+    "count": {
+      "title": "Výber počtu VF",
+      "body": "iGPU delí svoje prostriedky medzi existujúce VF: menej VF znamená viac prostriedkov pre každú. Počet sa dá neskôr zmeniť."
+    },
+    "apply": {
+      "title": "Použitie konfigurácie",
+      "body": "ProxMenux uloží nastavenia, pridá oba parametre jadra do zavádzača a nainštaluje službu pri štarte. Ak IOMMU nie je aktívne, pridá aj intel_iommu=on iommu=pt. Parametre jadra, ktoré už existovali, si zaznamená a pri vypnutí SR-IOV ich ponechá."
+    },
+    "reboot": {
+      "title": "Reštart hosta",
+      "body": "Kým sa host nereštartuje, stav ukazuje čakajúci reštart. Po reštarte xe riadi iGPU a služba vytvorí VF ešte pred spustením VM."
+    }
+  },
+  "status": {
+    "heading": "Stavy",
+    "intro": "Ponuka a ProxMenux Monitor zobrazujú jeden z týchto stavov:",
+    "headerState": "Stav",
+    "headerMeaning": "Význam",
+    "rows": [
+      {
+        "state": "Aktívne",
+        "meaning": "xe riadi iGPU a VF existujú. Monitor navyše ukazuje, koľko z nastavených VF sa vytvorilo."
+      },
+      {
+        "state": "Čaká sa na reštart",
+        "meaning": "Konfigurácia je uložená, ale bežiace jadro ešte nenaštartovalo s jej parametrami. Ak stav pretrváva aj po reštarte, ďalšie informácie sú v časti Riešenie problémov."
+      },
+      {
+        "state": "Neaktívne",
+        "meaning": "Parametre jadra sú aktívne, ale iGPU nebeží s ovládačom xe, preto sa nevytvorili žiadne VF. Ďalšie informácie sú v časti Riešenie problémov."
+      },
+      {
+        "state": "Chyba pri vytváraní VF",
+        "meaning": "xe riadi iGPU, ale VF sa nepodarilo vytvoriť. Ďalšie informácie sú v časti Riešenie problémov."
+      },
+      {
+        "state": "Dostupné",
+        "meaning": "iGPU podporuje SR-IOV a ProxMenux ho nezapol."
+      },
+      {
+        "state": "Nepodporované",
+        "meaning": "Host, jadro alebo iGPU nespĺňajú požiadavky; dôvod sa zobrazuje pri stave."
+      }
+    ]
+  },
+  "monitor": {
+    "heading": "Použitie z ProxMenux Monitor",
+    "body": "Na <monitorLink>karte Hardvér</monitorLink> v ProxMenux Monitor zobrazuje karta Intel iGPU stav SR-IOV, VF a VM, ktorá každú VF používa. Jej akcie spúšťajú ten istý skript ako ponuka v okne terminálu.",
+    "adminTitle": "Len pre účty správcu",
+    "adminBody": "Zapnutie, vypnutie, zmena počtu VF, priradenie VF a oprava mapovania LXC menia host alebo dávajú VM priamy prístup k PCI, preto ich Monitor ponúka len účtom s profilom správcu."
+  },
+  "assign": {
+    "heading": "Priradenie VF k VM",
+    "body1": "Vyberie sa voľná VF a VM. ProxMenux pridá VF do VM ako zariadenie PCIe; zmena sa prejaví pri ďalšom spustení VM. Odporúča sa typ stroja <strong>q35</strong>, keďže zariadenie sa pridáva ako PCI Express; VM s Linuxom boli overené s q35 a firmvérom UEFI (OVMF).",
+    "body2": "Jednu VF môže naraz používať len jedna spustená VM. Výsledná konfigurácia vyzerá takto:",
+    "pfTitle": "Fyzickú iGPU nikdy nepriraďovať",
+    "pfBody": "<code>0000:00:02.0</code> sa nesmie pridať do VM, kým je SR-IOV aktívne. Odobratie PF hostu odstráni všetky VF až do reštartu hosta. ProxMenux ponúka len VF."
+  },
+  "linux": {
+    "heading": "VM s Linuxom",
+    "body1": "VM potrebuje jadro, ktorého ovládač xe podporuje beh ako VF. Overený je Linux 7.0, napríklad jadro Ubuntu 26.04. VF hlási rovnaký identifikátor zariadenia PCI ako iGPU hosta, preto VM potrebuje rovnaký druh parametrov ako host: bez nich VF prevezme i915 a zlyhá s hlásením <code>Device is non-operational</code>.",
+    "body2": "Vo VM treba vytvoriť súbor modprobe s identifikátorom zariadenia, ktorý pre VF zobrazuje <code>lspci -nn</code> (v tomto príklade <code>46a3</code>), aktualizovať initramfs a reštartovať VM. V Debiane a Ubuntu:",
+    "body3": "Po reštarte log jadra zobrazí <code>Running in SR-IOV VF mode</code> a existuje <code>/dev/dri/renderD128</code>. Hardvérové kódovanie a dekódovanie videa potom funguje cez VA-API s multimediálnym ovládačom Intel (<code>intel-media-va-driver</code>) z distribúcie."
+  },
+  "windows": {
+    "heading": "VM s Windows",
+    "body": "Vo VM treba nainštalovať grafický ovládač Intel. VF nemá obrazový výstup, takže VM sa používa cez Pripojenie k vzdialenej ploche alebo iný nástroj vzdialenej plochy; konzola Proxmoxu naďalej používa virtuálny displej VM. ProxMenux VM s Windows neoveril."
+  },
+  "lxc": {
+    "heading": "Kontajnery LXC",
+    "body": "Kontajnery naďalej používajú fyzickú iGPU cez <code>/dev/dri</code>, ako opisuje stránka <lxcLink>Pridať GPU do LXC</lxcLink>. Prechod z i915 na xe prináša dve zmeny:",
+    "renumberTitle": "Čísla uzlov zariadení sa môžu zmeniť",
+    "renumberBody": "Ak má host druhú GPU, čísla uzlov <code>/dev/dri</code> závisia od poradia, v akom sa načítajú ovládače, takže prechod z i915 na xe by ich mohol vymeniť: iGPU by sa mohla presunúť z <code>card0</code> / <code>renderD128</code> na <code>card1</code> / <code>renderD129</code>. Aby sa to nestalo, ProxMenux načíta xe včas, z initramfs, a iGPU si ponechá čísla svojich uzlov. Ak sa aj tak zmenia, kontajnery, ktorých konfigurácia uvádza staré uzly, ukazujú na druhú GPU. <strong>Opraviť mapovanie GPU v LXC</strong> nájde aktuálne uzly iGPU cez <code>/dev/dri/by-path/</code> a aktualizuje v týchto kontajneroch položky <code>dev</code>, prístupu k zariadeniam a pripojenia. Položky pripojenia menia len stranu hosta, takže uzol si v kontajneri ponechá svoj názov a aplikácie nastavené na pevný uzol, napríklad <code>renderD128</code>, fungujú ďalej. Riadky <code>devN</code> v Proxmoxe majú jednu cestu pre obe strany, preto sa v týchto kontajneroch uzol zobrazí pod novým názvom; ProxMenux tieto kontajnery vypíše, aby sa dali upraviť aplikácie nastavené na starý názov. Kontajner zmenu prevezme pri reštarte. Spustené kontajnery sa dajú reštartovať v tom istom kroku. Kontajnery vytvorené z obrazu OCI sa neupravujú: ich GPU sa mení v OCI manager Apps.",
+    "driversTitle": "Multimediálne ovládače v kontajneri",
+    "driversBody": "Pod xe potrebuje VA-API v kontajneri libva 2.20 alebo novšiu a multimediálny ovládač Intel iHD 24 alebo novší: Debian 13, Ubuntu 24.04 alebo novšie, prípadne aplikáciu s vlastným multimediálnym ovládačom. Kontajnery založené na Debiane 12 s balíkmi distribúcie stratia hardvérovú akceleráciu, kým je SR-IOV zapnuté."
+  },
+  "exclusive": {
+    "title": "Odovzdanie celej iGPU a SR-IOV sa navzájom vylučujú",
+    "body": "Odovzdanie celej iGPU do VM ju pripojí k <code>vfio-pci</code>, čím zmizne ovládač, ktorý vytvára VF. ProxMenux nezapne SR-IOV, kým je iGPU pripravená na odovzdanie celého zariadenia, a <vmLink>Pridať GPU do VM</vmLink> ani <switchLink>Prepnúť režim GPU</switchLink> neponúkajú iGPU, kým je SR-IOV nastavené."
+  },
+  "disable": {
+    "heading": "Vypnutie SR-IOV",
+    "body1": "Ak niektoré VM ešte používajú VF, <strong>Vypnúť SR-IOV</strong> ponúkne ich najprv odobrať. Potom odstráni parametre jadra, ktoré pridal ProxMenux, riadok xe, ktorý ProxMenux pridal do initramfs, VF, službu pri štarte a súbor nastavení; predtým existujúce parametre jadra a položky initramfs zostanú. Konfigurácia štartu sa aktualizuje ako prvá: ak jej opätovné zostavenie zlyhá, proces sa bezpečne zastaví a nechá všetko tak, ako bolo, SR-IOV zostane zapnuté. Príčina je v protokole ProxMenux; po jej odstránení treba znova spustiť <strong>Vypnúť SR-IOV</strong>. Po reštarte iGPU opäť riadi i915.",
+    "body2": "Ak sa čísla uzlov iGPU pod xe zmenili, <strong>Vypnúť SR-IOV</strong> ponúkne vrátiť kontajnery na čísla, ktoré iGPU pod i915 znova dostane: tie aktualizované cez <strong>Opraviť mapovanie GPU v LXC</strong> a tie, ktorým bola iGPU pridelená, keď bolo SR-IOV aktívne. Zmena platí po reštarte hosta, preto sa tieto kontajnery nemajú predtým reštartovať. Kontajnery, ktoré pred SR-IOV používali inú GPU, sa nemenia: zobrazia sa v zozname, aby sa po reštarte skontrolovali."
+  },
+  "verification": {
+    "heading": "Overenie na hoste",
+    "body": "Tieto príkazy zobrazia parametre jadra, ovládač iGPU a jej VF, počet VF, službu pri štarte a uzly zariadení každej GPU:"
+  },
+  "troubleshoot": {
+    "heading": "Riešenie problémov",
+    "noDeviceTitle": "VM sa nespustí: \"No such device\"",
+    "noDeviceBody": "Chyba <code>error writing '0000:00:02.1' to '/sys/bus/pci/drivers/vfio-pci/bind': No such device</code> sa objaví, keď bola VF vytvorená bez vyhradenia pre <code>vfio-pci</code>. Služba pri štarte vyhradí každú VF, ktorú vytvorí, takže sa to stáva pri ručne vytvorených VF. Stačí zmeniť počet VF v ponuke alebo reštartovať host, aby ich služba vytvorila znova.",
+    "pendingTitle": "Stav \"Čaká sa na reštart\" po reštarte",
+    "pendingBody": "Host naštartoval bez parametrov jadra. Treba porovnať <code>cat /proc/cmdline</code> s parametrami v súbore nastavení. ProxMenux ich uplatní príkazom <code>update-grub</code> (GRUB) alebo <code>proxmox-boot-tool refresh</code> (systemd-boot); ak host štartuje z položky alebo disku, ktoré sa neaktualizovali, treba tento príkaz spustiť znova a reštartovať.",
+    "driverTitle": "Stav \"Neaktívne\" po reštarte",
+    "driverBody": "Parametre jadra sú aktívne, ale iGPU nebeží s ovládačom xe, preto služba pri štarte nevytvorila žiadne VF. <code>lspci -nnk -s 00:02.0</code> ukáže, ktorý ovládač drží iGPU, a <code>dmesg | grep -i xe</code> a <code>journalctl -b -u proxmenux-igpu-sriov.service</code> ukážu, prečo ju xe neprevzal. Časté príčiny: xe nedokázal spustiť iGPU, ID zariadenia v <code>xe.force_probe</code> už nezodpovedá iGPU (napríklad po výmene procesora alebo dosky) alebo zariadenie drží iný ovládač, napríklad i915 alebo vfio-pci.",
+    "noVfsTitle": "Stav \"Chyba pri vytváraní VF\"",
+    "noVfsBody": "xe riadi iGPU, ale VF sa nepodarilo vytvoriť. Služba pri štarte zapisuje príčinu do svojho žurnálu, <code>journalctl -b -u proxmenux-igpu-sriov.service</code>; ak sa počet VF menil z ponuky, príčina je v protokole ProxMenux, <code>/tmp/proxmenux_igpu_sriov.log</code>. Ovládač xe v jadrách starších ako 7.0 nedokáže vytvoriť VF a ProxMenux Monitor aj ponuka takéto jadrá odmietnu: príkazom <code>uname -r</code> treba overiť, že host naštartoval s jadrom 7.0 alebo novším. xe potrebuje aj firmvér GuC pre iGPU, ktorý je súčasťou balíka firmvéru Proxmox VE.",
+    "guestTitle": "VM vidí VF, ale nemá /dev/dri",
+    "guestBody": "Vo VM chýbajú parametre modprobe alebo jej jadro nepodporuje VF ovládača xe. Log jadra VM ukáže, či zariadenie prevzal i915, alebo ho xe označil za nepodporované.",
+    "lxcTitle": "Kontajner stratil hardvérové prekódovanie",
+    "lxcBody": "<strong>Opraviť mapovanie GPU v LXC</strong> nasmeruje kontajner na aktuálne uzly iGPU; potom treba skontrolovať verziu jeho multimediálneho ovládača príkazom <code>vainfo</code>.",
+    "bootTitle": "Host po zapnutí neštartuje správne",
+    "bootBody": "Treba raz naštartovať bez parametrov: v zavádzacej ponuke vybrať položku Proxmox VE, stlačiť <kbd>e</kbd>, z riadka jadra vymazať <code>xe.force_probe=&lt;device-id&gt;</code> a <code>i915.force_probe=!&lt;device-id&gt;</code> a naštartovať klávesmi <kbd>Ctrl</kbd>+<kbd>X</kbd> (GRUB) alebo <kbd>Enter</kbd> (systemd-boot). Táto úprava platí len pre jeden štart. Keď host beží, v ponuke sa spustí <strong>Vypnúť SR-IOV</strong>."
+  },
+  "related": {
+    "heading": "Súvisiace",
+    "items": [
+      {
+        "label": "Pridať GPU do VM (passthrough)",
+        "href": "/docs/hardware/gpu-vm-passthrough",
+        "tail": " — odovzdanie celého zariadenia, alternatíva, keď jedna VM potrebuje celú iGPU."
+      },
+      {
+        "label": "Pridať GPU do LXC",
+        "href": "/docs/hardware/igpu-acceleration-lxc",
+        "tail": " — zdieľanie fyzickej iGPU s kontajnermi, ktoré funguje aj so SR-IOV."
+      },
+      {
+        "label": "Prepnúť režim GPU (VM ↔ LXC)",
+        "href": "/docs/hardware/switch-gpu-mode",
+        "tail": " — presun celej GPU medzi odovzdaním do VM a zdieľaním s LXC."
+      },
+      {
+        "label": "ProxMenux Monitor — karta Hardvér",
+        "href": "/docs/monitor/dashboard/hardware",
+        "tail": " — karta GPU, ktorá zobrazuje stav SR-IOV a jeho akcie."
+      },
+      {
+        "label": "Príkazy pre GPU passthrough",
+        "href": "/docs/help-info/gpu-commands",
+        "tail": " — prehľad lspci, skupín IOMMU a hostpci."
+      }
+    ]
+  }
+}

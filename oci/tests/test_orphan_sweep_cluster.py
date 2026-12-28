@@ -16,6 +16,7 @@ import oci_image_cache as image_cache  # noqa: E402
 import oci_instances as instances  # noqa: E402
 import oci_remove  # noqa: E402
 import oci_runtime_settings as runtime_settings  # noqa: E402
+import host_isolation  # noqa: E402
 
 OWNER = "0f8e7d6c-5b4a-4321-9876-0123456789ab"
 OTHER = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee"
@@ -37,6 +38,7 @@ def config(identity=None, hostname="app", mac=OWN_MAC):
 
 class SweepTests(unittest.TestCase):
     def setUp(self):
+        host_isolation.isolate(self)
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.base = Path(folder.name)

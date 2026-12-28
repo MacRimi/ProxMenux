@@ -122,7 +122,19 @@ def scope_of(privileges):
     return None
 
 
-def validate(ticket):
+class RenewalUnavailable(Exception):
+    """The API did not give a definitive answer about the session."""
+
+
+def _renewal_reply(status, data):
+    if status in (401, 403):
+        raise PVEAuthError("Login failed.")
+    if status != 200 or not isinstance(data, dict):
+        raise RenewalUnavailable()
+    return data
+
+
+def validate(ticket, *, renewing=False):
     """(username, scope) of a valid ticket with access to the Monitor, else
     (None, None)."""
     if not is_ticket(ticket):
@@ -131,9 +143,13 @@ def validate(ticket):
     now = time.monotonic()
     with _cache_lock:
         cached = _cache.get(key)
-        if cached and cached[0] > now:
+        if cached and cached[0] > now and (not renewing or cached[1][0]):
             return cached[1]
     status, data = _request("GET", "/access/permissions?path=%2F", ticket=ticket)
+    if renewing:
+        data = _renewal_reply(status, data)
+        if not isinstance(data.get("/", {}), dict):
+            raise RenewalUnavailable()
     result = (None, None)
     if status == 200 and isinstance(data, dict):
         scope = scope_of(data.get("/") or {})
@@ -208,10 +224,57 @@ def realms():
             for r in data if isinstance(r, dict) and r.get("realm")]
 
 
-def _granted(data):
+# A sign-in the Monitor asks Proxmox for is kept here for a minute with its
+# user: Proxmox logs a refused one again, from loopback, while the Monitor
+# reports it with the address of the browser.
+ATTEMPT_TTL = 60
+_attempts = []
+_attempts_lock = threading.Lock()
+
+
+def _sign_in(fields):
+    """POST /access/ticket for the sign-in of `fields["username"]`."""
+    now = time.monotonic()
+    attempt = (fields["username"], now + ATTEMPT_TTL)
+    with _attempts_lock:
+        _attempts[:] = [entry for entry in _attempts if entry[1] > now]
+        _attempts.append(attempt)
+    status, data = _request("POST", "/access/ticket", fields)
+    if status == 200:
+        with _attempts_lock:
+            if attempt in _attempts:
+                _attempts.remove(attempt)
+    return status, data
+
+
+def take_sign_in_attempt(userid):
+    """True, once per attempt, when the Monitor has just failed to sign in
+    `userid` through the local API."""
+    now = time.monotonic()
+    with _attempts_lock:
+        _attempts[:] = [attempt for attempt in _attempts if attempt[1] > now]
+        for attempt in _attempts:
+            if attempt[0].lower() == str(userid).lower():
+                _attempts.remove(attempt)
+                return True
+    return False
+
+
+def userid(username, realm=None):
+    """'user@realm' of a sign-in form, or None when it does not name one."""
+    if not isinstance(username, str):
+        return None
+    if "@" in username:
+        username, realm = username.rsplit("@", 1)
+    if not _USERNAME.match(username) or not isinstance(realm, str) or not _REALM.match(realm):
+        return None
+    return f"{username}@{realm}"
+
+
+def _granted(data, *, renewing=False):
     """The answer for a full ticket: refused when it gives no access."""
     ticket = data.get("ticket") if isinstance(data, dict) else None
-    username, scope = validate(ticket)
+    username, scope = validate(ticket, renewing=renewing)
     if not username:
         raise PVEAuthError("This Proxmox account has no access to the Monitor.")
     return {"ticket": ticket, "username": username, "scope": scope}
@@ -221,12 +284,10 @@ def login(username, password, realm):
     """First step: a ticket, or the second factor Proxmox asks for."""
     if not isinstance(username, str) or not isinstance(password, str) or not password:
         raise PVEAuthError("Enter the user and password.")
-    if "@" in username:
-        username, realm = username.rsplit("@", 1)
-    if not _USERNAME.match(username or "") or not _REALM.match(realm or ""):
+    user = userid(username, realm)
+    if not user:
         raise PVEAuthError("Enter the user and realm.")
-    status, data = _request("POST", "/access/ticket",
-                            {"username": f"{username}@{realm}", "password": password})
+    status, data = _sign_in({"username": user, "password": password})
     if status != 200 or not isinstance(data, dict):
         raise PVEAuthError("Login failed.")
     if data.get("NeedTFA"):
@@ -237,7 +298,7 @@ def login(username, password, realm):
             methods = sorted(offered.keys())
         except (IndexError, ValueError, AttributeError):
             methods = []
-        return {"need_tfa": True, "challenge": challenge, "username": f"{username}@{realm}",
+        return {"need_tfa": True, "challenge": challenge, "username": user,
                 "methods": [m for m in methods if m in ("totp", "recovery", "webauthn", "yubico")]}
     return _granted(data)
 
@@ -251,8 +312,7 @@ def second_factor(username, challenge, code):
     if not code or len(code) > 64:
         raise PVEAuthError("Enter the code.")
     kind = "totp" if code.isdigit() and len(code) == 6 else "recovery"
-    status, data = _request("POST", "/access/ticket",
-                            {"username": username, "password": f"{kind}:{code}", "tfa-challenge": challenge})
+    status, data = _sign_in({"username": username, "password": f"{kind}:{code}", "tfa-challenge": challenge})
     if status != 200 or not isinstance(data, dict):
         raise PVEAuthError("Login failed.")
     return _granted(data)
@@ -262,8 +322,13 @@ def renew(ticket):
     """A fresh ticket for a valid one, as the Proxmox web interface renews it."""
     if not is_ticket(ticket):
         raise PVEAuthError("Login failed.")
+    # Proxmox logs a refused POST /access/ticket as a failed sign-in from
+    # loopback; a read with the ticket refuses an expired one without that.
+    if not validate(ticket, renewing=True)[0]:
+        raise PVEAuthError("Login failed.")
     status, data = _request("POST", "/access/ticket",
                             {"username": ticket.split(":")[1], "password": ticket})
-    if status != 200 or not isinstance(data, dict):
-        raise PVEAuthError("Login failed.")
-    return _granted(data)
+    data = _renewal_reply(status, data)
+    if not is_ticket(data.get("ticket")):
+        raise RenewalUnavailable()
+    return _granted(data, renewing=True)

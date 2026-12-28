@@ -203,6 +203,11 @@
         "tail": " — effets sur l'hôte du changement de mode dans chaque carte GPU."
       },
       {
+        "label": "SR-IOV sur iGPU Intel",
+        "href": "/docs/hardware/igpu-sriov",
+        "tail": " — ce que les actions SR-IOV de la carte de l’iGPU Intel modifient sur l’hôte."
+      },
+      {
         "label": "Installez Coral TPU sur l'hôte",
         "href": "/docs/hardware/install-coral-tpu-host",
         "tail": " — installation du module noyau et du runtime Coral."

@@ -18,10 +18,18 @@
             "items": [
               "Konfigurácia a stav miestneho uzla.",
               "Deklarovaná konfigurácia VM a LXC.",
+              "Vo vybraných VM Monitor načíta /etc/os-release cez hosťovského agenta a overí štandardnú podporu Debianu a Ubuntu podľa kalendára distro-info-data na hostiteľovi. Ak sa podpora skončila alebo sa skončí do 90 dní, zobrazí sa upozornenie. Ostatné distribúcie a VM bez dostupných dátumov alebo s nedostupným agentom zostanú neoverené.",
+              "Samostatná kontrola pomocou systemctl zisťuje zlyhané služby vo vybraných VM s Linuxom. Názvy služieb sa neukladajú. Bez platných údajov zo systemd zostane výsledok neoverený.",
+              "Z rovnakých údajov systemd sa zobrazí upozornenie, ak služba po zlyhaní čaká na ďalší pokus a už sa automaticky reštartovala aspoň trikrát. Vysoká hodnota počítadla pri spustenej službe nevyvolá upozornenie.",
+              "V úplnom a diagnostickom profile môžu správcovia na jedno hodnotenie vybrať najviac osem kontajnerov Debian alebo Ubuntu. Jediný dopyt iba na čítanie vyhľadá obrazy jadra, nedokončené inštalácie balíkov a v privilegovaných kontajneroch aj balíky Docker Engine. Ďalšie pevné príkazy iba na čítanie zistia zlyhané alebo opakovane reštartované služby systemd, TCP sokety počúvajúce na všetkých rozhraniach, účty s prázdnym heslom, vstupné reťazce nftables, globálnu politiku prihlásenia root cez SSH, službu Fail2ban s počtom jailov a blokovaní a existujúcu správu Lynis; počítadlo cgroup na hostiteľovi zistí procesy ukončené pre nedostatok pamäte. Ukladajú sa iba pevné dôvody a počty, nikdy názvy účtov, adresy, porty ani pravidlá. Hodnotenie nespúšťa Lynis, nezisťuje, či je Docker spustený, ani nespúšťa zastavené kontajnery. Monitor porovná údaj VERSION_ID z /etc/os-release s dátumom eol v miestnom balíku distro-info-data. Podporu v rámci Debian LTS, ELTS ani Ubuntu Pro neoveruje.",
+              "V každom vybranom LXC s nainštalovaným serverom OpenSSH kontroluje Monitor najviac 200 najnovších záznamov denníka označených ako OpenSSH od spustenia kontajnera za posledných 24 hodín. Označenie (SYSLOG_IDENTIFIER s hodnotou sshd, sshd-session alebo sshd-auth) nepotvrdzuje pôvod správy. Pri každom VMID sa zobrazuje počet správ o zlyhaní overenia a celkový počet skontrolovaných záznamov. Monitor ukladá počty bez mien, IP adries a riadkov denníka. Ak sa niektorý denník nedá prečítať alebo v tomto období neobsahuje žiadne zodpovedajúce záznamy či ich obsahuje viac ako 200, celkový výsledok zostane neoverený. Dostupné počty zostanú viditeľné. Samotná správa o zlyhaní nedokazuje útok.",
+              "Pre každý vybraný LXC Monitor odhadne čas spustenia aktuálneho procesu init. V posledných 64 KiB miestneho indexu úloh PVE vyhľadá dokončenú úlohu spustenia alebo reštartu s rovnakým VMID, ktorá vtedy prebiehala. Správa obsahuje odhadovaný čas v UTC a pri zhode aj typ úlohy. Chýbajúca história neznamená neočakávaný reštart.",
               "Stav úložiska tak, ako ho pozná Proxmox VE.",
               "Dostupná história záloh a overovania.",
               "Údaje SMART a udalosti, ktoré Monitor zozbieral.",
-              "Stav služieb, klastrov, HA a miestnych zdrojov."
+              "Stav služieb, klastrov, HA a miestnych zdrojov.",
+              "Pre každý vybraný LXC správa na obrazovke zobrazuje počet procesov ukončených pre nedostatok pamäte v aktuálnej cgroup. Nárast od referenčnej kontroly sa zobrazí iba vtedy, keď sú k dispozícii obe hodnoty a hostiteľ ani LXC sa nereštartovali. Odtlačky konfigurácie a inštanciu kontajnera porovnáva s rovnakým VMID v referenčnej správe. Voliteľná kontrola načíta predvolený certifikát TLS na 127.0.0.1:443 v kontajneri a upozorní na skončenie platnosti do 30 dní. Neoveruje dôveryhodnosť ani certifikáty konkrétnych domén.",
+              "Ak obe správy obsahujú odtlačky jednotlivých nastavení, zobrazia sa názvy pridaných, odstránených alebo zmenených nastavení bez ich hodnôt. Voľba firewallu sa týka sieťového rozhrania. Nepotvrdzuje, či sa prevádzka filtruje."
             ]
           }
         }
@@ -34,7 +42,7 @@
         {
           "list": {
             "items": [
-              "Vnútorný stav hosťovských systémov nad rámec údajov, ktoré poskytujú Proxmox VE.",
+              "Ostatné údaje vo vnútri hosťovských systémov.",
               "Sieťové vybavenie mimo hostiteľa.",
               "Diaľkové závislosti, ktoré uzol nemôže pozorovať.",
               "Fyzický stav, ktorý hardvér nevystavuje.",

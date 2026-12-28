@@ -114,18 +114,45 @@ export function useT() {
   return useI18n().t
 }
 
-export function getCountFormKey(language: LanguageCode, key: string, count: number): string {
-  if (language !== "sk") return key
+const countRules = new Map<LanguageCode, Intl.PluralRules>()
 
-  const absoluteCount = Math.abs(count)
-  const lastDigit = absoluteCount % 10
-  const lastTwoDigits = absoluteCount % 100
-
-  if (lastDigit === 1 && lastTwoDigits !== 11) return `${key}One`
-  if (lastDigit >= 2 && lastDigit <= 4 && !(lastTwoDigits >= 12 && lastTwoDigits <= 14)) {
-    return `${key}Few`
+function selectCountKey(
+  language: LanguageCode,
+  count: number,
+  keys: { one: string; few: string; other: string; base?: string },
+): string {
+  let rules = countRules.get(language)
+  if (!rules) {
+    rules = new Intl.PluralRules(language)
+    countRules.set(language, rules)
   }
-  return `${key}Many`
+
+  const category = rules.select(count)
+  const key = category === "one" ? keys.one : category === "few" ? keys.few : keys.other
+  const messages = MESSAGE_CATALOG[language]
+  if (getMessage(messages, key)) return key
+  if (keys.base && getMessage(messages, keys.base)) return keys.base
+  // Prefer the local generic plural for a missing few form. If the label
+  // is untranslated, the provider uses English, where only 1 is singular.
+  return count === 1 ? keys.one : keys.other
+}
+
+export function getCountFormKey(language: LanguageCode, key: string, count: number): string {
+  // "Many" is the existing catalog suffix for the remaining integer counts.
+  return selectCountKey(language, count, {
+    one: `${key}One`,
+    few: `${key}Few`,
+    other: `${key}Many`,
+    base: key,
+  })
+}
+
+export function getDiskCountKey(language: LanguageCode, scope: "overview" | "storage", count: number): string {
+  return selectCountKey(language, count, {
+    one: `${scope}.diskSingular`,
+    few: `${scope}.diskFew`,
+    other: `${scope}.diskPlural`,
+  })
 }
 
 export { SUPPORTED_LANGUAGES }

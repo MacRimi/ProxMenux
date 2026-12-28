@@ -54,10 +54,10 @@
     "service_name": "backrest",
     "container_name": "backrest",
     "image": {
-      "reference": "ghcr.io/garethgeorge/backrest:v1.14.1",
+      "reference": "ghcr.io/garethgeorge/backrest:latest",
       "registry": "ghcr.io",
       "repository": "ghcr.io/garethgeorge/backrest",
-      "tag": "v1.14.1",
+      "tag": "latest",
       "digest": null,
       "pull_policy": "resolve-written-reference-to-architecture-digest-at-install"
     },
@@ -189,7 +189,7 @@
     "services": [
       {
         "name": "backrest",
-        "image": "ghcr.io/garethgeorge/backrest:v1.14.1",
+        "image": "ghcr.io/garethgeorge/backrest:latest",
         "is_main": true,
         "role": "frontend",
         "vmid_offset": 0,
@@ -197,7 +197,7 @@
         "frontend_network": true,
         "private_network": false,
         "compose": {
-          "image": "ghcr.io/garethgeorge/backrest:v1.14.1",
+          "image": "ghcr.io/garethgeorge/backrest:latest",
           "container_name": "backrest",
           "hostname": "backrest",
           "restart": "unless-stopped",

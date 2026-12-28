@@ -19,10 +19,25 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 from proxmenux_oci.catalog import Catalog
 from proxmenux_oci import catalog_refresh as refresh
+import host_isolation
+
+
+class BundledIndexTests(unittest.TestCase):
+    def test_monitor_and_menu_offer_the_same_applications(self):
+        # Monitor reads index.json directly. The menu enriches it from the
+        # shipped recipes, which can hide an incomplete index entry.
+        def offered(index):
+            return {item["id"] for item in index["applications"]
+                    if item.get("automatic_install_candidate") and not item.get("hidden")}
+
+        catalog = Catalog(ROOT, catalog_dir=ROOT / "catalog")
+        bundled = json.loads(catalog.index_path.read_text(encoding="utf-8"))
+        self.assertSetEqual(offered(bundled), offered(catalog.load_index()))
 
 
 class CatalogRefreshTests(unittest.TestCase):
     def setUp(self):
+        host_isolation.isolate(self)
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name) / "oci" / "engine"

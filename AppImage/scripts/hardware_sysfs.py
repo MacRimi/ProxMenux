@@ -67,6 +67,38 @@ def iter_sensor_readings(output: str) -> Iterator[Tuple[Optional[str], Optional[
             yield chip, adapter, label.strip(), value.strip()
 
 
+_GPU_HWMON_DRIVERS = (("nouveau", "NVIDIA"), ("amdgpu", "AMD"), ("radeon", "AMD"), ("i915", "Intel"),
+                      ("xe", "Intel"))
+_XE_WORD = re.compile(r"(?:^|[^a-z0-9])xe(?:[^a-z0-9]|$)")
+_SENSOR_PCI_CHIP = re.compile(r"-pci-([0-9a-f]{4,8})$")
+
+
+def gpu_hwmon_vendor(*texts: Optional[str]) -> Optional[str]:
+    """GPU vendor of a `sensors` chip or adapter named after its driver
+    (nouveau-pci-0100, i915-pci-0010, xe-pci-0300), or None. 'xe' only
+    counts as a whole word."""
+    for text in texts:
+        text = (text or "").lower()
+        for driver, vendor in _GPU_HWMON_DRIVERS:
+            if driver == "xe":
+                if _XE_WORD.search(text):
+                    return vendor
+            elif driver in text:
+                return vendor
+    return None
+
+
+def sensor_chip_pci_address(chip: Optional[str]) -> str:
+    """Full PCI address of a `sensors` PCI chip, or "". libsensors writes
+    domain << 16 | bus << 8 | slot << 3 | function: i915-pci-0010 is
+    0000:00:02.0 and amdgpu-pci-10300 is 0001:03:00.0."""
+    match = _SENSOR_PCI_CHIP.search((chip or "").strip().lower())
+    if not match:
+        return ""
+    number = int(match.group(1), 16)
+    return f"{number >> 16:04x}:{(number >> 8) & 0xFF:02x}:{(number >> 3) & 0x1F:02x}.{number & 7}"
+
+
 # --- hwmon chips ------------------------------------------------------------
 
 def _read(path: str) -> str:

@@ -8,6 +8,7 @@ import os
 import re
 from pathlib import Path
 import socket
+import signal
 import stat
 import subprocess
 import sys
@@ -153,15 +154,10 @@ def mixed_adapter_plan(primary, records, inventory, operation):
     members with a new image: those are native now, and the others still keep
     the layout of the installer. The others are translated by the adapter and
     rebuilt with the next update; the native members are kept as they are."""
-    legacy = {vmid: record for vmid, record in records.items()
-              if record.get('deployment', {}).get('rootfs_adaptation_replay_required')}
-    scripts = {(record['deployment'].get('replay_profile') or {}).get('adapter') for record in legacy.values()}
-    if not legacy or len(legacy) == len(records) or len(scripts) != 1:
+    found = adapters.legacy_members(records)
+    if not found:
         return None
-    script = scripts.pop()
-    if script not in adapters.ADAPTERS:
-        return None
-    adapter = adapters.ADAPTERS[script]
+    adapter, legacy = found
     translated = dict(records)
     translated.update({vmid: adapter['record'](record) for vmid, record in legacy.items()})
     plan = oci_stack_plan.build(primary, translated, inventory, operation)
@@ -996,6 +992,31 @@ class NativeAdapter:
                 raise
             self.service_ready(vmid)
 
+    @staticmethod
+    def exec_ready(vmid, argv, deadline):
+        """Bound pct and the attached command together. Killing just pct
+        can leave the probe running inside the member after rollback starts.
+        Its own session is outside the operation's process group, so a
+        cancelled operation stops it here too."""
+        with subprocess.Popen(['pct', 'exec', str(vmid), '--', *argv],
+                              start_new_session=True, stdin=subprocess.DEVNULL,
+                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) as process:
+            status = None
+            try:
+                status = process.wait(timeout=max(0, deadline - time.monotonic()))
+            except subprocess.TimeoutExpired:
+                member_tx.log(f'CT {vmid}: exec probe timed out')
+                return False
+            finally:
+                if status is None:
+                    try:
+                        os.killpg(process.pid, signal.SIGKILL)
+                    except ProcessLookupError:
+                        pass
+            if status:
+                member_tx.log(f'CT {vmid}: exec probe exited with status {status}')
+            return status == 0
+
     def service_ready(self, vmid):
         if self.is_job(vmid):
             self._ensure_job(vmid)
@@ -1019,11 +1040,18 @@ class NativeAdapter:
                 raise stopped()
             try:
                 if check['type'] == 'exec':
-                    member_tx.run('pct', 'exec', str(vmid), '--', *check['argv'])
+                    if time.monotonic() >= deadline:
+                        break
+                    if not self.exec_ready(vmid, check['argv'], deadline):
+                        raise RuntimeError('exec check did not succeed')
+                    if time.monotonic() >= deadline:
+                        break
                     # Main/custom web services retain both contracts: an exec
                     # check never replaces the advertised HTTP readiness probe.
                     if check.get('url') and (self.services[vmid].get('frontend') or check.get('endpoint')):
                         self.web_answers(vmid, check, deadline - time.monotonic())
+                        if time.monotonic() >= deadline:
+                            break
                 elif check['type'] == 'http':
                     self.web_answers(vmid, check, deadline - time.monotonic())
                 elif check['type'] == 'tcp':
@@ -1049,7 +1077,10 @@ class NativeAdapter:
             except (RuntimeError, OSError):
                 if member_tx.init_ended(vmid):
                     raise stopped() from None
-                time.sleep(2)
+                delay = 2
+                if check['type'] == 'exec':
+                    delay = min(delay, max(0, deadline - time.monotonic()))
+                time.sleep(delay)
         uncaught_log.report(vmid, member_tx.log)
         raise NotReady(f"{translate('A member did not pass its service check:')} {self.describe(vmid)}"
                        + member_tx.space_note(list(self.records), self.describe))

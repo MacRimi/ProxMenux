@@ -34,12 +34,15 @@ while IFS= read -r pool_json; do
   dev_path=""
   while IFS= read -r dev; do
     [[ -z "$dev" ]] && continue
-    if [[ "$dev" == /* ]]; then
+    # Only device paths are looked at: the manifest comes with the archive.
+    if [[ "$dev" == /dev/* && "$dev" != *..* ]]; then
       dev_path="$dev"
-    else
+    elif [[ "$dev" != */* ]]; then
       dev_path="/dev/disk/by-id/$dev"
+    else
+      dev_path=""
     fi
-    if [[ -e "$dev_path" ]]; then
+    if [[ -n "$dev_path" && -e "$dev_path" ]]; then
       present+=("$dev")
     else
       missing+=("$dev")

@@ -121,13 +121,22 @@ export function presentFinding(f: PresentedFinding, t: AuditTranslate, locale: s
   const state = (o: Record<string, unknown>) => t(`audit.classifications.${status(o)}`)
   const reason = (o: Record<string, unknown>) => {
     const key = `audit.presentation.reasons.${clean(o.reason_key)}`
-    const translated = t(key)
+    const translated = o.support_end
+      ? t(key, { release: clean(o.release), date: clean(o.support_end) })
+      : t(key)
     return translated !== key ? translated : t(`audit.checks.${f.check_id}.title`)
   }
   const group = (title: string, columns: string[], objects: Array<Record<string, unknown>>,
                  cells: (o: Record<string, unknown>) => string[]): AuditGroup => ({
     title, columns, rows: objects.map(o => ({ cells: cells(o), classification: status(o) })),
   })
+  // Older assessments have only a summary and affected items. Keep
+  // their original presentation rather than parsing the summary.
+  if (f.check_id === "guests.lxc_fail2ban" && records.length) {
+    return [group(label("records"), ["LXC", t("audit.document.state"),
+      label("fail2banJails"), label("fail2banBans")], records,
+      o => [clean(o.vmid), reason(o), clean(o.jails) || "—", clean(o.bans) || "—"])]
+  }
   if (f.check_id === "storage.connected_storage") {
     const storages = Array.isArray(evidenceObject?.storages)
       ? evidenceObject!.storages.filter((o: unknown) => o && typeof o === "object") : []

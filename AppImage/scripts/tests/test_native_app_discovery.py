@@ -947,9 +947,12 @@ class Routes(unittest.TestCase):
         self.addCleanup(docker._cache.clear)
         self.globals.update(_oci_operation_running=lambda vmid: False, _guest_app_sources={},
                             reconcile_link_detachments=Mock())
+        import managed_installs
         with patch.object(native, 'scan') as native_scan, patch.object(docker, 'scan') as docker_scan, \
-             patch.object(lxc_apps, 'forget_guest'):
+             patch.object(lxc_apps, 'forget_guest'), \
+             patch.object(managed_installs, 'forget_lxc_os_display') as forget_label:
             self.globals['_handle_guest_lifecycle']('101', 'lxc', 'destroy')
+            forget_label.assert_called_once_with(101)
             self.assertEqual(native.cached(101)['candidates'], [])
             self.assertEqual(docker.cached(101)['candidates'], [])
             native_scan.assert_not_called()

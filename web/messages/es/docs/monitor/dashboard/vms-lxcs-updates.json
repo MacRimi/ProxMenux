@@ -19,7 +19,8 @@
       "<strong>Paquetes del SO</strong> para contenedores Debian, Ubuntu y Alpine.",
       "Una sección por cada <strong>aplicación registrada</strong>, incluidos los registros que solo contienen enlaces.",
       "Una sección <strong>Docker</strong> cuando Docker está registrado, con Docker Engine y las imágenes etiquetadas dentro del mismo bloque.",
-      "Una <strong>Actualización en bloque</strong> configurable, seguida de las opciones de backup, reinicio y programación."
+      "Una <strong>Actualización en bloque</strong> configurable, seguida de las opciones de backup, reinicio y programación.",
+      "En una aplicación OCI de un solo contenedor, un adaptador local puede mostrar la versión estable, la candidata y el horario de despliegue previsto. Las pruebas solo se muestran si el digest coincide con el de la imagen candidata. Los informes son opcionales, caducan a las 24 horas y no afectan a las actualizaciones ni a los avisos."
     ]
   },
   "mechanisms": {
@@ -157,6 +158,17 @@
       "La caché del LXC se reemplaza con el estado verificado tras la actualización para que insignias y botones no conserven el resultado anterior.",
       "Si arranca un LXC parado o restaurado, el evento de ciclo de vida existente vuelve a actualizar ese LXC. El inventario Docker espera a que el daemon esté disponible en lugar de guardar como definitivo un resultado vacío del arranque.",
       "Las notificaciones activadas se emiten desde la ejecución finalizada e incluyen fallos parciales y resultados agrupados de imágenes Docker."
+    ]
+  },
+  "freshness": {
+    "heading": "Cómo se mantiene al día la información de actualizaciones",
+    "lead": "Tres mecanismos mantienen al día los recuentos y las insignias de la lista:",
+    "items": [
+      "<strong>La comprobación automática</strong> se ejecuta cada 24 horas por defecto. Lista los paquetes pendientes de cada LXC en ejecución, renovando antes el índice de paquetes si supera el intervalo de comprobación, compara cada aplicación registrada con su versión upstream y renueva el inventario de imágenes Docker. El intervalo y una hora de inicio opcional se configuran en <strong>Ajustes → Detección de actualización de LXC</strong>.",
+      "<strong>Los cambios hechos fuera de ProxMenux</strong> se detectan cada 15 minutos. En cada LXC en ejecución, ProxMenux comprueba si la base de datos de paquetes, o el archivo de una aplicación registrada con <strong>Archivo + expresión regular</strong> o <strong>Binario</strong>, cambió después de la última comprobación. Si es así, vuelve a listar los paquetes pendientes con el índice que el contenedor ya tiene y lee de nuevo las versiones instaladas de esas aplicaciones. Las aplicaciones registradas como <strong>Paquete dpkg</strong> o <strong>Paquete apk</strong> siguen la base de datos de paquetes. Por tanto, un <code>apt upgrade</code> dentro del contenedor, o una actualización lanzada por un script desde el host, elimina sus insignias en menos de 15 minutos. Este paso nunca ejecuta <code>apt-get update</code>, consulta un upstream ni envía notificaciones.",
+      "Las aplicaciones registradas con cualquier otro método, como Distribución de Python, docker, Comando, Manual o Imagen OCI, no entran en ese paso. Conservan su último resultado hasta la siguiente comprobación automática o hasta <strong>Comprobar ahora</strong>.",
+      "<strong>Comprobar ahora</strong>, junto al título de la lista, inicia la comprobación automática en menos de un minuto y renueva todos los índices de paquetes sea cual sea su antigüedad. Envía las mismas notificaciones que la comprobación automática, que no repite las actualizaciones ya notificadas. Tras una comprobación, el botón vuelve a estar disponible 5 minutos después.",
+      "Al pasar el cursor sobre el botón se ve cuándo terminó la última comprobación y cuándo toca la próxima automática."
     ]
   },
   "troubleshooting": {

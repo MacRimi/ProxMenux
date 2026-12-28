@@ -10,7 +10,7 @@
   },
   "readOnly": {
     "title": "Eine schreibgeschützte Momentaufnahme",
-    "body": "Alle Bereiche dieses Reiters dienen der Information. Aktionen finden Sie in den verlinkten Detailreitern: Speicher zur Datenträgerverwaltung, VMs und LXCs zum Starten und Stoppen von Gästen sowie Sicherheit zur Authentifizierung."
+    "body": "Abgesehen von der Schaltfläche „Jetzt prüfen“, die nur die Paketlisten aktualisiert und nichts installiert, dienen alle Bereiche dieses Reiters der Information. Aktionen finden Sie in den verlinkten Detailreitern: Speicher zur Datenträgerverwaltung, VMs und LXCs zum Starten und Stoppen von Gästen sowie Sicherheit zur Authentifizierung."
   },
   "captureAlt": "Registerkarte Systemübersicht — vier metrische Karten (CPU, Speicher, aktive VMs, Temperatur), Knotenmetrikdiagramm und Speicher- / Netzwerkzusammenfassungskarten",
   "captureCaption": "Systemübersicht, der Standardstartreiter. Die vier Karten zeigen Live-Werte, das Diagramm zeigt den Verlauf und die beiden unteren Karten fassen Speicher und Netzwerk zusammen.",
@@ -105,7 +105,8 @@
       "<strong>Knotenmetrikdiagramm</strong> — lädt beim Öffnen sowie bei Änderung von Zeitraum oder Sprache. Erforderliche Wiederholungsversuche erfolgen nach 60 Sekunden.",
       "<strong>Speicherkarte</strong> — Aktualisierung etwa alle 60 Sekunden. SMART-Daten bleiben länger im Cache; der Speicherreiter fordert bei Bedarf eine neue Abfrage an.",
       "<strong>Netzwerkkarte</strong> — Zusammenfassung alle 59 Sekunden und Verkehrsdiagramm alle 60 Sekunden für den gewählten Zeitraum.",
-      "<strong>Manuell aktualisieren</strong> — die Schaltfläche Aktualisieren im Kopf lädt alle Bereiche sofort neu."
+      "<strong>Manuell aktualisieren</strong> — die Schaltfläche Aktualisieren im Kopf lädt alle Bereiche sofort neu.",
+      "<strong>Verfügbare Updates</strong> — die Anzahl in der Karte Systeminformationen folgt den Paketlisten, die Proxmox einmal täglich aktualisiert; <strong>Jetzt prüfen</strong> neben der Anzahl und in der Paketliste aktualisiert sie bei Bedarf für Profile mit Update-Berechtigung, ohne etwas zu installieren."
     ]
   },
   "dataCollected": {

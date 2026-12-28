@@ -368,7 +368,69 @@ def unmanaged_network(record: dict, config: str | None) -> bool:
         return False
 
 
-def info(vmid: int) -> dict:
+def _pipeline_status(vmid: int, record: dict) -> dict | None:
+    """Optional, local build report for the modal only. Never feed an update check."""
+    observed = record.get("observed")
+    image = observed.get("image") if isinstance(observed, dict) else None
+    installed = image.get("manifest_digest") if isinstance(image, dict) else None
+    sha = r"sha256:[0-9a-f]{64}"
+    if (record.get("status") != "installed" or record.get("vmid") != vmid
+            or record.get("schema_version") != 1 or record.get("stack") or record.get("stack_member")
+            or not re.fullmatch(r"[0-9a-f-]{36}", str(record.get("installation_id") or ""))
+            or not isinstance(installed, str) or not re.fullmatch(sha, installed)):
+        return None
+
+    # Installation markers have already been checked against the local LXC.
+    # Open only this fixed directory and that marker's file. Reject links,
+    # non-regular files (including FIFOs) and untrusted writers.
+    flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+    try:
+        folder = os.open(Path(ROOT).parent / "pipeline-status", flags | os.O_DIRECTORY)
+        try:
+            directory = os.fstat(folder)
+            if directory.st_uid != os.geteuid() or directory.st_mode & 0o022:
+                return None
+            fd = os.open(record["installation_id"] + ".json", flags, dir_fd=folder)
+            try:
+                meta = os.fstat(fd)
+                if (not stat.S_ISREG(meta.st_mode) or meta.st_uid != os.geteuid()
+                        or meta.st_mode & 0o022 or meta.st_size > 4096):
+                    return None
+                raw = os.read(fd, 4097)
+                if len(raw) != meta.st_size:
+                    return None
+            finally:
+                os.close(fd)
+        finally:
+            os.close(folder)
+        data = json.loads(raw.decode("utf-8"))
+    except (OSError, ValueError, RecursionError):
+        return None
+
+    if (not isinstance(data, dict) or type(data.get("schema_version")) is not int
+            or data["schema_version"] != 1 or data.get("installed_digest") != installed
+            or type(data.get("reported_at")) is not int
+            or not 0 <= int(time.time()) - data["reported_at"] < 86400):
+        return None
+    tag = r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}"
+    patterns = {"candidate_digest": sha, "source": r"[A-Za-z0-9][A-Za-z0-9 ._-]{0,63}",
+                "stable": tag, "candidate": tag}
+    if not all(isinstance(data.get(key), str) and re.fullmatch(pattern, data[key])
+               for key, pattern in patterns.items()):
+        return None
+    report = {key: data[key] for key in (*patterns, "installed_digest", "reported_at")}
+    checks = data.get("checks")
+    if (isinstance(checks, dict) and checks.get("digest") == data["candidate_digest"]
+            and checks.get("result") in ("passed", "failed", "pending")):
+        report["checks"] = checks["result"]
+    window = data.get("window_utc")
+    clock = r"(?:[01][0-9]|2[0-3]):[0-5][0-9]"
+    if isinstance(window, str) and re.fullmatch(f"{clock}-{clock}", window):
+        report["window_utc"] = window
+    return report
+
+
+def info(vmid: int, *, with_pipeline: bool = False) -> dict:
     vmid = int(vmid)
     result = {
         "vmid": vmid,
@@ -449,6 +511,10 @@ def info(vmid: int) -> dict:
     )
     if not result["stack"] and unmanaged_network(record, _config(vmid)):
         result["unmanaged_network"] = True
+    if with_pipeline and not result["stack"] and not result["pending"] and not result["incomplete"]:
+        report = _pipeline_status(vmid, record)
+        if report:
+            result["pipeline"] = report
     return result
 
 

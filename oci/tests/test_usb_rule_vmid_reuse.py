@@ -18,6 +18,7 @@ sys.path.insert(0, str(ROOT / "remote"))
 
 import oci_remove  # noqa: E402
 import oci_usb_passthrough as usb  # noqa: E402
+import host_isolation  # noqa: E402
 
 OWNER = "0f8e7d6c-5b4a-4321-9876-0123456789ab"
 OTHER = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee"
@@ -153,6 +154,7 @@ class ReconnectChecksTheContainer(unittest.TestCase):
 
 class RuleLeavesWithItsContainer(unittest.TestCase):
     def setUp(self):
+        host_isolation.isolate(self)
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.temp = Path(temp.name)

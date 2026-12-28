@@ -20,6 +20,7 @@ import oci_remove  # noqa: E402
 import oci_watchdog  # noqa: E402
 import oci_work_backup as work_backup  # noqa: E402
 from proxmenux_oci import management  # noqa: E402
+import host_isolation  # noqa: E402
 
 STACK = '11111111-1111-4111-8111-111111111111'
 MEMBER = '22222222-2222-4222-8222-222222222222'
@@ -38,6 +39,7 @@ def config(identity=None, hostname='app', extra=''):
 
 class Fixture(unittest.TestCase):
     def setUp(self):
+        host_isolation.isolate(self)
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.base = Path(folder.name)

@@ -58,21 +58,25 @@
   },
   "gateway": {
     "heading": "Secure Gateway",
-    "cardAlt": "Tarjeta Secure Gateway con el botón Desplegar Secure Gateway antes de desplegar la primera pasarela",
+    "cardAlt": "Tarjeta Secure Gateway con el botón Desplegar Secure Gateway antes de desplegar la primera puerta de enlace",
     "cardCaption": "Tarjeta Secure Gateway en una instalación nueva: un botón inicia el asistente.",
-    "intro": "Accede al panel, a la interfaz web de Proxmox y a cualquier máquina invitada desde tu red <a>Tailscale</a>, sin exponer puertos a Internet. Monitor despliega en el host un contenedor LXC Alpine con <code>tailscaled</code> como router de subred. Tras aprobarlo en la consola de administración de Tailscale, los dispositivos remotos pueden acceder a la IP LAN del host desde cualquier lugar.",
+    "intro": "Accede al panel, a la interfaz web de Proxmox y a cualquier VM o LXC desde tu red <a>Tailscale</a>, sin exponer puertos a Internet. Monitor despliega en el host un contenedor con <code>tailscaled</code> como router de subred: un LXC Alpine de forma predeterminada o un contenedor OCI con la imagen oficial de Tailscale. Tras aprobarlo en la consola de administración de Tailscale, los dispositivos remotos pueden acceder a la IP LAN del host desde cualquier lugar. Desplegar Secure Gateway desde esta página, conectar una puerta de enlace y cambiar su clave de autenticación requiere una cuenta de administrador.",
     "wizardTitle": "Asistente paso a paso",
     "wizardIntro": "Antes de pulsar <em>Deploy Secure Gateway</em>, genera una clave de autenticación en la consola de Tailscale. El asistente la pedirá en el paso 2.",
     "step0Title": "0. Generar la clave de autenticación de Tailscale",
-    "step0Body": "Entra en <a>login.tailscale.com/admin/settings/keys</a> y pulsa <em>Generate auth key…</em>. Elige una clave <em>preautenticada</em> para que la pasarela no necesite un inicio de sesión interactivo. Copia el valor: solo se muestra una vez.",
+    "step0Body": "Entra en <a>login.tailscale.com/admin/settings/keys</a> y pulsa <em>Generate auth key…</em>. Elige una clave <em>preautenticada</em> para que la puerta de enlace no necesite un inicio de sesión interactivo. Copia el valor: solo se muestra una vez.",
     "step0Alt": "Página Settings → Keys de la consola de administración de Tailscale, con el botón Generate auth key resaltado",
     "step0Caption": "Consola de admin de Tailscale — <em>Settings → Keys → Generate auth key…</em>. Usa una cuenta gratuita de Tailscale si aún no tienes (link dentro del asistente).",
     "step1Title": "1. Abrir el asistente",
     "step1Body": "Vuelve a la pestaña Seguridad y pulsa <em>Deploy Secure Gateway</em>. El primer paso presenta sus funciones y requisitos.",
     "step1Alt": "Introducción del asistente Secure Gateway con acceso VPN, sin redirección de puertos y con cifrado de extremo a extremo",
     "step1Caption": "Paso 1 — resumen de lo que provee el Secure Gateway y recordatorio de que necesitarás una cuenta gratuita de Tailscale.",
+    "kindTitle": "Tipo de contenedor",
+    "kindBody": "El paso de introducción también pide el tipo de contenedor. <strong>LXC</strong> es el predeterminado: un contenedor Alpine pequeño con Tailscale instalado desde los paquetes de Alpine y actualizado desde la tarjeta de Secure Gateway. <strong>OCI</strong> instala la imagen oficial <code>tailscale/tailscale</code> publicada por Tailscale y la ejecuta como indica Tailscale, con su propio programa de arranque (<code>containerboot</code>), enrutamiento en modo kernel y sin interfaz web. Se instala y actualiza con <ociLink>OCI manager Apps</ociLink>; Proxmox VE marca los contenedores de aplicaciones OCI como <strong>Technology Preview</strong>. Esta puerta de enlace no aparece en la pestaña Catálogo, en el menú de ProxMenux ni en el buscador; la instala el asistente. La opción OCI no está disponible si el nodo no admite OCI o ya tiene la puerta de enlace OCI oficial. También se reconoce y gestiona como puerta de enlace un tercer tipo: la <strong>app Tailscale de la pestaña Catálogo</strong>, instalada desde esa pestaña o desde el menú de ProxMenux. No impide instalar la puerta de enlace oficial. Su interfaz web en el puerto <code>5252</code> se sirve en la red local sin autenticación, como en la plantilla de la que procede. Los pasos 2 a 4 son iguales para LXC y OCI.",
+    "ociInstallBody": "Con OCI, el paso de revisión no muestra el selector de storage y ofrece en su lugar una opción de instalación avanzada. Al desplegar se abre en un terminal el instalador de OCI manager, donde se elige el storage; la instalación avanzada pide además otros ajustes del contenedor. El instalador no pide ningún ajuste de Tailscale. Cuando termina, Monitor inicia la sesión del nodo en la tailnet con la clave de autenticación, el nombre de host, las rutas y las opciones del asistente, y activa el inicio con el host en ese contenedor. La clave de autenticación llega al contenedor en un archivo temporal que se borra tras el inicio de sesión; no se guarda en la configuración del contenedor ni en su registro OCI, y se borra de la página al cerrar el terminal. Si el inicio de sesión falla, el contenedor sigue instalado y su tarjeta ofrece <em>Conectar</em>.",
+    "ociCardBody": "Cada puerta de enlace OCI tiene su propia tarjeta, que indica si es la oficial o la app del Catálogo. La tarjeta muestra el ID y el nombre de host del contenedor, su estado, el estado de Tailscale (conectado, esperando aprobación, sin sesión iniciada o sin conexión), la versión de Tailscale, las rutas anunciadas, cada una marcada como aprobada o como no activa en este nodo (pendiente de aprobación, o la enruta otro nodo), y el exit node, además de un aviso si el contenedor no se inicia con el host y otro si las actualizaciones están bloqueadas. Sus acciones conectan el nodo cuando no tiene sesión iniciada e inician, detienen o reinician el contenedor; la tarjeta de la app del Catálogo también cambia la clave de autenticación. La puerta de enlace oficial inicia sesión una sola vez: mientras tiene la sesión iniciada no acepta una clave nueva, así que su tarjeta no tiene la acción <em>Actualizar clave de autenticación</em> y muestra una nota en su lugar. Si pierde la sesión, por ejemplo porque su clave ha caducado o se ha eliminado el dispositivo, la tarjeta la muestra sin sesión iniciada y ofrece <em>Conectar</em>. Para llevarla a otra cuenta de Tailscale, elimina el dispositivo en la consola de administración de Tailscale y usa después <em>Conectar</em> con una clave de autenticación de esa cuenta. Si Tailscale tiene la sesión iniciada pero está detenido en el contenedor, por ejemplo tras <code>tailscale down</code>, la tarjeta muestra <em>Detenido en Tailscale</em> y ofrece <em>Activar</em>, que lo pone en marcha de nuevo con la configuración de la puerta de enlace sin clave de autenticación. Al conectar una puerta de enlace, el Monitor guarda su configuración (nombre de host, rutas anunciadas, exit node y aceptar rutas, nunca la clave de autenticación); si después Tailscale pierde parte de ella, la tarjeta indica qué falta y ofrece <em>Volver a aplicar la configuración</em>. Las actualizaciones de la imagen se anuncian como las de cualquier otra app OCI y se aplican con OCI manager en un terminal; la eliminación también se hace con OCI manager. Un nodo con una puerta de enlace LXC, la OCI oficial y la app del Catálogo muestra una tarjeta para cada una.",
     "step2Title": "2. Autenticación de Tailscale",
-    "step2Body": "Pega la clave de autenticación del paso 0 y elige un nombre de host. Será el nombre de la pasarela en la consola de Tailscale, normalmente <code>proxmox-gateway</code> o el nombre de tu nodo.",
+    "step2Body": "Pega la clave de autenticación del paso 0 y elige un nombre de host. Será el nombre de la puerta de enlace en la consola de Tailscale, normalmente <code>proxmox-gateway</code> o el nombre de tu nodo.",
     "step2Alt": "Paso del asistente Secure Gateway que solicita la clave de autenticación de Tailscale y el nombre de host del dispositivo, con enlace para generar la clave",
     "step2Caption": "Paso 2: pega la clave preautenticada y elige el nombre de host. Si omitiste el paso 0, el enlace bajo el campo abre la página de Tailscale correspondiente.",
     "step3Title": "3. Alcance de acceso",
@@ -88,16 +92,16 @@
     "step4Intro": "Dos interruptores opcionales, ambos <strong>desactivados por defecto</strong>:",
     "step4Items": [
       "<strong>Exit Node</strong>: al activarlo y seleccionarlo desde un dispositivo remoto, todo el tráfico de Internet de ese dispositivo sale por la WAN del host Proxmox. Es útil al viajar para que el tráfico del móvil salga por tu conexión de casa.",
-      "<strong>Aceptar rutas</strong>: permite que esta pasarela acceda a redes anunciadas por <em>otros</em> routers de subred de la red Tailscale, para instalaciones en varias ubicaciones."
+      "<strong>Aceptar rutas</strong>: permite que esta puerta de enlace acceda a redes anunciadas por <em>otros</em> routers de subred de la red Tailscale, para instalaciones en varias ubicaciones."
     ],
     "step4Alt": "Paso Opciones avanzadas de Secure Gateway con las casillas Exit Node y Accept Routes",
     "step4Caption": "Paso 4: Exit Node y Accept Routes. Deja ambas opciones desactivadas si solo necesitas acceder al panel desde el móvil o el portátil.",
     "step5Title": "5. Revisar y desplegar",
     "step5Body": "Resumen final antes del despliegue. El asistente recuerda que después queda un paso manual en la consola de Tailscale: <strong>aprobar la ruta de subred</strong>.",
-    "step5Alt": "Paso Revisar y desplegar de Secure Gateway, con el resumen del nombre de host, modo de acceso, redes, Exit Node y Accept Routes y el botón Desplegar pasarela",
+    "step5Alt": "Paso Revisar y desplegar de Secure Gateway, con el resumen del nombre de host, modo de acceso, redes, Exit Node y Accept Routes y el botón Desplegar la puerta de enlace",
     "step5Caption": "Paso 5 — revisa la configuración y despliega. El aviso azul al pie señala la aprobación de ruta pendiente.",
     "approvalTitle": "Un último paso manual en el admin de Tailscale",
-    "approvalBody": "Tras el despliegue, vuelve a <a>login.tailscale.com/admin/machines</a> y aprueba la ruta de subred anunciada por la pasarela. Hasta entonces, los dispositivos remotos de tu red Tailscale no podrán acceder a las IP LAN a través de ella. Las rutas pendientes aparecen con un aviso amarillo en la fila del dispositivo: pulsa <em>Edit route settings</em> y marca la casilla de la ruta."
+    "approvalBody": "Tras el despliegue, vuelve a <a>login.tailscale.com/admin/machines</a> y aprueba la ruta de subred anunciada por la puerta de enlace. Hasta entonces, los dispositivos remotos de tu red Tailscale no podrán acceder a las IP LAN a través de ella. Las rutas pendientes aparecen con un aviso amarillo en la fila del dispositivo: pulsa <em>Edit route settings</em> y marca la casilla de la ruta."
   },
   "pve": {
     "heading": "Proxmox VE",
@@ -184,7 +188,7 @@
       {
         "card": "Secure Gateway (deploy + estado)",
         "endpoint": "/api/oci/*",
-        "source": "Crea un LXC Alpine y configura <code>tailscaled</code> mediante <code>pct create</code> / <code>pct exec</code>."
+        "source": "LXC Alpine creado con <code>pct create</code>, puerta de enlace OCI oficial instalada con OCI manager y Tailscale leído y configurado con <code>pct exec</code>."
       },
       {
         "card": "Estado y reglas de firewall",

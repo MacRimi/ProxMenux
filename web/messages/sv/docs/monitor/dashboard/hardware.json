@@ -203,6 +203,11 @@
         "tail": " — ändringarna på värden när läget växlas på ett GPU-kort."
       },
       {
+        "label": "SR-IOV för Intel-iGPU",
+        "href": "/docs/hardware/igpu-sriov",
+        "tail": " — vad SR-IOV-åtgärderna på kortet för Intel-iGPU:n ändrar på värden."
+      },
+      {
         "label": "Installera Coral TPU på värden",
         "href": "/docs/hardware/install-coral-tpu-host",
         "tail": " — installation av Coral-kärnmodul och runtime."

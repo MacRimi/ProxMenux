@@ -919,7 +919,7 @@
         "arm64"
       ],
       "updated_at": null,
-      "main_image": "ghcr.io/garethgeorge/backrest:v1.14.1",
+      "main_image": "ghcr.io/garethgeorge/backrest:latest",
       "category": "backup",
       "category_label": "Backup & Recovery",
       "replaces_discovered_ids": [],
@@ -1209,6 +1209,7 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "multi_container": false,
+      "template_id": "image-bind9",
       "added": "2026-10-26"
     },
     {
@@ -2377,6 +2378,7 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "multi_container": false,
+      "template_id": "image-clickhouse",
       "added": "2026-10-26"
     },
     {
@@ -2785,7 +2787,7 @@
       "source_revision": "cc8ba5d955cef2446825f617471fa8221a52479e",
       "pushed_at": "2026-09-11T10:43:22Z",
       "updated_at": "2026-03-25",
-      "main_image": "icewhaletech/copyparty:latest",
+      "main_image": "icewhaletech/copyparty:1.20.13",
       "category": "sharing",
       "category_label": "Files & Sharing",
       "template": "apps/copyparty.json",
@@ -3418,6 +3420,7 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "multi_container": false,
+      "template_id": "image-dgraph",
       "icon_dark": "invert",
       "added": "2026-10-26"
     },
@@ -4596,7 +4599,7 @@
         "arm64"
       ],
       "updated_at": null,
-      "main_image": "emqx/emqx:5.10.5",
+      "main_image": "emqx/emqx:latest",
       "category": "network",
       "category_label": "Network & Firewall",
       "replaces_discovered_ids": [],
@@ -4859,6 +4862,7 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "multi_container": false,
+      "template_id": "image-falkordb",
       "added": "2026-10-26"
     },
     {
@@ -6154,6 +6158,7 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "multi_container": false,
+      "template_id": "image-go-httpbin",
       "added": "2026-10-26"
     },
     {
@@ -6459,6 +6464,7 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "multi_container": false,
+      "template_id": "image-greptimedb",
       "added": "2026-10-26"
     },
     {
@@ -6906,7 +6912,7 @@
         "arm64"
       ],
       "updated_at": null,
-      "main_image": "quay.io/hedgedoc/hedgedoc:1.12.0",
+      "main_image": "quay.io/hedgedoc/hedgedoc:latest",
       "category": "documents",
       "category_label": "Documents & Notes",
       "replaces_discovered_ids": [],
@@ -7695,7 +7701,7 @@
       "source_revision": "cc8ba5d955cef2446825f617471fa8221a52479e",
       "pushed_at": "2026-09-11T10:43:22Z",
       "updated_at": null,
-      "main_image": "icewhaletech/index-tts:latest",
+      "main_image": "icewhaletech/index-tts:2.0",
       "category": "ai",
       "category_label": "AI / Coding & Dev-Tools",
       "template": "apps/index-tts.json",
@@ -8054,7 +8060,7 @@
         "amd64"
       ],
       "updated_at": null,
-      "main_image": "jaegertracing/all-in-one:1.76.0",
+      "main_image": "jaegertracing/all-in-one:latest",
       "category": "monitoring",
       "category_label": "Monitoring & Analytics",
       "replaces_discovered_ids": [],
@@ -8071,6 +8077,7 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "multi_container": false,
+      "template_id": "image-jaeger",
       "added": "2026-10-26"
     },
     {
@@ -8443,6 +8450,7 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "multi_container": false,
+      "template_id": "image-juice-shop",
       "added": "2026-10-26"
     },
     {
@@ -9724,8 +9732,22 @@
       "replaces_discovered_ids": [],
       "curated_path": "catalog/curated/listmonk.json",
       "template_id": "image-listmonk",
-      "template": null,
-      "template_status": null,
+      "template": "apps/listmonk.json",
+      "template_status": "generated-unvalidated",
+      "hidden": false,
+      "automatic_install_candidate": true,
+      "untranslated_blockers": [],
+      "requires_privileged_lxc": false,
+      "optional_privileged_lxc": false,
+      "requires_host_pid_namespace": false,
+      "requires_relaxed_confinement": false,
+      "optional_relaxed_confinement": false,
+      "requires_security_confirmation": false,
+      "multi_container": true,
+      "community_tested": {
+        "by": "jcastro",
+        "date": "2026-11-07"
+      },
       "added": "2026-11-07"
     },
     {
@@ -9949,7 +9971,7 @@
         "amd64"
       ],
       "updated_at": null,
-      "main_image": "grafana/loki:3.7.0",
+      "main_image": "grafana/loki:latest",
       "category": "monitoring",
       "category_label": "Monitoring & Analytics",
       "replaces_discovered_ids": [],
@@ -9966,6 +9988,7 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "multi_container": false,
+      "template_id": "image-loki",
       "added": "2026-10-26"
     },
     {
@@ -10406,6 +10429,7 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "multi_container": false,
+      "template_id": "image-manticore",
       "added": "2026-10-26"
     },
     {
@@ -10840,7 +10864,7 @@
       "source_revision": "cc8ba5d955cef2446825f617471fa8221a52479e",
       "pushed_at": "2026-09-11T10:43:22Z",
       "updated_at": "2026-04-27",
-      "main_image": "neosmemo/memos:latest",
+      "main_image": "neosmemo/memos:stable",
       "category": "documents",
       "category_label": "Documents & Notes",
       "template": "apps/memos.json",
@@ -11226,6 +11250,7 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "multi_container": false,
+      "template_id": "image-mockserver",
       "added": "2026-10-26"
     },
     {
@@ -11391,7 +11416,7 @@
       "source_revision": "cc8ba5d955cef2446825f617471fa8221a52479e",
       "pushed_at": "2026-09-11T10:43:22Z",
       "updated_at": "2020-06-06",
-      "main_image": "ccrisan/motioneye:latest",
+      "main_image": "ghcr.io/motioneye-project/motioneye:latest",
       "category": "nvr",
       "category_label": "NVR & Cameras",
       "template": "apps/motioneye.json",
@@ -11842,6 +11867,7 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "multi_container": false,
+      "template_id": "image-mysql",
       "added": "2026-10-26"
     },
     {
@@ -11943,6 +11969,7 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "multi_container": false,
+      "template_id": "image-nats",
       "added": "2026-10-26"
     },
     {
@@ -13158,7 +13185,7 @@
       "source_revision": "cc8ba5d955cef2446825f617471fa8221a52479e",
       "pushed_at": "2026-09-11T10:43:22Z",
       "updated_at": "2026-05-13",
-      "main_image": "icewhaletech/openclaw:latest",
+      "main_image": "icewhaletech/openclaw:2026.5.7",
       "category": "ai",
       "category_label": "AI / Coding & Dev-Tools",
       "template": "apps/openclaw.json",
@@ -14017,6 +14044,39 @@
       "added": "2026-11-02"
     },
     {
+      "id": "paperless-gpt",
+      "provider": "official",
+      "template_family": "curated-profile",
+      "title": "Paperless-GPT",
+      "repository": "https://github.com/icereed/paperless-gpt",
+      "description": "Suggest metadata and run OCR on documents in an existing Paperless-ngx library.",
+      "website": "https://github.com/icereed/paperless-gpt",
+      "icon": "https://raw.githubusercontent.com/icereed/paperless-gpt/49c425596b846ae98d630f4087e8223c188032db/web-app/src/assets/logo.svg",
+      "architectures": [
+        "amd64",
+        "arm64"
+      ],
+      "updated_at": null,
+      "main_image": "ghcr.io/icereed/paperless-gpt:latest",
+      "category": "productivity",
+      "category_label": "Productivity & Workflows",
+      "replaces_discovered_ids": [],
+      "curated_path": "catalog/curated/paperless-gpt.json",
+      "template": "apps/paperless-gpt.json",
+      "template_status": "generated-unvalidated",
+      "automatic_install_candidate": true,
+      "untranslated_blockers": [],
+      "requires_privileged_lxc": false,
+      "optional_privileged_lxc": false,
+      "requires_host_pid_namespace": false,
+      "requires_relaxed_confinement": false,
+      "optional_relaxed_confinement": false,
+      "requires_security_confirmation": false,
+      "hidden": false,
+      "template_id": "image-paperless-gpt",
+      "added": "2026-12-26"
+    },
+    {
       "id": "paperless-ngx",
       "provider": "paperless-ngx",
       "template_family": "curated-profile",
@@ -14098,7 +14158,7 @@
         "arm64"
       ],
       "updated_at": null,
-      "main_image": "docker.io/lyfie/papyra:v1.2.0",
+      "main_image": "docker.io/lyfie/papyra:latest",
       "category": "documents",
       "category_label": "Documents & Notes",
       "replaces_discovered_ids": [],
@@ -14216,6 +14276,7 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "multi_container": false,
+      "template_id": "image-pdns-recursor",
       "added": "2026-10-26"
     },
     {
@@ -15747,6 +15808,7 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "multi_container": false,
+      "template_id": "image-pyroscope",
       "added": "2026-10-26"
     },
     {
@@ -15882,6 +15944,7 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "multi_container": false,
+      "template_id": "image-qdrant",
       "added": "2026-10-26"
     },
     {
@@ -16742,6 +16805,7 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "multi_container": false,
+      "template_id": "image-rqlite",
       "added": "2026-10-26"
     },
     {
@@ -16857,7 +16921,7 @@
         "arm64"
       ],
       "updated_at": null,
-      "main_image": "rustfs/rustfs:1.0.3",
+      "main_image": "rustfs/rustfs:latest",
       "category": "sharing",
       "category_label": "Files & Sharing",
       "replaces_discovered_ids": [],
@@ -18653,6 +18717,7 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "multi_container": false,
+      "template_id": "image-swaggerui",
       "added": "2026-10-26"
     },
     {
@@ -18827,6 +18892,39 @@
       "template_id": "image-tailscale",
       "icon_dark": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/tailscale-light.webp",
       "added": "2026-09-22"
+    },
+    {
+      "id": "tailscale-gateway",
+      "provider": "tailscale",
+      "template_family": "curated-profile",
+      "title": "Tailscale Secure Gateway",
+      "repository": "https://github.com/tailscale/tailscale",
+      "description": "Remote access to the LAN and the Proxmox host through Tailscale, managed from the Security page of the Monitor.",
+      "website": "https://tailscale.com",
+      "icon": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/tailscale.webp",
+      "architectures": [
+        "amd64",
+        "arm64"
+      ],
+      "updated_at": null,
+      "main_image": "docker.io/tailscale/tailscale:latest",
+      "category": "remote",
+      "category_label": "Remote Access & VPN",
+      "replaces_discovered_ids": [],
+      "curated_path": "catalog/curated/tailscale-gateway.json",
+      "template": "apps/tailscale-gateway.json",
+      "template_status": "generated-unvalidated",
+      "automatic_install_candidate": true,
+      "untranslated_blockers": [],
+      "requires_privileged_lxc": false,
+      "optional_privileged_lxc": false,
+      "requires_host_pid_namespace": false,
+      "requires_relaxed_confinement": false,
+      "optional_relaxed_confinement": false,
+      "requires_security_confirmation": false,
+      "hidden": true,
+      "template_id": "image-tailscale-gateway",
+      "added": "2026-12-25"
     },
     {
       "id": "tandoor",
@@ -19076,6 +19174,7 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "multi_container": false,
+      "template_id": "image-tdengine",
       "added": "2026-10-26"
     },
     {
@@ -19436,7 +19535,7 @@
         "amd64"
       ],
       "updated_at": null,
-      "main_image": "ghcr.io/shopify/toxiproxy:2.13.0",
+      "main_image": "ghcr.io/shopify/toxiproxy:latest",
       "category": "network",
       "category_label": "Network & Firewall",
       "replaces_discovered_ids": [],
@@ -19453,6 +19552,7 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "multi_container": false,
+      "template_id": "image-toxiproxy",
       "added": "2026-10-26"
     },
     {
@@ -19621,6 +19721,7 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "multi_container": false,
+      "template_id": "image-trivy",
       "added": "2026-10-26"
     },
     {
@@ -19675,7 +19776,7 @@
       "source_revision": "cc8ba5d955cef2446825f617471fa8221a52479e",
       "pushed_at": "2026-09-11T10:43:22Z",
       "updated_at": null,
-      "main_image": "icewhaletech/turbodiffusion:latest",
+      "main_image": "icewhaletech/turbodiffusion:20260312",
       "category": "ai",
       "category_label": "AI / Coding & Dev-Tools",
       "template": "apps/turbodiffusion-nvidia.json",
@@ -19793,6 +19894,7 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "multi_container": false,
+      "template_id": "image-typesense",
       "added": "2026-10-26"
     },
     {
@@ -20219,7 +20321,7 @@
         "amd64"
       ],
       "updated_at": null,
-      "main_image": "valkey/valkey:9.1.2",
+      "main_image": "valkey/valkey:latest",
       "category": "databases",
       "category_label": "Databases",
       "replaces_discovered_ids": [],
@@ -20236,6 +20338,7 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "multi_container": false,
+      "template_id": "image-valkey",
       "added": "2026-10-26"
     },
     {
@@ -20290,7 +20393,7 @@
         "arm64"
       ],
       "updated_at": null,
-      "main_image": "victoriametrics/victoria-logs:v1.53.0",
+      "main_image": "victoriametrics/victoria-logs:latest",
       "category": "monitoring",
       "category_label": "Monitoring & Analytics",
       "replaces_discovered_ids": [],
@@ -20952,6 +21055,7 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "multi_container": false,
+      "template_id": "image-webgoat",
       "added": "2026-10-26"
     },
     {
@@ -21151,7 +21255,7 @@
       "source_revision": "cc8ba5d955cef2446825f617471fa8221a52479e",
       "pushed_at": "2026-09-11T10:43:22Z",
       "updated_at": "2024-07-16",
-      "main_image": "ghcr.io/wg-easy/wg-easy:latest",
+      "main_image": "ghcr.io/wg-easy/wg-easy:15",
       "category": "remote",
       "category_label": "Remote Access & VPN",
       "template": "apps/wg-easy.json",
@@ -21827,6 +21931,7 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "multi_container": false,
+      "template_id": "image-zipkin",
       "added": "2026-10-26"
     },
     {
@@ -21983,7 +22088,7 @@
         "arm64"
       ],
       "updated_at": "2026-09-17",
-      "main_image": "docker.io/authelia/authelia:4.39.28",
+      "main_image": "docker.io/authelia/authelia:latest",
       "category": "security",
       "category_label": "Authentication & Security",
       "replaces_discovered_ids": [],
@@ -22735,6 +22840,7 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "multi_container": false,
+      "template_id": "image-omada-controller",
       "added": "2026-11-23"
     },
     {
@@ -22750,7 +22856,7 @@
         "amd64"
       ],
       "updated_at": null,
-      "main_image": "dartsteven/nutify:0.3.0-amd64",
+      "main_image": "dartsteven/nutify:latest-amd64",
       "category": "monitoring",
       "category_label": "Monitoring & Analytics",
       "replaces_discovered_ids": [],
@@ -22767,6 +22873,7 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "multi_container": false,
+      "template_id": "image-nutify",
       "added": "2026-11-24"
     },
     {
@@ -22783,7 +22890,7 @@
         "arm64"
       ],
       "updated_at": null,
-      "main_image": "tigerblue77/dell_idrac_fan_controller:v1.108",
+      "main_image": "tigerblue77/dell_idrac_fan_controller:latest",
       "category": "monitoring",
       "category_label": "Monitoring & Analytics",
       "replaces_discovered_ids": [],
@@ -22800,6 +22907,7 @@
       "optional_relaxed_confinement": false,
       "requires_security_confirmation": false,
       "multi_container": false,
+      "template_id": "image-idrac-fan",
       "added": "2026-11-24"
     }
   ],

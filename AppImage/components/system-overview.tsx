@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from "react"
 import useSWR from "swr"
 import { Card, CardContent, CardHeader, CardTitle } from "./ui/card"
 import { Progress } from "./ui/progress"
+import { ZfsPoolSummary, type ZfsPoolTotals } from "./zfs-pool-totals"
 import { Badge } from "./ui/badge"
 import { Cpu, MemoryStick, Thermometer, Server, Zap, AlertCircle, HardDrive, Network, ChevronRight, Database } from "lucide-react"
 import { DatastoreUsageRow, type PBSDatastore } from "./pbs-datastore-usage"
@@ -14,11 +15,13 @@ import { NetworkTrafficChart } from "./network-traffic-chart"
 import { TemperatureDetailModal } from "./temperature-detail-modal"
 import { ProcessDetailModal } from "./process-detail-modal"
 import { AvailableUpdatesModal } from "./available-updates-modal"
+import { CheckHostUpdatesButton, HostUpdatesCheckMessage, useHostUpdatesCheck } from "./check-host-updates"
+import type { HostUpdatesCheckResult } from "../lib/host-updates-check"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select"
 import { fetchApi } from "../lib/api-config"
 import { formatNetworkTraffic, getNetworkUnit } from "../lib/format-network"
 import { formatStorage } from "../lib/utils"
-import { getCountFormKey, useI18n, useT } from "../lib/i18n/provider"
+import { getCountFormKey, getDiskCountKey, useI18n } from "../lib/i18n/provider"
 import { isOciGuest } from "../lib/guest-type"
 import { cpuTempLevel, TEMP_LEVEL_HEX } from "../lib/health-thresholds"
 import { Area, AreaChart, ResponsiveContainer } from "recharts"
@@ -70,6 +73,7 @@ interface VMData {
 }
 
 interface StorageData {
+  zfs_pool_totals?: ZfsPoolTotals | null
   total: number
   total_bytes?: number
   used: number
@@ -192,8 +196,7 @@ interface PBSOverviewStatus {
 }
 
 export function SystemOverview({ product = "pve", active = true }: { product?: "pve" | "pbs"; active?: boolean } = {}) {
-  const t = useT()
-  const { language } = useI18n()
+  const { language, t } = useI18n()
   const isPbs = product === "pbs"
   // On Proxmox Backup Server the datastores take the place of guests and PVE storage.
   const { data: pbsStatus, error: pbsError } = useSWR<PBSOverviewStatus>(
@@ -222,6 +225,9 @@ export function SystemOverview({ product = "pve", active = true }: { product?: "
   const [cpuProcModalOpen, setCpuProcModalOpen] = useState(false)
   const [memProcModalOpen, setMemProcModalOpen] = useState(false)
   const [updatesModalOpen, setUpdatesModalOpen] = useState(false)
+  const applyCheckedUpdates = (result: HostUpdatesCheckResult) =>
+    setSystemData((current) => current ? { ...current, available_updates: result.count } : current)
+  const updatesCheck = useHostUpdatesCheck(applyCheckedUpdates)
 
   useEffect(() => {
     const fetchAllData = async () => {
@@ -707,7 +713,7 @@ export function SystemOverview({ product = "pve", active = true }: { product?: "
         sort="mem"
       />
 
-      <AvailableUpdatesModal open={updatesModalOpen} onOpenChange={setUpdatesModalOpen} />
+      <AvailableUpdatesModal open={updatesModalOpen} onOpenChange={setUpdatesModalOpen} updatesCheck={updatesCheck} />
 
       <NodeMetricsCharts />
 
@@ -767,6 +773,8 @@ export function SystemOverview({ product = "pve", active = true }: { product?: "
                   ) : null
                 })()}
 
+                <ZfsPoolSummary totals={storageData.zfs_pool_totals} overview />
+
                 <div className="space-y-2 pb-3 border-b border-border">
                   <div className="flex justify-between items-center">
                     <span className="text-sm text-muted-foreground">{t("overview.totalCapacity")}</span>
@@ -779,7 +787,7 @@ export function SystemOverview({ product = "pve", active = true }: { product?: "
                   <div className="flex justify-between items-center">
                     <span className="text-sm text-muted-foreground">{t("overview.physicalDisks")}</span>
                     <span className="text-sm font-semibold text-foreground">
-                      {storageData.disk_count} {storageData.disk_count === 1 ? t("overview.diskSingular") : t("overview.diskPlural")}
+                      {storageData.disk_count} {t(getDiskCountKey(language, "overview", storageData.disk_count))}
                     </span>
                   </div>
                 </div>
@@ -995,21 +1003,35 @@ export function SystemOverview({ product = "pve", active = true }: { product?: "
               <span className="text-muted-foreground">{t("overview.kernel")}</span>
               <span className="text-foreground font-mono text-sm">{systemData.kernel_version || "Linux"}</span>
             </div>
-            {systemData.available_updates !== undefined && systemData.available_updates > 0 && (
-              <div className="flex justify-between">
+            {systemData.available_updates !== undefined && (systemData.available_updates > 0 || updatesCheck.canCheck) && (
+              <div className="flex justify-between items-center gap-2">
                 <span className="text-muted-foreground">{t("overview.availableUpdates")}</span>
-                <button
-                  type="button"
-                  onClick={() => setUpdatesModalOpen(true)}
-                  title={t("overview.updates.title")}
-                  className="rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-yellow-500/40"
-                >
-                  <Badge variant="outline" className="cursor-pointer bg-yellow-500/10 text-yellow-500 border-yellow-500/20 hover:bg-yellow-500/20">
-                    {systemData.available_updates} {t("overview.packages")}
-                  </Badge>
-                </button>
+                <div className="flex items-center gap-2 min-w-0">
+                  {systemData.available_updates > 0 ? (
+                    <button
+                      type="button"
+                      onClick={() => setUpdatesModalOpen(true)}
+                      title={t("overview.updates.title")}
+                      className="rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-yellow-500/40"
+                    >
+                      <Badge variant="outline" className="cursor-pointer bg-yellow-500/10 text-yellow-500 border-yellow-500/20 hover:bg-yellow-500/20">
+                        {systemData.available_updates} {t("overview.packages")}
+                      </Badge>
+                    </button>
+                  ) : (
+                    <span className="text-sm text-muted-foreground">{t("overview.updates.noneShort")}</span>
+                  )}
+                  {updatesCheck.canCheck && (
+                    <CheckHostUpdatesButton
+                      checking={updatesCheck.checking}
+                      onClick={updatesCheck.check}
+                      className="h-7 px-2.5 text-xs"
+                    />
+                  )}
+                </div>
               </div>
             )}
+            <HostUpdatesCheckMessage error={updatesCheck.error} className="text-right" />
           </CardContent>
         </Card>
 

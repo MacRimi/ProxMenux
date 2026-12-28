@@ -288,24 +288,24 @@
   },
   "dispatch": {
     "heading": "Postup odosielania",
-    "intro": "Tabuľka opisuje tri súvisiace mechanizmy. Skutočné poradie je zoskupovanie, rezervácia doručenia a interval opakovania, limity skupín, vytvorenie textu a riadenie kanálov:",
+    "intro": "Tabuľka opisuje tri súvisiace mechanizmy. Skutočné poradie je zoskupovanie, rezervácia doručenia a interval opakovania, limity skupín (neúspešné prihlásenia, <code>auth_fail</code>, tieto kroky aj limit odosielania kanála preskakujú: každý pokus sa hneď odošle ako samostatné upozornenie), vytvorenie textu a riadenie kanálov:",
     "headerStage": "Štádium",
     "headerWhat": "Čo to robí?",
     "headerTunable": "Nastaviteľné?",
     "rows": [
       {
         "stage": "Deduplikácia podľa odtlačku",
-        "what": "Pre udalosť sa vypočíta odtlačok (<code>event_type + key fields from data</code>). Rovnaké odtlačky v krátkom intervale sa považujú za duplikáty.",
+        "what": "Pre udalosť sa vypočíta odtlačok (<code>event_type + key fields from data</code>). Rovnaké odtlačky v krátkom intervale sa považujú za duplikáty. Neúspešné prihlásenia (<code>auth_fail</code>) sa nikdy nepovažujú za duplikáty: každý pokus je samostatná udalosť.",
         "tunable": "Nie — interná logika odosielača."
       },
       {
         "stage": "Interval opakovania",
-        "what": "Po úspešnom odoslaní sa opakované odtlačky potlačia; stav je v <code>notification_last_sent</code>. Základ pre <code>CRITICAL</code>, <code>WARNING</code>, <code>INFO</code>, <code>resources</code> a <code>updates</code> je 86400 s. Výnimky: 5 s pre akcie VM/CT a vypnutie/reštart, 10 s pre výsledky záloh/replikácie, 1800–3600 s pre viaceré zdravotné stavy. Výslovné nastavenia udalosti/skupiny majú prednosť.",
+        "what": "Po úspešnom odoslaní sa opakované odtlačky potlačia; stav je v <code>notification_last_sent</code>. Základ pre <code>CRITICAL</code>, <code>WARNING</code>, <code>INFO</code>, <code>resources</code> a <code>updates</code> je 86400 s. Výnimky: 5 s pre akcie VM/CT a vypnutie/reštart, 10 s pre výsledky záloh/replikácie, 1800–3600 s pre viaceré zdravotné stavy. Výslovné nastavenia udalosti/skupiny majú prednosť. Neúspešné prihlásenia (<code>auth_fail</code>) nemajú interval opakovania: každý pokus sa odošle hneď.",
         "tunable": "Len cez API nastavení — kľúč <code>cooldown.&lt;event_type&gt;</code> alebo <code>cooldown.&lt;group&gt;</code> prepíše predvolené hodnoty; v rozhraní na to nie je žiadny ovládací prvok."
       },
       {
         "stage": "Zoskupovanie nárazových udalostí",
-        "what": "Viac rovnakých udalostí v krátkom čase, napríklad útok na SSH, vytvorí správu <code>burst_*</code> s počtom a ukážkou.",
+        "what": "Viac rovnakých udalostí v krátkom čase, napríklad séria blokovaní Fail2Ban, vytvorí správu <code>burst_*</code> s počtom a ukážkou. Neúspešné prihlásenia sa nikdy nezoskupujú: útok hrubou silou na SSH pošle jedno upozornenie za každý pokus.",
         "tunable": "Nie — okno a prah sú pevné pre každý typ udalosti."
       }
     ],
@@ -404,7 +404,7 @@
         "events": "<code>custom</code>, <code>ai_model_migrated</code>."
       }
     ],
-    "burstNote": "Typy <code>burst_*</code> (<code>burst_auth_fail</code>, <code>burst_ip_block</code>, <code>burst_disk_io</code>, atď.) nahrádzajú nárazové udalosti súhrnom. Nemajú vlastné prepínače v rozhraní a dedia stav zdrojovej udalosti.",
+    "burstNote": "Typy <code>burst_*</code> (<code>burst_ip_block</code>, <code>burst_disk_io</code>, <code>burst_service_fail</code>, atď.) nahrádzajú nárazové udalosti súhrnom. Nemajú vlastné prepínače v rozhraní a dedia stav zdrojovej udalosti. Neúspešné prihlásenia nemajú súhrnný typ: každé sa oznámi samostatne.",
     "backupResults": {
       "heading": "Výsledky zálohy",
       "intro": "Oznámenie o úlohe zálohovania Proxmox uvádza, ako sa úloha skončila. Výsledok sa prečíta zo správy, ktorú Proxmox odošle, a nastaví názov, ikonu zobrazenú so zapnutými <em>Rozšírenými správami</em> a stavový riadok e-mailu.",

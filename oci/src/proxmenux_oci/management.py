@@ -12,7 +12,7 @@ import tempfile
 
 from . import images
 from .i18n import N_, source_text, translate
-from .ui import menu_size
+from .ui import UserCancelled, menu_size
 
 STATUS_LABELS = {'installed': N_('installed'), 'failed': N_('failed'), 'updating': N_('updating'),
                  'recovering': N_('recovering'), 'installing': N_('installing'),
@@ -804,6 +804,46 @@ def _check_again(project, ui, vmid):
     return True
 
 
+def _select_update_tag(ui, record, config):
+    """Review a specific platform manifest without changing the saved image."""
+    import oci_installation_state as state
+
+    source = state.manual_tag_source(record)
+    if not source:
+        ui.message(translate('The application changed. Open it again and retry.'), translate('Manage OCI'))
+        return False
+    title = translate('Change image tag')
+    try:
+        tag = ui.ask(f"{title}\n\n{source}", state.image_tag(source))
+    except UserCancelled:
+        return CANCELLED
+    if tag == state.image_tag(source):
+        return CANCELLED
+    try:
+        target = state.manual_tag_reference(record, tag)
+        architecture = state.parse_config(config)['arch']
+        ui.info(translate('Checking the image in the registry...'))
+        candidate = state.resolve_candidate(target, architecture)
+        installed = record['observed']['image']
+        state.validate_database_transition(installed, candidate)
+    except (RuntimeError, ValueError, OSError, subprocess.SubprocessError, KeyError) as error:
+        ui.message(str(error), title)
+        return False
+    if state.same_image(candidate, installed):
+        ui.message(translate('This tag points to the installed image. The saved tag has not changed.'), title)
+        return CANCELLED
+    digest = candidate['manifest_digest']
+    summary = '\n'.join([
+        f"CT {record['vmid']}   {translate('Architecture:')} {architecture}",
+        source, '→ ' + target, digest, '',
+        translate('Check that this version supports your data. ProxMenux will back up the container before replacing it. Future updates will follow the new tag.'),
+        translate('Host directories are not included in the backup and are not reverted by a recovery.'),
+    ])
+    if not ui.review(summary, title, question=translate('Update now?'), default=False):
+        return CANCELLED
+    return ['--pinned-digest', digest, '--tag-selection', state.tag_selection_base(record, config), tag]
+
+
 def manage_instance(project, ui, row, action=None, lifecycle_args=(), heading=None, runner=None):
     """What the menu does with one instance once it is selected. `action`
     skips the choice of operation, as ProxMenux Monitor does; the extra
@@ -840,6 +880,9 @@ def manage_instance(project, ui, row, action=None, lifecycle_args=(), heading=No
         return False
     import oci_work_backup
     import oci_instances as instances
+    if action == 'tag' and (runner is not None or lifecycle_args or getattr(ui, 'unattended', False)
+                            or row['stack'] or row['pending'] or row.get('incomplete') or row['status'] != 'installed'):
+        return False
     retained = oci_work_backup.unreleased(instances.ROOT, row['vmid'])
     if retained:
         ui.message(translate('The final cleanup did not complete:') + '\n' + '\n'.join(retained), translate('OCI management'))
@@ -875,6 +918,9 @@ def manage_instance(project, ui, row, action=None, lifecycle_args=(), heading=No
                           else translate('Watchdog (off): restart the application when it crashes'))
         if action is None:
             options = [] if blocked else [('update', translate('Update the image with the saved configuration'))]
+            import oci_installation_state as state
+            if not blocked and state.manual_tag_source(record):
+                options.append(('tag', translate('Change image tag')))
             options.extend([('modify', translate('Modify: edit resources, network, paths and GPU')),
                             _protection_option(blocked), ('watchdog', watchdog_label),
                             ('remove', translate('Remove: delete the application and its containers'))])
@@ -888,7 +934,7 @@ def manage_instance(project, ui, row, action=None, lifecycle_args=(), heading=No
         if action == 'remove':
             return _remove(project, ui, row['vmid'])
         record = instances.read(instances.ROOT, row['vmid'])
-        if action == 'update' and instances.updates_blocked(record):
+        if action in ('update', 'tag') and instances.updates_blocked(record):
             return _blocked_update(ui)
         import oci_instance_reconcile as reconcile
         try:
@@ -926,6 +972,10 @@ def manage_instance(project, ui, row, action=None, lifecycle_args=(), heading=No
                 return True
             if proposal is None:
                 return False
+        elif action == 'tag':
+            lifecycle_args = _select_update_tag(ui, record, current_config)
+            if not lifecycle_args:
+                return lifecycle_args
         else:
             recommended = (_apply_recommended(project, ui, row['vmid'], record, runner=runner)
                            if runner is not None else _apply_recommended(project, ui, row['vmid'], record))
@@ -935,7 +985,7 @@ def manage_instance(project, ui, row, action=None, lifecycle_args=(), heading=No
         application = (row.get('title') or row.get('hostname') or '').strip()
         if application:
             update_title = f"{update_title} - {application}"
-        if proposal is None and not ui.review(translate('If a newer application image is available, the container is stopped and backed up, and the backup integrity is verified. The container is then updated using the new image.\n\nIf the update fails after the container was changed, ProxMenux attempts to restore the previous installation from the backup. If the operation remains incomplete, select the application in OCI management and choose "Recover the previous installation".\n\nHost directories mounted in the container are not restored by the container backup.'),
+        if action != 'tag' and proposal is None and not ui.review(translate('If a newer application image is available, the container is stopped and backed up, and the backup integrity is verified. The container is then updated using the new image.\n\nIf the update fails after the container was changed, ProxMenux attempts to restore the previous installation from the backup. If the operation remains incomplete, select the application in OCI management and choose "Recover the previous installation".\n\nHost directories mounted in the container are not restored by the container backup.'),
                            update_title, question=translate('Update now?'), default=True):
             return CANCELLED
         title = translate('Modify OCI') if proposal else update_title

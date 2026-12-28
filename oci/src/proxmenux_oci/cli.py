@@ -724,24 +724,33 @@ def _catalog_options(catalog, payload=None):
     return applications, categories, labels, category_by_index, options
 
 
+def _menu_snapshot(catalog):
+    """Count only recipes the host can display, keeping the shared cache complete."""
+    from .catalog_refresh import menu_catalog
+    payload, recipes = menu_catalog(catalog)
+    options = _catalog_options(catalog, payload)
+    visible = {app["id"] for app in options[0]}
+    return options, {key: value for key, value in recipes.items() if key in visible}
+
+
 def interactive(catalog: Catalog) -> int:
     from .ui import MenuRefresh
-    from .catalog_refresh import CatalogRefresh, menu_catalog
+    from .catalog_refresh import CatalogRefresh
     from .updates import UpdateCheck, select_updates
     ui = interactive_ui()
     if not catalog.index_path.exists():
         ui.message(translate("The OCI catalog is not installed. Update ProxMenux and try again."))
         return 1
-    payload, recipes = menu_catalog(catalog)
-    applications, categories, labels, category_by_index, options = _catalog_options(catalog, payload)
+    menu, recipes = _menu_snapshot(catalog)
+    applications, categories, labels, category_by_index, options = menu
     selection = "search"
     refresh_requested = False
     with CatalogRefresh(PROJECT_ROOT, catalog, applications, recipes) as catalog_refresh, UpdateCheck(PROJECT_ROOT) as updates:
         while True:
             if catalog_refresh.consume():
                 catalog = Catalog(PROJECT_ROOT)
-                payload, recipes = menu_catalog(catalog)
-                applications, categories, labels, category_by_index, options = _catalog_options(catalog, payload)
+                menu, recipes = _menu_snapshot(catalog)
+                applications, categories, labels, category_by_index, options = menu
                 catalog_refresh.recipes = recipes
             if refresh_requested:
                 # Only a refresh the user asked for says that it failed.

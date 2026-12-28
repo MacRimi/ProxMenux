@@ -67,7 +67,7 @@
   },
   "zfs": {
     "heading": "Carte Pools ZFS",
-    "intro": "Visible uniquement si ZFS est installé et qu’un pool existe. Chaque ligne montre un pool avec état, taille, espace alloué et libre et icône d’état :",
+    "intro": "Visible uniquement si ZFS est installé et qu’un pool existe. Le récapitulatif du stockage et cette carte indiquent la taille totale et les espaces alloué et libre de tous les pools ZFS importés, y compris ceux qui ne sont pas déclarés comme stockages dans Proxmox. Ces totaux sont affichés séparément si les données de tous les pools sont disponibles. Chaque ligne montre un pool avec état, taille, espace alloué et libre et icône d’état :",
     "items": [
       "<strong>ONLINE</strong> — vert. Tout est sain.",
       "<strong>DEGRADED</strong> — jaune. Le pool fournit les données, mais au moins un appareil est indisponible ; son remplacement doit être traité.",

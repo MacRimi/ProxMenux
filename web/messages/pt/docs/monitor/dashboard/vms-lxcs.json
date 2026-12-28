@@ -47,6 +47,15 @@
       "<strong>Metricas em linha</strong> — três porcentagens com seu ícone (CPU %, Memória %, Disco %). Cada ícone fica laranja quando a métrica cruza um limiar de atenção (por exemplo, memória acima de 90 %), então uma varredura rápida lhe diz qual hóspede está sob pressão sem abri-lo."
     ],
     "clickHint": "Clique em uma linha para abrir os detalhes, esteja o sistema em execução ou parado.",
+    "columnsTitle": "Mostrar a imagem ou o sistema operativo",
+    "columnsBody": "A coluna está oculta por predefinição. Na lista compacta, abra <strong>configurações de coluna</strong> e selecione <strong>Imagem / SO</strong> em <strong>colunas visíveis</strong>. No telemóvel, desmarque outras colunas se precisar de espaço e use <strong>Classificar por</strong> para ordenar a lista. Se os separadores estiverem visíveis no cabeçalho, arraste-os para ajustar a largura das colunas. Também funciona em ecrãs táteis como o do iPad.",
+    "columnsItems": [
+      "<strong>Convidados OCI</strong> — referência de imagem abreviada sem registo, espaço de nomes nem digest, mantendo a etiqueta exata (por exemplo <code>cloudflared-web:latest</code> ou <code>qbittorrent:5.3.1_v2.1.3-ls491</code>). Passe o cursor para ver a referência completa, com o digest se tiver sido registado.",
+      "<strong>Convidados LXC</strong> — etiqueta legível da distribuição obtida de <code>/etc/os-release</code> (por exemplo <code>Debian 13</code>, <code>Ubuntu 24.04</code> ou <code>Alpine 3.20.2</code>), atualizada em cada verificação de atualizações; um convidado parado pode manter o último valor conhecido. A etiqueta aparece quando a <strong>Detecção de atualização LXC</strong> está ativada e a distribuição é Debian, Ubuntu, Alpine ou baseada em Debian; caso contrário, a coluna mostra <code>—</code>.",
+      "<strong>Convidados QEMU</strong> — consulta apenas de leitura ao agente convidado QEMU (<code>get-osinfo</code>), armazenada em cache em segundo plano e reutilizada até 24 horas entre verificações de atualizações e eventos de ciclo de vida. Nada é instalado ou alterado na VM; um convidado parado pode manter o último valor conhecido.",
+      "<strong>Dados indisponíveis</strong> — mostra <code>—</code>, o mesmo símbolo usado quando não há atualizações pendentes.",
+      "<strong>Âmbito</strong> — apenas o convidado é consultado; os contentores Docker executados dentro de um LXC não são listados nem consultados para esta coluna."
+    ],
     "mobileTitle": "Lista concebida para dispositivos móveis",
     "mobileBody": "Em celulares e janelas estreitas, tipo, nome, ID e três porcentagens ficam empilhados em uma coluna, como na imagem. Em telas largos distribuem-se na horizontal. Toda a linha permite abrir os detalhes."
   },
@@ -101,17 +110,18 @@
     "logsBody": "Só para contêineres OCI manager Apps. Mostra o console do processo principal da imagem em <code>/var/log/proxmenux/oci/VMID.console.log</code>: últimas 100, 500 ou 1000 linhas, acompanhamento em tempo real enquanto ativo, filtro e download. Relê o arquivo ao abrir, mesmo com o contêiner parado. Detalhes: <ociLink>Contêineres OCI no ProxMenux Monitor</ociLink>.",
     "backupsTitle": "Página 6 — Backups",
     "backupsImageCaption": "Todas as cópias do sistema nos armazenamentos Proxmox configurados, da mais recente à mais antiga. O cabeçalho mostra a contagem.",
-    "backupsIntro": "Lista as cópias do sistema nos armazenamentos Proxmox, da mais recente à mais antiga. O contador no título permite ver se existem cópias. Cada linha mostra:",
+    "backupsIntro": "Os backups da VM ou do LXC aparecem do mais recente ao mais antigo. Se algum armazenamento não responder, a lista pode ficar incompleta e o contador fica oculto. Se a solicitação falhar, a lista anterior continua visível com um aviso e a exclusão fica desativada. Clique em Atualizar para tentar novamente. Cada linha mostra:",
     "backupsItems": [
       "<strong>Data e hora</strong> — momento da execução.",
-      "<strong>Destino</strong> — armazenamento (PBS-Cloud, PBS-Local, NFS-Backup, …), colorido conforme o estado.",
-      "<strong>Tamanho</strong> — tamanho final em disco da cópia."
+      "<strong>Armazenamento</strong> indica o destino do backup. A cor depende do nome do armazenamento e não indica o resultado da verificação.",
+      "<strong>Tamanho</strong> — tamanho final em disco da cópia.",
+      "<strong>Verificação do PBS</strong> mostra o último resultado informado pelo Proxmox, se disponível. Atualizar consulta o resultado novamente sem iniciar uma verificação."
     ],
-    "backupsOutro": "O botão <strong>+ Criar backup</strong>, no canto superior direito, abre uma janela para escolher o armazenamento, o modo (snapshot / suspend / stop), a proteção e as notas antes de iniciar um vzdump. A restauração faz-se na interface web Proxmox; o Monitor mostra se o sistema tem cópias recentes, mas não o fluxo de recuperação.",
+    "backupsOutro": "Com permissão de backup, clique em <strong>Comparar configurações</strong> para ver quais opções do Proxmox foram adicionadas, removidas ou alteradas desde o backup. Para comparar dois backups, escolha o de origem e selecione o segundo em <strong>Comparar com</strong>. As opções adicionadas e removidas são indicadas em relação ao backup de origem. O backup mais recente do mesmo tipo vem selecionado. Você também pode escolher um backup protegido. Apenas os nomes das opções são exibidos. Os arquivos e o conteúdo dos discos ficam fora da comparação. O botão <strong>+ Criar backup</strong>, no canto superior direito, abre uma janela para escolher o armazenamento, o modo (snapshot / suspend / stop), a proteção e as notas antes de iniciar um vzdump. A restauração faz-se na interface web Proxmox; o Monitor mostra se o sistema tem cópias recentes, mas não o fluxo de recuperação. Ao comparar um backup com um LXC Debian ou Ubuntu em execução, os administradores com sessão iniciada podem escolher <strong>Consultar alterações de pacotes</strong>. O Monitor lê a pedido até às últimas 200 operações de pacotes do dpkg.log atual. As horas seguem o fuso horário do LXC. As mudanças de hora e a rotação do registo podem ocultar operações. Uma entrada não garante o sucesso da operação.",
     "firewallTitle": "Página 7 — Firewall",
     "actionBarTitle": "Barra de ação inferior",
     "actionBarIntro": "Sempre visível no pé do modal, independentemente da aba ativa:",
-    "consoleItem": "<strong>Console</strong>, apenas em LXC ativos, abre <code>pct enter &lt;vmid&gt;</code> no contêiner. Usa xterm.js e WebSocket como a <link>aba Terminal</link>, com a <strong>barra móvel</strong>: ESC, TAB, setas, Enter e Ctrl+C / Ctrl+X / Ctrl+R. Funciona em celular ou tablet. Para VM use o console Proxmox noVNC.",
+    "consoleItem": "<strong>Console</strong>, apenas em LXC ativos, abre <code>pct enter &lt;vmid&gt;</code> no contêiner. Usa xterm.js e WebSocket como a <link>aba Terminal</link>, com a <strong>barra móvel</strong>: ESC, TAB, SPACE, setas, Enter e Ctrl+C / Ctrl+D / Ctrl+X / Ctrl+R. Funciona em celular ou tablet. Para VM use o console Proxmox noVNC.",
     "lifecycleIntro": "Quatro botões em grade 2×2 enviam <code>POST /api/vms/&lt;vmid&gt;/control</code> com a <code>action</code> correspondente. A disponibilidade depende do estado do sistema.",
     "headerButton": "Botão",
     "headerEnabled": "Ativado quando",
@@ -167,6 +177,16 @@
         "source": "Dados PVE RRD (<code>pvesh get /nodes/&lt;node&gt;/qemu/&lt;id&gt;/rrddata</code>) condensados a uma forma amigável a gráficos."
       },
       {
+        "section": "Arquivos",
+        "endpoint": "/api/lxc/<vmid>/files",
+        "source": "Administradores autenticados podem consultar alguns arquivos e registros do sistema nos contêineres locais em execução. Para visualizar arquivos comuns (até 200 linhas), o contêiner precisa de um shell e de head ou tail. Se estiver disponível, journalctl só lê as últimas 200 entradas do registro do sistema quando você o seleciona. O navegador filtra essas entradas por serviço e pelo nível exato do registro, mesmo durante o acompanhamento em tempo real. Os horários são exibidos em UTC. As reticências (…) substituem mensagens ausentes, binárias ou muito longas. O texto da visualização é rejeitado se exceder 64 KiB. Editar cópia abre uma cópia local da visualização sem filtros de um arquivo do sistema, com até 200 linhas, para editar, substituir texto exato e baixar. Use as setas ou pressione Enter ou Shift+Enter no campo de busca para selecionar uma ocorrência. Substituir seleção altera apenas essa ocorrência. Substituir tudo altera todas as ocorrências exatas na cópia. Comparar alterações mostra apenas as linhas removidas com a numeração da prévia original e as adicionadas com a numeração da cópia editada. O limite é de 1.000 linhas por versão. Os logs continuam somente leitura e o LXC permanece inalterado. Ao fechar uma cópia alterada, é pedida confirmação antes de descartá-la; apenas um arquivo baixado é mantido. A busca se limita à visualização atual. Pressione Enter ou Shift+Enter para navegar pelos resultados e ative Mostrar contexto para ver as linhas ao redor. A numeração das linhas começa em 1 na visualização. As cores destacam as configurações e os níveis de log mais comuns. Seguir atualiza o log a cada cinco segundos até você pausar, ocultar a aba do navegador, sair da prévia ou ocorrer um erro. Baixar linhas visíveis salva apenas as linhas exibidas em texto simples."
+      },
+      {
+        "section": "Registo da VM",
+        "endpoint": "/api/qemu/<vmid>/journal",
+        "source": "Os administradores com sessão iniciada podem selecionar <code>journalctl</code> numa VM Linux local em execução (<code>l26</code>). A abertura do separador não lê os registos. O agente QEMU deve permitir <code>guest-exec</code>. A pré-visualização só de leitura mostra até 200 entradas (64 KiB) com filtros por serviço e nível. A atualização a cada cinco segundos para quando é colocada em pausa, quando a vista é ocultada ou fechada ou se a leitura falhar. Os registos podem conter dados sensíveis. Verifique o ficheiro antes de o partilhar."
+      },
+      {
         "section": "Registro de console OCI (aba Logs)",
         "endpoint": "/api/lxc/<vmid>/console-log",
         "source": "Saída de console do processo principal da imagem, lida de <code>/var/log/proxmenux/oci/&lt;vmid&gt;.console.log</code> no host. Mostrado apenas para contêineres OCI."
@@ -174,7 +194,7 @@
       {
         "section": "Backups disponíveis para hóspedes",
         "endpoint": "/api/vms/<vmid>/backups",
-        "source": "<code>pvesm list &lt;storage&gt;</code> filtrado por VMID."
+        "source": "<code>pvesh get /nodes/&lt;node&gt;/storage/&lt;storage&gt;/content --content backup</code> filtrado por VMID."
       },
       {
         "section": "Registro do firewall do sistema convidado (aba Firewall)",

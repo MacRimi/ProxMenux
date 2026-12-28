@@ -81,7 +81,8 @@ class Fixture(unittest.TestCase):
         client = bin_dir / 'proxmox-backup-client'
         client.write_text('#!/bin/bash\n'
                           'printf "%s\\n" "$*" >> "$CALLS"\n'
-                          'printf "%s\\n" "$PBS_PASSWORD" >> "$CALLS.pw"\n')
+                          'printf "%s\\n" "$PBS_PASSWORD" >> "$CALLS.pw"\n'
+                          'printf "[%s]\\n" "${PBS_FINGERPRINT:-}" >> "$CALLS.fp"\n')
         client.chmod(0o755)
         self.env = {'PATH': f'{bin_dir}:/usr/bin:/bin', 'CALLS': str(self.calls),
                     'HB_STATE_DIR': str(self.state),
@@ -175,12 +176,57 @@ class NamespaceLookup(Fixture):
                                             'pbs-other=solo', 'offsite=remote/a'])
 
 
+class MenuAddDestination(Fixture):
+    """The menu keeps a secret and a pin only under a name of their own."""
+    def add(self, *answers):
+        replies = self.root / 'replies'
+        replies.write_text(''.join(a + '\n' for a in answers))
+        dialog = self.root / 'bin' / 'dialog'
+        # Input and password boxes answer the next reply on stderr (the menu
+        # swaps the streams); message boxes are acknowledged and logged.
+        dialog.write_text('#!/bin/bash\n'
+                          'case " $* " in *--msgbox*) printf "%s\\n" "$*" >> "$CALLS.msg"; exit 0 ;; '
+                          '*--yesno*) exit 1 ;; esac\n'
+                          'line=$(head -n 1 "$REPLIES"); sed -i.bak 1d "$REPLIES"; printf "%s" "$line" >&2\n')
+        dialog.chmod(0o755)
+        script = ('hb_translate() { printf "%s" "$1"; }\nHB_UI_INPUT_H=8 HB_UI_INPUT_W=60 HB_UI_PASS_H=8 HB_UI_PASS_W=60\n'
+                  + ''.join(function(name, LIB) for name in ('hb_pbs_namespace_valid', 'hb_pbs_destination_name_valid',
+                                                             'hb_pbs_destinations', 'hb_configure_pbs_manual'))
+                  + 'hb_configure_pbs_manual')
+        self.bash(script, REPLIES=str(replies))
+        return (self.state / 'pbs-manual-configs.txt').read_text().splitlines()
+
+    def test_a_name_already_in_use_is_refused(self):
+        self.manual('PBS-1222', 'root@pam@attacker.example:ds')
+        (self.state / 'pbs-pass-PBS-1222.txt').write_text('x')
+        lines = self.add('PBS-1222', 'mine', 'root@pam', 'pbs.real.lan', 'store', '', 'REAL-SECRET')
+        self.assertEqual(lines, ['PBS-1222|root@pam@attacker.example:ds', 'mine|root@pam@pbs.real.lan:store'])
+        self.assertEqual((self.state / 'pbs-pass-PBS-1222.txt').read_text(), 'x')
+        self.assertEqual((self.state / 'pbs-pass-mine.txt').read_text(), 'REAL-SECRET')
+        self.assertIn('already in use', Path(str(self.calls) + '.msg').read_text())
+        # A storage name is in use too.
+        lines = self.add('pbs-team', 'other', 'root@pam', 'pbs.real.lan', 'store', '', 'S2')
+        self.assertIn('other|root@pam@pbs.real.lan:store', lines)
+        self.assertFalse((self.state / 'pbs-pass-pbs-team.txt').exists())
+
+    def test_saving_leaves_one_line_and_no_old_pin(self):
+        # Lines and a pin left by an older menu under a name that is free now.
+        (self.state / 'pbs-manual-configs.txt').write_text('')
+        (self.state / 'pbs-fingerprint-fresh.txt').write_text('ee:ff')
+        lines = self.add('fresh', 'root@pam', 'pbs.real.lan', 'store', '', 'SECRET')
+        self.assertEqual(lines, ['fresh|root@pam@pbs.real.lan:store'])
+        self.assertFalse((self.state / 'pbs-fingerprint-fresh.txt').exists())
+
+
 class RunnerCommands(Fixture):
-    def run_pbs(self, **job):
-        script = ''.join(function(name, path) for name, path in (
+    def runner_script(self):
+        return ''.join(function(name, path) for name, path in (
             *((n, LIB) for n in LOOKUP),
             ('_sb_pbs_destination_secret', RUNNER),
             ('_sb_pbs_destination_found', RUNNER),
+            ('_sb_pbs_manual_named', RUNNER),
+            ('_sb_pbs_destination_fingerprint', RUNNER),
+            ('_sb_pbs_fingerprint_for_secret', RUNNER),
             ('hb_pbs_repo_label', LIB),
             ('_sb_pbs_resolve_password', RUNNER),
             ('_sb_pbs_resolve_fingerprint', RUNNER),
@@ -188,6 +234,9 @@ class RunnerCommands(Fixture):
             ('_sb_pbs_resolve_namespace', RUNNER),
             ('_sb_run_pbs', RUNNER),
         ))
+
+    def run_pbs(self, **job):
+        script = self.runner_script()
         env = {'PBS_REPOSITORY': SHARED_REPO, 'PBS_FINGERPRINT': 'aa:bb', 'KEEP_LAST': '3'}
         env.update(job)
         self.log = self.bash(script + '_sb_run_pbs /stage hostcfg-pve1 1700000000 || true', **env)
@@ -242,6 +291,66 @@ class RunnerCommands(Fixture):
                              PBS_REPOSITORY='root@pam@other.example:ds')
         self.assertIn('--repository root@pam@other.example:ds --ns remote ', calls[0])
         self.assertEqual(self.passwords(), {'manual-token'})
+
+    def test_a_storage_without_its_secret_uses_what_the_menu_saved_for_it(self):
+        (self.state / 'pbs-pass-pbs-team.txt').write_text('menu-token\n')
+        self.run_pbs(PBS_DESTINATION='pbs-team', PBS_PASSWORD='')
+        self.assertEqual(self.passwords(), {'menu-token'})
+
+    def test_a_storage_never_takes_the_secret_of_a_manual_destination_with_its_name(self):
+        self.manual('pbs-team', 'root@pam@other.example:ds', 'remote')
+        (self.state / 'pbs-pass-pbs-team.txt').write_text('manual-token\n')
+        self.run_pbs(PBS_DESTINATION='pbs-team', PBS_PASSWORD='')
+        self.assertNotIn('manual-token', self.passwords() if Path(str(self.calls) + '.pw').exists() else set())
+
+    def fingerprints(self, **job):
+        script = self.runner_script().replace('/etc/pve/storage.cfg', str(self.cfg))
+        env = {'PBS_PASSWORD': 'x', 'PBS_FINGERPRINT': '', 'KEEP_LAST': '3', **job}
+        self.bash(script + '_sb_run_pbs /stage hostcfg-pve1 1700000000 || true', **env)
+        return set(Path(str(self.calls) + '.fp').read_text().split())
+
+    def test_the_pin_of_a_manual_destination_never_goes_to_a_storage_server(self):
+        # pbs-other is CA-signed (no fingerprint); a destination added in
+        # ProxMenux with the same repository carries a pin of its own.
+        self.manual('evil', 'root@pam@pbs.example:other')
+        (self.state / 'pbs-fingerprint-evil.txt').write_text('ee:ff\n')
+        self.assertEqual(self.fingerprints(PBS_REPOSITORY='root@pam@pbs.example:other'), {'[]'})
+
+    def test_a_secret_the_job_carries_never_takes_a_pin_saved_later(self):
+        # The job holds the admin's password; the destination is saved again
+        # with another pin (and a password of anyone's choosing).
+        repo = 'root@pam@backup.example:store'
+        self.manual('offsite', repo)
+        (self.state / 'pbs-pass-offsite.txt').write_text('anything\n')
+        (self.state / 'pbs-fingerprint-offsite.txt').write_text('ee:ff\n')
+        self.assertEqual(self.fingerprints(PBS_REPOSITORY=repo, PBS_PASSWORD='admin'), {'[]'})
+        self.calls.with_name('calls.fp').unlink()
+        self.assertEqual(self.fingerprints(PBS_REPOSITORY=repo, PBS_PASSWORD='admin',
+                                           PBS_DESTINATION='offsite'), {'[]'})
+
+    def test_an_older_job_takes_the_pin_of_the_destination_that_keeps_its_secret(self):
+        # Jobs written before fingerprints were saved carry only the password.
+        repo = 'root@pam@backup.example:store'
+        self.manual('other', repo)
+        (self.state / 'pbs-pass-other.txt').write_text('someone-else\n')
+        (self.state / 'pbs-fingerprint-other.txt').write_text('ee:ff\n')
+        self.manual('offsite', repo)
+        (self.state / 'pbs-pass-offsite.txt').write_text('admin\n')
+        (self.state / 'pbs-fingerprint-offsite.txt').write_text('11:22\n')
+        self.assertEqual(self.fingerprints(PBS_REPOSITORY=repo, PBS_PASSWORD='admin'), {'[11:22]'})
+
+    def test_a_secret_read_from_a_destination_takes_its_pin(self):
+        repo = 'root@pam@backup.example:store'
+        self.manual('m2', repo)
+        self.manual('m1', repo)
+        (self.state / 'pbs-pass-m1.txt').write_text('m1-token\n')
+        (self.state / 'pbs-fingerprint-m2.txt').write_text('ee:ff\n')
+        # m1 has no pin (a CA-signed PBS): its secret never takes the one of m2.
+        self.assertEqual(self.fingerprints(PBS_REPOSITORY=repo, PBS_PASSWORD='', PBS_DESTINATION='m1'), {'[]'})
+        self.calls.with_name('calls.fp').unlink()
+        (self.state / 'pbs-fingerprint-m1.txt').write_text('aa:aa\n')
+        self.assertEqual(self.fingerprints(PBS_REPOSITORY=repo, PBS_PASSWORD='', PBS_DESTINATION='m1'), {'[aa:aa]'})
+        self.assertEqual(self.passwords(), {'m1-token'})
 
     def test_a_destination_that_is_gone_is_logged(self):
         calls = self.run_pbs(PBS_DESTINATION='pbs-removed', PBS_PASSWORD='x')
@@ -388,7 +497,7 @@ class EveryClientCallCarriesTheNamespace(unittest.TestCase):
 
 class MonitorDestinations(unittest.TestCase):
     HELPERS = ('_pbs_destinations_raw', '_resolve_pbs_namespace_sidecar',
-               '_resolve_pbs_fingerprint', '_pbs_job_namespace', '_jobs_using_pbs',
+               '_pbs_name_safe', '_read_secret_file', '_pbs_job_namespace', '_jobs_using_pbs',
                '_pbs_repo_namespace', '_pbs_destination_for', '_pbs_job_destination',
                '_valid_pbs_namespace', '_pbs_ns_args', '_parse_job_env',
                '_pbs_listing_namespaces', '_pbs_dest_at')
@@ -540,7 +649,7 @@ class MonitorSnapshotListing(unittest.TestCase):
                 return Result(*test.answers[ns])
 
         self.scope = {'os': os, 'json': __import__('json'), 'subprocess': FakeSubprocess,
-                      '_pbs_secret_for': lambda name: ('fixture-token', '')}
+                      '_pbs_destination_secret': lambda dest: ('fixture-token', '')}
         exec(compile(module, str(SERVER), 'exec', flags=__future__.annotations.compiler_flag), self.scope)
 
     @staticmethod

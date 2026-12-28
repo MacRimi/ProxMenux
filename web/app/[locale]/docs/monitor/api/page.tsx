@@ -62,11 +62,12 @@ export default async function MonitorApiPage({
       auth: { rows: EndpointRow[]; items: string[] }
       conventions: { items: string[] }
       system: { rows: EndpointRow[] }
+      hostUpdates: { rows: EndpointRow[] }
       actions: { rows: EndpointRow[]; shapeCode: string; curlCode: string; haCode: string }
       health: { rows: EndpointRow[] }
       storage: { rows: EndpointRow[] }
       network: { rows: EndpointRow[] }
-      vms: { rows: EndpointRow[] }
+      vms: { rows: EndpointRow[]; lxcUpdatesItems: string[]; lxcUpdatesCode: string }
       backups: { rows: EndpointRow[] }
       logs: { rows: EndpointRow[] }
       notifications: { rows: EndpointRow[] }
@@ -81,6 +82,7 @@ export default async function MonitorApiPage({
   const authItems = api.auth.items
   const conventionsItems = api.conventions.items
   const systemRows = api.system.rows
+  const hostUpdatesRows = api.hostUpdates.rows
   const actionsRows = api.actions.rows
   const healthRows = api.health.rows
   const storageRows = api.storage.rows
@@ -95,6 +97,7 @@ export default async function MonitorApiPage({
   const whereNextItems = api.whereNext.items
 
   const code = (chunks: React.ReactNode) => <code>{chunks}</code>
+  const em = (chunks: React.ReactNode) => <em>{chunks}</em>
   const strong = (chunks: React.ReactNode) => <strong>{chunks}</strong>
   const accessLink = (chunks: React.ReactNode) => (
     <Link href="/docs/monitor/access-auth" className="text-blue-600 hover:underline">{chunks}</Link>
@@ -127,7 +130,7 @@ export default async function MonitorApiPage({
             <tr key={`${row.endpoint}-${row.method}-${idx}`} className={idx < rows.length - 1 ? "border-b border-gray-100" : ""}>
               <td className="px-3 py-2 align-top font-mono text-xs">{row.endpoint}</td>
               <td className="px-3 py-2 align-top">{row.method}</td>
-              <td className="px-3 py-2 align-top">{t.rich(`${pathPrefix}.${idx}.use`, { code })}</td>
+              <td className="px-3 py-2 align-top">{t.rich(`${pathPrefix}.${idx}.use`, { code, em })}</td>
             </tr>
           ))}
         </tbody>
@@ -182,6 +185,10 @@ export default async function MonitorApiPage({
       <h2 className="text-2xl font-semibold mt-10 mb-4 text-gray-900">{t("system.heading")}</h2>
       {endpointTable(systemRows, "system.rows")}
 
+      <h2 id="host-updates" className="text-2xl font-semibold mt-10 mb-4 text-gray-900">{t("hostUpdates.heading")}</h2>
+      <p className="mb-4 text-gray-800 leading-relaxed">{t.rich("hostUpdates.intro", { code })}</p>
+      {endpointTable(hostUpdatesRows, "hostUpdates.rows")}
+
       <h2 id="actions" className="text-2xl font-semibold mt-10 mb-4 text-gray-900">{t("actions.heading")}</h2>
       <p className="mb-4 text-gray-800 leading-relaxed">{t.rich("actions.intro", { code })}</p>
 
@@ -219,6 +226,16 @@ export default async function MonitorApiPage({
 
       <h2 className="text-2xl font-semibold mt-10 mb-4 text-gray-900">{t("vms.heading")}</h2>
       {endpointTable(vmsRows, "vms.rows")}
+
+      <h3 id="lxc-updates" className="text-lg font-semibold mt-6 mb-2 text-gray-900">{t("vms.lxcUpdatesTitle")}</h3>
+      <p className="mb-4 text-gray-800 leading-relaxed">{t.rich("vms.lxcUpdatesIntro", { code })}</p>
+      <ul className="list-disc pl-6 text-gray-800 leading-relaxed space-y-1 mb-4">
+        {api.vms.lxcUpdatesItems.map((_, idx) => (
+          <li key={idx}>{t.rich(`vms.lxcUpdatesItems.${idx}`, { code })}</li>
+        ))}
+      </ul>
+      <p className="mb-2 text-gray-800 leading-relaxed">{t.rich("vms.lxcUpdatesNote", { code })}</p>
+      <CopyableCode code={api.vms.lxcUpdatesCode} className="my-4" />
 
       <h2 className="text-2xl font-semibold mt-10 mb-4 text-gray-900">{t("backups.heading")}</h2>
       {endpointTable(backupsRows, "backups.rows")}

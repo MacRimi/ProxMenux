@@ -22,12 +22,15 @@ import time
 from pathlib import Path
 
 import audit_store
+import audit_lxc
+import audit_vm
 from audit_checks import (
     AREA_BACKUP, AREA_GUESTS, AREA_HARDWARE, AREA_NETWORK, AREA_SECURITY,
     AREA_STORAGE, AREA_SYSTEM, LYNIS_RUN_BUDGET, register,
 )
 import audit_policy
 from guest_snapshots import snapshot_sections
+from guest_backup_archives import BUILTIN_BACKUP_TYPES
 
 CLASS_CRITICAL = audit_store.CLASS_CRITICAL
 CLASS_WARNING = audit_store.CLASS_WARNING
@@ -425,6 +428,96 @@ def _enterprise_repo(ctx):
 # Guests
 # ---------------------------------------------------------------------------
 
+@register(audit_lxc.CHECK, AREA_GUESTS, "WARNING", budget=audit_lxc.BUDGET)
+def _lxc_kernel_images(ctx):
+    return audit_lxc.packages(ctx, audit_lxc.CHECK)
+
+
+@register(audit_lxc.SSH, AREA_GUESTS, "INFO", budget=audit_lxc.BUDGET)
+def _lxc_ssh_root(ctx):
+    return audit_lxc.ssh_root(ctx)
+
+
+@register(audit_lxc.SSH_FAILURES, AREA_GUESTS, "INFO", budget=audit_lxc.BUDGET)
+def _lxc_ssh_failures(ctx):
+    return audit_lxc.ssh_failures(ctx)
+
+
+@register(audit_lxc.TCP, AREA_GUESTS, "INFO", budget=audit_lxc.BUDGET)
+def _lxc_wildcard_tcp(ctx):
+    return audit_lxc.wildcard_tcp(ctx)
+
+
+@register(audit_lxc.EMPTY, AREA_GUESTS, "INFO", budget=audit_lxc.BUDGET)
+def _lxc_empty_passwords(ctx):
+    return audit_lxc.empty_passwords(ctx)
+
+
+@register(audit_lxc.NFT, AREA_GUESTS, "INFO", budget=audit_lxc.BUDGET)
+def _lxc_nft_input(ctx):
+    return audit_lxc.nft_input(ctx)
+
+
+@register(audit_lxc.LYNIS, AREA_GUESTS, "WARNING", budget=audit_lxc.BUDGET)
+def _lxc_lynis_report(ctx):
+    return audit_lxc.lynis(ctx)
+
+
+@register(audit_lxc.DOCKER, AREA_GUESTS, "INFO", budget=audit_lxc.BUDGET)
+def _lxc_privileged_docker(ctx):
+    return audit_lxc.packages(ctx, audit_lxc.DOCKER)
+
+
+@register(audit_lxc.FAIL2BAN, AREA_GUESTS, "INFO", budget=audit_lxc.BUDGET)
+def _lxc_fail2ban(ctx):
+    return audit_lxc.fail2ban(ctx)
+
+
+@register(audit_lxc.PARTIAL, AREA_GUESTS, "WARNING", budget=audit_lxc.BUDGET)
+def _lxc_partial_packages(ctx):
+    return audit_lxc.packages(ctx, audit_lxc.PARTIAL)
+
+
+@register(audit_vm.LYNIS, AREA_GUESTS, "WARNING", budget=audit_lxc.BUDGET)
+def _vm_lynis_report(ctx):
+    return audit_vm.lynis(ctx)
+
+
+@register(audit_vm.SUPPORT, AREA_GUESTS, "WARNING", budget=audit_lxc.BUDGET)
+def _vm_release_support(ctx):
+    return audit_vm.release_support(ctx)
+
+
+@register(audit_vm.FAILED, AREA_GUESTS, "WARNING", budget=audit_lxc.BUDGET)
+def _vm_failed_services(ctx):
+    return audit_vm.services(ctx)
+
+
+@register(audit_vm.RESTART, AREA_GUESTS, "WARNING", budget=audit_lxc.BUDGET)
+def _vm_restart_attempts(ctx):
+    return audit_vm.services(ctx, audit_vm.RESTART)
+
+
+@register(audit_lxc.SUPPORT, AREA_GUESTS, "WARNING", budget=audit_lxc.BUDGET)
+def _lxc_release_support(ctx):
+    return audit_lxc.packages(ctx, audit_lxc.SUPPORT)
+
+
+@register(audit_lxc.FAILED, AREA_GUESTS, "WARNING", budget=audit_lxc.BUDGET)
+def _lxc_failed_services(ctx):
+    return audit_lxc.packages(ctx, audit_lxc.FAILED)
+
+
+@register(audit_lxc.RESTART, AREA_GUESTS, "WARNING", budget=audit_lxc.BUDGET)
+def _lxc_restart_attempts(ctx):
+    return audit_lxc.packages(ctx, audit_lxc.RESTART)
+
+
+@register(audit_lxc.OOM, AREA_GUESTS, "WARNING", budget=audit_lxc.BUDGET)
+def _lxc_oom_kills(ctx):
+    return audit_lxc.packages(ctx, audit_lxc.OOM)
+
+
 @register("guests.privileged_containers", AREA_GUESTS, "WARNING")
 def _privileged_containers(ctx):
     """Containers running privileged.
@@ -440,7 +533,8 @@ def _privileged_containers(ctx):
 
     privileged = []
     for vmid, text in sorted(configs.items()):
-        if not re.search(r"^unprivileged:\s*1\s*$", text, re.M):
+        # Keep the host-only check's conservative default for unknown flags.
+        if audit_lxc.privileged(text) is not False:
             name = ""
             m = re.search(r"^hostname:\s*(\S+)", text, re.M)
             if m:
@@ -1199,6 +1293,25 @@ def _backup_storages(ctx) -> list[dict]:
             and _local_enabled(s, ctx)]
 
 
+def _backup_guest(volid, sid, *, pbs=False):
+    """Match a guest only in the queried storage and its expected archive format."""
+    prefix = f"{sid}:backup/"
+    if not isinstance(volid, str) or not volid.startswith(prefix):
+        return None
+    name = volid[len(prefix):]
+    if pbs:
+        snapshot = re.fullmatch(r"(ct|vm)/(\d{1,9})/[^/]+", name)
+        if snapshot:
+            return ("qemu" if snapshot[1] == "vm" else "lxc", int(snapshot[2]))
+        return None
+    archive = re.fullmatch(
+        r"vzdump-(lxc|openvz|qemu)-(\d{1,9})-.+"
+        r"\.(?:tgz|(tar|vma)(?:\.(?:gz|lzo|zst|bz2))?)", name)
+    if archive and (archive[1] == "qemu") == (archive[3] == "vma"):
+        return ("qemu" if archive[1] == "qemu" else "lxc", int(archive[2]))
+    return None
+
+
 def _volid_timestamp(volid: str):
     """Epoch of a backup volume, read from its identifier.
 
@@ -1368,20 +1481,23 @@ def _last_backup_age(ctx):
             # Mixed storage may also list ISOs/templates without a VMID.
             if len(fields) >= 4 and fields[2] != "backup":
                 continue
-            if len(fields) == 4 and fields[2] == "backup":
-                match = re.search(r"(?:^|/)vzdump-(?:qemu|lxc)-(\d+)-", fields[0])
-                if match:
-                    fields.append(match[1])
-                else:
-                    # e.g. host configuration archives: never count as a guest copy.
-                    unattributed.append({"storage": storage["id"], "volume": fields[0]})
-                    continue
-            if len(fields) != 5 or not fields[-1].isdigit():
+            identity = (_backup_guest(fields[0], storage["id"], pbs=storage.get("type") == "pbs")
+                        if len(fields) in (4, 5) else None)
+            if ((len(fields) == 4 or (len(fields) == 5 and storage.get("type") in BUILTIN_BACKUP_TYPES))
+                    and not identity
+                    and not fields[0].partition(":backup/")[2].startswith(("vzdump-", "ct/", "vm/"))):
+                # e.g. host configuration archives, which PVE lists under any
+                # -NNN- in the file name: never count as a guest copy. Other
+                # storage plugins may name guest copies differently.
+                unattributed.append({"storage": storage["id"], "volume": fields[0]})
+                continue
+            if not identity or fields[4:] not in ([], [str(identity[1])]):
                 failed.append(storage["id"] + " (unrecognised row)")
                 unreadable.add(storage["id"])
                 continue
-            vmid = int(fields[-1])
-            if vmid not in guests:
+            kind, vmid = identity
+            # A VMID can be reused by an LXC after a VM was removed, or vice versa.
+            if vmid not in guests or kind != ("lxc" if vmid in ctx.lxc_configs else "qemu"):
                 continue
             when = _volid_timestamp(fields[0])
             key = (vmid, storage["id"])
@@ -1487,6 +1603,83 @@ def _last_backup_age(ctx):
                                "warnings": warnings},
             "affected": affected, "observations": observations,
             "incomplete": bool(failed), "evidence": evidence}
+
+
+@register("backup.unmatched_archives", AREA_BACKUP, "INFO")
+def _unmatched_archives(ctx):
+    """Review local vzdump archives, never claim ownership or recommend removal."""
+    stores = [s for s in _backup_storages(ctx)
+              if s["type"] == "dir" and s.get("shared", "0") == "0"]
+    if not stores:
+        return None
+
+    # A directory can itself be an NFS/CIFS mount without the PVE shared
+    # flag. Only consider recognised local filesystems and default dump paths.
+    archives, inspected = {}, []
+    for store in stores:
+        sid, path = store["id"], store.get("path")
+        if not path or "content-dirs" in store:
+            continue
+        findmnt = ["findmnt", "-rn", "-o", "FSTYPE", "--first-only", "--target"]
+        rc, fs = ctx.run(findmnt + [path.rstrip("/") + "/dump"], allowed_codes=(0, 1))
+        # PVE may not have created dump/ yet. In that case only accept
+        # an empty backup inventory on a known local parent filesystem.
+        missing_dump = rc == 1 and not fs.strip()
+        if missing_dump:
+            rc, fs = ctx.run(findmnt + [path])
+        if rc:
+            return _unverified(f"{sid}: cannot determine backup filesystem")
+        if fs.strip() not in ("ext4", "xfs", "zfs", "btrfs", "ext3"):
+            continue
+        rc, out = ctx.run(["pvesm", "list", sid], timeout=15)
+        if rc or not re.match(r"^Volid\s+Format\s+Type\s+Size\s+VMID\s*$", out.partition("\n")[0]):
+            return _unverified(f"{sid}: backup inventory unavailable")
+        inspected.append(sid)
+        for line in out.splitlines()[1:]:
+            fields = line.split()
+            if not fields:
+                continue
+            if len(fields) < 4:
+                return _unverified(f"{sid}: malformed inventory")
+            volume = fields[0]
+            if fields[2] != "backup" or not volume.startswith(f"{sid}:backup/vzdump-"):
+                continue
+            if missing_dump:
+                return _unverified(f"{sid}: cannot locate listed backups")
+            # Same archive grammar as PVE, which also lists renamed and
+            # legacy (.tgz, bz2, openvz) archives under the guest's VMID.
+            identity = _backup_guest(volume, sid)
+            if not identity or fields[4:] not in ([], [str(identity[1])]):
+                return _unverified(f"{sid}: inconsistent backup identity")
+            kind, vmid = identity
+            archives[volume] = (vmid, kind)
+
+    if not inspected:
+        return None
+    # Validate the cluster inventory against pmxcfs. Include templates and
+    # stopped guests. Any reuse of a VMID suppresses the observation.
+    rc, out = ctx.run(["pvesh", "get", "/cluster/resources", "--type", "vm",
+                       "--output-format", "json"])
+    try:
+        members = json.loads(ctx.read("/etc/pve/.members"))
+        index = json.loads(ctx.read("/etc/pve/.vmlist"))["ids"]
+        rows = json.loads(out)
+        if (rc or not members.get("nodename")
+                or ("cluster" in members and members["cluster"].get("quorate") != 1)
+                or not isinstance(rows, list) or not isinstance(index, dict)):
+            return _unverified("Cluster inventory or quorum unavailable")
+        live = {int(row["vmid"]) for row in rows}
+        if live != {int(vmid) for vmid in index}:
+            return _unverified("Cluster inventories disagree")
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return _unverified("Invalid cluster inventory")
+    unmatched = [{"volume": volume, "type": kind, "vmid": vmid,
+                  "classification": CLASS_OBSERVATION}
+                 for volume, (vmid, kind) in sorted(archives.items()) if vmid not in live]
+    return {"classification": CLASS_OBSERVATION if unmatched else CLASS_CONFORMANT,
+            "summary_key": "found" if unmatched else "none",
+            "summary_params": {"count": len(unmatched)}, "affected": unmatched,
+            "evidence": json.dumps({"storage": inspected, "archives": len(archives)})}
 
 
 _WEEKDAYS = {"mon": 0, "tue": 1, "wed": 2, "thu": 3, "fri": 4, "sat": 5, "sun": 6}
@@ -2420,7 +2613,7 @@ def _backup_verification(ctx):
             continue
         # Only the newest snapshot of each guest is judged: an older one
         # that was never verified is history, not present protection.
-        newest: dict = {}
+        newest, earliest_verified = {}, {}
         for entry in entries:
             vmid = entry.get("vmid")
             if vmid is None or entry.get("content") != "backup":
@@ -2437,29 +2630,22 @@ def _backup_verification(ctx):
             else:
                 unreadable.append(sid + " (snapshot identity/date not verified)")
                 continue
+            identity = _backup_guest(entry.get("volid"), sid, pbs=True)
+            if (not identity or identity[1] != vmid or
+                    entry.get("subtype", identity[0]) != identity[0]):
+                unreadable.append(sid + " (snapshot identity not verified)")
+                continue
+            if identity[0] != ("lxc" if vmid in ctx.lxc_configs else "qemu"):
+                continue
             current = newest.get(vmid)
             if current is None or when > current["ctime"]:
                 newest[vmid] = entry
 
-        # Whether an earlier copy of the same guest did verify. A newest
-        # copy that failed while a verified one is still held is a
-        # different situation from one where nothing verified at all,
-        # and the same result told both stories.
-        fallback = set()
-        for entry in entries:
-            vmid = entry.get("vmid")
-            if vmid is None or entry.get("content") != "backup":
-                continue
-            try:
-                vmid = int(vmid)
-            except (TypeError, ValueError):
-                continue
-            if vmid not in newest or entry is newest.get(vmid):
-                continue
+            # An earlier verified copy must pass the same identity and date checks.
             verification = entry.get("verification")
             if isinstance(verification, dict) and str(
                     verification.get("state", "")).lower() == "ok":
-                fallback.add(vmid)
+                earliest_verified[vmid] = min(when, earliest_verified.get(vmid, when))
 
         for vmid, entry in sorted(newest.items()):
             verification = entry.get("verification")
@@ -2480,7 +2666,8 @@ def _backup_verification(ctx):
                 # can say is whether anything else verified.
                 failed.append({**row, "classification": CLASS_WARNING,
                                "reason_key": "verificationFailedWithFallback"
-                               if vmid in fallback else "verificationFailedOnly"})
+                               if earliest_verified.get(vmid, math.inf) < entry["ctime"]
+                               else "verificationFailedOnly"})
             elif state in ("none", "pending"):
                 unverified.append({**row, "classification": CLASS_OBSERVATION,
                                    "reason_key": "verificationNotRun"})

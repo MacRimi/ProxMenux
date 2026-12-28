@@ -84,7 +84,7 @@
   },
   "zfs": {
     "heading": "Tarjeta ZFS Pools",
-    "intro": "Solo aparece si ZFS está instalado y existe al menos un pool. Cada fila muestra un pool con estado, tamaño, espacio asignado y libre e icono de estado:",
+    "intro": "Solo aparece si ZFS está instalado y existe al menos un pool. El resumen de almacenamiento y esta tarjeta muestran el tamaño total, el espacio asignado y el espacio libre de todos los pools ZFS importados, incluidos los que no figuran como almacenamiento en Proxmox. Los totales aparecen por separado cuando hay datos de todos los pools. Cada fila muestra un pool con estado, tamaño, espacio asignado y libre e icono de estado:",
     "items": [
       "<strong>ONLINE</strong> — verde. Todo sano.",
       "<strong>DEGRADED</strong>: amarillo. El pool sirve datos, pero al menos un dispositivo no está disponible; hay que gestionar su sustitución.",

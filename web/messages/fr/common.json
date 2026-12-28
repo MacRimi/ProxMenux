@@ -125,6 +125,7 @@
       "addGpuLxc": "Donner accès à un GPU dans un LXC",
       "addCoralLxc": "Donner accès à Coral TPU dans un LXC",
       "addGpuVm": "Attribuer un GPU à une VM (passthrough)",
+      "igpuSriov": "SR-IOV sur iGPU Intel",
       "switchGpuMode": "Changer le mode du GPU (VM ↔ LXC)",
       "createVm": "Créer une VM et un LXC",
       "createVmOverview": "Vue d’ensemble",

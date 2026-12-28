@@ -347,7 +347,8 @@ class Catalog:
                     "source_revision": casaos_state["revision"],
                     "pushed_at": casaos_state["pushed_at"],
                     "updated_at": summary["updated_at"],
-                    "main_image": summary["selected_image"],
+                    # The image the installation uses: the overlay's, when it names one.
+                    "main_image": self._overlay_image(catalog_id) or summary["selected_image"],
                     "category": metadata.get("category"),
                     "category_label": metadata.get("category_label"),
                     "template": f"apps/{catalog_id}.json" if catalog_id in existing else None,
@@ -405,8 +406,11 @@ class Catalog:
             for item in payload.get("imported_applications", [])
         }
 
-    def load_index(self) -> dict[str, Any]:
+    def load_index(self, *, local_only: bool = False) -> dict[str, Any]:
+        """A local-only reader never rebuilds a missing index from upstream."""
         if not self.index_path.exists():
+            if local_only:
+                return {"applications": []}
             return self.sync_index()
         payload = json.loads(self.index_path.read_text(encoding="utf-8"))
         self._enrich_index_from_templates(payload)
@@ -419,7 +423,7 @@ class Catalog:
                 present = {item["id"] for item in payload["applications"]}
                 missing = {app_id for app_id in requested if isinstance(app_id, str)} - present
                 if missing:
-                    bundled = Catalog(self.root, catalog_dir=self.root / "catalog").load_index()
+                    bundled = Catalog(self.root, catalog_dir=self.root / "catalog").load_index(local_only=local_only)
                     local = [item for item in bundled["applications"] if item["id"] in missing]
                     self.local_app_ids = {item["id"] for item in local}
                     payload["applications"].extend(local)
@@ -995,7 +999,11 @@ class Catalog:
             overlay = json.loads(path.read_text(encoding="utf-8"))
             environment_overrides = overlay.pop("environment_overrides", {})
             environment_additions = overlay.pop("environment_additions", [])
+            lifecycle = overlay.get("lifecycle")
+            tracked = isinstance(lifecycle, dict) and bool(lifecycle.get("version_tracking"))
             self._deep_merge(template, overlay)
+            if tracked:
+                self._describe_tracked_release(template)
             # Settings the image reads but its Compose file does not list,
             # added once; a variable the template already has is kept.
             environment = template.setdefault("container_contract", {}).setdefault("environment", [])
@@ -1015,6 +1023,37 @@ class Catalog:
         apply_nginx_runtime_contract(template)
         # Last, so the stack compiler does not reset it.
         self._apply_verification(app_id, template)
+
+    @staticmethod
+    def _describe_tracked_release(template: dict[str, Any]) -> None:
+        """An overlay that keeps an imported image on its release tags and
+        declares how they are followed replaces the note of the import that
+        says the catalog installs the latest tag."""
+        adaptations = (template.get("proxmox") or {}).get("adaptations")
+        if not isinstance(adaptations, list):
+            return
+        entries = template["lifecycle"]["version_tracking"]
+        by_branch = all(isinstance(entry, dict) and entry.get("sequential") == "branch" for entry in entries)
+        for index, item in enumerate(adaptations):
+            if isinstance(item, dict) and item.get("id") == "rolling-latest-image":
+                adaptations[index] = {
+                    "id": "tracked-release-image",
+                    "upstream_behavior": "The image repository publishes release tags and no tag that follows new releases.",
+                    "native_lxc_behavior": "ProxMenux installs the newest release tag and follows newer releases that match lifecycle.version_tracking.",
+                    "reason": "Catalog applications never stay on a fixed version; without a moving tag, the release tags are followed instead.",
+                    "behavioral_impact": ("Updates move to newer releases one release branch at a time." if by_branch
+                                          else "Updates move to the newest published release."),
+                    "validation": "upstream-image-metadata-reviewed",
+                }
+
+    def _overlay_image(self, app_id: str) -> str | None:
+        """The image an overlay keeps an imported application on, when it names one."""
+        try:
+            overlay = json.loads((self.overlays_dir / f"{app_id}.json").read_text(encoding="utf-8"))
+            reference = overlay["container_contract"]["image"]["reference"]
+        except (OSError, ValueError, KeyError, TypeError):
+            return None
+        return reference if isinstance(reference, str) and reference else None
 
     def _apply_verification(self, app_id: str, template: dict[str, Any]) -> None:
         """Real tests recorded in verification.json, kept across regenerations."""

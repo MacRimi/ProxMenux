@@ -84,6 +84,15 @@ class CompleteFileTests(unittest.TestCase):
         # The record of an installation holds the template as the catalog
         # composed it; reading it again must not change it.
         index = json.loads((ROOT / "catalog/index.json").read_text(encoding="utf-8"))["applications"]
+        # Select from the raw index. compose() and the importer's own Catalog
+        # look up the same recipes in the enriched index, not cached templates.
+        snapshot = CATALOG.load_index()
+
+        def load_snapshot(catalog):
+            self.assertEqual(catalog.index_path, CATALOG.index_path)
+            return snapshot
+
+        self.enterContext(patch.object(Catalog, "load_index", load_snapshot))
         checked = 0
         for item in index:
             if item.get("hidden") or not item.get("automatic_install_candidate"):
@@ -209,6 +218,7 @@ class FaultTests(unittest.TestCase):
 
     def test_the_check_without_the_schema_library_accepts_every_file_of_the_catalog(self):
         index = json.loads((ROOT / "catalog/index.json").read_text(encoding="utf-8"))["applications"]
+        self.enterContext(patch.object(CATALOG, "load_index", return_value=CATALOG.load_index()))
         for item in index:
             if item.get("hidden") or not item.get("automatic_install_candidate"):
                 continue

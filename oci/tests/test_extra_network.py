@@ -20,6 +20,7 @@ import oci_instances as instances
 import oci_native_modify as native
 import oci_operation_notice
 import oci_remove
+import host_isolation
 
 ID = '11111111-1111-4111-8111-111111111111'
 NET0 = 'net0: name=eth0,bridge=vmbr0,firewall=1,host-managed=1,hwaddr=BC:24:11:00:00:01,ip=192.168.1.50/24,gw=192.168.1.1,type=veth'
@@ -44,6 +45,7 @@ class HostFixture(unittest.TestCase):
     the guests the test writes."""
 
     def setUp(self):
+        host_isolation.isolate(self)
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.base = Path(folder.name)

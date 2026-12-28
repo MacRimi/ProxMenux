@@ -35,6 +35,7 @@ from hardware_monitor import SUPPLY_VOLTAGE_ERROR_KEY
 # Import centralized startup grace management
 # This provides a single source of truth for all grace period logic
 import startup_grace
+import journal_search
 
 # Serializes JournalWatcher emits: held cluster events fire from a timer.
 _JOURNAL_EMIT_LOCK = threading.RLock()
@@ -87,6 +88,11 @@ _shared_state = _SharedState()
 
 
 # ─── Event Object ─────────────────────────────────────────────────
+
+# Every occurrence of these event types is its own notification, sent at once:
+# no dedup window, cooldown, burst grouping or group rate limit holds it back.
+UNTHROTTLED_EVENTS = frozenset({'auth_fail'})
+
 
 class NotificationEvent:
     """Represents a detected event ready for notification dispatch.
@@ -229,6 +235,10 @@ def _new_post_install_update_versions(
     return available
 
 
+_DEVICE_NAME = re.compile(r'[A-Za-z0-9][A-Za-z0-9._:-]{0,63}')
+_SMART_ATTRIBUTE_CHANGE = re.compile(r'SMART (Usage|Prefailure) Attribute: .* changed from')
+
+
 def capture_journal_context(keywords: list, lines: int = 30,
                             since: str = "5 minutes ago") -> str:
     """Capture relevant journal lines for AI context enrichment.
@@ -250,42 +260,10 @@ def capture_journal_context(keywords: list, lines: int = 30,
             lines=30
         )
     """
-    if not keywords:
-        return ""
-    
-    try:
-        # Build grep pattern from keywords
-        pattern = "|".join(re.escape(k) for k in keywords if k)
-        if not pattern:
-            return ""
-        
-        # Use journalctl with grep to filter relevant lines
-        # Use -b 0 to only include logs from the current boot (not previous boots)
-        # smartd logs every change of a normalized attribute value ("SMART
-        # Usage Attribute: 194 Temperature_Celsius changed from 61 to 62"):
-        # routine readings, not evidence of a fault.
-        cmd = (
-            f"journalctl -b 0 --since='{since}' --no-pager -n 500 2>/dev/null | "
-            f"grep -vE 'SMART (Usage|Prefailure) Attribute: .* changed from' | "
-            f"grep -iE '{pattern}' | tail -n {lines}"
-        )
-        
-        result = subprocess.run(
-            cmd,
-            shell=True,
-            capture_output=True,
-            text=True,
-            timeout=5
-        )
-        
-        if result.returncode == 0 and result.stdout.strip():
-            return result.stdout.strip()
-        return ""
-    except subprocess.TimeoutExpired:
-        return ""
-    except Exception as e:
-        # Silently fail - journal context is optional
-        return ""
+    # smartd logs every change of a normalized attribute value ("SMART
+    # Usage Attribute: 194 Temperature_Celsius changed from 61 to 62"):
+    # routine readings, not evidence of a fault.
+    return journal_search.matching_lines(keywords, since, lines, exclude=_SMART_ATTRIBUTE_CHANGE)
 
 
 # Errors fstrim reports for a filesystem whose device cannot discard.
@@ -844,7 +822,7 @@ class JournalWatcher:
         self._check_kernel_critical(msg, syslog_id, priority, entry)
         # systemd names the unit its messages are about in UNIT.
         self._check_service_failure(msg, entry.get('UNIT') or unit, entry.get('INVOCATION_ID', ''))
-        self._check_disk_io(msg, syslog_id, priority)
+        self._check_disk_io(msg, syslog_id, priority, entry)
         self._check_cluster_events(msg, syslog_id)
         self._check_system_shutdown(msg, syslog_id)
         self._check_permission_change(msg, syslog_id)
@@ -861,32 +839,73 @@ class JournalWatcher:
     
     # ── Detection methods ──
     
-    def _check_auth_failure(self, msg: str, syslog_id: str, entry: Dict):
-        """Detect authentication failures (SSH, PAM, PVE)."""
-        patterns = [
-            (r'Failed password for (?:invalid user )?(\S+) from (\S+)', 'ssh'),
-            (r'authentication failure.*rhost=(\S+).*user=(\S+)', 'pam'),
-            (r'pvedaemon\[.*authentication failure.*rhost=(\S+)', 'pve'),
-        ]
-        
-        for pattern, service in patterns:
-            match = re.search(pattern, msg, re.IGNORECASE)
-            if match:
-                groups = match.groups()
-                if service == 'ssh':
-                    username, source_ip = groups[0], groups[1]
-                elif service == 'pam':
-                    source_ip, username = groups[0], groups[1]
-                else:
-                    source_ip = groups[0]
-                    username = 'unknown'
-                self._emit('auth_fail', 'WARNING', {
-                    'source_ip': source_ip,
-                    'username': username,
-                    'service': service,
-                    'hostname': self._hostname,
-                }, entity='user', entity_id=source_ip)
+    # PAM services whose failed attempt the service logs again on its own line
+    # (pvedaemon / proxmox-backup with user@realm, sshd 'Failed password').
+    _PAM_SERVICES_REPORTED_ELSEWHERE = ('proxmox-ve-auth', 'proxmox-backup-auth', 'sshd')
+
+    @classmethod
+    def parse_auth_failure(cls, msg: str, syslog_id: str = '') -> Optional[Tuple[str, str, str]]:
+        """Recognize a failed login without consuming live sign-in state.
+
+        One attempt is one event, also when it is logged on two lines.
+        """
+        match = re.search(r'Failed (?:password|keyboard-interactive/pam) for '
+                          r'(?:invalid user )?(\S+) from (\S+)', msg)
+        if match:
+            username, rhost, service = match.group(1), match.group(2), 'ssh'
+        else:
+            match = re.search(r'authentication failure.*?\brhost=(\S*)', msg, re.IGNORECASE)
+            # 'PAM N more authentication failures' sums up attempts already
+            # reported one by one; the Monitor's stderr log repeats the login
+            # failure it also sends to syslog. Only the text before the match
+            # is read: the user name after it is whatever the client typed.
+            prefix = msg[:match.start()] if match else ''
+            if (not match or re.search(r'PAM \d+ more $', prefix)
+                    or re.search(r'\[[A-Z]+\] proxmenux-auth: $', prefix)):
                 return
+            pam = re.search(r'pam_\w+\(([^:)]+):auth\)', prefix)
+            if pam and pam.group(1) in cls._PAM_SERVICES_REPORTED_ELSEWHERE:
+                return
+            user = re.search(r'\buser=(\S+)', msg[match.end():])
+            if not user and not pam:
+                return
+            rhost, username = match.group(1), user.group(1) if user else 'unknown'
+            origin = f'{syslog_id} {prefix}'
+            if pam:
+                service = pam.group(1)
+            elif 'proxmenux-auth' in origin:
+                service = 'proxmenux'
+            elif 'proxmox-backup' in origin:
+                service = 'pbs'
+            else:
+                service = 'pve'
+        # '[::ffff:192.0.2.1]:8007' and '::ffff:192.0.2.1' are 192.0.2.1.
+        source_ip = rhost[1:].split(']', 1)[0] if rhost.startswith('[') else rhost
+        if source_ip.lower().startswith('::ffff:') and '.' in source_ip:
+            source_ip = source_ip[7:]
+        if not source_ip:
+            # su, sudo or a console login: the terminal it was typed on.
+            tty = re.search(r'\btty=(\S+)', msg)
+            source_ip = f'local ({tty.group(1)})' if tty else 'local'
+        return source_ip, username, service
+
+    def _check_auth_failure(self, msg: str, syslog_id: str, entry: Dict):
+        failure = self.parse_auth_failure(msg, syslog_id)
+        if failure is None:
+            return
+        source_ip, username, service = failure
+        if service in ('pve', 'pbs') and source_ip in ('127.0.0.1', '::1'):
+            # A Proxmox sign-in on the Monitor goes through the local API;
+            # the Monitor's own line reports it with the browser's address.
+            import pve_auth
+            if pve_auth.take_sign_in_attempt(username):
+                return
+        self._emit('auth_fail', 'WARNING', {
+            'source_ip': source_ip,
+            'username': username,
+            'service': service,
+            'hostname': self._hostname,
+        }, entity='user', entity_id=source_ip)
     
     def _check_fail2ban(self, msg: str, syslog_id: str):
         """Detect Fail2Ban IP bans."""
@@ -1457,7 +1476,7 @@ class JournalWatcher:
                 continue
         return ''
     
-    def _check_disk_io(self, msg: str, syslog_id: str, priority: int):
+    def _check_disk_io(self, msg: str, syslog_id: str, priority: int, entry: Optional[Dict] = None):
         """
         Detect disk I/O errors from kernel messages.
         
@@ -1469,7 +1488,13 @@ class JournalWatcher:
         silently ignored -- transient ATA/SCSI bus noise is extremely
         common and does not indicate disk failure.
         """
-        if syslog_id != 'kernel' and priority > 3:
+        # Any user can write to the journal with any identifier and priority;
+        # only journald sets the transport. A journal entry must come from
+        # the kernel itself.
+        if entry is not None:
+            if str(entry.get('_TRANSPORT', '') or '') != 'kernel':
+                return
+        elif syslog_id != 'kernel' and priority > 3:
             return
         
         # The kernel writes "dev sdf1, logical block ...": the name stops
@@ -1493,6 +1518,9 @@ class JournalWatcher:
                 resolved = self._resolve_ata_to_disk(raw_device)
             else:
                 resolved = re.sub(r'\d+$', '', raw_device) if raw_device.startswith('sd') else raw_device
+            # A block device or ATA port name; anything else is not one.
+            if not (_DEVICE_NAME.fullmatch(raw_device) and _DEVICE_NAME.fullmatch(resolved or '')):
+                continue
             
             # ── ALWAYS persist the observation, regardless of severity ──
             # The disk_observation_contract is explicit (memory note
@@ -2184,7 +2212,8 @@ class JournalWatcher:
     
     def _emit(self, event_type: str, severity: str, data: Dict,
               entity: str = 'node', entity_id: str = ''):
-        """Emit event to queue with short-term deduplication (30s window)."""
+        """Emit event to queue with short-term deduplication (30s window),
+        except for UNTHROTTLED_EVENTS."""
         # A held cluster event is emitted from its timer thread.
         with _JOURNAL_EMIT_LOCK:
             self._emit_unlocked(event_type, severity, data, entity, entity_id)
@@ -2196,6 +2225,10 @@ class JournalWatcher:
             entity=entity, entity_id=entity_id,
         )
         
+        if event_type in UNTHROTTLED_EVENTS:
+            self._queue.put(event)
+            return
+
         now = time.time()
         last = self._recent_events.get(event.fingerprint, 0)
         if now - last < self._dedup_window:
@@ -2952,6 +2985,7 @@ class PollingCollector:
         # of same item" and "new item appeared in the registry that
         # has an update".
         self._last_managed_check = 0
+        self._last_change_probe = 0
         self._notified_managed_updates: dict[str, str] = {}
         # LXC notifications are grouped — one event per polling cycle
         # covering every running Debian/Ubuntu CT with pending apt
@@ -3083,13 +3117,14 @@ class PollingCollector:
         
         # Staggered execution: spread checks across the polling interval
         # to avoid CPU spikes when multiple checks run simultaneously.
-        # Schedule: health=10s, updates=30s, proxmenux=45s, post_install=47s, ai_model=50s
+        # Schedule: health=10s, updates=30s, proxmenux=45s, post_install=47s, ai_model=50s, change_probe=55s
         STAGGER_HEALTH = 10
         STAGGER_UPDATES = 30
         STAGGER_PROXMENUX = 45
         STAGGER_POST_INSTALL = 47   # Sprint 12D: post-install function updates
         STAGGER_OCI_UPDATES = 48    # Sprint 14.6: Secure Gateway / OCI app updates
         STAGGER_AI_MODEL = 50
+        STAGGER_CHANGE_PROBE = 55   # updates applied outside ProxMenux
 
         while self._running:
             cycle_start = time.time()
@@ -3142,6 +3177,11 @@ class PollingCollector:
                 
                 # Check if startup period ended and we have aggregated VMs to report
                 self._check_startup_aggregation()
+
+                self._sleep_until_offset(cycle_start, STAGGER_CHANGE_PROBE)
+                if not self._running:
+                    return
+                self._check_lxc_changes()
                 
             except Exception as e:
                 print(f"[PollingCollector] Error: {e}")
@@ -3966,6 +4006,10 @@ class PollingCollector:
                     # No beta update available - reset the flag
                     update_config_json(beta=False, beta_version='')
                     self._notified_proxmenux_beta_version = None
+            else:
+                # A host that left the beta keeps no beta update pending.
+                update_config_json(beta=False, beta_version='')
+                self._notified_proxmenux_beta_version = None
         except Exception:
             pass
 
@@ -4071,13 +4115,44 @@ class PollingCollector:
         is mapped per item type so each integration gets its own
         template (Tailscale → ``secure_gateway_update_available``,
         NVIDIA driver → ``nvidia_driver_update_available``, etc.).
+        Runs on the schedule set in Settings → LXC Update Detection.
         """
         now = time.time()
-
-        if now - self._last_managed_check < self.UPDATE_CHECK_INTERVAL:
+        try:
+            import lxc_update_schedule
+            due = lxc_update_schedule.due(now, self._last_managed_check)
+            on_demand = due and lxc_update_schedule.requested(self._last_managed_check)
+        except Exception:
+            lxc_update_schedule = None
+            due = now - self._last_managed_check >= self.UPDATE_CHECK_INTERVAL
+            on_demand = False
+        if not due:
             return
         self._last_managed_check = now
+        if lxc_update_schedule is None:
+            self._run_managed_installs_check()
+            return
+        lxc_update_schedule.mark_started(now)
+        try:
+            # "Check now" also refreshes every package index, whatever its age.
+            self._run_managed_installs_check(force_package_cache=on_demand)
+        finally:
+            lxc_update_schedule.mark_finished(time.time())
 
+    def _check_lxc_changes(self):
+        """Every 15 minutes, re-read the local update state of CTs whose
+        packages or registered app files changed outside ProxMenux."""
+        now = time.time()
+        try:
+            import lxc_change_probe
+            if now - self._last_change_probe < lxc_change_probe.PROBE_INTERVAL_SEC:
+                return
+            self._last_change_probe = now
+            lxc_change_probe.run()
+        except Exception as e:
+            print(f"[PollingCollector] LXC change probe failed: {e}")
+
+    def _run_managed_installs_check(self, force_package_cache=False):
         try:
             from pbs_manager import is_pbs_host
             if is_pbs_host():
@@ -4092,7 +4167,8 @@ class PollingCollector:
 
         try:
             managed_installs.detect_and_register()
-            updates = managed_installs.check_for_updates(force=False) or []
+            updates = managed_installs.check_for_updates(
+                force=False, force_package_cache=force_package_cache) or []
         except Exception as e:
             print(f"[PollingCollector] managed_installs update run failed: {e}")
             return
@@ -4110,8 +4186,15 @@ class PollingCollector:
             # Explicit UI checks keep the default notify=True behaviour.
             # Results younger than a cycle are checked again too, so an app
             # checked a little less than a cycle ago does not wait for the
-            # next one; a restart of the Monitor reuses fresher results.
-            lxc_apps.refresh_all_apps(force=False, notify=False, max_age=lxc_apps.SWEEP_MAX_AGE_SEC)
+            # next one; a restart of the Monitor reuses fresher results. The
+            # cycle is the automatic check interval chosen in Settings.
+            # "Check now" asks every app again, whatever the age of its result.
+            try:
+                import lxc_update_schedule
+                sweep_max_age = lxc_update_schedule.interval_hours() * 3600 * 5 // 6
+            except Exception:
+                sweep_max_age = lxc_apps.SWEEP_MAX_AGE_SEC
+            lxc_apps.refresh_all_apps(force=force_package_cache, notify=False, max_age=sweep_max_age)
             # Docker images have an independent lifecycle from both the OS
             # packages and the Docker engine.  Refresh their read-only
             # registry digest inventory on the same daily cadence; this never

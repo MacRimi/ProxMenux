@@ -3,7 +3,9 @@
 import ast
 import base64
 import hashlib
+import importlib.util
 import json
+import logging.handlers
 import os
 from pathlib import Path
 import re
@@ -319,6 +321,139 @@ class OIDCTests(unittest.TestCase):
             oidc.save_config({**self.config, "subject_profiles": {"subject-1": {"profile": "custom",
                               "custom": {"areas": ["general"], "actions": ["admin"]}}}})
         self.assertTrue(token)
+
+    def login_routes(self):
+        # The real login endpoints without host syslog, PAM or a log in /var.
+        with mock.patch.object(logging, "FileHandler", return_value=logging.NullHandler()), \
+                mock.patch.object(logging.handlers, "SysLogHandler", return_value=logging.NullHandler()):
+            spec = importlib.util.spec_from_file_location("policy_auth_routes", SCRIPTS / "flask_auth_routes.py")
+            routes = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(routes)
+        self.app.register_blueprint(routes.auth_bp)
+        return routes
+
+    def policy(self, token, value):
+        return self.client.put("/api/auth/oidc/login-policy", json={"oidc_only": value},
+                               headers={"Authorization": "Bearer " + token})
+
+    def test_only_a_working_oidc_admin_session_can_require_oidc(self):
+        local = auth_manager.generate_token("local-admin")
+        endpoint = "/api/auth/oidc/config"
+        self.assertFalse(self.client.get(endpoint, headers={"Authorization": "Bearer " + local}).json["oidc_only"])
+        self.assertEqual(self.policy(local, True).status_code, 403)
+        self.assertEqual(self.policy("invalid", True).status_code, 401)
+        admin = oidc.exchange(*self.finish())
+        self.assertEqual(self.policy(admin, "true").status_code, 400)
+        self.assertEqual(self.policy(admin, 1).status_code, 400)
+        oidc.save_config({**self.config, "subject_profiles": {"subject-1": {"profile": "observer"}}})
+        self.assertEqual(self.policy(admin, True).status_code, 401)
+        self.assertEqual(self.policy(oidc.exchange(*self.finish()), True).status_code, 403)
+        oidc.save_config({"enabled": False})
+        self.assertNotEqual(self.policy(local, True).status_code, 200)
+        self.assertTrue(auth_manager.authenticate("local-admin", self.password)[0])
+
+    def test_policy_preserves_password_totp_tokens_and_other_accounts(self):
+        self.login_routes()
+        secret = pyotp.random_base32()
+        auth_manager.save_auth_config({**self.local, "totp_enabled": True, "totp_secret": secret})
+        self.assertTrue(auth_manager.create_user("other", self.password, "observer")[0])
+        login = {"username": "local-admin", "password": self.password}
+        self.assertTrue(self.client.post("/api/auth/login", json=login).json["requires_totp"])
+        session = auth_manager.generate_token("local-admin")
+        before = (self.root / "auth.json").read_bytes()
+        headers = {"Authorization": "Bearer " + session}
+        admin = oidc.exchange(*self.finish())
+        self.assertTrue(self.policy(admin, True).json["oidc_only"])
+        self.assertEqual(self.policy(admin, True).status_code, 200)
+        self.assertTrue(self.client.get("/api/auth/status").json["oidc_only"])
+        self.assertEqual(self.client.post("/api/auth/login", json=login).status_code, 403)
+        self.assertEqual(self.client.post("/api/auth/login", json={**login, "totp_token": pyotp.TOTP(secret).now()}).status_code, 403)
+        self.assertEqual(self.client.post("/api/auth/login", json={**login, "username": "other"}).status_code, 403)
+        self.assertEqual(auth_manager.verify_token(session), "local-admin")
+        self.assertEqual(auth_manager.verify_token(oidc.exchange(*self.finish())), "oidc:subject-1")
+        self.assertEqual(self.client.put("/api/auth/oidc/config", json={"enabled": False}, headers=headers).status_code, 409)
+        self.assertFalse(auth_manager.choose_access_mode("open")[0])
+        self.assertFalse(auth_manager.disable_auth()[0])
+        self.assertEqual((self.root / "auth.json").read_bytes(), before)
+        self.assertFalse(self.policy(admin, False).json["oidc_only"])
+        self.assertEqual(self.policy(admin, False).status_code, 200)
+        self.assertEqual((self.root / "auth.json").read_bytes(), before)
+        self.assertTrue(self.client.post("/api/auth/login", json=login).json["requires_totp"])
+        self.assertTrue(self.client.post("/api/auth/login", json={**login, "totp_token": pyotp.TOTP(secret).now()}).json["success"])
+
+    def test_oidc_only_suspends_proxmox_sign_in_without_forgetting_its_configuration(self):
+        self.login_routes()
+        import pve_auth
+        self.assertTrue(auth_manager.set_pve_auth(True)[0])
+        self.assertTrue(auth_manager.get_auth_status()["pve_auth"])
+        admin = oidc.exchange(*self.finish())
+        self.assertEqual(self.policy(admin, True).status_code, 200)
+        self.assertFalse(auth_manager.get_auth_status()["pve_auth"])
+        self.assertTrue(auth_manager.load_auth_config()["pve_auth"])
+        ticket = "PVE:fixture@pam:6AF78F9D::" + "c2lnbmF0dXJl" * 4
+        with mock.patch.object(pve_auth, "_request") as request:
+            self.client.set_cookie(pve_auth.cookie_name(), ticket)
+            self.assertEqual(self.client.get("/api/auth/pve/session").status_code, 404)
+            self.assertEqual(self.client.post("/api/auth/pve/login", json={}).status_code, 404)
+            self.assertEqual(self.client.post("/api/auth/pve/renew", headers={"Authorization": "Bearer " + ticket}).status_code, 401)
+            self.assertEqual(auth_manager.verify_token_full(ticket), (None, None))
+            request.assert_not_called()
+        self.assertEqual(self.policy(admin, False).status_code, 200)
+        self.assertTrue(auth_manager.get_auth_status()["pve_auth"])
+
+    def test_api_tokens_still_work_and_failed_writes_do_not_switch_policy(self):
+        self.login_routes()
+        local = auth_manager.generate_token("local-admin")
+        response = self.client.post("/api/auth/generate-api-token",
+                                    headers={"Authorization": "Bearer " + local},
+                                    json={"password": self.password})
+        token = response.json["token"]
+        admin = oidc.exchange(*self.finish())
+        with mock.patch.object(Path, "touch", side_effect=PermissionError()):
+            self.assertEqual(self.policy(admin, True).status_code, 500)
+        self.assertFalse(auth_manager.oidc_only())
+        self.assertEqual(self.policy(admin, True).status_code, 200)
+        self.assertEqual(auth_manager.verify_token_full(token), ("local-admin", "read_only"))
+        self.assertEqual(self.policy(token, False).status_code, 403)
+        with mock.patch.object(Path, "unlink", side_effect=PermissionError()):
+            self.assertEqual(self.policy(admin, False).status_code, 500)
+        self.assertTrue(auth_manager.oidc_only())
+        self.assertEqual(self.policy(admin, False).status_code, 200)
+        self.assertEqual(auth_manager.verify_token_full(token), ("local-admin", "read_only"))
+
+    def test_password_request_cannot_complete_after_policy_changes(self):
+        self.login_routes()
+
+        def finish_login(*args):
+            (self.root / "oidc-only").touch()
+            return True, "old-session", False, "Signed in"
+
+        with mock.patch.object(auth_manager, "authenticate", side_effect=finish_login):
+            answer = self.client.post("/api/auth/login", json={"username": "local-admin", "password": self.password})
+        self.assertEqual(answer.status_code, 403)
+        self.assertNotIn("token", answer.json)
+
+    def test_host_can_restore_password_without_provider_or_reset(self):
+        self.login_routes()
+        self.assertTrue(self.policy(oidc.exchange(*self.finish()), True).json["oidc_only"])
+        # A missing provider must not silently open the password form.
+        (self.root / "oidc.json").unlink()
+        credentials = (self.root / "auth.json").read_bytes()
+        login = {"username": "local-admin", "password": self.password}
+        menu = (SCRIPTS.parents[1] / "scripts/menus/config_menu.sh").read_text()
+        restore = re.search(r"^restore_monitor_password_sign_in\(\) \{\n.*?^\}", menu, re.M | re.S).group()
+        shell = """
+            MONITOR_CONFIG_DIR="$1"
+            answer="$2"
+            translate() { printf '%s' "$1"; }
+            dialog() {
+                if [[ "$*" == *--yesno* ]]; then return "$answer"; fi
+            }
+        """ + restore + "\nrestore_monitor_password_sign_in"
+        for answer, expected in ((1, 403), (0, 200), (0, 200)):
+            subprocess.run(["bash", "-e", "-c", shell, "test-recovery", self.root, str(answer)], check=True)
+            self.assertEqual(self.client.post("/api/auth/login", json=login).status_code, expected)
+            self.assertEqual((self.root / "auth.json").read_bytes(), credentials)
 
     def test_existing_password_totp_still_applies_to_local_login(self):
         secret = pyotp.random_base32()

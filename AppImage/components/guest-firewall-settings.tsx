@@ -12,14 +12,23 @@ import { fetchApi } from "@/lib/api-config"
 import { useT } from "@/lib/i18n/provider"
 
 export type FirewallGuest = { vmid: number; node: string; type: string }
-const protocolAndFilterOptions = ["dhcp", "ndp", "radv", "macfilter", "ipfilter"] as const
+// PVE.FirewallOptions uses the same guest defaults for LXCs and VMs.
+// The API schema lists DHCP as off, but both firewall backends default to on.
+// Keep these labels separate from the nulls that remove explicit overrides.
+const protocolAndFilterOptions = [
+  { name: "dhcp", defaultOn: true },
+  { name: "ndp", defaultOn: true },
+  { name: "radv", defaultOn: false },
+  { name: "macfilter", defaultOn: true },
+  { name: "ipfilter", defaultOn: false },
+] as const
 type FirewallOptions = {
   enabled: boolean
   policy_in: string
   policy_out: string
   log_level_in: string
   log_level_out: string
-} & Partial<Record<(typeof protocolAndFilterOptions)[number], boolean | null>>
+} & Partial<Record<(typeof protocolAndFilterOptions)[number]["name"], boolean | null>>
 type Snapshot = FirewallGuest & {
   settings: FirewallOptions
   interfaces: { name: string; flag: boolean | null; pending: string | null }[]
@@ -142,10 +151,12 @@ export function GuestFirewallSettings({ guest, missingPrerequisite, onClose, onS
     setDraft(current => current && { ...current, options: { ...current.options, [key]: value } })
   }
   const names = ["policy_in", "policy_out", "log_level_in", "log_level_out"] as const
-  const overrideChoices = [
-    { value: "", label: t(`${scope}.overrideDefault`) },
-    { value: "on", label: t(`${scope}.overrideOn`) },
-    { value: "off", label: t(`${scope}.overrideOff`) },
+  const on = t(`${scope}.overrideOn`)
+  const off = t(`${scope}.overrideOff`)
+  const overrideChoices = (defaultOn: boolean) => [
+    { value: "", label: `${t(`${scope}.overrideDefault`)} (${defaultOn ? on : off})` },
+    { value: "on", label: on },
+    { value: "off", label: off },
   ]
 
   return (
@@ -177,19 +188,20 @@ export function GuestFirewallSettings({ guest, missingPrerequisite, onClose, onS
                       : logLevels.map(value => ({ value, label: value === "nolog" ? t(`${scope}.noLog`) : value }))} />
                 </div>)}
               </div>
-              {protocolAndFilterOptions.some(name => draft.options[name] !== undefined) && <div className="space-y-2.5">
+              {protocolAndFilterOptions.some(({ name }) => draft.options[name] !== undefined) && <div className="space-y-2.5">
                 <h3 className="text-sm font-medium">{t(`${scope}.protocolsAndFilters`)}</h3>
                 <p className="text-xs text-muted-foreground">{t(`${scope}.overrideHelp`)}</p>
                 <div className="grid gap-3 sm:grid-cols-2">
-                  {protocolAndFilterOptions.map(name => {
+                  {protocolAndFilterOptions.map(({ name, defaultOn }) => {
                     const value = draft.options[name]
                     if (value === undefined) return null
                     const label = t(`${scope}.setting.${name}`)
                     return <div key={name} className="min-w-0 space-y-1.5">
                       <p className="text-xs font-medium text-muted-foreground">{label}</p>
                       <OptionSelect ariaLabel={label} value={value === null ? "" : value ? "on" : "off"}
+                        className="h-auto min-h-9 text-left [&>span]:line-clamp-none [&>svg]:shrink-0"
                         onChange={choice => setOption(name, choice ? choice === "on" : null)}
-                        options={overrideChoices} />
+                        options={overrideChoices(defaultOn)} />
                     </div>
                   })}
                 </div>

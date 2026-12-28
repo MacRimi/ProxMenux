@@ -176,6 +176,11 @@ _sb_run_borg() {
     echo "BORG_REPO not configured"
     return 1
   fi
+  # borg would read a repository that begins with a dash as one of its options.
+  if [[ "$repo" == -* || "$repo" == *$'\n'* ]]; then
+    echo "BORG_REPO is not a valid repository"
+    return 1
+  fi
   # Empty passphrase + encrypted mode → look it up from the saved
   # destination sidecar (the canonical place for borg credentials,
   # same pattern as PBS). Jobs created against a destination that
@@ -203,7 +208,7 @@ _sb_run_borg() {
     local ssh_key
     ssh_key=$(_sb_borg_resolve_ssh_key "$repo" 2>/dev/null || true)
     if [[ -n "$ssh_key" && -r "$ssh_key" ]]; then
-      BORG_RSH="ssh -i $ssh_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
+      BORG_RSH=$(hb_borg_rsh "$ssh_key")
     elif [[ -n "$ssh_key" ]]; then
       echo "SSH key ${ssh_key} saved on this destination is missing or unreadable."
       echo "  → generate it again from the destination, or point it at an existing key."
@@ -433,6 +438,12 @@ _sb_pbs_destination_secret() {
     [[ "$name" == "$want" && "$repo" == "$want_repo" ]] || continue
     if [[ "$src" == "proxmox" ]]; then
       f="/etc/pve/priv/storage/${name}.pw"
+      # A storage without its .pw uses the secret the menu saved for it,
+      # unless a destination added in ProxMenux has its name: that one is
+      # its own and goes to another server.
+      if [[ ! -s "$f" ]] && ! _sb_pbs_manual_named "$name"; then
+        f="${HB_STATE_DIR:-/usr/local/share/proxmenux}/pbs-pass-${name}.txt"
+      fi
     else
       f="${HB_STATE_DIR:-/usr/local/share/proxmenux}/pbs-pass-${name}.txt"
     fi
@@ -441,6 +452,49 @@ _sb_pbs_destination_secret() {
     return 0
   done < <(hb_pbs_destinations)
   return 1
+}
+
+# Fingerprint of the destination a job names, from where that destination
+# keeps it: storage.cfg for a storage, its own sidecar for a destination
+# added in ProxMenux. Empty is an answer (a CA-signed PBS).
+_sb_pbs_destination_fingerprint() {
+  local want="$1" want_repo="$2" src name repo ns
+  local cfg="${HB_PVE_STORAGE_CFG:-/etc/pve/storage.cfg}"
+  hb_pbs_destination_name_valid "$want" && [[ -n "$want_repo" ]] || return 1
+  while IFS='|' read -r src name repo ns; do
+    [[ "$name" == "$want" && "$repo" == "$want_repo" ]] || continue
+    if [[ "$src" == "proxmox" ]]; then
+      awk -v n="$name" '
+        /^[a-z]+:[[:space:]]/ { inblock = ($1 == "pbs:" && $2 == n); next }
+        inblock && $1 == "fingerprint" { print $2; exit }' "$cfg"
+    else
+      local f="${HB_STATE_DIR:-/usr/local/share/proxmenux}/pbs-fingerprint-${name}.txt"
+      [[ -r "$f" ]] && tr -d '\r\n' < "$f"
+    fi
+    return 0
+  done < <(hb_pbs_destinations)
+  return 1
+}
+
+# Fingerprint of the destination added in ProxMenux for a repository whose
+# saved secret is exactly the one given.
+_sb_pbs_fingerprint_for_secret() {
+  local want_repo="$1" secret="$2" src name repo ns f
+  local state_dir="${HB_STATE_DIR:-/usr/local/share/proxmenux}"
+  [[ -n "$want_repo" && -n "$secret" ]] || return 1
+  while IFS='|' read -r src name repo ns; do
+    [[ "$src" == "manual" && "$repo" == "$want_repo" ]] || continue
+    f="$state_dir/pbs-pass-${name}.txt"
+    [[ -r "$f" && "$(tr -d '\r\n' < "$f")" == "$secret" ]] || continue
+    f="$state_dir/pbs-fingerprint-${name}.txt"
+    [[ -r "$f" ]] && tr -d '\r\n' < "$f"
+    return 0
+  done < <(hb_pbs_destinations)
+  return 1
+}
+
+_sb_pbs_manual_named() {
+  hb_pbs_destinations | awk -F'|' -v n="$1" '$1 == "manual" && $2 == n { found = 1 } END { exit !found }'
 }
 
 _sb_pbs_destination_found() {
@@ -502,26 +556,43 @@ _sb_run_pbs() {
       echo "PBS destination ${PBS_DESTINATION} not found for ${PBS_REPOSITORY:-}; writing to the datastore root."
     fi
   fi
+  # The fingerprint travels with the password, from the same place: a
+  # destination added in ProxMenux can be saved again with another pin, and
+  # that pin must never meet a secret it did not come with.
+  local pbs_secret_from=job
+  [[ -n "${PBS_PASSWORD:-}" ]] || pbs_secret_from=""
   if [[ -z "${PBS_PASSWORD:-}" && -n "${PBS_DESTINATION:-}" ]]; then
     PBS_PASSWORD=$(_sb_pbs_destination_secret "$PBS_DESTINATION" "${PBS_REPOSITORY:-}" 2>/dev/null || true)
+    [[ -n "$PBS_PASSWORD" ]] && pbs_secret_from=destination
   fi
   if [[ -z "${PBS_PASSWORD:-}" && -n "${PBS_REPOSITORY:-}" ]]; then
     PBS_PASSWORD=$(_sb_pbs_resolve_password "$PBS_REPOSITORY" 2>/dev/null || true)
     # ProxMenux-managed destinations aren't in /etc/pve/priv/storage.
-    [[ -z "$PBS_PASSWORD" ]] && \
+    if [[ -z "$PBS_PASSWORD" ]]; then
       PBS_PASSWORD=$(_sb_pbs_state_lookup "$PBS_REPOSITORY" pass 2>/dev/null || true)
+      [[ -n "$PBS_PASSWORD" ]] && pbs_secret_from=manual
+    fi
   fi
 
-  # Same treatment for PBS_FINGERPRINT. Attached scheduled jobs are
-  # created without one (the wizard delegates trust to PVE's storage
-  # config), and against a self-signed PBS the client refuses to connect
-  # without it, so the job fails on every run. Two sources, in order:
-  # PVE's storage.cfg for Datacenter-managed storages, then our own
-  # state dir for destinations added from the ProxMenux UI.
+  # A job without a fingerprint: attached jobs leave it to the storage, and
+  # against a self-signed PBS the client refuses to connect without one. A
+  # secret read in this run takes the fingerprint of the destination it was
+  # read from; any other (the job's own, or a storage's) only the one of
+  # storage.cfg, which only root writes. Empty is an answer: a CA-signed PBS.
   if [[ -z "${PBS_FINGERPRINT:-}" && -n "${PBS_REPOSITORY:-}" ]]; then
-    PBS_FINGERPRINT=$(_sb_pbs_resolve_fingerprint "$PBS_REPOSITORY" 2>/dev/null || true)
-    [[ -z "$PBS_FINGERPRINT" ]] && \
-      PBS_FINGERPRINT=$(_sb_pbs_state_lookup "$PBS_REPOSITORY" fingerprint 2>/dev/null || true)
+    case "$pbs_secret_from" in
+      destination)
+        PBS_FINGERPRINT=$(_sb_pbs_destination_fingerprint "$PBS_DESTINATION" "$PBS_REPOSITORY" 2>/dev/null || true) ;;
+      manual)
+        PBS_FINGERPRINT=$(_sb_pbs_state_lookup "$PBS_REPOSITORY" fingerprint 2>/dev/null || true) ;;
+      *)
+        # A storage with the repository decides; otherwise the destination
+        # added in ProxMenux that keeps this very secret, which proves the
+        # pair is its own (jobs written before fingerprints were saved).
+        if ! PBS_FINGERPRINT=$(_sb_pbs_resolve_fingerprint "$PBS_REPOSITORY" 2>/dev/null); then
+          PBS_FINGERPRINT=$(_sb_pbs_fingerprint_for_secret "$PBS_REPOSITORY" "${PBS_PASSWORD:-}" 2>/dev/null || true)
+        fi ;;
+    esac
   fi
 
   # PBS_ENCRYPTION_PASSWORD: the passphrase that unlocks the keyfile
@@ -693,7 +764,7 @@ _sb_load_env_file() {
     # assignment.
     set +u
     set -f
-    if ! eval "declare -gx $key=$value_raw" 2>/dev/null; then
+    if ! [[ "$value_raw" =~ $HB_QUOTED_WORD ]] || ! eval "declare -gx $key=$value_raw" 2>/dev/null; then
       unset "$key"
       declare -gx "$key=$value_raw"
     fi

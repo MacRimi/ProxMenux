@@ -83,15 +83,7 @@ export default async function GpuVmPassthroughPage({
     </a>
   )
   const sriovLink = (chunks: React.ReactNode) => (
-    <a
-      href="https://github.com/strongtz/i915-sriov-dkms"
-      target="_blank"
-      rel="noopener noreferrer"
-      className="text-blue-700 hover:underline inline-flex items-center gap-1"
-    >
-      {chunks}
-      <ExternalLink className="w-3 h-3" />
-    </a>
+    <Link href="/docs/hardware/igpu-sriov" className="text-blue-700 hover:underline">{chunks}</Link>
   )
 
   return (
@@ -166,7 +158,7 @@ export default async function GpuVmPassthroughPage({
           <p className="mb-3 text-gray-800">{t("walkthrough.preflight.intro")}</p>
           <ul className="list-disc pl-6 space-y-1 text-gray-800 mb-3">
             {preflightItems.map((_, idx) => (
-              <li key={idx}>{t.rich(`walkthrough.preflight.items.${idx}`, { strong, code, em })}</li>
+              <li key={idx}>{t.rich(`walkthrough.preflight.items.${idx}`, { strong, code, em, sriovLink })}</li>
             ))}
             <li>
               {t.rich("walkthrough.preflight.audioIntro", { strong })}

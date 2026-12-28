@@ -7,7 +7,8 @@ VRAM carve-out.
 
 Intel: the i915 and xe drivers have no fixed shared size. What the GPU holds
 in system memory is read from the DRM clients of each process
-(/proc/<pid>/fdinfo, drm-resident-system0), counting each client once.
+(/proc/<pid>/fdinfo), counting each client once: drm-resident-system0 on
+i915, drm-resident-system and drm-resident-gtt on xe.
 """
 import os
 import re
@@ -15,6 +16,8 @@ import re
 PCI_DEVICES = '/sys/bus/pci/devices'
 PROC = '/proc'
 _UNITS = {'': 1, 'B': 1, 'KiB': 1024, 'MiB': 1024 ** 2, 'GiB': 1024 ** 3}
+# System memory regions of a DRM client: i915 names one, xe two.
+_RESIDENT_SYSTEM_KEYS = ('drm-resident-system0', 'drm-resident-system', 'drm-resident-gtt')
 
 
 def pci_address(slot):
@@ -78,7 +81,8 @@ def intel_system_memory_mb(slot, proc=PROC):
             client = fields.get('drm-client-id', '').strip()
             if not client or client in clients:
                 continue
-            clients[client] = _amount(fields.get('drm-resident-system0', '0'))
+            clients[client] = sum(_amount(fields.get(key, '0').strip())
+                                  for key in _RESIDENT_SYSTEM_KEYS)
     if not clients:
         return None
     return sum(clients.values()) // (1024 ** 2)

@@ -155,7 +155,7 @@
     "intro": "ProxMenux propose deux méthodes pour obtenir les supports d'installation Windows:",
     "uupTitle": "Créateur d’ISO UUP Dump",
     "uupLogoAlt": "Logo UUP Dump",
-    "uupBody": "Le script <strong>UUP Dump ISO Creator</strong> est un utilitaire ProxMenux qui crée une ISO Windows à la demande à partir des serveurs Windows Update de Microsoft. Il récupère les fichiers d’installation officiels, y compris les versions Insider Preview.",
+    "uupBody": "<strong>UUP Dump ISO Creator</strong> crée une image ISO de Windows à partir des fichiers officiels de Windows Update, y compris les versions Insider Preview. Par défaut, l’assistant de création de VM place les fichiers temporaires sur le stockage ISO choisi. Vous pouvez changer de dossier de travail et sélectionner séparément le stockage des pilotes VirtIO.",
     "uupItems": [
       "Accès aux dernières versions Windows.",
       "Prend en charge les versions d'Insider Preview.",

@@ -22,12 +22,24 @@ fi
 load_language
 initialize_cache
 
+# SR-IOV of the Intel iGPU is offered on hosts with an Intel display controller.
+INTEL_IGPU_PRESENT=0
+for _pci_dev in /sys/bus/pci/devices/*; do
+    if [[ "$(cat "$_pci_dev/vendor" 2>/dev/null)" == "0x8086" && "$(cat "$_pci_dev/class" 2>/dev/null)" == 0x03* ]]; then
+        INTEL_IGPU_PRESENT=1
+        break
+    fi
+done
+unset _pci_dev
+
 # Only the options that run on this host are offered, as the menu search does.
 mapfile -t PMX_UNSUPPORTED < <(pmx_unsupported)
 HOST_OPTIONS=()
 pmx_option_supported "Install/Update NVIDIA Drivers (Host + LXC)" \
     && HOST_OPTIONS+=("1" "$(translate "Install/Update NVIDIA Drivers (Host + LXC)")")
 HOST_OPTIONS+=("2" "$(translate "Install/Update Coral TPU on Host")")
+pmx_option_supported "Intel iGPU SR-IOV (virtual GPUs)" && [[ "${INTEL_IGPU_PRESENT:-0}" == "1" ]] \
+    && HOST_OPTIONS+=("9" "$(translate "Intel iGPU SR-IOV (virtual GPUs)")")
 VM_OPTIONS=()
 pmx_option_supported "Add GPU to VM    (Intel | AMD | NVIDIA)" \
     && VM_OPTIONS+=(""  "\Zb\Z4                          VM\Zn" \
@@ -63,6 +75,9 @@ while true; do
             ;;
         2)
             bash "$LOCAL_SCRIPTS/gpu_tpu/install_coral.sh"
+            ;;
+        9)
+            bash "$LOCAL_SCRIPTS/gpu_tpu/intel_igpu_sriov.sh"
             ;;
         3)
             bash "$LOCAL_SCRIPTS/gpu_tpu/add_gpu_lxc.sh"

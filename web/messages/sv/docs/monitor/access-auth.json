@@ -230,7 +230,7 @@
     "actionItems": [
       "<strong>Köra skript och verktyg</strong>: ProxMenux scripts, Lynis, SMART-tester, revisionskörningar och app-distributioner.",
       "<strong>Styra VM och LXC</strong>: starta, stoppa och redigera gäster och deras appar.",
-      "<strong>Hantera säkerhetskopior</strong>: säkerhetskopieringsjobb för värden och gästerna, PBS-servrar, återställningar och arkivnedladdningar.",
+      "<strong>Hantera säkerhetskopior</strong>: säkerhetskopieringsjobb för värden och gästerna, till de mål som en administratör har konfigurerat. Att lägga till eller ta bort mål och PBS-anslutningar, att återställa eller ladda ned en säkerhetskopia av värden och att konfigurera, ändra, ta bort eller ladda ned krypteringsnyckeln för PBS är förbehållet administratörer.",
       "<strong>Uppdatera</strong>: uppdateringar av värden, av ProxMenux, av LXC och av appar.",
       "<strong>Öppna terminaler</strong>: terminaler för värden, för LXC och virtuella datorer."
     ],
@@ -427,7 +427,8 @@
     ],
     "flowBody": "Inloggningen använder auktoriseringskodflödet med PKCE (<code>S256</code>) och en nonce, och accepterar ID-token signerade med <code>RS256</code> eller <code>ES256</code>. Återanropet ger webbläsaren en engångskod, giltig i 30 sekunder, som bara den webbläsare som startade inloggningen kan byta mot en session. Sessionen tillhör identiteten <code>oidc:&lt;sub&gt;</code> och har profilen för sitt subjekt. Leverantörens certifikat kontrolleras mot värdens CA-lager (<code>/etc/ssl/certs/ca-certificates.crt</code>); en leverantör med ett certifikat från en intern CA behöver den CA:n tillagd med <code>update-ca-certificates</code>.",
     "saveTitle": "Om du sparar inställningarna avslutas OIDC-sessionerna",
-    "saveBody": "Varje lagring av OpenID Connect-inställningarna, en profiländring ingår, avslutar alla öppna OIDC-sessioner och de nya inställningarna gäller från nästa inloggning. Om du tar bort ett ämne från listan avslutas dess åtkomst."
+    "saveBody": "Varje lagring av OpenID Connect-inställningarna, en profiländring ingår, avslutar alla öppna OIDC-sessioner och de nya inställningarna gäller från nästa inloggning. Om du tar bort ett ämne från listan avslutas dess åtkomst.",
+    "onlyBody": "När du loggat in som administratör via OIDC kan du aktivera <strong>Kräv OpenID Connect</strong> separat. Det lokala kontot och dess andra faktor behålls. Detta spärrar både inloggning med lokalt lösenord och via Proxmox, även med biljetter. API-token fortsätter att fungera. För att ändra leverantörens inställningar eller återfå åtkomst kan du stänga av alternativet här eller välja Inställningar → Återställ lösenordsinloggning i Monitor på värden."
   },
   "https": {
     "heading": "HTTPS",
@@ -441,10 +442,10 @@
   },
   "gateway": {
     "heading": "Säker gateway (Tailscale)",
-    "intro": "En omvänd proxy möjliggör fjärråtkomst. <strong>Secure Gateway</strong> ger åtkomst utan att exponera TCP 8008: en Alpine-LXC kör <a>Tailscale</a> som undernätsrouter. Åtkomst till värdens LAN-IP beror på godkända rutter och åtkomstregler i tailnet.",
+    "intro": "En omvänd proxy möjliggör fjärråtkomst. <strong>Secure Gateway</strong> ger åtkomst utan att exponera TCP 8008: en container kör <a>Tailscale</a> som undernätsrouter, som standard en Alpine-LXC eller den officiella OCI-appen från Tailscale. Åtkomst till värdens LAN-IP beror på godkända rutter och åtkomstregler i tailnet.",
     "calloutTitle": "Varför detta är bekvämt",
     "calloutBody": "Använd LAN-adressen <code>http://&lt;proxmox-lan-ip&gt;:8008</code> via godkänd rutt. Tailscales undernätsroutrar använder SNAT som standard. Monitor ser normalt gatewayens LAN-IP, inte klientens <code>100.x.y.z</code>. Loggar och Fail2Ban identifierar därför den källadress som faktiskt når värden.",
-    "deployBody": "Välj LXC-lagring, klistra in en Tailscale-nyckel skapad på <a>login.tailscale.com/admin/settings/keys</a>, välj undernät och distribuera. LXC:n startas på cirka 30 sekunder och registreras i tailnet.",
+    "deployBody": "Guiden frågar efter en Tailscale-nyckel skapad på <a>login.tailscale.com/admin/settings/keys</a>, undernäten som ska annonseras och containertypen. Standardcontainern Alpine-LXC skapas på vald lagring, startas på cirka 30 sekunder och registreras i tailnet. Med den officiella OCI-appen från Tailscale körs OCI managers installationsprogram i en terminal och därefter ansluter Monitor noden med samma nyckel och alternativ.",
     "outro": "Distribution, undernätsrutter, Tailscale-ACL och Exit Node beskrivs i <link>Panel → Säkerhet → Secure Gateway</link>, där även guiden finns. Här beskrivs åtkomsten."
   },
   "proxy": {

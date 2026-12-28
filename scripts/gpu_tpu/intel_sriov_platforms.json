@@ -1,0 +1,25 @@
+{
+  "source": "linux v7.0 drivers/gpu/drm/xe/xe_pci.c",
+  "id_source": "linux v7.0 include/drm/intel/pciids.h",
+  "verified_on": "Alder Lake-P 8086:46a3, Proxmox VE 9.2, kernel 7.0.14-pve",
+  "platforms": [
+    {"name": "Tiger Lake", "verified": false,
+     "device_ids": ["9a60", "9a68", "9a70", "9a40", "9a49", "9a59", "9a78", "9ac0", "9ac9", "9ad9", "9af8"]},
+    {"name": "Alder Lake-S", "verified": false,
+     "device_ids": ["4680", "4682", "4688", "468a", "468b", "4690", "4692", "4693"]},
+    {"name": "Alder Lake-P", "verified": true,
+     "device_ids": ["46a0", "46a1", "46a2", "46a3", "46a6", "46a8", "46aa", "462a", "4626", "4628", "46b0", "46b1", "46b2", "46b3", "46c0", "46c1", "46c2", "46c3"]},
+    {"name": "Alder Lake-N", "verified": false,
+     "device_ids": ["46d0", "46d1", "46d2", "46d3", "46d4"]},
+    {"name": "Raptor Lake-U", "verified": false,
+     "device_ids": ["a721", "a7a1", "a7a9", "a7ac", "a7ad"]},
+    {"name": "Raptor Lake-P", "verified": false,
+     "device_ids": ["a720", "a7a0", "a7a8", "a7aa", "a7ab"]},
+    {"name": "Raptor Lake-S", "verified": false,
+     "device_ids": ["a780", "a781", "a782", "a783", "a788", "a789", "a78a", "a78b"]},
+    {"name": "Panther Lake", "verified": false,
+     "device_ids": ["b080", "b081", "b082", "b083", "b084", "b085", "b086", "b087", "b08f", "b090", "b0a0", "b0b0"]},
+    {"name": "Wildcat Lake", "verified": false,
+     "device_ids": ["fd80", "fd81"]}
+  ]
+}

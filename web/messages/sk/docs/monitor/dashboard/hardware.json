@@ -203,6 +203,11 @@
         "tail": " — zmeny na hostiteľovi po prepnutí režimu na karte GPU."
       },
       {
+        "label": "SR-IOV pre Intel iGPU",
+        "href": "/docs/hardware/igpu-sriov",
+        "tail": " — čo na hoste menia akcie SR-IOV na karte Intel iGPU."
+      },
+      {
         "label": "Inštalovať Coral TPU na hostiteľa",
         "href": "/docs/hardware/install-coral-tpu-host",
         "tail": " — inštalácia modulu jadra a runtime Coral."

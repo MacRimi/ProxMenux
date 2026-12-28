@@ -42,7 +42,7 @@ for (const lang of ['en', 'sk']) {
 const source = fs.readFileSync(path.join(root, "components/virtual-machines.tsx"), "utf8")
 const tree = ts.createSourceFile("vm.tsx", source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
 assert.equal(tree.parseDiagnostics.length, 0)
-const wanted = new Set(["checkOsUpdates", "getAggregateUpdateCheck", "renderLxcUpdateBadge", "openApplyTerminal", "handleVMControl"])
+const wanted = new Set(["checkOsUpdates", "getAggregateUpdateCheck", "renderLxcUpdateBadge", "openApplyTerminal", "handleVMControl", "vmModalCacheRef"])
 const definitions = []
 const preferenceDefinitions = []
 const status = []
@@ -86,7 +86,7 @@ function walk(node) {
   ts.forEachChild(node, walk)
 }
 walk(tree)
-assert.equal(definitions.length, 5)
+assert.equal(definitions.length, wanted.size)
 assert.equal(status.length, 3)
 assert.ok(detailEffect)
 let checking = null
@@ -98,6 +98,8 @@ const context = {
   exports: {},
   require: () => ({ jsx: (type, props) => ({ type, props }), jsxs: (type, props) => ({ type, props }) }),
   Badge: "Badge", Clock: "Clock", ArrowUpCircle: "Arrow", ChevronRight: "Chevron",
+  VmCardTooltip: "VmCardTooltip", badgeVariants: () => "badge", cn: (...names) => names.join(" "),
+  capabilities: { update: true },
   t: (key, args) => key + (args ? JSON.stringify(args) : ""),
   isLxcUpdateStale: o => helpers.isLxcUpdateStale(o, now),
   getLxcOsUpdateState: o => helpers.getLxcOsUpdateState(o, now),
@@ -114,7 +116,8 @@ const context = {
   selectedVM: { vmid: 100 },
   setInterval: (callback, delay) => { context.detailTimer = { callback, delay }; return 1 },
   clearInterval: id => { context.clearedTimer = id },
-  vmModalCacheRef: { current: { details: new Map(), backups: new Map(), mountPoints: new Map(), schedule: new Map(), firewall: new Map() } },
+  // Use the component's cache initializer so lifecycle invalidation sees every map.
+  useRef: current => ({ current }),
   setVMDetails: value => { details = value },
   setOsCheckingVmid: value => { checking = value },
   setOsCheckError: value => { displayedError = value },
@@ -162,12 +165,33 @@ assert.equal(ui.osStatus({ ...recent, available: false, count: 0 }).osUpdateStat
 assert.equal(ui.osStatus({ ...recent, error: "probe failed" }).osUpdateStatusKnown, false)
 assert.equal(ui.aggregate({ app_watches: [{ update_available: true, name: "App" }] }).last_check, null,
   "an app badge cannot invent an OS check timestamp")
-assert.equal(ui.badge(legacy).props.children[0].type, "Arrow",
+function cardBadge(observation) {
+  const tooltip = ui.badge(observation)
+  assert.equal(tooltip.type, "VmCardTooltip")
+  const badge = tooltip.props.children
+  assert.equal(badge.type, "span")
+  return badge.props.children.props.children
+}
+assert.equal(cardBadge(legacy)[0].type, "Arrow",
   "an old check keeps the same badge as a recent one")
-assert.equal(ui.badge(legacy).props.children[1], 51)
+assert.equal(cardBadge(legacy)[1], 51)
 assert.equal(ui.badge({ ...legacy, available: false, count: 0 }), null)
-assert.equal(ui.badge({ ...recent, available: true, count: 2 }).props.children[1], 2)
+assert.equal(cardBadge({ ...recent, available: true, count: 2 })[1], 2)
 assert.equal(ui.badge({ ...recent, available: false, count: 0 }), null)
+// An independent app update keeps the badge visible while the OS check is invalid.
+for (const invalid of [true, false]) {
+  const update_check = invalid
+    ? { ...recent, available: false, count: 0, security_count: 0, packages: [], error: "check failed" }
+    : { ...recent, available: true, count: 51, security_count: 24, packages: [{ name: "os-pkg" }] }
+  const aggregate = ui.aggregate({ update_check, app_watches: [{ name: "App", update_available: true }] })
+  assert.equal(cardBadge(aggregate)[1], invalid ? 1 : 52)
+  for (const tooltip of [ui.badge(aggregate).props.label, ui.badge(aggregate, true, () => {}).props.title]) {
+    assert.match(tooltip, /App/)
+    assert.equal(tooltip.includes("os-pkg"), !invalid)
+    assert.equal(tooltip.includes("vmLxc.updatesPanel.security"), !invalid)
+    if (!invalid) assert.match(tooltip, /24 vmLxc\.updatesPanel\.security/)
+  }
+}
 assert.equal(requests.length, 0)
 context.updatesRefreshing = false
 for (const [observation, expected] of [
@@ -311,6 +335,8 @@ assert.equal(context.updateResult.appliedCount, 20)
 context.selectedVM = { vmid: 100 }
 context.selectedVMRef.current = { vmid: 100 }
 
+// An unresolved Promise alone does not keep Node alive. Require the whole suite to finish.
+process.exitCode = 1
 ;(async () => {
   // Execute the actual loaders with delayed GETs to test guest isolation.
   const preferenceState = {}
@@ -486,19 +512,33 @@ context.selectedVMRef.current = { vmid: 100 }
   const oldMutate = context.mutate
   context.controlRequestRef = { current: false }
   context.setControlAction = () => {}
-  context.waitForVmControlTask = async () => ({ guest_status: 'running' })
+  context.setControlWarning = value => { context.controlWarning = value }
+  const submitted = [], completed = []
+  context.waitForVmControlTask = async (...args) => {
+    completed.push(args)
+    return { guest_status: 'running' }
+  }
   context.setSelectedVM = update => {
     const previous = context.selectedVM
     const next = typeof update === 'function' ? update(previous) : update
     assert.equal(next?.vmid, previous?.vmid, 'control preserves the selected guest')
     context.selectedVM = next
   }
-  context.fetchApi = async () => ({ config: { onboot: 1 } })
+  context.fetchApi = async (url, opts) => {
+    if (!opts) return { config: { onboot: 1 } }
+    const body = JSON.parse(opts.body)
+    submitted.push([url, opts.method, body])
+    return { task: `task-${body.action}` }
+  }
   context.mutate = async () => {}
   for (const action of ["start", "shutdown", "reboot", "stop"]) {
     context.selectedVMRef.current = { vmid: 100 }
     context.selectionChanged = undefined
+    context.alerted = null
     await ui.control(100, action)
+    assert.equal(context.alerted, null)
+    assert.deepEqual(submitted.splice(0), [["/api/vms/100/control", "POST", { action }]])
+    assert.deepEqual(completed.splice(0), [[100, action, `task-${action}`]])
     assert.equal(context.selectionChanged, undefined, "control must not close or reset the selected modal")
     assert.equal(context.controlLoading, false)
   }
@@ -517,4 +557,5 @@ context.selectedVMRef.current = { vmid: 100 }
   context.fetchApi = oldFetch
   context.mutate = oldMutate
   console.log("PASS observed-state UI: freshness, safe actions, per-guest preferences/bulk races, EN/SK")
+  process.exitCode = 0
 })().catch(error => { console.error(error); process.exitCode = 1 })

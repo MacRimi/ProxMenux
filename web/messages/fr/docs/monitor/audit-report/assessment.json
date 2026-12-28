@@ -20,6 +20,9 @@
         },
         {
           "p": "<strong>Lancer l'évaluation</strong> démarre une exécution avec le profil choisi dans <strong>Rapport</strong>. La vue indique la date de la dernière exécution et le temps écoulé."
+        },
+        {
+          "p": "Dans Audit complet ou Diagnostic rapide, choisissez <strong>Évaluer avec les contrôles LXC</strong> pour rechercher les images du noyau, les installations de paquets incomplètes, les paquets Docker Engine dans les conteneurs privilégiés, les services systemd en échec ou en redémarrage répété, les processus arrêtés par manque de mémoire, les écoutes TCP sur toutes les interfaces, les mots de passe vides, les chaînes d’entrée nftables, la politique SSH globale pour root, les messages d’échec dans les entrées identifiées comme OpenSSH, Fail2ban et les rapports Lynis existants. Seuls les administrateurs peuvent sélectionner jusqu’à huit conteneurs Debian ou Ubuntu par évaluation. Les conteneurs arrêtés ou inaccessibles sont indiqués comme non vérifiés. Le rapport signale les versions dont le support standard a pris fin ou se termine dans les 90 jours. Si la date est inconnue, vérifiez le paquet distro-info-data sur l’hôte. Dépliez le résultat de Fail2ban pour comparer l’état du service, les jails et les bannissements actifs de chaque conteneur sélectionné au moment de l’évaluation. Chaque bannissement est compté une fois par jail."
         }
       ]
     },
@@ -61,6 +64,9 @@
               ]
             ]
           }
+        },
+        {
+          "p": "Dans Audit complet ou Diagnostic rapide, les administrateurs peuvent choisir <strong>Évaluer avec les contrôles des VM</strong> au lieu des contrôles LXC. Sélectionnez jusqu’à huit VM Linux en cours d’exécution avec l’agent invité QEMU activé. Cette sélection vaut pour une seule évaluation."
         },
         {
           "p": "Le contenu de chaque document est décrit dans <reportsLink>Rapports et comparaisons</reportsLink>."
@@ -150,6 +156,9 @@
       "id": "lynis",
       "title": "Lynis",
       "blocks": [
+        {
+          "p": "Pour chaque VM sélectionnée, vous pouvez activer la lecture de /var/log/lynis-report.dat pour cette évaluation uniquement. Seuls l’indice de durcissement, le nombre d’avertissements et l’âge du rapport sont affichés. Perl est requis dans la VM. Même si vous lancez Lynis sur l’hôte, il ne s’exécute pas dans la VM."
+        },
         {
           "p": "La revue de sécurité utilise le rapport Lynis de l'hôte. Si Lynis n'a jamais été exécuté ou si le rapport dépasse l'ancienneté autorisée par la politique, un dialogue propose <strong>Exécuter avec Lynis</strong>, qui prend quelques minutes de plus, ou <strong>Exécuter sans Lynis</strong>, qui utilise le rapport existant."
         }

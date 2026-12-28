@@ -259,6 +259,9 @@ oci_curl() {{
   SECONDS=$((SECONDS + (limit < 25 ? limit : 25)))
   return 7
 }}
+# Unset Bash's special timer so only the simulated probes and sleeps
+# advance SECONDS, even if address discovery crosses a real second.
+unset SECONDS
 exec 3>&1; SECONDS=0
 {loop}echo "end=$SECONDS"
 """

@@ -636,6 +636,26 @@ show_monitor_setup_code() {
            --msgbox "\n$(translate "Setup code:")  $code\n\n$(translate "Enter it in ProxMenux Monitor to create its account or choose how it is reached. It can be used once.")\n\nhttp://${server_ip:-<IP>}:8008" 14 74
 }
 
+# The Monitor reads this marker on each request. Keep credentials, OIDC,
+# 2FA, tokens and sessions untouched, even if the provider is offline.
+restore_monitor_password_sign_in() {
+    local marker="$MONITOR_CONFIG_DIR/oidc-only" title message
+    title=$(translate "Restore Monitor password sign-in")
+    if [[ ! -e "$marker" && ! -L "$marker" ]]; then
+        message=$(translate "The Monitor does not require OpenID Connect.")
+    elif dialog --clear --backtitle "$BACKTITLE" --title "$title" --defaultno \
+                --yesno "$(translate "Allow password sign-in again without resetting the local account? Previously enabled Proxmox accounts will also work again.")" 11 72; then
+        if [[ -f "$marker" && ! -L "$marker" && ! -s "$marker" ]] && rm -- "$marker"; then
+            message=$(translate "Password sign-in restored. Reload the Monitor login page.")
+        else
+            message=$(translate "Could not restore password sign-in.")
+        fi
+    else
+        return 0
+    fi
+    dialog --clear --backtitle "$BACKTITLE" --title "$title" --msgbox "$message" 10 72
+}
+
 reset_monitor_password() {
     # Recovery path for operators who lost the Monitor login credentials.
     # Wipes only the identity claims from auth.json (username / password /
@@ -738,6 +758,9 @@ reset_monitor_password() {
         return
     fi
 
+    # A full account reset must not enforce the previous sign-in policy
+    # when the next administrator completes setup.
+    rm -f -- "$MONITOR_CONFIG_DIR/oidc-only" || msg_warn "$(translate "Could not restore password sign-in.")"
     msg_info "$(translate "Restarting ProxMenux Monitor service...")"
     if systemctl start "$MONITOR_SERVICE" >/dev/null 2>&1; then
         msg_ok "$(translate "Service restarted.")"
@@ -836,6 +859,12 @@ show_config_menu() {
             option_actions[$option_num]="reset_monitor_password"
             ((option_num++))
 
+            if [[ -e "$MONITOR_CONFIG_DIR/oidc-only" || -L "$MONITOR_CONFIG_DIR/oidc-only" ]]; then
+                menu_options+=("$option_num" "$(translate "Restore Monitor password sign-in")")
+                option_actions[$option_num]="restore_monitor_password_sign_in"
+                ((option_num++))
+            fi
+
             menu_options+=("$option_num" "$(translate "Show Monitor Setup Code")")
             option_actions[$option_num]="show_monitor_setup_code"
             ((option_num++))
@@ -892,6 +921,9 @@ show_config_menu() {
                 ;;
             "reset_monitor_password")
                 reset_monitor_password
+                ;;
+            "restore_monitor_password_sign_in")
+                restore_monitor_password_sign_in
                 ;;
             "show_monitor_setup_code")
                 show_monitor_setup_code

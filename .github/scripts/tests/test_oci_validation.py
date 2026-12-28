@@ -146,6 +146,23 @@ class Record(unittest.TestCase):
         self.assertIn("replaces the previous one from @Vaso73", message)
         self.assertEqual(record["applications"]["glances"]["community_tested"]["by"], "Vaso73")
 
+    def test_id_wins_over_a_shared_title(self):
+        index = {"applications": INDEX["applications"] + [
+            {"id": "tunnel", "title": "Tunnel"}, {"id": "tunnel-official", "title": "Tunnel"}]}
+        self.assertEqual(validation.resolve("Tunnel", index), "tunnel")
+        self.assertEqual(validation.resolve(" TUNNEL-official ", index), "tunnel-official")
+        data, app, _ = validation.record(event(form(Application="tunnel")), {"applications": {}}, index, TODAY)
+        self.assertEqual(app, "tunnel")
+
+    def test_shared_title_without_id_is_refused_and_unique_title_resolves(self):
+        index = {"applications": INDEX["applications"] + [
+            {"id": "tunnel", "title": "Cloud Tunnel"}, {"id": "tunnel-official", "title": "Cloud Tunnel"}]}
+        self.assertIsNone(validation.resolve("Cloud Tunnel", index))
+        with self.assertRaisesRegex(ValueError, "does not match"):
+            validation.record(event(form(Application="cloud  tunnel")), {"applications": {}}, index, TODAY)
+        self.assertEqual(validation.resolve("  2fauth ", index), "2fauth")
+        self.assertEqual(validation.resolve("legacy | app", index), "legacy")
+
     def test_refusals(self):
         for case, message in [
             (event(form(Application="Unknown")), "does not match"),

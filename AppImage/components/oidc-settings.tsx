@@ -16,6 +16,8 @@ import { EDIT_CONTENT_CLASS, EditControls, EditableArea, SWITCH_CLASS } from "./
 interface Configuration {
   enabled: boolean
   available: boolean
+  oidc_only: boolean
+  oidc_session: boolean
   provider_name: string
   issuer: string
   client_id: string
@@ -35,12 +37,13 @@ const subjectsOf = (data: Configuration): Subject[] => data.allowed_subjects.map
   return { sub, name: saved?.name ?? "", choice: { profile: saved?.profile ?? "admin", custom: saved?.custom ?? null } }
 })
 
-export function OIDCSettings() {
+export function OIDCSettings({ onPolicyChange }: { onPolicyChange: (only: boolean) => void }) {
   const t = useT()
   const [config, setConfig] = useState<Configuration | null>(null)
   // What was loaded, to go back to when an edit is cancelled.
   const [saved, setSaved] = useState<Configuration | null>(null)
   const [editing, setEditing] = useState(false)
+  const [editingPolicy, setEditingPolicy] = useState(false)
   const [secret, setSecret] = useState("")
   const [subjects, setSubjects] = useState<Subject[]>([])
   const [busy, setBusy] = useState(false)
@@ -51,9 +54,28 @@ export function OIDCSettings() {
     fetchApi<Configuration>("/api/auth/oidc/config").then(data => {
       setConfig(data)
       setSaved(data)
+      onPolicyChange(data.oidc_only)
       setSubjects(subjectsOf(data))
     }).catch(() => setError(t("oidc.localRequired")))
-  }, [t])
+  }, [t, onPolicyChange])
+
+  const savePolicy = async () => {
+    if (!config || !saved) return
+    setBusy(true)
+    setError("")
+    try {
+      const { oidc_only } = await fetchApi<{ oidc_only: boolean }>("/api/auth/oidc/login-policy", {
+        method: "PUT", body: JSON.stringify({ oidc_only: config.oidc_only }),
+      })
+      const updated = { ...saved, oidc_only }
+      setSaved(updated)
+      setConfig(updated)
+      onPolicyChange(oidc_only)
+      setEditingPolicy(false)
+    } catch {
+      setError(t("oidc.saveFailed"))
+    } finally { setBusy(false) }
+  }
 
   const save = async () => {
     if (!config) return
@@ -89,22 +111,40 @@ export function OIDCSettings() {
     setSecret("")
     setError("")
     setEditing(false)
+    setEditingPolicy(false)
   }
 
   return <Card>
     <CardHeader>
       <div className="flex items-start justify-between gap-2">
         <CardTitle>{t("oidc.title")}</CardTitle>
-        {config && <EditControls editing={editing} saving={busy} onSave={save} onCancel={cancel}
+        {config && !saved?.oidc_only && !editingPolicy && <EditControls editing={editing} saving={busy} onSave={save} onCancel={cancel}
           onEdit={() => { setMessage(""); setEditing(true) }}
           canSave={!(config.enabled && !config.available)} />}
       </div>
       <CardDescription>{t("oidc.description")}</CardDescription>
     </CardHeader>
     <CardContent className={editing ? EDIT_CONTENT_CLASS : undefined}>
-      <EditableArea editing={editing && !busy} className="space-y-4">
       {error && <p role="alert" className="text-sm text-red-500">{error}</p>}
       {message && <p role="status" className="text-sm text-green-500">{message}</p>}
+      {config && saved && (saved.enabled || saved.oidc_only) && !editing && (
+        <div className="mb-4 space-y-2 border-b pb-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Switch id="oidc-only" checked={config.oidc_only} disabled={!editingPolicy || busy}
+                className={SWITCH_CLASS} onCheckedChange={oidc_only => setConfig({ ...config, oidc_only })} />
+              <Label htmlFor="oidc-only">{t("oidc.require")}</Label>
+            </div>
+            {(saved.oidc_only || (saved.available && saved.oidc_session)) &&
+              <EditControls editing={editingPolicy} saving={busy} onCancel={cancel} onSave={savePolicy}
+                onEdit={() => { setMessage(""); setEditingPolicy(true) }}
+                canSave={config.oidc_only !== saved.oidc_only} />}
+          </div>
+          <p className="text-sm text-muted-foreground">{t("oidc.onlyHelp")}</p>
+          {!saved.oidc_only && !saved.oidc_session && <p className="text-sm">{t("oidc.testFirst")}</p>}
+        </div>
+      )}
+      <EditableArea editing={editing && !busy} className="space-y-4">
       {config && <>
         {!config.available && <p className="text-sm text-amber-500">{t("oidc.unavailable")}</p>}
         <div className="flex items-center justify-between gap-4">

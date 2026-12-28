@@ -10,7 +10,7 @@
   },
   "readOnly": {
     "title": "Un instantané en lecture seule",
-    "body": "Tous les panneaux de cet onglet sont informatifs. Les actions se trouvent dans les onglets liés : Stockage pour les disques, VMs et LXCs pour démarrer ou arrêter les invités, Sécurité pour l'authentification."
+    "body": "Hormis le bouton Vérifier maintenant, qui actualise seulement les listes de paquets sans rien installer, tous les panneaux de cet onglet sont informatifs. Les actions se trouvent dans les onglets liés : Stockage pour les disques, VMs et LXCs pour démarrer ou arrêter les invités, Sécurité pour l'authentification."
   },
   "captureAlt": "Onglet Aperçu du système — quatre cartes métriques (CPU, Mémoire, VMs actifs, Température), diagramme des nœuds, et cartes de synthèse de stockage / réseau",
   "captureCaption": "Aperçu du système, l'onglet initial par défaut. Les quatre cartes sont actualisées en direct, le graphique montre l'historique et les deux cartes du bas résument le stockage et le réseau.",
@@ -105,7 +105,8 @@
       "<strong>Graphique des métriques du nœud</strong> — chargement à l'ouverture et au changement de période ou de langue. Un nouvel essai, si nécessaire, a lieu après 60 s.",
       "<strong>Carte de stockage</strong> — rafraîchir chaque 60 s. Les données SMART sont mises en cache plus longtemps (l'onglet Stockage déclenche une nouvelle lecture sur demande).",
       "<strong>Carte réseau</strong> — résumé toutes les 59 s et graphique du trafic toutes les 60 s pour la période sélectionnée.",
-      "<strong>Actualisation manuelle</strong> — le bouton Actualiser de l'en-tête recharge immédiatement tous les panneaux."
+      "<strong>Actualisation manuelle</strong> — le bouton Actualiser de l'en-tête recharge immédiatement tous les panneaux.",
+      "<strong>Mises à jour disponibles</strong> — le nombre affiché dans la carte Informations système suit les listes de paquets que Proxmox actualise une fois par jour ; <strong>Vérifier maintenant</strong>, à côté du nombre et dans la liste des paquets, les actualise à la demande pour les profils disposant de l'autorisation de mise à jour, sans rien installer."
     ]
   },
   "dataCollected": {

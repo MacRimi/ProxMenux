@@ -105,6 +105,25 @@ class InstalledTests(unittest.TestCase):
         self.record(124, 'image-redis', deployment={'stack_managed': True})
         self.assertEqual(engine.installed(), set())
 
+    def test_preview_separates_unconfirmed_local_instances_from_installed(self):
+        engine = self.engine()
+        self.record(120, status='installing')
+        for vmid, name in [(121, 'image-web'), (122, 'image-db')]:
+            self.record(vmid, name, status='assembling', deployment={'stack_managed': True})
+        self.record(123, 'image-other', status='failed')
+        self.record(124, 'image-reused', status='installing')
+        (self.configs / '124.conf').write_text(f'#proxmenux-instance={uuid.uuid4()}\n')
+        self.assertEqual(engine.installed(), set())
+        self.assertEqual(engine.installation_inventory(), (set(), {'image-gotify'}))
+        engine.instances.save_assembly(self.root, 121, {'id': 'image-example'}, {},
+                                       [{'vmid': 121}, {'vmid': 122}])
+        self.assertEqual(engine.installation_inventory(), (set(), {'image-gotify', 'image-example'}))
+        (self.configs / '122.conf').write_text(f'#proxmenux-instance={uuid.uuid4()}\n')
+        self.assertEqual(engine.installation_inventory(), (set(), {'image-gotify'}))
+        self.record(125)
+        self.assertEqual(engine.installed(), {'image-gotify'})
+        self.assertEqual(engine.installation_inventory()[0], {'image-gotify'})
+
     def test_existing_installations_survive_maintenance_and_unknown_inventory_is_not_empty(self):
         engine = self.engine()
         self.record(120, status='updating')

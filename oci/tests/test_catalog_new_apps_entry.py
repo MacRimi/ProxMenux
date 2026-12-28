@@ -9,6 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'src'))
 
 from proxmenux_oci import cli
+import host_isolation
 
 
 APPS = [{'id': 'alpha', 'title': 'Alpha', 'architectures': ['amd64']},
@@ -65,6 +66,9 @@ class NewApplicationsListTests(unittest.TestCase):
 
 
 class ManualRefreshTests(unittest.TestCase):
+    def setUp(self):
+        host_isolation.isolate(self)
+
     def run_menu(self, failed):
         status = Mock(failed=failed)
         status.consume.return_value = False

@@ -35,7 +35,7 @@
     "tips": [
       "Four LXC containers are created: the web application, guacd, PostgreSQL and a stopped database initialization job.",
       "Change the default guacadmin password after the first login. Only the web interface is exposed to your network.",
-      "Images track Guacamole 1.6.0. Follow the upstream SQL migration guide before changing to a release with a new database schema."
+      "Images follow Guacamole releases one release branch at a time. Follow the upstream SQL migration guide before updating to a release with a new database schema."
     ],
     "mini_changelog": [],
     "display_version": null,
@@ -574,12 +574,12 @@
         "validation": "pending-runtime-check"
       },
       {
-        "id": "pinned-guacamole-release",
-        "upstream_behavior": "Application schema SQL and the guacd protocol correspond to the selected Guacamole release.",
-        "native_lxc_behavior": "The application, schema-generation job and guacd use the official 1.6.0 images; PostgreSQL stays on major 17.",
+        "id": "tracked-guacamole-release",
+        "upstream_behavior": "Application schema SQL and the guacd protocol correspond to the selected Guacamole release. Release tags cover amd64 and arm64; the latest tag is an amd64-only rebuild.",
+        "native_lxc_behavior": "The application, schema-generation job and guacd use the same official release tag and follow newer releases together, one release branch at a time; PostgreSQL stays on major 17.",
         "reason": "Keep the application and schema coherent without pretending to automate future SQL schema migrations.",
-        "behavioral_impact": "Before changing to a schema-changing release, follow the upstream SQL migration documentation. Rebuilt images within these selected tags can still be refreshed.",
-        "validation": "release-pins-reviewed"
+        "behavioral_impact": "Before updating to a schema-changing release, follow the upstream SQL migration documentation. Rebuilt images within the installed tag can still be refreshed.",
+        "validation": "release-tracking-reviewed"
       }
     ],
     "custom_compose_stack": true,
@@ -645,14 +645,26 @@
     "update_preserves_data": "pending"
   },
   "lifecycle": {
-    "update_strategy": "resolve-latest-image-then-apply-reviewed-native-lxc-update",
+    "update_strategy": "resolve-selected-tag-and-architecture-digest-then-apply-reviewed-native-lxc-update",
+    "version_tracking": [
+      {
+        "repository": "docker.io/guacamole/guacamole",
+        "pattern": "^([0-9]+)\\.([0-9]+)\\.([0-9]+)$",
+        "sequential": "branch"
+      },
+      {
+        "repository": "docker.io/guacamole/guacd",
+        "pattern": "^([0-9]+)\\.([0-9]+)\\.([0-9]+)$",
+        "sequential": "branch"
+      }
+    ],
     "registry_state": {
       "resolved_architecture": null,
       "resolved_digest": null,
       "image_version_label": null,
       "image_created": null
     },
-    "change_detection": "compare-compose-sha256-and-resolved-latest-image-digest",
+    "change_detection": "compare-compose-sha256-and-resolved-image-digest",
     "automatic_unattended_updates": false,
     "dependency_lifecycle": {
       "implementation": "proxmox-hookscript",

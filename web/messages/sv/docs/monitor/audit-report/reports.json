@@ -209,7 +209,7 @@
               ],
               [
                 "Jämför",
-                "När inga två körningar väljs använder jämförelsen referensen och den valda eller senaste körningen."
+                "När inga två körningar väljs använder jämförelsen referensen och den valda eller senaste körningen. Jämförelsen visar diskar och monteringspunkter som undantas enligt inställningarna och som saknades bland referensens undantag. Den jämför maskintyp, VMID, plats och källa på samma värd. Innehållet i säkerhetskopian och eventuell återanvändning av VMID kontrolleras inte."
               ],
               [
                 "Behålla körningar",

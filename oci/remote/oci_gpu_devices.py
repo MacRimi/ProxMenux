@@ -7,34 +7,15 @@ import re
 import stat
 
 from lxc_hardware import parse_config, device_snapshot, drm_platform_device, soc_gpu_driver
+# The device classes are lxc_hardware's, so this engine and its snapshots agree.
+from lxc_hardware import gpu_path, peripheral_path, system_path, block_path, known_path  # noqa: F401
+from lxc_hardware import SOUND_NODE
 from oci_ui import translate
 import oci_usb_passthrough as usb_passthrough
 
-
-def gpu_path(path):
-    return isinstance(path, str) and (re.fullmatch(r'/dev/dri/(renderD|card)[0-9]+', path) is not None or path == '/dev/kfd')
-
-
-def peripheral_path(path):
-    """Coral, NPU (/dev/accel), USB and serial nodes, identified by their sysfs path."""
-    return isinstance(path, str) and re.fullmatch(
-        r'/dev/(apex_[0-9]+|accel/accel[0-9]+|ttyUSB[0-9]+|ttyACM[0-9]+|bus/usb/[0-9]{3}/[0-9]{3})', path) is not None
-
-
-def system_path(path):
-    """Fixed nodes the kernel always presents the same way. They carry no
-    identity beyond their device numbers, so there is no sysfs to interrogate:
-    the numbers and the permissions are the whole record."""
-    return isinstance(path, str) and re.fullmatch(
-        r'/dev/(kvm|fuse|net/tun|video[0-9]+|sg[0-9]+)', path) is not None
-
-
-def block_path(path):
-    return isinstance(path, str) and re.fullmatch(r'/dev/sr[0-9]+', path) is not None
-
-
-def known_path(path):
-    return gpu_path(path) or peripheral_path(path) or system_path(path) or block_path(path)
+SOUND_DIRECTORY = '/dev/snd'
+SOUND_PATH = re.compile('/dev/' + SOUND_NODE)
+SOUND_LINK = re.compile(r'/dev/snd/by-(?:path|id)/[^/]+')
 
 
 def snapshot(path):
@@ -44,9 +25,75 @@ def snapshot(path):
         raise ValueError(translate(str(error))) from None
 
 
+def sound_tree(device):
+    """Whether a device is /dev/snd passed as a whole, as a Compose file
+    writes it."""
+    return (isinstance(device, dict) and device.get('kind') == 'character-device-tree'
+            and device.get('host_path') == SOUND_DIRECTORY and device.get('container_path') == SOUND_DIRECTORY)
+
+
+def sound_paths():
+    """The ALSA nodes of the host, the ones the installer passes for /dev/snd.
+    The by-id and by-path folders and any link are not among them."""
+    try:
+        names = sorted(os.listdir(SOUND_DIRECTORY))
+    except OSError:
+        return []
+    result = []
+    for name in names:
+        path = f'{SOUND_DIRECTORY}/{name}'
+        try:
+            if SOUND_PATH.fullmatch(path) and stat.S_ISCHR(os.lstat(path).st_mode):
+                result.append(path)
+        except OSError:
+            continue
+    return result
+
+
+def sound_link(path, nodes):
+    """The ALSA node a /dev/snd/by-path or by-id link of the host leads to,
+    when it is one of ``nodes``. Earlier installs passed these links beside
+    the nodes; they give the container no device of their own."""
+    if not isinstance(path, str) or not SOUND_LINK.fullmatch(path):
+        return None
+    try:
+        target = os.path.realpath(path)
+        if not SOUND_PATH.fullmatch(target) or not stat.S_ISCHR(os.stat(target).st_mode):
+            return None
+    except (OSError, ValueError):
+        return None
+    return target if target in nodes else None
+
+
+def sound_nodes(devices):
+    """The devices with /dev/snd passed as a whole recorded instead as one
+    entry per ALSA node of the host, with the permissions the installer gave
+    each. Any other device is returned as it is, and so is the tree when the
+    host has no ALSA node."""
+    if not any(sound_tree(device) for device in devices):
+        return devices
+    nodes = sound_paths()
+    taken = {device.get('host_path') for device in devices if not sound_tree(device)}
+    result = []
+    for device in devices:
+        if not sound_tree(device) or not nodes:
+            result.append(device)
+            continue
+        for path in nodes:
+            if path in taken:
+                continue
+            taken.add(path)
+            entry = {'id': f"{device.get('id', 'sound')}-{path.rsplit('/', 1)[1]}", 'kind': 'character-device',
+                     'host_path': path, 'container_path': path}
+            entry.update({key: device[key] for key in ('purpose', 'mode', 'deny_write', 'gid_strategy',
+                                                       'container_gid') if key in device})
+            result.append(entry)
+    return result
+
+
 def planned(deployment):
     result = {}
-    for device in deployment.get('devices', []):
+    for device in sound_nodes(deployment.get('devices', [])):
         # A USB device passed by its identity has no node of its own here.
         if usb_passthrough.recorded(device):
             continue
@@ -176,9 +223,12 @@ def actual_devices(config):
 def check(config, deployment):
     expected = planned(deployment)
     actual = actual_devices(config)
-    if actual.keys() != expected.keys():
-        raise ValueError(translate('The container devices do not match the saved record'))
-    for device in deployment.get('devices', []):
+    # A link to a node already passed is left out; a rebuild does not add it.
+    links = {path for path in actual.keys() - expected.keys() if sound_link(path, expected)}
+    if actual.keys() - links != expected.keys():
+        differing = ', '.join(sorted(str(path) for path in (actual.keys() - links) ^ expected.keys()))
+        raise ValueError(f"{translate('The container devices do not match the saved record')}: {differing}")
+    for device in sound_nodes(deployment.get('devices', [])):
         if usb_passthrough.recorded(device):
             continue
         path = device['host_path']

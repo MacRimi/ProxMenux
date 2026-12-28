@@ -28,6 +28,10 @@ REAL_RUN = subprocess.run
 
 
 class StoppedUpdateObservationTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        observed.ObservedStateRoutesTests.setUpClass()
+
     def setUp(self):
         self.real_run = REAL_RUN
         self.fixture = observed.ObservedStateRoutesTests()

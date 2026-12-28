@@ -929,6 +929,58 @@ cards:
         className="my-4"
       />
 
+      <h3 id="home-assistant-lxc-updates" className="text-lg font-semibold mt-6 mb-2 text-gray-900">{t("homeAssistant.lxcUpdatesTitle")}</h3>
+
+      <p className="mb-4 text-gray-800 leading-relaxed">
+        {t.rich("homeAssistant.lxcUpdatesBody", { code, strong, link: apiLink })}
+      </p>
+
+      <CopyableCode
+        code={`# configuration.yaml — another item of the rest: list from step 2
+  # ─── Block 7: LXC updates ───
+  - resource: http://<proxmenux-host>:8008/api/vms
+    headers:
+      Authorization: !secret proxmenux_token_header
+    scan_interval: 300
+    sensor:
+      - name: "ProxMenux LXC App Updates"
+        unique_id: proxmenux_lxc_app_updates
+        value_template: >
+          {% set ns = namespace(total=0) %}
+          {% for ct in value_json | selectattr('type', 'eq', 'lxc') %}
+            {% set apps = ct.get('app_watches') or [] %}
+            {% set ns.images = [] %}
+            {% for app in apps if not app.get('exclude_from_badge') %}
+              {% if app.get('update_via') == 'docker' %}
+                {% set ref = app.get('docker_image_reference') or app.get('id') %}
+                {% if app.get('docker_update_available') is true and ref and ref not in ns.images %}
+                  {% set ns.images = ns.images + [ref] %}
+                {% endif %}
+              {% elif app.get('update_available') is true %}
+                {% set ns.total = ns.total + 1 %}
+              {% endif %}
+            {% endfor %}
+            {% if 'docker' in (apps | map(attribute='helper_slug', default='')) %}
+              {% set inventory = ct.get('docker_inventory') or {} %}
+              {% set ns.total = ns.total + (inventory.get('update_count') or 0) %}
+            {% else %}
+              {% set ns.total = ns.total + (ns.images | length) %}
+            {% endif %}
+          {% endfor %}
+          {{ ns.total }}
+        state_class: measurement
+        icon: mdi:package-up
+      - name: "ProxMenux LXCs With OS Updates"
+        unique_id: proxmenux_lxc_os_updates
+        value_template: >
+          {{ value_json | selectattr('type', 'eq', 'lxc')
+             | map(attribute='update_check.count', default=0)
+             | select('number') | select('gt', 0) | list | length }}
+        state_class: measurement
+        icon: mdi:package-variant-closed`}
+        className="my-4"
+      />
+
       <h3 className="text-lg font-semibold mt-6 mb-2 text-gray-900">{t("homeAssistant.logoTitle")}</h3>
 
       <p className="mb-4 text-gray-800 leading-relaxed">

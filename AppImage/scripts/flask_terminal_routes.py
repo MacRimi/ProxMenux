@@ -135,6 +135,7 @@ _SCRIPT_PARAMS = {
     'post_install/update_post_install_function.sh': frozenset({'FUNCTIONS_BATCH'}),
     'backup_restore/restore/monitor_apply.sh': frozenset({'STAGING', 'MODE', 'PATHS', 'ROLLBACK_EXECUTE'}),
     'gpu_tpu/switch_gpu_mode_direct.sh': frozenset({'GPU_SWITCH_PARAMS'}),
+    'gpu_tpu/intel_igpu_sriov.sh': frozenset({'SRIOV_ACTION', 'SRIOV_VFS', 'SRIOV_VF', 'SRIOV_VMID'}),
     'gpu_tpu/nvidia_installer.sh': frozenset(),
     'gpu_tpu/amd_gpu_tools.sh': frozenset(),
     'gpu_tpu/intel_gpu_tools.sh': frozenset(),
@@ -147,7 +148,10 @@ _SCRIPT_PARAMS = {
 # `execute`.
 _SCRIPT_NEEDS = {
     'post_install/update_post_install_function.sh': 'update',
-    'backup_restore/restore/monitor_apply.sh': 'backup',
+    # Restoring a host backup rewrites the host as root.
+    'backup_restore/restore/monitor_apply.sh': 'admin',
+    # It changes the boot configuration and gives VMs raw PCI devices.
+    'gpu_tpu/intel_igpu_sriov.sh': 'admin',
     'utilities/proxmox_update.sh': 'update',
 }
 _SCRIPT_COMMON_PARAMS = frozenset({'EXECUTION_MODE'})
@@ -199,6 +203,9 @@ def _script_need(relative, params):
         # is running a tool. A ProxMenux option opens its menu, which reaches
         # every option, removing guests and resetting the Monitor's password
         # among them; a plugin's app is administered as every plugin route is.
+        # The Secure Gateway joins the host's network to a tailnet.
+        if params.get('KIND') == 'oci' and params.get('ITEM', '').casefold() == 'tailscale-gateway':
+            return 'admin'
         return 'execute' if params.get('KIND') in ('oci', 'cs') else 'admin'
     return _SCRIPT_NEEDS.get(relative, 'execute')
 

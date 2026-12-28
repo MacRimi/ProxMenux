@@ -203,6 +203,11 @@
         "tail": "— was der Inline-Modus-Schalter auf jeder GPU-Karte mit dem Host macht."
       },
       {
+        "label": "SR-IOV für Intel-iGPU",
+        "href": "/docs/hardware/igpu-sriov",
+        "tail": "— was die SR-IOV-Aktionen auf der Karte der Intel-iGPU am Host ändern."
+      },
+      {
         "label": "Installieren Sie Coral TPU auf dem Host",
         "href": "/docs/hardware/install-coral-tpu-host",
         "tail": " — Installation von Coral-Kernelmodul und -Laufzeit."

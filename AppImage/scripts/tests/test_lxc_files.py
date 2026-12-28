@@ -1,0 +1,352 @@
+"""On-demand guest file previews. No host paths or real guests are used."""
+from pathlib import Path
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from flask import Flask, g, jsonify, request
+
+SCRIPTS = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(SCRIPTS))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import jwt_middleware as auth  # noqa: E402
+import lxc_files as files  # noqa: E402
+from test_access_modes import functions  # noqa: E402
+
+ROUTE = "/api/lxc/<int:vmid>/files"
+URL = "/api/lxc/301/files"
+
+
+class PreviewTests(unittest.TestCase):
+    def setUp(self):
+        scope = functions(SCRIPTS / "flask_server.py", "api_lxc_files", "_guest_preview", g=g, request=request, jsonify=jsonify)
+        app = Flask(__name__)
+        app.add_url_rule(ROUTE, view_func=auth.require_admin_scope(scope["api_lxc_files"]))
+        self.client = app.test_client()
+        self.identity = self.enterContext(patch.object(auth, "request_identity"))
+        self.identity.return_value = ("password", auth._identity("example", "admin"), None)
+        self.enterContext(patch("access_log.refused"))
+        self.instance = self.enterContext(patch.object(files, "_instance", return_value="token"))
+        self.probe = self.enterContext(patch.object(files, "bounded_run", return_value="/etc/hosts\n"))
+
+    def test_only_a_signed_in_administrator_can_list_or_read(self):
+        self.assertEqual(auth.permissions.required(ROUTE, "GET"), "admin")
+        for mode, name, profile in [
+            ("open", None, "admin"), ("read_only", None, "observer"),
+            ("password", "test", "observer"), ("proxmox", "test", "operator"),
+        ]:
+            self.identity.return_value = (mode, auth._identity(name, profile), None)
+            for url in (URL, URL + "?key=hosts&instance=token", URL + "?key=journal&instance=token"):
+                self.assertEqual(self.client.get(url).status_code, 403)
+        self.identity.return_value = ("password", None, ("Unauthorized", 401))
+        self.assertEqual(self.client.get(URL).status_code, 401)
+        self.instance.assert_not_called()
+        self.probe.assert_not_called()
+
+    def test_no_paths_commands_ambiguous_requests_or_writes(self):
+        for suffix in ("?path=/etc/hosts", "?key=hosts", "?instance=token",
+                       "?key=/etc/hosts&instance=token", "?key=../hosts&instance=token",
+                       "?key=journal&instance=token&unit=sshd", "?key=journal%20-f&instance=token",
+                       "?key=hosts&key=hosts&instance=token", "?key=hosts&instance=token&x=1"):
+            self.assertEqual(self.client.get(URL + suffix).status_code, 400)
+        for method in ("POST", "PUT", "DELETE", "PATCH"):
+            self.assertEqual(self.client.open(URL, method=method).status_code, 405)
+        self.assertEqual(self.client.head(URL).status_code, 400)
+        self.assertEqual(self.client.get("/api/lxc/1/files").status_code, 400)
+        self.instance.assert_not_called()
+        self.probe.assert_not_called()
+
+    def test_distro_details_and_package_logs_use_only_fixed_sources(self):
+        sources = {
+            "debian": "/etc/debian_version", "alpine": "/etc/alpine-release",
+            "locale": "/etc/locale.conf", "shells": "/etc/shells",
+            "kernel": "/var/log/kern.log", "aptterm": "/var/log/apt/term.log",
+            "apk": "/var/log/apk.log", "pacman": "/var/log/pacman.log",
+        }
+        self.probe.return_value = "\n".join([*sources.values(), "/etc/shadow", "/var/log/other"])
+        result = self.client.get(URL).json
+        self.assertEqual({f["key"]: f["path"] for f in result["files"]}, sources)
+        for key, path in sources.items():
+            self.probe.return_value = "hello\n"
+            self.assertEqual(self.client.get(URL + f"?key={key}&instance=token").json, {"text": "hello"})
+            self.assertEqual(self.probe.call_args.args[0][-1], path)
+        self.probe.return_value = "Setting up a ...\r\nProgress\r50%\r\n"
+        self.assertEqual(self.client.get(URL + "?key=aptterm&instance=token").json,
+                         {"text": "Setting up a ...\nProgress\ufffd50%"})
+        self.probe.return_value = ""
+        self.assertEqual(self.client.get(URL).json["files"], [])
+
+    def test_only_known_files_are_listed_and_only_selected_file_is_read(self):
+        self.probe.return_value = "/etc/hosts\n/other\n/etc/hosts\n"
+        listing = self.client.get(URL)
+        self.assertEqual(listing.headers["Cache-Control"], "no-store")
+        self.assertEqual(listing.json, {"instance": "token", "files": [{"key": "hosts", "path": "/etc/hosts"}]})
+        self.probe.return_value = "hello\n<em>plain</em>\x1b\u202e\n"
+        response = self.client.get(URL + "?key=hosts&instance=token")
+        argv = self.probe.call_args.args[0]
+        self.assertIn("--clear-env", argv)
+        self.assertEqual(argv[-1], "/etc/hosts")
+        self.assertNotIn("token", argv)
+        self.assertEqual(response.headers["Cache-Control"], "no-store")
+        self.assertEqual(response.json["text"], "hello\n<em>plain</em>��")
+
+    def test_journal_is_opt_in_and_only_runs_a_fixed_bounded_command(self):
+        self.probe.return_value = "/etc/hosts\njournalctl\njournalctl\n"
+        self.assertEqual(self.client.get(URL).json["files"], [
+            {"key": "hosts", "path": "/etc/hosts"}, {"key": "journal", "path": "journalctl"},
+        ])
+        self.probe.assert_called_once()
+        self.assertNotIn("--lines", self.probe.call_args.args[0])
+        self.probe.return_value = json.dumps({
+            "__REALTIME_TIMESTAMP": "1000000", "__CURSOR": "private", "PRIORITY": "0",
+            "SYSLOG_IDENTIFIER": "job", "_SYSTEMD_UNIT": "job.service",
+            "MESSAGE": "<b>message</b>\x1b\u202e\nmore",
+        })
+        with patch.object(files.time, "monotonic", return_value=10):
+            response = self.client.get(URL + "?key=journal&instance=token")
+        self.probe.assert_called_with([files.guest_exec.LXC_ATTACH, "-n", "301", "--clear-env", "--",
+                                       "/usr/bin/journalctl", "--no-pager", "--quiet",
+                                       "--output=json", "--lines=200",
+                                       "--output-fields=MESSAGE,PRIORITY,_SYSTEMD_UNIT,UNIT,SYSLOG_IDENTIFIER"],
+                                      13, output_bytes=192 * 1024)
+        self.assertEqual(response.headers["Cache-Control"], "no-store")
+        self.assertEqual(response.json, {
+            "text": "1970-01-01T00:00:01Z job.service: <b>message</b>��\\nmore",
+            "journal": [{"service": "job.service", "priority": "0"}],
+        })
+
+    def test_journal_transport_allows_cursor_overhead_but_limits_the_preview(self):
+        record = json.dumps({"MESSAGE": "example", "PRIORITY": "4", "__CURSOR": "x" * 400})
+        self.probe.return_value = (record + "\n") * 200
+        self.assertGreater(len(self.probe.return_value), 65536)
+        result = self.client.get(URL + "?key=journal&instance=token").json
+        self.assertLess(len(self.probe.return_value), self.probe.call_args.kwargs["output_bytes"])
+        self.assertEqual(result["text"].splitlines(), ["example"] * 200)
+        self.assertEqual(len(result["journal"]), 200)
+        self.assertNotIn("__CURSOR", result)
+
+    def test_journal_filters_use_fields_not_message_text(self):
+        entries = [
+            {"SYSLOG_IDENTIFIER": "test", "PRIORITY": "6", "MESSAGE": "ERROR"},
+            {"_SYSTEMD_UNIT": "init.scope", "UNIT": "app.service", "MESSAGE": "notice"},
+            {"_SYSTEMD_UNIT": ["fake"], "PRIORITY": "8", "MESSAGE": [0, 27]},
+            {"PRIORITY": "2"},
+            {"SYSLOG_IDENTIFIER": "<b>fake</b>", "PRIORITY": ["3"], "MESSAGE": None},
+        ]
+        self.probe.return_value = "\n".join(map(json.dumps, entries))
+        result = self.client.get(URL + "?key=journal&instance=token").json
+        self.assertEqual(result["journal"], [
+            {"service": "test", "priority": "6"}, {"service": "app.service", "priority": ""},
+            {"service": "", "priority": ""}, {"service": "", "priority": "2"}, {"service": "", "priority": ""},
+        ])
+        self.assertEqual(result["text"].splitlines(), ["test: ERROR", "app.service: notice", "…", "…", "…"])
+
+    def test_invalid_or_oversized_journal_is_unavailable_without_partial_results(self):
+        for bad in ("{}", "[]", "private", "[" * 2000, '{"MESSAGE":"\\ud800"}',
+                    json.dumps({"MESSAGE": "é" * 32769}), '{"MESSAGE":"private"}\n' * 201):
+            self.probe.return_value = bad
+            response = self.client.get(URL + "?key=journal&instance=token")
+            self.assertEqual(response.status_code, 409)
+            self.assertNotIn(b"private", response.data)
+
+    def test_journal_disappears_or_exceeds_limits_without_leaking_partial_logs(self):
+        self.probe.side_effect = [files.ProbeError("timeout"), files.ProbeError("output_limit"),
+                                  "private\0bytes", ""]
+        url = URL + "?key=journal&instance=token"
+        for _ in range(3):
+            result = self.client.get(url)
+            self.assertEqual(result.status_code, 409)
+            self.assertEqual(result.json, {"error": "File preview unavailable"})
+        self.assertEqual(self.client.get(url).json, {"text": "", "journal": []})
+
+    def test_stopped_restarted_or_replaced_guest_discards_content(self):
+        self.probe.return_value = "discard"
+        self.instance.side_effect = [files.Unavailable(), "reused", "token", "new"]
+        for _ in range(3):
+            result = self.client.get(URL + "?key=hosts&instance=token")
+            self.assertEqual(result.status_code, 409)
+            self.assertNotIn(b"discard", result.data)
+        self.probe.assert_called_once()
+
+    def test_errors_do_not_echo_guest_data_and_read_can_be_retried(self):
+        self.probe.side_effect = [files.ProbeError("timeout"), files.ProbeError("output_limit"),
+                                  "private\0bytes", OSError("private"), "ok"]
+        for _ in range(4):
+            result = self.client.get(URL + "?key=hosts&instance=token")
+            self.assertEqual(result.status_code, 409)
+            self.assertEqual(result.headers["Cache-Control"], "no-store")
+            self.assertEqual(result.json, {"error": "File preview unavailable"})
+        self.assertEqual(self.client.get(URL + "?key=hosts&instance=token").json, {"text": "ok"})
+
+
+class GuestIdentity(unittest.TestCase):
+    def test_missing_locked_and_stopped_do_not_attach(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(files, "_CONFIG", Path(tmp)), \
+                patch.object(files.guest_exec, "status", return_value=(False, "")) as status, \
+                patch.object(files, "bounded_run") as probe:
+            config = Path(tmp) / "301.conf"
+            self.assertRaises(files.Unavailable, files.preview, 301)
+            config.write_text("lock: backup\n", encoding="utf-8")
+            self.assertRaises(files.Unavailable, files.preview, 301)
+            status.assert_not_called()
+            config.write_text("hostname: sample\n", encoding="utf-8")
+            self.assertRaises(files.Unavailable, files.preview, 301)
+            probe.assert_not_called()
+
+    @unittest.skipUnless(Path("/proc/self/stat").is_file(), "Linux procfs")
+    def test_a_config_change_invalidates_an_earlier_listing(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(files, "_CONFIG", Path(tmp)), \
+                patch.object(files.guest_exec, "status", return_value=(True, str(os.getpid()))), \
+                patch.object(files, "bounded_run", return_value="/etc/hosts\n") as probe:
+            config = Path(tmp) / "301.conf"
+            config.write_text("hostname: original\n", encoding="utf-8")
+            instance = files.preview(301)["instance"]
+            config.write_text("hostname: replacement\n", encoding="utf-8")
+            self.assertRaises(files.Unavailable, files.preview, 301, "hosts", instance)
+            probe.assert_called_once()
+
+
+class FixedCommands(unittest.TestCase):
+    def test_regular_files_only_and_recheck_after_selection(self):
+        def run(script, *args):
+            return subprocess.run(["/bin/sh", "-c", script, "probe", *args],
+                                  capture_output=True, timeout=2, text=True)
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp).resolve()
+            data = directory / "data"
+            data.mkdir()
+            path = data / "tiny"
+            path.write_text("a\n" * 200 + "end\n", encoding="utf-8")
+            alias = directory / "alias"
+            alias.symlink_to(data)
+            # macOS /tmp and /var are themselves symlinks, hence resolve().
+            self.assertEqual(run(files._LIST, data, path, alias / "tiny").stdout, str(path) + "\n")
+            self.assertEqual(run(files._READ, path).stdout, "a\n" * 200)
+            path.unlink()
+            path.symlink_to(directory / "target")
+            path.write_text("private", encoding="utf-8")
+            self.assertNotEqual(run(files._READ, path).returncode, 0)
+            self.assertEqual(run(files._LIST, path, alias / "tiny").stdout, "")
+
+
+class VMJournalTests(unittest.TestCase):
+    url = "/api/qemu/301/journal"
+
+    def setUp(self):
+        import vm_journal
+        scope = functions(SCRIPTS / "flask_server.py", "api_vm_journal", "_guest_preview",
+                          g=g, request=request, jsonify=jsonify)
+        app = Flask(__name__)
+        route = "/api/qemu/<int:vmid>/journal"
+        self.assertEqual(auth.permissions.required(route, "GET"), "admin")
+        app.add_url_rule(route, view_func=auth.require_admin_scope(scope["api_vm_journal"]))
+        self.client = app.test_client()
+        self.identity = self.enterContext(patch.object(auth, "request_identity"))
+        self.identity.return_value = ("proxmox", auth._identity("example", "admin"), None)
+        self.enterContext(patch("access_log.refused"))
+        self.probe = self.enterContext(patch.object(vm_journal, "bounded_run"))
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.enterContext(patch.multiple(vm_journal.pve_mirror, PVE_DIR=str(root), QEMU_RUN_DIR=str(root),
+                                         PROC_DIR=str(root)))
+        self.config = root / "local/qemu-server/301.conf"
+        self.config.parent.mkdir(parents=True)
+        self.config.write_text("ostype: l26\nagent: enabled=1,freeze-fs-on-backup=0\n[snapshot]\nagent: 0\n")
+        self.pid = root / "301.pid"
+        self.pid.write_text("73\n")
+        self.stat = root / "73/stat"
+        self.stat.parent.mkdir()
+        self.stat.write_text("73 (kvm) S " + "0 " * 18 + "234\n")
+        self.cmd = self.stat.with_name("cmdline")
+        self.cmd.write_bytes(b"kvm\0-pidfile\0" + str(self.pid).encode() + b"\0")
+
+    def selection(self):
+        listing = self.client.get(self.url)
+        self.assertEqual(listing.headers["Cache-Control"], "no-store")
+        self.assertEqual(listing.json["files"], [{"key": "journal", "path": "journalctl"}])
+        return self.url + "?key=journal&instance=" + listing.json["instance"]
+
+    def test_signed_in_admin_only_and_no_untrusted_arguments(self):
+        for suffix in ("?path=/etc/hosts", "?key=hosts&instance=t", "?key=journal",
+                       "?key=journal&key=journal&instance=x", "?key=journal&instance=x&cmd=ls"):
+            self.assertEqual(self.client.get(self.url + suffix).status_code, 400)
+        self.assertEqual(self.client.get("/api/qemu/1/journal").status_code, 400)
+        self.assertEqual(self.client.head(self.url).status_code, 400)
+        self.assertEqual(self.client.post(self.url).status_code, 405)
+        selected = self.selection()
+        for mode, name, profile in [("open", None, "admin"), ("read_only", None, "observer"),
+                                    ("password", "test", "observer"), ("proxmox", "test", "operator")]:
+            self.identity.return_value = (mode, auth._identity(name, profile), None)
+            for url in (self.url, selected):
+                self.assertEqual(self.client.get(url).status_code, 403)
+        self.probe.assert_not_called()
+
+    def test_local_linux_only_and_no_reads_on_listing_or_changed_identity(self):
+        selected = self.selection()
+        self.stat.write_text("73 (kvm) S " + "0 " * 18 + "235\n")
+        self.assertEqual(self.client.get(selected).status_code, 409)
+        for config in ("ostype: win11\nagent: 1", "ostype: l26\nagent: 0\n[old]\nagent: 1",
+                       "ostype: l26\nagent: 1\nlock: migrate", "ostype: l26\nagent: 1\ntemplate: 1"):
+            self.config.write_text(config)
+            self.assertEqual(self.client.get(self.url).status_code, 409)
+        self.config.write_text("ostype: l26\nagent: 1")
+        self.cmd.write_bytes(b"other\0")
+        self.assertEqual(self.client.get(self.url).status_code, 409)
+        self.pid.unlink()
+        self.assertEqual(self.client.get(self.url).status_code, 409)
+        self.config.unlink()
+        self.assertEqual(self.client.get(self.url).status_code, 409)
+        self.probe.assert_not_called()
+
+    def test_qga_exec_is_fixed_bounded_and_only_returns_the_preview(self):
+        selected = self.selection()
+        self.probe.assert_not_called()
+        entry = json.dumps({"MESSAGE": "<b>line</b>\n\x1b", "UNIT": "job", "PRIORITY": "2", "secret": "private"})
+        self.probe.return_value = json.dumps({"exited": 1, "exitcode": 0, "out-data": entry})
+        response = self.client.get(selected)
+        self.assertEqual(response.headers["Cache-Control"], "no-store")
+        self.assertEqual(response.json, {"text": "job: <b>line</b>\\n�",
+                                         "journal": [{"service": "job", "priority": "2"}]})
+        self.assertEqual(self.probe.call_args.args[0],
+                         ["/usr/sbin/qm", "guest", "exec", "301", "--timeout", "4", "--",
+                          "/usr/bin/journalctl", "--no-pager", "--quiet", "--output=json", "--lines=200",
+                          "--output-fields=MESSAGE,PRIORITY,_SYSTEMD_UNIT,UNIT,SYSLOG_IDENTIFIER"])
+        self.assertEqual(self.probe.call_args.kwargs, {"max_seconds": 6, "output_bytes": 384 * 1024})
+        self.probe.return_value = '{"exited": 1, "exitcode": 0}'
+        self.assertEqual(self.client.get(selected).json, {"text": "", "journal": []})
+        # qm serializes the decoded guest bytes as Latin-1 characters.
+        entry = json.dumps({"MESSAGE": "mañana €", "UNIT": "job"}, ensure_ascii=False)
+        self.probe.return_value = json.dumps({"exited": 1, "exitcode": 0,
+                                              "out-data": entry.encode().decode("latin-1")})
+        self.assertEqual(self.client.get(selected).json["text"], "job: mañana €")
+        # Text that was not double-encoded stays as it is.
+        entry = json.dumps({"MESSAGE": "año", "UNIT": "job"}, ensure_ascii=False)
+        self.probe.return_value = json.dumps({"exited": 1, "exitcode": 0, "out-data": entry})
+        self.assertEqual(self.client.get(selected).json["text"], "job: año")
+        self.probe.return_value = json.dumps({"exited": 1, "exitcode": 0, "out-data": "\xff"})
+        self.assertEqual(self.client.get(selected).status_code, 409)
+
+    def test_failures_truncation_and_replacement_never_release_partial_data(self):
+        selected = self.selection()
+        ok = {"exited": 1, "exitcode": 0, "out-data": '{"MESSAGE":"private"}'}
+        for result in ({"pid": 42}, {"exitcode": 0}, dict(ok, exitcode=1), dict(ok, **{"out-truncated": 1}),
+                       dict(ok, **{"out-data": "bad"}), dict(ok, **{"err-data": "private"}),
+                       dict(ok, **{"out-data": json.dumps({"MESSAGE": "x"*65537})})):
+            self.probe.return_value = json.dumps(result)
+            response = self.client.get(selected)
+            self.assertEqual(response.status_code, 409)
+            self.assertNotIn("private", response.get_data(as_text=True))
+        self.probe.side_effect = files.ProbeError("timeout")
+        self.assertEqual(self.client.get(selected).status_code, 409)
+
+        def changed(*args, **kwargs):
+            self.config.write_text("ostype: l26\nagent: 1\nname: another")
+            return json.dumps(ok)
+
+        self.probe.side_effect = changed
+        response = self.client.get(selected)
+        self.assertEqual(response.status_code, 409)
+        self.assertNotIn("private", response.get_data(as_text=True))

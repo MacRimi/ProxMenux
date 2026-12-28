@@ -420,6 +420,20 @@ def save_auth_config(config):
 # open       no account and no limits, chosen knowing the risk.
 ACCESS_MODES = ("undecided", "password", "proxmox", "read_only", "open")
 
+# The host can restore sign-in without editing either credential file or
+# contacting the provider. A stale write of auth.json cannot undo the choice.
+LOGIN_POLICY_LOCK = threading.RLock()
+
+
+def oidc_only():
+    return os.path.lexists(CONFIG_DIR / "oidc-only")
+
+
+def pve_sign_in_enabled(config=None):
+    config = load_auth_config() if config is None else config
+    return bool(config.get("pve_auth")) and not oidc_only()
+
+
 # A new installation writes a one-time code here and shows it in the console;
 # the first-run screen asks for it before anyone can decide for the owner.
 SETUP_CODE_FILE = Path("/usr/local/share/proxmenux/monitor-setup-code")
@@ -598,6 +612,13 @@ def choose_access_mode(mode):
     always did."""
     if mode not in ("read_only", "open"):
         return False, "Unknown access mode"
+    with LOGIN_POLICY_LOCK:
+        if oidc_only():
+            return False, "Restore password sign-in before removing the local account."
+        return _remove_local_accounts(mode)
+
+
+def _remove_local_accounts(mode):
     config = load_auth_config()
     _remember_primary(config)
     config.update({
@@ -875,7 +896,7 @@ def _token_user(payload):
     return None
 
 
-def verify_token_full(token):
+def verify_token_full(token, *, require_oidc=False):
     """Like `verify_token` but also returns the `scope` claim.
 
     Returns `(username, scope)` on success, `(None, None)` otherwise.
@@ -886,7 +907,7 @@ def verify_token_full(token):
     """
     pve_session = _pve_ticket_session(token) if token else None
     if pve_session is not None:
-        return pve_session
+        return (None, None) if require_oidc else pve_session
     if not JWT_AVAILABLE or not token:
         _log_auth_failure_throttled("Session rejected: missing token or verifier unavailable")
         return None, None
@@ -904,6 +925,8 @@ def verify_token_full(token):
         except (jwt.MissingRequiredClaimError, jwt.InvalidAudienceError, jwt.InvalidIssuerError):
             payload = jwt.decode(token, _get_jwt_secret(), algorithms=[JWT_ALGORITHM])
         if not _session_is_current(payload):
+            return None, None
+        if require_oidc and payload.get('auth_method') != 'oidc':
             return None, None
         if payload.get('plugin'):
             # The token of an installed plugin: valid while it is listed,
@@ -1168,7 +1191,8 @@ def get_auth_status():
     return {
         "auth_enabled": mode in ("password", "proxmox"),
         "local_account": mode == "password",
-        "pve_auth": bool(config.get("pve_auth")),
+        "pve_auth": pve_sign_in_enabled(config),
+        "oidc_only": oidc_only(),
         "auth_configured": mode != "undecided",
         "declined": mode == "open",
         "access_mode": mode,
@@ -1235,6 +1259,8 @@ def setup_auth(username, password):
 def set_pve_auth(enabled):
     """Let Proxmox VE accounts sign in to the Monitor, with or without a local
     account. Without one, turning them off goes through choose_access_mode."""
+    if oidc_only():
+        return False, "Restore password sign-in before changing Proxmox accounts."
     config = load_auth_config()
     if not enabled and access_mode(config) == "proxmox":
         return False, "Choose another way to reach the Monitor first"
@@ -1255,7 +1281,7 @@ def _pve_ticket_session(token):
     import pve_auth
     if not pve_auth.is_ticket(token):
         return None
-    if not load_auth_config().get("pve_auth"):
+    if not pve_sign_in_enabled():
         return (None, None)
     return pve_auth.validate(token)
 

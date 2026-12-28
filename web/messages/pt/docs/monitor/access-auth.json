@@ -230,7 +230,7 @@
     "actionItems": [
       "<strong>Executar scripts e ferramentas</strong>: ProxMenux scripts, Lynis, testes SMART, execuções de auditoria e implantações de aplicativos.",
       "<strong>Controlar VMs e LXC</strong>: inicie, pare e edite convidados e seus aplicativos.",
-      "<strong>Gerenciar backups</strong>: tarefas de backup do host e dos convidados, servidores PBS, restaurações e downloads de arquivos.",
+      "<strong>Gerenciar backups</strong>: tarefas de backup do host e dos convidados, enviadas para os destinos que um administrador configurou. Adicionar ou remover destinos e conexões do PBS, restaurar ou baixar um backup do host, e configurar, alterar, remover ou baixar a chave de criptografia do PBS é reservado aos administradores.",
       "<strong>Atualizar</strong>: atualizações do host, de ProxMenux, de LXC e de aplicativos.",
       "<strong>Abrir terminais</strong>: terminais do host, de LXC e de VMs."
     ],
@@ -427,7 +427,8 @@
     ],
     "flowBody": "O login usa o fluxo de código de autorização com PKCE (<code>S256</code>) e um nonce, e aceita tokens de ID assinados com <code>RS256</code> ou <code>ES256</code>.O retorno de chamada entrega ao navegador um código único, válido por 30 segundos, que somente o navegador que iniciou o login pode trocar por uma sessão. A sessão pertence à identidade <code>oidc:&lt;sub&gt;</code> e possui o perfil do seu assunto. O certificado do provedor é verificado no armazenamento CA do host (<code>/etc/ssl/certs/ca-certificates.crt</code>);um provedor com um certificado de uma CA interna precisa dessa CA adicionada com <code>update-ca-certificates</code>.",
     "saveTitle": "Salvar as configurações encerra as sessões do OIDC",
-    "saveBody": "Cada salvamento das configurações do OpenID Connect, incluindo uma alteração de perfil, encerra todas as sessões abertas do OIDC e as novas configurações serão aplicadas a partir do próximo login. A remoção de um assunto da lista encerra seu acesso."
+    "saveBody": "Cada salvamento das configurações do OpenID Connect, incluindo uma alteração de perfil, encerra todas as sessões abertas do OIDC e as novas configurações serão aplicadas a partir do próximo login. A remoção de um assunto da lista encerra seu acesso.",
+    "onlyBody": "Depois de entrar como administrador via OIDC, você pode ativar separadamente <strong>Exigir OpenID Connect</strong>. A conta local e o segundo fator são preservados. Esta opção bloqueia o acesso por senha local e pelo Proxmox, inclusive com tickets. Os tokens de API continuam válidos. Para editar o provedor ou recuperar o acesso, desative esta opção aqui ou escolha Configurações → Restaurar acesso ao Monitor com senha no host."
   },
   "https": {
     "heading": "HTTPS",
@@ -441,10 +442,10 @@
   },
   "gateway": {
     "heading": "Gateway seguro (Tailscale)",
-    "intro": "Um proxy inverso permite acesso remoto. <strong>Secure Gateway</strong> evita expor TCP 8008: cria um LXC Alpine com <a>Tailscale</a> como router de sub-rede. O acesso ao IP LAN do host depende das rotas aprovadas e regras da tailnet.",
+    "intro": "Um proxy inverso permite acesso remoto. <strong>Secure Gateway</strong> evita expor TCP 8008: cria um contêiner com <a>Tailscale</a> como router de sub-rede, por padrão um LXC Alpine, ou a app OCI oficial do Tailscale. O acesso ao IP LAN do host depende das rotas aprovadas e regras da tailnet.",
     "calloutTitle": "Por que isto é conveniente",
     "calloutBody": "Use o URL LAN <code>http://&lt;proxmox-lan-ip&gt;:8008</code> pela rota aprovada. Os routers Tailscale usam SNAT por padrão: o Monitor costuma ver o IP LAN do gateway, não o endereço <code>100.x.y.z</code> do cliente. Registros e Fail2Ban identificam a origem realmente recebida pelo host.",
-    "deployBody": "Em uma tela, escolha o armazenamento LXC, cole uma chave Tailscale criada em <a>login.tailscale.com/admin/settings/keys</a>, escolha as sub-redes e implemente. O LXC inicia em cerca de 30 segundos e registra-se na tailnet.",
+    "deployBody": "O assistente pede uma chave Tailscale criada em <a>login.tailscale.com/admin/settings/keys</a>, as sub-redes a anunciar e o tipo de contêiner. O LXC Alpine padrão é criado no armazenamento escolhido, inicia em cerca de 30 segundos e registra-se na tailnet. Com a app OCI oficial do Tailscale, o instalador do OCI manager é executado em um terminal e depois o Monitor conecta o nó com a mesma chave e as mesmas opções.",
     "outro": "Implementação, rotas de sub-rede, ACL Tailscale e modo Exit Node estão em <link>Painel → Segurança → Secure Gateway</link>, juntamente com o assistente. Aqui descreve-se o acesso."
   },
   "proxy": {

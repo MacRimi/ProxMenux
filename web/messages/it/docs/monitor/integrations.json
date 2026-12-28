@@ -95,6 +95,8 @@
     "twoColTipOutro": "Sul telefono la riga resta compressa. Il layout automatico HA senza horizontal-stack si adatta meglio agli schermi stretti.",
     "step6Title": "6 · Automazioni",
     "step6Body": "Tre automazioni per gli scenari reattivi più comuni: sostituisci <code>notify.mobile_app_&lt;your_phone&gt;</code> con il servizio di notifica che usi.",
+    "lxcUpdatesTitle": "7 · Sensori degli aggiornamenti dei LXC",
+    "lxcUpdatesBody": "<code>/api/vms</code> restituisce anche lo stato degli aggiornamenti salvato per ogni LXC, descritto nel <link>Riferimento API</link>. Il blocco seguente aggiunge due sensori: il numero di aggiornamenti di applicazioni e immagini Docker disponibili nei LXC e il numero di LXC con pacchetti del sistema operativo in sospeso. Le applicazioni con l’opzione <strong>Escludi dal contatore degli aggiornamenti LXC</strong> non vengono contate. Il blocco si aggiunge come ulteriore elemento della lista <code>rest:</code> del passo 2, oppure i suoi due sensori si spostano nel blocco 3 in modo che <code>/api/vms</code> venga richiesto una sola volta. Basta un token <code>read_only</code>.",
     "logoTitle": "Informazioni sul logo ProxMenux",
     "logoBody": "La scheda picture-entity carica il logo ufficiale da <a1>dashboardicons.com</a1>, una raccolta gratuita per dashboard autogestite. La voce è su <a2>dashboardicons.com/icons/external/proxmenux</a2>. Home Assistant scarica lo SVG via HTTPS alla prima visualizzazione e lo memorizza nella cache.",
     "logoBrokenTitle": "Se la scheda logo mostra un'immagine rotta",

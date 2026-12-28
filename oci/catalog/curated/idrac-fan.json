@@ -52,10 +52,10 @@
     "service_name": "idrac-fan",
     "container_name": "idrac-fan",
     "image": {
-      "reference": "tigerblue77/dell_idrac_fan_controller:v1.108",
+      "reference": "tigerblue77/dell_idrac_fan_controller:latest",
       "registry": "docker.io",
       "repository": "tigerblue77/dell_idrac_fan_controller",
-      "tag": "v1.108",
+      "tag": "latest",
       "digest": null,
       "pull_policy": "resolve-selected-tag-to-architecture-digest-at-install"
     },
@@ -203,7 +203,7 @@
     "services": [
       {
         "name": "idrac-fan",
-        "image": "tigerblue77/dell_idrac_fan_controller:v1.108",
+        "image": "tigerblue77/dell_idrac_fan_controller:latest",
         "is_main": true,
         "role": "frontend",
         "vmid_offset": 0,
@@ -211,7 +211,7 @@
         "frontend_network": true,
         "private_network": false,
         "compose": {
-          "image": "tigerblue77/dell_idrac_fan_controller:v1.108",
+          "image": "tigerblue77/dell_idrac_fan_controller:latest",
           "container_name": "idrac-fan",
           "restart": "unless-stopped",
           "environment": {
@@ -356,7 +356,7 @@
       {
         "id": "per-architecture-image",
         "upstream_behavior": "The project publishes one multi-architecture manifest tagged latest and v1.x, covering amd64 and arm64.",
-        "native_lxc_behavior": "The curated profile pins v1.108 and declares both architectures.",
+        "native_lxc_behavior": "The curated profile uses the latest tag and declares both architectures.",
         "reason": "One catalog entry can name one image reference; the project's own tags are multi-arch.",
         "behavioral_impact": "The installer resolves the digest for the architecture of the host.",
         "validation": "reviewed-from-upstream-documentation"

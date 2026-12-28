@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT/'src'), str(ROOT/'remote')]
 from proxmenux_oci import batch_updates as batch, management, recommended, host
 import oci_instances as instances
+import host_isolation
 
 OLD='sha256:'+'a'*64
 NEW='sha256:'+'b'*64
@@ -334,6 +335,9 @@ class PreparationIntegrationTests(unittest.TestCase):
 
 
 class ProcessTests(unittest.TestCase):
+    def setUp(self):
+        host_isolation.isolate(self)
+
     def test_child_has_no_stdin_or_controlling_terminal(self):
         command=[sys.executable,'-c','import os,sys; assert sys.stdin.read()==""; '
                  '\ntry: os.open("/dev/tty",os.O_RDONLY)\nexcept OSError: sys.exit(0)\nsys.exit(1)']

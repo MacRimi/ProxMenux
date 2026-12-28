@@ -132,7 +132,7 @@
     "efiTitle": "Disco EFI",
     "efiBody": "Con OVMF (UEFI), ProxMenux crea automaticamente un disco EFI da 4 MB sullo storage scelto, nel formato adatto al tipo di storage: raw per quello basato su directory.",
     "isoTitle": "Montaggio ISO",
-    "isoBodyRich": "L'installazione ISO viene scaricata (se necessario) e attaccata a <code>ide2</code> come CD-ROM, pronta per il primo avvio.",
+    "isoBodyRich": "Se necessario, ProxMenux scarica l’immagine di installazione nell’archivio ISO scelto, poi la monta come CD-ROM su <code>ide2</code>. Se c’è un solo archivio attivo compatibile, lo seleziona automaticamente.",
     "guestTitle": "Agente ospite QEMU",
     "guestBody": "Il canale dell'agente ospite è abilitato nella configurazione VM. È ancora necessario installare l'agente all'interno dell'ospite dopo che il sistema operativo NAS è in funzione."
   },

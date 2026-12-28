@@ -119,6 +119,7 @@ export function Security({ hostType = "pve", focusFirewall = false }: { hostType
     return raw || st(fallbackKey)
   }
   const [authEnabled, setAuthEnabled] = useState(false)
+  const [oidcOnly, setOidcOnly] = useState(false)
   // How the Monitor is reached without a password: read-only or open.
   const [accessMode, setAccessMode] = useState<string>("password")
   const [setupCodeRequired, setSetupCodeRequired] = useState(false)
@@ -915,6 +916,7 @@ export function Security({ hostType = "pve", focusFirewall = false }: { hostType
       
       const data = await response.json()
       setAuthEnabled(data.local_account ?? data.auth_enabled ?? false)
+      setOidcOnly(!!data.oidc_only)
       setAccessMode(data.access_mode || (data.auth_enabled ? "password" : "open"))
       setSetupCodeRequired(!!data.setup_code_required)
       setTotpEnabled(data.totp_enabled || false)
@@ -1956,14 +1958,14 @@ ${(report.sections && report.sections.length > 0) ? `
               <CardTitle>{st("auth.title")}</CardTitle>
             </div>
             {/* Every action here confirms on its own: nothing waits for Save. */}
-            <EditControls editing={authEditing} showSave={false} onEdit={() => setAuthEditing(true)}
+            {!oidcOnly && <EditControls editing={authEditing} showSave={false} onEdit={() => setAuthEditing(true)}
               onCancel={() => {
                 setAuthEditing(false)
                 setShowChangePassword(false)
                 setChoosingMode(false)
                 setShowSetupForm(false)
                 setError("")
-              }} />
+              }} />}
           </div>
           <CardDescription>{st("auth.description")}</CardDescription>
         </CardHeader>
@@ -1991,9 +1993,9 @@ ${(report.sections && report.sections.length > 0) ? `
                 <Lock className={`h-5 w-5 ${authEnabled ? "text-green-500" : "text-gray-500"}`} />
               </div>
               <div>
-                <p className="font-medium">{st("auth.statusTitle")}</p>
+                <p className="font-medium">{oidcOnly ? t("oidc.title") : st("auth.statusTitle")}</p>
                 <p className="text-sm text-muted-foreground">
-                  {authEnabled ? st("auth.passwordEnabled")
+                  {oidcOnly ? t("oidc.only") : authEnabled ? st("auth.passwordEnabled")
                     : accessMode === "read_only" ? st("auth.readOnlyMode")
                     : accessMode === "proxmox" ? st(hostType === "pbs" ? "auth.pbsMode" : "auth.pveMode")
                     : st("auth.noPasswordProtection")}
@@ -2149,7 +2151,7 @@ ${(report.sections && report.sections.length > 0) ? `
             </div>
           )}
 
-          {authEnabled && (
+          {authEnabled && !oidcOnly && (
             <div className="space-y-3">
               {/* Logout moved to the header AvatarMenu (Fase 1, v1.2.2)
                   so the session-end action lives in one consistent place
@@ -2381,9 +2383,9 @@ ${(report.sections && report.sections.length > 0) ? `
       <UsersSettings />
 
       {/* Read-only access can still switch to Proxmox VE accounts with the setup code. */}
-      {(capabilities.admin || accessMode === "read_only") && <PveAccountsSettings />}
+      {!oidcOnly && (capabilities.admin || accessMode === "read_only") && <PveAccountsSettings />}
 
-      {capabilities.admin && <OIDCSettings />}
+      {capabilities.admin && <OIDCSettings onPolicyChange={setOidcOnly} />}
 
       <AccessLog />
 

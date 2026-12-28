@@ -9,25 +9,11 @@ import { Label } from "@/components/ui/label"
 import {
   Loader2,
   Activity,
-  ArrowUp,
-  ArrowDown,
-  ArrowLeft,
-  ArrowRight,
-  CornerDownLeft,
   GripHorizontal,
-  ChevronDown,
-  Copy,
-  Clipboard,
 } from "lucide-react"
-import { copyTerminalSelection, pasteFromClipboard } from "@/lib/terminal-clipboard"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-  DropdownMenuSeparator,
-  DropdownMenuLabel,
-} from "@/components/ui/dropdown-menu"
+import { TerminalKeyBar } from "./terminal-key-bar"
+import { useTerminalDevice } from "../hooks/use-terminal-device"
+import { terminalKeyActions } from "../lib/terminal-keys"
 import "xterm/css/xterm.css"
 import { API_PORT } from "@/lib/api-config"
 import { getTicketedWsUrl } from "@/lib/terminal-ws"
@@ -98,8 +84,7 @@ export function ScriptTerminalModal({
   const keepAliveIntervalRef = useRef<NodeJS.Timeout | null>(null)
   const completionReceivedRef = useRef(false)
   const outputOffsetRef = useRef(0)
-  const [isMobile, setIsMobile] = useState(false)
-  const [isTablet, setIsTablet] = useState(false)
+  const { isMobile, showKeyBar } = useTerminalDevice()
 
   const [isWaitingNextInteraction, setIsWaitingNextInteraction] = useState(false)
   const waitingTimeoutRef = useRef<NodeJS.Timeout | null>(null)
@@ -324,26 +309,6 @@ export function ScriptTerminalModal({
       }
     }, 1000)
   }, [isOpen, isComplete, scriptPath, getCompletionMessage, cancelledExitCode, t, backgroundUpdate])
-
-  const sendKey = useCallback((key: string) => {
-    if (!termRef.current) return
-
-    const keyMap: Record<string, string> = {
-      escape: "\x1b",
-      tab: "\t",
-      up: "\x1bOA",
-      down: "\x1bOB",
-      left: "\x1bOD",
-      right: "\x1bOC",
-      enter: "\r",
-      ctrlc: "\x03",
-    }
-
-    const sequence = keyMap[key]
-    if (sequence && wsRef.current?.readyState === WebSocket.OPEN) {
-      wsRef.current.send(sequence)
-    }
-  }, [])
 
   const initializeTerminal = async () => {
     // Snapshot the open-state at call time. After the dynamic xterm
@@ -709,19 +674,6 @@ export function ScriptTerminalModal({
   }, [])
 
   useEffect(() => {
-    const updateDeviceType = () => {
-      const width = window.innerWidth
-      const isTouchDevice = "ontouchstart" in window || navigator.maxTouchPoints > 0
-      const isTabletSize = width >= 768 && width <= 1366
-
-      setIsMobile(width < 768)
-      setIsTablet(isTouchDevice && isTabletSize)
-    }
-
-    updateDeviceType()
-    const handleResize = () => updateDeviceType()
-    window.addEventListener("resize", handleResize)
-
     const handleVisibilityChange = () => {
       if (!document.hidden && isOpen) {
         if (wsRef.current?.readyState !== WebSocket.OPEN && !isComplete) {
@@ -753,7 +705,6 @@ export function ScriptTerminalModal({
     window.addEventListener("focus", handleFocus)
 
     return () => {
-      window.removeEventListener("resize", handleResize)
       document.removeEventListener("visibilitychange", handleVisibilityChange)
       window.removeEventListener("focus", handleFocus)
       if (wakeLock) {
@@ -880,20 +831,6 @@ export function ScriptTerminalModal({
     document.addEventListener("touchcancel", handleEnd)
   }
 
-  const sendCommand = (command: string) => {
-    if (wsRef.current?.readyState === WebSocket.OPEN) {
-      wsRef.current.send(command)
-    }
-  }
-
-  // Mobile clipboard helpers — see lib/terminal-clipboard.ts.
-  const handleCopy = async () => {
-    await copyTerminalSelection(termRef.current)
-  }
-  const handlePaste = async () => {
-    await pasteFromClipboard(sendCommand)
-  }
-
   return (
     <>
       <Dialog open={isOpen} onOpenChange={onClose}>
@@ -954,137 +891,11 @@ export function ScriptTerminalModal({
             </div>
           )}
 
-          {(isMobile || isTablet) && (
-            <div className="flex flex-nowrap items-center justify-center gap-1 min-[380px]:gap-1.5 px-1 py-2 border-t bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-              <Button
-                onPointerDown={(e) => {
-                  e.preventDefault()
-                  e.stopPropagation()
-                  sendCommand("\x1b")
-                }}
-                variant="outline"
-                size="sm"
-                className="h-8 px-2 text-xs bg-zinc-800 hover:bg-zinc-700 border-zinc-700 text-white"
-              >
-                ESC
-              </Button>
-              <Button
-                onPointerDown={(e) => {
-                  e.preventDefault()
-                  e.stopPropagation()
-                  sendCommand("\t")
-                }}
-                variant="outline"
-                size="sm"
-                className="h-8 px-2 text-xs bg-zinc-800 hover:bg-zinc-700 border-zinc-700 text-white"
-              >
-                TAB
-              </Button>
-              <Button
-                onPointerDown={(e) => {
-                  e.preventDefault()
-                  e.stopPropagation()
-                  sendCommand("\x1bOA")
-                }}
-                variant="outline"
-                size="sm"
-                className="h-8 w-8 shrink-0 p-0 bg-zinc-800 hover:bg-zinc-700 border-zinc-700 text-white"
-              >
-                <ArrowUp className="h-4 w-4" />
-              </Button>
-              <Button
-                onPointerDown={(e) => {
-                  e.preventDefault()
-                  e.stopPropagation()
-                  sendCommand("\x1bOB")
-                }}
-                variant="outline"
-                size="sm"
-                className="h-8 w-8 shrink-0 p-0 bg-zinc-800 hover:bg-zinc-700 border-zinc-700 text-white"
-              >
-                <ArrowDown className="h-4 w-4" />
-              </Button>
-              <Button
-                onPointerDown={(e) => {
-                  e.preventDefault()
-                  e.stopPropagation()
-                  sendCommand("\x1bOD")
-                }}
-                variant="outline"
-                size="sm"
-                className="h-8 w-8 shrink-0 p-0 bg-zinc-800 hover:bg-zinc-700 border-zinc-700 text-white"
-              >
-                <ArrowLeft className="h-4 w-4" />
-              </Button>
-              <Button
-                onPointerDown={(e) => {
-                  e.preventDefault()
-                  e.stopPropagation()
-                  sendCommand("\x1bOC")
-                }}
-                variant="outline"
-                size="sm"
-                className="h-8 w-8 shrink-0 p-0 bg-zinc-800 hover:bg-zinc-700 border-zinc-700 text-white"
-              >
-                <ArrowRight className="h-4 w-4" />
-              </Button>
-              <Button
-                onPointerDown={(e) => {
-                  e.preventDefault()
-                  e.stopPropagation()
-                  sendCommand("\r")
-                }}
-                variant="outline"
-                size="sm"
-                className="h-8 px-2.5 text-xs bg-blue-600/20 hover:bg-blue-600/30 border-blue-600/50 text-blue-400"
-                aria-label="Enter"
-              >
-                <CornerDownLeft className="h-4 w-4" />
-                <span className="ml-1 max-[379px]:hidden">Enter</span>
-              </Button>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="h-8 px-2 text-xs bg-zinc-800 hover:bg-zinc-700 border-zinc-700 text-white gap-1"
-                  >
-                    Ctrl
-                    <ChevronDown className="h-3 w-3" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-56">
-                  <DropdownMenuLabel className="text-xs text-muted-foreground">{t("scriptTerminal.controlSequences")}</DropdownMenuLabel>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem onSelect={() => sendCommand("\x03")}>
-                    <span className="font-mono text-xs mr-2">Ctrl+C</span>
-                    <span className="text-muted-foreground text-xs">{t("scriptTerminal.cancelInterrupt")}</span>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => sendCommand("\x04")}>
-                    <span className="font-mono text-xs mr-2">Ctrl+D</span>
-                    <span className="text-muted-foreground text-xs">{t("scriptTerminal.endOfInput")}</span>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => sendCommand("\x18")}>
-                    <span className="font-mono text-xs mr-2">Ctrl+X</span>
-                    <span className="text-muted-foreground text-xs">{t("scriptTerminal.exitNano")}</span>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => sendCommand("\x12")}>
-                    <span className="font-mono text-xs mr-2">Ctrl+R</span>
-                    <span className="text-muted-foreground text-xs">{t("scriptTerminal.searchHistory")}</span>
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuLabel className="text-xs text-muted-foreground">{t("scriptTerminal.clipboard")}</DropdownMenuLabel>
-                  <DropdownMenuItem onSelect={() => { void handleCopy() }}>
-                    <Copy className="h-3.5 w-3.5 mr-2" />
-                    <span className="text-xs">{t("scriptTerminal.copySelection")}</span>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => { void handlePaste() }}>
-                    <Clipboard className="h-3.5 w-3.5 mr-2" />
-                    <span className="text-xs">{t("scriptTerminal.paste")}</span>
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
+          {showKeyBar && (
+            <TerminalKeyBar
+              disabled={connectionStatus !== "online" || isComplete}
+              {...terminalKeyActions(() => wsRef.current, () => termRef.current)}
+            />
           )}
 
           <div className="flex items-center justify-between px-4 py-3 border-t bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">

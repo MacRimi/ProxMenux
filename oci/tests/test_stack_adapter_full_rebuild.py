@@ -40,6 +40,27 @@ class MixedAdapterPlan(unittest.TestCase):
         self.assertIsNone(self.plan({1: member(1, True), 2: member(2, True)}))
 
 
+class MixedStackOffered(unittest.TestCase):
+    """The menu, the Monitor and the scheduled updates offer the update of a
+    stack an earlier update left mixed, as the engine runs it."""
+    def ready(self, members, adapter=ADAPTER):
+        primary = {'vmid': 1, 'stack': {'members': members}}
+        adapter = dict(adapter, menu_ready=lambda primary: False)
+        with patch.dict(native.adapters.ADAPTERS, {'install_immich_stack.sh': adapter}):
+            return native.adapters.menu_ready(primary)
+
+    def test_a_mixed_stack_is_offered(self):
+        self.assertTrue(self.ready([member(1, False), member(2, True), member(3, True)]))
+
+    def test_a_member_without_a_translation_keeps_it_closed(self):
+        def refuse(record):
+            raise ValueError('no translation')
+        self.assertFalse(self.ready([member(1, False), member(2, True)], dict(ADAPTER, record=refuse)))
+
+    def test_a_native_stack_is_not_taken_for_a_mixed_one(self):
+        self.assertFalse(self.ready([member(1, False), member(2, False)]))
+
+
 class InstallerLayoutRebuild(unittest.TestCase):
     def adapter(self, plan):
         adapter = native.NativeAdapter.__new__(native.NativeAdapter)

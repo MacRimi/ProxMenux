@@ -288,24 +288,24 @@
   },
   "dispatch": {
     "heading": "Traitement de l’envoi",
-    "intro": "Trois mécanismes liés sont décrits ci-dessous. L’ordre réel est regroupement, réservation/vérification du délai, limite par groupe, rendu puis contrôles de livraison par canal :",
+    "intro": "Trois mécanismes liés sont décrits ci-dessous. L’ordre réel est regroupement, réservation/vérification du délai, limite par groupe (les connexions échouées, <code>auth_fail</code>, sautent ces étapes et la limite d’envoi du canal : chaque tentative part aussitôt dans sa propre notification), rendu puis contrôles de livraison par canal :",
     "headerStage": "Étape",
     "headerWhat": "Ce qu'il fait",
     "headerTunable": "Réglable ?",
     "rows": [
       {
         "stage": "Déduplication par empreinte",
-        "what": "Une empreinte est calculée pour chaque événement (<code>event_type + key fields from data</code>). Les empreintes identiques sur un intervalle court sont considérées comme des doublons.",
+        "what": "Une empreinte est calculée pour chaque événement (<code>event_type + key fields from data</code>). Les empreintes identiques sur un intervalle court sont considérées comme des doublons. Les connexions échouées (<code>auth_fail</code>) ne sont jamais des doublons : chaque tentative est un événement distinct.",
         "tunable": "Non — logique du répartiteur interne."
       },
       {
         "stage": "Délai de répétition",
-        "what": "Après livraison réussie, les répétitions sont supprimées ; l’état est dans <code>notification_last_sent</code>. Base pour <code>CRITICAL</code>, <code>WARNING</code>, <code>INFO</code>, <code>resources</code> et <code>updates</code> : 86400 s. Exceptions : 5 s pour actions VM/CT et arrêt/redémarrage, 10 s pour résultats sauvegarde/réplication, 1800–3600 s pour plusieurs états de santé. Les réglages explicites d’événement/groupe prévalent.",
+        "what": "Après livraison réussie, les répétitions sont supprimées ; l’état est dans <code>notification_last_sent</code>. Base pour <code>CRITICAL</code>, <code>WARNING</code>, <code>INFO</code>, <code>resources</code> et <code>updates</code> : 86400 s. Exceptions : 5 s pour actions VM/CT et arrêt/redémarrage, 10 s pour résultats sauvegarde/réplication, 1800–3600 s pour plusieurs états de santé. Les réglages explicites d’événement/groupe prévalent. Les connexions échouées (<code>auth_fail</code>) n’ont pas de délai : chaque tentative est envoyée aussitôt.",
         "tunable": "Uniquement via l’API des paramètres : une clé <code>cooldown.&lt;event_type&gt;</code> ou <code>cooldown.&lt;group&gt;</code> remplace les valeurs par défaut ; aucun contrôle n’existe dans l’interface."
       },
       {
         "stage": "Regroupement des rafales",
-        "what": "Une rafale d’événements semblables, comme des tentatives SSH, devient un message <code>burst_*</code> avec compteur et échantillon.",
+        "what": "Une rafale d’événements semblables, comme une vague de blocages Fail2Ban, devient un message <code>burst_*</code> avec compteur et échantillon. Les connexions échouées ne sont jamais regroupées : une attaque par force brute sur SSH envoie une notification par tentative.",
         "tunable": "Non — la fenêtre et le seuil sont codés en dur par type d'événement."
       }
     ],
@@ -404,7 +404,7 @@
         "events": "<code>custom</code>, <code>ai_model_migrated</code>."
       }
     ],
-    "burstNote": "Les types <code>burst_*</code> (<code>burst_auth_fail</code>, <code>burst_ip_block</code>, <code>burst_disk_io</code>, etc.) remplacent les rafales par un résumé. Sans interrupteur propre, ils héritent du réglage de l’événement source.",
+    "burstNote": "Les types <code>burst_*</code> (<code>burst_ip_block</code>, <code>burst_disk_io</code>, <code>burst_service_fail</code>, etc.) remplacent les rafales par un résumé. Sans interrupteur propre, ils héritent du réglage de l’événement source. Les connexions échouées n’ont pas de type regroupé : chacune est notifiée séparément.",
     "backupResults": {
       "heading": "Résultats de sauvegarde",
       "intro": "Le rapport du travail de sauvegarde fixe résultat, titre, icône avec <em>Messages enrichis</em> et ligne d’état de l’e-mail.",

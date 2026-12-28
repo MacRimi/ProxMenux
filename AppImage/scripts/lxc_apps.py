@@ -55,20 +55,14 @@ _PVE_NODES = "/etc/pve/nodes"
 _PCT_BIN = "/usr/sbin/pct"
 _PROBE_TIMEOUT_SEC = 15
 _GITHUB_TIMEOUT_SEC = 15
-# Aligned with the master LXC update cycle in
-# notification_events.PollingCollector (UPDATE_CHECK_INTERVAL = 24 h).
-# Previously this was 6 h — half a day out of sync with the apt/apk
-# scan — so `refresh_all_apps` inside the 24 h collector would still
-# hit GitHub for apps whose upstream TTL had elapsed, doubling
-# checks. Unifying both to 24 h means one poll per day drives every
-# update flavour (OS packages + community-scripts app upstream).
-# Manual "Check" button + post-apply hook still pass force=True and
-# ignore this TTL, so the user never has to wait for the timer to
-# see a fresh result they explicitly asked for.
+# Upstream result cache for check_app(force=False). The manual "Check"
+# button and the post-apply hook pass force=True.
 _UPSTREAM_CACHE_TTL_SEC = 24 * 3600
-# The daily sweep checks again every result older than this, a little less
-# than its own interval, so an app checked shortly before the last sweep is
-# not left for the next one. A restart of the Monitor reuses fresher results.
+# The scheduled sweep checks again every result older than a little less
+# than its interval (5/6 of it, see PollingCollector), so an app checked
+# shortly before the last sweep is not left for the next one. A restart of
+# the Monitor reuses fresher results. This is the value for the default
+# 24 h interval and the fallback when the schedule cannot be read.
 SWEEP_MAX_AGE_SEC = 20 * 3600
 
 _VALID_METHODS = ("dpkg", "apk", "file", "binary",
@@ -2259,6 +2253,34 @@ def _docker_reference_identity(reference: str) -> Optional[tuple]:
     return (parsed['registry'], parsed['repository'], parsed['tag']) if parsed else None
 
 
+def _docker_local_repo_digests(parsed: dict, image_id: str, image_obj: dict,
+                               rows: list, primary: str = "") -> list[str]:
+    """Every manifest digest of one repository that resolved to ``image_id``.
+
+    Docker keeps old and new index digests in RepoDigests when a moving tag is
+    republished with the same platform image, so any of them may be the one
+    the registry serves now.
+    """
+    wanted = (parsed["registry"], parsed["repository"])
+    normalised_id = str(image_id or "").removeprefix("sha256:")
+    candidates = [primary]
+    for repo_digest in image_obj.get("RepoDigests") or []:
+        name, _, candidate_digest = str(repo_digest).partition("@")
+        candidate = _parse_docker_reference(name, parsed["tag"] or "latest")
+        if candidate and (candidate["registry"], candidate["repository"]) == wanted:
+            candidates.append(candidate_digest)
+    for repository, _tag, row_digest, row_id in rows:
+        if not normalised_id or str(row_id or "").removeprefix("sha256:") != normalised_id:
+            continue
+        candidate = _parse_docker_reference(repository, parsed["tag"] or "latest")
+        if candidate and (candidate["registry"], candidate["repository"]) == wanted:
+            candidates.append(row_digest)
+    return list(dict.fromkeys(
+        value for value in candidates
+        if isinstance(value, str) and re.fullmatch(r"sha256:[0-9a-f]{64}", value)
+    ))
+
+
 def _parse_bearer_challenge(value: str) -> Optional[dict]:
     if not isinstance(value, str) or not value.lower().startswith("bearer "):
         return None
@@ -3092,13 +3114,11 @@ def _docker_inventory_from_ct(vmid) -> dict:
         if actual_id:
             image_id = actual_id
             digest = ''
-            actual_image = inspected_images.get(actual_id) or {}
-            for repo_digest in actual_image.get('RepoDigests') or []:
-                repository_name, _, candidate_digest = repo_digest.partition('@')
-                candidate = _parse_docker_reference(repository_name, tag)
-                if candidate and (candidate['registry'], candidate['repository']) == (parsed['registry'], parsed['repository']):
-                    digest = candidate_digest
-                    break
+        local_digests = _docker_local_repo_digests(
+            parsed, image_id,
+            inspected_images.get(image_id) or inspected_images.get(image_id.removeprefix("sha256:")) or {},
+            raw_image_rows, digest,
+        )
         compose_targets: dict[str, dict] = {}
         standalone_containers: list[str] = []
         for container in used_containers:
@@ -3140,7 +3160,8 @@ def _docker_inventory_from_ct(vmid) -> dict:
         )
         images.append({
             **parsed,
-            "local_digest": digest if digest.startswith("sha256:") else None,
+            "local_digest": local_digests[0] if local_digests else None,
+            "local_digests": local_digests,
             "remote_digest": None,
             "image_id": image_id,
             "used_by": used_by,
@@ -3208,6 +3229,7 @@ def _docker_inventory_from_ct(vmid) -> dict:
         images.append({
             **parsed,
             "local_digest": pinned_digest,
+            "local_digests": [pinned_digest],
             "remote_digest": None,
             "image_id": image_id,
             "used_by": sorted({item["name"] for item in group}),
@@ -3244,8 +3266,13 @@ def _docker_inventory_from_ct(vmid) -> dict:
             remote, remote_error = by_ref.get(item["reference"], (None, None))
             item["remote_digest"] = remote
             item["error"] = remote_error
-            if item["local_digest"] and remote:
-                item["update_available"] = item["local_digest"] != remote
+            local_digests = item.get("local_digests") or (
+                [item["local_digest"]] if item.get("local_digest") else []
+            )
+            if local_digests and remote:
+                item["update_available"] = remote not in local_digests
+                if remote in local_digests:
+                    item["local_digest"] = remote
 
         # Docker Hub exposes the digest for each tag. Resolve versions only
         # when an explicit version tag has the exact local/remote digest;
@@ -3268,7 +3295,11 @@ def _docker_inventory_from_ct(vmid) -> dict:
             if not records:
                 continue
             if not item.get("installed_version"):
-                local_version = _docker_hub_version_for_digest(records, item.get("local_digest"))
+                local_version = None
+                for local_digest in dict.fromkeys([item.get("local_digest"), *(item.get("local_digests") or [])]):
+                    local_version = _docker_hub_version_for_digest(records, local_digest)
+                    if local_version:
+                        break
                 if local_version:
                     item["installed_version"] = local_version
                     item["installed_version_source"] = "docker_hub_digest_tag"
@@ -4847,12 +4878,9 @@ def emit_all_pending_updates() -> int:
     entity id is derived from the exact pending set and notification_manager
     applies its normal cooldown.
 
-    Needed because `check_app(force=False)` short-circuits on a fresh
-    `checked_at` and never reaches the emit path. The 24 h
-    PollingCollector runs `refresh_all_apps(force=False)`, so without
-    this helper the notification only ever fired on the exact tick
-    where a new upstream version was FIRST observed — and even that
-    was silenced when the user's setting was OFF at the time.
+    Needed because the scheduled PollingCollector pass runs
+    `refresh_all_apps(force=False, notify=False, max_age=...)`: the per-app
+    emit is suppressed during the pass, so this helper sends its notification.
     Returns the number of eligible pending apps represented by the event
     (delivery still depends on channel enablement + cooldown + rate limit)."""
     try:
@@ -4940,18 +4968,21 @@ def _installed_observation_fingerprint(app: dict) -> str:
                                     sort_keys=True).encode()).hexdigest()
 
 
-def capture_installed_observations(vmid) -> list[dict]:
+def capture_installed_observations(vmid, app_ids=None) -> list[dict]:
     """Probe registered automatic versions while a temporary CT still runs.
 
     No shared writes, upstream requests, discovery or update commands. The
     backend later merges this private handoff against the current sidecar.
     Manual values and OCI/image registrations cannot be proven this way.
+    ``app_ids`` limits the probe to those registrations.
     """
     with _cache_lock:
         registrations = copy.deepcopy((_read_sidecar(vmid) or {}).get('apps') or [])
     observations = []
     for app in registrations:
         if app.get('installed_via') not in set(_VALID_METHODS) - {'manual', 'oci_image'}:
+            continue
+        if app_ids is not None and app.get('id') not in app_ids:
             continue
         try:
             version, error = detect_installed_version(vmid, app)
@@ -5007,7 +5038,9 @@ def store_installed_observations(vmid, observations) -> dict:
                 continue
             state = dict(app.get('state') or {})
             try:
-                current = datetime.datetime.fromisoformat((state.get('checked_at') or '').replace('Z', '+00:00'))
+                # An upstream check reads the installed version too.
+                current = max(datetime.datetime.fromisoformat(state[key].replace('Z', '+00:00'))
+                              for key in ('checked_at', 'observed_at') if state.get(key))
                 if current >= checked:
                     errors.append('newer application observation preserved')
                     continue
@@ -5029,7 +5062,8 @@ def store_installed_observations(vmid, observations) -> dict:
                 state['update_available'] = None
                 state['error'] = 'post-update installed version could not be verified'
                 errors.append(state['error'])
-            state['checked_at'] = item['checked_at']
+            # Not checked_at: the scheduled sweep dates the upstream check by it.
+            state['observed_at'] = item['checked_at']
             app['state'] = state
             applied += 1
         if applied:
@@ -6091,6 +6125,23 @@ def _read_oci_record(vmid) -> Optional[dict]:
     return record if isinstance(record, dict) and oci_instance_info.belongs_to_guest(vmid, record) else None
 
 
+def oci_image_reference(vmid) -> Optional[str]:
+    """Read this member's image from its verified local installation record."""
+    import oci_instance_info
+
+    record = oci_instance_info.valid_record(vmid)
+    if (not record or record.get("status") != "installed"
+            or not oci_instance_info.belongs_to_guest(vmid, record)):
+        return None
+    try:
+        reference = record["template"]["container_contract"]["image"]["reference"]
+    except (KeyError, TypeError):
+        return None
+    if isinstance(reference, str) and reference.isprintable():
+        return reference.strip() or None
+    return None
+
+
 def _oci_dismissed() -> dict:
     try:
         with open(_OCI_DISMISSED_FILE, encoding="utf-8") as handle:
@@ -6755,6 +6806,10 @@ def _oci_image_versions(vmid, known: Optional[dict] = None, with_latest: bool = 
                                            if callable(stated) else None)
             result["image_created"] = saved.get("created")
             result["installed_registry_digest"] = None
+    # The tag of an image that follows its versions names its release.
+    tracked = _oci_tracked_release(module, meta)
+    if tracked:
+        result["installed_version"] = tracked
     if not result.get("installed_version"):
         # The container runs the installed digest, so what it states is the
         # version of that image; once read it is kept with the digest.
@@ -6861,7 +6916,7 @@ def _oci_image_versions(vmid, known: Optional[dict] = None, with_latest: bool = 
         return {**result, **failure}
     # The release an update moves to is named by its tag.
     latest_tag = module.image_tag(released) if released else None
-    result.update(latest_digest=latest.get("manifest_digest"), latest_version=latest_tag or latest.get("version"),
+    result.update(latest_digest=latest.get("manifest_digest"), latest_version=latest_tag or tracked or latest.get("version"),
                   latest_layers=latest.get("layers"), latest_image_created=latest.get("created"),
                   latest_reference=track, latest_tag=latest_tag, update_available=newer(latest))
     return result
@@ -6963,6 +7018,20 @@ def _oci_next_release(module, meta: dict, after: Optional[str] = None) -> Option
         return None
     recipe = recipe if isinstance(recipe, dict) else {}
     return following(template, after=after, recipe=recipe) if after else following(template, recipe=recipe)
+
+
+def _oci_tracked_release(module, meta: dict) -> Optional[str]:
+    """The release the installed tag names, for an image that follows its
+    versions; None for any other image and for an older engine."""
+    tracked = getattr(module, "tracked_release", None)
+    template = meta.get("image_template")
+    if not callable(tracked) or not isinstance(template, dict) or not template:
+        return None
+    recipe = meta.get("image_recipe")
+    try:
+        return tracked(template, recipe if isinstance(recipe, dict) else {})
+    except Exception:
+        return None
 
 
 def _oci_guest_version(vmid, template_id) -> Optional[str]:

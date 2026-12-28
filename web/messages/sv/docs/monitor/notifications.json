@@ -288,24 +288,24 @@
   },
   "dispatch": {
     "heading": "Hanteringskedja",
-    "intro": "Tabellen beskriver tre relaterade mekanismer. Flödet börjar med gruppering av händelsetoppar, följt av leveransanspråk/väntetid och frekvensgränser per grupp, därefter formatering och leveranskontroller per kanal:",
+    "intro": "Tabellen beskriver tre relaterade mekanismer. Flödet börjar med gruppering av händelsetoppar, följt av leveransanspråk/väntetid och frekvensgränser per grupp (misslyckade inloggningar, <code>auth_fail</code>, hoppar över dessa steg och kanalens sändningsgräns: varje försök skickas direkt som en egen avisering), därefter formatering och leveranskontroller per kanal:",
     "headerStage": "Steg",
     "headerWhat": "Vad det gör",
     "headerTunable": "Konfigurerbar?",
     "rows": [
       {
         "stage": "Dubblettkontroll med fingeravtryck",
-        "what": "Varje händelse hashas till ett fingeravtryck (<code>event_type + key fields from data</code>). Identiska fingeravtryck inom ett kort tidsfönster räknas som dubbletter av den första händelsen.",
+        "what": "Varje händelse hashas till ett fingeravtryck (<code>event_type + key fields from data</code>). Identiska fingeravtryck inom ett kort tidsfönster räknas som dubbletter av den första händelsen. Misslyckade inloggningar (<code>auth_fail</code>) räknas aldrig som dubbletter: varje försök är en egen händelse.",
         "tunable": "Nej — intern sändningslogik."
       },
       {
         "stage": "Väntetid mellan upprepningar",
-        "what": "Efter lyckad leverans undertrycks samma fingeravtryck och tillståndet sparas i <code>notification_last_sent</code>. Grundvärden för <code>CRITICAL</code>, <code>WARNING</code> och <code>INFO</code> är 86 400 s, liksom för <code>resources</code> och <code>updates</code>. Undantag: 5 s för VM/CT-åtgärder och värdens avstängning/omstart, 10 s för säkerhetskopierings-/replikeringsresultat och 1 800–3 600 s för flera hälsokategorier. Egna händelse- eller gruppinställningar kan ersätta värdena.",
+        "what": "Efter lyckad leverans undertrycks samma fingeravtryck och tillståndet sparas i <code>notification_last_sent</code>. Grundvärden för <code>CRITICAL</code>, <code>WARNING</code> och <code>INFO</code> är 86 400 s, liksom för <code>resources</code> och <code>updates</code>. Undantag: 5 s för VM/CT-åtgärder och värdens avstängning/omstart, 10 s för säkerhetskopierings-/replikeringsresultat och 1 800–3 600 s för flera hälsokategorier. Egna händelse- eller gruppinställningar kan ersätta värdena. Misslyckade inloggningar (<code>auth_fail</code>) har ingen väntetid: varje försök skickas direkt.",
         "tunable": "Endast via inställnings-API:t — en nyckel <code>cooldown.&lt;event_type&gt;</code> eller <code>cooldown.&lt;group&gt;</code> ersätter standardvärdena; det finns ingen kontroll i gränssnittet."
       },
       {
         "stage": "Gruppering av händelsetoppar",
-        "what": "När flera händelser av samma slag kommer inom ett kort tidsfönster, som vid en SSH-attack, slås de ihop till ett <code>burst_*</code>-meddelande med antal och exempel.",
+        "what": "När flera händelser av samma slag kommer inom ett kort tidsfönster, som vid en våg av Fail2Ban-blockeringar, slås de ihop till ett <code>burst_*</code>-meddelande med antal och exempel. Misslyckade inloggningar slås aldrig ihop: en brute force-attack mot SSH skickar en avisering per försök.",
         "tunable": "Nej - fönster och tröskel är hårdkodade per händelsetyp."
       }
     ],
@@ -404,7 +404,7 @@
         "events": "<code>custom</code>, <code>ai_model_migrated</code>."
       }
     ],
-    "burstNote": "Några <code>burst_*</code>-typer (<code>burst_auth_fail</code>, <code>burst_ip_block</code>, <code>burst_disk_io</code> med flera) finns bara i sändningshanteraren. De ersätter många enskilda händelser med en sammanfattning och har inga egna val i gränssnittet. De ärver inställningen från sin ursprungliga händelsetyp.",
+    "burstNote": "Några <code>burst_*</code>-typer (<code>burst_ip_block</code>, <code>burst_disk_io</code>, <code>burst_service_fail</code> med flera) finns bara i sändningshanteraren. De ersätter många enskilda händelser med en sammanfattning och har inga egna val i gränssnittet. De ärver inställningen från sin ursprungliga händelsetyp. Misslyckade inloggningar har ingen sammanfattningstyp: var och en aviseras för sig.",
     "backupResults": {
       "heading": "Säkerhetskopieringsresultat",
       "intro": "En avisering om ett Proxmox-säkerhetskopieringsjobb anger hur jobbet slutade. Resultatet hämtas från Proxmox-rapporten och styr titeln, ikonen med <em>Formaterade meddelanden</em> och e-postens statusrad.",

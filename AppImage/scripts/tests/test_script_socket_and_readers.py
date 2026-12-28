@@ -43,6 +43,11 @@ class ScriptParameters(unittest.TestCase):
         self.assertEqual(self.t["_script_params"]("gpu_tpu/nvidia_installer.sh", {"EXECUTION_MODE": "web"}),
                          {"EXECUTION_MODE": "web"})
         self.assertEqual(self.t["_script_params"]("catalog/run_item.sh", None), {})
+        sriov = {"SRIOV_ACTION": "assign", "SRIOV_VFS": "2", "SRIOV_VF": "0000:00:02.1", "SRIOV_VMID": 105}
+        self.assertEqual(self.t["_script_params"]("gpu_tpu/intel_igpu_sriov.sh", sriov),
+                         {**sriov, "SRIOV_VMID": "105"})
+        with self.assertRaises(ValueError):
+            self.t["_script_params"]("gpu_tpu/intel_igpu_sriov.sh", {"PMX_SRIOV_STATE_FILE": "/tmp/x"})
 
     def test_names_that_change_how_bash_starts_are_refused(self):
         for name in ("BASH_FUNC_source%%", "BASH_ENV", "ENV", "SHELLOPTS", "BASHOPTS", "PS4", "LD_PRELOAD",
@@ -124,12 +129,23 @@ class ScriptNeeds(unittest.TestCase):
         self.assertNotIn(self.need("catalog/run_item.sh", {"KIND": "pmx", "ITEM": "x"}), operator)
         self.assertIn(self.need("catalog/run_item.sh", {"KIND": "oci", "ITEM": "x"}), operator)
 
+    def test_installing_the_secure_gateway_needs_administering(self):
+        # It joins the host's network to a tailnet; other OCI apps keep `execute`.
+        for item in ("tailscale-gateway", "Tailscale-Gateway"):
+            with self.subTest(item=item):
+                self.assertEqual(self.need("catalog/run_item.sh", {"KIND": "oci", "ITEM": item}), "admin")
+        self.assertEqual(self.need("catalog/run_item.sh", {"KIND": "oci", "ITEM": "tailscale"}), "execute")
+        self.assertEqual(self.need("catalog/run_item.sh", {"KIND": "cs", "ITEM": "tailscale-gateway"}), "execute")
+        operator = permissions.permissions_of("operator")
+        self.assertNotIn(self.need("catalog/run_item.sh", {"KIND": "oci", "ITEM": "tailscale-gateway"}), operator)
+
     def test_each_script_needs_what_its_page_asks(self):
         for script, need in (("post_install/update_post_install_function.sh", "update"),
-                             ("backup_restore/restore/monitor_apply.sh", "backup"),
+                             ("backup_restore/restore/monitor_apply.sh", "admin"),
                              ("utilities/proxmox_update.sh", "update"),
                              ("security/lynis_installer.sh", "execute"),
-                             ("gpu_tpu/switch_gpu_mode_direct.sh", "execute")):
+                             ("gpu_tpu/switch_gpu_mode_direct.sh", "execute"),
+                             ("gpu_tpu/intel_igpu_sriov.sh", "admin")):
             with self.subTest(script=script):
                 self.assertEqual(self.need(script, {}), need)
 

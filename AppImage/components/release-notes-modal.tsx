@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react"
 import { Button } from "./ui/button"
 import { Dialog, DialogContent, DialogTitle } from "./ui/dialog"
-import { X, Sparkles, Thermometer, Activity, HardDrive, Shield, Globe, Cpu, Zap, Sliders, Wrench, RefreshCw, Server, BellOff, Bell, Calendar, DatabaseBackup, Smartphone, Languages, Package, ScrollText, ArrowUpCircle, Search, Puzzle, History } from "lucide-react"
+import { X, Sparkles, Thermometer, Activity, HardDrive, Shield, Globe, Cpu, Zap, Sliders, Wrench, RefreshCw, Server, BellOff, Bell, Calendar, DatabaseBackup, Smartphone, Languages, Package, ScrollText, ArrowUpCircle, Search, Puzzle, History, KeyRound, Keyboard, CalendarClock, Container } from "lucide-react"
 import { Checkbox } from "./ui/checkbox"
 import { useT } from "../lib/i18n/provider"
 import { APP_VERSION } from "../lib/version"
@@ -19,6 +19,35 @@ interface ReleaseNote {
 }
 
 export const CHANGELOG: Record<string, ReleaseNote> = {
+  "1.3.1": {
+    date: "December 27, 2026",
+    changes: {
+      added: [
+        "ProxMenux Monitor listens on every interface, on one address of the host or only on the host behind a reverse proxy, set in Settings → Monitor Listen Address of the ProxMenux menu.",
+        "The Secure Gateway installs as the Alpine LXC or as an OCI app with the official Tailscale image, and a Tailscale app from the catalog is managed as a gateway.",
+        "Check now refreshes the host's package lists from the Available updates row of the dashboard and the updates list, and counts the updates again.",
+        "The LXC update check runs every 6, 12 or 24 hours with an optional start time, Check now runs the full check from VMs & LXCs, and packages updated inside an LXC outside ProxMenux clear their count within minutes (contributed by @MaEscalanteHe).",
+        "A supported Intel iGPU becomes up to 7 virtual GPUs (SR-IOV) for VMs with the driver of the kernel, from the GPU menu or the GPU card of the Monitor.",
+        "An administrator signed in with OpenID Connect can make it the only way to sign in to the Monitor (contributed by @jcastro).",
+        "An optional Image / OS column in VMs & LXCs shows the image and tag of OCI apps, the distribution of LXCs and the operating system that the QEMU guest agent reports for VMs (contributed by @jcastro and @WRCAs).",
+        "The Files tab previews and searches selected log, package log and system files, grouped in collapsible folders, and the system journal of a running LXC, read-only, filters the journal by service and priority, follows a log, downloads the visible lines and edits up to 200 lines in a local copy, replacing matches and comparing it with the original preview (contributed by @jcastro).",
+        "The Backups tab of a VM or LXC shows the last verification result of each PBS backup, compares the settings of a backup with the current settings or another backup, and lists the package actions of a running Debian or Ubuntu LXC since a backup (contributed by @jcastro).",
+        "Audit & Report checks selected running Debian and Ubuntu LXCs, read-only, for packages, release support, failed or restarting services, Fail2ban, SSH root login and authentication failures, nftables, TCP listeners on all interfaces, empty passwords and existing Lynis reports (contributed by @jcastro).",
+        "Linux VMs offer their journal on demand through the QEMU guest agent, and Audit & Report checks up to 8 selected Linux VMs for release support, failed or restarting systemd services and existing Lynis reports (contributed by @jcastro).",
+        "Change image tag in Manage installed OCI applications of the ProxMenux menu moves an eligible standalone application to another tag of its image (contributed by @jcastro).",
+        "The Terminal tab, the LXC console and interactive script windows share one key bar, shown on phones and touch tablets and, from Settings → Miscellaneous, in desktop browsers too (contributed by @jcastro).",
+      ],
+      changed: [
+        "Post-install keeps the repositories of each host, with its subscription, mirrors, backports and deb-src lines, and leaves the kernel defaults of system limits, memory and the outgoing port range in place.",
+        "Kernel panic recovery only sets the reboot, and IOMMU/VFIO turns on passthrough without the ACS override or blacklisting GPU drivers for the whole host.",
+        "Optimizations written by ProxMenux 1.1.x are recognized, so the Monitor offers their updates (contributed by @f3rs3n).",
+      ],
+      fixed: [
+        "Security hardening of host backups in ProxMenux Monitor: destinations, jobs and SSH keys are checked before they are saved, and backup administration needs an administrator account (reported by Prerit Pathak and VulnCheck).",
+        "Nextcloud, Paperless, Tandoor and Immich stacks update as a whole from the menu, the Monitor and scheduled updates, and the update mark of a stack follows its members.",
+      ],
+    },
+  },
   "1.3.0": {
     date: "December 20, 2026",
     changes: {
@@ -404,34 +433,69 @@ export const CHANGELOG: Record<string, ReleaseNote> = {
 // that haven't been curated by hand.
 const CURRENT_VERSION_FEATURES = [
   {
-    icon: <Server className="h-5 w-5" />,
-    key: "releaseNotes.currentFeatures.cloudImageVms",
-    text: "Virtual machines from cloud images and templates — Debian, Ubuntu, Fedora, Rocky, AlmaLinux, openSUSE, Alpine or Arch from their official cloud image, or a clone of a template with cloud-init or, on Windows, Cloudbase-Init, ready at the first boot without an installer.",
-  },
-  {
-    icon: <Puzzle className="h-5 w-5" />,
-    key: "releaseNotes.currentFeatures.pluginsCatalog",
-    text: "ProxMenux plugins — Catalog → ProxMenux plugins installs EasyZFS, ProxDnx and AOOSTAR LCD cards from their sheet, with new versions announced in the same place, and a plugin can add its own blocks to a Monitor page.",
+    icon: <Globe className="h-5 w-5" />,
+    key: "releaseNotes.currentFeatures.monitorListenAddress",
+    text: "Monitor listen address — the Monitor can accept connections on every interface, on one address of the host or only on the host itself, behind a reverse proxy. Choose it in Settings → Monitor Listen Address of the ProxMenux menu.",
   },
   {
     icon: <Shield className="h-5 w-5" />,
-    key: "releaseNotes.currentFeatures.guestFirewall",
-    text: "Firewall of each VM and LXC — its rules, aliases, IP sets and filtering options are edited from its details in the Monitor (contributed by @Vaso73).",
-  },
-  {
-    icon: <HardDrive className="h-5 w-5" />,
-    key: "releaseNotes.currentFeatures.storageBootDisks",
-    text: "Storage — Disk Manager replaces and mirrors the ZFS boot disks of Proxmox, and the Monitor shows what takes up space on the host, an LXC or a VM and frees it after a preview (contributed by @jcastro).",
+    key: "releaseNotes.currentFeatures.secureGatewayOci",
+    text: "Secure Gateway in an LXC or as an OCI app — the Security page installs the Secure Gateway as the Alpine LXC, the default, or as an OCI app with the official Tailscale image, set up as Tailscale documents it. A Tailscale app installed from the catalog is also managed as a gateway.",
   },
   {
     icon: <RefreshCw className="h-5 w-5" />,
-    key: "releaseNotes.currentFeatures.ociUpdateProtection",
-    text: "OCI manager Apps — the image updates of an application can be blocked while they are still announced (contributed by @jcastro), updates keep what you change in Proxmox, and 27 applications join the catalog.",
+    key: "releaseNotes.currentFeatures.checkHostUpdates",
+    text: "Check now for host updates — the Available updates row of the dashboard and the updates list refresh the package lists of the host on demand and count the updates again.",
+  },
+  {
+    icon: <CalendarClock className="h-5 w-5" />,
+    key: "releaseNotes.currentFeatures.lxcUpdateSchedule",
+    text: "LXC update schedule and Check now — Settings → LXC Update Detection schedules the automatic check every 6, 12 or 24 hours, with an optional start time, and Check now next to the VMs & LXCs title runs the full check at once. Packages updated inside an LXC outside ProxMenux clear their count within minutes (contributed by @MaEscalanteHe).",
   },
   {
     icon: <Cpu className="h-5 w-5" />,
-    key: "releaseNotes.currentFeatures.hardwareMemoryCpu",
-    text: "Hardware page — a map of the memory slots with each module and what the board accepts, and the temperature of every processor on servers with several.",
+    key: "releaseNotes.currentFeatures.intelIgpuSriov",
+    text: "Intel iGPU SR-IOV — a supported Intel iGPU becomes up to 7 virtual GPUs for VMs with the driver of the kernel, from the GPU menu or the GPU card of the Monitor, while the iGPU stays with the host and its LXC containers.",
+  },
+  {
+    icon: <KeyRound className="h-5 w-5" />,
+    key: "releaseNotes.currentFeatures.requireOidc",
+    text: "Require OpenID Connect — an administrator signed in with OpenID Connect can make it the only way to sign in to the Monitor, and the ProxMenux menu on the host can restore password sign-in if the provider fails (contributed by @jcastro).",
+  },
+  {
+    icon: <Container className="h-5 w-5" />,
+    key: "releaseNotes.currentFeatures.guestImageOs",
+    text: "Image / OS column — the VMs & LXCs list can show an optional Image / OS column, hidden by default: the repository and exact tag of OCI apps, the distribution of LXCs and the operating system that the QEMU guest agent reports for VMs, read in the background (contributed by @jcastro and @WRCAs).",
+  },
+  {
+    icon: <ScrollText className="h-5 w-5" />,
+    key: "releaseNotes.currentFeatures.lxcFiles",
+    text: "Files tab for LXC containers — an administrator can preview selected log, package log and system files, grouped in collapsible folders, and the system journal of a running LXC, read-only, filter the journal by service and priority, search with a match counter, follow a log and download the visible lines. Edit copy replaces matches in a local copy of up to 200 lines and compares it with the original preview; nothing is written to the container (contributed by @jcastro).",
+  },
+  {
+    icon: <DatabaseBackup className="h-5 w-5" />,
+    key: "releaseNotes.currentFeatures.guestBackupChecks",
+    text: "PBS verification, Compare settings and package changes in the Backups tab — each PBS backup of a VM or LXC shows its last verification result, Compare settings names the settings added, changed or removed between a backup and the current settings or another backup, and a running Debian or Ubuntu LXC can list the package actions in dpkg.log since a backup (contributed by @jcastro).",
+  },
+  {
+    icon: <Search className="h-5 w-5" />,
+    key: "releaseNotes.currentFeatures.lxcPackageAudit",
+    text: "LXC checks in Audit & Report — an audit run can check selected running Debian and Ubuntu LXCs, read-only, for packages, release support, failed or restarting services, Fail2ban, SSH root login and authentication failures, nftables, TCP listeners on all interfaces, empty passwords and existing Lynis reports (contributed by @jcastro).",
+  },
+  {
+    icon: <Server className="h-5 w-5" />,
+    key: "releaseNotes.currentFeatures.vmGuestAgent",
+    text: "Linux VMs through the QEMU guest agent — an administrator can read the journal of a running Linux VM on demand, with service and priority filters, follow and download, and Audit & Report can check up to 8 selected Linux VMs, read-only, for release support, failed or restarting systemd services and existing Lynis reports (contributed by @jcastro).",
+  },
+  {
+    icon: <Package className="h-5 w-5" />,
+    key: "releaseNotes.currentFeatures.ociImageTag",
+    text: "Change image tag for OCI apps — in Manage installed OCI applications of the ProxMenux menu, an eligible standalone application moves to another tag of the same image, such as a newer fixed version, as an update with its backup and recovery (contributed by @jcastro).",
+  },
+  {
+    icon: <Keyboard className="h-5 w-5" />,
+    key: "releaseNotes.currentFeatures.terminalKeyBar",
+    text: "Terminal key bar on any device — the Terminal tab, the LXC console and interactive script windows share one key bar with ESC, TAB, SPACE, arrows, Enter and Ctrl shortcuts. It appears on phones and touch tablets, and Settings → Miscellaneous can show it in desktop browsers too (contributed by @jcastro).",
   },
 ]
 

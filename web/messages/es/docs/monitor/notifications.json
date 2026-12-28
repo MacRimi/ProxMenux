@@ -289,24 +289,24 @@
   },
   "dispatch": {
     "heading": "Proceso de envío",
-    "intro": "La tabla describe tres mecanismos relacionados. El proceso real empieza con la agrupación de ráfagas, sigue con reserva de entrega, intervalos de repetición y límites por grupo, y termina con formato y controles de cada canal:",
+    "intro": "La tabla describe tres mecanismos relacionados. El proceso real empieza con la agrupación de ráfagas, sigue con reserva de entrega, intervalos de repetición y límites por grupo (los inicios de sesión fallidos, <code>auth_fail</code>, se saltan estos pasos y el límite de envíos de cada canal: cada intento se envía al momento como una notificación propia), y termina con formato y controles de cada canal:",
     "headerStage": "Etapa",
     "headerWhat": "Qué hace",
     "headerTunable": "¿Ajustable?",
     "rows": [
       {
         "stage": "Deduplicación por huella",
-        "what": "Cada evento genera una huella (<code>event_type + key fields from data</code>). Las huellas idénticas dentro de una ventana corta se consideran duplicados del primero.",
+        "what": "Cada evento genera una huella (<code>event_type + key fields from data</code>). Las huellas idénticas dentro de una ventana corta se consideran duplicados del primero. Los inicios de sesión fallidos (<code>auth_fail</code>) nunca se tratan como duplicados: cada intento es un evento propio.",
         "tunable": "No — lógica interna del dispatcher."
       },
       {
         "stage": "Intervalo de repetición",
-        "what": "Tras un envío correcto se suprimen huellas repetidas y se guarda el estado en <code>notification_last_sent</code>. Las bases de <code>CRITICAL</code>, <code>WARNING</code> e <code>INFO</code> son 86400 s, igual que <code>resources</code> y <code>updates</code>. Excepciones: 5 s para acciones VM/CT y apagado/reinicio, 10 s para resultados de backups/replicación y 1800–3600 s para varias categorías de salud. Los ajustes explícitos por evento o grupo prevalecen.",
+        "what": "Tras un envío correcto se suprimen huellas repetidas y se guarda el estado en <code>notification_last_sent</code>. Las bases de <code>CRITICAL</code>, <code>WARNING</code> e <code>INFO</code> son 86400 s, igual que <code>resources</code> y <code>updates</code>. Excepciones: 5 s para acciones VM/CT y apagado/reinicio, 10 s para resultados de backups/replicación y 1800–3600 s para varias categorías de salud. Los ajustes explícitos por evento o grupo prevalecen. Los inicios de sesión fallidos (<code>auth_fail</code>) no tienen intervalo de repetición: cada intento se envía al momento.",
         "tunable": "Solo mediante la API de ajustes: una clave <code>cooldown.&lt;event_type&gt;</code> o <code>cooldown.&lt;group&gt;</code> sustituye los valores predeterminados; no hay control en la interfaz."
       },
       {
         "stage": "Agrupación de ráfagas",
-        "what": "Cuando llegan N eventos del mismo tipo dentro de una ventana corta (por ejemplo un aluvión de intentos de fuerza bruta SSH), se agrupan en un único mensaje <code>burst_*</code> con un contador y una muestra.",
+        "what": "Cuando llegan N eventos del mismo tipo dentro de una ventana corta (por ejemplo una oleada de bloqueos de Fail2Ban), se agrupan en un único mensaje <code>burst_*</code> con un contador y una muestra. Los inicios de sesión fallidos nunca se agrupan: un ataque de fuerza bruta por SSH envía una notificación por cada intento.",
         "tunable": "No — ventana y umbral están fijados por tipo de evento."
       }
     ],
@@ -405,7 +405,7 @@
         "events": "<code>custom</code>, <code>ai_model_migrated</code>."
       }
     ],
-    "burstNote": "Los tipos agrupados <code>burst_*</code> (<code>burst_auth_fail</code>, <code>burst_ip_block</code>, <code>burst_disk_io</code>, etc.) sustituyen ráfagas por un resumen. No tienen controles propios en la interfaz y heredan los del evento de origen.",
+    "burstNote": "Los tipos agrupados <code>burst_*</code> (<code>burst_ip_block</code>, <code>burst_disk_io</code>, <code>burst_service_fail</code>, etc.) sustituyen ráfagas por un resumen. No tienen controles propios en la interfaz y heredan los del evento de origen. Los inicios de sesión fallidos no tienen tipo agrupado: cada uno se notifica por separado.",
     "backupResults": {
       "heading": "Resultados de backup",
       "intro": "El informe de cada trabajo de backup determina su resultado, título, icono con <em>Mensajes enriquecidos</em> y fila de estado del correo.",

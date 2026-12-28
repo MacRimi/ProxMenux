@@ -54,6 +54,9 @@ m_boot_mode="$(printf '%s' "$m_source" | jq -r '.boot_mode')"
 m_root_fs="$(printf '%s' "$m_source" | jq -r '.root_fs // ""')"
 m_cpu_arch="$(printf '%s' "$m_source" | jq -r '.cpu_arch')"
 m_memory_kb="$(printf '%s' "$m_source" | jq -r '.memory_kb')"
+# Only digits reach arithmetic: bash evaluates anything else as an expression.
+[[ "$m_memory_kb" =~ ^[0-9]{1,18}$ ]] || m_memory_kb=0
+[[ "$cur_memory_kb" =~ ^[0-9]{1,18}$ ]] || cur_memory_kb=0
 m_hostname="$(printf '%s' "$m_source" | jq -r '.hostname')"
 
 checks='[]'
@@ -166,7 +169,7 @@ missing_disks='[]'
 present_disks='[]'
 while IFS= read -r dev; do
   [[ -z "$dev" ]] && continue
-  if [[ -e "/dev/disk/by-id/$dev" ]]; then
+  if [[ "$dev" != */* && -e "/dev/disk/by-id/$dev" ]]; then
     present_disks="$(jq --argjson acc "$present_disks" --arg d "$dev" -n '$acc + [$d]')"
   else
     missing_disks="$(jq --argjson acc "$missing_disks" --arg d "$dev" -n '$acc + [$d]')"

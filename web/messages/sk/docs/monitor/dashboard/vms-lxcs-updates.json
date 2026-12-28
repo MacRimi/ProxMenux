@@ -19,7 +19,8 @@
       "<strong>Balíky OS</strong> pre kontajnery Debian, Ubuntu a Alpine.",
       "Samostatnú sekciu pre každú <strong>registrovanú aplikáciu</strong> vrátane záznamov iba s odkazom.",
       "Sekciu <strong>Docker</strong> po registrácii Dockeru, v ktorej sú spolu Docker Engine a označené obrazy.",
-      "Nastaviteľnú <strong>Hromadnú aktualizáciu</strong>, za ktorou nasledujú možnosti zálohy, reštartu a plánovania."
+      "Nastaviteľnú <strong>Hromadnú aktualizáciu</strong>, za ktorou nasledujú možnosti zálohy, reštartu a plánovania.",
+      "Pri aplikácii OCI s jedným kontajnerom môže lokálny adaptér zobraziť stabilnú aj kandidátsku verziu a plánovaný čas nasadenia. Výsledky kontrol sa zobrazia iba pri zhode odtlačku kandidátskeho obrazu. Voliteľné správy platia 24 hodín a neovplyvňujú aktualizácie ani upozornenia."
     ]
   },
   "mechanisms": {
@@ -157,6 +158,17 @@
       "Vyrovnávacia pamäť LXC sa nahradí overeným stavom po aktualizácii, aby označenia a tlačidlá nezostali v pôvodnom stave.",
       "Ak sa spustí zastavený alebo obnovený LXC, existujúca udalosť životného cyklu znova obnoví jeho údaje. Inventarizácia Dockeru počká na pripravenosť démona, aby sa prázdny výsledok pri štarte neuložil ako konečný.",
       "Zapnuté oznámenia sa odosielajú po dokončení behu vrátane čiastočných zlyhaní a zoskupených výsledkov Docker obrazov."
+    ]
+  },
+  "freshness": {
+    "heading": "Ako zostávajú informácie o aktualizáciách aktuálne",
+    "lead": "Počty a označenia v zozname udržiavajú aktuálne tri mechanizmy:",
+    "items": [
+      "<strong>Automatická kontrola</strong> beží predvolene každých 24 hodín. Vypíše čakajúce balíky každého bežiaceho LXC (starší index balíkov, než je interval kontroly, najprv obnoví), porovná každú registrovanú aplikáciu s jej upstream vydaním a obnoví inventár Docker obrazov. Interval a voliteľný čas začiatku sa nastavujú v <strong>Nastavenia → Kontrola aktualizácií v LXC</strong>.",
+      "<strong>Zmeny mimo ProxMenux</strong> sa zisťujú každých 15 minút. V každom bežiacom LXC ProxMenux skontroluje, či sa po poslednej kontrole zmenila databáza balíkov alebo súbor aplikácie registrovanej cez <strong>súbor + regex</strong> alebo <strong>Binárny súbor</strong>. Ak áno, znova vypíše čakajúce balíky voči indexu, ktorý kontajner už má, a znova načíta nainštalované verzie týchto aplikácií. Aplikácie registrované ako <strong>balík dpkg</strong> alebo <strong>balík apk</strong> sledujú databázu balíkov. <code>apt upgrade</code> v kontajneri alebo aktualizácia spustená skriptom z hostiteľa preto vymaže jeho označenia do 15 minút. Tento krok nikdy nespúšťa <code>apt-get update</code>, nedotazuje sa upstreamu ani neodosiela oznámenia.",
+      "Aplikácie registrované inou metódou, napríklad Python distribúcia, docker, príkaz, ručne alebo OCI obraz, tento krok nepokrýva. Ponechajú si posledný výsledok do ďalšej automatickej kontroly alebo do <strong>Skontrolovať teraz</strong>.",
+      "<strong>Skontrolovať teraz</strong>, vedľa názvu zoznamu, spustí automatickú kontrolu do minúty a obnoví každý index balíkov bez ohľadu na jeho vek. Odošle rovnaké oznámenia ako automatická kontrola, ktorá už nahlásené aktualizácie neopakuje. Po kontrole je tlačidlo opäť dostupné o 5 minút.",
+      "Keď podržíte kurzor nad tlačidlom, zobrazí sa, kedy skončila posledná kontrola a kedy sa očakáva ďalšia automatická kontrola."
     ]
   },
   "troubleshooting": {

@@ -54,7 +54,7 @@
       "title": "Välj GPU och kör förkontroller",
       "intro": "När du väljer GPU kör manuset en serie kontroller som kan varje blockera ytterligare framsteg:",
       "items": [
-        "<strong>SR-IOV-kontroll.</strong> Avvisar VF:er och PF:er med aktiva VF:er eftersom flödet tilldelar hela enheter, inte konfigurerar SR-IOV. Ställ in SR-IOV separat på kompatibel hårdvara.",
+        "<strong>SR-IOV-kontroll.</strong> Avvisar VF:er och PF:er med aktiva VF:er eftersom flödet tilldelar hela enheter, inte konfigurerar SR-IOV. Ställ in SR-IOV separat på kompatibel hårdvara. För en Intel-iGPU som stöds skapar och tilldelar <sriovLink>SR-IOV för Intel-iGPU</sriovLink> de virtuella GPU:erna; så länge det är konfigurerat erbjuder den här guiden inte den iGPU:n.",
         "<strong>En enda GPU.</strong> Den lokala konsolen kan förlora bildutmatningen när VFIO reserverar GPU:n. Kontrollera först SSH- eller webbåtkomst från en annan dator.",
         "<strong>AMD-policy för återställning.</strong> Läser <code>/sys/bus/pci/devices/&lt;pci&gt;/reset_method</code>. APU eller separat kort utan FLR <em>blockeras av guidens policy</em>; okänd undertyp utan FLR kräver bekräftelse. Det bevisar inte att funktionen är omöjlig i alla miljöer.",
         "<strong>D3cold-läge.</strong> Guiden blockerar AMD-kort som rapporterar <code>D3cold</code> på grund av risk för aktiveringsfel. Kontrollera strömhantering och firmware.",
@@ -128,7 +128,7 @@
     "amdHeading": "AMD",
     "amdBody": "Vissa AMD-GPU:er misslyckas med återställning efter VM-stopp. Guiden kontrollerar rapporterade egenskaper, inte alla verkliga cykler. <vendorResetLink>vendor-reset</vendorResetLink> stöder en begränsad lista och kräver kompatibel kernel samt tidig inläsning; installeras inte automatiskt. Även <em>RadeonResetBugFix</em> för Windows är hårdvaruberoende, utan allmän garanti.",
     "intelHeading": "Intel iGPU",
-    "intelBody": "Full Intel-iGPU-passthrough och SR-IOV är skilda flöden. Guiden reserverar hela enheten för en VM utan <code>x-vga=1</code>. <sriovLink>i915-sriov-dkms</sriovLink> kräver kompatibel hårdvara och kernel; ”UHD 630+” är ingen kompatibilitetsregel. Planera alternativ värdåtkomst."
+    "intelBody": "Full Intel-iGPU-passthrough och SR-IOV är skilda flöden. Guiden reserverar hela enheten för en VM utan <code>x-vga=1</code>. För att ge flera VM:er virtuella GPU:er medan värden behåller iGPU:n används <sriovLink>SR-IOV för Intel-iGPU</sriovLink>. Planera alternativ värdåtkomst."
   },
   "verification": {
     "heading": "Verifiering"
@@ -167,6 +167,11 @@
         "label": "Byt GPU-läge (VM ↔ LXC)",
         "href": "/docs/hardware/switch-gpu-mode",
         "tail": " — växla samma GPU mellan delning och exklusiv tilldelning."
+      },
+      {
+        "label": "SR-IOV för Intel-iGPU",
+        "href": "/docs/hardware/igpu-sriov",
+        "tail": " — virtuella GPU:er för flera VM:er från en Intel-iGPU som stannar hos värden."
       },
       {
         "label": "GPU Passthrough kommandon",

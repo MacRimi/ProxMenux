@@ -288,24 +288,24 @@
   },
   "dispatch": {
     "heading": "Processo de envio",
-    "intro": "A tabela descreve três mecanismos relacionados. O fluxo real começa pela agregação de eventos próximos, depois verificações de envio/intervalo, limites por grupo, formatação e controles por canal.",
+    "intro": "A tabela descreve três mecanismos relacionados. O fluxo real começa pela agregação de eventos próximos, depois verificações de envio/intervalo, limites por grupo (logins com falha, <code>auth_fail</code>, pulam essas etapas e o limite de envio do canal: cada tentativa sai na hora como uma notificação própria), formatação e controles por canal.",
     "headerStage": "Etapa",
     "headerWhat": "O que ele faz",
     "headerTunable": "Configurável?",
     "rows": [
       {
         "stage": "Deduplicação por assinatura",
-        "what": "Calcula uma assinatura do evento (<code>event_type + key fields from data</code>). Assinaturas idênticas em um intervalo curto são consideradas duplicados.",
+        "what": "Calcula uma assinatura do evento (<code>event_type + key fields from data</code>). Assinaturas idênticas em um intervalo curto são consideradas duplicados. Logins com falha (<code>auth_fail</code>) nunca são duplicados: cada tentativa é um evento próprio.",
         "tunable": "Não — lógica interna do expedidor."
       },
       {
         "stage": "Intervalo entre envios",
-        "what": "Após envio bem-sucedido suprime repetições e salva o estado em <code>notification_last_sent</code>. Valores base: 86 400 s para <code>CRITICAL</code>, <code>WARNING</code>, <code>INFO</code>, <code>resources</code> e <code>updates</code>. Exceções: 5 s para ações VM/CT e encerramento/reinício do host, 10 s para resultados de cópias/replicação, 1 800–3 600 s para várias categorias de saúde. Configurações explícitas por evento/grupo prevalecem.",
+        "what": "Após envio bem-sucedido suprime repetições e salva o estado em <code>notification_last_sent</code>. Valores base: 86 400 s para <code>CRITICAL</code>, <code>WARNING</code>, <code>INFO</code>, <code>resources</code> e <code>updates</code>. Exceções: 5 s para ações VM/CT e encerramento/reinício do host, 10 s para resultados de cópias/replicação, 1 800–3 600 s para várias categorias de saúde. Configurações explícitas por evento/grupo prevalecem. Logins com falha (<code>auth_fail</code>) não têm intervalo: cada tentativa é enviada na hora.",
         "tunable": "Apenas através da API de configurações: uma chave <code>cooldown.&lt;event_type&gt;</code> ou <code>cooldown.&lt;group&gt;</code> substitui os valores padrão; não existe nenhum controle na interface."
       },
       {
         "stage": "Agregação de eventos próximos",
-        "what": "Vários eventos do mesmo tipo em um intervalo curto, como tentativas SSH repetidas, são reunidos em uma mensagem <code>burst_*</code> com contagem e exemplo.",
+        "what": "Vários eventos do mesmo tipo em um intervalo curto, como uma série de bloqueios Fail2Ban, são reunidos em uma mensagem <code>burst_*</code> com contagem e exemplo. Logins com falha nunca são reunidos: um ataque de força bruta no SSH envia uma notificação por tentativa.",
         "tunable": "Não: janela e limiar estão definidos no código por tipo de evento."
       }
     ],
@@ -404,7 +404,7 @@
         "events": "<code>custom</code>, <code>ai_model_migrated</code>."
       }
     ],
-    "burstNote": "Eventos agregados <code>burst_*</code>, como <code>burst_auth_fail</code>, <code>burst_ip_block</code> e <code>burst_disk_io</code>, substituem vários eventos por um resumo. Não têm opções próprias: herdam o estado do evento de origem.",
+    "burstNote": "Eventos agregados <code>burst_*</code>, como <code>burst_ip_block</code>, <code>burst_disk_io</code> e <code>burst_service_fail</code>, substituem vários eventos por um resumo. Não têm opções próprias: herdam o estado do evento de origem. Logins com falha não têm tipo agregado: cada um é notificado separadamente.",
     "backupResults": {
       "heading": "Resultados do backup",
       "intro": "A notificação descreve o resultado da cópia reportado pelo Proxmox. O resultado determina título, ícone das <em>Mensagens formatadas</em> e linha de estado no email.",

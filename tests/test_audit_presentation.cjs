@@ -153,6 +153,43 @@ for(const locale of ['en','es','de','fr','it','pt','sk','sv']) {
   const dangerous={...coverage,affected:[{vmid:109,name:'<img src=x onerror=alert(1)>',classification:'observation'}]};
   assert(!buildAuditDocument({...input,findings:[dangerous]}).includes('<img src=x'));
 }
+for (const locale of ['en','es','de','fr','it','pt','ru','sk','sv']) {
+  const t = translate(locale);
+  const partial = {vmid:103,type:'lxc',classification:'unverified',reason_key:'lxcFail2banCountsUnknown'};
+  const f2b = base('guests.lxc_fail2ban','unverified',[partial]);
+  // Old runs retain their affected-only fallback.
+  assert.equal(presentation.presentFinding(f2b,t,locale)[0].rows[0].cells[0], 'LXC 103');
+  f2b.evidence = JSON.stringify([
+    {vmid:101,classification:'conformant',reason_key:'lxcFail2banRunning',jails:2,bans:0},
+    {vmid:102,classification:'conformant',reason_key:'lxcFail2banAbsent'},
+    partial,
+  ]);
+  const [services] = presentation.presentFinding(f2b,t,locale);
+  assert.deepEqual(services.rows.map(row => row.cells), [
+    ['101',t('audit.presentation.reasons.lxcFail2banRunning'),'2','0'],
+    ['102',t('audit.presentation.reasons.lxcFail2banAbsent'),'—','—'],
+    ['103',t('audit.presentation.reasons.lxcFail2banCountsUnknown'),'—','—'],
+  ]);
+  assert(!JSON.stringify(services).includes('audit.'));
+  const document = buildAuditDocument({profile:'full',run:null,findings:[f2b],inventory:null,t,locale});
+  assert(document.includes(t('audit.presentation.fail2banBans')));
+  // Two retained copies of one VMID must stay distinguishable in the UI and export.
+  const archives = ['01','02'].map(day => ({
+    vmid: 101, type: 'lxc', classification: 'observation',
+    volume: `local:backup/vzdump-lxc-101-2026_03_${day}-00_00_00.tar.zst`,
+  }));
+  const finding = {...base('backup.unmatched_archives', 'observation', archives),
+    summary_key: 'found', summary_params: {count: 2}};
+  const rows = presentation.presentFinding(finding, t, locale)[0].rows;
+  assert.equal(rows.length, 2);
+  const html = buildAuditDocument({profile:'backup', run:null, findings:[finding], inventory:null, t, locale});
+  archives.forEach(({volume}, i) => {
+    assert.equal(rows[i].cells[0], 'LXC 101');
+    assert(rows[i].cells[1].includes(volume));
+    assert(html.includes(volume));
+  });
+  assert(html.includes(t('audit.checks.backup.unmatched_archives.summary.found', {count: 2})));
+}
 const diagram=storageDiagram([{vmid:1,name:'one',disks:[{storage:'local'},{storage:'local'}],backups:[]}],{guests:'Guests',storage:'Storage',backup:'Jobs',unprotected:'No job'});
 assert(!diagram.includes('>2</text>'));
 console.log('Audit presentation: eight languages, truthful counts, calendar age, Lynis grouping, no advice, escaping and incomplete results passed.');

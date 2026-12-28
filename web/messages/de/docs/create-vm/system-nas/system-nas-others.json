@@ -132,7 +132,7 @@
     "efiTitle": "EFI-Laufwerk",
     "efiBody": "Bei OVMF (UEFI) erstellt ProxMenux automatisch ein 4-MB-EFI-Laufwerk auf dem gewählten Speicher, mit einem zum Speichertyp passenden Format, etwa raw bei Verzeichnisspeicher.",
     "isoTitle": "ISO-Anschluss",
-    "isoBodyRich": "Die Installations-ISO wird heruntergeladen (falls erforderlich) und als CD-ROM an <code>ide2</code> angehängt, bereit zum ersten Booten.",
+    "isoBodyRich": "ProxMenux lädt das Installationsabbild bei Bedarf in den gewählten ISO-Speicher und bindet es als CD-ROM an <code>ide2</code> ein. Ist nur ein geeigneter Speicher aktiv, wird er automatisch ausgewählt.",
     "guestTitle": "QEMU Gastagent",
     "guestBody": "Der Gastagentenkanal ist in der VM-Konfiguration aktiviert. Sie müssen den Agenten immer noch im Gast installieren, nachdem das NAS-Betriebssystem aktiviert ist."
   },

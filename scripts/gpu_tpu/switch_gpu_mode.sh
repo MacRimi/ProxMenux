@@ -258,8 +258,15 @@ _remove_gpu_blacklist() {
         -e '/^blacklist amdgpu$/d'
       ;;
     intel)
-      grep -qE '^blacklist i915$' "$blacklist_file" 2>/dev/null && changed=true
-      pmx_edit_file "$blacklist_file" '/^blacklist i915$/d'
+      grep -qE '^blacklist (i915|xe)$' "$blacklist_file" 2>/dev/null && changed=true
+      pmx_edit_file "$blacklist_file" \
+        -e '/^blacklist i915$/d' \
+        -e '/^blacklist xe$/d'
+      local vfio_conf="/etc/modprobe.d/vfio.conf"
+      if grep -qxF 'softdep xe pre: vfio-pci' "$vfio_conf" 2>/dev/null; then
+        pmx_edit_file "$vfio_conf" '/^softdep xe pre: vfio-pci$/d'
+        changed=true
+      fi
       ;;
   esac
   $changed && HOST_CONFIG_CHANGED=true
@@ -281,8 +288,24 @@ _add_gpu_blacklist() {
       ;;
     intel)
       _add_line_if_missing "blacklist i915" "$blacklist_file"
+      _add_intel_xe_vfio_lines
       ;;
   esac
+}
+
+# xe drives newer Intel GPUs and the iGPU in SR-IOV mode: keep it off the
+# selected Intel GPU(s) too (see _pci_intel_xe_vfio_line).
+_add_intel_xe_vfio_lines() {
+  declare -F _pci_intel_xe_vfio_line >/dev/null 2>&1 || return 0
+  local idx line
+  for idx in "${SELECTED_GPU_IDX[@]}"; do
+    [[ "${ALL_GPU_TYPES[$idx]}" == "intel" ]] || continue
+    line=$(_pci_intel_xe_vfio_line "${ALL_GPU_PCIS[$idx]}" "${SELECTED_GPU_BDFS[@]}")
+    case "$line" in
+      "blacklist xe") _add_line_if_missing "$line" /etc/modprobe.d/blacklist.conf ;;
+      softdep*)       _add_line_if_missing "$line" /etc/modprobe.d/vfio.conf ;;
+    esac
+  done
 }
 
 _sanitize_nvidia_host_stack_for_vfio() {
@@ -384,6 +407,9 @@ detect_host_gpus() {
     local pci_short pci_full name type driver viddid pci_info
     pci_short=$(echo "$line" | awk '{print $1}')
     pci_full="0000:${pci_short}"
+    # Virtual GPUs of a ProxMenux-managed iGPU belong to intel_igpu_sriov.sh.
+    declare -F _pci_sriov_managed_vf >/dev/null 2>&1 \
+      && _pci_sriov_managed_vf "$pci_full" && continue
     pci_info=$(lspci -nn -s "${pci_short}" 2>/dev/null | sed 's/^[^ ]* //')
     name="${pci_info#*: }"
     [[ "$name" == "$pci_info" ]] && name="$pci_info"
@@ -622,21 +648,31 @@ select_gpus() {
 # ==========================================================
 # Intel i915-sriov-dkms and AMD MxGPU split a Physical Function (PF) into
 # multiple Virtual Functions (VFs). Switching the PF's driver destroys
-# every VF; switching a VF's driver affects only that VF. ProxMenux does
-# not yet manage the SR-IOV lifecycle (create/destroy VFs, track per-VF
-# ownership), so operating on a PF with active VFs — or on a VF itself —
-# would leave the user's virtualization stack in an inconsistent state.
-# We detect the situation early and hand the user back to the Proxmox
-# web UI, which understands VFs as first-class PCI devices.
+# every VF; switching a VF's driver affects only that VF. Outside the
+# Intel iGPU SR-IOV managed by intel_igpu_sriov.sh, ProxMenux does not
+# manage the SR-IOV lifecycle, so operating on a PF with active VFs — or
+# on a VF itself — would leave the user's virtualization stack in an
+# inconsistent state. We detect the situation early and hand the user
+# back to the Proxmox web UI, which understands VFs as first-class PCI
+# devices.
 check_sriov_and_block_if_needed() {
   declare -F _pci_sriov_role >/dev/null 2>&1 || return 0
 
   local idx pci role first_word pf_bdf active_count
   local -a vf_list=()
   local -a pf_list=()
+  local -a managed_list=()
 
   for idx in "${SELECTED_GPU_IDX[@]}"; do
     pci="${ALL_GPU_PCIS[$idx]}"
+    # A PF managed by intel_igpu_sriov.sh stays on its native driver: VM
+    # mode would leave it without a driver and remove every virtual GPU,
+    # even before the VFs exist.
+    if declare -F _pci_sriov_managed >/dev/null 2>&1 \
+       && _pci_sriov_managed "$pci" && [[ "${ALL_GPU_DRIVERS[$idx]}" != "vfio-pci" ]]; then
+      managed_list+=("$pci")
+      continue
+    fi
     role=$(_pci_sriov_role "$pci")
     first_word="${role%% *}"
     case "$first_word" in
@@ -651,11 +687,19 @@ check_sriov_and_block_if_needed() {
     esac
   done
 
-  [[ ${#vf_list[@]} -eq 0 && ${#pf_list[@]} -eq 0 ]] && return 0
+  [[ ${#vf_list[@]} -eq 0 && ${#pf_list[@]} -eq 0 && ${#managed_list[@]} -eq 0 ]] && return 0
 
   local title msg entry bdf parent cnt
   title="$(translate 'SR-IOV Configuration Detected')"
   msg="\n"
+
+  if [[ ${#managed_list[@]} -gt 0 ]]; then
+    msg+="$(translate 'ProxMenux manages SR-IOV on the following iGPU(s):')\n\n"
+    for entry in "${managed_list[@]}"; do
+      msg+="  • ${entry}\n"
+    done
+    msg+="\n$(translate 'Switching it to VM mode would remove every virtual GPU. To give a VM a virtual GPU, or to turn SR-IOV off, use Intel iGPU SR-IOV in the GPUs and Coral-TPU menu.')\n\n"
+  fi
 
   if [[ ${#vf_list[@]} -gt 0 ]]; then
     msg+="$(translate 'The following selected device(s) are SR-IOV Virtual Functions (VFs):')\n\n"
@@ -677,7 +721,8 @@ check_sriov_and_block_if_needed() {
     msg+="\n"
   fi
 
-  msg+="$(translate 'To assign VFs to VMs or LXCs, edit the configuration manually via the Proxmox web interface. The Physical Function will remain bound to the native driver.')"
+  [[ ${#vf_list[@]} -gt 0 || ${#pf_list[@]} -gt 0 ]] \
+    && msg+="$(translate 'To assign VFs to VMs or LXCs, edit the configuration manually via the Proxmox web interface. The Physical Function will remain bound to the native driver.')"
 
   dialog --backtitle "ProxMenux" \
     --title "$title" \

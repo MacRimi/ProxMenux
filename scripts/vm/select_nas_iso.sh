@@ -43,8 +43,7 @@ fi
 load_language
 initialize_cache
 
-ISO_DIR="/var/lib/vz/template/iso"
-mkdir -p "$ISO_DIR"
+source "$LOCAL_SCRIPTS/global/iso_storage_helpers.sh" || return 1
 
 function _has_curl() {
   command -v curl >/dev/null 2>&1
@@ -73,7 +72,6 @@ function resolve_truenas_scale_iso() {
   ISO_NAME="TrueNAS SCALE ${detected_ver} (Goldeye)"
   ISO_FILE="TrueNAS-SCALE-${detected_ver}.iso"
   ISO_URL="${base_url}/${detected_ver}/${ISO_FILE}"
-  ISO_PATH="$ISO_DIR/$ISO_FILE"
   HN="TrueNAS-Scale"
 }
 
@@ -95,7 +93,6 @@ function resolve_truenas_core_iso() {
   ISO_NAME="TrueNAS CORE 13.3"
   ISO_FILE="$detected_file"
   ISO_URL="${base_url}/${ISO_FILE}"
-  ISO_PATH="$ISO_DIR/$ISO_FILE"
   HN="TrueNAS-Core"
 }
 
@@ -117,7 +114,6 @@ function resolve_omv_iso() {
   ISO_NAME="OpenMediaVault ${detected_ver}"
   ISO_FILE="openmediavault_${detected_ver}-amd64.iso"
   ISO_URL="https://sourceforge.net/projects/openmediavault/files/iso/${detected_ver}/${ISO_FILE}/download"
-  ISO_PATH="$ISO_DIR/$ISO_FILE"
   HN="OpenMediaVault"
 }
 
@@ -152,7 +148,6 @@ function resolve_xigmanas_iso() {
   ISO_NAME="XigmaNAS-${detected_train}"
   ISO_FILE="XigmaNAS-x64-LiveCD-${detected_build}.iso"
   ISO_URL="https://sourceforge.net/projects/xigmanas/files/XigmaNAS-${detected_train}/${detected_build}/${ISO_FILE}/download"
-  ISO_PATH="$ISO_DIR/$ISO_FILE"
   HN="XigmaNAS"
 }
 
@@ -175,7 +170,6 @@ function resolve_rockstor_iso() {
   ISO_NAME="Rockstor"
   ISO_FILE="$detected_file"
   ISO_URL="${base_url}/${ISO_FILE}"
-  ISO_PATH="$ISO_DIR/$ISO_FILE"
   HN="Rockstor"
 }
 
@@ -199,7 +193,6 @@ function resolve_fygoos_iso() {
   ISO_NAME="FygoOS ${detected_ver}"
   ISO_FILE="$detected_file"
   ISO_URL="${base_url}/${ISO_FILE}"
-  ISO_PATH="$ISO_DIR/$ISO_FILE"
   HN="FygoOS"
 }
 
@@ -297,6 +290,7 @@ function select_nas_iso() {
       ;;
   esac
 
-  export ISO_NAME ISO_URL ISO_FILE ISO_PATH HN
+  iso_select_download "$ISO_FILE" ISO_VOLID ISO_PATH || return 1
+  export ISO_NAME ISO_URL ISO_FILE ISO_PATH ISO_VOLID HN
   return 0
 }

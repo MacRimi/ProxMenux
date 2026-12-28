@@ -95,6 +95,8 @@
     "twoColTipOutro": "På mobilen förblir raden hoptryckt. HA:s automatiska layout utan horizontal-stack anpassar sig bättre till smala skärmar.",
     "step6Title": "6 · Automationer",
     "step6Body": "Tre automationer för vanliga reaktioner: ersätt <code>notify.mobile_app_&lt;your_phone&gt;</code> med den aviseringstjänst du använder.",
+    "lxcUpdatesTitle": "7 · Sensorer för LXC-uppdateringar",
+    "lxcUpdatesBody": "<code>/api/vms</code> returnerar även det sparade uppdateringsläget för varje LXC, beskrivet i <link>API-referensen</link>. Blocket nedan lägger till två sensorer: antalet tillgängliga uppdateringar av program och Docker-avbilder i LXC-containrarna och antalet LXC med väntande operativsystempaket. Program markerade med <strong>Uteslut från LXC-uppdateringsräknaren</strong> räknas inte. Blocket läggs till som ytterligare ett element i <code>rest:</code>-listan från steg 2, eller så flyttas dess två sensorer till Block 3 så att <code>/api/vms</code> bara hämtas en gång. En <code>read_only</code>-token räcker.",
     "logoTitle": "Om ProxMenux logotyp",
     "logoBody": "picture-entity-kortet hämtar den officiella logotypen från <a1>dashboardicons.com</a1>, ett gratis ikonbibliotek för självhostade översikter. Posten finns på <a2>dashboardicons.com/icons/external/proxmenux</a2>. Home Assistant hämtar SVG:n via HTTPS vid första visningen och cachar den.",
     "logoBrokenTitle": "Om logokortet visar en bruten bild",

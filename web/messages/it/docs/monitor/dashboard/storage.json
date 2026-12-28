@@ -67,7 +67,7 @@
   },
   "zfs": {
     "heading": "Scheda Pool ZFS",
-    "intro": "Compare solo se ZFS è installato e c’è almeno un pool. Ogni riga mostra un pool con stato, dimensione, spazio allocato e libero e icona di stato:",
+    "intro": "Compare solo se ZFS è installato e c’è almeno un pool. Il riepilogo dello spazio di archiviazione e questa scheda mostrano la dimensione totale, lo spazio allocato e quello libero di tutti i pool ZFS importati, inclusi quelli non configurati come storage in Proxmox. I totali compaiono separatamente quando sono disponibili i dati di tutti i pool. Ogni riga mostra un pool con stato, dimensione, spazio allocato e libero e icona di stato:",
     "items": [
       "<strong>ONLINE</strong> — verde. Tutto sano.",
       "<strong>DEGRADED</strong> — giallo. Il pool fornisce dati, ma almeno un dispositivo non è disponibile; occorre gestirne la sostituzione.",

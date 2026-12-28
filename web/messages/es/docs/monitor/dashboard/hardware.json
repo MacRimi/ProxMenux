@@ -224,6 +224,11 @@
         "tail": " — lo que el conmutador de modo inline en cada tarjeta de GPU le hace al host."
       },
       {
+        "label": "SR-IOV en la iGPU Intel",
+        "href": "/docs/hardware/igpu-sriov",
+        "tail": " — lo que las acciones de SR-IOV de la tarjeta de la iGPU Intel cambian en el host."
+      },
+      {
         "label": "Instalar Coral TPU en el host",
         "href": "/docs/hardware/install-coral-tpu-host",
         "tail": " — instalación del módulo del kernel y runtime de Coral."

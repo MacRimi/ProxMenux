@@ -91,7 +91,7 @@
       "imageAlt": "Erbjudande om lägesbyte för en GPU bunden till vfio-pci",
       "intro": "Tre kontroller, som alla kan blockera eller omdirigera dig:",
       "items": [
-        "<strong>SR-IOV-kontroll.</strong> Guiden blockerar en VF eller PF med aktiva VF:er. Det beror på dess breda enhetsval och är inget allmänt förbud i LXC. Konfigurera dessa enheter separat.",
+        "<strong>SR-IOV-kontroll.</strong> Guiden blockerar en VF eller PF med aktiva VF:er. Det beror på dess breda enhetsval och är inget allmänt förbud i LXC. Konfigurera dessa enheter separat. Undantaget är den Intel-iGPU som hanteras av <sriovLink>SR-IOV för Intel-iGPU</sriovLink>: containern får den fysiska iGPU:ns noder, aldrig en VF:s.",
         "<strong>Bunden till vfio-pci.</strong> Den vanliga drivrutinen kan inte skapa <code>/dev/dri/*</code> eller <code>/dev/nvidia*</code>. <switchLink>Byt GPU-läge</switchLink> erbjuds; följ anvisningarna om omstart och återkom sedan.",
         "<strong>Redan konfigurerad.</strong> Om alla enheter finns avslutas skriptet utan att installera om bibliotek. Fortsätter bara med valda familjer som saknas."
       ]
@@ -174,6 +174,11 @@
         "label": "Byt GPU-läge (VM ↔ LXC)",
         "href": "/docs/hardware/switch-gpu-mode",
         "tail": " — växla GPU:n mellan LXC-delning och VM-tilldelning."
+      },
+      {
+        "label": "SR-IOV för Intel-iGPU",
+        "href": "/docs/hardware/igpu-sriov",
+        "tail": " — virtuella GPU:er för VM:er medan containrar fortsätter att dela den fysiska iGPU:n."
       },
       {
         "label": "GPU Passthrough kommandon",

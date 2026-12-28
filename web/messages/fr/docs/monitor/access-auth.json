@@ -229,8 +229,8 @@
     "customIntro": "Un profil personnalisé combine au moins une zone avec l'une des cinq actions. L'administration ne fait pas partie d'un profil personnalisé.",
     "actionItems": [
       "<strong>Exécuter des scripts et des outils</strong> : ProxMenux scripts, Lynis, tests SMART, exécutions d'audit et déploiements d'applications.",
-      "documentation technique ProxMenux pour les utilisateurs de Proxmox VE.Conservez les noms de produits, les commandes, les chemins, les variables et les espaces réservés. Traduction : <strong>Contrôler les VM et les LXC</strong> : démarrez, arrêtez et modifiez les invités et leurs applications.",
-      "<strong>Gérer les sauvegardes</strong> : tâches de sauvegarde de l'hôte et des invités, serveurs PBS, restaurations et téléchargements d'archives.",
+      "<strong>Contrôler les VM et les LXC</strong> : démarrez, arrêtez et modifiez les invités et leurs applications.",
+      "<strong>Gérer les sauvegardes</strong> : tâches de sauvegarde de l'hôte et des invités, envoyées vers les destinations configurées par un administrateur. Ajouter ou supprimer des destinations et des connexions PBS, restaurer ou télécharger une sauvegarde de l'hôte, et configurer, modifier, supprimer ou télécharger la clé de chiffrement PBS sont réservés aux administrateurs.",
       "<strong>Mettre à jour</strong> : mises à jour de l'hôte, de ProxMenux, de LXC et des applications.",
       "<strong>Ouvrir des terminaux</strong> : terminaux de l'hôte, de LXC et des VM."
     ],
@@ -427,7 +427,8 @@
     ],
     "flowBody": "La connexion utilise le flux de code d'autorisation avec PKCE (<code>S256</code>) et un nom occasionnel, et accepte les jetons d'identification signés avec <code>RS256</code> ou <code>ES256</code>.Le rappel remet au navigateur un code à usage unique, valable 30 secondes, que seul le navigateur qui a démarré la connexion peut échanger pour une session. La session appartient à l'identité <code>oidc:&lt;sub&gt;</code> et possède le profil de son sujet. Le certificat du fournisseur est vérifié par rapport au magasin CA de l'hôte (<code>/etc/ssl/certs/ca-certificates.crt</code>) ;un fournisseur avec un certificat d'une autorité de certification interne a besoin que cette autorité de certification soit ajoutée avec <code>update-ca-certificates</code>.",
     "saveTitle": "L'enregistrement des paramètres met fin aux sessions OIDC",
-    "saveBody": "Chaque enregistrement des paramètres de OpenID Connect, une modification de profil incluse, met fin à toutes les sessions OIDC ouvertes et les nouveaux paramètres s'appliquent à partir de la prochaine connexion. Supprimer un sujet de la liste met fin à son accès."
+    "saveBody": "Chaque enregistrement des paramètres de OpenID Connect, une modification de profil incluse, met fin à toutes les sessions OIDC ouvertes et les nouveaux paramètres s'appliquent à partir de la prochaine connexion. Supprimer un sujet de la liste met fin à son accès.",
+    "onlyBody": "Après vous être connecté comme administrateur via OIDC, vous pouvez activer séparément <strong>Exiger OpenID Connect</strong>. Le compte local et son second facteur sont conservés. Cette option bloque la connexion par mot de passe local et via Proxmox, y compris les tickets. Les jetons d’API restent valides. Pour modifier le fournisseur ou récupérer l’accès, désactivez cette option ici ou choisissez Paramètres → Rétablir la connexion au Monitor par mot de passe sur l’hôte."
   },
   "https": {
     "heading": "HTTPS",
@@ -441,10 +442,10 @@
   },
   "gateway": {
     "heading": "Passerelle sécurisée (Tailscale)",
-    "intro": "Un proxy inverse permet l’accès distant. <strong>Secure Gateway</strong> évite d’exposer TCP 8008 : il déploie un LXC Alpine exécutant <a>Tailscale</a> comme routeur de sous-réseau. L’accès à l’IP LAN de l’hôte dépend des routes approuvées et des règles d’accès du tailnet.",
+    "intro": "Un proxy inverse permet l’accès distant. <strong>Secure Gateway</strong> évite d’exposer TCP 8008 : il déploie un conteneur exécutant <a>Tailscale</a> comme routeur de sous-réseau, par défaut un LXC Alpine, ou l’app OCI officielle de Tailscale. L’accès à l’IP LAN de l’hôte dépend des routes approuvées et des règles d’accès du tailnet.",
     "calloutTitle": "Pourquoi c'est pratique",
     "calloutBody": "Utilisez l’URL LAN <code>http://&lt;proxmox-lan-ip&gt;:8008</code> via la route approuvée. Les routeurs Tailscale utilisent SNAT par défaut : Monitor voit généralement l’IP LAN de la passerelle, et non l’IP <code>100.x.y.z</code> du client. Journaux et Fail2Ban identifient l’adresse source reçue par l’hôte.",
-    "deployBody": "Sur un écran, choisissez le stockage LXC, collez une clé Tailscale créée sur <a>login.tailscale.com/admin/settings/keys</a>, choisissez les sous-réseaux et déployez. Le LXC s’initialise en environ 30 secondes et rejoint le tailnet.",
+    "deployBody": "L’assistant demande une clé Tailscale créée sur <a>login.tailscale.com/admin/settings/keys</a>, les sous-réseaux à annoncer et le type de conteneur. Le LXC Alpine par défaut est créé sur le stockage choisi, s’initialise en environ 30 secondes et rejoint le tailnet. Avec l’app OCI officielle de Tailscale, l’installateur d’OCI manager s’exécute dans un terminal, puis Monitor connecte le nœud avec la même clé et les mêmes options.",
     "outro": "Déploiement, routes de sous-réseau, ACL Tailscale et mode Exit Node sont détaillés dans <link>Tableau de bord → Sécurité → Secure Gateway</link>, où se trouve aussi l’assistant. Cette page décrit l’accès."
   },
   "proxy": {

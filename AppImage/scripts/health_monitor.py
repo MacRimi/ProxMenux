@@ -5426,7 +5426,7 @@ class HealthMonitor:
                     # Cache expired or first run - read full 24h logs
                     result = subprocess.run(
                         ['journalctl', '--since', '24 hours ago', '--no-pager',
-                         '-g', 'authentication failure|failed password|invalid user',
+                         '-g', 'authentication failure|failed password|failed keyboard-interactive/pam',
                          '--output=cat', '-n', '5000'],
                         capture_output=True,
                         text=True,
@@ -5435,10 +5435,10 @@ class HealthMonitor:
                     
                     failed_logins = 0
                     if result.returncode == 0:
-                        for line in result.stdout.split('\n'):
-                            line_lower = line.lower()
-                            if 'authentication failure' in line_lower or 'failed password' in line_lower or 'invalid user' in line_lower:
-                                failed_logins += 1
+                        from notification_events import JournalWatcher
+                        # Only the live watcher can correlate a Monitor sign-in with its local API call.
+                        failed_logins = sum(JournalWatcher.parse_auth_failure(line) is not None
+                                            for line in result.stdout.split('\n'))
                     
                     # Cache the result
                     self._journalctl_24h_cache = {'count': failed_logins, 'time': current_time}

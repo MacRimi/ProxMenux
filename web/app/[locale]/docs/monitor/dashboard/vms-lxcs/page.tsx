@@ -31,7 +31,7 @@ export default async function VmsLxcsTabPage({
   const messages = (await getMessages({ locale })) as unknown as {
     docs: { monitor: { dashboard: { vmsLxcs: {
       topRow: { memoryItems: string[] }
-      inventory: { rows: string[] }
+      inventory: { rows: string[]; columnsItems: string[] }
       drillIn: {
         liveItems: string[]
         ioItems: string[]
@@ -49,6 +49,7 @@ export default async function VmsLxcsTabPage({
   const v = messages.docs.monitor.dashboard.vmsLxcs
   const memoryItems = v.topRow.memoryItems
   const inventoryRows = v.inventory.rows
+  const inventoryColumnItems = v.inventory.columnsItems
   const liveItems = v.drillIn.liveItems
   const ioItems = v.drillIn.ioItems
   const resourcesParts = v.drillIn.resourcesParts
@@ -168,6 +169,16 @@ export default async function VmsLxcsTabPage({
         ))}
       </ul>
       <p className="mb-6 text-gray-800 leading-relaxed">{t("inventory.clickHint")}</p>
+
+      <h3 className="text-lg font-semibold mt-8 mb-2 text-gray-900">{t("inventory.columnsTitle")}</h3>
+      <p className="mb-4 text-gray-800 leading-relaxed">
+        {t.rich("inventory.columnsBody", { strong, em, code })}
+      </p>
+      <ul className="list-disc pl-6 mb-6 text-gray-800 leading-relaxed space-y-1">
+        {inventoryColumnItems.map((_, idx) => (
+          <li key={idx}>{t.rich(`inventory.columnsItems.${idx}`, { strong, em, code })}</li>
+        ))}
+      </ul>
 
       <Callout variant="tip" title={t("inventory.mobileTitle")}>
         {t("inventory.mobileBody")}

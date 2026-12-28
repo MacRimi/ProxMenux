@@ -100,6 +100,27 @@
       }
     ]
   },
+  "hostUpdates": {
+    "heading": "Mises à jour des paquets de l’hôte",
+    "intro": "<code>GET /api/system/updates</code> lit les listes de paquets déjà enregistrées sur l’hôte et n’interroge pas les dépôts. <code>POST /api/system/updates/refresh-check</code> actualise ces listes avec <code>apt-get update</code> en arrière-plan, de sorte que la lecture suivante inclut les paquets publiés depuis l’actualisation précédente. Les routes d’actualisation exigent la permission <code>update</code>, que les jetons <code>read_only</code> n’ont pas.",
+    "rows": [
+      {
+        "endpoint": "/api/system/updates",
+        "method": "GET",
+        "use": "Paquets en attente sur l’hôte. Réponse : <code>count</code>, le nombre de paquets que <code>apt-get dist-upgrade</code> mettrait à jour ou installerait, et <code>packages</code>, chacun avec <code>name</code>, <code>installed</code>, <code>version</code> et <code>origin</code>. Rien n’est installé."
+      },
+      {
+        "endpoint": "/api/system/updates/refresh-check",
+        "method": "POST",
+        "use": "Actualise les listes de paquets de l’hôte (<code>apt-get update</code>) en arrière-plan. Renvoie HTTP 202 avec <code>job_id</code>, HTTP 429 si une actualisation est déjà en cours et HTTP 409 si apt est verrouillé par un autre processus."
+      },
+      {
+        "endpoint": "/api/system/updates/refresh-check/<job_id>",
+        "method": "GET",
+        "use": "État d’une actualisation. Réponse : <code>state</code> (<code>running</code>, <code>done</code> ou <code>failed</code>), <code>error</code>, <code>count</code> et <code>packages</code>, ces deux derniers avec la même signification que dans <code>GET /api/system/updates</code>."
+      }
+    ]
+  },
   "actions": {
     "heading": "Actions du système",
     "intro": "Ces actions asynchrones utilisent des unités systemd temporaires. Avec authentification active, leurs écritures exigent <code>full_admin</code> ; <code>read_only</code> peut consulter <code>.../status</code>. Un lancement accepté renvoie HTTP 202 et l’état ; consultez <code>.../status</code> pour la progression. Le contrôle des invités et les sauvegardes ont d’autres réponses, décrites plus bas.",
@@ -167,7 +188,7 @@
       {
         "endpoint": "/api/vms/<vmid>/backups",
         "method": "GET",
-        "use": "Liste les sauvegardes précédentes d’une VM ou d’un LXC sur les stockages accessibles."
+        "use": "Liste les sauvegardes précédentes d’une VM ou d’un LXC sur les stockages accessibles. Seules les sauvegardes PBS contiennent le champ verification (ok, failed ou unknown). Utilisez ?fresh=1 pour ignorer le cache."
       }
     ],
     "syncVsAsyncTitle": "Deux types d’actions",
@@ -349,6 +370,11 @@
         "use": "Séries temporelles CPU, mémoire et E/S disque d’un invité (RRD)."
       },
       {
+        "endpoint": "/api/qemu/<vmid>/journal",
+        "method": "GET",
+        "use": "Réservé aux administrateurs connectés. Récupérez le jeton d’instance auprès de l’hôte, puis utilisez-le dans <code>?key=journal&instance=TOKEN</code> pour lire le journal de la VM Linux via l’agent invité QEMU."
+      },
+      {
         "endpoint": "/api/vms/<vmid>/logs",
         "method": "GET",
         "use": "Journaux des tâches récentes de cet invité."
@@ -356,7 +382,17 @@
       {
         "endpoint": "/api/vms/<vmid>/backups",
         "method": "GET",
-        "use": "Sauvegardes conservées pour cet invité."
+        "use": "Sauvegardes conservées pour cet invité. Si la réponse contient <code>incomplete: true</code>, des sauvegardes peuvent manquer même si <code>total</code> vaut zéro. Réessayez avec <code>?fresh=1</code>."
+      },
+      {
+        "endpoint": "/api/vms/<vmid>/backups/packages",
+        "method": "GET",
+        "use": "Connexion administrateur requise. Indiquez storage et volid pour une sauvegarde correspondant au LXC. Renvoie les opérations récentes de dpkg après la sauvegarde."
+      },
+      {
+        "endpoint": "/api/vms/<vmid>/backups/compare",
+        "method": "GET",
+        "use": "Compare une sauvegarde aux paramètres actuels ou à une autre sauvegarde. Nécessite le droit de sauvegarde et les paramètres kind (lxc ou qemu), storage et volid. Pour comparer avec une seconde sauvegarde plutôt qu’avec les paramètres actuels, renseignez à la fois target_storage et target_volid. Renvoie uniquement les noms des paramètres ajoutés, modifiés et supprimés. L’identité est vérifiée avec meta.uid ou, sur les anciens systèmes, avec la date de création (meta.ctime), moins fiable. Sans ces informations, la comparaison est indisponible."
       },
       {
         "endpoint": "/api/vms/<vmid>/control",
@@ -378,7 +414,16 @@
         "method": "GET",
         "use": "Métriques agrégées du nœud en séries RRD."
       }
-    ]
+    ],
+    "lxcUpdatesTitle": "Champs de mises à jour des LXC",
+    "lxcUpdatesIntro": "Chaque ligne LXC de <code>GET /api/vms</code> peut contenir trois champs facultatifs avec l’état des mises à jour déjà enregistré par le Monitor. La requête se limite à lire cet état : elle n’exécute aucune vérification dans le conteneur et n’interroge aucun registre. Un champ absent signifie qu’aucune donnée de ce type n’est enregistrée pour le conteneur.",
+    "lxcUpdatesItems": [
+      "<code>update_check</code> : paquets du système d’exploitation du conteneur. Clés principales : <code>available</code>, <code>count</code>, <code>security_count</code>, <code>packages</code> (jusqu’à 30 entrées avec <code>name</code>, <code>current</code>, <code>latest</code> et <code>security</code>), <code>last_check</code>, <code>stale</code>, <code>error</code> et <code>is_oci_lxc</code>.",
+      "<code>app_watches</code> : applications enregistrées dans l’onglet App du conteneur, y compris celles installées et gérées par ProxMenux. Clés principales de chaque entrée : <code>id</code>, <code>name</code>, <code>helper_slug</code>, <code>container_name</code>, <code>installed_version</code>, <code>latest_version</code>, <code>update_available</code>, <code>checked_at</code>, <code>error</code>, <code>update_via</code> et <code>exclude_from_badge</code>. Si <code>update_via</code> vaut <code>docker</code>, consultez <code>docker_update_available</code> et <code>docker_available_version</code> pour l’image indiquée dans <code>docker_image_reference</code>.",
+      "<code>docker_inventory</code> : images Docker du conteneur, présent lorsque Docker ou une application mise à jour par Docker est enregistré. Clés principales : <code>available</code>, <code>update_count</code>, <code>checked_at</code>, <code>error</code> et <code>images</code>, chaque image avec <code>reference</code>, <code>installed_version</code>, <code>available_version</code>, <code>update_available</code>, <code>used_by</code> et <code>pinned</code>."
+    ],
+    "lxcUpdatesNote": "<code>update_available</code> vaut <code>null</code> lorsque la dernière vérification n’a pas pu déterminer si une mise à jour existe, par exemple lorsqu’un registre refuse la requête. Exemple abrégé d’une ligne LXC :",
+    "lxcUpdatesCode": "{\n  \"vmid\": 105,\n  \"type\": \"lxc\",\n  \"name\": \"media\",\n  \"status\": \"running\",\n  \"update_check\": {\n    \"available\": true,\n    \"count\": 3,\n    \"security_count\": 1,\n    \"packages\": [\n      { \"name\": \"openssl\", \"current\": \"3.0.15-1\", \"latest\": \"3.0.16-1\", \"security\": true }\n    ],\n    \"last_check\": \"2026-01-15T04:12:08Z\",\n    \"stale\": false,\n    \"error\": null,\n    \"is_oci_lxc\": false\n  },\n  \"app_watches\": [\n    {\n      \"id\": \"61c3cf15e4e3\",\n      \"name\": \"Jellyfin\",\n      \"helper_slug\": \"jellyfin\",\n      \"installed_via\": \"docker_label\",\n      \"container_name\": \"jellyfin\",\n      \"installed_version\": \"10.10.6\",\n      \"latest_version\": null,\n      \"update_available\": null,\n      \"checked_at\": \"2026-01-15T04:12:30Z\",\n      \"error\": null,\n      \"update_via\": \"docker\",\n      \"docker_image_reference\": \"lscr.io/linuxserver/jellyfin:latest\",\n      \"docker_update_available\": true,\n      \"docker_available_version\": \"10.10.7\",\n      \"exclude_from_badge\": false\n    }\n  ],\n  \"docker_inventory\": {\n    \"available\": true,\n    \"update_count\": 1,\n    \"checked_at\": \"2026-01-15T04:13:02Z\",\n    \"error\": null,\n    \"images\": [\n      {\n        \"reference\": \"lscr.io/linuxserver/jellyfin:latest\",\n        \"installed_version\": \"10.10.6\",\n        \"available_version\": \"10.10.7\",\n        \"update_available\": true,\n        \"used_by\": [\"jellyfin\"],\n        \"pinned\": false\n      }\n    ]\n  }\n}"
   },
   "backups": {
     "heading": "Sauvegardes",
@@ -411,7 +456,7 @@
       {
         "endpoint": "/api/events",
         "method": "GET",
-        "use": "Tâches et événements récents du cluster Proxmox issus de <code>pvesh get /cluster/tasks</code>. Demande : <code>?limit=</code> (50 par défaut)."
+        "use": "Tâches et événements récents du cluster Proxmox issus de <code>pvesh get /cluster/tasks</code>. Demande : <code>?limit=</code> (50 par défaut). Le paramètre facultatif <code>since_days</code> (1 à 90) filtre les tâches selon leur heure de début avant application de la limite."
       },
       {
         "endpoint": "/api/task-log/<upid>",
@@ -523,12 +568,27 @@
         "endpoint": "/api/security/tools",
         "method": "GET",
         "use": "Détectez quels outils de sécurité optionnels (Fail2Ban, Lynis) sont installés."
+      },
+      {
+        "endpoint": "/api/oci/oci-gateway",
+        "method": "GET",
+        "use": "Passerelles OCI de Secure Gateway du nœud. Réponse : <code>available</code> (prise en charge d’OCI sur le nœud), <code>gateways</code>, une entrée par passerelle OCI, et <code>gateway</code>, la première entrée ou <code>null</code>. Chaque entrée comporte <code>variant</code>, <code>official</code> pour l’image officielle de Tailscale installée par l’assistant Secure Gateway ou <code>catalog</code> pour l’app Tailscale de l’onglet Catalogue, ainsi que <code>vmid</code>, <code>hostname</code>, <code>image</code>, <code>state</code>, <code>onboot</code>, <code>tailscale</code> et <code>update</code>. Chaque entrée comporte aussi <code>stopped</code>, <code>true</code> lorsque Tailscale est connecté mais arrêté dans le conteneur, et <code>settings_drift</code>, <code>null</code> ou <code>'{'fields'}'</code> (<code>hostname</code>, <code>routes</code>, <code>exit_node</code>, <code>accept_routes</code>) avec les paramètres enregistrés de la passerelle que Tailscale n’a plus. Chaque entrée contient aussi <code>saved_settings</code>, <code>null</code> ou <code>'{'hostname, advertise_routes, exit_node, accept_routes'}'</code> avec les paramètres de la dernière connexion réussie de cette installation, que l’assistant de <em>Connecter</em> préremplit ; la clé d’authentification n’y figure jamais. <code>?force=1</code> vérifie à nouveau l’image auprès du registre. Les routes <code>POST</code> <code>…/connect</code> et <code>…/update-auth-key</code> de chaque passerelle nécessitent la permission <code>admin</code> ; <code>update-auth-key</code> répond avec le code <code>login_once</code> pour une passerelle <code>official</code> dont la session est ouverte."
+      },
+      {
+        "endpoint": "/api/oci/oci-gateway/<vmid>/apply-settings",
+        "method": "POST",
+        "use": "Ramène une passerelle OCI connectée à ses paramètres enregistrés ; nécessite la permission <code>admin</code> et ne prend pas de corps. Lorsque Tailscale est en marche, elle applique le nom d’hôte, les routes annoncées, l’exit node et l’acceptation des routes avec <code>tailscale set</code> ; lorsque Tailscale est arrêté, elle le redémarre avec ces paramètres et sans clé d’authentification. Sans paramètres enregistrés, elle conserve les paramètres actuels de Tailscale. Réponse : <code>'{'success, message, state'}'</code>. Refusée avec HTTP 409 et le code <code>not_logged_in</code> (Tailscale doit ouvrir une session : utilisez <code>…/connect</code>) ou <code>busy</code>, ou avec HTTP 400 et le code <code>not_running</code>, <code>not_a_gateway</code>, <code>no_settings</code>, <code>apply_failed</code> ou <code>tailscale_not_answering</code>."
       }
     ]
   },
   "proxmenuxIntegration": {
     "heading": "Intégration ProxMenux",
     "rows": [
+      {
+        "endpoint": "/api/catalog/oci-install-plan",
+        "method": "GET",
+        "use": "Vérifie jusqu’à 50 applications OCI sur ce nœud sans enregistrer la sélection ni lancer d’installation. Nécessite l’accès à Menux et l’autorisation <code>execute</code>. Répétez <code>item</code> pour chaque clé du catalogue, par exemple <code>?item=oci:gotify&item=oci:immich</code>. Chaque entrée de <code>items</code> contient la clé d’origine <code>key</code> et son état <code>status</code> (<code>installed</code>, <code>duplicate</code>, <code>unavailable</code> ou <code>needs_input</code>). Seul le dernier groupe figure dans <code>interactive</code>, dans l’ordre de sélection. Même avec les réglages par défaut, l’assistant demande des informations. HTTP 400 indique une sélection incorrecte et 503 un échec de la vérification de l’inventaire ou du catalogue."
+      },
       {
         "endpoint": "/api/proxmenux/update-status",
         "method": "GET",

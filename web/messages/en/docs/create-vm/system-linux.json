@@ -141,7 +141,7 @@
   "installOptions": {
     "heading": "Linux installation options",
     "officialHeading": "Official ISO (traditional install)",
-    "officialBody": "ProxMenux ships with a curated list of official Linux ISOs. Pick one and the script downloads it straight from the upstream mirror into <code>/var/lib/vz/template/iso</code>, then attaches it to the VM.",
+    "officialBody": "Select an official Linux ISO. If several active Proxmox storage locations support ISOs, choose one. ProxMenux reuses an existing image there or downloads it directly to that storage before attaching it to the VM.",
     "officialImageAlt": "Linux distribution selection",
     "officialImageCaption": "Linux distribution selection",
     "localHeading": "Local ISO",

@@ -30,6 +30,8 @@ from pathlib import Path
 from typing import Any, Callable, Optional
 
 import audit_store
+import audit_lxc
+import audit_vm
 import disk_identity
 
 # Report areas. These group the categories `health_monitor` already emits
@@ -114,6 +116,11 @@ class AuditContext:
     """Lazily collects each source once and shares it across checks."""
 
     def __init__(self, run_lynis: bool = False):
+        self.lxc_targets: dict[int, str] = {}
+        self.vm_targets: dict[int, str] = {}
+        self.vm_lynis: set[int] = set()
+        self.lxc_tls: set[int] = set()
+        self.lxc_activity: dict[str, Optional[dict]] = {}
         self._cache: dict[str, Any] = {}
         self._source_info = {}
         self._dependencies = {}
@@ -521,14 +528,27 @@ class AuditContext:
         except ValueError:
             version = None
         rc, pve = self.run(["pveversion"], timeout=5)
-        return {"host": self.node, "kernel": os.uname().release,
+        result = {"host": self.node, "kernel": os.uname().release,
                 "boot_id": local("/proc/sys/kernel/random/boot_id"),
                 "proxmenux_version": version, "pve_version": pve.strip() if rc == 0 else None,
-                "catalog_version": CATALOG_VERSION, "scope": "local node; no guest interior probes",
+                "catalog_version": CATALOG_VERSION,
+                "scope": ("local node; selected LXC packages, release support, systemd services, OOM kills, wildcard TCP listeners, empty password statuses, nftables input, global SSH root policy and counts of recent failure messages tagged as OpenSSH" if self.lxc_targets
+                          else "local node; no guest interior probes"),
+                **({"lxc_kernel_targets": {str(k): v for k, v in self.lxc_targets.items()}}
+                   if self.lxc_targets else {}),
                 "checks": [c.check_id for c in checks],
                 "policy": self.policy.describe(),
                 "health_snapshot": self.monitor_snapshot.get("health"),
                 "health_collected_at": self.monitor_snapshot.get("health_collected_at")}
+        if self.lxc_targets:
+            result["scope"] += ", Fail2ban service state and jail/ban counts, existing Lynis report summaries"
+        if self.vm_targets:
+            result["scope"] = "local node; selected VM release support, failed systemd services and repeated restart attempts via QEMU guest agent"
+            result["vm_targets"] = {str(k): v for k, v in self.vm_targets.items()}
+            if self.vm_lynis:
+                result["scope"] += ", optional existing VM Lynis report summaries"
+                result["vm_lynis_targets"] = {str(k): self.vm_targets[k] for k in self.vm_lynis}
+        return result
 
 
 # ---------------------------------------------------------------------------
@@ -569,7 +589,7 @@ def _classification_of(result: dict, check: "Check") -> str:
 
 def run_assessment(profile: str = "full",
                    only_areas: Optional[set[str]] = None, *, run_id=None,
-                   progress=None, run_lynis: bool = False) -> str:
+                   progress=None, run_lynis: bool = False, lxc_targets=None, vm_targets=None) -> str:
     """Evaluate every registered check and persist the result.
 
     A check that raises is recorded as unverified with the error kept
@@ -587,8 +607,27 @@ def run_assessment(profile: str = "full",
     if only_areas is not None:
         checks = [c for c in checks if c.area in only_areas]
     ctx = AuditContext(run_lynis=run_lynis)
+    if vm_targets is not None:
+        if lxc_targets is not None:
+            raise ValueError("Choose one guest type per assessment")
+        ctx.vm_targets = audit_vm.selection(vm_targets, profile, only_areas)
+        ctx.vm_lynis = {item["vmid"] for item in vm_targets if item.get("lynis_report")}
+        if not ctx.vm_lynis:
+            checks = [c for c in checks if c.check_id != audit_vm.LYNIS]
+    else:
+        checks = [c for c in checks if c.check_id not in audit_vm.CHECKS]
+    if lxc_targets:
+        ctx.lxc_targets = audit_lxc.selection(lxc_targets, profile, only_areas)
+        ctx.lxc_tls = {item["vmid"] for item in lxc_targets if item.get("tls")}
+        ctx.lxc_activity = dict.fromkeys(map(str, ctx.lxc_targets))
+    else:
+        checks = [c for c in checks if c.check_id not in audit_lxc.CHECKS]
     exceptions = audit_store.active_exceptions()
     metadata = ctx.metadata(checks)
+    if ctx.lxc_targets:
+        metadata["scope"] += ", configuration and activity"
+        if ctx.lxc_tls:
+            metadata["scope"] += ", optional default TLS expiry"
     if run_id is None:
         run_id = audit_store.start_run(profile, metadata, len(checks))
     else:
@@ -685,6 +724,10 @@ def run_assessment(profile: str = "full",
     except Exception as exc:
         error = f"{type(exc).__name__}: {exc}"
 
+    if ctx.lxc_targets:
+        # Keep activity with its assessment, never as an accepted risk or a score.
+        metadata["lxc_activity"] = ctx.lxc_activity
+        audit_store.update_run_metadata(run_id, metadata, len(checks))
     audit_store.record_findings(run_id, findings)
     audit_store.finish_run(
         run_id, checks_total=len(findings), error=error,
@@ -726,6 +769,45 @@ def _against(current: dict, previous: dict) -> dict:
             "affected_count": _scope(current)}
 
 
+def _added_exclusions(before, after):
+    """Only compare complete coverage records. Never expose source paths in the delta."""
+    if not before or not after or not before.get("host") or before["host"] != after.get("host"):
+        return []
+
+    def volumes(record):
+        # noJobs reports keep exclusions in free-form evidence only.
+        if (record.get("incomplete") or record.get("summary_key") not in
+                ("covered", "excludedData", "uncovered", "uncoveredExpected")
+                or not isinstance(record.get("affected"), list)):
+            return None
+        found = set()
+        for row in record["affected"]:
+            if not isinstance(row, dict):
+                return None
+            if row.get("reason_key") != "dataExcludedFromBackup":
+                continue
+            kind, vmid, slot, source = (row.get(k) for k in ("type", "vmid", "volume", "source"))
+            if (kind not in ("lxc", "qemu") or type(vmid) is not int or not 100 <= vmid <= 999999999
+                    or not isinstance(slot, str) or not isinstance(source, str) or not source
+                    or not re.fullmatch(r"rootfs|mp[0-9]+" if kind == "lxc" else
+                                        r"(?:scsi|sata|ide|virtio)[0-9]+", slot)):
+                return None
+            found.add((kind, vmid, slot, source))
+        if record["summary_key"] == "excludedData":
+            params = record.get("summary_params")
+            if not found or not isinstance(params, dict) or params.get("count") != len(found):
+                return None
+        if record["summary_key"] == "covered" and found:
+            return None
+        return found
+
+    previous, current = volumes(before), volumes(after)
+    if previous is None or current is None:
+        return []
+    return [{"type": kind, "vmid": vmid, "volume": slot}
+            for kind, vmid, slot in sorted({item[:3] for item in current - previous})]
+
+
 def compare_runs(base_run: str, other_run: str) -> dict[str, list[dict]]:
     """Classify how findings moved between two runs.
 
@@ -752,6 +834,28 @@ def compare_runs(base_run: str, other_run: str) -> dict[str, list[dict]]:
     worse, better = [], []
     for check_id, current in other.items():
         previous = base.get(check_id)
+        selected_guest = check_id in audit_lxc.CHECKS or check_id in audit_vm.CHECKS
+        if selected_guest and previous:
+            # A different selection (including a reused VMID) cannot prove
+            # that the previously observed guest is now clean.
+            def targets(run):
+                key = "vm_targets" if check_id in audit_vm.CHECKS else "lxc_kernel_targets"
+                if check_id == audit_vm.LYNIS:
+                    key = "vm_lynis_targets"
+                return (audit_store.get_run(run) or {}).get("metadata", {}).get(key)
+            before, after = targets(base_run), targets(other_run)
+            if not before or before != after:
+                unverified.append(current)
+                continue
+            if check_id == audit_lxc.OOM:
+                # The kernel counter is monotonic for one cgroup. Losing
+                # evidence after a restart is not proof of a recovery.
+                def killed(finding):
+                    return {row.get("vmid") for row in finding.get("affected", [])
+                            if row.get("reason_key") == "lxcOomKilled"}
+                if killed(previous) - killed(current):
+                    unverified.append(current)
+                    continue
         was = previous["classification"] in problems if previous else False
         now = current["classification"] in problems
         if current["classification"] in (audit_store.CLASS_UNVERIFIED,
@@ -764,7 +868,11 @@ def compare_runs(base_run: str, other_run: str) -> dict[str, list[dict]]:
             new.append(current)
         elif now and was:
             moved = _movement(previous, current)
-            if moved > 0:
+            if (selected_guest and moved == 0
+                    and previous.get("scope") != current.get("scope")):
+                # Same warning count, different affected guests.
+                new.append(current)
+            elif moved > 0:
                 worse.append(_against(current, previous))
             elif moved < 0:
                 better.append(_against(current, previous))
@@ -787,6 +895,8 @@ def compare_runs(base_run: str, other_run: str) -> dict[str, list[dict]]:
     ]
 
     return {
+        "backup_exclusions": _added_exclusions(base.get("backup.guest_coverage"),
+                                               other.get("backup.guest_coverage")),
         "new": new,
         "worse": worse,
         "better": better,

@@ -10,6 +10,41 @@ export interface GuestBackup {
   date: string
   notes?: string
   protected?: boolean
+  verification?: "ok" | "failed" | "unknown"
+}
+
+export type BackupChanges = Record<"added" | "modified" | "removed", string[]>
+type BackupRef = Pick<GuestBackup, "storage" | "type" | "volid">
+
+export async function compareGuestBackup(
+  vmid: number, backup: BackupRef, signal: AbortSignal, target?: BackupRef,
+): Promise<BackupChanges> {
+  const query = new URLSearchParams({ kind: backup.type, storage: backup.storage, volid: backup.volid })
+  if (target) {
+    if (!target.storage || !target.volid || target.type !== backup.type || target.volid === backup.volid) {
+      throw new Error("comparisonUnavailable")
+    }
+    query.set("target_storage", target.storage)
+    query.set("target_volid", target.volid)
+  }
+  const result = await fetchApi<BackupChanges>(`/api/vms/${vmid}/backups/compare?${query}`, { signal })
+  // An incomplete response must never appear as an unchanged configuration.
+  for (const keys of [result.added, result.modified, result.removed]) {
+    if (!Array.isArray(keys) || keys.some(key => typeof key !== "string" || !key)) throw new Error("comparisonUnavailable")
+  }
+  return result
+}
+
+export interface PackageEvent { time: string; action: string; package: string }
+
+export async function packageHistory(vmid: number, backup: GuestBackup, signal: AbortSignal) {
+  const query = new URLSearchParams({ storage: backup.storage, volid: backup.volid })
+  const data = await fetchApi<{ timestamp: number; events: PackageEvent[] }>(
+    `/api/vms/${vmid}/backups/packages?${query}`, { signal })
+  if (data.timestamp !== backup.timestamp || !Array.isArray(data.events) || data.events.length > 200 ||
+      data.events.some(event => !event || typeof event.time !== "string" || typeof event.package !== "string" ||
+        !["install", "upgrade", "remove", "purge"].includes(event.action))) throw new Error("historyUnavailable")
+  return data.events
 }
 
 export interface BackupDeletionResult {

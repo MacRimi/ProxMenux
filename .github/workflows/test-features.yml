@@ -31,12 +31,14 @@ on:
       - 'AppImage/scripts/post_install_versions.py'
       - 'AppImage/scripts/flask_proxmenux_routes.py'
       - 'AppImage/scripts/guest_backup_archives.py'
+      - 'AppImage/scripts/lxc_files.py'
       - 'AppImage/scripts/flask_server.py'
       - 'AppImage/scripts/storage_usage.py'
       - 'AppImage/scripts/storage_cleanup.py'
       - 'AppImage/scripts/guest_exec.py'
       - 'AppImage/scripts/permissions.py'
       - 'AppImage/scripts/tests/test_storage_cleanup.py'
+      - 'AppImage/scripts/tests/test_zfs_pool_totals.py'
       - 'AppImage/scripts/tests/test_static_path_containment.py'
       - 'AppImage/scripts/ovs_topology.py'
       - 'AppImage/scripts/tests/test_ovs_topology.py'
@@ -107,12 +109,14 @@ on:
       - 'AppImage/scripts/post_install_versions.py'
       - 'AppImage/scripts/flask_proxmenux_routes.py'
       - 'AppImage/scripts/guest_backup_archives.py'
+      - 'AppImage/scripts/lxc_files.py'
       - 'AppImage/scripts/flask_server.py'
       - 'AppImage/scripts/storage_usage.py'
       - 'AppImage/scripts/storage_cleanup.py'
       - 'AppImage/scripts/guest_exec.py'
       - 'AppImage/scripts/permissions.py'
       - 'AppImage/scripts/tests/test_storage_cleanup.py'
+      - 'AppImage/scripts/tests/test_zfs_pool_totals.py'
       - 'AppImage/scripts/tests/test_static_path_containment.py'
       - 'AppImage/scripts/ovs_topology.py'
       - 'AppImage/scripts/tests/test_ovs_topology.py'
@@ -354,6 +358,8 @@ jobs:
         run: python -I -B -m unittest discover -s AppImage/scripts/tests -p test_storage_usage.py -v
       - name: Test selective cleanup with synthetic filesystems and guests
         run: python -I -B -m unittest discover -s AppImage/scripts/tests -p test_storage_cleanup.py -v
+      - name: Test combined ZFS pool space with synthetic zpool output
+        run: python -I -B -m unittest discover -s AppImage/scripts/tests -p test_zfs_pool_totals.py -v
       - name: Test local node lookup without Proxmox API commands
         run: python -I -B -m unittest discover -s AppImage/scripts/tests -p test_proxmox_node_name.py -v
       - name: Test notification configuration writes against a cluster filesystem fixture
@@ -388,6 +394,14 @@ jobs:
           python3 -m unittest discover -s oci/tests -p test_modify_review.py -v
           python3 -m unittest discover -s oci/tests -p test_modify_review_transaction.py -v
           python3 -m unittest discover -s oci/tests -p test_stage_release.py -v
+      - name: Run Tailscale recipe and GPU inventory regressions
+        env:
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: |
+          python3 -m unittest discover -s oci/tests -p test_tailscale_resources.py -v
+          python3 -m unittest discover -s oci/tests -p test_tailscale_entrypoint.py -v
+          python3 -m unittest discover -s oci/tests -p test_tailscale_gateway_recipe.py -v
+          python3 -m unittest discover -s oci/tests -p test_gpu_inventory_sriov.py -v
       - name: Run carried record, recovery and configuration cache regressions
         env:
           PYTHONDONTWRITEBYTECODE: '1'

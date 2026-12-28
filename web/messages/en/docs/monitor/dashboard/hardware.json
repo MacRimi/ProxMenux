@@ -224,6 +224,11 @@
         "tail": " — what the inline mode switch on each GPU card does to the host."
       },
       {
+        "label": "Intel iGPU SR-IOV",
+        "href": "/docs/hardware/igpu-sriov",
+        "tail": " — what the SR-IOV actions on the Intel iGPU card do to the host."
+      },
+      {
         "label": "Install Coral TPU on the Host",
         "href": "/docs/hardware/install-coral-tpu-host",
         "tail": " — the Coral kernel module / runtime install."

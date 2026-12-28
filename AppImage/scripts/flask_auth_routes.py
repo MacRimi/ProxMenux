@@ -71,8 +71,8 @@ auth_logger.addHandler(_auth_file_handler)
 # This sends to the systemd journal so notification_events.py can detect auth failures
 try:
     _auth_syslog_handler = logging.handlers.SysLogHandler(address='/dev/log', facility=logging.handlers.SysLogHandler.LOG_AUTH)
+    # The "proxmenux-auth: " tag is what the journal takes as the identifier.
     _auth_syslog_handler.setFormatter(logging.Formatter("proxmenux-auth: %(message)s"))
-    _auth_syslog_handler.ident = "proxmenux-auth"
     auth_logger.addHandler(_auth_syslog_handler)
 except Exception:
     pass  # Syslog may not be available in all environments
@@ -465,6 +465,8 @@ def auth_decline():
 def auth_login():
     """Authenticate user and return JWT token"""
     try:
+        if auth_manager.oidc_only():
+            return jsonify(success=False, error="oidc_only", message="Sign in with OpenID Connect."), 403
         # Application-level rate limit (5 tries per IP per 5 min). Hits BEFORE
         # auth so the cost of the attempt — bcrypt-equivalent password check
         # plus DB read — isn't paid by the attacker. Audit Tier 3 #21.
@@ -491,6 +493,9 @@ def auth_login():
         totp_token = data.get('totp_token')  # Optional 2FA token
 
         success, token, requires_totp, message = auth_manager.authenticate(username, password, totp_token)
+        # The policy may have changed during password verification.
+        if auth_manager.oidc_only():
+            return jsonify(success=False, error="oidc_only", message="Sign in with OpenID Connect."), 403
         
         if success:
             access_log.record("login", username, detail={"method": "local"})
@@ -636,7 +641,7 @@ def auth_change_password():
 # from the local Proxmox VE API. See pve_auth.py.
 
 def _pve_enabled():
-    return bool(auth_manager.load_auth_config().get("pve_auth"))
+    return auth_manager.pve_sign_in_enabled()
 
 
 def _pve_answer(result):
@@ -673,7 +678,8 @@ def pve_login():
             result = pve_auth.login(data.get("username"), data.get("password"), data.get("realm"))
     except pve_auth.PVEAuthError as exc:
         auth_logger.warning("authentication failure; rhost=%s user=%s", client_ip,
-                            str(data.get("username") or "unknown")[:80])
+                            pve_auth.userid(data.get("username"), data.get("realm"))
+                            or str(data.get("username") or "unknown")[:80])
         access_log.record("login", str(data.get("username") or "")[:80] or None,
                           detail={"method": "pve"}, ok=False)
         return jsonify({"success": False, "message": str(exc)}), 401
@@ -706,6 +712,8 @@ def pve_renew():
         return jsonify({"success": False}), 401
     try:
         return _pve_answer(pve_auth.renew(token))
+    except pve_auth.RenewalUnavailable:
+        return jsonify({"success": False}), 503
     except pve_auth.PVEAuthError:
         return jsonify({"success": False}), 401
 

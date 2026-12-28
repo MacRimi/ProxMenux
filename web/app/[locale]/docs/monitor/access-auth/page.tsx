@@ -673,6 +673,7 @@ curl -X DELETE http://<host>:8008/api/auth/api-tokens/<token-id> \\
       <Callout variant="info" title={t("oidc.saveTitle")}>
         {t("oidc.saveBody")}
       </Callout>
+      <p className="my-4 text-gray-800 leading-relaxed">{t.rich("oidc.onlyBody", { strong })}</p>
 
       <h2 id="https" className="text-2xl font-semibold mt-10 mb-4 text-gray-900">{t("https.heading")}</h2>
       <p className="mb-4 text-gray-800 leading-relaxed">{t("https.intro")}</p>

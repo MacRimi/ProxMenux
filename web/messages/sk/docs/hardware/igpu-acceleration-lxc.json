@@ -91,7 +91,7 @@
       "imageAlt": "Ponuka zmeny režimu GPU priradenej vfio-pci",
       "intro": "Tri kontroly, ktoré vás môžu blokovať alebo presmerovať:",
       "items": [
-        "<strong>Ochrana SR-IOV.</strong> Sprievodca blokuje VF alebo PF s aktívnymi VF. Je to obmedzenie širokého výberu zariadení, nie všeobecný zákaz v LXC. Tieto zariadenia nastavte samostatne.",
+        "<strong>Ochrana SR-IOV.</strong> Sprievodca blokuje VF alebo PF s aktívnymi VF. Je to obmedzenie širokého výberu zariadení, nie všeobecný zákaz v LXC. Tieto zariadenia nastavte samostatne. Výnimkou je Intel iGPU spravovaná cez <sriovLink>SR-IOV pre Intel iGPU</sriovLink>: kontajner dostane uzly fyzickej iGPU, nikdy uzly VF.",
         "<strong>Priradená vfio-pci.</strong> Natívny ovládač nevytvorí <code>/dev/dri/*</code> ani <code>/dev/nvidia*</code>. Ponúkne <switchLink>Zmeniť režim GPU</switchLink>; postupujte podľa pokynov na reštart a vráťte sa.",
         "<strong>Už nastavená.</strong> Ak sú všetky zariadenia prítomné, skončí bez preinštalovania knižníc. Pokračuje iba s chýbajúcimi vybranými rodinami."
       ]
@@ -174,6 +174,11 @@
         "label": "Zmeniť režim GPU (VM ↔ LXC)",
         "href": "/docs/hardware/switch-gpu-mode",
         "tail": " — prepnutie GPU medzi zdieľaním LXC a priradením VM."
+      },
+      {
+        "label": "SR-IOV pre Intel iGPU",
+        "href": "/docs/hardware/igpu-sriov",
+        "tail": " — virtuálne GPU pre VM, zatiaľ čo kontajnery naďalej zdieľajú fyzickú iGPU."
       },
       {
         "label": "GPU Prenosové príkazy",

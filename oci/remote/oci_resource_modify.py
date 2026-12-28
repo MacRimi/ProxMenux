@@ -18,7 +18,9 @@ def changes(record, candidate, config):
             or record['deployment'].get('stack_managed')
             or instances.identity(config) != record['installation_id']):
         return None
-    previous = transaction.with_default_healthcheck(copy.deepcopy(record))
+    # The record is compared in the form the candidate takes, so an older
+    # form of the same devices is not a change of its own.
+    previous = transaction.with_sound_nodes(transaction.with_default_healthcheck(copy.deepcopy(record)))
     candidate = transaction.with_default_healthcheck(copy.deepcopy(candidate))
     old, new = previous['deployment'], candidate['deployment']
     if previous['template'] != candidate['template'] or old.get('host_monitor'):

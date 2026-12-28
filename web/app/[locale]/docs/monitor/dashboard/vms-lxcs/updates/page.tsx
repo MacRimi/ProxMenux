@@ -49,6 +49,7 @@ export default async function UpdatesTabPage({
       options: { items: string[] }
       scheduled: { items: string[] }
       completion: { items: string[] }
+      freshness: { items: string[] }
       troubleshooting: { rows: ProblemRow[] }
     } } } }
   }
@@ -185,6 +186,10 @@ export default async function UpdatesTabPage({
       <h2 className="mt-10 mb-4 text-2xl font-semibold text-gray-900">{t("completion.heading")}</h2>
       <p className="text-gray-800">{t("completion.lead")}</p>
       {richList("completion.items", v.completion.items)}
+
+      <h2 className="mt-10 mb-4 text-2xl font-semibold text-gray-900">{t("freshness.heading")}</h2>
+      <p className="text-gray-800">{t("freshness.lead")}</p>
+      {richList("freshness.items", v.freshness.items)}
 
       <h2 className="mt-10 mb-4 text-2xl font-semibold text-gray-900">{t("troubleshooting.heading")}</h2>
       <div className="my-4 overflow-x-auto">

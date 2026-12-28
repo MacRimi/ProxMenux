@@ -10,7 +10,7 @@
   },
   "readOnly": {
     "title": "En skrivskyddad ögonblicksbild",
-    "body": "Alla paneler på fliken visar information. Åtgärder finns på länkade flikar: Lagring för diskhantering, VM och LXC för att starta eller stoppa gäster och Säkerhet för autentisering."
+    "body": "Förutom knappen Kontrollera nu, som bara uppdaterar paketlistorna utan att installera något, visar alla paneler på fliken information. Åtgärder finns på länkade flikar: Lagring för diskhantering, VM och LXC för att starta eller stoppa gäster och Säkerhet för autentisering."
   },
   "captureAlt": "Systemöversikt — fyra mätkort (CPU, minne, aktiva VM, temperatur), nodens mätvärdesdiagram och sammanfattningskort för lagring och nätverk",
   "captureCaption": "Systemöversikt, standardstartfliken. De fyra korten visar livevärden, diagrammet visar historik och de två nedersta korten sammanfattar lagring och nätverk.",
@@ -105,7 +105,8 @@
       "<strong>Nodens mätvärdesdiagram</strong> — laddas när det öppnas och när period eller språk ändras. Vid behov görs ett nytt försök efter 60 s.",
       "<strong>Lagringskort</strong> — uppdateras ungefär var 60:e sekund. SMART-data cachas längre; fliken Lagring begär en ny avläsning vid behov.",
       "<strong>Nätverkskort</strong> — sammanfattning var 59:e sekund och trafikdiagram var 60:e sekund för vald period.",
-      "<strong>Manuell uppdatering</strong> — knappen Uppdatera i rubriken laddar genast om alla paneler."
+      "<strong>Manuell uppdatering</strong> — knappen Uppdatera i rubriken laddar genast om alla paneler.",
+      "<strong>Tillgängliga uppdateringar</strong> — antalet i kortet Systeminformation följer paketlistorna som Proxmox uppdaterar en gång per dag; <strong>Kontrollera nu</strong>, bredvid antalet och i paketlistan, uppdaterar dem vid behov för profiler med uppdateringsbehörighet, utan att installera något."
     ]
   },
   "dataCollected": {

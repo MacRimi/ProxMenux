@@ -229,6 +229,7 @@
     "totalCapacity": "Total kapacitet:",
     "physicalDisks": "Fysiska diskar:",
     "diskSingular": "disk",
+    "diskFew": "diskar",
     "diskPlural": "diskar",
     "vmLxcStorage": "VM/LXC-lagring",
     "available": "Tillgänglig",
@@ -267,7 +268,15 @@
       "noMatches": "Inget paket matchar filtret.",
       "loadFailed": "Det gick inte att läsa de tillgängliga uppdateringarna.",
       "new": "Nytt",
-      "viewList": "Visa paket"
+      "viewList": "Visa paket",
+      "checkNow": "Kontrollera nu",
+      "checking": "Kontrollerar…",
+      "checkNowHelp": "Uppdaterar värdens paketlistor och räknar om de väntande uppdateringarna. Inget installeras.",
+      "checkRunning": "En kontroll pågår redan.",
+      "checkBusy": "En annan paketåtgärd pågår på värden. Försök igen när den är klar.",
+      "checkStillRunning": "Kontrollen pågår fortfarande. Antalet uppdateras när den är klar.",
+      "checkFailed": "Det gick inte att uppdatera paketlistorna. Kontrollera att värden når sina förråd.",
+      "noneShort": "Inga väntar"
     },
     "systemOverview": "Systemöversikt",
     "loadAverage1m": "Belastningsmedelvärde (1m):",
@@ -395,6 +404,7 @@
     "none": "Ingen",
     "noRemoteStorage": "Ingen fjärrlagring",
     "diskSingular": "disk",
+    "diskFew": "diskar",
     "diskPlural": "diskar",
     "allHealthy": "alla friska",
     "criticalCount": "{count} kritisk",
@@ -1414,6 +1424,41 @@
         "configuredButNotMounted": "Konfigurerad men inte monterad"
       }
     },
+    "files": {
+      "title": "Filer",
+      "vmTitle": "VM-logg",
+      "vmHint": "Välj journalctl för att läsa systemloggen i Linux via QEMU:s gästagent. Loggarna kan innehålla känsliga uppgifter.",
+      "vmSelect": "Inga loggar från VM:n har lästs ännu.",
+      "vmError": "Loggen är inte tillgänglig. Kontrollera att VM:n körs, att QEMU:s gästagent tillåter guest-exec och att journalctl är installerat. Uppdatera för att försöka igen.",
+      "hint": "Vissa systemfiler och loggar kan förhandsvisas i skrivskyddat läge.",
+      "select": "Välj en fil för att förhandsvisa den. Du kan fälla ihop mapparna.",
+      "empty": "Inga filer som stöds hittades.",
+      "error": "Förhandsvisningen är inte tillgänglig. Uppdatera listan och försök igen.",
+      "filter": "Filtrera rader",
+      "find": "Sök i förhandsvisningen",
+      "context": "Visa sammanhang",
+      "match": "{current} av {total}",
+      "noMatches": "Inga träffar",
+      "previous": "Föregående träff",
+      "next": "Nästa träff",
+      "editCopy": "Redigera kopia",
+      "copyHint": "Du kan redigera högst de första 200 raderna utan filter. LXC-behållaren ändras inte. Ladda ned kopian innan du lämnar sidan.",
+      "exact": "Sök exakt text",
+      "with": "Ersätt med",
+      "replaceOne": "Ersätt markering",
+      "replace": "Ersätt alla",
+      "compare": "Jämför ändringar",
+      "compareHint": "− Rad i den ursprungliga förhandsvisningen · + Rad i den redigerade kopian",
+      "compareLimit": "Jämförelsen är begränsad till 1 000 rader per version. Du kan fortfarande ladda ned kopian.",
+      "saveCopy": "Ladda ned kopia",
+      "discard": "Kasta ändringarna i kopian?",
+      "tooLong": "Resultatet överstiger 65 536 tecken.",
+      "download": "Hämta synliga rader",
+      "noLines": "Inga rader att visa.",
+      "first": "Högst de första 200 raderna",
+      "journal": "Systemjournal · högst de 200 senaste posterna",
+      "last": "Högst de sista 200 raderna"
+    },
     "logs": {
       "header": "Loggar för {name} (VMID: {vmid})",
       "node": "Nod",
@@ -1457,12 +1502,29 @@
     "backups": {
       "title": "Säkerhetskopieringar",
       "create": "Skapa säkerhetskopia",
+      "compare": "Jämför inställningar",
+      "compareFrom": "Utgå från säkerhetskopia",
+      "compareTo": "Jämför med",
+      "compareCurrent": "Aktuella inställningar",
+      "compareHint": "Ändringar i den aktuella konfigurationen sedan säkerhetskopian skapades. Jämförelsen gäller utvalda Proxmox-inställningar. Filer och diskinnehåll kontrolleras inte.",
+      "comparePairHint": "Jämför säkerhetskopian med aktuella inställningar eller en annan säkerhetskopia. Bara utvalda Proxmox-inställningar jämförs. Filer och diskinnehåll ingår inte.",
+      "compareSame": "Inga skillnader i de jämförda inställningarna.",
+      "compareChanged": "Urvalet har ändrats eller tillhör en annan maskin. Uppdatera listan och försök igen.",
+      "packageHistory": "Visa paketändringar",
+      "packageHint": "Läs upp till de 200 senaste paketåtgärderna sedan denna säkerhetskopia från dpkg.log på en aktiv LXC med Debian eller Ubuntu. Loggen kan vara ofullständig.",
+      "packageError": "Historiken är inte tillgänglig. Kontrollera typen av LXC, säkerhetskopians identitet och att loggen går att läsa.",
+      "packageEmpty": "Aktuell dpkg.log innehåller inga paketåtgärder sedan denna säkerhetskopia.",
+      "compareIdentity": "Proxmox kan inte bekräfta att de valda konfigurationerna tillhör denna VM eller LXC.",
+      "compareFailed": "Det gick inte att läsa de valda konfigurationerna. Kontrollera lagringen och försök igen.",
       "available": "Tillgängliga säkerhetskopior",
       "loading": "Laddar säkerhetskopior...",
       "empty": "Inga säkerhetskopior hittades",
       "emptyHint": "Skapa din första säkerhetskopia med knappen ovan",
       "refresh": "Uppdatera",
       "refreshFailed": "Det gick inte att uppdatera säkerhetskopiorna. Uppdatera igen för att bekräfta deras aktuella tillstånd.",
+      "partial": "Listan med säkerhetskopior är ofullständig. Vissa lagringsplatser kunde inte kontrolleras. Klicka på Uppdatera för att försöka igen.",
+      "stale": "Uppdateringen misslyckades. Den tidigare listan med säkerhetskopior visas. Klicka på Uppdatera för att försöka igen.",
+      "unavailable": "Det gick inte att kontrollera alla lagringsplatser för säkerhetskopior. Klicka på Uppdatera för att försöka igen.",
       "deleteSelected": "Ta bort markerade ({count})",
       "deletedCount": "{count} säkerhetskopior har tagits bort.",
       "unconfirmedCount": "Borttagning av {count} säkerhetskopior har inte bekräftats. Uppdatera listan och kontrollera Proxmox uppgifter innan du försöker igen.",
@@ -1470,6 +1532,9 @@
       "selectHint": "Välj oskyddade säkerhetskopior (upp till 20 per omgång)",
       "selectBackup": "Välj säkerhetskopia",
       "protected": "Skyddad",
+      "verificationOk": "Senaste PBS-verifieringen lyckades",
+      "verificationFailed": "Senaste PBS-verifieringen misslyckades",
+      "verificationUnknown": "Inget resultat från PBS-verifieringen",
       "confirmTitle": "Ta bort {count} säkerhetskopior?",
       "confirmDescription": "Dessa säkerhetskopieringsarkiv för VM/CT {vmid} kommer att tas bort permanent. Skyddade säkerhetskopior är undantagna. Detta tar inte bort gästen.",
       "deleting": "Väntar på att Proxmox ska slutföra borttagningen av de valda arkiven…",
@@ -1665,7 +1730,7 @@
         "log": "Loggning"
       },
       "reading": "Läser brandväggsdata...",
-      "guestChanged": "Den här gästen flyttade eller ändrade sig. Stäng dess detaljer och öppna den igen från listan.",
+      "guestChanged": "Den här virtuella maskinen eller LXC-containern har flyttats eller ändrats. Stäng detaljvyn och öppna den igen från listan.",
       "denied": "Du har inte behörighet att läsa dessa brandväggsdata.",
       "readError": "Kunde inte läsa brandväggsdata från Proxmox.",
       "stale": "Visar den senaste lyckade läsningen.",
@@ -1794,6 +1859,16 @@
       "notAvailableHint": "Konsolloggen konfigureras när ProxMenux installerar containern från dess OCI-avbild."
     },
     "ociUpdates": {
+      "pipeline": "Externt bygge",
+      "stable": "Stabil version",
+      "candidate": "Kandidat",
+      "window": "Planerad driftsättning",
+      "checks": {
+        "passed": "Externa kontroller godkända",
+        "failed": "Externa kontroller misslyckades",
+        "pending": "Väntar på externa kontroller"
+      },
+      "reportOnly": "Endast för information. Manuella och schemalagda uppdateringar använder fortfarande den konfigurerade avbilden.",
       "blockUpdates": "Blockera uppdateringar",
       "updatesBlocked": "Uppdateringar blockerade",
       "protectionHelp": "Blockerar manuella och schemalagda uppdateringar för hela applikationen. Schemat sparas och du fortsätter att få aviseringar.",
@@ -2129,6 +2204,13 @@
       "osDockerScope": "OS-uppdateringar omfattar även Docker när det är installerat som systempaket.",
       "unverifiedTargetsHelp": "För vissa valda objekt är det inte verifierat om en uppdatering finns. Vid start körs de valda uppdateringsmetoderna även utan en bekräftad ny version.",
       "dockerImageMethod": "Docker-avbildning"
+    },
+    "checkNow": {
+      "button": "Kontrollera nu",
+      "checking": "Kontrollerar…",
+      "busy": "En kontroll pågår redan.",
+      "cooldown": "En kontroll kördes för mindre än 5 minuter sedan. Försök igen senare.",
+      "failed": "Det gick inte att starta kontrollen."
     },
     "appEditor": {
       "methodOciImage": "OCI-avbild (installerad av ProxMenux)",
@@ -2528,6 +2610,7 @@
       "columns": {
         "name": "Namn",
         "type": "Skriv · ID",
+        "imageOs": "Avbild / OS",
         "state": "Status",
         "tags": "Taggar",
         "ip": "IP-adress",
@@ -2546,6 +2629,7 @@
       "expandVisible": "Expandera synligt",
       "collapseVisible": "Kollaps synlig",
       "visibleColumns": "Synliga kolumner",
+      "imageOsHelp": "Containeravbild eller operativsystem för den virtuella maskinen eller LXC-containern",
       "keepIdentity": "Håll namn eller typ · ID synligt.",
       "expandGuest": "Expandera {name}",
       "collapseGuest": "Komprimera {name}",
@@ -2750,7 +2834,17 @@
       "enableLabel": "Aktivera LXC-uppdateringsdetektering",
       "loadFailed": "Det gick inte att ladda inställningen för LXC-uppdateringsdetektering.",
       "saveFailed": "Det gick inte att spara inställningen för upptäckt av LXC-uppdatering.",
-      "purgedMessage": "{count} LXC-poster har tagits bort från registret. Om detektering återaktiveras kommer de att fyllas på igen vid nästa skanningscykel."
+      "purgedMessage": "{count} LXC-poster har tagits bort från registret. Om detektering återaktiveras kommer de att fyllas på igen vid nästa skanningscykel.",
+      "intervalLabel": "Automatiskt kontrollintervall",
+      "everyHours": "Var {hours}:e timme",
+      "anchorLabel": "Starttid (valfritt)",
+      "anchorHelp": "Värdens lokala tid. Lämna tomt för att räkna varje kontroll från den föregående.",
+      "lastCheck": "Senaste kontroll: {time}",
+      "nextCheck": "Nästa automatiska kontroll: {time}",
+      "never": "aldrig",
+      "soon": "snart",
+      "probeInfo": "Uppdateringar som tillämpas utanför ProxMenux, som apt upgrade i en container, upptäcks inom 15 minuter.",
+      "scheduleSaveFailed": "Det gick inte att spara kontrollschemat."
     },
     "githubApi": {
       "title": "GitHub API",
@@ -3200,7 +3294,8 @@
         "lvm_repair": "Reparation av LVM PV-huvuden",
         "repo_cleanup": "Rensning av arkiv",
         "proxmox_repos": "Proxmox APT-arkiv",
-        "entropy": "Entropigenerering (haveged)"
+        "entropy": "Entropigenerering (haveged)",
+        "intel_igpu_sriov": "Intel iGPU SR-IOV"
       },
       "legacy": "arv",
       "updateToolTitle": "Uppdatera {name} till v{version}",
@@ -3273,7 +3368,8 @@
         "lvm_repair": "Reparation av LVM PV-huvuden",
         "repo_cleanup": "Rensning av arkiv",
         "proxmox_repos": "Proxmox APT-arkiv",
-        "entropy": "Entropigenerering (haveged)"
+        "entropy": "Entropigenerering (haveged)",
+        "intel_igpu_sriov": "Intel iGPU SR-IOV"
       },
       "activeCountOne": "{count} aktiv",
       "updateCountOne": "{count} uppdatering"
@@ -3370,6 +3466,11 @@
       "notConnected": "Inte ansluten",
       "saveFailed": "Kunde inte spara diskutslag.",
       "help": "En exkluderad disk får ingen schemalagd temperatur eller SMART läser - inte ens en power-mode fråga - så det lämnas helt ensam. Öppna SMART-detaljerna läser det fortfarande."
+    },
+    "miscellaneous": {
+      "title": "Övrigt",
+      "description": "Visa ESC, TAB, SPACE, piltangenter, Enter och Ctrl även i webbläsare på datorer, utöver mobiltelefoner och surfplattor.",
+      "showTerminalKeys": "Visa terminalens tangenter på alla enheter"
     },
     "storageDisplay": {
       "title": "Storage Display",
@@ -4249,7 +4350,7 @@
       },
       "wizard": {
         "introTitle": "Säker fjärråtkomst med Tailscale",
-        "introDescription": "Distribuera en liten LXC-gateway så att dina enheter kan nå ProxMenux, Proxmox och utvalda lokala nätverk via ditt Tailscale tailnet.",
+        "introDescription": "Distribuera en liten gateway så att dina enheter kan nå ProxMenux, Proxmox och utvalda lokala nätverk via ditt Tailscale tailnet.",
         "whatYouGet": "Vad du får",
         "benefitMonitorAnywhere": "Öppna monitorn var som helst på ditt nät.",
         "benefitProxmoxUi": "Nå Proxmox webbgränssnitt utan att exponera port 8006.",
@@ -4380,6 +4481,92 @@
         "description": "Distribuera den för att nå ProxMenux och Proxmox säkert från ditt tailnet utan att öppna offentliga portar.",
         "deploy": "Implementera Secure Gateway"
       },
+      "kind": {
+        "title": "Containertyp",
+        "lxc": "LXC (Alpine)",
+        "lxcDescription": "En liten Alpine-container med Tailscale från dess paket. Uppdateras från den här sidan med ett klick.",
+        "oci": "OCI-applikation, officiell avbildning",
+        "ociDescription": "Den officiella avbildningen tailscale/tailscale, körd så som Tailscale dokumenterar den, utan webbgränssnitt. Den loggar in en gång, och autentiseringsnyckeln når den via en tillfällig fil som inte sparas. Proxmox markerar containrar för OCI-applikationer som en teknisk förhandsversion.",
+        "ociUnavailable": "Den här Proxmox-värden kan inte köra containrar för OCI-applikationer, eller så kunde Monitor inte kontrollera det.",
+        "ociAlreadyInstalled": "Den officiella OCI-gatewayen är redan installerad på den här noden (CT {vmid}).",
+        "badgeLxc": "LXC",
+        "badgeOci": "OCI-applikation · tailscale/tailscale",
+        "badgeOciOfficial": "OCI · officiell avbildning",
+        "badgeOciCatalog": "OCI · katalogapp"
+      },
+      "oci": {
+        "description": "Officiell Tailscale-avbildning, installerad som OCI-applikation.",
+        "container": "Container",
+        "version": "Tailscale-version",
+        "noTailscale": "Tailscale svarar inte i containern än.",
+        "routesAdvertised": "Annonserade rutter",
+        "routeApproved": "godkänd",
+        "routePending": "väntar på godkännande",
+        "routeInactive": "inte aktiv på den här noden (väntar på godkännande, eller så routar en annan nod den)",
+        "exitNode": "Utgångsnod",
+        "notOnboot": "Den här containern startar inte med Proxmox: efter en omstart av värden förblir gatewayen avstängd tills du startar den.",
+        "connect": "Anslut",
+        "connectTitle": "Anslut Secure Gateway",
+        "connectDescription": "Kontrollera inställningarna innan Tailscale loggas in i container {vmid}.",
+        "connecting": "Ansluter Tailscale...",
+        "locating": "Letar efter den installerade gatewayen...",
+        "installing": "Installerar OCI-gatewayen...",
+        "notFound": "Installationsprogrammet är klart, men OCI-gatewayen hittades inte. Om den installerades, anslut den från dess kort.",
+        "installFailed": "Installationen slutfördes inte, så Tailscale anslöts inte.",
+        "reviewDescription": "Kontrollera de slutliga inställningarna innan OCI-gatewayen installeras.",
+        "reviewNote": "Installationsprogrammet öppnas i en terminal. När det är klart loggar Monitor in gatewayen en gång med de här inställningarna, skickar autentiseringsnyckeln via en tillfällig fil som raderas efteråt och ställer in containern att starta med Proxmox. Den officiella avbildningen har inget webbgränssnitt: gatewayen hanteras från den här sidan.",
+        "advancedInstall": "Avancerad installation",
+        "advancedInstallDescription": "Installationsprogrammet frågar även efter avbildningens valfria inställningar. Utan detta används standardvärdena.",
+        "installTerminalTitle": "Installera Secure Gateway (OCI)",
+        "installTerminalDescription": "OCI manager-installationsprogram för den officiella avbildningen tailscale/tailscale.",
+        "manageTerminalDescription": "OCI manager för Secure Gateway-containern.",
+        "updateTerminalTitle": "Uppdatera Secure Gateway (OCI)",
+        "removeTerminalTitle": "Ta bort Secure Gateway (OCI)",
+        "updateAppTerminalTitle": "Uppdatera Tailscale (OCI)",
+        "removeAppTerminalTitle": "Ta bort Tailscale (OCI)",
+        "manageAppTerminalDescription": "OCI manager för Tailscale-containern {vmid}.",
+        "checkNow": "Kontrollera nu",
+        "checking": "Kontrollerar...",
+        "notChecked": "Bilduppdateringar har inte kontrollerats än.",
+        "update": "Uppdatera avbildningen",
+        "updateAvailable": "Uppdatering av avbildningen tillgänglig",
+        "updatesBlocked": "Uppdateringar av den här containern är blockerade i OCI manager.",
+        "officialLoginNote": "Den här gatewayen loggar in en gång. Om Tailscale är stoppat i containern, använd Aktivera; om dess inställningar har återställts, använd Tillämpa inställningarna igen; om den förlorar sin session, använd Anslut för att logga in den igen.",
+        "bringUp": "Aktivera",
+        "stoppedNote": "Tailscale är inloggat men stoppat i den här containern, så gatewayen fungerar inte. Aktivera startar det igen med gatewayens inställningar, utan autentiseringsnyckel.",
+        "reapplySettings": "Tillämpa inställningarna igen",
+        "settingsDrift": "Tailscale saknar en del av gatewayens inställningar ({fields}). Tillämpa inställningarna igen återställer dem.",
+        "driftFields": {
+          "hostname": "värdnamn",
+          "advertiseRoutes": "annonserade rutter",
+          "exitNode": "utgångsnod",
+          "acceptRoutes": "acceptera rutter"
+        },
+        "state": {
+          "connected": "Ansluten",
+          "needsApproval": "Väntar på godkännande",
+          "notLoggedIn": "Inte inloggad",
+          "stopped": "Stoppad i Tailscale",
+          "offline": "Inte ansluten"
+        },
+        "errors": {
+          "alreadyLoggedIn": "Tailscale är redan inloggat i den här containern. För att använda ett annat konto tar du bort enheten i Tailscales administrationskonsol och ansluter den sedan igen.",
+          "notRunning": "Containern körs inte. Starta den och försök igen.",
+          "notAGateway": "Container {vmid} är inte den här nodens OCI-Tailscale.",
+          "loginFailed": "Tailscale kunde inte logga in. Kontrollera autentiseringsnyckeln och försök igen; containern behölls.",
+          "invalidInput": "Gatewayinställningarna godtogs inte. Kontrollera autentiseringsnyckeln, värdnamnet och nätverken och försök igen.",
+          "busy": "En annan åtgärd pågår i den här containern. Försök igen när den är klar.",
+          "notLoggedIn": "Tailscale är inte inloggat i den här containern. Använd Anslut för att konfigurera den som gateway.",
+          "noSettings": "Inga gatewayinställningar är sparade för den här containern, så det finns inget att tillämpa.",
+          "applyFailed": "Gatewayens inställningar kunde inte tillämpas.",
+          "loginOnce": "Den här gatewayen loggar bara in en gång, så dess autentiseringsnyckel kan inte ändras medan den är inloggad. Om den förlorar sin session, använd Anslut för att logga in den igen.",
+          "notConnected": "Autentiseringsnyckeln godtogs och containern registrerades i tailnet, men Tailscale anslöt inte till kontrollservern. Om nyckeln är engångsnyckel är den nu förbrukad: ta bort den frånkopplade maskinen i Tailscales administrationskonsol och anslut sedan gatewayen igen med en ny nyckel.",
+          "notAnswering": "Tailscale svarar inte i containern än. Vänta en stund och försök igen.",
+          "invalidAuthKey": "Autentiseringsnyckeln måste börja med tskey- och får inte innehålla blanksteg.",
+          "apiTokenNotAuthKey": "Det här är en åtkomsttoken för Tailscales API, inte en autentiseringsnyckel. Generera en autentiseringsnyckel i Tailscales administratörskonsol (Settings → Keys).",
+          "invalidHostname": "Värdnamnet får bara innehålla bokstäver, siffror och bindestreck, högst 63 tecken."
+        }
+      },
       "schema": {
         "auth_key": {
           "label": "Tailscale Auth Key",
@@ -4475,7 +4662,8 @@
     },
     "errors": {
       "connectFailed": "Kunde inte ansluta till servern.",
-      "loadFailed": "Det gick inte att ladda loggarna. Försök igen."
+      "loadFailed": "Det gick inte att ladda loggarna. Försök igen.",
+      "eventsFailed": "Det gick inte att ladda Proxmox-händelserna. Systemloggarna visas utan dem."
     },
     "cards": {
       "totalEntries": "Totalt antal poster",
@@ -4704,7 +4892,20 @@
       "guestFirewall": "Brandväggen för varje VM och LXC — dess regler, alias, IP-uppsättningar och filtreringsalternativ redigeras från dess detaljer i Monitor (bidragsgiven av @Vaso73).",
       "storageBootDisks": "Lagring — Diskhanteraren ersätter och speglar ZFS-startskivorna i Proxmox, och monitorn visar vad som tar upp utrymme på värden, en LXC eller en VM och frigör den efter en förhandsvisning (bidraget av @jcastro).",
       "ociUpdateProtection": "OCI manager Apps — bilduppdateringarna för en applikation kan blockeras medan de fortfarande annonseras (bidraget av @jcastro), uppdateringar behåller det du ändrar i Proxmox och 27 applikationer går med i katalogen.",
-      "hardwareMemoryCpu": "Maskinvarusida — en karta över minnesplatserna med varje modul och vad kortet accepterar, och temperaturen för varje processor på servrar med flera."
+      "hardwareMemoryCpu": "Maskinvarusida — en karta över minnesplatserna med varje modul och vad kortet accepterar, och temperaturen för varje processor på servrar med flera.",
+      "monitorListenAddress": "Monitorns lyssningsadress — Monitor kan ta emot anslutningar på alla gränssnitt, på en adress på värden eller bara på själva värden, bakom en omvänd proxy. Den väljs under Inställningar → Monitorns lyssningsadress i ProxMenux-menyn.",
+      "secureGatewayOci": "Secure Gateway i en LXC eller som OCI-applikation — sidan Säkerhet installerar Secure Gateway som Alpine-LXC, standardvalet, eller som OCI-applikation med den officiella Tailscale-avbildningen, konfigurerad så som Tailscale dokumenterar. En Tailscale-applikation som installerats från katalogen hanteras också som gateway.",
+      "checkHostUpdates": "Kontrollera nu efter värduppdateringar — raden Tillgängliga uppdateringar på instrumentpanelen och uppdateringslistan läser vid behov in värdens paketlistor igen och räknar om uppdateringarna.",
+      "lxcUpdateSchedule": "Schema för LXC-kontroller och Kontrollera nu — Inställningar → LXC-uppdateringsdetektering schemalägger den automatiska kontrollen var 6:e, 12:e eller 24:e timme, med valfri starttid, och Kontrollera nu bredvid rubriken VM och LXC kör hela kontrollen direkt. Paket som uppdaterats i en LXC utanför ProxMenux försvinner ur räkningen inom några minuter (bidraget av @MaEscalanteHe).",
+      "intelIgpuSriov": "SR-IOV för Intel-iGPU — en Intel-iGPU som stöds blir upp till 7 virtuella GPU:er för VM:ar med kärnans drivrutin, från GPU-menyn eller GPU-kortet i Monitor, medan iGPU:n finns kvar för värden och dess LXC-containrar.",
+      "requireOidc": "Kräv OpenID Connect — en administratör som loggat in med OpenID Connect kan göra det till det enda sättet att logga in på Monitor, och ProxMenux-menyn på värden kan återställa inloggning med lösenord om leverantören slutar fungera (bidraget av @jcastro).",
+      "guestImageOs": "Kolumnen Avbild / OS — listan VM och LXC kan visa den valfria kolumnen Avbild / OS, dold som standard: arkivet och den exakta taggen för OCI-appar, distributionen för LXC och operativsystemet som QEMU-gästagenten rapporterar för VM:ar, inläst i bakgrunden (bidraget av @jcastro och @WRCAs).",
+      "lxcFiles": "Fliken Filer för LXC-containrar — en administratör kan förhandsgranska utvalda logg-, paketlogg- och systemfiler, grupperade i hopfällbara mappar, samt systemjournalen i en körande LXC, skrivskyddat, filtrera journalen efter tjänst och prioritet, söka i dem med träffräknare, följa en logg och hämta de synliga raderna. Redigera kopia ersätter träffar i en lokal kopia på upp till 200 rader och jämför den med den ursprungliga förhandsvisningen; inget skrivs till containern (bidraget av @jcastro).",
+      "guestBackupChecks": "PBS-verifiering, jämförelse av inställningar och paketändringar på fliken Säkerhetskopieringar — varje PBS-säkerhetskopia av en VM eller LXC visar resultatet av den senaste verifieringen, Jämför inställningar visar vilka inställningar som lagts till, ändrats eller tagits bort mellan en säkerhetskopia och de aktuella inställningarna eller en annan säkerhetskopia, och för en körande LXC med Debian eller Ubuntu kan paketåtgärderna i dpkg.log sedan en säkerhetskopia visas (bidraget av @jcastro).",
+      "lxcPackageAudit": "LXC-kontroller i Granskning och rapporter — en granskning kan kontrollera utvalda körande Debian- och Ubuntu-LXC:er, skrivskyddat, efter paket, OS-support, misslyckade eller omstartande tjänster, Fail2ban, SSH-inloggning som root och misslyckade SSH-autentiseringar, nftables, TCP-tjänster på alla gränssnitt, tomma lösenord och befintliga Lynis-rapporter (bidraget av @jcastro).",
+      "vmGuestAgent": "Linux-VM:ar via QEMU-gästagenten — en administratör kan läsa journalen i en körande Linux-VM vid behov, med filter för tjänst och prioritet, följning och hämtning, och Granskning och rapporter kan skrivskyddat kontrollera upp till 8 valda Linux-VM:ar efter OS-support, misslyckade eller omstartande systemd-tjänster och befintliga Lynis-rapporter (bidraget av @jcastro).",
+      "ociImageTag": "Byt avbildningstagg för OCI-appar — under Hantera installerade OCI-program i ProxMenux-menyn flyttas en fristående applikation som stöds till en annan tagg av samma avbildning, till exempel en nyare fast version, som en uppdatering med backup och återställning (bidraget av @jcastro).",
+      "terminalKeyBar": "Terminalens tangentfält på alla enheter — fliken Terminal, LXC-konsolen och interaktiva skriptfönster har samma tangentfält med ESC, TAB, SPACE, piltangenter, Enter och Ctrl-kortkommandon. Det visas på mobiltelefoner och pekplattor, och under Inställningar → Övrigt kan det visas även i webbläsare på datorer (bidraget av @jcastro)."
     }
   },
   "network": {
@@ -5166,7 +5367,53 @@
       "extendedMonitoringUnavailable": "Utökad övervakning inte tillgänglig",
       "sharedMemoryGtt": "GTT: systemminne som GPU:n kan använda utöver sitt eget. På en integrerad Radeon finns det mesta av det GPU:n använder här.",
       "sharedMemorySoc": "Denna GPU har inget eget minne och använder systemminnet. Så här mycket använder den nu.",
-      "platformNoLiveData": "Drivrutinen för denna GPU rapporterar varken belastning eller frekvens."
+      "platformNoLiveData": "Drivrutinen för denna GPU rapporterar varken belastning eller frekvens.",
+      "xeMonitoringUnavailable": "Drivrutinen xe gav inga data för den här GPU:n. intel_gpu_top stöder inte xe; Monitor läser belastning, frekvens och processer från kärnan.",
+      "sriovSectionTitle": "Intel iGPU SR-IOV (virtuella GPU:er)",
+      "sriovStatusLabel": "SR-IOV",
+      "sriovStatusNotSupported": "Stöds inte",
+      "sriovStatusAvailable": "Tillgänglig",
+      "sriovStatusActive": "Aktiv · {active} av {total} VF",
+      "sriovStatusRebootPending": "Omstart väntar",
+      "sriovStatusInactive": "Inaktiv",
+      "sriovStatusVfFailed": "Fel när VF skapades",
+      "sriovReasonArch": "SR-IOV för Intels iGPU finns bara på x86_64-värdar.",
+      "sriovReasonPbs": "SR-IOV för Intels iGPU konfigureras bara på Proxmox VE-värdar.",
+      "sriovReasonPlatform": "Den här iGPU:n finns inte i listan över plattformar med SR-IOV-stöd i drivrutinen xe.",
+      "sriovReasonNoSriov": "iGPU:n erbjuder inga virtuella funktioner. Kontrollera att SR-IOV är aktiverat i firmware (BIOS/UEFI).",
+      "sriovReasonKernel": "Drivrutinen xe i den körande kärnan saknar SR-IOV-stöd. En nyare Proxmox VE-kärna behövs.",
+      "sriovReasonKernelVersion": "Kräver kärna {min} eller senare (körs nu: {kernel}). Uppdatera Proxmox VE och starta om med den nya kärnan.",
+      "sriovPlatformVerified": "Plattform: {platform} (verifierad)",
+      "sriovPlatformUnverified": "Plattform: {platform} (stöds av drivrutinen, ännu inte verifierad av ProxMenux)",
+      "sriovPendingRebootHint": "Starta om värden för att tillämpa ändringen.",
+      "sriovInactiveHint": "iGPU:n körs inte med drivrutinen xe, eller så skapades inte dess virtuella funktioner vid start. Öppna SR-IOV-alternativet i ProxMenux-menyn för att se detaljerna.",
+      "sriovVfFailedHint": "iGPU:n körs med drivrutinen xe, men starttjänsten kunde inte skapa de virtuella funktionerna. Se loggen med journalctl -b -u proxmenux-igpu-sriov.service och försök sedan igen med ”Ändra antalet virtuella GPU:er”.",
+      "sriovPartialHint": "{configured} konfigurerade, {active} skapade.",
+      "sriovManualHint": "De här virtuella funktionerna konfigurerades utanför ProxMenux. De visas här men hanteras inte.",
+      "sriovPassthroughHint": "Hela iGPU:n är tilldelad VM {vmid}. SR-IOV behöver iGPU:n på värden: ta först bort den från den VM:en.",
+      "sriovPassthroughHintNoVm": "iGPU:n är bunden till vfio-pci för passthrough. SR-IOV behöver iGPU:n på värden.",
+      "sriovEnable": "Aktivera SR-IOV",
+      "sriovChangeVfs": "Ändra antalet virtuella GPU:er",
+      "sriovDisable": "Inaktivera SR-IOV",
+      "sriovFixLxc": "Rätta GPU-mappningar för LXC",
+      "sriovAssign": "Tilldela",
+      "sriovUnassign": "Ta bort",
+      "sriovAssignTitle": "Tilldela en virtuell GPU till en VM",
+      "sriovUnassignTitle": "Ta bort en virtuell GPU",
+      "sriovVfsLabel": "Antal virtuella GPU:er",
+      "sriovVfsHelp": "Varje virtuell funktion kan ges till en VM. LXC-containrar fortsätter att använda värdens iGPU.",
+      "sriovEnableDescription": "iGPU:n byter till drivrutinen xe och dess virtuella funktioner skapas vid varje start. Värden måste startas om.",
+      "sriovSetVfsDescription": "VM:ar som använder en virtuell funktion måste vara stoppade medan antalet ändras.",
+      "sriovDisableDescription": "Tar bort de virtuella funktionerna, starttjänsten och de kärnparametrar som ProxMenux lade till. Värden måste startas om.",
+      "sriovFixLxcDescription": "Pekar GPU-posterna i de LXC-containrar som använder iGPU:n mot dess nuvarande enhetsnoder. På värdar med mer än en GPU kan nodnumren ändras med drivrutinen.",
+      "sriovAssignDescription": "Ger {vf} till en VM på den här noden. VM:en behöver en Linux-kärna med stöd för virtuella xe-funktioner, eller Intels grafikdrivrutin i Windows.",
+      "sriovUnassignDescription": "Tar bort {vf} från VM {vmid}.",
+      "sriovSelectVm": "Virtuell maskin",
+      "sriovNoVms": "Det finns inga VM:ar på den här noden.",
+      "sriovLoadingVms": "Läser in VM:ar…",
+      "sriovRun": "Fortsätt",
+      "sriovCancel": "Avbryt",
+      "sriovScriptTitle": "Intel iGPU SR-IOV (virtuella GPU:er)"
     },
     "gpuSwitch": {
       "gpu": "GPU",
@@ -5180,6 +5427,7 @@
       "readyForVm": "Redo för VM-passthrough",
       "modeUnknown": "Läge okänt",
       "virtualFunctionsExternal": "Virtuella funktioner som hanteras externt",
+      "virtualFunctionsProxMenux": "Hanteras av ProxMenux (Intel iGPU SR-IOV)",
       "nativeDriverActive": "Inbyggd drivrutin aktiv",
       "vfioDriverActive": "VFIO-PCI drivrutin aktiv",
       "noDriverDetected": "Ingen drivrutin upptäckt",
@@ -5494,7 +5742,7 @@
       "namePassphraseLocked": "Lagrets namn och lösenordsfras är låsta medan jobb använder denna destination.",
       "namespaceHelp": "Lämna tomt för att använda datastorets rot. Separera nästlade namnrymder med /, till exempel hosts/pve1.",
       "noBorgInDialog": "Borg-destinationsredigering är tillgänglig från Borg-inställningsflödet.",
-      "noBorgInWizard": "Borg är inte tillgänglig för PVE-anknutna jobb.",
+      "noBorgInWizard": "Inga Borg-förråd har konfigurerats ännu.",
       "noPbsInDialog": "PBS-destinationsredigering är tillgänglig från PBS-inställningsflödet.",
       "noPbsInWizard": "Inga PBS-förråd har konfigurerats ännu.",
       "not": "inte",
@@ -5526,7 +5774,8 @@
       "sshKeyHelpMessage": "Privat nyckelsökväg på denna värd. Använd {action}, granska och lägg sedan till den offentliga nyckelraden som visas till fjärranvändarens ~/.ssh/authorized_keys.",
       "sshKeySetupHelp": "Skapar en nyckel vid den angivna lokala sökvägen om ingen finns; annars läser dess publika nyckel. Ingen nyckel är installerad på fjärrvärden.",
       "sshKeySetupTitle": "SSH-nyckelinställning",
-      "sshUserHelpMessage": "Fjärrkonto som används för att komma åt Borg-förvaret, till exempel borg."
+      "sshUserHelpMessage": "Fjärrkonto som används för att komma åt Borg-förvaret, till exempel borg.",
+      "adminMustAddDestination": "Det finns inget sparat mål av den här typen. En administratör måste lägga till ett."
     },
     "encryption": {
       "autoDetectedFromPveStorage": "Upptäckt från PVE-lagring",
@@ -5563,7 +5812,8 @@
       "savePassphraseNow": "Spara lösenordsfras för schemalagda körningar",
       "unrecoverable": "Utan nyckeln kan krypterade säkerhetskopior inte återställas.",
       "usesSharedKeyfileAt": "Använder delad nyckelfil på",
-      "pbsHelp": "Monitor använder {keyfile} med {option} för krypterade PBS-säkerhetskopior och -återställningar. Nyckelfilen lagras i läge {mode}.Förvara en säker kopia utanför denna värd."
+      "pbsHelp": "Monitor använder {keyfile} med {option} för krypterade PBS-säkerhetskopior och -återställningar. Nyckelfilen lagras i läge {mode}.Förvara en säker kopia utanför denna värd.",
+      "adminMustSetUpKey": "En administratör måste konfigurera PBS-krypteringsnyckeln innan säkerhetskopior kan krypteras."
     },
     "errors": {
       "backendNoStagingPath": "Backend returnerade inte en mellanstationsbana.",
@@ -6194,6 +6444,8 @@
       "invalidFile": "ogiltigt filnamn",
       "notFound": "hittades inte",
       "logOutside": "loggsökvägen ligger utanför den tillåtna katalogen",
+      "logNotRestore": "inte en återställningslogg",
+      "logNotJob": "inte en logg för det här jobbet",
       "targetsList": "targets måste vara en lista",
       "emptyExpression": "tomt uttryck",
       "invalidId": "ogiltigt ID (använd bokstäver, siffror, _ eller -)",
@@ -6298,7 +6550,28 @@
       "defaultRemove": "{value} är den inbyggda standarden och kan inte tas bort",
       "defaultAdd": "{value} är den inbyggda standarden; den behöver inte läggas till",
       "keyImport": "Ingen PBS-nyckelfil är installerad i {value}. Importera nyckelfilen först.",
-      "storageMismatch": "lagringen för PVE-jobbet stämmer inte (jobbet använder {value}, payload anger {other})"
+      "storageMismatch": "lagringen för PVE-jobbet stämmer inte (jobbet använder {value}, payload anger {other})",
+      "pbsDestinationFields": "ogiltig server, datastore, användare eller fingeravtryck",
+      "pbsStorageNameTaken": "en PBS-lagring i Proxmox använder redan det här namnet",
+      "pbsPasswordChanged": "lösenord krävs när server, datastore, användare eller fingeravtryck ändras",
+      "pbsFingerprint": "ogiltigt pbs_fingerprint",
+      "pbsUnknownDestination": "okänt PBS-mål",
+      "sshUser": "ogiltig SSH-användare",
+      "sshHost": "ogiltig SSH-värd",
+      "sshKeyPath": "ogiltig sökväg till SSH-nyckel",
+      "sshPortInvalid": "ogiltig SSH-port",
+      "repositoryInvalid": "ogiltigt arkiv",
+      "repositoryPathInvalid": "ogiltig arkivsökväg",
+      "sshRepositoryPath": "ett ssh://-arkiv behöver en sökväg",
+      "repositoryFormat": "arkivet måste vara en absolut sökväg eller en ssh://-adress",
+      "newKeyDirectory": "nya SSH-nycklar skapas i /root/.ssh",
+      "sshReservedName": "ssh använder det här namnet för en annan fil",
+      "calendarInvalid": "ogiltigt OnCalendar-uttryck",
+      "invalidCharacters": "ogiltiga tecken i {value}",
+      "pbsKeyfileFormat": "Den här filen är inte en krypteringsnyckel för PBS.",
+      "destinationNotSaved": "Endast en administratör kan skicka säkerhetskopior till ett mål som inte är sparat.",
+      "notUsbDrive": "Det här är inte en USB-enhet.",
+      "notSshKey": "Filen på den sökvägen är inte en SSH-nyckel."
     }
   },
   "healthStatus": {
@@ -6532,6 +6805,7 @@
       "noReboot": "Ingen omstart krävs",
       "rebootMarker": "Operativsystemet kräver en omstart.",
       "rebootUnknown": "Kunde inte avgöra om en omstart krävs.",
+      "rebootPartialKernel": "Ett kärnpaket är inte helt installerat, så det går inte att veta vilken kärna som startar. Kör dpkg --configure -a på värden för att slutföra installationen.",
       "rebootKernel": "En omstart krävs för att aktivera {installed}. Körs för närvarande: {running}.",
       "rebootProxmenux": "ProxMenux-ändringar träder i kraft efter nästa omstart: {changes}."
     },
@@ -6850,6 +7124,10 @@
     ]
   },
   "scriptTerminal": {
+    "arrowUp": "Pil upp",
+    "arrowDown": "Pil ned",
+    "arrowLeft": "Pil vänster",
+    "arrowRight": "Pil höger",
     "processing": "Bearbetar...",
     "controlSequences": "Kontrollsekvenser",
     "cancelInterrupt": "Avbryt/avbryt",
@@ -7084,6 +7362,41 @@
         "replicationOverdue": "Äldre än jobbets eget schema tillåter",
         "retentionNotDeclared": "Ingen lagringstid deklarerad; varje kopia behålls",
         "retentionOnServer": "Gallras på säkerhetskopieringsservern, av jobb noden inte kan läsa",
+        "lxcFail2banRunning": "Tjänsten körs",
+        "lxcFail2banAbsent": "Paketet är inte installerat",
+        "lxcFail2banInactive": "Fail2ban är installerat men tjänsten är inaktiv",
+        "lxcFail2banFailed": "Fail2ban-tjänsten har misslyckats",
+        "lxcFail2banCountsUnknown": "Tjänsten körs men antalet jails och blockeringar kunde inte verifieras",
+        "lxcFail2banUnknown": "Det gick inte att verifiera paketets eller tjänstens status",
+        "lxcSshUnknown": "Kunde inte verifiera OpenSSH-serverns paket eller policy",
+        "lxcSshRootYes": "PermitRootLogin är globalt satt till yes",
+        "lxcSshFailures": "Poster märkta med OpenSSH innehåller meddelanden om misslyckade inloggningar",
+        "lxcSshLimited": "Endast de senaste 200 posterna märkta med OpenSSH granskades",
+        "lxcSshNoEntries": "Inga poster märkta med OpenSSH hittades för perioden",
+        "lxcSshJournalUnknown": "Det gick inte att läsa eller verifiera journalposter märkta med OpenSSH",
+        "lxcTcpWildcard": "En TCP-tjänst lyssnar på alla IPv4- eller IPv6-gränssnitt",
+        "lxcTcpWildcardUnknown": "Kunde inte kontrollera lyssnande TCP-tjänster",
+        "lxcEmptyPassword": "Minst ett konto saknar lösenord",
+        "lxcEmptyPasswordUnknown": "Kunde inte kontrollera status för lokala lösenord",
+        "lxcNftUnknown": "Kunde inte verifiera nftables-paketet eller dess regler",
+        "lxcNftEmpty": "Inga inkommande regler eller förvald drop-policy hittades i nftables",
+        "lxcKernelImage": "Ett paket med en kärnavbild är installerat",
+        "lxcPrivilegedDocker": "Docker Engine-paket installerat i en privilegierad container",
+        "lxcPartialPackages": "Ett paket har inte installerats eller konfigurerats klart",
+        "lxcSupportSoon": "Standardsupporten för {release} upphör {date}.",
+        "lxcSupportEnded": "Standardsupporten för {release} upphörde {date}.",
+        "lxcSupportUnknown": "Det gick inte att verifiera versionen eller supportperioden.",
+        "lxcServiceFailed": "Minst en systemd-tjänst har statusen failed",
+        "lxcServiceUnknown": "Det gick inte att kontrollera statusen för systemd-tjänsterna",
+        "lxcRestartAttempts": "En tjänst väntar på ett nytt försök efter flera omstarter",
+        "lxcLynisWarnings": "Rapporten innehåller varningar",
+        "lxcLynisMissing": "Ingen Lynis-rapport hittades",
+        "lxcLynisOld": "Lynis-rapporten är för gammal",
+        "lxcLynisUnknown": "Det gick inte att verifiera Lynis-rapporten",
+        "lxcOomKilled": "En process avslutades på grund av minnesbrist",
+        "lxcOomUnknown": "Det gick inte att läsa räknaren för processer som avslutats på grund av minnesbrist",
+        "lxcStopped": "Containern är stoppad. Ingen kontroll gjordes.",
+        "lxcUnreadable": "Containern har ändrats eller paketuppgifterna är inte tillgängliga",
         "runsPrivileged": "Körs privilegierat och delar värdens användarnamnrymd",
         "scrubOverdue": "Senaste avslutade scrub äldre än granskningströskeln",
         "storageNearlyFull": "Vid eller över tröskeln för kapacitetsgranskning",
@@ -7095,6 +7408,8 @@
         "verificationFailedWithFallback": "Verifieringen läste den senaste kopian och den var inte intakt; en tidigare kopia verifierades",
         "verificationNotRun": "Inget verifieringsjobb har läst tillbaka den här kopian"
       },
+      "fail2banJails": "Jails",
+      "fail2banBans": "Aktiva blockeringar",
       "lynisTest": "Test",
       "lynisWarning": "Varning",
       "couldNotRead": "Kunde inte läsas",
@@ -7143,6 +7458,15 @@
     },
     "checks": {
       "backup": {
+        "unmatched_archives": {
+          "title": "Lokala säkerhetskopior utan matchande VMID",
+          "rationale": "Jämför VMID i lokala vzdump-arkiv med ID för alla virtuella maskiner och LXC-containrar i klustret. PBS och delad lagring ingår inte. Ett arkiv kan ha importerats eller sparats avsiktligt. Kontrollera ursprung och bevaranderegler innan du gör något.",
+          "summary": {
+            "none": "Alla VMID i de granskade arkiven är fortfarande registrerade.",
+            "found": "Lokala säkerhetskopior utan matchande VMID: {count}",
+            "evaluationFailed": "Det gick inte att verifiera arkivlistan eller klustrets inventering."
+          }
+        },
         "guest_coverage": {
           "title": "Backup coverage",
           "rationale": "Aktiverade säkerhetskopieringsjobb på den här noden, vilka gäster varje jobb väljer och gästdata som undantas från dem. Konfigurerad täckning bevisar inte att en användbar kopia finns. Om en icke vald gäst skulle skyddas framgår av den deklarerade policyn.",
@@ -7391,6 +7715,151 @@
         }
       },
       "guests": {
+        "lxc_fail2ban": {
+          "title": "Fail2ban i LXC",
+          "rationale": "Kontrollerar det valfria paketet Fail2ban och dess tjänst. När tjänsten körs räknas varje blockering en gång per jail. Inga IP-adresser sparas.",
+          "summary": {
+            "result": "LXC {selected} · Körs {running} · Paket saknas {absent} · Inaktiv eller misslyckad {found} · Ej verifierad {unread}",
+            "counts": "LXC {selected} · Körs (jails/blockeringar) {running} · Paket saknas {absent} · Inaktiv eller misslyckad {found} · Ej verifierad {unread}",
+            "evaluationFailed": "Kontrollen kunde inte utvärderas"
+          }
+        },
+        "lxc_ssh_root": {
+          "title": "SSH-inloggning som root i LXC",
+          "rationale": "Läser PermitRootLogin med sshd -T när OpenSSH-servern är installerad. Inloggning beror också på Match-block, autentiseringsmetoder och tjänstens status. På Ubuntu med socketaktivering misslyckas sshd -T tills den första anslutningen startar tjänsten, så resultatet förblir ej verifierat.",
+          "summary": {
+            "result": "LXC {selected} · Ja (antal) {found} · Begränsad {restricted} · Nej {disabled} · Paket saknas {absent} · Ej verifierat (antal) {unread}",
+            "evaluationFailed": "Kontrollen kunde inte utvärderas"
+          }
+        },
+        "lxc_ssh_failures": {
+          "title": "Meddelanden om misslyckade SSH-inloggningar i LXC",
+          "rationale": "Granskar upp till 200 av de senaste journalposterna märkta med OpenSSH sedan senaste start, högst 24 timmar bakåt. Märkningen bekräftar inte ursprunget. Ett enstaka felmeddelande är inget bevis för en attack.",
+          "summary": {
+            "result": "LXC {selected} · LXC med felmeddelanden {found} · VMID (meddelanden/granskade poster) {counts} · LXC med ofullständigt eller ej verifierat resultat {unread}",
+            "evaluationFailed": "Kontrollen kunde inte utvärderas"
+          }
+        },
+        "lxc_wildcard_tcp": {
+          "title": "TCP-tjänster på alla LXC-gränssnitt",
+          "rationale": "Kontrollerar lokala TCP-uttag med ss. Att en tjänst lyssnar på alla gränssnitt innebär inte att den kan nås utifrån. Adresser och portar sparas inte.",
+          "summary": {
+            "result": "LXC {selected} · Antal som lyssnar på alla gränssnitt {found} · Inga träffar i LXC {none} · Ej verifierade {unread}",
+            "evaluationFailed": "Kontrollen kunde inte utvärderas"
+          }
+        },
+        "lxc_empty_passwords": {
+          "title": "Tomma lösenord i LXC",
+          "rationale": "Räknar konton som passwd markerar med NP i behållaren. Låsta lösenord räknas inte. Inga kontonamn visas och inga inloggningsförsök görs.",
+          "summary": {
+            "result": "LXC {selected} · Antal med tomma lösenord {found} · Inga träffar i LXC {none} · Ej verifierade {unread}",
+            "evaluationFailed": "Kontrollen kunde inte utvärderas"
+          }
+        },
+        "lxc_nft_input": {
+          "title": "Indatakedjor i nftables för LXC",
+          "rationale": "Söker efter regler eller en drop-policy i indatakedjor för IPv4 eller IPv6. Bedömer inte det faktiska skyddet, andra brandväggar eller Proxmox-regler.",
+          "summary": {
+            "result": "LXC {selected} · Med regler eller drop {present} · Antal utan båda {found} · Ej verifierat {unread}",
+            "evaluationFailed": "Kontrollen kunde inte utvärderas"
+          }
+        },
+        "lxc_kernel_images": {
+          "title": "Kärnavbilder i LXC",
+          "rationale": "Containrar använder värdens kärna. Paket av typen linux-image som installerats i en container kan störa uppgraderingar.",
+          "summary": {
+            "result": "LXC {selected} · Med kärnpaket {found} · Ej verifierade {unread}",
+            "evaluationFailed": "Kontrollen kunde inte utvärderas"
+          }
+        },
+        "lxc_privileged_docker": {
+          "title": "Docker Engine-paket i privilegierade LXC-containrar",
+          "rationale": "Kontrollerar om paketet docker.io eller docker-ce är installerat i de valda privilegierade containrarna. Kontrollen visar inte om Docker körs.",
+          "summary": {
+            "result": "LXC {selected} · Privilegierade med Docker-paket {found} · Ej verifierade {unread}",
+            "evaluationFailed": "Kontrollen kunde inte utvärderas"
+          }
+        },
+        "vm_release_support": {
+          "title": "Standardsupport för operativsystem i virtuella maskiner",
+          "rationale": "Kontrollerar om standardsupporten har upphört eller upphör inom 90 dagar enligt distro-info-data på värden. Kontrollen omfattar inte utökad support via Debian LTS, ELTS eller Ubuntu Pro.",
+          "summary": {
+            "result": "VM {selected} · Supporten har upphört eller upphör snart {found} · Ej verifierade {unread}",
+            "evaluationFailed": "Kontrollen kunde inte utvärderas"
+          }
+        },
+        "lxc_release_support": {
+          "title": "Standardsupport för operativsystemet i LXC",
+          "rationale": "Kontrollerar om standardsupporten har upphört eller upphör inom 90 dagar enligt distro-info-data på värden. Kontrollen omfattar inte utökad support via Debian LTS, ELTS eller Ubuntu Pro.",
+          "summary": {
+            "result": "LXC {selected} · Supporten har upphört eller upphör snart {found} · Ej verifierade {unread}",
+            "evaluationFailed": "Kontrollen kunde inte utvärderas"
+          }
+        },
+        "lxc_partial_packages": {
+          "title": "Ofullständiga paketinstallationer i LXC",
+          "rationale": "Kontrollerar om dpkg rapporterar något paket som bara delvis installerat eller konfigurerat i de valda containrarna. Om en åtgärd pågår kan du kontrollera igen när den är klar.",
+          "summary": {
+            "result": "LXC {selected} · Med ofullständiga paket {found} · Ej verifierade {unread}",
+            "evaluationFailed": "Kontrollen kunde inte utvärderas"
+          }
+        },
+        "vm_failed_services": {
+          "title": "Misslyckade systemd-tjänster i virtuella maskiner",
+          "rationale": "Kontrollerar om någon inläst systemtjänst har statusen failed. Tjänsternas namn sparas inte.",
+          "summary": {
+            "result": "VM {selected} · VM:ar med misslyckade tjänster {found} · Ej verifierade {unread}",
+            "evaluationFailed": "Kontrollen kunde inte utvärderas"
+          }
+        },
+        "lxc_failed_services": {
+          "title": "Systemd-tjänster som har misslyckats i LXC",
+          "rationale": "Kontrollerar om någon inläst systemtjänst har statusen failed. Tjänsternas namn sparas inte.",
+          "summary": {
+            "result": "LXC {selected} · Behållare med misslyckade tjänster {found} · Ej verifierade {unread}",
+            "evaluationFailed": "Kontrollen kunde inte utvärderas"
+          }
+        },
+        "vm_restart_attempts": {
+          "title": "Upprepade omstarter av systemd-tjänster i virtuella maskiner",
+          "rationale": "Söker efter tjänster som redan har startats om automatiskt minst tre gånger och väntar på en ny automatisk omstart efter ett fel. En ögonblicksbild bevisar inte en ständig omstartsloop.",
+          "summary": {
+            "result": "VM {selected} · Med väntande omstartsförsök {found} · Ej verifierade {unread}",
+            "evaluationFailed": "Kontrollen kunde inte utvärderas"
+          }
+        },
+        "lxc_restart_attempts": {
+          "title": "Upprepade omstarter av systemd-tjänster i LXC",
+          "rationale": "Söker efter tjänster som redan har startats om automatiskt minst tre gånger och väntar på en ny automatisk omstart efter ett fel. En ögonblicksbild bevisar inte en ständig omstartsloop.",
+          "summary": {
+            "result": "LXC {selected} · Behållare med nya försök {found} · Ej verifierade {unread}",
+            "evaluationFailed": "Kontrollen kunde inte utvärderas"
+          }
+        },
+        "vm_lynis_report": {
+          "title": "Lynis-rapporter i virtuella maskiner",
+          "rationale": "Visar härdningsindex, antal varningar och rapportens ålder. Samma åldersgräns gäller som på värden. Kontrollen gäller inte om rapporter saknas.",
+          "summary": {
+            "result": "VM {selected} · Index/varningar/ålder i dagar per VM {reports} · VM med aktuella varningar {found} · Ej verifierade {unread}",
+            "evaluationFailed": "Kontrollen kunde inte utvärderas"
+          }
+        },
+        "lxc_lynis_report": {
+          "title": "Lynis-rapporter i LXC",
+          "rationale": "Visar härdningsindex, antal varningar och rapportens ålder. Samma åldersgräns gäller som på värden. Kontrollen gäller inte om rapporter saknas.",
+          "summary": {
+            "result": "LXC {selected} · Index/varningar/ålder i dagar per LXC {reports} · LXC med aktuella varningar {found} · Ej verifierade {unread}",
+            "evaluationFailed": "Kontrollen kunde inte utvärderas"
+          }
+        },
+        "lxc_oom_kills": {
+          "title": "Processer avslutade på grund av minnesbrist i LXC",
+          "rationale": "Läser värdens cgroup v2-räknare sedan containerns aktuella kontrollgrupp skapades. Den visar inte om en omstart har skett eller vad som orsakade den.",
+          "summary": {
+            "result": "LXC {selected} · Med avslutade processer på grund av minnesbrist {found} · Ej verifierade {unread}",
+            "evaluationFailed": "Kontrollen kunde inte utvärderas"
+          }
+        },
         "privileged_containers": {
           "title": "Container privileges",
           "rationale": "Inställningen `unprivileged` i varje containerkonfiguration. Att den saknas betyder att containern delar värdens användarnamnrymd, vilket vissa laster kräver.",
@@ -7891,7 +8360,7 @@
         "capacity": "Rum att växa och slitage på diskarna."
       },
       "scopeReadOnly": "Bedömningen inspekterar värdinställningar och hälsa. Den kan skriva rapporter och loggar; startstatuskontroller kan tillfälligt montera EFI-systempartitioner.",
-      "scopeBody": "Denna rapport beskriver Proxmox VE-noden som nämns ovan, som observerats från noden själv vid den tidpunkt som anges. Det täcker inte insidan av gästerna bortom vad de deklarerar, nätverksutrustning utanför värden, fysisk infrastruktur eller något beroende som inte är synligt från denna nod. Resultat som inte fastställts mättes inte och är inte bevis på frånvaro."
+      "scopeBody": "Rapporten omfattar den lokala noden och de LXC-kontroller som uttryckligen valts för den här utvärderingen. Extern utrustning och beroenden som noden inte ser ingår inte. Ett overifierat resultat utesluter inte problem."
     },
     "results": "Resultat",
     "classifications": {
@@ -8017,11 +8486,41 @@
       },
       "countOne": "{count} ändring"
     },
+    "activity": {
+      "title": "Valda LXC",
+      "changed": "LXC med ändringar",
+      "notice": "Rapporten sparar konfigurationens kontrollsummor, en identifierare för den aktuella containerinstansen och antalet processer som avslutats på grund av minnesbrist. Den sparar även beräknad starttid och typen av eventuell matchande start- eller omstartsuppgift. TLS-kontrollen är valfri för varje LXC.",
+      "tlsOpt": "Kontrollera standardcertifikatet för TLS på 127.0.0.1:443 i LXC {id}",
+      "oom": "Avslutade på grund av minnesbrist · {count}",
+      "oomIncrease": "Avslutade på grund av minnesbrist sedan referensgranskningen · +{count}",
+      "unread": "Aktivitet saknas",
+      "expired": "TLS har gått ut · {date}",
+      "soon": "TLS går ut inom 30 dagar · {date}",
+      "later": "TLS går ut {date}",
+      "noTls": "Okänt utgångsdatum för TLS",
+      "storage": "Ändrad lagring",
+      "devices": "Ändrade enheter",
+      "network": "Ändrat nätverk",
+      "resources": "Ändrade resurser",
+      "access": "Ändrade behörigheter",
+      "session": "Omstart eller byte",
+      "added": "Tillagda inställningar",
+      "removed": "Borttagna inställningar",
+      "modified": "Ändrade inställningar",
+      "firewallOn": "Brandväggsalternativ aktiverat på gränssnittet",
+      "firewallOff": "Brandväggsalternativ inaktiverat på gränssnittet",
+      "started": "Beräknad starttid {date}",
+      "vzstart": "Startuppgift i PVE",
+      "vzreboot": "Omstartsuppgift i PVE",
+      "nodeBoot": "Värden har startats om",
+      "note": "OOM-räknaren gäller aktuell cgroup. Ändringar jämförs med samma VMID i referensgranskningen. Att en uppgift sammanfaller med starten visar inte orsaken."
+    },
     "comparison": {
       "loading": "Jämför med referenskörningen…",
       "failed": "Referenskörningen kunde inte sättas",
       "since": "Sedan {date}",
       "previousRun": "föregående körning",
+      "exclusions": "Undantag från säkerhetskopiering som saknades i referensen",
       "noChange": "Ingen ändring",
       "isBaseline": "Den här körningen är referensen som de andra jämförs mot.",
       "noBaseline": "Ingen referenskörning har valts ännu, så det finns inget att jämföra mot.",
@@ -8051,6 +8550,31 @@
       "cancel": "Cancel",
       "bodyNotRun": "Lynis är installerad men har inte körts ännu. Kör det nu slutför säkerhetsgranskningen, men processen kan ta några minuter.",
       "bodyStale": "Lynis-rapporten är {days} dagar gammal. Du kan köra det nu för att uppdatera data (det tar lite längre) eller fortsätta med den befintliga rapporten."
+    },
+    "vm": {
+      "lynisHostOnly": "Valet gäller endast värden. Lynis körs inte i de virtuella maskinerna.",
+      "lynisOpt": "Läs den befintliga Lynis-rapporten på VM {id} utan att starta Lynis",
+      "run": "Utvärdera med VM-kontroll",
+      "title": "VM-kontroller",
+      "description": "Bara för den här granskningen läser QEMU:s gästagent /etc/os-release för att kontrollera ordinarie support för Debian och Ubuntu och frågar systemd om misslyckade tjänster och upprepade automatiska omstarter i valda Linux-VM:ar. Om uppgifter saknas för en kontroll markeras den som ej verifierad.",
+      "select": "Välj upp till {limit} virtuella maskiner",
+      "empty": "Inga Linux-maskiner med aktiverad gästagent körs på den här noden.",
+      "unavailable": "Kunde inte läsa in listan över virtuella maskiner."
+    },
+    "lxc": {
+      "run": "Utvärdera med LXC-kontroll",
+      "title": "LXC-kontroller",
+      "description": "Endast vid denna granskning kontrolleras de valda Debian- och Ubuntu-containrarna för kärnavbilder, ofullständiga paketinstallationer och, i privilegierade containrar, Docker Engine-paket. Kontrollen läser bara data. Stoppade containrar startas inte. Kontrollen omfattar även misslyckade tjänster, upprepade automatiska omstarter och processer som avslutats på grund av minnesbrist. Kontrollen omfattar även operativsystemets standardsupport.",
+      "wildcardTcp": "Kontrollerar om TCP-tjänster lyssnar på alla gränssnitt.",
+      "emptyPasswords": "Söker efter lokala konton med tomma lösenord.",
+      "lynisReport": "Läs befintliga rapporter utan att köra Lynis.",
+      "nftInput": "Kontrollerar även indatakedjor i nftables.",
+      "sshRoot": "Läser även den globala OpenSSH-policyn för root.",
+      "sshFailures": "Räknar felmeddelanden i journalposter märkta med OpenSSH.",
+      "select": "Välj högst {limit} containrar",
+      "fail2ban": "Om Fail2ban är installerat kontrolleras tjänsten och antalet jails och aktiva blockeringar.",
+      "empty": "Inga lämpliga Debian- eller Ubuntu-containrar på den här noden.",
+      "unavailable": "Det gick inte att läsa in listan över containrar."
     },
     "readOnlyNotice": "Bedömningen inspekterar värdinställningar och hälsa. Den kan skriva rapporter och loggar; startstatuskontroller kan tillfälligt montera EFI-systempartitioner.",
     "noActionNeeded": "Inget att göra. Denna kontroll fann vad den förväntar sig att hitta.",
@@ -9280,6 +9804,10 @@
     "title": "OpenID Connect (OIDC)",
     "description": "Logga in med en extern identitetsleverantör, till exempel Authentik, Keycloak eller Pocket ID.",
     "localRequired": "Konfigurera och aktivera lokal lösenordsautentisering innan du konfigurerar OIDC.",
+    "only": "OpenID Connect krävs.",
+    "require": "Kräv OpenID Connect",
+    "onlyHelp": "Detta spärrar både inloggning med lokalt lösenord och via Proxmox, även med biljetter. API-token fortsätter att fungera. För att ändra leverantörens inställningar eller återfå åtkomst kan du stänga av alternativet här eller välja Inställningar → Återställ lösenordsinloggning i Monitor på värden.",
+    "testFirst": "Logga först in via OpenID Connect som administratör i Monitor.",
     "enable": "Aktivera OpenID Connect",
     "provider_name": "Leverantörens namn",
     "issuer": "Utfärdarens URL (exakt värde från discovery)",
@@ -9293,14 +9821,14 @@
     "subjects": "Tillåtna administratörers subjektidentifierare (sub), en per rad",
     "subjectHelp": "Endast dessa oföränderliga användar-ID:n från leverantören får åtkomst till Monitor. Varje ID får fullständig administratörsåtkomst. Använd sub-attributet som utfärdats för denna klient, inte en e-postadress eller ett visningsnamn.",
     "callback": "Registrera exakt denna omdirigerings-URI hos din identitetsleverantör:",
-    "mfaHelp": "OIDC använder identitetsleverantörens MFA-policy. Lokalt lösenord och 2FA är fortfarande tillgängliga. Att spara ändringar ogiltigförklarar befintliga OIDC-sessioner.",
+    "mfaHelp": "OIDC använder leverantörens policy för flerfaktorsautentisering. När du sparar leverantörens inställningar avslutas pågående OIDC-sessioner.",
     "unavailable": "Denna version av Monitor innehåller inte den kryptografiska körmiljö som OIDC kräver.",
     "save": "Spara och verifiera leverantören",
     "saving": "Verifierar leverantören…",
     "saved": "OIDC-inställningarna har sparats. Discovery har verifierats; testa en inloggning i en annan webbläsare innan du avslutar din lokala session.",
     "saveFailed": "Det gick inte att spara OIDC-inställningarna.",
     "login": "Fortsätt med {provider}",
-    "loginFailed": "OIDC-inloggningen misslyckades eller upphörde att gälla. Försök igen, kontrollera din tillåtna subjektidentifierare eller använd dina lokala inloggningsuppgifter.",
+    "loginFailed": "OIDC-inloggningen misslyckades eller upphörde att gälla. Försök igen eller kontrollera ditt tillåtna användar-ID.",
     "disabledSaved": "OIDC-inställningarna har sparats. Extern inloggning är inaktiverad.",
     "saveDisabled": "Spara inställningar",
     "allowedSubjects": "Tillåtna identifierare",

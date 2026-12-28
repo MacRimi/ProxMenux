@@ -136,6 +136,11 @@ def _validate_server(data, previous=None, fields=("name", "url", "token_id", "to
         raise PBSError("Use an HTTPS PBS URL without embedded credentials, query or fragment.", code="pbs_invalid_url") from exc
     if not row["name"] or len(row["name"]) > 128:
         raise PBSError("A server name of at most 128 characters is required.", code="pbs_name_required")
+    # A saved token only goes back to the server and certificate it was saved for.
+    if previous and "token_secret" in row and "token_secret" not in data:
+        fingerprint = row["fingerprint"].strip().lower().replace(":", "")
+        if row["url"] != previous.get("url", "") or fingerprint != previous.get("fingerprint", ""):
+            row["token_secret"] = ""
     if "token_id" not in row:
         return _validated_fingerprint(row)
     row["token_id"] = row["token_id"].strip()
