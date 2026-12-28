@@ -94,14 +94,14 @@ class ProbeError(Exception):
     """Safe error code only; guest output must never become an API error."""
 
 
-def bounded_run(argv, deadline, *, output_bytes=OUTPUT_BYTES, max_seconds=PROBE_SECONDS):
+def bounded_run(argv, deadline, *, output_bytes=OUTPUT_BYTES, max_seconds=PROBE_SECONDS, stdin=None):
     """Cap combined stdout/stderr while reading, and kill/reap the process group."""
     remaining = min(max_seconds, deadline - time.monotonic())
     if remaining <= 0:
         raise ProbeError('deadline')
     end = time.monotonic() + remaining
     try:
-        proc = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        proc = subprocess.Popen(argv, stdin=stdin, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                 start_new_session=True)
     except OSError:
         raise ProbeError('unavailable') from None

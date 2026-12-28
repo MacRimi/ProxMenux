@@ -16522,6 +16522,33 @@ def api_lxc_files(vmid):
     return _guest_preview(vmid, lxc_files)
 
 
+@app.route('/api/lxc/<int:vmid>/config-files', methods=['POST'])
+@require_admin_scope
+def api_lxc_config_files(vmid):
+    """Use a JSON body for paths and drafts so neither appears in access URLs."""
+    import access_log
+    import lxc_files
+    actor = (getattr(g, 'identity', None) or {}).get('username')
+    if not actor:
+        return jsonify(error="Sign in as an administrator"), 403
+    if (request.args or not request.is_json or not request.content_length
+            or request.content_length > 400000):
+        return jsonify(error="Invalid file request"), 400
+    data = request.get_json(silent=True)
+    try:
+        response = jsonify(lxc_files.config_file(vmid, data))
+    except ValueError:
+        response = jsonify(error="Invalid file request")
+        response.status_code = 400
+    except lxc_files.Unavailable:
+        response = jsonify(error="Check the file and reopen the directory")
+        response.status_code = 409
+    if isinstance(data, dict) and data.get('action') == 'save':
+        access_log.record('lxc_config_save', actor=actor, target=str(vmid), ok=response.status_code == 200)
+    response.headers['Cache-Control'] = 'no-store'
+    return response
+
+
 def _guest_preview(vmid, source):
     """Read-only previews require an authenticated administrator, even in open mode."""
     if not (getattr(g, 'identity', None) or {}).get('username'):
