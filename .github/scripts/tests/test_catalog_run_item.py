@@ -39,6 +39,20 @@ class CatalogItemTests(unittest.TestCase):
     def test_outside_the_catalog_every_menu_is_drawn(self):
         self.assertIn("drawn", self.run_menu(self.other, catalog=False).stdout)
 
+    def test_queue_reaches_the_normal_oci_launcher_as_one_argument(self):
+        base = self.target.parents[2]
+        path = base / "scripts/oci/oci_manager_apps.sh"
+        path.parent.mkdir()
+        path.write_text('printf "%s\\n" "$PROXMENUX_CATALOG" "$#" "$@"\nexit 130\n')
+        (base / "utils.sh").write_text("load_language() { :; }\ninitialize_cache() { :; }\n")
+        source = (ROOT / "scripts/catalog/run_item.sh").read_text()
+        raw = "custom:it-tools,unattended:cyberchef"
+        result = subprocess.run(["bash", "-c", source.replace("/usr/local/share/proxmenux", str(base))],
+                                env={"PATH": os.environ["PATH"], "KIND": "oci-queue", "ITEM": raw},
+                                stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=5)
+        self.assertEqual(result.returncode, 130)
+        self.assertEqual(result.stdout.splitlines(), ["1", "2", "--install-queue", raw])
+
     def test_the_item_passes_down_no_bash_env(self):
         launcher = (ROOT / "scripts" / "catalog" / "run_item.sh").read_text(encoding="utf-8")
         self.assertNotIn("export BASH_ENV", launcher)

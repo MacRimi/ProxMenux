@@ -36,6 +36,15 @@ class ScriptParameters(unittest.TestCase):
     def setUp(self):
         self.t = terminal()
 
+    def test_queue_only_allows_ordinary_oci_recipes(self):
+        def need(value):
+            return self.t["_script_need"]("catalog/run_item.sh", {"KIND": "oci-queue", "ITEM": value})
+        self.assertEqual(need("custom:two,unattended:one"), "execute")
+        for value in ("", "custom:a,unattended:TAILSCALE-Gateway", "custom:bad path",
+                      "custom:a,", "custom:-bad", "cs:one", ",".join(["custom:x"] * 51)):
+            with self.assertRaises(ValueError):
+                need(value)
+
     def test_each_script_takes_only_its_own_parameters(self):
         clean = self.t["_script_params"]("oci/manage_instance.sh",
                                          {"VMID": 105, "ACTION": "update", "KEEP_BACKUP": "", "EXECUTION_MODE": "web"})

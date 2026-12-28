@@ -130,6 +130,9 @@
           "p": "<strong>Sparade</strong> är standardsamlingen. De andra samlingarna är dina: du kan skapa, byta namn på och ta bort dem. De tillhör det inloggade kontot och lagras i Monitorns databas, så de följer kontot mellan webbläsare och delas inte med andra konton."
         },
         {
+          "p": "Öppna bokmärket på ett OCI-kort som stöds och välj <strong>Installera senare</strong> för anpassad installation. I appens detaljer kan du även välja obevakad installation om det stöds. Kön visas när du har lagt till den första appen för ditt konto på noden. Du behöver installationsbehörighet. Varje avsnitt följer den ordning som apparna lades till i, med högst 50 appar totalt. Starta ett avsnitt eller välj <strong>Installera alla</strong>. Gör först inställningarna för alla anpassade installationer. När du har bekräftat installeras apparna en i taget, följt av de obevakade installationerna. Kön sparar inga svar. Bara appar med bekräftad installation tas bort automatiskt. Vid avbrott eller fel kan du kontrollera kön igen och försöka på nytt eller ta bort appen ur kön."
+        },
+        {
           "list": {
             "items": [
               "<strong>Spara i en samling</strong>: öppnar väljaren från ett kort eller bladet. Ett objekt kan finnas i flera samlingar; när du väljer en samling läggs det till eller tas bort direkt, och bokmärket är fyllt när det finns i minst en.",

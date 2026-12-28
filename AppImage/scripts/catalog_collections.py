@@ -65,6 +65,13 @@ DEFAULT_NAME_ALIASES = frozenset({
 DEFAULT_NAME_KEY = _plain_name_key(DEFAULT_NAME)
 DEFAULT_ALIAS_KEYS = frozenset(_plain_name_key(name) for name in DEFAULT_NAME_ALIASES)
 
+# The system queue has its own IDs, independent of user-editable collections.
+QUEUE_NAME_KEYS = frozenset(_plain_name_key(name) for name in (
+    "Install later", "Später installieren", "Instalar más tarde", "Installer plus tard",
+    "Installa più tardi", "Instalar mais tarde", "Установить позже", "Nainštalovať neskôr",
+    "Installera senare",
+))
+
 LOCAL_OWNER = "local"
 # Stable owner namespaces (kept in sync with auth_manager).
 LOCAL_ACCOUNT_PREFIX = "local:"
@@ -114,6 +121,15 @@ def create_tables(cursor):
             created_at TEXT NOT NULL,
             updated_at TEXT NOT NULL,
             is_default INTEGER NOT NULL DEFAULT 0
+        )
+    ''')
+    cursor.execute('''
+        CREATE TABLE IF NOT EXISTS catalog_install_later (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            owner TEXT NOT NULL,
+            item_key TEXT NOT NULL,
+            mode TEXT NOT NULL DEFAULT 'custom' CHECK (mode IN ('custom', 'unattended')),
+            UNIQUE (owner, item_key)
         )
     ''')
     cursor.execute('''
@@ -206,6 +222,8 @@ def _clean_name(name):
         raise CollectionError("empty_name")
     if len(name) > MAX_NAME:
         raise CollectionError("name_too_long")
+    if _plain_name_key(name) in QUEUE_NAME_KEYS:
+        raise CollectionError("duplicate_name", 409)
     return name
 
 
@@ -394,3 +412,83 @@ def set_item(owner, collection_id, item_key, present):
                      (_now(), collection_id))
         return _payload(_collection(conn, owner, collection_id),
                         _items(conn, collection_id))
+
+
+def _queue_rows(conn, owner):
+    # The monotonic id preserves insertion order even within the same second.
+    return [dict(row) for row in conn.execute(
+        "SELECT id, item_key, mode FROM catalog_install_later WHERE owner = ? ORDER BY id", (owner,))]
+
+
+def install_queue(owner):
+    with _connection() as conn:
+        return _queue_rows(conn, owner)
+
+
+def update_install_queue(owner, payload):
+    """Review only this account's OCI selections on the local node. Never run
+    a command or store wizard answers here. The terminal starts separately."""
+    import catalog_tab
+
+    if set(payload) == {"remove"}:
+        entry_id = payload["remove"]
+        if type(entry_id) is not int or not 1 <= entry_id < 2**63:
+            raise CollectionError("invalid_item")
+        with _connection() as conn:
+            conn.execute("DELETE FROM catalog_install_later WHERE owner = ? AND id = ?", (owner, entry_id))
+            return _queue_rows(conn, owner)
+
+    before = install_queue(owner)
+    keys = [row["item_key"] for row in before]
+    add = None
+    if set(payload) in ({"add"}, {"add", "mode"}):
+        mode = payload.get("mode", "custom")
+        if mode not in ("custom", "unattended"):
+            raise CollectionError("invalid_item")
+        key = _check_item_key(payload["add"])
+        if not catalog_tab.valid_oci_selection([key]):
+            raise CollectionError("invalid_item")
+        if key not in keys:
+            add = key
+            keys.append(key)
+    elif set(payload) != {"check"} or payload["check"] is not True:
+        raise CollectionError("invalid_body")
+
+    if not keys:
+        return []
+    if not catalog_tab.valid_oci_selection(keys):
+        raise CollectionError("too_many_items")
+    # Keep the database writable throughout the potentially slow host lookup.
+    try:
+        plan = catalog_tab.oci_install_plan(keys)["items"]
+        if [item["key"] for item in plan] != keys:
+            raise ValueError("Unexpected OCI installation plan")
+        states = {}
+        for index, item in enumerate(plan):
+            # An older engine can still report installed apps, but cannot
+            # promise the queued wizard mode will work.
+            state = item["status"]
+            modes = item.get("queue_modes")
+            requested = before[index]["mode"] if index < len(before) else mode
+            if state == "needs_input" and (not isinstance(modes, list) or requested not in modes):
+                state = "unavailable"
+            states[item["key"]] = state
+    except Exception:
+        raise CollectionError("inventory_unavailable", 503) from None
+    if add and states[add] != "needs_input":
+        raise CollectionError("not_installable", 409)
+
+    with _connection() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        if _queue_rows(conn, owner) != before:
+            raise CollectionError("queue_changed", 409)
+        # A terminal closing never proves success. Keep incomplete, missing,
+        # failed or ambiguous items until the engine confirms installation.
+        for row, item in zip(before, plan):
+            if item["status"] == "installed":
+                conn.execute("DELETE FROM catalog_install_later WHERE owner = ? AND id = ?",
+                             (owner, row["id"]))
+        if add:
+            conn.execute("INSERT INTO catalog_install_later(owner, item_key, mode) VALUES (?, ?, ?)",
+                         (owner, add, mode))
+        return [dict(row, status=states[row["item_key"]]) for row in _queue_rows(conn, owner)]

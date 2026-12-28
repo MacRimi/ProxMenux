@@ -85,6 +85,17 @@ class InstallPlan(unittest.TestCase):
         self.index.write_text(json.dumps({"applications": items}))
         (self.overlay / "two.json").write_text('{"id":"image-two"}')
 
+    def test_queue_modes_only_for_ready_recipes(self):
+        keys = ["oci:two", "oci:one", "oci:alias", "oci:missing"]
+        items = tab.oci_install_plan(keys)["items"]
+        self.assertIn("custom", items[0]["queue_modes"])
+        self.assertEqual([row["queue_modes"] for row in items[1:]], [[], [], []])
+        for bad in (["bad"], None, "custom"):
+            with mock.patch.object(tab.subprocess, "run", return_value=mock.Mock(
+                    stdout=json.dumps([{"status": "needs_input", "queue_modes": bad}]))):
+                with self.assertRaises(ValueError):
+                    tab.oci_install_plan(keys[:1])
+
     def test_one_live_read_and_selection_order_by_effective_recipe(self):
         keys = ["oci:two", "oci:one", "oci:two", "oci:alias", "oci:hidden",
                 "oci:manual", "oci:gone", "oci:unknown"]
@@ -92,7 +103,7 @@ class InstallPlan(unittest.TestCase):
             plan = tab.oci_install_plan(keys)
             read.assert_called_once()
         self.version.assert_called_once()
-        self.assertEqual(plan["items"], [
+        self.assertEqual([{k: row[k] for k in ("key", "status")} for row in plan["items"]], [
             {"key": key, "status": state} for key, state in zip(keys, [
                 "needs_input", "installed", "duplicate", "duplicate",
                 "unavailable", "unavailable", "unavailable", "unavailable"])])

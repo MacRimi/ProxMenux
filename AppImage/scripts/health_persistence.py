@@ -455,6 +455,15 @@ class HealthPersistence:
             )
         ''')
         cursor.execute('''
+            CREATE TABLE IF NOT EXISTS catalog_install_later (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                owner TEXT NOT NULL,
+                item_key TEXT NOT NULL,
+                mode TEXT NOT NULL DEFAULT 'custom' CHECK (mode IN ('custom', 'unattended')),
+                UNIQUE (owner, item_key)
+            )
+        ''')
+        cursor.execute('''
             CREATE TABLE IF NOT EXISTS catalog_collection_items (
                 collection_id INTEGER NOT NULL,
                 item_key TEXT NOT NULL,
@@ -496,7 +505,7 @@ class HealthPersistence:
                           'notification_history', 'notification_last_sent', 'notification_delivery_claims',
                           'disk_registry', 'disk_observations', 
                           'excluded_storages', 'excluded_interfaces', 'excluded_disks',
-                          'catalog_collections', 'catalog_collection_items'}
+                          'catalog_collections', 'catalog_collection_items', 'catalog_install_later'}
         missing = required_tables - tables
         if missing:
             print(f"[HealthPersistence] WARNING: Missing tables after init: {missing}")

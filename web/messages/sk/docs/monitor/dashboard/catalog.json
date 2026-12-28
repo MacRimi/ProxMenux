@@ -130,6 +130,9 @@
           "p": "<strong>Uložené</strong> je predvolená kolekcia. Ostatné kolekcie sú vaše: môžete ich vytvárať, premenovať a odstraňovať. Patria prihlásenému účtu a ukladajú sa do databázy Monitora, takže účet sprevádzajú medzi prehliadačmi a nevidia ich iné účty."
         },
         {
+          "p": "Otvorte záložku na karte podporovanej aplikácie OCI a pre vlastnú inštaláciu vyberte <strong>Nainštalovať neskôr</strong>. V podrobnostiach je k dispozícii aj bezobslužná inštalácia, ak ju aplikácia podporuje. Front sa zobrazí po pridaní prvej aplikácie pod vaším účtom na tomto uzle. Potrebujete oprávnenie na inštaláciu. Každá sekcia zachováva poradie pridania. Celkovo môžete pridať 50 aplikácií. Spustite jednu sekciu alebo vyberte <strong>Nainštalovať všetko</strong>. Najskôr nastavte všetky aplikácie v sekcii vlastnej inštalácie. Po potvrdení sa nainštalujú postupne a potom sa spustia bezobslužné inštalácie. Front neukladá odpovede. Automaticky sa odstránia len aplikácie s overenou inštaláciou. Po zrušení alebo chybe skontrolujte front a skúste to znova alebo aplikáciu odstráňte z frontu."
+        },
+        {
           "list": {
             "items": [
               "<strong>Uložiť do kolekcie</strong>: otvorí výber z karty alebo panelu podrobností. Položka môže byť vo viacerých kolekciách; výberom kolekcie sa okamžite pridá alebo odstráni a záložka je vyplnená, keď je aspoň v jednej.",

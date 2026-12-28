@@ -25,6 +25,12 @@ def preview(engine, slugs):
     entries = json.loads(catalog.index_path.read_text(encoding="utf-8"))["applications"]
     if not isinstance(entries, list):
         raise ValueError("Invalid OCI catalog")
+    # Older engines have the interactive wizard but no batch runner.
+    try:
+        from proxmenux_oci.install_queue import modes
+    except ImportError:
+        modes = None
+    supported = {}
     selected = set(slugs)
     recipes = {}
     for entry in entries:
@@ -51,6 +57,8 @@ def preview(engine, slugs):
             key = template["id"]
             if isinstance(key, str) and key:
                 recipes[slug] = key
+                if modes and slug.casefold() != "tailscale-gateway":
+                    supported[slug] = modes(template)
         except (ConversionError, FileNotFoundError, KeyError, TypeError, ValueError):
             continue  # A broken recipe must never appear in the interactive list.
 
@@ -71,7 +79,8 @@ def preview(engine, slugs):
             states.append("needs_input")  # Even the default wizard asks questions.
         if recipe:
             seen.add(recipe)
-    return states
+    return [{"status": state, "queue_modes": supported.get(slug, []) if state == "needs_input" else []}
+            for slug, state in zip(slugs, states)]
 
 
 if __name__ == "__main__":

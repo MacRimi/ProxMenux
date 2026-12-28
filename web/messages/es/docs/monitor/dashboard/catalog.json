@@ -130,6 +130,9 @@
           "p": "<strong>Guardadas</strong> es la colección por defecto. Las demás son tuyas: puedes crearlas, cambiarles el nombre y eliminarlas. Pertenecen a la cuenta con la que se ha iniciado sesión y se guardan en la base de datos del Monitor, así que siguen a la cuenta entre navegadores y no se comparten con otras cuentas."
         },
         {
+          "p": "Abre el marcador de una tarjeta OCI compatible y elige <strong>Instalar más tarde</strong> para personalizar la instalación. La ficha también ofrece la instalación desatendida cuando está disponible. La cola aparece cuando tu cuenta tiene alguna aplicación pendiente en este nodo. Necesitas permiso de instalación. Cada sección mantiene el orden de incorporación, con un máximo de 50 aplicaciones en total. Puedes instalar una sección o elegir <strong>Instalar todo</strong>. Primero configura todas las aplicaciones personalizadas. Tras confirmar, se instalan una a una y luego se ejecutan las instalaciones desatendidas. La cola no guarda las respuestas. Solo se retiran automáticamente las aplicaciones cuya instalación se ha verificado. Si cancelas o hay un fallo, vuelve a comprobar la cola y reintenta la instalación o quita la aplicación."
+        },
+        {
           "list": {
             "items": [
               "<strong>Guardar en una colección</strong>: abre el selector desde una tarjeta o la ficha. Un elemento puede estar en más de una colección; al elegir una colección se añade o se quita inmediatamente, y el marcador se rellena cuando está en al menos una.",

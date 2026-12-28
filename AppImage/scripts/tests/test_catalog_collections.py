@@ -18,6 +18,7 @@ from pathlib import Path
 import sqlite3
 import sys
 import tempfile
+import threading
 import unittest
 from unittest import mock
 
@@ -684,13 +685,51 @@ class CollectionPermissionTests(unittest.TestCase):
         self.assertTrue(permissions.allows(permissions.permissions_of("admin"), permissions.SELF))
 
 
+class InstallQueueTests(CollectionTestCase):
+    def test_concurrent_add_cannot_change_another_request_mode(self):
+        both_read = threading.Barrier(2, timeout=5)
+
+        def plan(keys):
+            both_read.wait()
+            return {"items": [{"key": key, "status": "needs_input",
+                               "queue_modes": ["custom", "unattended"]} for key in keys]}
+
+        def add(mode):
+            try:
+                row, = collections.update_install_queue(ALICE, {"add": "oci:test", "mode": mode})
+                self.assertEqual(row["mode"], mode)
+                return mode
+            except collections.CollectionError as error:
+                self.assertEqual(error.code, "queue_changed")
+                return None
+
+        with mock.patch("catalog_tab.oci_install_plan", side_effect=plan), ThreadPoolExecutor(2) as pool:
+            outcomes = list(pool.map(add, ("custom", "unattended")))
+        row, = collections.install_queue(ALICE)
+        self.assertCountEqual(outcomes, [row["mode"], None])
+
+    def test_out_of_order_inventory_does_not_remove_the_wrong_entry(self):
+        with mock.patch("catalog_tab.oci_install_plan") as plan:
+            for keys in (["oci:first"], ["oci:first", "oci:second"]):
+                plan.return_value = {"items": [{"key": k, "status": "needs_input", "queue_modes": ["custom"]}
+                                               for k in keys]}
+                collections.update_install_queue(ALICE, {"add": keys[-1]})
+            before = collections.install_queue(ALICE)
+            plan.return_value = {"items": [{"key": "oci:second", "status": "installed"},
+                                           {"key": "oci:first", "status": "unavailable"}]}
+            with self.assertRaises(collections.CollectionError) as fault:
+                collections.update_install_queue(ALICE, {"check": True})
+            self.assertEqual(fault.exception.code, "inventory_unavailable")
+            self.assertEqual(collections.install_queue(ALICE), before)
+
+
 class CollectionSchemaTests(unittest.TestCase):
     """The tables are part of the user state the health persistence starts,
     and catalog_collections creates them too, so either can be used first.
     The two initializers must produce the same columns, types, keys and
     indexes, not merely mention the same table names."""
 
-    TABLES = ("catalog_collections", "catalog_collection_items")
+    TABLES = ("catalog_collections", "catalog_collection_items", "catalog_install_later")
 
     @staticmethod
     def schema_of(db_path):
@@ -757,6 +796,12 @@ class CollectionSchemaTests(unittest.TestCase):
                 contextlib.redirect_stdout(io.StringIO()):
             spec.loader.exec_module(module)
         return module.health_persistence.db_path
+
+    def test_queue_name_is_reserved_in_every_language(self):
+        for name in collections.QUEUE_NAME_KEYS:
+            with self.assertRaises(collections.CollectionError) as refusal:
+                collections._clean_name(" " + name.upper() + " ")
+            self.assertEqual(refusal.exception.code, "duplicate_name")
 
     def test_both_initializers_build_the_same_collection_schema(self):
         with tempfile.TemporaryDirectory() as root:

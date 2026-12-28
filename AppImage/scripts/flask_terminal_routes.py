@@ -204,6 +204,13 @@ def _script_need(relative, params):
         # every option, removing guests and resetting the Monitor's password
         # among them; a plugin's app is administered as every plugin route is.
         # The Secure Gateway joins the host's network to a tailnet.
+        if params.get('KIND') == 'oci-queue':
+            entries = params.get('ITEM', '').split(',')
+            if len(entries) > 50 or any(
+                    not re.fullmatch(r'(?:custom|unattended):[A-Za-z0-9][A-Za-z0-9._-]{0,127}', entry)
+                    or entry.split(':')[1].casefold() == 'tailscale-gateway' for entry in entries):
+                raise ValueError('Invalid installation queue')
+            return 'execute'
         if params.get('KIND') == 'oci' and params.get('ITEM', '').casefold() == 'tailscale-gateway':
             return 'admin'
         return 'execute' if params.get('KIND') in ('oci', 'cs') else 'admin'

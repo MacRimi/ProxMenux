@@ -1,5 +1,24 @@
 {
   "catalog": {
+    "later": {
+      "title": "Installer plus tard",
+      "help": "L’installation complète commence par les installations personnalisées. En cas d’annulation ou d’échec, les applications en attente restent dans la file.",
+      "custom": "Installation personnalisée",
+      "unattended": "Installation sans intervention",
+      "addCustom": "Ajouter à la file personnalisée",
+      "addUnattended": "Ajouter à la file sans intervention",
+      "customHelp": "Configurez toutes les applications de cette section avant de lancer la première installation.",
+      "unattendedHelp": "Après confirmation, les applications utilisent les réglages par défaut sans autre intervention.",
+      "installSection": "Installer cette section",
+      "installAll": "Tout installer",
+      "changed": "La file a changé. Vérifiez-la avant de relancer les installations.",
+      "remove": "Retirer de la file",
+      "check": "Vérifier à nouveau",
+      "empty": "Aucune application en attente.",
+      "unavailable": "Impossible pour le moment d’ajouter cette application à la file ou de l’installer.",
+      "full": "La file peut contenir jusqu’à 50 applications.",
+      "failed": "Impossible de vérifier la file. Réessayez avant de lancer une installation."
+    },
     "searchPlaceholder": "Rechercher des apps et des outils…",
     "settings": "Paramètres du catalogue",
     "settingsIncludeCs": "Inclure Community Scripts",

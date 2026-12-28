@@ -130,6 +130,9 @@
           "p": "<strong>Enregistrées</strong> est la collection par défaut. Les autres collections vous appartiennent : vous pouvez les créer, les renommer et les supprimer. Elles appartiennent au compte connecté et sont conservées dans la base de données du Monitor, donc elles suivent le compte d’un navigateur à l’autre et ne sont pas partagées avec d’autres comptes."
         },
         {
+          "p": "Ouvrez le signet d’une carte OCI compatible et choisissez <strong>Installer plus tard</strong> pour personnaliser l’installation. La fiche propose aussi l’installation sans intervention si elle est prise en charge. La file apparaît dès que votre compte y ajoute une application sur ce nœud. Vous devez avoir le droit d’installer des applications. Chaque section conserve l’ordre d’ajout, avec une limite de 50 applications au total. Lancez une section ou choisissez <strong>Tout installer</strong>. Configurez d’abord toutes les applications personnalisées. Après confirmation, elles s’installent une par une, puis les installations sans intervention démarrent. La file ne conserve pas les réponses. Seules les installations vérifiées en sont retirées automatiquement. En cas d’annulation ou d’échec, vérifiez la file et réessayez ou retirez l’application."
+        },
+        {
           "list": {
             "items": [
               "<strong>Enregistrer dans une collection</strong> : ouvre le sélecteur depuis une carte ou la fiche. Un élément peut être dans plusieurs collections ; choisir une collection l’y ajoute ou le retire immédiatement, et le marque-page est rempli lorsqu’il est dans au moins une.",

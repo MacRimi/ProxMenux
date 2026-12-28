@@ -130,6 +130,9 @@
           "p": "<strong>Guardadas</strong> é a coleção predefinida. As outras coleções são tuas: podes criá-las, mudar-lhes o nome e eliminá-las. Pertencem à conta com que iniciou sessão e ficam na base de dados do Monitor, por isso acompanham a conta entre navegadores e não são partilhadas com outras contas."
         },
         {
+          "p": "Abre o marcador de um cartão OCI compatível e escolhe <strong>Instalar mais tarde</strong> para personalizares a instalação. A ficha também permite a instalação automática quando disponível. A fila aparece assim que a tua conta adiciona uma aplicação neste nó. Precisas de permissão de instalação. Cada secção mantém a ordem de entrada, até um total de 50 aplicações. Inicia uma secção ou escolhe <strong>Instalar tudo</strong>. Configura primeiro todas as aplicações personalizadas. Após a confirmação, são instaladas uma a uma, seguidas das instalações automáticas. A fila não guarda as respostas. Só as aplicações cuja instalação foi verificada saem da fila automaticamente. Em caso de cancelamento ou erro, volta a verificar a fila e tenta de novo ou retira a aplicação."
+        },
+        {
           "list": {
             "items": [
               "<strong>Guardar numa coleção</strong>: abre o seletor a partir de um cartão ou da ficha. Um item pode estar em mais do que uma coleção; escolher uma coleção adiciona-o ou remove-o imediatamente, e o marcador fica preenchido quando está em pelo menos uma.",

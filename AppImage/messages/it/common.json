@@ -1,5 +1,24 @@
 {
   "catalog": {
+    "later": {
+      "title": "Installa più tardi",
+      "help": "Se installi tutto, le installazioni personalizzate hanno la precedenza. In caso di annullamento o errore, le app in attesa restano in coda.",
+      "custom": "Installazione personalizzata",
+      "unattended": "Installazione automatica",
+      "addCustom": "Aggiungi alla coda personalizzata",
+      "addUnattended": "Aggiungi alla coda automatica",
+      "customHelp": "Configura tutte le app di questa sezione prima di avviare la prima installazione.",
+      "unattendedHelp": "Dopo la conferma, queste app vengono installate con le impostazioni predefinite senza altre richieste.",
+      "installSection": "Installa questa sezione",
+      "installAll": "Installa tutto",
+      "changed": "La coda è cambiata. Controllala prima di riprovare.",
+      "remove": "Rimuovi dalla coda",
+      "check": "Controlla di nuovo",
+      "empty": "Nessuna app in attesa.",
+      "unavailable": "Al momento non puoi aggiungere questa app alla coda né installarla.",
+      "full": "La coda può contenere fino a 50 app.",
+      "failed": "Impossibile controllare la coda. Riprova prima di avviare l’installazione."
+    },
     "searchPlaceholder": "Cerca app e strumenti…",
     "settings": "Impostazioni del catalogo",
     "settingsIncludeCs": "Includi Community Scripts",

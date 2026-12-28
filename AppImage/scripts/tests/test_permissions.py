@@ -169,6 +169,8 @@ class RouteClassification(unittest.TestCase):
                 ("/api/system/power/reboot", "POST", "admin"),
                 ("/api/auth/profile", "PUT", permissions.SELF),
                 ("/api/catalog/collections", "GET", "view"),
+                ("/api/catalog/collections/install-later", "GET", "view"),
+                ("/api/catalog/collections/install-later", "PUT", permissions.SELF),
                 ("/api/catalog/collections", "POST", permissions.SELF),
                 ("/api/catalog/collections/<int:collection_id>", "PATCH", permissions.SELF),
                 ("/api/catalog/collections/<int:collection_id>", "DELETE", permissions.SELF),

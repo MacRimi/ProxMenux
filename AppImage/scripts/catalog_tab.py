@@ -325,11 +325,17 @@ def oci_install_plan(keys: list[str]) -> dict:
     helper = os.path.join(os.path.dirname(__file__), "catalog_oci_plan.py")
     result = subprocess.run([sys.executable, "-B", helper, lxc_apps._OCI_ENGINE_DIR, *(key[4:] for key in keys)],
                             capture_output=True, timeout=15, check=True)
-    states = json.loads(result.stdout)
-    if (not isinstance(states, list) or len(states) != len(keys)
-            or any(state not in ("installed", "unavailable", "duplicate", "needs_input") for state in states)):
+    rows = json.loads(result.stdout)
+    if not isinstance(rows, list) or len(rows) != len(keys):
         raise ValueError("Invalid OCI installation plan")
-    items = [{"key": key, "status": state} for key, state in zip(keys, states)]
+    items = []
+    for key, row in zip(keys, rows):
+        if (not isinstance(row, dict)
+                or row.get("status") not in ("installed", "unavailable", "duplicate", "needs_input")
+                or not isinstance(row.get("queue_modes"), list)
+                or any(mode not in ("custom", "unattended") for mode in row["queue_modes"])):
+            raise ValueError("Invalid OCI installation plan")
+        items.append({"key": key, "status": row["status"], "queue_modes": row["queue_modes"]})
     return {"items": items, "interactive": [row["key"] for row in items if row["status"] == "needs_input"]}
 
 

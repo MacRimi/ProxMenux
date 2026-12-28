@@ -57,6 +57,7 @@ const ICON_BY_CATEGORY: Record<string, string> = {
   // Tiles of the Catalog tab that are not categories.
   "__all": "squares-four",
   "__new": "sparkle",
+  "__later": "queue",
   "__plugins": "plug",
   // The collections of the Catalog: Saved and the user's own.
   "__saved": "bookmark",

@@ -1,5 +1,24 @@
 {
   "catalog": {
+    "later": {
+      "title": "Instalar más tarde",
+      "help": "Al instalar todo, primero se ejecutan las instalaciones personalizadas. Si cancelas o hay un fallo, las aplicaciones pendientes siguen en la cola.",
+      "custom": "Instalación personalizada",
+      "unattended": "Instalación desatendida",
+      "addCustom": "Añadir a la cola personalizada",
+      "addUnattended": "Añadir a la cola desatendida",
+      "customHelp": "Configura todas las aplicaciones de esta sección antes de iniciar la primera instalación.",
+      "unattendedHelp": "Tras confirmar, estas aplicaciones se instalan con los valores predeterminados sin pedir más datos.",
+      "installSection": "Instalar esta sección",
+      "installAll": "Instalar todo",
+      "changed": "La cola ha cambiado. Revísala antes de volver a empezar.",
+      "remove": "Quitar de la cola",
+      "check": "Volver a comprobar",
+      "empty": "No hay aplicaciones pendientes.",
+      "unavailable": "Ahora mismo no se puede añadir esta aplicación a la cola ni instalarla.",
+      "full": "La cola admite hasta 50 aplicaciones.",
+      "failed": "No se pudo comprobar la cola. Vuelve a intentarlo antes de instalar."
+    },
     "searchPlaceholder": "Busca apps y herramientas…",
     "settings": "Ajustes del catálogo",
     "settingsIncludeCs": "Incluir Community Scripts",
