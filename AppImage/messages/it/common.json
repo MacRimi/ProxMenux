@@ -7254,6 +7254,30 @@
     "customLinkBindingHelp": "Associa questo collegamento a una VM o a un CT per aggiungerne ID e nome alla scheda e accedere al guest con un clic."
   },
   "audit": {
+    "tools": {
+      "title": "Strumenti LXC",
+      "notice": "Gli amministratori autenticati possono verificare ogni LXC Debian o Ubuntu separatamente. Solo le azioni confermate apportano modifiche. Aggiorna ogni riga per vedere i risultati attuali. Le modifiche richiedono un container LXC non privilegiato con systemd.",
+      "inspect": "Verifica stato",
+      "install": "Installa e attiva Fail2ban",
+      "risk": "Questa azione può installare Fail2ban e nftables e bloccare anche la tua connessione. Mantieni disponibile l’accesso alla console.",
+      "enable": "Attiva il timer di Lynis",
+      "disable": "Disattiva il timer di Lynis",
+      "schedule": "La modifica di lynis.timer vale subito e all’avvio. La pianificazione è definita nel container. Disattivare il timer non interrompe le analisi in corso.",
+      "active": "Attivo e abilitato",
+      "inactive": "Inattivo e disabilitato",
+      "partial": "Verifica le impostazioni di avvio",
+      "missing": "Non installato",
+      "failed": "Errore",
+      "pending": "Installazione in corso",
+      "submitted": "Richiesta inviata. Aggiorna per verificare.",
+      "jobFailed": "Controlla journalctl -u proxmenux-install-fail2ban.service nel container LXC.",
+      "busy": "Occupato. Aggiorna prima di riprovare.",
+      "noTimer": "Timer di Lynis non disponibile",
+      "unchanged": "Già configurato",
+      "done": "Modifica verificata",
+      "unknown": "Verifica non riuscita. Controlla lo stato del container LXC e aggiorna prima di riprovare.",
+      "bans": "Indirizzi bloccati"
+    },
     "presentation": {
       "backupAge": "Età backup",
       "backupLimit": "Limite utilizzato",
@@ -7801,6 +7825,22 @@
           "rationale": "Verifica se il pacchetto docker.io o docker-ce è installato nei container privilegiati selezionati. La verifica non indica se Docker è in esecuzione.",
           "summary": {
             "result": "LXC {selected} · Privilegiati con pacchetti Docker {found} · Non verificati {unread}",
+            "evaluationFailed": "Non è stato possibile valutare il controllo"
+          }
+        },
+        "vm_wildcard_tcp": {
+          "title": "Servizi TCP in ascolto su tutte le interfacce delle VM",
+          "rationale": "Controlla i socket TCP locali con ss. L’ascolto su tutte le interfacce non garantisce l’accesso dall’esterno. Gli indirizzi e le porte non vengono salvati.",
+          "summary": {
+            "result": "VM {selected} · Totale in ascolto su tutte le interfacce {found} · Nessun risultato nelle VM {none} · Non verificati {unread}",
+            "evaluationFailed": "Non è stato possibile valutare il controllo"
+          }
+        },
+        "vm_nft_input": {
+          "title": "Catene di ingresso di nftables nelle VM",
+          "rationale": "Cerca regole o una politica di scarto nelle catene di ingresso IPv4 o IPv6. Non valuta la protezione effettiva, altri firewall o le regole di Proxmox.",
+          "summary": {
+            "result": "VM {selected} · Con regole o scarto {present} · Totale senza entrambi {found} · Non verificato {unread}",
             "evaluationFailed": "Non è stato possibile valutare il controllo"
           }
         },

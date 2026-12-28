@@ -7254,6 +7254,30 @@
     "customLinkBindingHelp": "Binden Sie diesen Link an eine VM oder CT, um die ID + den Namen der Karte hinzuzufügen und mit einem Klick zum Gast zu springen."
   },
   "audit": {
+    "tools": {
+      "title": "LXC-Werkzeuge",
+      "notice": "Angemeldete Administratoren können jeden Debian- oder Ubuntu-LXC einzeln prüfen. Nur bestätigte Aktionen ändern etwas. Jede Zeile lässt sich aktualisieren. Änderungen erfordern einen unprivilegierten LXC mit systemd.",
+      "inspect": "Status prüfen",
+      "install": "Fail2ban installieren und aktivieren",
+      "risk": "Dies kann Fail2ban und nftables installieren und auch die eigene Verbindung sperren. Halte den Konsolenzugriff bereit.",
+      "enable": "Lynis-Timer aktivieren",
+      "disable": "Lynis-Timer deaktivieren",
+      "schedule": "Die Änderung gilt für lynis.timer sofort und beim Systemstart. Der Zeitplan liegt im Container. Laufende Prüfungen werden beim Deaktivieren fortgesetzt.",
+      "active": "Aktiv und aktiviert",
+      "inactive": "Inaktiv und deaktiviert",
+      "partial": "Starteinstellungen prüfen",
+      "missing": "Nicht installiert",
+      "failed": "Fehlgeschlagen",
+      "pending": "Installation läuft",
+      "submitted": "Anfrage gesendet. Zum Prüfen aktualisieren.",
+      "jobFailed": "Im LXC journalctl -u proxmenux-install-fail2ban.service prüfen.",
+      "busy": "Belegt. Vor dem nächsten Versuch aktualisieren.",
+      "noTimer": "Lynis-Timer nicht verfügbar",
+      "unchanged": "Bereits eingerichtet",
+      "done": "Änderung bestätigt",
+      "unknown": "Prüfung nicht möglich. Vor dem nächsten Versuch LXC-Status prüfen und aktualisieren.",
+      "bans": "Gesperrte Adressen"
+    },
     "presentation": {
       "backupAge": "Alter der Sicherung",
       "backupLimit": "Verwendeter Grenzwert",
@@ -7801,6 +7825,22 @@
           "rationale": "Prüft, ob docker.io oder docker-ce in den ausgewählten privilegierten Containern installiert ist. Ob Docker läuft, wird nicht geprüft.",
           "summary": {
             "result": "LXC {selected} · Privilegiert mit Docker-Paketen {found} · Ungeprüft {unread}",
+            "evaluationFailed": "Die Überprüfung konnte nicht ausgewertet werden"
+          }
+        },
+        "vm_wildcard_tcp": {
+          "title": "TCP-Dienste an allen VM-Schnittstellen",
+          "rationale": "Prüft lokale TCP-Sockets mit ss. Das Lauschen an allen Schnittstellen belegt keine Erreichbarkeit von außen. Adressen und Ports werden nicht gespeichert.",
+          "summary": {
+            "result": "VM {selected} · Anzahl mit Bindung an alle Schnittstellen {found} · Keine Treffer bei VM {none} · Ungeprüft {unread}",
+            "evaluationFailed": "Die Überprüfung konnte nicht ausgewertet werden"
+          }
+        },
+        "vm_nft_input": {
+          "title": "nftables-Eingangsketten in VM",
+          "rationale": "Sucht in den IPv4- und IPv6-Eingangsketten nach Regeln oder einer Drop-Richtlinie. Der tatsächliche Schutz, andere Firewalls und Proxmox-Regeln werden nicht bewertet.",
+          "summary": {
+            "result": "VM {selected} · Mit Regeln oder Drop {present} · Anzahl ohne beides {found} · Ungeprüft {unread}",
             "evaluationFailed": "Die Überprüfung konnte nicht ausgewertet werden"
           }
         },

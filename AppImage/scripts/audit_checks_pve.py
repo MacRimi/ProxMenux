@@ -478,6 +478,16 @@ def _lxc_partial_packages(ctx):
     return audit_lxc.packages(ctx, audit_lxc.PARTIAL)
 
 
+@register(audit_vm.TCP, AREA_GUESTS, "INFO", budget=audit_lxc.BUDGET)
+def _vm_wildcard_tcp(ctx):
+    return audit_vm.network(ctx, audit_vm.TCP)
+
+
+@register(audit_vm.NFT, AREA_GUESTS, "INFO", budget=audit_lxc.BUDGET)
+def _vm_nft_input(ctx):
+    return audit_vm.network(ctx, audit_vm.NFT)
+
+
 @register(audit_vm.LYNIS, AREA_GUESTS, "WARNING", budget=audit_lxc.BUDGET)
 def _vm_lynis_report(ctx):
     return audit_vm.lynis(ctx)

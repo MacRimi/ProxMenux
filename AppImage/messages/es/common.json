@@ -7407,6 +7407,30 @@
     }
   },
   "audit": {
+    "tools": {
+      "title": "Herramientas de LXC",
+      "notice": "Los administradores con sesión iniciada pueden consultar cada LXC de Debian o Ubuntu por separado. Solo las acciones confirmadas aplican cambios. Actualiza cada fila para ver los resultados actuales. Los cambios requieren un LXC sin privilegios con systemd.",
+      "inspect": "Consultar estado",
+      "install": "Instalar y activar Fail2ban",
+      "risk": "Se pueden instalar Fail2ban y nftables y bloquear conexiones, incluida la tuya. Mantén el acceso a la consola.",
+      "enable": "Activar el temporizador de Lynis",
+      "disable": "Desactivar el temporizador de Lynis",
+      "schedule": "El cambio afecta a lynis.timer ahora y al arrancar. El horario se define en el contenedor. Al desactivarlo, el análisis en curso continúa.",
+      "active": "Activo y habilitado",
+      "inactive": "Inactivo y deshabilitado",
+      "partial": "Revisa la configuración de arranque",
+      "missing": "Sin instalar",
+      "failed": "Error",
+      "pending": "Instalación en curso",
+      "submitted": "Solicitud enviada. Actualiza para comprobar el resultado.",
+      "jobFailed": "Consulta journalctl -u proxmenux-install-fail2ban.service en el LXC.",
+      "busy": "Ocupado. Actualiza antes de reintentar.",
+      "noTimer": "Temporizador de Lynis no disponible",
+      "unchanged": "Ya estaba configurado",
+      "done": "Cambio verificado",
+      "unknown": "No se pudo verificar. Comprueba el estado del LXC y actualiza antes de reintentar.",
+      "bans": "Direcciones bloqueadas"
+    },
     "presentation": {
       "backupAge": "Antigüedad de la copia",
       "backupLimit": "Límite utilizado",
@@ -7959,6 +7983,22 @@
           "rationale": "Comprueba si docker.io o docker-ce está instalado en los contenedores seleccionados configurados como privilegiados. La comprobación no indica si Docker está en ejecución.",
           "summary": {
             "result": "LXC {selected} · Privilegiados con paquetes de Docker {found} · Sin verificar {unread}",
+            "evaluationFailed": "No se pudo evaluar la comprobación"
+          }
+        },
+        "vm_wildcard_tcp": {
+          "title": "Servicios TCP en todas las interfaces de las VM",
+          "rationale": "Consulta los sockets TCP locales con ss. Escuchar en todas las interfaces no implica que se pueda acceder desde fuera. No se guardan direcciones ni puertos.",
+          "summary": {
+            "result": "VM {selected} · Total con escucha en todas las interfaces {found} · Sin coincidencias en las VM {none} · Sin verificar {unread}",
+            "evaluationFailed": "No se pudo evaluar la comprobación"
+          }
+        },
+        "vm_nft_input": {
+          "title": "Cadenas de entrada de nftables en las VM",
+          "rationale": "Busca reglas o una política de descarte en las cadenas de entrada IPv4 o IPv6. No evalúa la protección efectiva, otros cortafuegos ni las reglas de Proxmox.",
+          "summary": {
+            "result": "VM {selected} · Con reglas o descarte {present} · Total sin reglas ni descarte {found} · Sin verificar {unread}",
             "evaluationFailed": "No se pudo evaluar la comprobación"
           }
         },

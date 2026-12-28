@@ -7716,6 +7716,30 @@
     }
   },
   "audit": {
+    "tools": {
+      "title": "LXC tools",
+      "notice": "Signed-in administrators can check each Debian or Ubuntu LXC separately. Only confirmed actions make changes. Refresh each row to see current results. Changes require an unprivileged LXC with systemd.",
+      "inspect": "Check status",
+      "install": "Install and enable Fail2ban",
+      "risk": "This can install Fail2ban and nftables and start blocking connections, including yours. Keep console access available.",
+      "enable": "Enable Lynis timer",
+      "disable": "Disable Lynis timer",
+      "schedule": "This changes the installed lynis.timer now and at boot. Its schedule is defined inside the container. Disabling it does not stop a running scan.",
+      "active": "Active and enabled",
+      "inactive": "Inactive and disabled",
+      "partial": "Check startup settings",
+      "missing": "Not installed",
+      "failed": "Failed",
+      "pending": "Installation in progress",
+      "submitted": "Request submitted. Refresh to verify.",
+      "jobFailed": "Check journalctl -u proxmenux-install-fail2ban.service inside the LXC.",
+      "busy": "Busy. Refresh before retrying.",
+      "noTimer": "No usable Lynis timer",
+      "unchanged": "Already configured",
+      "done": "Change verified",
+      "unknown": "Unable to verify. Check the LXC status and refresh before retrying.",
+      "bans": "Blocked addresses"
+    },
     "presentation": {
       "backupAge": "Backup age",
       "backupLimit": "Limit used",
@@ -8294,6 +8318,22 @@
           "rationale": "Checks whether docker.io or docker-ce is installed in the selected containers configured as privileged. This check does not determine whether Docker is running.",
           "summary": {
             "result": "LXC {selected} · Privileged with Docker packages {found} · Unverified {unread}",
+            "evaluationFailed": "The check could not be evaluated"
+          }
+        },
+        "vm_wildcard_tcp": {
+          "title": "TCP listeners on all VM interfaces",
+          "rationale": "Checks local TCP sockets with ss. A wildcard address does not establish external reachability. Addresses and ports are not stored.",
+          "summary": {
+            "result": "VM {selected} · Total with wildcard listeners {found} · None detected on VM {none} · Unverified {unread}",
+            "evaluationFailed": "The check could not be evaluated"
+          }
+        },
+        "vm_nft_input": {
+          "title": "VM input chains in nftables",
+          "rationale": "Looks for rules or a drop policy on IPv4 or IPv6 input chains. This does not evaluate protection, other firewalls or Proxmox rules.",
+          "summary": {
+            "result": "VM {selected} · With rules or drop policy {present} · Empty (count) {found} · Unverified {unread}",
             "evaluationFailed": "The check could not be evaluated"
           }
         },

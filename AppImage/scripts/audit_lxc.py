@@ -482,6 +482,18 @@ def lynis_summary(ctx, targets, guest_type, read):
 
 
 def _jail_counts(text):
+    return _parse_bans(text, None)
+
+
+def banned_addresses(text):
+    # For the administrator's live view only. Never include these in an audit.
+    addresses = set()
+    if _parse_bans(text, addresses) is None:
+        return None
+    return sorted(addresses)
+
+
+def _parse_bans(text, addresses):
     # The client prints a list of single-entry dictionaries, not JSON.
     # Accept only that flat format. Never evaluate guest text, invoke a
     # command with a returned name, or keep names/addresses in the report.
@@ -508,6 +520,8 @@ def _jail_counts(text):
                 if network in seen:
                     return None
                 seen.add(network)
+                if addresses is not None:
+                    addresses.add(str(network.network_address if network.prefixlen == network.max_prefixlen else network))
                 bans += 1
     return (len(names), bans)
 
@@ -711,15 +725,21 @@ def nft_input(ctx):
 
 
 def _policy(ctx, check, normal, observation, unknown):
-    targets = getattr(ctx, "lxc_targets", {})
+    def read(vmid, identity):
+        results = ctx._once(f"lxc:{vmid}:packages", lambda: _findings(ctx, vmid, identity))
+        return results.get(check, "absent") if results is not None else "lxcUnreadable"
+
+    return policy_summary(getattr(ctx, "lxc_targets", {}), "lxc", read, normal, observation, unknown)
+
+
+def policy_summary(targets, guest_type, read, normal, observation, unknown):
     if not targets:
         return None
     groups = {name: [] for name in normal}
     affected = []
     found = unread = 0
     for vmid, identity in sorted(targets.items()):
-        results = ctx._once(f"lxc:{vmid}:packages", lambda: _findings(ctx, vmid, identity))
-        state = results.get(check, "absent") if results is not None else "lxcUnreadable"
+        state = read(vmid, identity)
         if state in groups:
             groups[state].append(str(vmid))
             continue
@@ -731,7 +751,7 @@ def _policy(ctx, check, normal, observation, unknown):
             level = audit_store.CLASS_UNVERIFIED
             if state != "lxcStopped":
                 state = unknown
-        affected.append({"type": "lxc", "vmid": vmid, "guest_identity": identity,
+        affected.append({"type": guest_type, "vmid": vmid, "guest_identity": identity,
                          "classification": level, "reason_key": state})
     return {"classification": audit_store.CLASS_OBSERVATION if found else
             audit_store.CLASS_UNVERIFIED if unread else audit_store.CLASS_CONFORMANT,

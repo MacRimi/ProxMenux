@@ -14,7 +14,8 @@ producing a better answer.
 import threading
 import time
 
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, g, jsonify, request
+import access_log
 import jwt_middleware
 from jwt_middleware import require_auth, require_admin_scope
 from auth_manager import verify_token, load_auth_config
@@ -25,6 +26,7 @@ try:
     import audit_store
     import audit_checks
     import audit_lxc
+    import audit_lxc_tools
     import audit_vm
     import audit_lxc_activity
     import audit_checks_pve  # noqa: F401 — importing registers the checks
@@ -141,6 +143,30 @@ def lxc_targets():
     if ctx._errors:
         return jsonify(success=False, message="Container inventory unavailable"), 503
     return jsonify(success=True, targets=targets, limit=audit_lxc.LIMIT)
+
+
+@audit_bp.route('/api/audit/lxc-tools', methods=['POST'])
+@require_admin_scope
+def lxc_tools():
+    """Require a signed-in admin even when local access is open."""
+    if not audit_checks or _startup_error:
+        return _unavailable()
+    if not (getattr(g, "identity", None) or {}).get("username"):
+        return jsonify(success=False), 403
+    body = request.get_json(silent=True)
+    try:
+        vmid, identity = audit_lxc_tools.validate(body)
+    except ValueError:
+        return jsonify(success=False), 400
+    result = audit_lxc_tools.run(audit_checks.AuditContext().node, vmid, identity, body["action"])
+    if body["action"] != "inspect":
+        status = result["result"]
+        access_log.record("lxc.tools", g.identity["username"], f"LXC {vmid}",
+                          {"action": body["action"], "result": status},
+                          ok=status in ("done", "submitted", "unchanged"))
+    response = jsonify(success=True, **result)
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 @audit_bp.route('/api/audit/vm-targets', methods=['GET'])
