@@ -13,7 +13,6 @@ import sys
 import tempfile
 
 PYTHON_FILES = (
-    "tests/test_monitor_language.py",
     "tests/test_system_log_events.py",
     "tests/test_host_update_jobs.py",
     "tests/test_host_update_platform.py",
@@ -30,6 +29,7 @@ PYTHON_FILES = (
     "tests/test_oci_pipeline_status.py",
     "tests/test_post_install_i18n.py",
     "tests/test_remaining_cli_i18n.py",
+    "tests/test_monitor_language.py",
     "AppImage/scripts/tests/test_pbs_i18n.py",
     "AppImage/scripts/tests/test_monitor_links_i18n.py",
     "AppImage/scripts/tests/test_monitor_links.py",
@@ -86,7 +86,6 @@ PYTHON_FILES = (
     "AppImage/scripts/tests/test_lxc_change_probe.py",
 )
 NODE_FILES = (
-    "tests/test_monitor_language.cjs",
     "tests/test_host_update_ui.cjs",
     "tests/test_reboot_health_refresh.cjs",
     "tests/test_host_update_controls.cjs",
@@ -107,6 +106,7 @@ NODE_FILES = (
     "tests/test_host_backup_messages.cjs",
     "tests/test_pbs_i18n.cjs",
     "tests/test_monitor_links_i18n.cjs",
+    "tests/test_monitor_language.cjs",
     "tests/lxc_updates/test_local_app_icons_ui.cjs",
     "tests/lxc_updates/test_docker_app_discovery_ui.cjs",
     "tests/lxc_updates/test_native_app_discovery_ui.cjs",
