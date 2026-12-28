@@ -185,7 +185,8 @@ def auth_status():
                     status['auth_method'] = "pve" if pve_auth.is_ticket(token) else "local"
                     profile = auth_manager.profile_for(status["access_mode"], username, scope)
                     status['capabilities'] = auth_manager.capabilities(
-                        status["access_mode"], scope=scope, profile=profile, signed_in=True)
+                        status["access_mode"], scope=None if status['auth_method'] == "pve" else scope,
+                        profile=profile or "", signed_in=bool(profile))
                     # A custom profile names its choices in the capabilities.
                     status['profile'] = profile.split(":", 1)[0] if profile else None
                     user = auth_manager.find_user(username)

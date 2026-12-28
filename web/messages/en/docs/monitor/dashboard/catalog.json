@@ -128,7 +128,7 @@
               "<strong>Save in a collection</strong>: opens the picker from a card or the sheet. An item can be in more than one collection; choosing a collection adds or removes it immediately, and the bookmark is filled when it is in at least one.",
               "<strong>Save</strong>: with a new name, creates the collection and adds the item; without a new name, closes the picker when at least one collection is selected.",
               "<strong>Collection view</strong>: opens from the tile under Featured and lists the items in it. <strong>Rename</strong> and <strong>Delete</strong> appear only for your own collections; <strong>Saved</strong> cannot be renamed or deleted.",
-              "<strong>Read-only Monitor and read-only scopes</strong> (such as a read_only API token or a Proxmox VE account with read-only privileges): the collections are visible, but the bookmarks and the actions that change them are disabled. Only a signed-in account whose scope allows writing can manage its own collections; a read_only scope cannot. A local Observer with a full scope can."
+              "<strong>Read-only Monitor and read-only scopes</strong> (such as a read_only API token): the collections are visible, but the bookmarks and the actions that change them are disabled. Only a signed-in account whose scope allows writing can manage its own collections; a read_only scope cannot. A local Observer with a full scope can."
             ]
           }
         },

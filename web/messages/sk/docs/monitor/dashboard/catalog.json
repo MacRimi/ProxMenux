@@ -135,7 +135,7 @@
               "<strong>Uložiť do kolekcie</strong>: otvorí výber z karty alebo panelu podrobností. Položka môže byť vo viacerých kolekciách; výberom kolekcie sa okamžite pridá alebo odstráni a záložka je vyplnená, keď je aspoň v jednej.",
               "<strong>Uložiť</strong>: s novým názvom vytvorí kolekciu a pridá položku; bez nového názvu zavrie výber, keď je vybratá aspoň jedna kolekcia.",
               "<strong>Zobrazenie kolekcie</strong>: otvorí sa z dlaždice pod Odporúčané a zobrazí položky v nej. <strong>Premenovať</strong> a <strong>Odstrániť</strong> sa zobrazujú len pri vašich kolekciách; <strong>Uložené</strong> nie je možné premenovať ani odstrániť.",
-              "<strong>Monitor iba na čítanie a rozsahy iba na čítanie</strong> (napríklad token API read_only alebo účet Proxmox VE s právami iba na čítanie): kolekcie sú viditeľné, ale záložky a akcie, ktoré ich menia, sú vypnuté. Iba prihlásený účet, ktorého rozsah povoľuje zápis, môže spravovať svoje vlastné kolekcie; rozsah read_only to nedovoľuje. Lokálny Pozorovateľ s úplným rozsahom to môže."
+              "<strong>Monitor iba na čítanie a rozsahy iba na čítanie</strong> (napríklad token API read_only): kolekcie sú viditeľné, ale záložky a akcie, ktoré ich menia, sú vypnuté. Iba prihlásený účet, ktorého rozsah povoľuje zápis, môže spravovať svoje vlastné kolekcie; rozsah read_only to nedovoľuje. Lokálny Pozorovateľ s úplným rozsahom to môže."
             ]
           }
         },
