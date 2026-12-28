@@ -629,6 +629,15 @@
     "scanopy": {
       "status": "laboratory-validated"
     },
+    "scrutiny": {
+      "community_tested": {
+        "by": "WRCAs",
+        "date": "2026-12-28",
+        "report": "https://github.com/MacRimi/ProxMenux/issues/957",
+        "digest": "0f11899b",
+        "scenario": "Advanced configuration · Volume on Proxmox storage · DHCP · No GPU · Proxmox VE 9.3.1 · image ghcr.io/analogj/scrutiny:latest-omnibus"
+      }
+    },
     "seafile-ce": {
       "community_tested": {
         "by": "jcastro",
