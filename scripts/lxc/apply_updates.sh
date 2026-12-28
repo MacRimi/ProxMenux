@@ -379,6 +379,14 @@ _proxmenux_updater=\$($IN_CT_FETCH) || {
   echo 'ERROR: downloaded updater is empty; nothing was executed.' >&2
   exit 1
 }
+# Some helpers exit inside update_script before the upstream add-on notice.
+# Check in the guest without executing scripts or printing untrusted names.
+for addon in /usr/local/bin/update_*; do
+  if [[ -f \"\$addon\" ]]; then
+    echo 'WARNING: Silent Community Scripts updates skip add-ons. Check their updates separately inside this container.' >&2
+    break
+  fi
+done
 PHS_SILENT=1 bash -c \"\$_proxmenux_updater\""; then
         echo "ERROR: community-scripts helper returned non-zero." >&2
         APP_FAILED=1
