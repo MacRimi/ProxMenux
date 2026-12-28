@@ -306,7 +306,9 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({ websocketUrl, onCl
 
     const wsUrl = websocketUrl || getWebSocketUrl()
     // Append the single-use auth ticket so the backend handshake can validate.
-    const ws = new WebSocket(await getTicketedWsUrl(wsUrl))
+    const url = await getTicketedWsUrl(wsUrl, true)
+    if (!url || !containerRefs.current[terminalId]) return
+    const ws = new WebSocket(url)
     
     ws.onopen = () => {
       // Successful connect — reset backoff state for this terminal.
@@ -560,8 +562,9 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({ websocketUrl, onCl
     let connectionTimedOut = false
 
     // Single-use auth ticket appended as ?ticket=... — see lib/terminal-ws.ts.
-    const ticketedUrl = await getTicketedWsUrl(wsUrl)
-    if (!containerRefs.current[terminal.id]) {
+    const ticketedUrl = await getTicketedWsUrl(wsUrl, true)
+    if (!ticketedUrl && containerRefs.current[terminal.id]) closeTerminal(terminal.id)
+    if (!ticketedUrl || !containerRefs.current[terminal.id]) {
       term.dispose()
       return
     }

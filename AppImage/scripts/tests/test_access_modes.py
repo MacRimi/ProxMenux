@@ -124,6 +124,78 @@ class AccessModes(unittest.TestCase):
         return terminal["_ws_auth_check"]("terminal")
 
     # ── the mode a configuration describes ───────────────────────────
+    def test_local_shell_confirmation(self):
+        import secrets
+        from flask import g
+        token = self.account()
+        app = self.client.application
+        tickets = functions(SCRIPTS / "flask_terminal_routes.py", "_TERMINAL_TICKETS",
+                            "_TICKETS_LOCK", "_TICKET_TTL", "_TICKET_MAX_INFLIGHT",
+                            "_issue_terminal_ticket", "_take_terminal_ticket",
+                            "issue_terminal_ticket_route", g=g, request=request,
+                            threading=threading, time=time, secrets=secrets, jsonify=jsonify, os=os,
+                            permissions=auth_manager.permissions)
+        app.add_url_rule("/api/terminal/ticket", "ticket",
+                         require_admin_scope(tickets["issue_terminal_ticket_route"]), methods=["POST"])
+        self.enterContext(mock.patch.dict(sys.modules, {"flask_auth_routes": self.routes}))
+        self.enterContext(mock.patch.object(self.routes.access_log, "record"))
+
+        def issue(data, bearer=token):
+            return self.client.post("/api/terminal/ticket", json=data,
+                                    headers={"Authorization": f"Bearer {bearer}"})
+
+        def take(response):
+            self.assertEqual(response.status_code, 200, response.data)
+            ticket = response.json["ticket"]
+            granted = tickets["_take_terminal_ticket"](ticket)
+            self.assertIsNone(tickets["_take_terminal_ticket"](ticket))
+            return granted
+
+        self.assertIn("terminal", take(issue({"shell": True})))
+        marker = self.root / "terminal-reauth"
+        marker.touch()
+        self.assertNotIn("terminal", take(issue({})))
+        self.assertIn("backup", take(issue({})))
+        self.assertEqual(issue({"shell": True}).json, {"confirm_terminal": True,
+                                                      "username": "admin", "requires_totp": False})
+        self.assertEqual(issue({"shell": True, "username": "admin", "password": "wrong"}).status_code, 403)
+        proof = {"shell": True, "username": "admin", "password": PASSWORD}
+        self.assertEqual(take(issue(proof)), {"terminal"})
+        self.assertTrue(auth_manager.create_user("reader", "Other-Strong9!", "observer")[0])
+        self.assertEqual(issue(proof, auth_manager.generate_token("reader")).status_code, 403)
+        self.assertEqual(issue({**proof, "username": "reader", "password": "Other-Strong9!"}).status_code, 403)
+        with mock.patch.object(auth_manager, "authenticate", return_value=(False, None, True, "")):
+            self.assertEqual(issue(proof).json, {"requires_totp": True})
+        with mock.patch.object(self.routes, "permission_error",
+                               return_value=("changed", 403)):
+            self.assertEqual(issue(proof).status_code, 403)
+        self.assertEqual(take(issue(proof)), {"terminal"})
+        self.assertEqual(issue(proof).status_code, 429)
+        self.assertFalse(tickets["_TERMINAL_TICKETS"])
+        import pyotp
+        config = auth_manager.load_auth_config()
+        secret = pyotp.random_base32()
+        auth_manager.find_user("admin", config).update(totp_enabled=True, totp_secret=secret)
+        auth_manager.save_auth_config(config)
+        with mock.patch.object(self.routes, "_terminal_limiter", self.routes._LoginRateLimiter()):
+            self.assertTrue(issue({"shell": True}).json["requires_totp"])
+            self.assertEqual(issue(proof).json, {"requires_totp": True})
+            self.assertEqual(issue({**proof, "totp_token": "invalid"}).status_code, 403)
+            second_factor = {**proof, "totp_token": pyotp.TOTP(secret).now()}
+            self.assertEqual(take(issue(second_factor)), {"terminal"})
+            self.assertEqual(issue(second_factor).status_code, 403)
+        marker.unlink()
+        self.assertIn("terminal", take(issue({"shell": True})))
+        self.assertEqual(issue(proof).status_code, 403)
+        with app.test_request_context("/api/terminal/ticket"):
+            self.assertEqual(tickets["issue_terminal_ticket_route"]()[1], 403)
+        marker.touch()
+        self.write_config(enabled=False, access_mode="read_only")
+        self.assertEqual(issue({"shell": True}).status_code, 403)
+        self.write_config(enabled=False, access_mode="open")
+        self.assertIn("terminal", take(issue({"shell": True})))
+        self.assertEqual(issue(proof).status_code, 403)
+
     def test_modes_from_existing_configurations(self):
         self.assertEqual(auth_manager.access_mode(), "undecided")  # no file: never opened
         for config, mode in (({"enabled": False, "configured": False}, "undecided"),

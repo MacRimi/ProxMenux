@@ -57,6 +57,7 @@ class _LoginRateLimiter:
 
 
 _login_limiter = _LoginRateLimiter(max_attempts=5, window_seconds=300)
+_terminal_limiter = _LoginRateLimiter(max_attempts=5, window_seconds=300)
 
 # Dedicated logger for auth failures (Fail2Ban reads this file)
 auth_logger = logging.getLogger("proxmenux-auth")
@@ -459,6 +460,35 @@ def auth_decline():
         return _choose_mode("open", request.get_json(silent=True))
     except Exception as e:
         return jsonify({"success": False, "message": str(e)}), 500
+
+
+def confirm_terminal(user, data):
+    """Confirm the current local account without replacing the browser session."""
+    ip = _get_client_ip()
+    allowed, retry = _terminal_limiter.check_and_record(ip)
+    if not allowed:
+        return jsonify(error="rate_limit", retry_after=retry), 429
+    password = data.get("password")
+    code = data.get("totp_token")
+    if not isinstance(password, str) or not isinstance(code, (str, type(None))):
+        return jsonify(error="invalid_credentials"), 400
+    if auth_manager.oidc_only():
+        return jsonify(error="oidc_only"), 403
+    ok, _, needs_code, _ = auth_manager.authenticate(user, password, code)
+    if needs_code:
+        return jsonify(requires_totp=True)
+    if not ok:
+        auth_logger.warning("authentication failure; rhost=%s user=%s", ip, user)
+        access_log.record("login", user, detail={"method": "terminal"}, ok=False)
+        return jsonify(error="invalid_credentials"), 403
+    # Re-check the bearer after verification in case its permissions changed.
+    error = permission_error("terminal")
+    if error:
+        return error
+    if g.identity["username"] != user or auth_manager.oidc_only():
+        return jsonify(error="session_changed"), 403
+    access_log.record("login", user, detail={"method": "terminal"})
+    return None
 
 
 @auth_bp.route('/api/auth/login', methods=['POST'])
