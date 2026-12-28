@@ -2731,6 +2731,7 @@
       "alerts": "Alertes"
     },
     "interfaceLanguage": {
+      "automatic": "Automatique",
       "title": "Langue de l'interface",
       "description": "Choisissez la langue utilisée par le tableau de bord ProxMenux Monitor.",
       "label": "Langue du tableau de bord",

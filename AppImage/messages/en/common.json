@@ -3193,6 +3193,7 @@
       "alerts": "Alerts"
     },
     "interfaceLanguage": {
+      "automatic": "Automatic",
       "title": "Interface language",
       "description": "Choose the language used by the Monitor dashboard.",
       "label": "Dashboard language",

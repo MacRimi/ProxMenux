@@ -319,7 +319,7 @@ interface NetworkInterface {
 export function Settings() {
   // Personal preferences are for everyone; the Monitor's settings, for administrators.
   const { capabilities } = useAccess()
-  const { language, setLanguage, t } = useI18n()
+  const { language, preference, setLanguage, t } = useI18n()
   const isPbs = useIsPbs()
   const [alwaysShowTerminalKeys, setAlwaysShowTerminalKeys] = useAlwaysShowTerminalKeys()
   const tFallback = (key: string, fallback: string) => {
@@ -1141,11 +1141,12 @@ export function Settings() {
                 <p className="text-xs text-muted-foreground mt-1">{t("settings.interfaceLanguage.fallbackNote")}</p>
               )}
             </div>
-            <Select value={language} onValueChange={(value) => setLanguage(value as LanguageCode)}>
+            <Select value={preference ?? "auto"} onValueChange={(value) => setLanguage(value === "auto" ? null : value as LanguageCode)}>
               <SelectTrigger className="w-full sm:w-64">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
+                <SelectItem value="auto">{t("settings.interfaceLanguage.automatic")}{!preference && ` (${language})`}</SelectItem>
                 {SUPPORTED_LANGUAGES.map((item) => (
                   <SelectItem key={item.code} value={item.code}>
                     {item.nativeName}

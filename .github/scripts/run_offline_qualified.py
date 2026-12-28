@@ -13,6 +13,7 @@ import sys
 import tempfile
 
 PYTHON_FILES = (
+    "tests/test_monitor_language.py",
     "tests/test_system_log_events.py",
     "tests/test_host_update_jobs.py",
     "tests/test_host_update_platform.py",
@@ -85,6 +86,7 @@ PYTHON_FILES = (
     "AppImage/scripts/tests/test_lxc_change_probe.py",
 )
 NODE_FILES = (
+    "tests/test_monitor_language.cjs",
     "tests/test_host_update_ui.cjs",
     "tests/test_reboot_health_refresh.cjs",
     "tests/test_host_update_controls.cjs",

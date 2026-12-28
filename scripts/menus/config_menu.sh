@@ -22,9 +22,7 @@
 #       branch) by running the official installer for each channel.
 #
 #   - Change Language
-#       Only on the Translation install type (venv +
-#       config.json.language present). Languages: en / es / fr /
-#       de / it / pt / sk.
+#       Menu language and optional default language source for Monitor.
 #
 #   - Show Version Information
 #       Always shown. Reports installed components, files,
@@ -952,10 +950,12 @@ show_config_menu() {
 
 # ==========================================================
 change_language() {
-    local new_language
+    local new_language current selected key value tmp
+    current=$(jq -r '.monitor_language_source // "browser"' "$CONFIG_FILE" 2>/dev/null)
+    [[ "$current" == tui ]] || current=browser
     new_language=$(dialog --clear --backtitle "$BACKTITLE" \
                           --title "$(translate "Change Language")" \
-                          --menu "$(translate "Select a new language for the menu:")" 22 60 9 \
+                          --menu "$(translate "Select a new language for the menu:")" 23 72 10 \
                           "en" "$(translate "English")" \
                           "de" "$(translate "German")" \
                           "es" "$(translate "Spanish")" \
@@ -964,30 +964,55 @@ change_language() {
                           "pt" "$(translate "Portuguese")" \
                           "sk" "Slovenčina" \
                           "sv" "Svenska" \
-                          "ru" "Русский" 3>&1 1>&2 2>&3)
-    
-    if [ -z "$new_language" ]; then
-        dialog --clear --backtitle "$BACKTITLE" \
-               --title "$(translate "Language Change")" \
-               --msgbox "\n\n$(translate "No language selected.")" 10 50
-        return
+                          "ru" "Русский" \
+                          "Monitor" "$(translate "Monitor language source")" 3>&1 1>&2 2>&3) || return 0
+    case "$new_language" in
+        Monitor)
+            selected=$(dialog --clear --backtitle "$BACKTITLE" \
+                       --title "$(translate "Monitor language source")" \
+                       --default-item "$current" \
+                       --menu "$(translate "Used on page load unless a language was selected in Monitor.")" 14 72 2 \
+                       "browser" "$(translate "Browser language")" \
+                       "tui" "$(translate "ProxMenux menu language")" 3>&1 1>&2 2>&3) || return 0
+            [[ "$selected" == browser || "$selected" == tui ]] || return 0
+            [[ "$selected" != "$current" ]] || return 0
+            key=monitor_language_source
+            value=$selected
+            ;;
+        en|de|es|fr|it|pt|sk|sv|ru)
+            key=language
+            value=$new_language
+            ;;
+        *) return 0 ;;
+    esac
+
+    if ! save_language_setting "$key" "$value"; then
+        dialog --clear --backtitle "$BACKTITLE" --msgbox "$(translate "Could not save language settings.")" 9 60
+        return 0
     fi
-    
-    # Update language in config file
-    if [ -f "$CONFIG_FILE" ]; then
-        tmp=$(mktemp)
-        jq --arg lang "$new_language" '.language = $lang' "$CONFIG_FILE" > "$tmp" && mv "$tmp" "$CONFIG_FILE"
-    else
-        echo "{\"language\": \"$new_language\"}" > "$CONFIG_FILE"
-    fi
-    
+    [[ "$key" == language ]] || return 0
     dialog --clear --backtitle "$BACKTITLE" \
            --title "$(translate "Language Change")" \
            --msgbox "\n\n$(translate "Language changed to") $new_language" 10 50
-    
-    # Reload menu with new language
     exec bash "$LOCAL_SCRIPTS/menus/config_menu.sh"
 }
+
+save_language_setting() (
+    local key=$1 value=$2 tmp
+    tmp=$(mktemp "${CONFIG_FILE}.XXXXXX") || return 1
+    trap 'rm -f -- "$tmp"' EXIT
+    if [[ -e "$CONFIG_FILE" ]]; then
+        [[ -f "$CONFIG_FILE" && ! -L "$CONFIG_FILE" ]] || return 1
+        cp -p -- "$CONFIG_FILE" "$tmp" || return 1
+        jq -es --arg key "$key" --arg value "$value" \
+            'select(length == 1 and (.[0] | type) == "object") | .[0] | .[$key] = $value' \
+            "$CONFIG_FILE" > "$tmp" || return 1
+        cmp -s "$tmp" "$CONFIG_FILE" && return 0
+    else
+        jq -n --arg key "$key" --arg value "$value" '{($key): $value}' > "$tmp" || return 1
+    fi
+    mv -f -- "$tmp" "$CONFIG_FILE"
+)
 
 # ==========================================================
 show_version_info() {

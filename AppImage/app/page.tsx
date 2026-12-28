@@ -8,10 +8,10 @@ import { getApiUrl } from "../lib/api-config"
 import { completeOIDCLogin } from "../lib/oidc-login"
 import { AccessProvider, FULL_ACCESS, withAreas, type AccessMode, type Capabilities } from "../lib/access"
 import { adoptPveSession } from "../components/pve-login"
-import { useT } from "../lib/i18n/provider"
+import { useI18n } from "../lib/i18n/provider"
 
 export default function Home() {
-  const t = useT()
+  const { t, setDefaultLanguage } = useI18n()
   const [authStatus, setAuthStatus] = useState<{
     loading: boolean
     authEnabled: boolean
@@ -119,6 +119,7 @@ export default function Home() {
       }
 
       const data = await response.json()
+      setDefaultLanguage(data.default_language)
 
       // Signed in to the Proxmox web interface of this host: that session
       // signs in here too.

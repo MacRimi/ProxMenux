@@ -17,12 +17,12 @@
     "intro": "Escolha o idioma da <strong>interface web do Monitor</strong>. Muda de imediato, sem reiniciar o serviço nem alterar o idioma dos menus de terminal do ProxMenux.",
     "items": [
       "O ProxMenux Monitor oferece atualmente inglês, alemão, espanhol, francês, italiano, português, eslovaco e sueco.",
-      "Na primeira visita usa o idioma do navegador, se suportado; caso contrário, inglês.",
+      "Automático segue o idioma do navegador por predefinição. Em Definições → Alterar idioma no terminal, pode escolher o idioma do menu, mesmo antes de iniciar sessão.",
       "Alterar a seleção atualiza o idioma da página e sincroniza as outras abas do mesmo perfil do navegador.",
       "Se faltar uma tradução, apenas esse texto aparece em inglês em vez de uma chave ou marcador inválido."
     ],
     "scopeTitle": "Preferência local do navegador",
-    "scopeBody": "A escolha fica em <code>localStorage</code> sob <code>proxmenux-ui-language</code>. Aplica-se a este perfil do navegador e dispositivo, não ao nó inteiro. Cada administrador pode escolher seu idioma."
+    "scopeBody": "O idioma guardado no navegador tem prioridade. Selecione Automático para remover a preferência. A escolha fica em <code>localStorage</code> sob <code>proxmenux-ui-language</code>. Aplica-se a este perfil do navegador e dispositivo, não ao nó inteiro. Cada administrador pode escolher seu idioma."
   },
   "navigationOrder": {
     "heading": "Ordem de navegação",
@@ -295,7 +295,7 @@
       {
         "card": "Idioma da interface",
         "endpoint": "localStorage",
-        "source": "Preferência do navegador <code>proxmenux-ui-language</code>; sem escolha salva, usa inicialmente o idioma do navegador."
+        "source": "<code>proxmenux-ui-language</code> — O idioma guardado no navegador tem prioridade. Selecione Automático para remover a preferência."
       },
       {
         "card": "Ordem de navegação",

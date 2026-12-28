@@ -12,7 +12,7 @@
   },
   "intro": {
     "title": "Che cosa è questo",
-    "body": "Una finestra elenca le otto lingue supportate. ProxMenux salva la scelta in <code>config.json</code> come <code>.language</code>, poi riavvia <code>config_menu.sh</code> per applicarla subito."
+    "body": "Una finestra elenca le otto lingue supportate. ProxMenux salva la scelta in <code>config.json</code> come <code>.language</code>, poi riavvia <code>config_menu.sh</code> per applicarla subito. In Cambia lingua scegli se Monitor deve seguire il browser (impostazione predefinita) o la lingua corrente del menu ProxMenux. Ricarica Monitor dopo la modifica."
   },
   "warn": {
     "title": "Disponibile in ogni installazione",
