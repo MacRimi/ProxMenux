@@ -36,6 +36,9 @@ class RegistryLogins(unittest.TestCase):
         with patch.dict(os.environ, environment, clear=True), patch.object(state.subprocess, 'run', run), \
                 patch.object(state.native_reads, 'read', return_value=None):
             state.command('skopeo', 'inspect', '--raw', 'docker://example/app:latest')
+            # Check inside the isolated environment. The caller may already
+            # have a registry login, and patch.dict restores it on exit.
+            self.assertEqual(os.environ.get('REGISTRY_AUTH_FILE'), environment.get('REGISTRY_AUTH_FILE'))
         return calls[0]
 
     def test_a_login_saved_after_the_process_started_is_used(self):
@@ -48,7 +51,6 @@ class RegistryLogins(unittest.TestCase):
                 # A file the caller chose is kept.
                 chosen = self.run_skopeo({'REGISTRY_AUTH_FILE': '/run/chosen.json'})
                 self.assertEqual(chosen['REGISTRY_AUTH_FILE'], '/run/chosen.json')
-        self.assertNotIn('REGISTRY_AUTH_FILE', os.environ)
 
 
 class CatalogFixture(unittest.TestCase):
