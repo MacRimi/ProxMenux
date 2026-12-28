@@ -3470,7 +3470,13 @@
     "miscellaneous": {
       "title": "Divers",
       "description": "Afficher Échap, Tab, Espace, les flèches, Entrée et Ctrl dans les navigateurs de bureau ainsi que sur les téléphones et tablettes.",
-      "showTerminalKeys": "Afficher les touches du terminal sur tous les appareils"
+      "showTerminalKeys": "Afficher les touches du terminal sur tous les appareils",
+      "updates": "Mises à jour de ProxMenux",
+      "updatesHint": "Ces réglages s’appliquent à ce serveur. Ils ne changent pas le canal de diffusion et n’installent aucune mise à jour.",
+      "betaHint": "Sur le canal bêta, les deux canaux restent visibles. Modifier les notifications n’installe aucune mise à jour.",
+      "allChannels": "Afficher les mises à jour des canaux stable et bêta",
+      "notifyBeta": "Me prévenir dès qu’une nouvelle version bêta est disponible",
+      "loadUpdatesFailed": "Impossible de charger les préférences de mise à jour."
     },
     "storageDisplay": {
       "title": "Affichage du stockage",

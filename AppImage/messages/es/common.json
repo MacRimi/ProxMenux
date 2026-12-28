@@ -3623,7 +3623,13 @@
     "miscellaneous": {
       "title": "Miscelánea",
       "description": "Muestra ESC, TAB, SPACE, las flechas, Enter y Ctrl también en navegadores de escritorio, además de en móviles y tabletas.",
-      "showTerminalKeys": "Mostrar los botones del teclado del terminal en todos los dispositivos"
+      "showTerminalKeys": "Mostrar los botones del teclado del terminal en todos los dispositivos",
+      "updates": "Actualizaciones de ProxMenux",
+      "updatesHint": "Estos ajustes se aplican a este servidor. No cambian el canal de versiones ni instalan actualizaciones.",
+      "betaHint": "En el canal beta siempre se muestran ambos canales. Cambiar las notificaciones no instala actualizaciones.",
+      "allChannels": "Mostrar las actualizaciones de los canales estable y beta",
+      "notifyBeta": "Avisar cuando haya una nueva versión beta",
+      "loadUpdatesFailed": "No se han podido cargar los ajustes de actualización."
     },
     "storageDisplay": {
       "title": "Vista de almacenamiento",

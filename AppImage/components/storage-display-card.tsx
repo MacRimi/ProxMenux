@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, type ReactNode } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card"
 import { Switch } from "./ui/switch"
 import { Check, HardDrive, Settings2, type LucideIcon } from "lucide-react"
@@ -24,9 +24,10 @@ export function StorageDisplayCard() {
 }
 
 export function DisplayPreferenceCard({
-  id, icon: Icon, title, description, label, enabled, onSave,
+  id, icon: Icon, title, description, label, enabled, onSave, children,
 }: {
   id: string
+  children?: ReactNode
   icon: LucideIcon
   title: string
   description: string
@@ -116,6 +117,7 @@ export function DisplayPreferenceCard({
         </div>
         {failed && <p role="alert" className="text-sm text-destructive">{t("status.saveFailed")}</p>}
       </CardContent>
+      {children}
     </Card>
   )
 }

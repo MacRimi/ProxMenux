@@ -3470,7 +3470,13 @@
     "miscellaneous": {
       "title": "Sonstiges",
       "description": "ESC, TAB, SPACE, Pfeiltasten, Eingabetaste und Strg auf Smartphones und Tablets sowie im Desktop-Browser anzeigen.",
-      "showTerminalKeys": "Terminaltasten auf allen Geräten anzeigen"
+      "showTerminalKeys": "Terminaltasten auf allen Geräten anzeigen",
+      "updates": "ProxMenux-Updates",
+      "updatesHint": "Diese Einstellungen gelten für diesen Server. Sie ändern weder den Update-Kanal noch installieren sie Updates.",
+      "betaHint": "Im Beta-Kanal sind immer beide Kanäle sichtbar. Das Ändern der Benachrichtigungen installiert keine Updates.",
+      "allChannels": "Updates aus dem stabilen Kanal und dem Beta-Kanal anzeigen",
+      "notifyBeta": "Bei einer neuen Beta-Version benachrichtigen",
+      "loadUpdatesFailed": "Die Update-Einstellungen konnten nicht geladen werden."
     },
     "storageDisplay": {
       "title": "Speicheranzeige",

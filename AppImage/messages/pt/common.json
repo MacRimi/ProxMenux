@@ -3470,7 +3470,13 @@
     "miscellaneous": {
       "title": "Diversos",
       "description": "Exibe ESC, TAB, SPACE, setas, Enter e Ctrl nos navegadores de computador, além de celulares e tablets.",
-      "showTerminalKeys": "Mostrar as teclas do terminal em todos os dispositivos"
+      "showTerminalKeys": "Mostrar as teclas do terminal em todos os dispositivos",
+      "updates": "Atualizações do ProxMenux",
+      "updatesHint": "Estas configurações valem para este servidor. Elas não alteram o canal de atualização nem instalam atualizações.",
+      "betaHint": "No canal beta, os dois canais ficam sempre visíveis. Alterar as notificações não instala atualizações.",
+      "allChannels": "Mostrar atualizações dos canais estável e beta",
+      "notifyBeta": "Avisar quando estiver disponível uma nova versão beta",
+      "loadUpdatesFailed": "Não foi possível carregar as configurações de atualização."
     },
     "storageDisplay": {
       "title": "Exibição de armazenamento",

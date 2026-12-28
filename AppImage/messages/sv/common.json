@@ -3470,7 +3470,13 @@
     "miscellaneous": {
       "title": "Övrigt",
       "description": "Visa ESC, TAB, SPACE, piltangenter, Enter och Ctrl även i webbläsare på datorer, utöver mobiltelefoner och surfplattor.",
-      "showTerminalKeys": "Visa terminalens tangenter på alla enheter"
+      "showTerminalKeys": "Visa terminalens tangenter på alla enheter",
+      "updates": "Uppdateringar för ProxMenux",
+      "updatesHint": "Inställningarna gäller för den här servern. De ändrar inte uppdateringskanalen och installerar inga uppdateringar.",
+      "betaHint": "På betakanalen visas alltid båda kanalerna. Inga uppdateringar installeras när du ändrar aviseringarna.",
+      "allChannels": "Visa uppdateringar från både den stabila kanalen och betakanalen",
+      "notifyBeta": "Meddela mig när en ny betaversion finns tillgänglig",
+      "loadUpdatesFailed": "Det gick inte att läsa in uppdateringsinställningarna."
     },
     "storageDisplay": {
       "title": "Storage Display",

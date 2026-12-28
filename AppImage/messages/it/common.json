@@ -3470,7 +3470,13 @@
     "miscellaneous": {
       "title": "Varie",
       "description": "Mostra ESC, TAB, SPACE, frecce, Invio e Ctrl anche nei browser desktop, oltre che su smartphone e tablet.",
-      "showTerminalKeys": "Mostra i tasti del terminale su tutti i dispositivi"
+      "showTerminalKeys": "Mostra i tasti del terminale su tutti i dispositivi",
+      "updates": "Aggiornamenti di ProxMenux",
+      "updatesHint": "Queste impostazioni si applicano a questo server. Non cambiano il canale di rilascio né installano aggiornamenti.",
+      "betaHint": "Sul canale beta vengono sempre mostrati entrambi i canali. Modificare le notifiche non installa aggiornamenti.",
+      "allChannels": "Mostra gli aggiornamenti dei canali stabile e beta",
+      "notifyBeta": "Avvisami quando è disponibile una nuova versione beta",
+      "loadUpdatesFailed": "Impossibile caricare le preferenze di aggiornamento."
     },
     "storageDisplay": {
       "title": "Visualizzazione storage",
