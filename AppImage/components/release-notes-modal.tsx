@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react"
 import { Button } from "./ui/button"
 import { Dialog, DialogContent, DialogTitle } from "./ui/dialog"
-import { X, Sparkles, Thermometer, Activity, HardDrive, Shield, Globe, Cpu, Zap, Sliders, Wrench, RefreshCw, Server, BellOff, Bell, Calendar, DatabaseBackup, Smartphone, Languages, Package, ScrollText, ArrowUpCircle, Search, Puzzle, History, KeyRound, Keyboard } from "lucide-react"
+import { X, Sparkles, Thermometer, Activity, HardDrive, Shield, Globe, Cpu, Zap, Sliders, Wrench, RefreshCw, Server, BellOff, Bell, Calendar, DatabaseBackup, Smartphone, Languages, Package, ScrollText, ArrowUpCircle, Search, Puzzle, History, KeyRound, Keyboard, CalendarClock, Container } from "lucide-react"
 import { Checkbox } from "./ui/checkbox"
 import { useT } from "../lib/i18n/provider"
 import { APP_VERSION } from "../lib/version"
@@ -26,11 +26,14 @@ export const CHANGELOG: Record<string, ReleaseNote> = {
         "ProxMenux Monitor listens on every interface, on one address of the host or only on the host behind a reverse proxy, set in Settings → Monitor Listen Address of the ProxMenux menu.",
         "The Secure Gateway installs as the Alpine LXC or as an OCI app with the official Tailscale image, and a Tailscale app from the catalog is managed as a gateway.",
         "Check now refreshes the host's package lists from the Available updates row of the dashboard and the updates list, and counts the updates again.",
+        "The LXC update check runs every 6, 12 or 24 hours with an optional start time, Check now runs the full check from VMs & LXCs, and packages updated inside an LXC outside ProxMenux clear their count within minutes (contributed by @MaEscalanteHe).",
         "A supported Intel iGPU becomes up to 7 virtual GPUs (SR-IOV) for VMs with the driver of the kernel, from the GPU menu or the GPU card of the Monitor.",
         "An administrator signed in with OpenID Connect can make it the only way to sign in to the Monitor (contributed by @jcastro).",
-        "The Files tab previews and searches selected log and system files and the system journal of a running LXC, read-only, filters the journal by service and priority, follows a log, downloads the visible lines and edits up to 200 lines in a local copy, stepping through matches and replacing one or all of them (contributed by @jcastro).",
-        "The Backups tab of a VM or LXC shows the last verification result of each PBS backup and compares the settings of a backup with the current settings or another backup (contributed by @jcastro).",
+        "An optional Image / OS column in VMs & LXCs shows the image and tag of OCI apps, the distribution of LXCs and the operating system that the QEMU guest agent reports for VMs (contributed by @jcastro and @WRCAs).",
+        "The Files tab previews and searches selected log, package log and system files, grouped in collapsible folders, and the system journal of a running LXC, read-only, filters the journal by service and priority, follows a log, downloads the visible lines and edits up to 200 lines in a local copy, replacing matches and comparing it with the original preview (contributed by @jcastro).",
+        "The Backups tab of a VM or LXC shows the last verification result of each PBS backup, compares the settings of a backup with the current settings or another backup, and lists the package actions of a running Debian or Ubuntu LXC since a backup (contributed by @jcastro).",
         "Audit & Report checks selected running Debian and Ubuntu LXCs, read-only, for packages, release support, failed or restarting services, Fail2ban, SSH root login and authentication failures, nftables, TCP listeners on all interfaces, empty passwords and existing Lynis reports (contributed by @jcastro).",
+        "Linux VMs offer their journal on demand through the QEMU guest agent, and Audit & Report checks up to 8 selected Linux VMs for release support, failed or restarting systemd services and existing Lynis reports (contributed by @jcastro).",
         "Change image tag in Manage installed OCI applications of the ProxMenux menu moves an eligible standalone application to another tag of its image (contributed by @jcastro).",
         "The Terminal tab, the LXC console and interactive script windows share one key bar, shown on phones and touch tablets and, from Settings → Miscellaneous, in desktop browsers too (contributed by @jcastro).",
       ],
@@ -445,6 +448,11 @@ const CURRENT_VERSION_FEATURES = [
     text: "Check now for host updates — the Available updates row of the dashboard and the updates list refresh the package lists of the host on demand and count the updates again.",
   },
   {
+    icon: <CalendarClock className="h-5 w-5" />,
+    key: "releaseNotes.currentFeatures.lxcUpdateSchedule",
+    text: "LXC update schedule and Check now — Settings → LXC Update Detection schedules the automatic check every 6, 12 or 24 hours, with an optional start time, and Check now next to the VMs & LXCs title runs the full check at once. Packages updated inside an LXC outside ProxMenux clear their count within minutes (contributed by @MaEscalanteHe).",
+  },
+  {
     icon: <Cpu className="h-5 w-5" />,
     key: "releaseNotes.currentFeatures.intelIgpuSriov",
     text: "Intel iGPU SR-IOV — a supported Intel iGPU becomes up to 7 virtual GPUs for VMs with the driver of the kernel, from the GPU menu or the GPU card of the Monitor, while the iGPU stays with the host and its LXC containers.",
@@ -455,19 +463,29 @@ const CURRENT_VERSION_FEATURES = [
     text: "Require OpenID Connect — an administrator signed in with OpenID Connect can make it the only way to sign in to the Monitor, and the ProxMenux menu on the host can restore password sign-in if the provider fails (contributed by @jcastro).",
   },
   {
+    icon: <Container className="h-5 w-5" />,
+    key: "releaseNotes.currentFeatures.guestImageOs",
+    text: "Image / OS column — the VMs & LXCs list can show an optional Image / OS column, hidden by default: the repository and exact tag of OCI apps, the distribution of LXCs and the operating system that the QEMU guest agent reports for VMs, read in the background (contributed by @jcastro and @WRCAs).",
+  },
+  {
     icon: <ScrollText className="h-5 w-5" />,
     key: "releaseNotes.currentFeatures.lxcFiles",
-    text: "Files tab for LXC containers — an administrator can preview selected log and system files and the system journal of a running LXC, read-only, filter the journal by service and priority, search with a match counter, follow a log and download the visible lines. Edit copy steps through matches and replaces the selected one or all of them in a local copy of up to 200 lines; nothing is written to the container (contributed by @jcastro).",
+    text: "Files tab for LXC containers — an administrator can preview selected log, package log and system files, grouped in collapsible folders, and the system journal of a running LXC, read-only, filter the journal by service and priority, search with a match counter, follow a log and download the visible lines. Edit copy replaces matches in a local copy of up to 200 lines and compares it with the original preview; nothing is written to the container (contributed by @jcastro).",
   },
   {
     icon: <DatabaseBackup className="h-5 w-5" />,
     key: "releaseNotes.currentFeatures.guestBackupChecks",
-    text: "PBS verification and Compare settings in the Backups tab — each PBS backup of a VM or LXC shows its last verification result, and Compare settings names the settings added, changed or removed between a backup and the current settings or another backup, without their values (contributed by @jcastro).",
+    text: "PBS verification, Compare settings and package changes in the Backups tab — each PBS backup of a VM or LXC shows its last verification result, Compare settings names the settings added, changed or removed between a backup and the current settings or another backup, and a running Debian or Ubuntu LXC can list the package actions in dpkg.log since a backup (contributed by @jcastro).",
   },
   {
     icon: <Search className="h-5 w-5" />,
     key: "releaseNotes.currentFeatures.lxcPackageAudit",
     text: "LXC checks in Audit & Report — an audit run can check selected running Debian and Ubuntu LXCs, read-only, for packages, release support, failed or restarting services, Fail2ban, SSH root login and authentication failures, nftables, TCP listeners on all interfaces, empty passwords and existing Lynis reports (contributed by @jcastro).",
+  },
+  {
+    icon: <Server className="h-5 w-5" />,
+    key: "releaseNotes.currentFeatures.vmGuestAgent",
+    text: "Linux VMs through the QEMU guest agent — an administrator can read the journal of a running Linux VM on demand, with service and priority filters, follow and download, and Audit & Report can check up to 8 selected Linux VMs, read-only, for release support, failed or restarting systemd services and existing Lynis reports (contributed by @jcastro).",
   },
   {
     icon: <Package className="h-5 w-5" />,
@@ -477,7 +495,7 @@ const CURRENT_VERSION_FEATURES = [
   {
     icon: <Keyboard className="h-5 w-5" />,
     key: "releaseNotes.currentFeatures.terminalKeyBar",
-    text: "Terminal key bar on any device — the Terminal tab, the LXC console and interactive script windows share one key bar with ESC, TAB, arrows, Enter and Ctrl shortcuts. It appears on phones and touch tablets, and Settings → Miscellaneous can show it in desktop browsers too (contributed by @jcastro).",
+    text: "Terminal key bar on any device — the Terminal tab, the LXC console and interactive script windows share one key bar with ESC, TAB, SPACE, arrows, Enter and Ctrl shortcuts. It appears on phones and touch tablets, and Settings → Miscellaneous can show it in desktop browsers too (contributed by @jcastro).",
   },
 ]
 
