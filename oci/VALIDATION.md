@@ -2,7 +2,7 @@
 
 <!-- Generated from oci/catalog/verification.json by .github/scripts/oci_validation.py. Do not edit by hand. -->
 
-135 applications of the OCI catalog have been tested for real: 71 in the ProxMenux lab and 68 by the community. The OCI installer shows them as verified, with a ✓ in the lists.
+136 applications of the OCI catalog have been tested for real: 71 in the ProxMenux lab and 69 by the community. The OCI installer shows them as verified, with a ✓ in the lists.
 
 Each test describes the scenario that was run and names the image it ran on. It does not cover every possible configuration of the application, and a newer image has not been tested until someone reports it.
 
@@ -29,6 +29,7 @@ Questions and ideas about OCI testing go in [discussion #440](https://github.com
 | Apache Guacamole | [@jcastro](https://github.com/jcastro) | 2026-11-07 | `50484043eadd` | PVE 9.2 amd64/ZFS; default/advanced; browser login and real SSH; private guacd/DB; restart/Modify; 1.6 refresh and controlled rollback; four-member backup/restore/Manage; Remove/PBS cleanup; official image mirror verified. | — |
 | Baserow | [@jcastro](https://github.com/jcastro) | 2026-11-08 | `d10301e2dc5e` | PVE 9.2 amd64/ZFS; default/advanced static IPv4; browser login/workspace; 256 MiB upload SHA, no OOM; 512 MiB /tmp; delayed restarts/Modify; managed 3-CT backup/restore/Manage; host data. Tested with #619/#620; other architectures/storage untested. | — |
 | Beszel | [@WRCAs](https://github.com/WRCAs) | 2026-12-23 | `d436e1a3fd53` | Advanced configuration · Volume on Proxmox storage · Static address · No GPU · Proxmox VE 9.3.1 · image henrygd/beszel:latest (v0.21.2) | [Report](https://github.com/MacRimi/ProxMenux/issues/847) |
+| Bichon | [@WRCAs](https://github.com/WRCAs) | 2026-12-28 | `74abd7d2` | Advanced configuration · Volume on Proxmox storage · Static address · No GPU · Proxmox VE 9.3.1 · image docker.io/rustmailer/bichon:latest | [Report](https://github.com/MacRimi/ProxMenux/issues/954) |
 | changedetection.io | [@WRCAs](https://github.com/WRCAs) | 2026-12-06 | `fac490f8` | Advanced configuration · Volume on Proxmox storage · Static address · No GPU · Proxmox VE 9.3.1 · image OCI · lscr.io/linuxserver/changedetection.io:latest | [Report](https://github.com/MacRimi/ProxMenux/issues/774) |
 | Cloudflared | [@WRCAs](https://github.com/WRCAs) | 2026-12-25 | `ea4bf825a1e2` | Advanced configuration · Volume on Proxmox storage · Static address · No GPU · Proxmox VE 9.3.1 · image wisdomsky/cloudflared-web:latest (2026.12.2) | [Report](https://github.com/MacRimi/ProxMenux/issues/845) |
 | Cloudreve | [@jcastro](https://github.com/jcastro) | 2026-12-26 | `5d48be31e9d8` | PVE 9.3.1 amd64, OCI defaults, unprivileged LXC, managed volume, DHCP, no GPU. Cloudreve sign-in screen in Chrome, HTTP 200 after restart. Restored a vzdump backup and verified the volume marker and OCI registration. | — |

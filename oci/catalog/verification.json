@@ -59,6 +59,15 @@
         "scenario": "Advanced configuration · Volume on Proxmox storage · Static address · No GPU · Proxmox VE 9.3.1 · image henrygd/beszel:latest (v0.21.2)"
       }
     },
+    "bichon": {
+      "community_tested": {
+        "by": "WRCAs",
+        "date": "2026-12-28",
+        "report": "https://github.com/MacRimi/ProxMenux/issues/954",
+        "digest": "74abd7d2",
+        "scenario": "Advanced configuration · Volume on Proxmox storage · Static address · No GPU · Proxmox VE 9.3.1 · image docker.io/rustmailer/bichon:latest"
+      }
+    },
     "bookorbit": {
       "status": "laboratory-validated"
     },
