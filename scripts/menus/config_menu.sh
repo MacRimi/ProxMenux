@@ -1039,7 +1039,7 @@ show_version_info() {
     if [ -f "$CONFIG_FILE" ]; then
         while IFS=': ' read -r component value; do
             case "$component" in
-                "language"|"beta_program"|"beta_version"|"install_branch"|"update_available")
+                "language"|"monitor_language_source"|"monitor_listen"|"beta_program"|"beta_version"|"install_branch"|"update_available")
                     continue
                     ;;
             esac
