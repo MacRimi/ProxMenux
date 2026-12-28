@@ -71,6 +71,10 @@
                 "Six applications chosen at random on each visit, those with screenshots first. They change every few seconds and stop while the pointer is over them. <strong>View details</strong> opens the sheet."
               ],
               [
+                "Collections",
+                "The <strong>New in the last 30 days</strong> tile, when the catalog provides it, and the collections of the account, in a grid under Featured. The bookmark on a card or in the sheet opens <strong>Save in a collection</strong>, where you choose the collections; it does not save the item directly."
+              ],
+              [
                 "ProxMenux tools",
                 "One tile per section of the console menu, and <strong>ProxMenux plugins</strong>, shown only to the <strong>Administrator</strong> profile."
               ],
@@ -80,7 +84,7 @@
               ],
               [
                 "App categories",
-                "<strong>New in the last 30 days</strong>, <strong>All apps</strong> and one tile per category, from the one with most applications."
+                "<strong>All apps</strong> and one tile per category, from the one with most applications."
               ]
             ]
           }
@@ -103,6 +107,45 @@
             "src": "/monitor/catalog/catalog-tools.png",
             "alt": "Disk Manager section with seven tools of the console menu, each with the ProxMenux logo and the Disk Manager chip",
             "caption": "The Disk Manager section, with the same options as the console menu."
+          }
+        }
+      ]
+    },
+    {
+      "id": "collections",
+      "title": "Collections",
+      "intro": "OCI applications, Community Scripts, ProxMenux tools and VMs can be saved in the collections of the account without installing or running them first.",
+      "blocks": [
+        {
+          "p": "The bookmark on a card and in the sheet of an item opens <strong>Save in a collection</strong>. It never saves the item directly: the dialog lists the collections of the account, marks the ones that already contain it, and has a field to create a new one."
+        },
+        {
+          "p": "<strong>Saved</strong> is the default collection. The other collections are yours: you can create, rename and delete them. They belong to the signed-in account and are kept in the Monitor database, so they follow the account across browsers and are not shared with other accounts."
+        },
+        {
+          "list": {
+            "items": [
+              "<strong>Save in a collection</strong>: opens the picker from a card or the sheet. An item can be in more than one collection; choosing a collection adds or removes it immediately, and the bookmark is filled when it is in at least one.",
+              "<strong>Save</strong>: with a new name, creates the collection and adds the item; without a new name, closes the picker when at least one collection is selected.",
+              "<strong>Collection view</strong>: opens from the tile under Featured and lists the items in it. <strong>Rename</strong> and <strong>Delete</strong> appear only for your own collections; <strong>Saved</strong> cannot be renamed or deleted.",
+              "<strong>Read-only Monitor and read-only scopes</strong> (such as a read_only API token or a Proxmox VE account with read-only privileges): the collections are visible, but the bookmarks and the actions that change them are disabled. Only a signed-in account whose scope allows writing can manage its own collections; a read_only scope cannot. A local Observer with a full scope can."
+            ]
+          }
+        },
+        {
+          "p": "Under Featured, the grid has 1, 2, 3 or 4 columns depending on the available width, and tiles wrap onto further rows as needed. It lists the account's collections; <strong>New in the last 30 days</strong> appears only when the catalog reports <code>newDays &gt; 0</code>, and <strong>New collection</strong> only when the account's scope allows writing."
+        },
+        {
+          "figure": {
+            "src": "/monitor/catalog/catalog-collection-picker.png",
+            "alt": "Save in a collection dialog with the Saved and Media collections, the collection name field and the Cancel and Save buttons.",
+            "caption": "The picker of a card or the sheet, with the collections of the account."
+          }
+        },
+        {
+          "calloutInfo": {
+            "title": "Per account",
+            "body": "Collections are stored in the Monitor database for the signed-in account, not in the browser. Two accounts of the same Monitor do not see each other's collections. In a Monitor without accounts, they belong to the single local owner."
           }
         }
       ]
@@ -233,7 +276,7 @@
           "p": "When the list cannot be loaded, the tab shows <strong>The catalog could not be loaded. Try again in a moment.</strong> with a <strong>Retry</strong> button. When the renewal of the Community Scripts fails, the tab keeps showing the saved list. A host that has never saved it and has no connection shows no Community Scripts. In both cases the Monitor tries the download again the next time the list is loaded, once five minutes have passed."
         },
         {
-          "p": "The tab reads two endpoints of the Monitor API. Both need a profile that includes the <strong>Menux</strong> area:"
+          "p": "The catalog items and account collections are read through three endpoints of the Monitor API. These reads need a profile that includes the <strong>Menux</strong> area:"
         },
         {
           "table": {
@@ -248,9 +291,17 @@
                 "The sheet of an item",
                 "<code>GET /api/catalog/items/&lt;kind&gt;/&lt;id&gt;?lang=</code>",
                 "<code>&lt;kind&gt;</code> is <code>oci</code>, <code>pmx</code> or <code>cs</code>, with the same sources as the list. The sheet of a Community Scripts script adds its record in the database of the Community Scripts project."
+              ],
+              [
+                "The collections of the account",
+                "<code>GET /api/catalog/collections</code>",
+                "The collections saved in the Monitor database for the signed-in account."
               ]
             ]
           }
+        },
+        {
+          "p": "Collection changes use four more API operations: <code>POST /api/catalog/collections</code> to create a collection, <code>PATCH /api/catalog/collections/&lt;id&gt;</code> to rename one, <code>DELETE /api/catalog/collections/&lt;id&gt;</code> to delete one and <code>PUT /api/catalog/collections/&lt;id&gt;/items</code> to add or remove an item. They use the session's own-state/SELF permission and need a scope that allows writing; the <strong>Menux</strong> area is not required for these writes, and read-only scopes cannot use them."
         }
       ]
     },

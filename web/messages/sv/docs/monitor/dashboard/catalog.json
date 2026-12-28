@@ -78,6 +78,10 @@
                 "Sex program som väljs slumpmässigt vid varje besök, de med skärmbilder först. De byts med några sekunders mellanrum och stannar medan pekaren är över dem. <strong>Visa detaljer</strong> öppnar bladet."
               ],
               [
+                "Samlingar",
+                "Rutan <strong>Nya de senaste 30 dagarna</strong>, när katalogen tillhandahåller den, och kontots samlingar i ett rutnät under Utvalda. Bokmärket på ett kort eller i bladet öppnar <strong>Spara i en samling</strong>, där du väljer samlingarna; det sparar inte objektet direkt."
+              ],
+              [
                 "ProxMenux-verktyg",
                 "En ruta per avsnitt i konsolmenyn. <strong>ProxMenux-tillägg</strong> visas som <strong>Kommer snart</strong>."
               ],
@@ -87,7 +91,7 @@
               ],
               [
                 "Appkategorier",
-                "<strong>Nya de senaste 30 dagarna</strong>, <strong>Alla appar</strong> och en ruta per kategori, med början i den som har flest program."
+                "<strong>Alla appar</strong> och en ruta per kategori, med början i den som har flest program."
               ]
             ]
           }
@@ -110,6 +114,45 @@
             "src": "/monitor/catalog/catalog-tools.png",
             "alt": "Avsnittet Disk Manager med sju verktyg från konsolmenyn, vart och ett med ProxMenux-logotypen och etiketten Disk Manager",
             "caption": "Avsnittet Disk Manager, med samma alternativ som konsolmenyn."
+          }
+        }
+      ]
+    },
+    {
+      "id": "collections",
+      "title": "Samlingar",
+      "intro": "OCI-program, skript från Community Scripts, ProxMenux-verktyg och VM kan sparas i kontots samlingar utan att installeras eller köras först.",
+      "blocks": [
+        {
+          "p": "Bokmärket på ett kort och i ett objekts blad öppnar <strong>Spara i en samling</strong>. Det sparar aldrig objektet direkt: dialogen listar kontots samlingar, markerar de som redan innehåller det och har ett fält för att skapa en ny."
+        },
+        {
+          "p": "<strong>Sparade</strong> är standardsamlingen. De andra samlingarna är dina: du kan skapa, byta namn på och ta bort dem. De tillhör det inloggade kontot och lagras i Monitorns databas, så de följer kontot mellan webbläsare och delas inte med andra konton."
+        },
+        {
+          "list": {
+            "items": [
+              "<strong>Spara i en samling</strong>: öppnar väljaren från ett kort eller bladet. Ett objekt kan finnas i flera samlingar; när du väljer en samling läggs det till eller tas bort direkt, och bokmärket är fyllt när det finns i minst en.",
+              "<strong>Spara</strong>: med ett nytt namn skapas samlingen och objektet läggs till; utan ett nytt namn stängs väljaren när minst en samling är vald.",
+              "<strong>Samlingsvy</strong>: öppnas från rutan under Utvalda och listar objekten i den. <strong>Byt namn</strong> och <strong>Ta bort</strong> visas bara för dina egna samlingar; <strong>Sparade</strong> kan inte byta namn på eller tas bort.",
+              "<strong>Monitor med skrivskydd och skrivskyddade omfång</strong> (till exempel en read_only-API-token eller ett Proxmox VE-konto med skrivskyddade behörigheter): samlingarna syns, men bokmärkena och åtgärderna som ändrar dem är inaktiverade. Endast ett inloggat konto vars omfång tillåter skrivning kan hantera sina egna samlingar; ett read_only-omfång kan inte det. En lokal Observatör med fullständigt omfång kan."
+            ]
+          }
+        },
+        {
+          "p": "Under Utvalda har rutnätet 1, 2, 3 eller 4 kolumner beroende på tillgänglig bredd, och rutorna fortsätter på nya rader vid behov. Det listar kontots samlingar; <strong>Nya de senaste 30 dagarna</strong> visas bara när katalogen anger <code>newDays &gt; 0</code>, och <strong>Ny samling</strong> bara när kontots omfång tillåter skrivning."
+        },
+        {
+          "figure": {
+            "src": "/monitor/catalog/catalog-collection-picker.png",
+            "alt": "Dialogen Spara i en samling med samlingarna Sparade och Media, namnfältet och knapparna Avbryt och Spara.",
+            "caption": "Väljaren från ett kort eller bladet, med kontots samlingar."
+          }
+        },
+        {
+          "calloutInfo": {
+            "title": "Per konto",
+            "body": "Samlingarna lagras i Monitorns databas för det inloggade kontot, inte i webbläsaren. Två konton i samma Monitor ser inte varandras samlingar. I en Monitor utan konton tillhör de den enda lokala ägaren."
           }
         }
       ]
@@ -247,7 +290,7 @@
           "p": "Om listan inte kan läsas in visar fliken <strong>Katalogen kunde inte läsas in. Försök igen om en stund.</strong> med knappen <strong>Försök igen</strong>. Om förnyelsen av Community Scripts misslyckas fortsätter fliken att visa den sparade listan. En värd som aldrig har sparat listan och saknar anslutning visar inga Community Scripts. I båda fallen försöker Monitor hämta listan igen nästa gång den läses in, när fem minuter har gått."
         },
         {
-          "p": "Fliken läser två endpoints i Monitors API. Båda kräver en profil som omfattar området <strong>Menux</strong>:"
+          "p": "Katalogobjekten och kontots samlingar läses via tre endpoints i Monitors API. Dessa läsningar kräver en profil som omfattar området <strong>Menux</strong>:"
         },
         {
           "table": {
@@ -266,9 +309,17 @@
                 "Ett objekts blad",
                 "<code>GET /api/catalog/items/&lt;kind&gt;/&lt;id&gt;?lang=</code>",
                 "<code>&lt;kind&gt;</code> är <code>oci</code>, <code>pmx</code> eller <code>cs</code>, med samma källor som listan. Bladet för ett skript från Community Scripts lägger till dess post i databasen för projektet Community Scripts."
+              ],
+              [
+                "Kontots samlingar",
+                "<code>GET /api/catalog/collections</code>",
+                "Samlingarna som sparas i Monitors databas för det inloggade kontot."
               ]
             ]
           }
+        },
+        {
+          "p": "Ändringar av samlingar använder fyra ytterligare API-åtgärder: <code>POST /api/catalog/collections</code> för att skapa en samling, <code>PATCH /api/catalog/collections/&lt;id&gt;</code> för att byta namn på den, <code>DELETE /api/catalog/collections/&lt;id&gt;</code> för att ta bort den och <code>PUT /api/catalog/collections/&lt;id&gt;/items</code> för att lägga till eller ta bort ett objekt. De använder sessionens own-state/SELF-behörighet och kräver ett omfång som tillåter skrivning; området <strong>Menux</strong> krävs inte för dessa skrivningar och skrivskyddade omfång kan inte använda dem."
         }
       ]
     },

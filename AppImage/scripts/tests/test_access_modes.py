@@ -136,7 +136,7 @@ class AccessModes(unittest.TestCase):
 
     def test_capabilities_follow_the_mode_and_the_token(self):
         areas = dict.fromkeys(auth_manager.permissions.AREAS, True)
-        everything = dict(dict.fromkeys(("view", "execute", "guests", "backup", "update", "terminal", "admin"), True),
+        everything = dict(dict.fromkeys(("view", "execute", "guests", "backup", "update", "terminal", "admin", "self"), True),
                           areas=areas)
         view = dict(dict.fromkeys(everything, False), view=True, areas=areas)
         nothing = dict(dict.fromkeys(everything, False), areas=dict.fromkeys(areas, False))
@@ -198,6 +198,7 @@ class AccessModes(unittest.TestCase):
         self.assertFalse(self.ws_check(ticket_ok=True))
         status = self.client.get("/api/auth/status").json
         self.assertEqual((status["access_mode"], status["capabilities"]["terminal"]), ("read_only", False))
+        self.assertFalse(status["capabilities"]["self"])
         # A token from an earlier account is not looked at.
         self.write_config(enabled=False, access_mode="read_only")
         self.assertEqual(self.statuses(auth_manager.generate_token("admin")), (200, 403, 403))
@@ -218,6 +219,7 @@ class AccessModes(unittest.TestCase):
         self.assertEqual(self.statuses(), (200, 200, 200))
         self.assertTrue(self.ws_check())
         self.assertTrue(self.client.get("/api/read").json["full"])
+        self.assertTrue(self.client.get("/api/auth/status").json["capabilities"]["self"])
 
     # ── password ─────────────────────────────────────────────────────
     def test_password_mode_needs_a_token_and_full_scope_to_act(self):
@@ -255,8 +257,10 @@ class AccessModes(unittest.TestCase):
         self.assertIsNone(anonymous["username"])
         self.assertFalse(any(v for k, v in anonymous["capabilities"].items() if k != "areas"))
         self.assertFalse(any(anonymous["capabilities"]["areas"].values()))
+        self.assertFalse(anonymous["capabilities"]["self"])
         signed_in = self.client.get("/api/auth/status", headers={"Authorization": f"Bearer {token}"}).json
         self.assertEqual((signed_in["username"], signed_in["capabilities"]["terminal"]), ("admin", True))
+        self.assertTrue(signed_in["capabilities"]["self"])
 
     def test_an_account_is_never_claimed_or_replaced_from_outside(self):
         self.account()

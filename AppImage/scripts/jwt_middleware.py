@@ -60,15 +60,17 @@ def _token_identity():
     return username, scope, None
 
 
-def _identity(username, profile):
+def _identity(username, profile, scope=None):
     return {"username": username, "profile": profile,
-            "permissions": permissions.permissions_of(profile)}
+            "permissions": permissions.permissions_of(profile),
+            "scope": scope}
 
 
 def request_identity():
     """(mode, identity, error response) of the current request. The identity
-    holds `username` (None without an account), `profile` and `permissions`;
-    in read-only and open modes a token is not needed and not looked at."""
+    holds `username` (None without an account), `profile`, `permissions` and
+    the verified `scope` of its token (None when there is none); in read-only
+    and open modes a token is not needed and not looked at."""
     mode = access_mode(load_auth_config())
     if mode == 'undecided':
         return mode, None, _setup_required()
@@ -81,7 +83,7 @@ def request_identity():
     if not profile:
         return mode, None, (jsonify({"error": "Invalid or expired token",
                                      "message": "Please log in again"}), 401)
-    return mode, _identity(username, profile), None
+    return mode, _identity(username, profile, scope), None
 
 
 def _internal_call():
@@ -102,7 +104,8 @@ def permission_error(need, areas=permissions.BASE):
     if error:
         return error
     g.identity = identity
-    if not permissions.allows(identity["permissions"], need, signed_in=bool(identity["username"]), areas=areas):
+    if not permissions.allows(identity["permissions"], need, signed_in=bool(identity["username"]),
+                              areas=areas, scope=identity.get("scope")):
         return _insufficient(identity, need)
     return None
 
@@ -175,7 +178,7 @@ def require_admin_or_ticket(f):
             _mode, identity, _error = request_identity()
             if identity is not None:
                 g.identity = identity
-                if permissions.allows(identity["permissions"], need):
+                if permissions.allows(identity["permissions"], need, scope=identity.get("scope")):
                     return f(*args, **kwargs)
                 return _insufficient(identity, need)
 
