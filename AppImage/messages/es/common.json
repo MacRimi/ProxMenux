@@ -81,6 +81,23 @@
     "sourceOci": "OCI manager Apps",
     "sourceCs": "Community Scripts",
     "tested": "Verificado",
+    "verification": {
+      "hover": "Aplicación OCI comprobada en instalaciones reales. Pulsa para ver qué características se han verificado y qué supone.",
+      "open": "Ver los detalles de la verificación de {name}",
+      "title": "Verificación de {name}",
+      "intro": "Esta aplicación OCI se ha probado de verdad antes de ofrecerla como verificada.",
+      "laboratoryTitle": "Probada en el laboratorio de ProxMenux",
+      "laboratoryBody": "El equipo de ProxMenux la instaló y comprobó su funcionamiento real con el catálogo y el motor OCI; no es una comprobación genérica de la imagen.",
+      "communityTitle": "Probada por la comunidad",
+      "testedBy": "Probada por",
+      "date": "Fecha",
+      "image": "Imagen probada",
+      "scenario": "Escenario probado",
+      "report": "Informe",
+      "reportLink": "Ver informe",
+      "scopeTitle": "Qué supone",
+      "scopeBody": "La verificación cubre el escenario y la imagen indicados, no todas las configuraciones posibles. Una imagen más nueva no se considera probada hasta que alguien lo comunique."
+    },
     "updateable": "Actualizable",
     "stack": "Varios contenedores",
     "oneContainer": "1 contenedor",
@@ -1643,6 +1660,12 @@
       "previous": "Coincidencia anterior",
       "next": "Coincidencia siguiente",
       "editCopy": "Editar copia",
+      "browse": "Explorar /etc",
+      "configHint": "Solo para LXC sin privilegios con Python 3. Edita archivos UTF-8 completos de hasta 64 KiB (.conf, .cfg, .ini, .toml). Cada vez que guardes se crea un backup en /root. Los servicios no se reinician.",
+      "configError": "No se puede abrir esta ruta. Comprueba el contenedor, Python 3, el tipo de archivo y los permisos.",
+      "confirmSave": "¿Reemplazar {path} como root en el CT {vmid}?",
+      "saved": "Guardado. La versión anterior está en {backup}.",
+      "saveError": "No se ha podido confirmar el guardado. Comprueba el archivo y los backups en /root antes de reintentar.",
       "copyHint": "Puedes editar hasta las primeras 200 líneas sin filtros. El LXC no cambia. Descarga tu copia antes de salir.",
       "exact": "Buscar texto exacto",
       "with": "Reemplazar por",
@@ -2932,6 +2955,7 @@
       "alerts": "Alertas"
     },
     "interfaceLanguage": {
+      "automatic": "Automático",
       "title": "Idioma de la interfaz",
       "description": "Elige el idioma utilizado por el panel de Monitor.",
       "label": "Idioma del panel",
@@ -8838,6 +8862,7 @@
     "rules": "reglas: {count}",
     "subjects": "identificadores: {count}",
     "events": {
+      "lxc_config_save": "Guardado de archivo de configuración del LXC",
       "login": "Inicio de sesión",
       "account": {
         "created": "Cuenta creada"
@@ -8880,7 +8905,8 @@
     "methods": {
       "local": "cuenta local",
       "pve": "{product}",
-      "oidc": "OpenID Connect"
+      "oidc": "OpenID Connect",
+      "terminal": "confirmación de terminal"
     },
     "modes": {
       "read_only": "solo lectura",

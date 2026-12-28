@@ -260,6 +260,7 @@ _ACTION = {
     "/api/vms/<int:vmid>/firewall/settings": "admin",
     "/api/vms/<int:vmid>/": "guests",
     "/api/lxc/<int:vmid>/": "guests",
+    "/api/lxc/<int:vmid>/config-files": "admin",
     # Restoring the mark rewrites the Notes, as editing them does.
     "/api/lxc/<int:vmid>/oci-mark": "guests",
     "/api/oci/installed/": "guests",

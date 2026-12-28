@@ -51,6 +51,21 @@ bash -c "$(wget -qLO - https://raw.githubusercontent.com/MacRimi/ProxMenux/main/
 >
 > 🛡️ All executable links follow our [Code of Conduct](https://github.com/MacRimi/ProxMenux?tab=coc-ov-file#-2-security--code-responsibility).
 
+### Install from local files
+
+On a disconnected node, provision Bash, curl, dialog, Git, jq, Python 3 and whiptail first. Transfer a complete, trusted checkout or extracted release source tree, including the Monitor AppImages. Run the matching installer as root from outside the installed ProxMenux directories.
+
+```bash
+# From a stable checkout
+bash install_proxmenux.sh --offline
+# Alternatively, from a develop checkout
+bash install_proxmenux_beta.sh --offline
+```
+
+The installer uses the files you supply. It checks prerequisites and the native Monitor checksum before setup, skips APT and GitHub, and keeps the source directory. Verify the source separately before running it as root. The included checksum detects damage during transfer. Run `menu --offline` to skip the startup update check. Updates, OCI image pulls and other online features still need connectivity at runtime.
+
+To transfer the same files as a Debian package, run `bash packaging/build-offline-deb.sh` on a Debian build machine with Git and dpkg-deb. It packages the current commit, excluding uncommitted changes. Transfer the resulting `.deb` to the node, install it with `dpkg -i ./proxmenux-offline_*.deb` (one package in the directory), then run the matching command above from `/usr/share/proxmenux-offline`. The package only stages the files. Removing it leaves your ProxMenux installation and settings in place.
+
 ---
 
 ## 📌 How to Use

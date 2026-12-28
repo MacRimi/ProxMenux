@@ -13,7 +13,7 @@
   },
   "intro": {
     "title": "Ce que ce script fait",
-    "body": "Fournissez l’URL générée par uupdump.net après le choix de la version, de la langue et de l’édition. Le script installe les dépendances manquantes, télécharge le convertisseur UUP Dump et les fichiers UUP, crée une ISO Windows amorçable et la déplace vers le répertoire de sortie choisi. Le stockage ISO Proxmox détecté est proposé par défaut."
+    "body": "Fournissez l’URL générée par uupdump.net après le choix de la version, de la langue et de l’édition. Le script installe les dépendances manquantes, télécharge le convertisseur UUP Dump et les fichiers UUP, crée une ISO Windows amorçable et la déplace vers le répertoire de sortie choisi."
   },
   "hero": {
     "imageAlt": "UUP Dump ISO Creator entrée dans ProxMenux",
@@ -35,12 +35,12 @@
   },
   "dependencies": {
     "heading": "Dépendances",
-    "intro": "La première chose que le script fait est de vérifier les outils nécessaires pour télécharger les charges utiles UUP et assembler l'ISO. Tous ceux qui manquent sont installés avec <code>apt-get</code>:",
+    "intro": "Après la saisie d’une URL valide, le script vérifie les outils nécessaires et installe les paquets manquants.",
     "headerPackage": "Paquet",
     "headerRole": "Rôle",
     "rows": [
       {
-        "pkg": "curl",
+        "pkg": "curl, wget",
         "roleRich": "Téléchargements HTTP pour initialiser le convertisseur."
       },
       {
@@ -65,15 +65,15 @@
       }
     ],
     "manualIntro": "Équivalent manuel — si vous avez besoin de les installer vous-même:",
-    "manualCode": "apt-get install curl aria2 cabextract wimtools genisoimage chntpw"
+    "manualCode": "apt-get install curl aria2 cabextract wimtools genisoimage chntpw wget"
   },
   "flow": {
     "heading": "Téléchargement et conversion",
     "steps": [
-      "Détecte le stockage ISO Proxmox via <code>pvesm status -content iso</code>, ou utilise <code>/var/lib/vz/template/iso</code> en repli.",
-      "Demande un dossier de base pour les fichiers temporaires (<code>/root/uup-temp</code> par défaut).",
-      "Téléchargez le convertisseur UUP Dump de <code>git.uupdump.net</code>.",
+      "Choisissez un stockage ISO actif de Proxmox ou sélectionnez <code>@</code> pour saisir un chemin absolu.",
+      "Par défaut, les fichiers temporaires sont placés dans le dossier de destination. Vous pouvez choisir un autre dossier de travail.",
       "Extrait <code>id</code>, <code>pack</code> et <code>edition</code> de l’URL collée.",
+      "Téléchargez le convertisseur UUP Dump de <code>git.uupdump.net</code>.",
       "Appelle <code>https://uupdump.net/get.php?…&aria2=2</code> pour générer une liste de téléchargement aria2.",
       "Télécharge tous les fichiers UUP dans <code>UUPs/</code> avec aria2, en parallèle et avec reprise possible.",
       "Exécute <code>convert.sh wim UUPs 1</code> à partir du convertisseur pour produire l'ISO finale.",
@@ -138,7 +138,7 @@
         "title": "Démarrer UUP Dump ISO Creator",
         "img": "/iso-creator/start-uupdump-iso-creator.png",
         "caption": "Démarrer UUP Dump ISO Creator à partir de ProxMenux",
-        "bodyRich": "Dans ProxMenux, ouvrez <strong>Utilities → UUP Dump ISO Creator</strong>. Le script vérifie les dépendances et le répertoire ISO avant de demander les informations."
+        "bodyRich": "Dans ProxMenux, ouvrez <strong>Utilities → UUP Dump ISO Creator</strong>. Choisissez le dossier de destination de l’ISO et le dossier de travail."
       },
       {
         "title": "Coller l'URL UUP Dump",
@@ -156,6 +156,6 @@
   },
   "tempFiles": {
     "title": "Fichiers temporaires",
-    "body": "Le dossier temporaire par défaut est <code>/root/uup-temp</code>, avec les téléchargements dans <code>UUPs/</code> et le convertisseur dans <code>converter/</code>. Un chemin de base personnalisé reçoit un sous-dossier de session distinct. Les branches de création réussie et d’absence d’ISO générée suppriment la session temporaire. Une erreur ou une annulation plus tôt peut laisser des fichiers temporaires."
+    "body": "Chaque exécution utilise un répertoire privé dans le dossier de travail choisi. Seuls les fichiers temporaires de cette session sont supprimés à la fin. Une ISO du même nom est toujours conservée."
   }
 }

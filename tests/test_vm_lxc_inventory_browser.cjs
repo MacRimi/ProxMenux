@@ -25,6 +25,7 @@ const failedInterceptions = []
 const canceledRequests = new Set()
 const lxcRequests = []
 const fileReads = []
+const configRequests = []
 const vmJournalReads = []
 const firewallRequests = []
 const firewallWrites = []
@@ -210,11 +211,30 @@ async function respond({ requestId, request }) {
       text: "job: <b>vm-literal</b>", journal: [{ service: "job", priority: "4" }],
     }), "application/json")
   }
+  if (url.origin === origin && url.pathname === "/api/lxc/100/config-files") {
+    assert.equal(request.method, "POST")
+    const data = JSON.parse(request.postData)
+    assert.equal(data.instance, "fixture")
+    configRequests.push(data.action)
+    if (data.path === "/etc" && data.action === "list") {
+      return reply(200, JSON.stringify({ entries: [{ name: "example", directory: true }] }), "application/json")
+    }
+    if (data.path === "/etc/example" && data.action === "list") {
+      return reply(200, JSON.stringify({ entries: [{ name: "app.conf", directory: false }] }), "application/json")
+    }
+    assert.equal(data.path, "/etc/example/app.conf")
+    if (data.action === "read") return reply(200, JSON.stringify({ text: "initial\n", revision: "original" }), "application/json")
+    assert.equal(data.action, "save")
+    if (data.revision === "new") return reply(409, '{"error":"private detail"}', "application/json")
+    assert.equal(data.revision, "original")
+    assert.equal(data.text, "updated\n")
+    return reply(200, JSON.stringify({ text: data.text, revision: "new", backup: "/root/pmx-demo.bak" }), "application/json")
+  }
   if (url.origin === origin && url.pathname === "/api/lxc/100/files") {
     assert.equal(request.method, "GET")
     const key = url.searchParams.get("key")
     fileReads.push(key)
-    if (!key) return reply(200, JSON.stringify({ instance: "fixture", files: [
+    if (!key) return reply(200, JSON.stringify({ instance: "fixture", configEditor: true, files: [
       { key: "os", path: "/usr/lib/os-release" }, { key: "syslog", path: "/var/log/syslog" },
       { key: "journal", path: "journalctl" },
     ] }), "application/json")
@@ -927,6 +947,37 @@ async function verifyFilePreview() {
   await waitFor(`!${draft}`)
   await evaluate("delete window.confirm")
   assert.equal(await evaluate(`${labelled("/usr/lib/os-release")}.textContent.includes("NAME=Example")`), true)
+  assert.deepEqual(configRequests, [])
+  await click(button("Browse /etc"))
+  await waitFor(`Boolean(${button("example/")})`)
+  await click(button("example/"))
+  await waitFor(`Boolean(${button("app.conf")})`)
+  await click(button("app.conf"))
+  await waitFor(`${draft}?.value === "initial\\n"`)
+  assert.equal(await evaluate(`${copyButton("Save")}.disabled`), true)
+  await setDraftField("Edit copy", "updated\n")
+  await evaluate("window.confirm = msg => { window.promptText = msg; return false }")
+  await click(copyButton("Save"))
+  assert.equal(await evaluate("window.promptText"), "Replace /etc/example/app.conf as root in CT 100?")
+  assert.deepEqual(configRequests, ["list", "list", "read"])
+  await evaluate("window.confirm = () => true")
+  await click(copyButton("Save"))
+  await waitFor("document.body.innerText.includes('/root/pmx-demo.bak')")
+  assert.equal(await evaluate(`${copyButton("Save")}.disabled`), true)
+  await setDraftField("Edit copy", "conflict")
+  await click(copyButton("Save"))
+  await waitFor("document.body.innerText.includes('Save not confirmed')")
+  assert.equal(await evaluate(`${draft}.value`), "conflict")
+  assert.equal(await evaluate(`${copyButton("Save")}.disabled`), true)
+  assert.equal(await evaluate("document.body.innerText.includes('private detail')"), false)
+  await escapeCopy()
+  await waitFor(`!${draft}`)
+  await evaluate("delete window.confirm")
+  await click(button(".."))
+  await waitFor(`Boolean(${button("example/")})`)
+  await click(button("Browse /etc"))
+  assert.deepEqual(configRequests, ["list", "list", "read", "save", "save", "list"])
+  console.log("LXC config: browse and back, unchanged, cancel, save, backup, conflict and discard")
   assert.deepEqual(fileReads, [null, "os"])
   assert.equal(await evaluate(`${folder("/var")}.parentElement.open`), false)
   await click(folder("/var"))

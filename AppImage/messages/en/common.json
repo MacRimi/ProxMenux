@@ -391,6 +391,23 @@
     "sourceOci": "OCI manager Apps",
     "sourceCs": "Community Scripts",
     "tested": "Verified",
+    "verification": {
+      "hover": "OCI application checked in real installs. Click to see what was tested and what it means.",
+      "open": "See the verification details for {name}",
+      "title": "Verification of {name}",
+      "intro": "This OCI application has been tested for real before being offered as verified.",
+      "laboratoryTitle": "Tested in the ProxMenux lab",
+      "laboratoryBody": "The ProxMenux team installed it and checked it works for real with the OCI catalog and engine; this is not a generic image check.",
+      "communityTitle": "Tested by the community",
+      "testedBy": "Tested by",
+      "date": "Date",
+      "image": "Tested image",
+      "scenario": "Tested scenario",
+      "report": "Report",
+      "reportLink": "View report",
+      "scopeTitle": "What it means",
+      "scopeBody": "The verification covers the stated scenario and image, not every possible configuration. A newer image is not considered tested until someone reports it."
+    },
     "updateable": "Updatable",
     "stack": "Several containers",
     "oneContainer": "1 container",
@@ -2022,6 +2039,12 @@
       "previous": "Previous match",
       "next": "Next match",
       "editCopy": "Edit copy",
+      "browse": "Browse /etc",
+      "configHint": "Unprivileged Linux containers with Python 3 only. Edit complete UTF-8 files up to 64 KiB (.conf, .cfg, .ini, .toml). Each save keeps a backup in /root. Services are not restarted.",
+      "configError": "Cannot open this path. Check the container, Python 3, file type and permissions.",
+      "confirmSave": "Replace {path} as root in CT {vmid}?",
+      "saved": "Saved. The previous version is in {backup}.",
+      "saveError": "Save not confirmed. Check the file and backups in /root before trying again.",
       "copyHint": "Edit the first 200 lines at most, without filters. The LXC stays unchanged. Download your copy before leaving.",
       "exact": "Find exact text",
       "with": "Replace with",
@@ -3241,6 +3264,7 @@
       "alerts": "Alerts"
     },
     "interfaceLanguage": {
+      "automatic": "Automatic",
       "title": "Interface language",
       "description": "Choose the language used by the Monitor dashboard.",
       "label": "Dashboard language",
@@ -9147,6 +9171,7 @@
     "rules": "rules: {count}",
     "subjects": "subjects: {count}",
     "events": {
+      "lxc_config_save": "LXC configuration file save",
       "login": "Sign-in",
       "account": {
         "created": "Account created"
@@ -9189,7 +9214,8 @@
     "methods": {
       "local": "local account",
       "pve": "{product}",
-      "oidc": "OpenID Connect"
+      "oidc": "OpenID Connect",
+      "terminal": "terminal confirmation"
     },
     "modes": {
       "read_only": "read-only",

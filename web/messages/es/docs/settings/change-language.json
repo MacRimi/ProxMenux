@@ -12,7 +12,7 @@
   },
   "intro": {
     "title": "Qué es esto",
-    "body": "Un diálogo enumera los ocho idiomas admitidos. ProxMenux guarda tu elección en <code>config.json</code> como <code>.language</code> y reinicia <code>config_menu.sh</code> para aplicarla inmediatamente."
+    "body": "Un diálogo enumera los ocho idiomas admitidos. ProxMenux guarda tu elección en <code>config.json</code> como <code>.language</code> y reinicia <code>config_menu.sh</code> para aplicarla inmediatamente. En Cambiar idioma, selecciona Origen del idioma de Monitor para usar el idioma del navegador (por defecto) o el actual del menú de ProxMenux. Recarga Monitor tras el cambio."
   },
   "warn": {
     "title": "Disponible en todas las instalaciones",

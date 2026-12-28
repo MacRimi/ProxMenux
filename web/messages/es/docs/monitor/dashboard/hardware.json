@@ -173,7 +173,7 @@
   "fans": {
     "heading": "Ventiladores del sistema",
     "subHeading": "(condicional)",
-    "body": "RPM de cada ventilador con minigráfico de tendencia, si se admite. Sin datos individuales, muestra una sola lectura del ventilador del chasis."
+    "body": "Monitor muestra la velocidad de cada ventilador detectado. Si <code>sensors</code> no devuelve nada, lee las RPM de <code>/sys/class/hwmon/hwmon*/fan*_input</code>. Las lecturas de IPMI son independientes. Si ahí no aparecen los ventiladores de una controladora ITE 86/87, comprueba que el kernel del host admita ese modelo exacto y que el controlador esté activo. Monitor no instala controladores ni fuerza identificadores de chip."
   },
   "ups": {
     "heading": "Estado del SAI",

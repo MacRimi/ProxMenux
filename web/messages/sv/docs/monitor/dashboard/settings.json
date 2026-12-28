@@ -17,12 +17,12 @@
     "intro": "Välj språk för <strong>Monitors webbgränssnitt</strong>. Det ändras direkt utan att starta om tjänsten eller ändra språk i ProxMenux terminalmenyer.",
     "items": [
       "ProxMenux Monitor erbjuder för närvarande engelska, tyska, spanska, franska, italienska, portugisiska, slovakiska och svenska.",
-      "Vid första besöket används webbläsarens språk om det stöds, annars engelska.",
+      "Automatiskt följer normalt webbläsarens språk. Under Inställningar → Byt språk i terminalen kan du välja att följa menyns språk även före inloggning.",
       "Ett ändrat val uppdaterar sidans språk och synkroniserar andra öppna flikar i samma webbläsarprofil.",
       "Om en översättning saknas visas bara den texten på engelska i stället för en felaktig nyckel eller platshållare."
     ],
     "scopeTitle": "Lokal webbläsarinställning",
-    "scopeBody": "Valet sparas i <code>localStorage</code> under <code>proxmenux-ui-language</code>. Det gäller denna webbläsarprofil och enhet, inte hela noden. Varje administratör kan välja sitt språk."
+    "scopeBody": "Ett sparat språkval i webbläsaren har företräde. Välj Automatiskt för att rensa det. Valet sparas i <code>localStorage</code> under <code>proxmenux-ui-language</code>. Det gäller denna webbläsarprofil och enhet, inte hela noden. Varje administratör kan välja sitt språk."
   },
   "navigationOrder": {
     "heading": "Navigeringsordning",
@@ -295,7 +295,7 @@
       {
         "card": "Gränssnittsspråk",
         "endpoint": "localStorage",
-        "source": "Webbläsarvalet <code>proxmenux-ui-language</code>; utan sparat val används först webbläsarens språk."
+        "source": "<code>proxmenux-ui-language</code> — Ett sparat språkval i webbläsaren har företräde. Välj Automatiskt för att rensa det."
       },
       {
         "card": "Navigeringsordning",

@@ -17,12 +17,12 @@
     "intro": "Choisissez la langue de l’<strong>interface web du moniteur</strong>. Elle change immédiatement, sans redémarrer le service ni modifier la langue des menus shell de ProxMenux.",
     "items": [
       "ProxMenux Monitor offre actuellement anglais, allemand, espagnol, français, italien, portugais, slovaque et suédois.",
-      "À la première visite, la langue du navigateur est utilisée si elle est prise en charge ; sinon, l’anglais.",
+      "Le mode automatique suit le navigateur par défaut. Dans le terminal, Réglages → Changer de langue permet de suivre le menu, même avant la connexion.",
       "Changer le choix actualise la langue de la page et la synchronise avec les autres onglets du même profil de navigateur.",
       "Si une traduction manque, seul ce texte apparaît en anglais plutôt qu’une clé ou un espace réservé incorrect."
     ],
     "scopeTitle": "Préférence locale du navigateur",
-    "scopeBody": "Le choix est enregistré dans <code>localStorage</code> sous <code>proxmenux-ui-language</code>. Il concerne ce profil de navigateur et cet appareil, pas tout le nœud. Chaque administrateur peut choisir sa langue."
+    "scopeBody": "Une langue enregistrée dans le navigateur a priorité. Choisissez Automatique pour effacer ce choix. Le choix est enregistré dans <code>localStorage</code> sous <code>proxmenux-ui-language</code>. Il concerne ce profil de navigateur et cet appareil, pas tout le nœud. Chaque administrateur peut choisir sa langue."
   },
   "navigationOrder": {
     "heading": "Ordre de navigation",
@@ -295,7 +295,7 @@
       {
         "card": "Langue d'interface",
         "endpoint": "localStorage",
-        "source": "Préférence <code>proxmenux-ui-language</code> du navigateur ; sans choix enregistré, sa langue sert de valeur initiale."
+        "source": "<code>proxmenux-ui-language</code> — Une langue enregistrée dans le navigateur a priorité. Choisissez Automatique pour effacer ce choix."
       },
       {
         "card": "Ordre de navigation",

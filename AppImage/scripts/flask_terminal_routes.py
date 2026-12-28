@@ -433,7 +433,42 @@ def issue_terminal_ticket_route():
     and immediately opens the WS appending `?ticket=<value>`. See audit
     Tier 1 #17d.
     """
-    granted = g.identity["permissions"] if hasattr(g, "identity") else permissions.PERMISSIONS
+    import auth_manager
+    # Internal cache refreshes have no user and never need a ticket.
+    if not hasattr(g, "identity"):
+        return jsonify(error="identity_required"), 403
+    granted = g.identity["permissions"]
+    username = g.identity["username"]
+    data = request.get_json(silent=True)
+    data = data if isinstance(data, dict) else {}
+    shell = data.get("shell") is True
+    if shell and "terminal" not in granted:
+        return jsonify(error="terminal_required"), 403
+
+    # Backup and update tickets use this route too. Removing the terminal
+    # grant even when no shell was requested keeps generic tickets separate.
+    confirm = False
+    if ("terminal" in granted and username and not username.startswith(auth_manager.OIDC_PREFIX)
+            and os.path.lexists(auth_manager.CONFIG_DIR / "terminal-reauth")):
+        import pve_auth
+        bearer = request.headers.get("Authorization", "").split()
+        if len(bearer) != 2 or not pve_auth.is_ticket(bearer[1]):
+            account = auth_manager.find_user(username)
+            if not account or account.get("disabled"):
+                return jsonify(error="session_changed"), 403
+            granted = granted - {"terminal"}
+            confirm = shell
+            if confirm and "password" not in data:
+                return jsonify(confirm_terminal=True, username=username,
+                               requires_totp=bool(account.get("totp_enabled")))
+    if "password" in data:
+        if not confirm or data.get("username") != username:
+            return jsonify(error="session_changed"), 403
+        from flask_auth_routes import confirm_terminal
+        refusal = confirm_terminal(username, data)
+        if refusal is not None:
+            return refusal
+        granted = {"terminal"}
     return jsonify({
         'success': True,
         'ticket': _issue_terminal_ticket(granted),

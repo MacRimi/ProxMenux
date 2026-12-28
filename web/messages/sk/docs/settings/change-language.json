@@ -12,7 +12,7 @@
   },
   "intro": {
     "title": "Čo to je?",
-    "body": "Dialóg uvádza osem podporovaných jazykov. ProxMenux uloží váš výber do <code>config.json</code> ako <code>.language</code> a reštartuje <code>config_menu.sh</code>, aby sa zmena ihneď prejavila."
+    "body": "Dialóg uvádza osem podporovaných jazykov. ProxMenux uloží váš výber do <code>config.json</code> ako <code>.language</code> a reštartuje <code>config_menu.sh</code>, aby sa zmena ihneď prejavila. V ponuke Zmeniť jazyk vyberte pre Monitor jazyk prehliadača (predvolené) alebo aktuálny jazyk ponuky ProxMenux. Potom Monitor znova načítajte."
   },
   "warn": {
     "title": "Dostupné pri každej inštalácii",

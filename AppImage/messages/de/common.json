@@ -81,6 +81,23 @@
     "sourceOci": "OCI manager Apps",
     "sourceCs": "Community Scripts",
     "tested": "Geprüft",
+    "verification": {
+      "hover": "OCI-Anwendung in echten Installationen geprüft. Klicken Sie, um zu sehen, was getestet wurde und was das bedeutet.",
+      "open": "Details der Verifizierung von {name} ansehen",
+      "title": "Verifizierung von {name}",
+      "intro": "Diese OCI-Anwendung wurde vor der Kennzeichnung als verifiziert wirklich getestet.",
+      "laboratoryTitle": "Im ProxMenux-Labor getestet",
+      "laboratoryBody": "Das ProxMenux-Team hat sie installiert und ihre Funktion mit dem OCI-Katalog und der OCI-Engine wirklich geprüft; dies ist keine allgemeine Bildprüfung.",
+      "communityTitle": "Von der Community getestet",
+      "testedBy": "Getestet von",
+      "date": "Datum",
+      "image": "Getestetes Image",
+      "scenario": "Getestetes Szenario",
+      "report": "Bericht",
+      "reportLink": "Bericht ansehen",
+      "scopeTitle": "Was das bedeutet",
+      "scopeBody": "Die Verifizierung deckt das genannte Szenario und Image ab, nicht jede mögliche Konfiguration. Ein neueres Image gilt erst als getestet, wenn es jemand meldet."
+    },
     "updateable": "Aktualisierbar",
     "stack": "Mehrere Container",
     "oneContainer": "1 Container",
@@ -1490,6 +1507,12 @@
       "previous": "Vorheriger Treffer",
       "next": "Nächster Treffer",
       "editCopy": "Kopie bearbeiten",
+      "browse": "/etc durchsuchen",
+      "configHint": "Nur für unprivilegierte LXC mit Python 3. Bearbeiten Sie vollständige UTF-8-Dateien bis 64 KiB (.conf, .cfg, .ini, .toml). Beim Speichern wird eine Sicherung in /root angelegt. Dienste werden nicht neu gestartet.",
+      "configError": "Pfad kann nicht geöffnet werden. Prüfen Sie Container, Python 3, Dateityp und Berechtigungen.",
+      "confirmSave": "{path} als root im CT {vmid} ersetzen?",
+      "saved": "Gespeichert. Die vorherige Version liegt unter {backup}.",
+      "saveError": "Speichern nicht bestätigt. Prüfen Sie die Datei und die Sicherungen in /root vor einem erneuten Versuch.",
       "copyHint": "Sie können bis zu 200 Zeilen ab Dateianfang ohne Filter bearbeiten. Der LXC bleibt unverändert. Laden Sie die Kopie vor dem Schließen herunter.",
       "exact": "Exakten Text suchen",
       "with": "Ersetzen durch",
@@ -2779,6 +2802,7 @@
       "alerts": "Warnungen"
     },
     "interfaceLanguage": {
+      "automatic": "Automatisch",
       "title": "Anzeigesprache",
       "description": "Wählen Sie die Sprache für das Monitor-Dashboard.",
       "label": "Dashboard-Sprache",
@@ -9787,6 +9811,7 @@
     "rules": "Regeln: {count}",
     "subjects": "Subjects: {count}",
     "events": {
+      "lxc_config_save": "Speichern einer LXC-Konfigurationsdatei",
       "login": "Anmeldung",
       "account": {
         "created": "Konto erstellt"
@@ -9829,7 +9854,8 @@
     "methods": {
       "local": "lokales Konto",
       "pve": "{product}",
-      "oidc": "OpenID Connect"
+      "oidc": "OpenID Connect",
+      "terminal": "Terminal-Bestätigung"
     },
     "modes": {
       "read_only": "schreibgeschützt",

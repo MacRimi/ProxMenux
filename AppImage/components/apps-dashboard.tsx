@@ -5,7 +5,7 @@ import useSWR from "swr"
 import { ArrowUpCircle, Check, ExternalLink, Pencil, Plus, Search } from "lucide-react"
 import { fetchApi } from "../lib/api-config"
 import { useT } from "../lib/i18n/provider"
-import { ThemeAwareLogo } from "./lxc-app-panel"
+import { buildWebUrl, ThemeAwareLogo } from "./lxc-app-panel"
 import { CustomLinkEditor, type CustomLink, type GuestOption } from "./custom-link-editor"
 import { Button } from "./ui/button"
 import { categoryChipStyle, useIsLightTheme } from "../lib/category-color"
@@ -111,23 +111,6 @@ interface LaunchLink {
 }
 
 // ─── Helpers ─────────────────────────────────────────────────────
-
-// Same URL construction as the Web Link row in the App tab.
-// Duplicated (small) on purpose — buildWebUrl in lxc-app-panel.tsx
-// is scoped to that module, and copying keeps this component free of
-// hidden cross-file dependencies. A per-port `custom_url` overrides
-// the ip:port composition entirely — used for apps served behind a
-// reverse-proxy domain.
-function buildWebUrl(ip: string | undefined, port: AppPort): string | null {
-  const custom = (port.custom_url || "").trim()
-  if (custom) return custom
-  const raw = (ip || "").trim().split("/")[0]
-  if (!raw || raw === "DHCP" || !port?.port) return null
-  const host = raw.includes(":") && !raw.startsWith("[") ? `[${raw}]` : raw
-  const scheme = port.scheme || ([443, 8443, 9443].includes(port.port) ? "https" : "http")
-  const path = port.web_path ? `/${port.web_path.replace(/^\/+/, "")}` : ""
-  return `${scheme}://${host}:${port.port}${path}`
-}
 
 type SortMode = "name" | "ct" | "category"
 const SORT_STORAGE_KEY = "proxmenux-apps-sort"

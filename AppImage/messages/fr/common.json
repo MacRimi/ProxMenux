@@ -81,6 +81,23 @@
     "sourceOci": "OCI manager Apps",
     "sourceCs": "Community Scripts",
     "tested": "Vérifié",
+    "verification": {
+      "hover": "Application OCI vérifiée lors d’installations réelles. Cliquez pour voir ce qui a été testé et ce que cela implique.",
+      "open": "Voir les détails de la vérification de {name}",
+      "title": "Vérification de {name}",
+      "intro": "Cette application OCI a réellement été testée avant d’être proposée comme vérifiée.",
+      "laboratoryTitle": "Testée dans le laboratoire ProxMenux",
+      "laboratoryBody": "L’équipe ProxMenux l’a installée et a vérifié son fonctionnement réel avec le catalogue et le moteur OCI ; il ne s’agit pas d’un contrôle générique de l’image.",
+      "communityTitle": "Testée par la communauté",
+      "testedBy": "Testée par",
+      "date": "Date",
+      "image": "Image testée",
+      "scenario": "Scénario testé",
+      "report": "Rapport",
+      "reportLink": "Voir le rapport",
+      "scopeTitle": "Ce que cela implique",
+      "scopeBody": "La vérification couvre le scénario et l’image indiqués, pas toutes les configurations possibles. Une image plus récente n’est pas considérée comme testée tant que personne ne le signale."
+    },
     "updateable": "Peut être mise à jour",
     "stack": "Plusieurs conteneurs",
     "oneContainer": "1 conteneur",
@@ -1490,6 +1507,12 @@
       "previous": "Résultat précédent",
       "next": "Résultat suivant",
       "editCopy": "Modifier une copie",
+      "browse": "Parcourir /etc",
+      "configHint": "LXC non privilégiés avec Python 3 uniquement. Fichiers UTF-8 complets de 64 Kio maximum (.conf, .cfg, .ini, .toml). Chaque enregistrement crée une sauvegarde dans /root sans redémarrer les services.",
+      "configError": "Impossible d’ouvrir ce chemin. Vérifiez le conteneur, Python 3, le type de fichier et les droits.",
+      "confirmSave": "Remplacer {path} en tant que root dans le CT {vmid} ?",
+      "saved": "Enregistrement effectué. La version précédente se trouve dans {backup}.",
+      "saveError": "Enregistrement non confirmé. Vérifiez le fichier et les sauvegardes dans /root avant de réessayer.",
       "copyHint": "Vous pouvez modifier les 200 premières lignes au maximum, sans filtre. Le LXC reste intact. Téléchargez votre copie avant de quitter.",
       "exact": "Rechercher le texte exact",
       "with": "Remplacer par",
@@ -2779,6 +2802,7 @@
       "alerts": "Alertes"
     },
     "interfaceLanguage": {
+      "automatic": "Automatique",
       "title": "Langue de l'interface",
       "description": "Choisissez la langue utilisée par le tableau de bord ProxMenux Monitor.",
       "label": "Langue du tableau de bord",
@@ -9787,6 +9811,7 @@
     "rules": "règles : {count}",
     "subjects": "identifiants : {count}",
     "events": {
+      "lxc_config_save": "Enregistrement du fichier de configuration du LXC",
       "login": "Connexion",
       "account": {
         "created": "Compte créé"
@@ -9829,7 +9854,8 @@
     "methods": {
       "local": "compte local",
       "pve": "{product}",
-      "oidc": "OpenID Connect"
+      "oidc": "OpenID Connect",
+      "terminal": "confirmation du terminal"
     },
     "modes": {
       "read_only": "lecture seule",

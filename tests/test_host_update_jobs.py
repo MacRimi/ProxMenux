@@ -235,6 +235,8 @@ class Routes(unittest.TestCase):
         Jobs.setUp(self)
         self.app = Flask(__name__)
         auth = ModuleType('auth_manager')
+        auth.OIDC_PREFIX = "oidc:"
+        auth.CONFIG_DIR = self.folder
         auth.load_auth_config = lambda: {'enabled':True}
         auth.access_mode = lambda config=None: 'password'
         auth.verify_token = lambda token: 'fixture' if token=='valid' else None
@@ -254,7 +256,7 @@ class Routes(unittest.TestCase):
             return register
         scope=dict(terminal_bp=Blueprint('host_fixture',__name__),sock=SimpleNamespace(route=route),
                    request=request,jsonify=jsonify,require_admin_scope=middleware.require_admin_scope,
-                   _TERMINAL_TICKETS={},_TICKETS_LOCK=threading.Lock(),_TICKET_TTL=5,
+                   os=os, _TERMINAL_TICKETS={},_TICKETS_LOCK=threading.Lock(),_TICKET_TTL=5,
                    _TICKET_MAX_INFLIGHT=256,time=time,secrets=__import__('secrets'),json=json,
                    permissions=__import__('permissions'),g=__import__('flask').g,
                    _host_update_completed=self.callback)

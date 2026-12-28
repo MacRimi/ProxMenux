@@ -152,7 +152,7 @@
   "fans": {
     "heading": "Systemlüfter",
     "subHeading": "(bedingt)",
-    "body": "Drehzahl jedes Lüfters mit Minidiagramm, sofern unterstützt. Ohne Einzelwerte wird ein einziger Gehäuselüfterwert angezeigt."
+    "body": "Monitor zeigt die Drehzahl jedes erkannten Lüfters an. Liefert <code>sensors</code> keine Ausgabe, liest Monitor die Drehzahl aus <code>/sys/class/hwmon/hwmon*/fan*_input</code>. IPMI liefert davon unabhängige Messwerte. Fehlen dort die Lüfter eines ITE-86/87-Controllers, prüfe, ob der Host-Kernel den genauen Chip unterstützt und sein Treiber aktiv ist. Monitor installiert keine Treiber und erzwingt keine Chip-IDs."
   },
   "ups": {
     "heading": "UPS-Status",
