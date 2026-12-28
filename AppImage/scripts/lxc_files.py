@@ -1,4 +1,4 @@
-"""On-demand previews of selected files and the journal in a local running LXC."""
+"""Guest file previews and explicit, bounded configuration edits in local LXCs."""
 from datetime import datetime, timezone
 import hashlib
 import json
@@ -7,8 +7,10 @@ import re
 import time
 
 import guest_exec
+from oci_instance_info import OciStateError, check_plain_lxc
 from native_app_discovery import OUTPUT_BYTES, ProbeError, bounded_run
 
+_OCI_ROOT = Path("/usr/local/share/proxmenux/oci/instances")
 _CONFIG = Path("/etc/pve/local/lxc")
 _FILES = {
     "os": "/usr/lib/os-release",
@@ -55,6 +57,7 @@ _SOURCES = _LIST + """
 if [ -x /usr/bin/journalctl ] && { [ -d /run/log/journal ] || [ -d /var/log/journal ]; }; then
     echo journalctl
 fi
+if [ -x /usr/bin/python3 ]; then echo config-editor; fi
 """
 JOURNAL = ["/usr/bin/journalctl", "--no-pager", "--quiet", "--output=json", "--lines=200",
             "--output-fields=MESSAGE,PRIORITY,_SYSTEMD_UNIT,UNIT,SYSLOG_IDENTIFIER"]
@@ -198,8 +201,213 @@ def preview(vmid, key=None, instance=None):
         ]
         if "journalctl" in present:
             sources.append({"key": "journal", "path": "journalctl"})
-        return {"instance": current, "files": sources}
+        listing = {"instance": current, "files": sources}
+        if "config-editor" in present and _editable(vmid):
+            listing["configEditor"] = True
+        return listing
     if key == "journal":
         return journal_preview(output)
     # dpkg output in apt/term.log ends lines with CRLF.
     return {"text": _plain(output.replace("\r\n", "\n")).rstrip("\n")}
+
+
+# This fixed helper runs inside the guest, including all path handling.
+# Pass the JSON only on stdin. The config must be complete, never a preview.
+_CONFIG_EDITOR = r"""
+import fcntl, hashlib, json, os, re, secrets, stat, sys
+
+def check(ok):
+    if not ok:
+        raise ValueError()
+
+def mount(fd):
+    with open('/proc/self/fdinfo/%d' % fd) as info:
+        return next(line for line in info if line.startswith('mnt_id:'))
+
+def directory(parent, name):
+    fd = os.open(name, os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=parent)
+    s = os.fstat(fd)
+    try:
+        check(s.st_uid == 0 and not s.st_mode & 0o022 and mount(fd) == root_mount)
+    except (OSError, ValueError):
+        os.close(fd)
+        raise
+    return fd
+
+def regular(fd):
+    s = os.fstat(fd)
+    check(stat.S_ISREG(s.st_mode) and not s.st_mode & 0o7133 and s.st_uid == 0
+          and s.st_nlink == 1 and s.st_size <= 65536 and mount(fd) == root_mount)
+
+def load(fd):
+    regular(fd)
+    check(not os.listxattr(fd))
+    s = os.fstat(fd)
+    body = os.pread(fd, 65537, 0)
+    check(len(body) == s.st_size and not re.search(b'[\x00-\x08\x0b-\x1f\x7f]', body))
+    text = body.decode('utf-8')
+    check(not re.search('[\x80-\x9f\u202a-\u202e\u2066-\u2069]', text))
+    identity = (path, s.st_dev, s.st_ino, s.st_mtime_ns, s.st_ctime_ns, s.st_mode, s.st_gid)
+    return dict(text=text, revision=hashlib.sha256(repr(identity).encode() + body).hexdigest())
+
+def create(folder, name, body, original=None):
+    fd = os.open(name, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600, dir_fd=folder)
+    with os.fdopen(fd, 'wb') as stream:
+        check(not os.listxattr(fd))
+        stream.write(body.encode('utf-8'))
+        stream.flush()
+        if original is not None:
+            os.fchown(fd, 0, original.st_gid)
+            os.fchmod(fd, stat.S_IMODE(original.st_mode))
+        os.fsync(fd)
+
+def save(folder, name, fd, before):
+    check(before['revision'] == data['revision'])
+    if before['text'] == data['text']:
+        return before
+    home = directory(root, 'root')
+    backup = 'pmx-' + secrets.token_hex(12) + '.bak'
+    create(home, backup, before['text'])
+    os.fsync(home)
+    tmp = '.pmx-' + secrets.token_hex(12)
+    try:
+        create(folder, tmp, data['text'], os.fstat(fd))
+        # Verify the original and the path again immediately before atomic replacement.
+        check(load(fd) == before and os.path.samestat(os.fstat(fd), os.stat(path, follow_symlinks=False)))
+        os.replace(tmp, name, src_dir_fd=folder, dst_dir_fd=folder)
+        os.fsync(folder)
+    finally:
+        try:
+            os.unlink(tmp, dir_fd=folder)
+        except FileNotFoundError:
+            pass
+    return dict(load(os.open(name, flags, dir_fd=folder)), backup='/root/' + backup)
+
+def handle():
+    folder = root
+    for part in (path if action == 'list' else os.path.dirname(path)).split('/')[1:]:
+        folder = directory(folder, part)
+    if action == 'list':
+        rows = []
+        with os.scandir(folder) as entries:
+            for index, entry in enumerate(entries):
+                check(index < 2048)
+                name = entry.name
+                if not re.fullmatch('[a-zA-Z0-9_][a-zA-Z0-9_.+-]{0,127}', name):
+                    continue
+                is_dir = entry.is_dir(follow_symlinks=False)
+                if not is_dir and not name.endswith(('.conf', '.cfg', '.ini', '.toml')):
+                    continue
+                try:
+                    if is_dir:
+                        os.close(directory(folder, name))
+                    else:
+                        fd = os.open(name, os.O_PATH | os.O_NOFOLLOW, dir_fd=folder)
+                        try:
+                            regular(fd)
+                        finally:
+                            os.close(fd)
+                    rows.append(dict(name=name, directory=is_dir))
+                except (OSError, ValueError):
+                    continue
+        return dict(entries=rows)
+    name = os.path.basename(path)
+    entry = os.open(name, os.O_PATH | os.O_NOFOLLOW, dir_fd=folder)
+    regular(entry)
+    fd = os.open("/proc/self/fd/%d" % entry, os.O_RDONLY | os.O_NONBLOCK)
+    fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    before = load(fd)
+    return before if action == 'read' else save(folder, name, fd, before)
+
+flags = os.O_NOFOLLOW | os.O_NONBLOCK | os.O_RDONLY
+data = json.load(sys.stdin)
+check(os.stat('/proc/self/ns/pid').st_ino == data['namespace'])
+path, action = data['path'], data['action']
+root = os.open('/', os.O_DIRECTORY)
+root_mount = mount(root)
+print(json.dumps(handle(), ensure_ascii=True))
+"""
+
+
+def _editable(vmid):
+    """Offer the editor only on regular unprivileged containers. Recheck on every request."""
+    try:
+        config = (_CONFIG / f"{vmid}.conf").read_text().split("\n[", 1)[0]
+        check_plain_lxc(config, _OCI_ROOT / str(vmid), time.monotonic() + 1)
+        if (not re.search(r"^unprivileged: 1$", config, re.M)
+                or re.search(r"^(?:ostype: unmanaged|lxc\.init\.cmd:|lxc\.idmap:)", config, re.M)):
+            return False
+        return True
+    except (OSError, OciStateError, ValueError):
+        return False
+
+
+def config_file(vmid, data):
+    """Signed-in admins can edit plain UTF-8 configuration on an unprivileged CT."""
+    import os
+    if not isinstance(data, dict) or not 100 <= vmid <= 999999999:
+        raise ValueError
+    action, path = data.get("action"), data.get("path")
+    fields = {"instance", "action", "path"}
+    if action == "save":
+        fields.update(("revision", "text"))
+    if (action not in ("list", "read", "save") or set(data) != fields
+            or not all(isinstance(v, str) for v in data.values())
+            or not re.fullmatch(r"/etc(?:/[a-zA-Z0-9_][a-zA-Z0-9_.+-]{0,127}){0,12}", path)
+            or action != "list" and not path.endswith((".conf", ".cfg", ".ini", ".toml"))):
+        raise ValueError
+    if action == "save" and (not re.fullmatch("[a-f0-9]{64}", data["revision"])
+                             or _plain(data["text"]) != data["text"]
+                             or len(data["text"].encode()) > OUTPUT_BYTES):
+        raise ValueError
+    try:
+        instance = data["instance"]
+        if _instance(vmid) != instance:
+            raise Unavailable
+        if not _editable(vmid):
+            raise Unavailable
+        running, pid = guest_exec.status(vmid, timeout=1)
+        if not running or not pid.isdecimal():
+            raise Unavailable
+        namespace = Path(f"/proc/{pid}/ns/pid").stat().st_ino
+        if _instance(vmid) != instance:
+            raise Unavailable
+        # A read-only anonymous input file avoids both argv exposure and pipe stalls.
+        with os.fdopen(os.memfd_create("config-editor"), "wb") as stream:
+            stream.write(json.dumps(dict(data, namespace=namespace)).encode())
+            stream.flush()
+            with open(f"/proc/self/fd/{stream.fileno()}", "rb") as source:
+                output = bounded_run([guest_exec.LXC_ATTACH, "-n", str(vmid), "--clear-env", "--",
+                                      "/usr/bin/python3", "-ISB", "-c", _CONFIG_EDITOR],
+                                     time.monotonic() + 5, max_seconds=5,
+                                     output_bytes=450000, stdin=source)
+        if _instance(vmid) != instance:
+            raise Unavailable
+        result = json.loads(output)
+        if not isinstance(result, dict):
+            raise Unavailable
+        if action == "list":
+            entries = result.get("entries")
+            if not isinstance(entries, list) or len(entries) > 2048:
+                raise Unavailable
+            if not all(isinstance(e, dict) and isinstance(e.get("directory"), bool)
+                       and isinstance(e.get("name"), str)
+                       and re.fullmatch("[a-zA-Z0-9_][a-zA-Z0-9_.+-]{0,127}", e["name"]) for e in entries):
+                raise Unavailable
+            return {"entries": [{"name": e["name"], "directory": e["directory"]} for e in entries]}
+        text, rev = result.get("text"), result.get("revision")
+        if (not isinstance(text, str) or not isinstance(rev, str) or _plain(text) != text
+                or len(text.encode()) > OUTPUT_BYTES or not re.fullmatch("[a-f0-9]{64}", rev)):
+            raise Unavailable
+        response = {"text": text, "revision": rev}
+        if action == "save":
+            if text != data["text"]:
+                raise Unavailable
+            backup = result.get("backup")
+            if rev != data["revision"]:
+                if not isinstance(backup, str) or not re.fullmatch(r"/root/pmx-[0-9a-f]{24}\.bak", backup):
+                    raise Unavailable
+                response["backup"] = backup
+        return response
+    except (OSError, ProbeError, ValueError, IndexError, RecursionError):
+        raise Unavailable from None

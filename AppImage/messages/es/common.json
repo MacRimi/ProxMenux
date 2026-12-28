@@ -1595,6 +1595,12 @@
       "previous": "Coincidencia anterior",
       "next": "Coincidencia siguiente",
       "editCopy": "Editar copia",
+      "browse": "Explorar /etc",
+      "configHint": "Solo para LXC sin privilegios con Python 3. Edita archivos UTF-8 completos de hasta 64 KiB (.conf, .cfg, .ini, .toml). Cada vez que guardes se crea un backup en /root. Los servicios no se reinician.",
+      "configError": "No se puede abrir esta ruta. Comprueba el contenedor, Python 3, el tipo de archivo y los permisos.",
+      "confirmSave": "¿Reemplazar {path} como root en el CT {vmid}?",
+      "saved": "Guardado. La versión anterior está en {backup}.",
+      "saveError": "No se ha podido confirmar el guardado. Comprueba el archivo y los backups en /root antes de reintentar.",
       "copyHint": "Puedes editar hasta las primeras 200 líneas sin filtros. El LXC no cambia. Descarga tu copia antes de salir.",
       "exact": "Buscar texto exacto",
       "with": "Reemplazar por",
@@ -8791,6 +8797,7 @@
     "rules": "reglas: {count}",
     "subjects": "identificadores: {count}",
     "events": {
+      "lxc_config_save": "Guardado de archivo de configuración del LXC",
       "login": "Inicio de sesión",
       "account": {
         "created": "Cuenta creada"

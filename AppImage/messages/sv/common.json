@@ -1442,6 +1442,12 @@
       "previous": "Föregående träff",
       "next": "Nästa träff",
       "editCopy": "Redigera kopia",
+      "browse": "Bläddra i /etc",
+      "configHint": "Endast för oprivilegierade LXC med Python 3. Hela UTF-8-filer upp till 64 KiB (.conf, .cfg, .ini, .toml). Varje gång du sparar skapas en säkerhetskopia i /root. Tjänsterna startas inte om.",
+      "configError": "Kan inte öppna sökvägen. Kontrollera containern, Python 3, filtypen och behörigheterna.",
+      "confirmSave": "Ersätt {path} som root i CT {vmid}?",
+      "saved": "Sparat. Den tidigare versionen finns i {backup}.",
+      "saveError": "Det gick inte att bekräfta att filen sparades. Kontrollera filen och säkerhetskopiorna i /root innan du försöker igen.",
       "copyHint": "Du kan redigera högst de första 200 raderna utan filter. LXC-behållaren ändras inte. Ladda ned kopian innan du lämnar sidan.",
       "exact": "Sök exakt text",
       "with": "Ersätt med",
@@ -9740,6 +9746,7 @@
     "rules": "regler: {count}",
     "subjects": "identifierare: {count}",
     "events": {
+      "lxc_config_save": "Sparande av konfigurationsfil i LXC",
       "login": "Inloggning",
       "account": {
         "created": "Konto skapat"

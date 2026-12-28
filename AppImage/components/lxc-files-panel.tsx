@@ -11,7 +11,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } 
 import { Input } from "./ui/input"
 
 type GuestFile = { key: string, path: string }
-type Listing = { instance: string, files: GuestFile[] }
+type Listing = { instance: string, files: GuestFile[], configEditor?: boolean }
 
 // Group only the fixed sources in the listing. Opening a directory never
 // asks the host or the guest for a path. journalctl stays at the root.
@@ -52,12 +52,108 @@ function FileFolders({ files, active, onOpen, prefix = "" }: {
   )
 }
 
-function CopyEditor({ text, path, download }: {
-  text: string, path: string, download: (copy: string) => void
+type ConfigFile = { path: string, text: string, revision: string }
+type ConfigFolder = { name: string, directory: boolean }
+
+function ConfigBrowser({ vmid, instance }: { vmid: number, instance: string }) {
+  const t = useT()
+  const [folder, setFolder] = useState("")
+  const [entries, setEntries] = useState<ConfigFolder[]>([])
+  const [file, setFile] = useState<ConfigFile>()
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const endpoint = `/api/lxc/${vmid}/config-files`
+
+  async function load(path: string, directory: boolean) {
+    setBusy(true)
+    setFailed(false)
+    try {
+      const body = JSON.stringify({ action: directory ? "list" : "read", instance, path })
+      if (directory) {
+        const { entries } = await fetchApi<{ entries: ConfigFolder[] }>(endpoint, { method: "POST", body })
+        setEntries(entries.sort((a, b) => Number(b.directory) - Number(a.directory) || a.name.localeCompare(b.name)))
+        setFolder(path)
+      } else {
+        const { text, revision } = await fetchApi<ConfigFile>(endpoint, { method: "POST", body })
+        setFile({ path, text, revision })
+      }
+    } catch {
+      setFailed(true)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="space-y-2">
+      <Button size="sm" variant="outline" disabled={busy} aria-expanded={!!folder}
+        onClick={() => {
+          if (!folder) return void load("/etc", true)
+          setFolder("")
+          setFailed(false)
+        }}>
+        <FolderOpen className="mr-2 h-4 w-4" />{t("vmLxc.files.browse")}
+      </Button>
+      {busy && <span role="status" className="ml-2 text-sm">{t("app.loading")}</span>}
+      {failed && <p role="alert" className="text-sm text-destructive">{t("vmLxc.files.configError")}</p>}
+      {folder && <div className="rounded border bg-card p-3">
+        <p className="text-xs text-muted-foreground">{t("vmLxc.files.configHint")}</p>
+        <div className="my-2 flex items-center gap-2">
+          {folder !== "/etc" && <Button size="sm" variant="outline" disabled={busy}
+            onClick={() => load(folder.slice(0, folder.lastIndexOf("/")), true)}>..</Button>}
+          <span className="break-all font-mono text-sm">{folder}</span>
+        </div>
+        <div className="grid max-h-56 gap-1 overflow-auto sm:grid-cols-2 lg:grid-cols-3">
+          {!entries.length && <span className="text-sm">{t("vmLxc.files.empty")}</span>}
+          {entries.map(entry => <button key={entry.name} disabled={busy} onClick={() => load(folder + "/" + entry.name, entry.directory)}
+            className="break-all rounded px-2 py-1 text-left font-mono text-xs hover:bg-muted">
+            {entry.directory && <FolderOpen className="mr-2 inline h-4 w-4" />}{entry.name}{entry.directory && "/"}
+          </button>)}
+        </div>
+      </div>}
+      {file && <CopyEditor text={file.text} path={file.path} config={{
+        vmid, close: () => setFile(undefined),
+        save: async text => {
+          const body = JSON.stringify({ action: "save", path: file.path, instance, revision: file.revision, text })
+          const result = await fetchApi<ConfigFile & { backup: string }>(endpoint, { method: "POST", body })
+          setFile({ path: file.path, text: result.text, revision: result.revision })
+          return result.backup
+        },
+      }} />}
+    </div>
+  )
+}
+
+function CopyEditor({ text, path, download, config }: {
+  text: string, path: string, download?: (copy: string) => void,
+  config?: { vmid: number, close: () => void, save: (text: string) => Promise<string> }
 }) {
   const t = useT()
+  const [saving, setSaving] = useState(false)
+  const [saveError, setSaveError] = useState(false)
+  const [rejected, setRejected] = useState(false)
+  const [backup, setBackup] = useState("")
+
+  async function save() {
+    if (!config || saving || saveError || copy === undefined || copy === text ||
+        !window.confirm(t("vmLxc.files.confirmSave", { vmid: config.vmid, path }))) return
+    setSaving(true)
+    setRejected(false)
+    setBackup("")
+    try {
+      setBackup(await config.save(copy))
+      setComparing(false)
+    } catch (error) {
+      // A 400 is refused before the guest is contacted, so the draft can be corrected.
+      if ((error as { status?: number }).status === 400) setRejected(true)
+      else setSaveError(true)
+    } finally {
+      setSaving(false)
+    }
+  }
+
   const [comparing, setComparing] = useState(false)
-  const [copy, setCopy] = useState<string>()
+  const [copy, setCopy] = useState<string | undefined>(config ? text : undefined)
   const [find, setFind] = useState("")
   const [replacement, setReplacement] = useState("")
   const [current, setCurrent] = useState(-1)
@@ -95,6 +191,8 @@ function CopyEditor({ text, path, download }: {
   }
 
   function changeCopy(value: string, range?: [number, number]) {
+    if (saving) return
+    setRejected(false)
     replaced.current = range
     setCopy(value)
     setCurrent(-1)
@@ -102,20 +200,26 @@ function CopyEditor({ text, path, download }: {
 
   return (
     <Dialog open={copy !== undefined} onOpenChange={open => {
+      if (saving) return
       if (!open && copy !== text && !window.confirm(t("vmLxc.files.discard"))) return
       setComparing(false)
+      if (!open && config) return config.close()
       setCopy(open ? text : undefined)
       setCurrent(-1)
       replaced.current = undefined
       setFind("")
       setReplacement("")
     }}>
-      <DialogTrigger asChild>
+      {!config && <DialogTrigger asChild>
         <Button size="sm" variant="outline" className="h-8">{t("vmLxc.files.editCopy")}</Button>
-      </DialogTrigger>
+      </DialogTrigger>}
       <DialogContent className="max-h-[95dvh] w-[96vw] max-w-3xl overflow-auto">
         <DialogTitle className="break-all pr-6">{path}</DialogTitle>
-        <DialogDescription>{t("vmLxc.files.copyHint")}</DialogDescription>
+        <DialogDescription role={rejected ? "alert" : undefined} className={rejected ? "text-destructive" : undefined}>
+          {t(config ? "vmLxc.files.configHint" : "vmLxc.files.copyHint")}
+        </DialogDescription>
+        {backup && <p role="status" className="break-all text-sm">{t("vmLxc.files.saved", { backup })}</p>}
+        {saveError && <p role="alert" className="text-sm text-destructive">{t("vmLxc.files.saveError")}</p>}
         <div className={comparing ? "hidden" : "flex flex-wrap gap-2"}>
           <Input className="min-w-32 flex-1" value={find} onChange={e => { setFind(e.target.value); setCurrent(-1); replaced.current = undefined }}
             onKeyDown={e => {
@@ -168,7 +272,7 @@ function CopyEditor({ text, path, download }: {
             {copy?.split("\n").map((_, i) => i + 1).join("\n")}
           </pre>
           <textarea ref={editor} aria-label={t("vmLxc.files.editCopy")} className="min-w-0 flex-1 resize-none bg-background p-2"
-            value={copy ?? ""} spellCheck={false} autoComplete="off" autoCapitalize="off" wrap="off" maxLength={65536}
+            disabled={saving} value={copy ?? ""} spellCheck={false} autoComplete="off" autoCapitalize="off" wrap="off" maxLength={65536}
             onScroll={e => { if (numbers.current) numbers.current.scrollTop = e.currentTarget.scrollTop }}
             onSelect={e => {
               const { selectionStart, selectionEnd } = e.currentTarget
@@ -180,7 +284,8 @@ function CopyEditor({ text, path, download }: {
           <Button variant="outline" disabled={copy === text} onClick={() => setComparing(!comparing)}>
             {t(comparing ? "vmLxc.files.editCopy" : "vmLxc.files.compare")}
           </Button>
-          <Button onClick={() => { if (copy !== undefined) download(copy) }}>{t("vmLxc.files.saveCopy")}</Button>
+          {download && <Button onClick={() => { if (copy !== undefined) download(copy) }}>{t("vmLxc.files.saveCopy")}</Button>}
+          {config && <Button disabled={saving || saveError || copy === text} onClick={save}>{t("actions.save")}</Button>}
         </div>
       </DialogContent>
     </Dialog>
@@ -434,6 +539,7 @@ export function LxcFilesPanel({ vmid, vmJournal = false }: { vmid: number, vmJou
           <RefreshCw className="mr-2 h-4 w-4" />{t("actions.refresh")}
         </Button>
       </div>
+      {listing?.configEditor && !vmJournal && <ConfigBrowser key={listing.instance} instance={listing.instance} vmid={vmid} />}
       {failed ? <p role="alert" className="text-sm text-destructive">{t(vmJournal ? "vmLxc.files.vmError" : "vmLxc.files.error")}</p>
         : !listing ? <p role="status">{t("app.loading")}</p>
         : !listing.files.length ? <p className="text-sm">{t("vmLxc.files.empty")}</p>

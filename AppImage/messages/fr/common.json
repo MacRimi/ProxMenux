@@ -1442,6 +1442,12 @@
       "previous": "Résultat précédent",
       "next": "Résultat suivant",
       "editCopy": "Modifier une copie",
+      "browse": "Parcourir /etc",
+      "configHint": "LXC non privilégiés avec Python 3 uniquement. Fichiers UTF-8 complets de 64 Kio maximum (.conf, .cfg, .ini, .toml). Chaque enregistrement crée une sauvegarde dans /root sans redémarrer les services.",
+      "configError": "Impossible d’ouvrir ce chemin. Vérifiez le conteneur, Python 3, le type de fichier et les droits.",
+      "confirmSave": "Remplacer {path} en tant que root dans le CT {vmid} ?",
+      "saved": "Enregistrement effectué. La version précédente se trouve dans {backup}.",
+      "saveError": "Enregistrement non confirmé. Vérifiez le fichier et les sauvegardes dans /root avant de réessayer.",
       "copyHint": "Vous pouvez modifier les 200 premières lignes au maximum, sans filtre. Le LXC reste intact. Téléchargez votre copie avant de quitter.",
       "exact": "Rechercher le texte exact",
       "with": "Remplacer par",
@@ -9740,6 +9746,7 @@
     "rules": "règles : {count}",
     "subjects": "identifiants : {count}",
     "events": {
+      "lxc_config_save": "Enregistrement du fichier de configuration du LXC",
       "login": "Connexion",
       "account": {
         "created": "Compte créé"
