@@ -44,7 +44,10 @@ case "${KIND:-}" in
     oci-queue)
         # Keep the final batch status visible. Validate again inside the engine.
         export PROXMENUX_CATALOG_TARGET="$LOCAL_SCRIPTS/oci/oci_manager_apps.sh"
-        exec bash "$PROXMENUX_CATALOG_TARGET" --install-queue "$ITEM"
+        # Not exec: closing the terminal kills this shell, and the engine has to
+        # outlive it to finish the rollback and delete its temporary files.
+        bash "$PROXMENUX_CATALOG_TARGET" --install-queue "$ITEM"
+        exit $?
         ;;
     oci)
         args=(install "$ITEM" --menu)

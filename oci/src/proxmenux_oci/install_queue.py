@@ -97,10 +97,18 @@ def run(catalog, ui, raw):
             notice = cli.external_services_notice(original)
             if notice and not ui.confirm(notice + "\n\n" + translate("Continue?"), False):
                 raise UserCancelled()
-            prepared = cli._prepare_template(ui, original, ADVANCED_MODE)
-            if not prepared:
-                raise UserCancelled()
-            template, plan = prepared
+            while True:
+                prepared = cli._prepare_template(ui, original, ADVANCED_MODE)
+                if not prepared:
+                    raise UserCancelled()
+                template, plan = prepared
+                # Ask this application again and keep the answers of the others.
+                if not plan["security"]["unprivileged"] or plan["security"]["relaxation_acknowledged"]:
+                    ui.message(translate("Use the advanced installation for this application."))
+                elif plan["vmid"] is not None and plan["vmid"] in used:
+                    ui.message(f"{translate('This VMID is already in use in the cluster.')} {plan['vmid']}")
+                else:
+                    break
         else:
             template = copy.deepcopy(original)
             plan = build_deployment(template, _Defaults(), DEFAULT_MODE)

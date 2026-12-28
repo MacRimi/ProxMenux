@@ -106,6 +106,15 @@ class InstallQueueTests(unittest.TestCase):
             self.assertEqual(queue.run(self.catalog, self.ui, 'custom:cyberchef,custom:it-tools'), 0)
         self.assertEqual(self.events[-2:], [('run', 'image-cyberchef', 103), ('run', 'image-it-tools', 101)])
 
+    def test_an_answer_the_queue_cannot_take_is_asked_again(self):
+        def answer(vmid, unprivileged=True):
+            return {"vmid": vmid, "security": {"unprivileged": unprivileged, "relaxation_acknowledged": False}}
+        answers = iter([answer(150), answer(150), answer(151, unprivileged=False), answer(152)])
+        with patch.object(cli, '_prepare_template', side_effect=lambda ui, t, mode: (t, next(answers))):
+            self.assertEqual(queue.run(self.catalog, self.ui, 'custom:cyberchef,custom:it-tools'), 0)
+        self.assertEqual(self.events, [('run', 'image-cyberchef', 150), ('run', 'image-it-tools', 152)])
+        self.assertEqual(self.ui.message.call_count, 2)
+
     def test_example_does_not_authorize_unattended(self):
         template = self.catalog.compose('it-tools')
         template['container_contract']['environment'] = [
