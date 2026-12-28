@@ -10191,7 +10191,7 @@
     "knownBody": "{name} links these Monitors. Choose the ones to add to this Monitor.",
     "addSelected": "Add selected",
     "pbsWebInterface": "PBS web interface",
-    "changeAddress": "Change address",
+    "changeAddress": "Edit node",
     "cancel": "Cancel",
     "errors": {
       "addressRequired": "Enter the address of the Monitor.",

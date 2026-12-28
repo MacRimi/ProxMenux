@@ -136,6 +136,21 @@ class MonitorLinksTests(unittest.TestCase):
         self.assertEqual(json.loads((self.root / "links.json").read_text())["manual"], [])
         self.assertEqual((self.root / "links.json").stat().st_mode & 0o777, 0o600)
 
+    def test_manual_and_detected_nodes_can_be_renamed(self):
+        key = links.add_link({"name": "lab", "url": "10.0.0.46:8008", "product": "pve"})
+        links.update_link(key, {"name": "Laboratorio"})
+        links.update_link("cluster:constructor", {"name": "Constructor"})
+        with mock.patch.object(links, "_probe", return_value=False), \
+                mock.patch.object(links, "_is_private", return_value=True):
+            names = {row["key"]: row["name"] for row in links.list_links()["links"]}
+        self.assertEqual(names[key], "Laboratorio")
+        self.assertEqual(names["cluster:constructor"], "Constructor")
+        links.update_link("cluster:constructor", {"name": ""})
+        with mock.patch.object(links, "_probe", return_value=False), \
+                mock.patch.object(links, "_is_private", return_value=True):
+            names = {row["key"]: row["name"] for row in links.list_links()["links"]}
+        self.assertEqual(names["cluster:constructor"], "constructor")
+
     def test_cached_list_is_served_without_new_probes_and_renewed_when_stale(self):
         links._snapshot.update(at=0.0, data=None)
         self.addCleanup(links._snapshot.update, at=0.0, data=None)

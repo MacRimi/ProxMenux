@@ -9766,7 +9766,7 @@
     "knownBody": "{name} verknüpft diese Monitore. Wählen Sie aus, welche Sie diesem Monitor hinzufügen möchten.",
     "addSelected": "Auswahl hinzufügen",
     "pbsWebInterface": "PBS-Weboberfläche",
-    "changeAddress": "Adresse ändern",
+    "changeAddress": "Knoten bearbeiten",
     "cancel": "Abbrechen",
     "errors": {
       "addressRequired": "Geben Sie die Adresse des Monitors ein.",

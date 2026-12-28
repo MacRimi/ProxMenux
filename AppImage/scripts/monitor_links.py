@@ -260,7 +260,7 @@ def list_links(include_hidden=False):
     links = []
     for entry, (url, state) in zip(visible, resolved):
         override = data["overrides"].get(entry["key"], {})
-        links.append({"key": entry["key"], "name": entry["name"], "product": entry["product"],
+        links.append({"key": entry["key"], "name": override.get("name") or entry["name"], "product": entry["product"],
                       "group": entry["group"], "url": url, "status": state,
                       "native_url": entry.get("native_url"), "manual": bool(entry.get("manual")),
                       "local": bool(entry.get("local")),
@@ -343,6 +343,12 @@ def update_link(key, payload):
                 row["product"] = payload["product"]
         elif re.fullmatch(r"(cluster|pbs):[\w.:\-\[\]]{1,253}", key):
             override = data["overrides"].setdefault(key, {})
+            if "name" in payload:
+                name = str(payload["name"] or "").strip()[:64]
+                if name:
+                    override["name"] = name
+                else:
+                    override.pop("name", None)
             if "url" in payload:
                 if payload["url"]:
                     override["url"] = normalize_url(payload["url"])

@@ -89,6 +89,11 @@ async function main() {
     f.input(t('monitorLinks.address')).props.onChange({target: {value: 'https://changed.test'}}); f.render();
     await f.button(t('monitorLinks.save')).props.onClick(); f.render();
     assert.equal(f.calls[0].method, 'PATCH'); assert.deepEqual(JSON.parse(f.calls[0].body), {url: 'https://changed.test'});
+    f.button(t('monitorLinks.changeAddress')).props.onClick(); f.render();
+    assert.equal(f.input(t('monitorLinks.name')).props.value, 'Saved', 'Edit starts with the current name');
+    f.input(t('monitorLinks.name')).props.onChange({target: {value: 'Renamed'}}); f.render();
+    await f.button(t('monitorLinks.save')).props.onClick(); f.render();
+    assert.equal(f.calls[1].method, 'PATCH'); assert.deepEqual(JSON.parse(f.calls[1].body), {name: 'Renamed'});
     assert.equal(f.button(t('monitorLinks.add')).props.disabled, true, 'Blank address cannot be submitted');
     f.input('monitor-link-url').props.onChange({target: {value: 'ftp://bad.test'}}); f.render();
     f.fail(failure('monitor_link_invalid_address')); await f.button(t('monitorLinks.add')).props.onClick(); f.render();

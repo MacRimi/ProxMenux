@@ -9765,7 +9765,7 @@
     "knownBody": "С {name} связаны следующие экземпляры Monitor. Выберите те, которые нужно добавить в этот Monitor.",
     "addSelected": "Добавить выбранные",
     "pbsWebInterface": "Веб-интерфейс PBS",
-    "changeAddress": "Изменить адрес",
+    "changeAddress": "Изменить узел",
     "cancel": "Отмена",
     "errors": {
       "addressRequired": "Введите адрес Monitor.",
