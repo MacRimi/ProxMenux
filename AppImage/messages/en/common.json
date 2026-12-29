@@ -2234,6 +2234,8 @@
       "fileEmpty": "No newer timestamps found among the files checked.",
       "fileLimit": "Partial results. The scan reached a limit or skipped some entries.",
       "packageHistory": "Read package changes",
+      "vmPackageHint": "On a running Debian or Ubuntu VM, use QEMU Guest Agent to read up to the last 200 package actions in dpkg.log after this backup. The log may be incomplete.",
+      "vmPackageError": "Cannot read package history. Check that the backup belongs to this VM, dpkg.log is readable and QEMU Guest Agent allows guest-exec.",
       "packageHint": "On a running Debian or Ubuntu LXC, read up to the last 200 package actions in dpkg.log after this backup. The log may be incomplete.",
       "packageError": "Cannot read package history. Check the LXC type, backup identity and log availability.",
       "packageEmpty": "No package actions after this backup in the current dpkg.log.",

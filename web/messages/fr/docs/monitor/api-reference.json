@@ -397,7 +397,7 @@
       {
         "endpoint": "/api/vms/<vmid>/backups/packages",
         "method": "GET",
-        "use": "Connexion administrateur requise. Indiquez storage et volid pour une sauvegarde correspondant au LXC. Renvoie les opérations récentes de dpkg après la sauvegarde."
+        "use": "Connectez-vous en tant qu’administrateur. Le LXC ou la VM doit être en cours d’exécution sur ce nœud sous Debian ou Ubuntu. Indiquez <code>storage</code> et <code>volid</code> de sa sauvegarde. Ajoutez <code>kind=qemu</code> uniquement pour une VM. La VM doit utiliser <code>l26</code> et QEMU Guest Agent doit être activé, en cours d’exécution et autoriser <code>guest-exec</code>. Renvoie jusqu’aux 200 dernières opérations sur les paquets enregistrées dans le fichier <code>dpkg.log</code> actuel après la sauvegarde."
       },
       {
         "endpoint": "/api/vms/<vmid>/backups/compare",

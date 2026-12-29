@@ -397,7 +397,7 @@
       {
         "endpoint": "/api/vms/<vmid>/backups/packages",
         "method": "GET",
-        "use": "Требуется вход администратора. Укажите storage и volid резервной копии этого LXC. Возвращает недавние операции dpkg после резервного копирования."
+        "use": "Войдите как администратор. На этом узле должен работать контейнер LXC или ВМ с Debian либо Ubuntu. Укажите <code>storage</code> и <code>volid</code> соответствующей резервной копии. Только для ВМ добавьте <code>kind=qemu</code>. Для ВМ требуется тип ОС <code>l26</code>. QEMU Guest Agent должен быть включён, запущен и разрешать <code>guest-exec</code>. Возвращает до 200 последних операций с пакетами, записанных в текущем файле <code>dpkg.log</code> после создания резервной копии."
       },
       {
         "endpoint": "/api/vms/<vmid>/backups/compare",

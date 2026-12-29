@@ -397,7 +397,7 @@
       {
         "endpoint": "/api/vms/<vmid>/backups/packages",
         "method": "GET",
-        "use": "Vyžaduje sa prihlásenie správcu. Zadajte storage a volid zálohy patriacej k LXC. Vráti nedávne operácie dpkg po zálohe."
+        "use": "Prihláste sa ako správca. Na tomto uzle musí byť spustený LXC alebo VM so systémom Debian alebo Ubuntu. Zadajte <code>storage</code> a <code>volid</code> príslušnej zálohy. Iba pre VM pridajte <code>kind=qemu</code>. VM musí používať typ OS <code>l26</code> a QEMU Guest Agent musí byť povolený, spustený a musí povoľovať <code>guest-exec</code>. Vráti najviac 200 posledných operácií s balíkmi zaznamenaných v aktuálnom súbore <code>dpkg.log</code> po vytvorení zálohy."
       },
       {
         "endpoint": "/api/vms/<vmid>/backups/compare",

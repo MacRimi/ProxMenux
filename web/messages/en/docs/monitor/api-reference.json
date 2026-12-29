@@ -397,7 +397,7 @@
       {
         "endpoint": "/api/vms/<vmid>/backups/packages",
         "method": "GET",
-        "use": "Administrator sign-in required. Pass storage and volid for a verified LXC backup. Returns recent dpkg actions after the backup time."
+        "use": "Sign in as an administrator. The local LXC or VM must be running Debian or Ubuntu. Pass <code>storage</code> and <code>volid</code> for its backup. For a VM only, add <code>kind=qemu</code>. The VM must use <code>l26</code> with QEMU Guest Agent enabled, running and allowing <code>guest-exec</code>. Returns up to 200 recent package actions recorded in the current <code>dpkg.log</code> after the backup."
       },
       {
         "endpoint": "/api/vms/<vmid>/backups/compare",
