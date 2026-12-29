@@ -1734,6 +1734,8 @@
       "next": "Nasledujúca zhoda",
       "editCopy": "Upraviť kópiu",
       "browse": "Prehľadávať /etc",
+      "history": "Predchádzajúce verzie",
+      "historyHint": "Na porovnanie vyberte jednu z posledných 10 záloh tohto súboru. Súbor sa nahradí až pri uložení. Staršie zálohy bez cesty sa nezobrazujú.",
       "configHint": "Len pre neprivilegované LXC s Pythonom 3. Celé súbory UTF-8 do 64 KiB (.conf, .cfg, .ini, .toml). Pri každom uložení sa vytvorí záloha v /root. Služby sa nereštartujú.",
       "filterFolder": "Filtrovať názvy v tomto priečinku",
       "configError": "Cestu nemožno otvoriť. Skontrolujte kontajner, Python 3, typ súboru a oprávnenia.",

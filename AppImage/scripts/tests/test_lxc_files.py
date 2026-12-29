@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import warnings
 from unittest.mock import patch
 
 from flask import Flask, g, jsonify, request
@@ -447,7 +448,8 @@ class ConfigTests(unittest.TestCase):
             ("password", "test", "observer"), ("proxmox", "test", "operator"),
         ]:
             self.identity.return_value = (mode, auth._identity(name, profile), None)
-            for data in (self.save, dict(action="list", path="/etc", instance="token")):
+            for data in (self.save, dict(action="list", path="/etc", instance="token"),
+                         dict(action="history", path=self.save["path"], instance="token")):
                 self.assertEqual(self.client.post(self.url, json=data).status_code, 403)
         self.instance.assert_not_called()
 
@@ -458,6 +460,11 @@ class ConfigTests(unittest.TestCase):
         self.identity.return_value = ("password", auth._identity("example", role), None)
         self.assertEqual(self.client.post(self.url, json=self.save).status_code, 403)
         self.instance.assert_not_called()
+
+    def test_guest_helper_compiles_without_warnings(self):
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            compile(files._CONFIG_EDITOR, "guest", "exec")
 
     def test_editor_visibility_requires_python_and_eligible_container(self):
         with patch.object(files, "bounded_run", return_value="config-editor\n") as probe:
@@ -535,6 +542,19 @@ class ConfigTests(unittest.TestCase):
         backup = root / saved.json["backup"].lstrip("/")
         self.assertEqual(backup.stat().st_mode & 0o777, 0o600)
         self.assertEqual(backup.read_text(), before["text"])
+        history = post(action="history", path=self.save["path"]).json["versions"]
+        self.assertEqual(len(history), 1)
+        fields = dict(action="previous", path=self.save["path"], version=history[0]["id"])
+        self.assertEqual(post(**fields).json["text"], before["text"])
+        self.assertEqual(path.read_text(), self.save["text"])
+        self.assertEqual(post(**dict(fields, version="../other")).status_code, 400)
+        (folder / "other.ini").write_text("another file")
+        self.assertEqual(post(**dict(fields, path="/etc/sample/other.ini")).status_code, 409)
+        backup.write_text("tampered")
+        self.assertEqual(post(**fields).status_code, 409)
+        backup.unlink()
+        backup.symlink_to(path)
+        self.assertEqual(post(**fields).status_code, 409)
         path.write_text("another editor")
         conflict = self.client.post(self.url, json=self.save)
         self.assertEqual(conflict.status_code, 409)

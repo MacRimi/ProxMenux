@@ -1666,6 +1666,8 @@
       "next": "Coincidencia siguiente",
       "editCopy": "Editar copia",
       "browse": "Explorar /etc",
+      "history": "Versiones anteriores",
+      "historyHint": "Elige uno de los últimos 10 backups vinculados a este archivo para compararlo. El archivo solo se sustituye al guardar. Se omiten los backups antiguos sin ruta.",
       "configHint": "Solo para LXC sin privilegios con Python 3. Edita archivos UTF-8 completos de hasta 64 KiB (.conf, .cfg, .ini, .toml). Cada vez que guardes se crea un backup en /root. Los servicios no se reinician.",
       "filterFolder": "Filtrar nombres en esta carpeta",
       "configError": "No se puede abrir esta ruta. Comprueba el contenedor, Python 3, el tipo de archivo y los permisos.",

@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useRef, useState } from "react"
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react"
 import { ChevronDown, ChevronUp, Download, FolderOpen, Pause, Play, RefreshCw, X } from "lucide-react"
 import { useT } from "@/lib/i18n/provider"
 import { fetchApi } from "../lib/api-config"
@@ -50,6 +50,64 @@ function FileFolders({ files, active, onOpen, prefix = "" }: {
       ))}
     </>
   )
+}
+
+const ConfigInstance = createContext("")
+
+type Version = { id: string, time: number }
+
+// Read a backup into a clean draft only. It never replaces the live revision
+// used by Save. Closing or editing the draft cancels an outstanding request.
+function ConfigHistory({ vmid, path, onLoad }: {
+  vmid: number, path: string, onLoad: (text: string) => void
+}) {
+  const instance = useContext(ConfigInstance)
+  const t = useT()
+  const [versions, setVersions] = useState<Version[]>()
+  const [failed, setFailed] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const pending = useRef<AbortController | null>(null)
+  useEffect(() => () => pending.current?.abort(), [])
+
+  async function read(version?: string) {
+    if (!instance || pending.current) return
+    const request = new AbortController()
+    pending.current = request
+    setBusy(true)
+    setFailed(false)
+    try {
+      const endpoint = `/api/lxc/${vmid}/config-files`
+      const body = JSON.stringify({ action: version ? "previous" : "history", version, instance, path })
+      const options = { method: "POST", body, signal: request.signal }
+      if (version) {
+        const result = await fetchApi<{ text: string }>(endpoint, options)
+        if (!request.signal.aborted) onLoad(result.text)
+      } else {
+        const result = await fetchApi<{ versions: Version[] }>(endpoint, options)
+        if (!request.signal.aborted) setVersions(result.versions)
+      }
+    } catch {
+      if (!request.signal.aborted) setFailed(true)
+    } finally {
+      pending.current = null
+      if (!request.signal.aborted) setBusy(false)
+    }
+  }
+
+  return <div className="space-y-1">
+    <Button size="sm" variant="outline" aria-expanded={!!versions} disabled={busy}
+      onClick={() => versions ? setVersions(undefined) : void read()}>{t("vmLxc.files.history")}</Button>
+    {busy && <span role="status">{t("app.loading")}</span>}
+    {failed && <p role="alert">{t("vmLxc.files.configError")}</p>}
+    {versions && <>
+      <p className="text-sm text-muted-foreground">{t("vmLxc.files.historyHint")}</p>
+      {!versions.length && <p>{t("vmLxc.files.empty")}</p>}
+      <div className="flex flex-wrap gap-1">
+        {versions.map(({ id, time }) => <Button key={id} size="sm" variant="outline"
+          disabled={busy} onClick={() => read(id)}>{new Date(time).toLocaleString()} · {id.slice(0, 6)}</Button>)}
+      </div>
+    </>}
+  </div>
 }
 
 type ConfigFile = { path: string, text: string, revision: string }
@@ -240,6 +298,11 @@ function CopyEditor({ text, path, download, config }: {
           {t(config ? "vmLxc.files.configHint" : "vmLxc.files.copyHint")}
         </DialogDescription>
         {backup && <p role="status" className="break-all text-sm">{t("vmLxc.files.saved", { backup })}</p>}
+        {config && !saving && !saveError && copy === text && !comparing &&
+          <ConfigHistory vmid={config.vmid} path={path} onLoad={value => {
+            changeCopy(value)
+            setComparing(value !== text && copyChanges(text, value) !== null)
+          }} />}
         {saveError && <p role="alert" className="text-sm text-destructive">{t("vmLxc.files.saveError")}</p>}
         <div className={comparing ? "hidden" : "flex flex-wrap gap-2"}>
           <Input className="min-w-32 flex-1" value={find} onChange={e => { setFind(e.target.value); setCurrent(-1); replaced.current = undefined }}
@@ -617,7 +680,9 @@ export function LxcFilesPanel({ vmid, vmJournal = false }: { vmid: number, vmJou
           <RefreshCw className="mr-2 h-4 w-4" />{t("actions.refresh")}
         </Button>
       </div>
-      {listing?.configEditor && !vmJournal && <ConfigBrowser key={listing.instance} instance={listing.instance} vmid={vmid} />}
+      {listing?.configEditor && !vmJournal && <ConfigInstance.Provider value={listing.instance}>
+        <ConfigBrowser key={listing.instance} instance={listing.instance} vmid={vmid} />
+      </ConfigInstance.Provider>}
       {failed ? <p role="alert" className="text-sm text-destructive">{t(vmJournal ? "vmLxc.files.vmError" : "vmLxc.files.error")}</p>
         : !listing ? <p role="status">{t("app.loading")}</p>
         : !listing.files.length ? <p className="text-sm">{t("vmLxc.files.empty")}</p>
