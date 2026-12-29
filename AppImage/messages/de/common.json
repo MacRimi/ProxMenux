@@ -1585,7 +1585,7 @@
       "fileHint": "Erfordert einen laufenden, unprivilegierten Debian- oder Ubuntu-LXC mit Python 3. Zeigt bis zu 100 seit dem Backup geänderte .conf-, .cfg-, .ini- und .toml-Dateien von root auf dem Root-Dateisystem. Nur Zeitstempel werden geprüft. Gelöschte Dateien und Änderungen mit unverändertem Zeitstempel bleiben unerkannt.",
       "fileError": "Prüfung von /etc fehlgeschlagen. Prüfe Backup, LXC-Typ, Betriebszustand und Python 3.",
       "fileEmpty": "Keine neueren Zeitstempel unter den geprüften Dateien gefunden.",
-      "fileLimit": "Teilergebnis. Ein Limit wurde erreicht oder unlesbare Einträge wurden übersprungen.",
+      "fileLimit": "Teilergebnis. Ein Limit wurde erreicht oder einige Einträge wurden übersprungen.",
       "packageHistory": "Paketänderungen anzeigen",
       "packageHint": "Bis zu 200 der letzten Paketaktionen seit diesem Backup aus dpkg.log im laufenden Debian- oder Ubuntu-LXC lesen. Das Protokoll kann unvollständig sein.",
       "packageError": "Paketverlauf nicht verfügbar. LXC-Typ, Zuordnung des Backups und Protokoll prüfen.",

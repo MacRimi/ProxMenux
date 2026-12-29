@@ -1874,7 +1874,7 @@
       "fileHint": "Vyžaduje sa spustený neprivilegovaný LXC so systémom Debian alebo Ubuntu a Pythonom 3. Zobrazí najviac 100 súborov .conf, .cfg, .ini a .toml používateľa root v koreňovom súborovom systéme zmenených po tejto zálohe. Kontrolujú sa len dátumy. Odstránené súbory ani zmeny so zachovaným dátumom sa nezistia.",
       "fileError": "Kontrola /etc zlyhala. Skontrolujte zálohu, typ a stav LXC a dostupnosť Pythonu 3.",
       "fileEmpty": "Medzi skontrolovanými súbormi sa nenašli novšie dátumy.",
-      "fileLimit": "Čiastočné výsledky. Dosiahol sa limit alebo sa preskočili nečitateľné položky.",
+      "fileLimit": "Čiastočné výsledky. Dosiahol sa limit alebo sa preskočili niektoré položky.",
       "packageHistory": "Zobraziť zmeny balíkov",
       "packageHint": "V spustenom LXC so systémom Debian alebo Ubuntu prečítať z dpkg.log najviac 200 posledných operácií s balíkmi po tejto zálohe. Záznam môže byť neúplný.",
       "packageError": "História nie je dostupná. Skontrolujte typ LXC, príslušnosť zálohy a dostupnosť záznamu.",

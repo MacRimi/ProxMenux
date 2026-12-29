@@ -380,6 +380,30 @@ class ComparisonTests(unittest.TestCase):
             result = scan()
             self.assertFalse(result["limited"])
             self.assertEqual([row["path"] for row in result["files"]], ["/etc/app/service.conf"])
+            unit = root / "openvpn@client.service.d"
+            unit.mkdir()
+            unit.chmod(0o755)
+            (unit / "override.conf").touch()
+            (unit / "override.conf").chmod(0o644)
+            # Writable by others: ignored unless it is a folder or a newer configuration file.
+            for name, stamp in (("old.conf", 100), ("notes.txt", 101)):
+                (unit / name).touch()
+                (unit / name).chmod(0o664)
+                os.utime(unit / name, (stamp, stamp))
+            result = scan()
+            self.assertFalse(result["limited"])
+            self.assertEqual([row["path"] for row in result["files"]],
+                             ["/etc/openvpn@client.service.d/override.conf", "/etc/app/service.conf"])
+            os.utime(unit / "old.conf", (101, 101))
+            limited = scan()
+            self.assertTrue(limited["limited"])
+            self.assertEqual(limited["files"], result["files"])
+            (unit / "old.conf").unlink()
+            unit.chmod(0o775)
+            limited = scan()
+            self.assertTrue(limited["limited"])
+            self.assertEqual([row["path"] for row in limited["files"]], ["/etc/app/service.conf"])
+            unit.chmod(0o755)
             for index in range(101):
                 (root / f"demo-{index}.toml").touch(mode=0o644)
             result = scan()
@@ -393,6 +417,9 @@ class ComparisonTests(unittest.TestCase):
                         [[10**20, "/etc/future.conf"]], [item, "bad"], [item] * 101):
             with self.assertRaises(ValueError):
                 archives._validate_files(json.dumps({"files": invalid, "limited": False}), 123)
+        unit = [[125, "/etc/systemd/system/openvpn@client.service.d/override.conf"]]
+        self.assertEqual(archives._validate_files(json.dumps({"files": unit, "limited": False}), 123)["files"],
+                         [{"path": unit[0][1], "modified": 125}])
         self.assertEqual(archives._validate_files('{"files":[],"limited":true}', 123),
                          {"timestamp": 123, "files": [], "limited": True})
 

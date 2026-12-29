@@ -1738,7 +1738,7 @@
       "fileHint": "Requiere un LXC Debian o Ubuntu sin privilegios, en ejecución y con Python 3. Muestra hasta 100 archivos .conf, .cfg, .ini y .toml de root modificados tras este backup en el montaje raíz. Solo compara fechas. No detecta archivos borrados ni cambios que conserven la fecha.",
       "fileError": "No se pudo consultar /etc. Comprueba el backup, el tipo y el estado del LXC y la instalación de Python 3.",
       "fileEmpty": "No se encontraron fechas posteriores entre los archivos revisados.",
-      "fileLimit": "Resultados parciales. Se alcanzó un límite o se omitieron entradas ilegibles.",
+      "fileLimit": "Resultados parciales. Se alcanzó un límite o se omitieron algunas entradas.",
       "packageHistory": "Leer cambios de paquetes",
       "packageHint": "En un LXC Debian o Ubuntu en ejecución, consulta en dpkg.log hasta las últimas 200 operaciones de paquetes posteriores a este backup. El registro puede estar incompleto.",
       "packageError": "No se pudo leer el historial. Comprueba el tipo de LXC, la identidad del backup y la disponibilidad del registro.",

@@ -246,14 +246,20 @@ def scan(directory, path, depth):
                 limited = True
                 break
             remaining -= 1
-            if not re.fullmatch(r'[a-zA-Z0-9_][a-zA-Z0-9_.+-]{0,127}', entry.name):
+            if not re.fullmatch(r'[a-zA-Z0-9_][a-zA-Z0-9_.+@-]{0,127}', entry.name):
                 continue
             name = path + '/' + entry.name
             try:
                 fd = os.open(entry.name, os.O_PATH | os.O_NOFOLLOW, dir_fd=directory)
                 try:
                     info = os.fstat(fd)
-                    if stat.S_ISLNK(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o022 or mount(fd) != root_mount:
+                    if stat.S_ISLNK(info.st_mode) or info.st_uid != 0 or mount(fd) != root_mount:
+                        continue
+                    if info.st_mode & 0o022:
+                        # Skip entries others can write. Report folders and newer configuration files.
+                        if stat.S_ISDIR(info.st_mode) or (stat.S_ISREG(info.st_mode)
+                                and name.endswith(('.conf', '.cfg', '.ini', '.toml')) and int(info.st_mtime) > stamp):
+                            limited = True
                         continue
                     if stat.S_ISDIR(info.st_mode):
                         if depth >= 12:
@@ -304,7 +310,7 @@ def _validate_files(output, stamp):
         modified, path = row
         if (type(modified) is not int or not stamp < modified <= time.time()
                 or not isinstance(path, str) or len(path) > 480 or path in paths
-                or not re.fullmatch(r"/etc(?:/[a-zA-Z0-9_][a-zA-Z0-9_.+-]{0,127}){1,12}", path)
+                or not re.fullmatch(r"/etc(?:/[a-zA-Z0-9_][a-zA-Z0-9_.+@-]{0,127}){1,12}", path)
                 or not path.endswith((".conf", ".cfg", ".ini", ".toml"))):
             raise ValueError
         paths.add(path)
