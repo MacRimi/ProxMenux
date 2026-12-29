@@ -131,8 +131,8 @@ def changes(record, candidate, config):
         mounts = host_mounts.mount_table()
         for mount in after.get('mounts', []):
             original = old_mounts.get(mount['container_path'])
-            # A plain FUSE bind has no overlay to flag above. If its new
-            # source contains a mount, only the installer can expose it.
+            # A host directory added or changed here gets no recursive entry:
+            # if something is mounted inside it, only the installer shows it.
             if (mount != original and mount['type'] == 'host-bind' and not mount.get('idmap')
                     and host_mounts.has_submount(str(Path(mount['source']).resolve()), mounts)):
                 return None

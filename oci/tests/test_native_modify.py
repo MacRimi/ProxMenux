@@ -28,7 +28,7 @@ class NativePlanTests(unittest.TestCase):
         p = patch.object(native.transaction, 'preflight')
         self.preflight = p.start(); self.addCleanup(p.stop)
 
-    def test_modify_a_plain_fuse_bind_cannot_hide_a_nested_share(self):
+    def test_modify_a_plain_bind_cannot_hide_a_nested_share(self):
         config = self.config + b'mp2: /pool/old,mp=/media,backup=0,ro=1\n'
         original = dict(type='host-bind', source='/pool/old', container_path='/media',
                         backup=False, read_only=True)

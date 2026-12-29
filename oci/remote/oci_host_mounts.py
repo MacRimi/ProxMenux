@@ -248,26 +248,6 @@ def has_submount(resolved, mounts):
     return any(point.startswith(prefix) for point, _, _ in mounts)
 
 
-def plain_fuse_targets(sources):
-    """FUSE can refuse a second bind. Keep PVE's plain bind when there
-    is nothing mounted below it. An overlay on a parent destination would
-    hide the child, so consider the whole chain before removing any line."""
-    mounts = mount_table()
-    if not any(kind == 'fuse' or kind.startswith('fuse.') for _, kind, _ in mounts):
-        return set()
-    paths = {target: os.path.realpath(source) for target, source in sources.items()}
-    plain = set()
-    for target, path in paths.items():
-        mounted = _mounted_at(path, mounts)
-        if not mounted or not (mounted[0] == 'fuse' or mounted[0].startswith('fuse.')):
-            continue
-        chain = {parent for parent in paths if _inside(target, parent)}
-        # Never hide a submount by exposing the empty directory beneath it.
-        if not any(has_submount(paths[parent], mounts) for parent in chain):
-            plain.update(chain)
-    return plain
-
-
 def unmounted_mountpoint(path, fstab=None, storage_config=None, mountinfo=None, node=None):
     """The declared mount point holding `path` that is not mounted now, with
     the file that declares it: what is written there lands on the disk below

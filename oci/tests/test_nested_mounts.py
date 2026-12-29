@@ -23,8 +23,8 @@ mp1: /mnt/pve,mp=/source,backup=0,ro=1
 mp2: /mnt/backups,mp=/backups,backup=0
 unprivileged: 1
 """
-READ_WRITE = "lxc.mount.entry: /mnt/backups backups none rbind,rslave,create=dir 0 0"
-READ_ONLY = "lxc.mount.entry: /mnt/pve source none rbind,rslave,ro,create=dir 0 0"
+READ_WRITE = "lxc.mount.entry: /mnt/backups backups none rbind,rslave,optional,create=dir 0 0"
+READ_ONLY = "lxc.mount.entry: /mnt/pve source none rbind,rslave,ro,optional,create=dir 0 0"
 HOOK = ("lxc.hook.mount: /bin/sh -c 'mount -o remount,bind,ro=recursive "
         "\"$LXC_ROOTFS_MOUNT/source\"'")
 
@@ -33,6 +33,14 @@ def setUpModule():
     table = patch.object(host_mounts, "MOUNTINFO")
     table.start().read_text.return_value = ""
     unittest.addModuleCleanup(table.stop)
+
+
+def mounted(*points):
+    """The host mounts, on top of a root and a MergerFS pool at /tank."""
+    table = "1 0 0:1 / / rw - ext4 /dev/example rw\n2 1 0:2 / /tank rw - fuse.mergerfs pool rw\n"
+    table += "".join(f"{number} 1 0:{number} / {point} rw - zfs pool/data rw\n"
+                     for number, point in enumerate(points, 3))
+    return patch.object(host_mounts, "MOUNTINFO", **{"read_text.return_value": table})
 
 
 def lines(config):
@@ -58,6 +66,23 @@ class LinesTests(unittest.TestCase):
     def test_a_path_that_would_break_the_entry_keeps_the_plain_mount_point(self):
         for source in ("/mnt/it's", "/mnt/a$b", "/mnt/a`b", '/mnt/a"b', "/mnt/a\\040b"):
             self.assertEqual(lines(f"mp0: {source},mp=/data,backup=0\n"), [], source)
+
+    def test_a_directory_the_container_cannot_reach_does_not_stop_its_start(self):
+        for line in (READ_WRITE, READ_ONLY):
+            self.assertIn("optional", line.split()[4].split(","))
+
+    def test_an_entry_that_brings_mounts_inside_stops_the_start(self):
+        with mounted("/data/files/photos", "/tank/disk"):
+            self.assertNotIn("optional", lines("mp0: /data/files,mp=/files\n")[0])
+            self.assertNotIn("optional", lines("mp0: /tank,mp=/files\n")[0])
+            for source in ("/tank/share", "/data/files/photos", "/data/files2"):
+                self.assertIn("optional", lines(f"mp0: {source},mp=/files\n")[0], source)
+
+    def test_an_entry_below_another_one_stops_the_start(self):
+        # Left out, the application would use /pool/media instead of its directory.
+        first, second = lines("mp0: /pool,mp=/data\nmp1: /other/media,mp=/data/media\n")
+        self.assertIn("optional", first)
+        self.assertNotIn("optional", second)
 
     def test_a_directory_goes_before_the_ones_mounted_inside_it(self):
         config = "mp0: /mnt/pve/media,mp=/data/media,backup=0\nmp1: /mnt/pve,mp=/data,backup=0\n"
@@ -85,6 +110,18 @@ class CheckTests(unittest.TestCase):
     def test_a_read_only_entry_without_its_hook_is_refused(self):
         with self.assertRaises(ValueError):
             nested.check(self.config(READ_ONLY))
+
+    def test_the_entries_of_an_earlier_version_are_accepted(self):
+        earlier = self.config(*(line.replace(",optional", "") for line in (READ_WRITE, READ_ONLY, HOOK)))
+        nested.check(earlier)
+        self.assertFalse(nested.stale(earlier))
+        self.assertEqual(nested.without(earlier), self.config())
+
+    def test_what_the_host_mounts_later_does_not_change_the_check(self):
+        config = self.config(READ_WRITE, READ_ONLY, HOOK)
+        with mounted("/mnt/pve/nas"):
+            nested.check(config)
+            self.assertFalse(nested.stale(config))
 
     def test_a_repeated_entry_is_refused(self):
         with self.assertRaises(ValueError):
@@ -118,62 +155,16 @@ class FollowTests(unittest.TestCase):
                 nested.follow(113)
             return conf.read_text()
 
-    def mount_table(self, extra=""):
-        directory = self.enterContext(tempfile.TemporaryDirectory())
-        table = Path(directory) / "mountinfo"
-        table.write_text("1 0 0:1 / / rw - ext4 /dev/example rw\n"
-                         "2 1 0:2 / /tank rw - fuse.mergerfs pool rw\n" + extra)
-        self.enterContext(patch.object(host_mounts, "MOUNTINFO", table))
-
-    def test_fuse_uses_the_pve_bind_only_and_preserves_a_read_only_mount(self):
-        self.mount_table("3 1 0:3 / /other rw - fuse.sshfs remote rw\n")
-        config = ("mp0: /tank/share,mp=/library,backup=0\n"
-                  "mp1: /other,mp=/music,ro=1,backup=0\n")
-        self.assertEqual(self.follow(config), config)
-        nested.check(config.encode())
-
-    def test_old_fuse_overlay_and_hook_are_removed_together(self):
-        self.mount_table()
-        config = "mp1: /tank/files,mp=/source,backup=0,ro=1\n"
-        old = config + READ_ONLY.replace("/mnt/pve", "/tank/files") + "\n" + HOOK + "\n"
-        nested.check(old.encode())
-        with self.assertRaises(ValueError):
-            nested.check(old.replace(HOOK, "").encode())
-        with self.assertRaises(ValueError):
-            nested.check(old.replace("entry: /tank/files", "entry: /other").encode())
-        self.assertTrue(nested.stale(old.encode()))
-        snapshot = "\n[previous]\n" + old
-        once = self.follow(old + snapshot)
-        self.assertEqual(once, config + snapshot)
-        self.assertEqual(self.follow(once), once)
-        self.assertFalse(nested.stale(config.encode()))
-
-    def test_recursive_binds_still_follow_nested_mounts_and_siblings(self):
-        self.mount_table("3 2 0:3 / /tank/sub/disk rw - zfs pool/disk rw\n")
-        for source in ("/tank/sub", "/tank/sub/disk/data", "/tank2", "/mnt/pve"):
-            with self.subTest(source=source):
-                self.assertIn("rbind,rslave", self.follow(f"mp0: {source},mp=/data\n"))
-        self.assertEqual(lines("mp0: /tank/s,mp=/data\n"), [])
-
-    def test_a_parent_overlay_cannot_hide_a_plain_fuse_child(self):
-        self.mount_table()
-        config = ("mp0: /local,mp=/data\nmp1: /tank/music,mp=/data/music,ro=1\n"
-                  "mp2: /local2,mp=/data2\n")
-        self.assertEqual(lines(config), [
-            "lxc.mount.entry: /local2 data2 none rbind,rslave,create=dir 0 0"])
-
-    def test_a_real_share_under_the_parent_cannot_be_hidden(self):
-        self.mount_table("3 1 0:3 / /local/photos rw - nfs server:/photos rw\n")
-        config = "mp0: /local,mp=/data\nmp1: /tank/music,mp=/data/music,ro=1\n"
-        self.assertEqual(len(lines(config)), 3)
-        nested.check(self.follow(config).encode())
-
     def test_the_lines_are_written_after_the_rest_of_the_configuration(self):
         self.assertEqual(self.follow(CONFIG), CONFIG + READ_WRITE + "\n" + READ_ONLY + "\n" + HOOK + "\n")
 
     def test_writing_them_again_changes_nothing(self):
         once = self.follow(CONFIG)
         self.assertEqual(self.follow(once), once)
+
+    def test_the_entries_of_an_earlier_version_become_optional(self):
+        once = self.follow(CONFIG)
+        self.assertEqual(self.follow(once.replace(",optional", "")), once)
 
     def test_the_lines_of_a_removed_mount_point_go_with_it(self):
         once = self.follow(CONFIG)
