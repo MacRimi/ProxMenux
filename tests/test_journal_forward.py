@@ -3,15 +3,71 @@ from argparse import Namespace
 import contextlib
 import io
 import json
+import os
 from pathlib import Path
 import sys
 import unittest
 import tempfile
 import sqlite3
+import socket
 from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "AppImage/scripts"))
 import guest_journal_forward as relay
+
+
+class GuestSyslogTest(unittest.TestCase):
+    def test_guest_lines_go_only_to_the_dedicated_socket(self):
+        self.assertEqual(relay.SYSLOG_SOCKET, Path("/run/proxmenux-guest.sock"))
+        with tempfile.TemporaryDirectory() as temp, socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as receiver:
+            path = Path(temp) / "guest"
+            receiver.bind(str(path))
+            receiver.settimeout(1)
+            connect = socket.socket.connect
+
+            def only_test_receiver(sock, address):
+                self.assertEqual(address, str(path))
+                return connect(sock, address)
+
+            with patch.object(relay, "SYSLOG_SOCKET", path), patch.object(socket.socket, "connect", only_test_receiver):
+                for guest in ("lxc-321", "qemu-321"):
+                    relay.syslog(guest, [("3", "Failed to start worker.service"), ("", "next entry")])
+                    self.assertEqual(receiver.recv(512), f"<131>proxmenux-guest: {guest} Failed to start worker.service".encode())
+                    self.assertEqual(receiver.recv(512), f"<134>proxmenux-guest: {guest} next entry".encode())
+
+    def test_missing_or_redirected_receiver_never_falls_back_to_the_host(self):
+        with tempfile.TemporaryDirectory() as temp, socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as receiver:
+            path = Path(temp) / "guest"
+            host = Path(temp) / "host"
+            receiver.bind(str(host))
+            with patch.object(relay, "SYSLOG_SOCKET", path, create=True), patch.object(relay.socket, "socket") as send:
+                with self.assertRaises(OSError):
+                    relay.syslog("lxc-321", [("3", "private line")])
+                path.symlink_to(host)
+                with self.assertRaises(OSError):
+                    relay.syslog("lxc-321", [("3", "private line")])
+                path.unlink()
+                os.link(host, path)
+                with self.assertRaises(OSError):
+                    relay.syslog("lxc-321", [("3", "private line")])
+                send.assert_not_called()
+
+    def test_wrong_owner_and_receiver_failure_are_reported_without_guest_text(self):
+        with tempfile.TemporaryDirectory() as temp, socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as receiver:
+            path = Path(temp) / "guest"
+            receiver.bind(str(path))
+            with patch.object(relay, "SYSLOG_SOCKET", path), patch.object(relay.os, "geteuid", return_value=os.geteuid() + 1), \
+                    patch.object(relay.socket, "socket") as send:
+                with self.assertRaises(OSError):
+                    relay.syslog("lxc-321", [("3", "private line")])
+                send.assert_not_called()
+        with patch.object(sys, "argv", ["forward", "lxc", "321", "--syslog", "--send"]), \
+                patch.object(relay.os, "geteuid", return_value=0), \
+                patch.object(relay, "forward", side_effect=OSError("private line")), \
+                self.assertRaises(SystemExit) as failure:
+            relay.main()
+        self.assertIn(str(relay.SYSLOG_SOCKET), str(failure.exception))
+        self.assertNotIn("private line", str(failure.exception))
 
 
 class ForwardTest(unittest.TestCase):

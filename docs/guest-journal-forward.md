@@ -11,9 +11,24 @@ python3 guest_journal_forward.py lxc 123 --service ssh.service --syslog --send
 python3 guest_journal_forward.py qemu 456 --service ssh.service --loki https://logs.example.org --send --follow
 ```
 
-- **Syslog** sends to the host's local socket using facility local0 and tag proxmenux-guest. Configure a remote destination in the host logger if needed. Keep this tag out of any return path.
+- **Syslog** uses a dedicated receiver at `/run/proxmenux-guest.sock` with facility `local0` and tag `proxmenux-guest`. See the setup below before using `--send`.
 - **Loki** posts JSON to the [push endpoint](https://grafana.com/docs/loki/latest/reference/loki-http-api/#ingest-logs). Use an HTTPS origin with a trusted certificate or supply a CA file with `--ca`. Plain HTTP is restricted to literal loopback addresses. Credentials in URLs, redirects and custom paths are unsupported. Use a protected local collector for endpoints requiring authentication. The receiver gets the node name, guest type and VMID. The line retains its original timestamp when available.
 - **Limits** apply per guest. Use a running LXC with journalctl or a running Linux VM with guest execution enabled in the QEMU agent. The initial batch covers up to 200 recent entries within the preview size limit. Follow polls every ten seconds and compares overlapping lines in memory. Identical windows can hide repetitions. A lost window, read failure, guest change or delivery error stops the process. There is no durable queue. Restarting replays the current preview and can duplicate entries. Check the receiver before retrying. Press Ctrl+C to stop.
+
+## Dedicated syslog receiver
+
+Keep forwarded messages out of the host journal. A failed login or service inside an LXC or VM can otherwise trigger a host alert and hide a later failure on the node. The sender never falls back to `/dev/log`.
+
+For example, on a host already running rsyslog with [imuxsock](https://docs.rsyslog.com/doc/configuration/modules/imuxsock.html) loaded, use a separate input and ruleset. This example writes a private file. Replace the action with your protected remote destination if needed.
+
+```rsyslog
+ruleset(name="pmxGuests") {
+    action(type="omfile" file="/var/log/proxmenux-guests.log" fileCreateMode="0600")
+}
+input(type="imuxsock" Socket="/run/proxmenux-guest.sock" ruleset="pmxGuests")
+```
+
+Check the configuration with `rsyslogd -N1` before applying it. The socket must be owned by root. A missing socket, symlink or hard link stops delivery. A dry run only checks the source. After sending a test event, check the destination for the guest type and VMID. A successful send confirms local handoff only. Check the receiver’s message size limit if long entries are truncated. Treat the records as untrusted, restrict access and configure rotation separately.
 
 ## Optional local retention
 

@@ -46,11 +46,18 @@ def push(connection, guest, rows):
         connection.close()
 
 
+# Keep guest events out of /dev/log. Monitor and other host tools would
+# otherwise process a guest login or service failure as a local event.
+SYSLOG_SOCKET = Path("/run/proxmenux-guest.sock")
+
+
 def syslog(guest, rows):
-    # The host's existing syslog configuration decides on further forwarding.
+    info = SYSLOG_SOCKET.lstat()
+    if not stat.S_ISSOCK(info.st_mode) or info.st_uid != os.geteuid() or info.st_nlink != 1:
+        raise OSError("Expected a dedicated syslog socket owned by root")
     with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as sock:
         sock.settimeout(3)
-        sock.connect("/dev/log")
+        sock.connect(str(SYSLOG_SOCKET))
         for priority, line in rows:
             level = int(priority) if priority else 6
             sock.send(f"<{16 * 8 + level}>proxmenux-guest: {guest} {line}".encode())
@@ -159,7 +166,7 @@ def main():
     target.add_argument("--retain-days", type=int, choices=range(1, 31), metavar="1..30",
                         help="store locally for up to this many days")
     target.add_argument("--prune", action="store_true", help="delete expired local batches only")
-    target.add_argument("--syslog", action="store_true", help="send to the host's local syslog socket")
+    target.add_argument("--syslog", action="store_true", help=f"send to a dedicated local receiver at {SYSLOG_SOCKET}")
     target.add_argument("--loki", metavar="ORIGIN", help="HTTPS origin, without credentials or path")
     parser.add_argument("--ca", help="trusted CA file for Loki HTTPS")
     parser.add_argument("--service", help="exact service name")
@@ -183,6 +190,8 @@ def main():
     except (OSError, sqlite3.Error, http.client.HTTPException):
         if args.prune or args.retain_days:
             sys.exit("Local archive unavailable. Check ownership, permissions and free space.")
+        if args.syslog:
+            sys.exit(f"Delivery not confirmed. Check the dedicated root-owned syslog socket at {SYSLOG_SOCKET}.")
         sys.exit("Delivery not confirmed. Check the receiver, connection and TLS settings before retrying.")
     except ValueError:
         sys.exit("Invalid destination or lost journal window. Check the settings and review recent entries.")
