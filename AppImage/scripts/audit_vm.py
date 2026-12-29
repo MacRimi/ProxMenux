@@ -19,7 +19,8 @@ NFT = "guests.vm_nft_input"
 OOM = "guests.vm_oom_kills"
 TLS = "guests.vm_tls"
 SHUTDOWN = "guests.vm_previous_shutdown"
-CHECKS = frozenset((SUPPORT, FAILED, RESTART, LYNIS, TCP, NFT, OOM, TLS, SHUTDOWN))
+EMPTY = "guests.vm_empty_passwords"
+CHECKS = frozenset((SUPPORT, FAILED, RESTART, LYNIS, TCP, NFT, OOM, TLS, SHUTDOWN, EMPTY))
 
 
 def selection(items, profile, areas):
@@ -83,14 +84,15 @@ def _read(ctx, vmid, identity, command, output_bytes=16384):
         return None
 
 
-def network(ctx, check):
+def policy(ctx, check):
     command, parse, normal, observed, unknown = {
+        EMPTY: (audit_lxc._EMPTY, audit_lxc._password_count, "none", "lxcEmptyPassword", "lxcEmptyPasswordUnknown"),
         TCP: (audit_lxc._SS, audit_lxc._tcp_listeners, "none", "lxcTcpWildcard", "lxcTcpWildcardUnknown"),
         NFT: (audit_lxc._NFT, audit_lxc._nft_input, "present", "lxcNftEmpty", "lxcNftUnknown"),
     }[check]
 
     def read(vmid, identity):
-        data = _read(ctx, vmid, identity, command, output_bytes=131072)
+        data = _read(ctx, vmid, identity, command, output_bytes=1024 if check == EMPTY else 131072)
         return parse(data) if data else unknown
 
     return audit_lxc.policy_summary(getattr(ctx, "vm_targets", {}), "qemu", read,

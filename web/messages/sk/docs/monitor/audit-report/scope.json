@@ -19,6 +19,7 @@
               "Konfigurácia a stav miestneho uzla.",
               "Deklarovaná konfigurácia VM a LXC.",
               "Vo vybraných VM Monitor načíta /etc/os-release cez hosťovského agenta a overí štandardnú podporu Debianu a Ubuntu podľa kalendára distro-info-data na hostiteľovi. Ak sa podpora skončila alebo sa skončí do 90 dní, zobrazí sa upozornenie. Ostatné distribúcie a VM bez dostupných dátumov alebo s nedostupným agentom zostanú neoverené.",
+              "Spočíta účty, ktoré príkaz passwd vo VM označí ako NP. Zamknuté heslá sa nezapočítajú. Názvy účtov sa nezobrazujú a prihlásenie sa neskúša.",
               "Overuje, či jadro od spustenia VM ukončilo procesy pre nedostatok pamäte. Agent VM číta počítadlo oom_kill v /proc/vmstat. Kladná hodnota neuvádza, kedy sa to stalo ani či pamäť stále chýba.",
               "Hľadá začiatok vypnutia v denníku systemd pri predchádzajúcom štarte. Záznam môže chýbať aj pri neúplnom denníku. Potvrdzuje len začiatok vypínania. Voliteľné pre každú VM. Overí, či predvolenému certifikátu na 127.0.0.1:443 vyprší platnosť do 30 dní. Neoveruje dôveryhodnosť ani pomenované lokality.",
               "Samostatná kontrola pomocou systemctl zisťuje zlyhané služby vo vybraných VM s Linuxom. Názvy služieb sa neukladajú. Bez platných údajov zo systemd zostane výsledok neoverený.",

@@ -8398,6 +8398,14 @@
             "evaluationFailed": "The check could not be evaluated"
           }
         },
+        "vm_empty_passwords": {
+          "title": "Empty passwords in VMs",
+          "rationale": "Counts accounts marked NP by passwd inside the VM. Locked passwords are excluded. No account names are reported and no sign-in is attempted.",
+          "summary": {
+            "result": "VM {selected} · VMs with empty passwords {found} · None detected on VM {none} · Unverified {unread}",
+            "evaluationFailed": "The check could not be evaluated"
+          }
+        },
         "vm_wildcard_tcp": {
           "title": "TCP listeners on all VM interfaces",
           "rationale": "Checks local TCP sockets with ss. A wildcard address does not establish external reachability. Addresses and ports are not stored.",

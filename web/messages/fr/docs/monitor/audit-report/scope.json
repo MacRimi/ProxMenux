@@ -19,6 +19,7 @@
               "Configuration et état du nœud local.",
               "La configuration déclarée des VM et des LXC.",
               "Pour les VM sélectionnées, le Moniteur lit /etc/os-release via l’agent invité et vérifie le support standard de Debian et Ubuntu dans le calendrier distro-info-data de l’hôte. Un avertissement signale un support expiré ou prenant fin dans les 90 jours. Les autres distributions et les VM sans dates disponibles ou dont l’agent ne répond pas restent non vérifiées.",
+              "Compte les entrées que passwd signale par NP dans la VM. Les mots de passe verrouillés sont exclus. Aucun nom de compte n’est affiché et aucune connexion n’est tentée.",
               "Vérifie si le noyau a arrêté des processus par manque de mémoire depuis le démarrage de la VM. L’agent invité lit le compteur oom_kill dans /proc/vmstat. Une valeur positive ne précise ni la date de l’événement ni si la mémoire manque encore.",
               "Recherche le début de l’arrêt dans le journal systemd du démarrage précédent. Son absence peut aussi indiquer un journal incomplet. Seul le début de l’arrêt est attesté. Facultatif par VM. Vérifie si le certificat par défaut de 127.0.0.1:443 expire dans les 30 jours, sans vérifier la confiance ni les sites nommés.",
               "Un contrôle distinct utilise systemctl pour détecter les services en échec dans les VM Linux sélectionnées. Les noms des services ne sont pas conservés. Sans données systemd exploitables, le contrôle reste non vérifié.",

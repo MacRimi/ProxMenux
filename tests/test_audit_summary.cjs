@@ -176,6 +176,11 @@ for (const locale of ['en', 'es', 'de', 'fr', 'it', 'pt', 'ru', 'sk', 'sv']) {
   const emptyPanel = render(locale, [empty], 'complete', 'diagnostic').html;
   assert(emptyPanel.includes(esc(t('audit.presentation.reasons.lxcEmptyPassword'))));
   assert(emptyPanel.includes(esc(t('audit.checks.guests.lxc_empty_passwords.summary.result', empty.summary_params))));
+  const vmEmpty = {...empty, check_id: 'guests.vm_empty_passwords',
+    affected: [{...empty.affected[0], type: 'qemu'}]};
+  const vmEmptyPanel = render(locale, [vmEmpty], 'complete', 'diagnostic').html;
+  assert(vmEmptyPanel.includes('VM 101') && vmEmptyPanel.includes(esc(t('audit.presentation.reasons.lxcEmptyPassword'))));
+  assert(vmEmptyPanel.includes(esc(t('audit.checks.guests.vm_empty_passwords.summary.result', vmEmpty.summary_params))));
   const nft = {...finding('guests.lxc_nft_input', 'observation', 'INFO'),
     summary_key: 'result', summary_params: {selected: '101, 102', found: 1, unread: 0, present: '102'},
     affected: [{type: 'lxc', vmid: 101, classification: 'observation', reason_key: 'lxcNftEmpty'}]};

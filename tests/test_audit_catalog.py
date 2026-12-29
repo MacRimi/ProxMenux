@@ -60,6 +60,7 @@ EXPECTED = {
     "guests.lxc_kernel_images": "conformant",
     "guests.lxc_privileged_docker": "conformant", "guests.lxc_partial_packages": "conformant",
     "guests.lxc_release_support": "conformant",
+    "guests.vm_empty_passwords": "unverified",
     "guests.vm_wildcard_tcp": "unverified",
     "guests.vm_nft_input": "unverified",
     "guests.vm_release_support": "conformant",
@@ -929,6 +930,40 @@ class VmReleaseTests(unittest.TestCase):
                 self.assertNotIn("9001", str(result))
                 if result["affected"]:
                     self.assertEqual(result["affected"][0]["type"], "qemu")
+
+    def test_vm_empty_passwords_keeps_only_the_status(self):
+        check = checks._vm_empty_passwords
+        self.assertIsNone(check(Context()))
+        self.run.assert_not_called()
+
+        def run(text, **extra):
+            self.run.return_value = json.dumps({"exited": 1, "exitcode": 0, "out-data": text, **extra})
+            return check(self.ctx)
+
+        self.assertEqual(run("0\n")["classification"], "conformant")
+        self.run.assert_called_once_with(
+            ["/usr/sbin/qm", "guest", "exec", "200", "--timeout", "2", "--", *audit_lxc._EMPTY],
+            888, output_bytes=1024)
+        result = run("12345\n")
+        self.assertEqual(result["classification"], "observation")
+        self.assertEqual(result["affected"][0]["reason_key"], "lxcEmptyPassword")
+        self.assertEqual(result["affected"][0]["type"], "qemu")
+        self.assertNotIn("12345", str(result))
+        for text in ("", "0", "0\n0\n", "-1\n", "private NP\n"):
+            result = run(text)
+            self.assertEqual(result["classification"], "unverified")
+            self.assertEqual(result["affected"][0]["reason_key"], "lxcEmptyPasswordUnknown")
+            self.assertNotIn("private", str(result))
+        for extra in ({"out-truncated": 1}, {"exitcode": 1}, {"err-data": "unavailable"}):
+            self.assertTrue(run("0\n", **extra)["incomplete"])
+        self.ctx.vm_targets[201] = "b" * 64
+        mixed = run("1\n")
+        self.assertTrue(mixed["incomplete"])
+        self.assertEqual(mixed["summary_params"], {"selected": "200, 201", "none": "—", "found": 1, "unread": 1})
+        self.pid.unlink()
+        self.run.reset_mock()
+        self.assertEqual(run("0\n")["classification"], "unverified")
+        self.run.assert_not_called()
 
     def test_vm_previous_shutdown_requires_a_known_marker(self):
         self.assertIsNone(checks._vm_previous_shutdown(Context()))

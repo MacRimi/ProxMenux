@@ -19,6 +19,7 @@
               "A configuração e o estado do nó local.",
               "A configuração declarada das VMs e LXCs.",
               "Nas VM selecionadas, o Monitor lê /etc/os-release através do agente e verifica o suporte padrão de Debian e Ubuntu com base no calendário distro-info-data do host. Apresenta um aviso se o suporte já terminou ou termina dentro de 90 dias. Outras distribuições e VM sem datas disponíveis ou cujo agente não responde ficam por verificar.",
+              "Conta as entradas que o comando passwd assinala com NP na VM. Exclui as palavras-passe bloqueadas. Não mostra nomes de contas nem tenta iniciar sessão.",
               "Verifica se o kernel encerrou processos por falta de memória desde a inicialização da VM. O agente da VM lê o contador oom_kill em /proc/vmstat. Um valor positivo não indica quando o evento ocorreu ou se ainda falta memória.",
               "Procura o início do desligamento no arranque anterior registado pelo systemd. Pode faltar se o registo estiver incompleto. A marca confirma apenas o início do desligamento. Opcional por VM. Verifica se o certificado predefinido em 127.0.0.1:443 expira dentro de 30 dias, sem verificar a confiança nem os sites com nome.",
               "Uma verificação separada usa o systemctl para detetar serviços com falha nas VM Linux selecionadas. Os nomes dos serviços não são guardados. Sem dados válidos do systemd, esta verificação fica por concluir.",

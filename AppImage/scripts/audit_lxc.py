@@ -30,7 +30,7 @@ _SS = ("/usr/bin/ss", "-ltnO")
 EMPTY = "guests.lxc_empty_passwords"
 CHECKS |= {EMPTY}
 # passwd -Sa emits statuses, not password material. Reduce them inside the
-# container, including the exit status, so no account names leave it.
+# guest, including the exit status, so no account names leave it.
 _EMPTY = ("/usr/bin/awk", r"""
 BEGIN {
     cmd = "LC_ALL=C /usr/bin/passwd -Sa 2>/dev/null"

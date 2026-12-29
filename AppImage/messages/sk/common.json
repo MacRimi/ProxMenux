@@ -8085,6 +8085,14 @@
             "evaluationFailed": "Kontrolu sa nepodarilo vyhodnotiť"
           }
         },
+        "vm_empty_passwords": {
+          "title": "Prázdne heslá vo VM",
+          "rationale": "Spočíta účty, ktoré príkaz passwd vo VM označí ako NP. Zamknuté heslá sa nezapočítajú. Názvy účtov sa nezobrazujú a prihlásenie sa neskúša.",
+          "summary": {
+            "result": "VM {selected} · Počet s prázdnymi heslami {found} · Bez zhody vo VM {none} · Neoverené {unread}",
+            "evaluationFailed": "Kontrolu sa nepodarilo vyhodnotiť"
+          }
+        },
         "vm_wildcard_tcp": {
           "title": "Služby TCP na všetkých rozhraniach VM",
           "rationale": "Overuje lokálne sokety TCP pomocou ss. Počúvanie na všetkých rozhraniach neznamená dostupnosť zvonku. Adresy a porty sa neukladajú.",

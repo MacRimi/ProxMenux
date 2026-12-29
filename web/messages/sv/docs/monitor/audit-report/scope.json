@@ -19,6 +19,7 @@
               "Konfiguration och tillstånd av den lokala noden.",
               "Den deklarerade konfigurationen av VM och LXC.",
               "För valda virtuella maskiner läser Monitor /etc/os-release via gästagenten och kontrollerar standardsupport för Debian och Ubuntu mot värdens kalender i distro-info-data. En varning visas om supporten har upphört eller upphör inom 90 dagar. Andra distributioner och maskiner där datum saknas eller agenten inte svarar markeras som ej verifierade.",
+              "Räknar konton som passwd markerar med NP i den virtuella maskinen. Låsta lösenord räknas inte. Inga kontonamn visas och inga inloggningsförsök görs.",
               "Kontrollerar om kärnan har avslutat processer på grund av minnesbrist sedan den virtuella maskinen startade. Gästagenten läser räknaren oom_kill i /proc/vmstat. Ett positivt värde visar inte när det hände eller om det fortfarande råder minnesbrist.",
               "Söker efter en markering för avstängning i systemd-loggen från föregående start. Den kan saknas om loggen är ofullständig. Den visar bara att avstängningen påbörjades. Valfritt per virtuell maskin. Kontrollerar om standardcertifikatet på 127.0.0.1:443 löper ut inom 30 dagar. Tillit och namngivna webbplatser kontrolleras inte.",
               "En separat kontroll använder systemctl för att hitta misslyckade tjänster i valda Linux-VM:ar. Tjänsternas namn sparas inte. Utan användbara uppgifter från systemd förblir kontrollen ej verifierad.",

@@ -7904,6 +7904,14 @@
             "evaluationFailed": "La vérification n'a pas pu être évaluée"
           }
         },
+        "vm_empty_passwords": {
+          "title": "Mots de passe vides dans les VM",
+          "rationale": "Compte les entrées que passwd signale par NP dans la VM. Les mots de passe verrouillés sont exclus. Aucun nom de compte n’est affiché et aucune connexion n’est tentée.",
+          "summary": {
+            "result": "VM {selected} · Total avec mots de passe vides {found} · Aucun résultat pour les VM {none} · Non vérifiées {unread}",
+            "evaluationFailed": "La vérification n'a pas pu être évaluée"
+          }
+        },
         "vm_wildcard_tcp": {
           "title": "Services TCP à l’écoute sur toutes les interfaces des VM",
           "rationale": "Vérifie les sockets TCP locaux avec ss. Écouter sur toutes les interfaces ne garantit pas un accès de l’extérieur. Les adresses et les ports ne sont pas conservés.",

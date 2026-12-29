@@ -19,6 +19,7 @@
               "The configuration and state of the local node.",
               "The declared configuration of the VMs and LXCs.",
               "For selected VMs, the Monitor reads /etc/os-release via the guest agent and checks standard Debian and Ubuntu support against the host’s distro-info-data calendar. Support ending within 90 days or already ended triggers a warning. Other distributions, missing dates and unavailable agents remain unverified.",
+              "Counts accounts marked NP by passwd inside the VM. Locked passwords are excluded. No account names are reported and no sign-in is attempted.",
               "Checks whether the kernel has killed any processes due to low memory since the VM booted. The guest agent reads the oom_kill counter in /proc/vmstat. A positive value does not indicate when the event occurred or whether memory is still low.",
               "Checks the previous recorded boot for a systemd shutdown marker. Missing entries can also indicate incomplete logs. A marker only confirms that shutdown began. Optional per VM. Checks the default certificate on 127.0.0.1:443 for expiry within 30 days, without checking trust or named sites.",
               "A separate check uses systemctl to detect failed services on the selected Linux VMs. No service names are stored. Without usable systemd data, this check remains unverified.",

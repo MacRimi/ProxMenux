@@ -19,6 +19,7 @@
               "La configurazione e lo stato del nodo locale.",
               "La configurazione dichiarata delle VM e dei LXC.",
               "Per le VM selezionate il Monitor legge /etc/os-release tramite il guest agent e verifica il supporto standard di Debian e Ubuntu con il calendario distro-info-data dell’host. Se il supporto è scaduto o scade entro 90 giorni, appare un avviso. Le altre distribuzioni e le VM senza date disponibili o con agente non raggiungibile restano non verificate.",
+              "Conta gli account contrassegnati con NP da passwd nella VM. Esclude le password bloccate. Non mostra i nomi degli account e non tenta alcun accesso.",
               "Verifica se il kernel ha terminato processi per memoria insufficiente dall’avvio della VM. L’agente della VM legge il contatore oom_kill in /proc/vmstat. Un valore positivo non indica quando è successo o se la memoria è ancora insufficiente.",
               "Cerca nel registro systemd del precedente avvio il segnale di arresto. Può mancare se il registro è incompleto. Conferma solo l’inizio dell’arresto. Facoltativo per ogni VM. Controlla se il certificato predefinito su 127.0.0.1:443 scade entro 30 giorni, senza verificare l’attendibilità o i siti con nome.",
               "Un controllo separato usa systemctl per rilevare i servizi in errore nelle VM Linux selezionate. I nomi dei servizi non vengono salvati. Senza dati validi di systemd il controllo resta non verificato.",

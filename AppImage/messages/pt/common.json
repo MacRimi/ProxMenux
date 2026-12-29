@@ -7904,6 +7904,14 @@
             "evaluationFailed": "A verificação não pôde ser avaliada"
           }
         },
+        "vm_empty_passwords": {
+          "title": "Palavras-passe em branco nas VMs",
+          "rationale": "Conta as entradas que o comando passwd assinala com NP na VM. Exclui as palavras-passe bloqueadas. Não mostra nomes de contas nem tenta iniciar sessão.",
+          "summary": {
+            "result": "VM {selected} · Total com palavras-passe em branco {found} · Sem resultados nas VM {none} · Por verificar {unread}",
+            "evaluationFailed": "A verificação não pôde ser avaliada"
+          }
+        },
         "vm_wildcard_tcp": {
           "title": "Serviços TCP à escuta em todas as interfaces das VM",
           "rationale": "Verifica os sockets TCP locais com ss. Estar à escuta em todas as interfaces não garante o acesso a partir do exterior. Os endereços e as portas não são guardados.",

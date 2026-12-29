@@ -546,7 +546,7 @@ class AuditContext:
         if self.vm_targets:
             result["scope"] = "local node; selected VM release support, failed systemd services and repeated restart attempts via QEMU guest agent"
             result["vm_targets"] = {str(k): v for k, v in self.vm_targets.items()}
-            result["scope"] += ", OOM kills and previous boot shutdown markers"
+            result["scope"] += ", empty password status, OOM kills and previous boot shutdown markers"
             if self.vm_tls:
                 result["scope"] += ", optional default TLS expiry on loopback"
                 result["vm_tls_targets"] = {str(k): self.vm_targets[k] for k in self.vm_tls}

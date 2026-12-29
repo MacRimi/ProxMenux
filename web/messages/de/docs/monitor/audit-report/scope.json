@@ -19,6 +19,7 @@
               "Konfiguration und Zustand des lokalen Knotens.",
               "Die deklarierte Konfiguration der VMs und LXCs.",
               "Bei den ausgewählten VMs liest der Monitor /etc/os-release über den Gastagenten und prüft den Standardsupport für Debian und Ubuntu anhand von distro-info-data auf dem Host. Endet der Support innerhalb von 90 Tagen oder ist er bereits abgelaufen, erscheint eine Warnung. Andere Distributionen, fehlende Daten und nicht erreichbare Agenten bleiben ungeprüft.",
+              "Zählt in der VM die von passwd mit NP markierten Konten. Gesperrte Passwörter bleiben unberücksichtigt. Es werden weder Kontonamen gemeldet noch Anmeldeversuche unternommen.",
               "Prüft, ob der Kernel seit dem Start der VM Prozesse wegen Speichermangels beendet hat. Der Gastagent liest den Zähler oom_kill in /proc/vmstat. Ein positiver Wert zeigt weder den Zeitpunkt noch einen weiterhin bestehenden Speichermangel an.",
               "Sucht im vorherigen protokollierten Start nach dem systemd-Eintrag zum Herunterfahren. Er kann bei unvollständigem Protokoll fehlen und bestätigt nur den Beginn des Vorgangs. Optional je VM. Prüft, ob das Standardzertifikat auf 127.0.0.1:443 innerhalb von 30 Tagen abläuft. Vertrauen und benannte Websites werden nicht geprüft.",
               "Eine separate Prüfung erkennt mit systemctl fehlgeschlagene Dienste auf den ausgewählten Linux-VMs. Dienstnamen werden nicht gespeichert. Ohne verwertbare systemd-Daten bleibt der Status ungeprüft.",

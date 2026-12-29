@@ -7904,6 +7904,14 @@
             "evaluationFailed": "Non è stato possibile valutare il controllo"
           }
         },
+        "vm_empty_passwords": {
+          "title": "Password vuote nelle VM",
+          "rationale": "Conta gli account contrassegnati con NP da passwd nella VM. Esclude le password bloccate. Non mostra i nomi degli account e non tenta alcun accesso.",
+          "summary": {
+            "result": "VM {selected} · Totale con password vuote {found} · Nessun risultato nelle VM {none} · Non verificate {unread}",
+            "evaluationFailed": "Non è stato possibile valutare il controllo"
+          }
+        },
         "vm_wildcard_tcp": {
           "title": "Servizi TCP in ascolto su tutte le interfacce delle VM",
           "rationale": "Controlla i socket TCP locali con ss. L’ascolto su tutte le interfacce non garantisce l’accesso dall’esterno. Gli indirizzi e le porte non vengono salvati.",

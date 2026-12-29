@@ -8062,6 +8062,14 @@
             "evaluationFailed": "No se pudo evaluar la comprobación"
           }
         },
+        "vm_empty_passwords": {
+          "title": "Contraseñas vacías en las VM",
+          "rationale": "Cuenta las entradas que passwd marca como NP dentro de la VM. Excluye las contraseñas bloqueadas. No se muestran nombres de cuenta ni se intenta iniciar sesión.",
+          "summary": {
+            "result": "VM {selected} · Total con contraseñas vacías {found} · Sin coincidencias en las VM {none} · Sin verificar {unread}",
+            "evaluationFailed": "No se pudo evaluar la comprobación"
+          }
+        },
         "vm_wildcard_tcp": {
           "title": "Servicios TCP en todas las interfaces de las VM",
           "rationale": "Consulta los sockets TCP locales con ss. Escuchar en todas las interfaces no implica que se pueda acceder desde fuera. No se guardan direcciones ni puertos.",

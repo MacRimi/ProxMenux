@@ -19,6 +19,7 @@
               "La configuración y el estado del nodo local.",
               "La configuración declarada de las VM y los LXC.",
               "En las VM seleccionadas, el Monitor lee /etc/os-release mediante el agente de QEMU y consulta las fechas de soporte estándar de Debian y Ubuntu en distro-info-data del host. Avisa si el soporte ha finalizado o termina en los próximos 90 días. Las demás distribuciones y las VM sin fechas disponibles o sin respuesta del agente quedan sin verificar.",
+              "Cuenta las entradas que passwd marca como NP dentro de la VM. Excluye las contraseñas bloqueadas. No se muestran nombres de cuenta ni se intenta iniciar sesión.",
               "Comprueba si el kernel ha terminado procesos por falta de memoria desde el arranque de la VM. El agente de la VM lee el contador oom_kill de /proc/vmstat. Un valor positivo no indica cuándo ocurrió ni si sigue faltando memoria.",
               "Busca el inicio del apagado en el arranque anterior registrado por systemd. Puede faltar si el registro está incompleto. La marca solo confirma que comenzó el apagado. Opcional para cada VM. Comprueba si el certificado predeterminado de 127.0.0.1:443 caduca en 30 días, sin validar la confianza ni los sitios con nombre.",
               "Otra comprobación usa systemctl para detectar servicios en estado de fallo en las VM Linux seleccionadas. No se guardan los nombres de los servicios. Si no hay datos válidos de systemd, esta comprobación queda sin verificar.",

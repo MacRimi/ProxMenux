@@ -7904,6 +7904,14 @@
             "evaluationFailed": "Kontrollen kunde inte utvärderas"
           }
         },
+        "vm_empty_passwords": {
+          "title": "Tomma lösenord i VM",
+          "rationale": "Räknar konton som passwd markerar med NP i den virtuella maskinen. Låsta lösenord räknas inte. Inga kontonamn visas och inga inloggningsförsök görs.",
+          "summary": {
+            "result": "VM {selected} · Antal med tomma lösenord {found} · Inga träffar i VM {none} · Ej verifierade {unread}",
+            "evaluationFailed": "Kontrollen kunde inte utvärderas"
+          }
+        },
         "vm_wildcard_tcp": {
           "title": "TCP-tjänster på alla VM-gränssnitt",
           "rationale": "Kontrollerar lokala TCP-uttag med ss. Att en tjänst lyssnar på alla gränssnitt innebär inte att den kan nås utifrån. Adresser och portar sparas inte.",

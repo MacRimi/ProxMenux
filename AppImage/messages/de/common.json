@@ -7904,6 +7904,14 @@
             "evaluationFailed": "Die Überprüfung konnte nicht ausgewertet werden"
           }
         },
+        "vm_empty_passwords": {
+          "title": "Leere Passwörter in VMs",
+          "rationale": "Zählt in der VM die von passwd mit NP markierten Konten. Gesperrte Passwörter bleiben unberücksichtigt. Es werden weder Kontonamen gemeldet noch Anmeldeversuche unternommen.",
+          "summary": {
+            "result": "VM {selected} · Anzahl mit leeren Passwörtern {found} · Keine Treffer bei VM {none} · Ungeprüft {unread}",
+            "evaluationFailed": "Die Überprüfung konnte nicht ausgewertet werden"
+          }
+        },
         "vm_wildcard_tcp": {
           "title": "TCP-Dienste an allen VM-Schnittstellen",
           "rationale": "Prüft lokale TCP-Sockets mit ss. Das Lauschen an allen Schnittstellen belegt keine Erreichbarkeit von außen. Adressen und Ports werden nicht gespeichert.",
