@@ -26,6 +26,9 @@
         },
         {
           "p": "<strong>Herramientas de LXC</strong> · Los administradores con sesión iniciada pueden consultar cada LXC de Debian o Ubuntu por separado. Solo las acciones confirmadas aplican cambios. Actualiza cada fila para ver los resultados actuales. Los cambios requieren un LXC sin privilegios con systemd. Instalar y activar Fail2ban — Se pueden instalar Fail2ban y nftables y bloquear conexiones, incluida la tuya. Mantén el acceso a la consola. Activar el temporizador de Lynis / Desactivar el temporizador de Lynis — El cambio afecta a lynis.timer ahora y al arrancar. El horario se define en el contenedor. Al desactivarlo, el análisis en curso continúa."
+        },
+        {
+          "p": "<strong>Ejecutar Lynis ahora</strong> · Se iniciará lynis.service una vez sin cambiar su temporizador. El análisis puede tardar varios minutos y sustituye el informe local. Actualiza el estado del LXC. Cuando termine el análisis, ejecuta una nueva evaluación con ese LXC seleccionado para leer su informe."
         }
       ]
     },

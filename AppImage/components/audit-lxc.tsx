@@ -87,8 +87,8 @@ export function AuditLxc({ vm, onClose, onRun }: { vm: boolean; onClose: () => v
   )
 }
 
-type ToolAction = "install" | "enable" | "disable"
-type Inspection = { writable: boolean; job: string; fail2ban: string; timer: string; bans: string[] | null }
+type ToolAction = "install" | "enable" | "disable" | "scan"
+type Inspection = { writable: boolean; job: string; fail2ban: string; timer: string; lynis?: string; bans: string[] | null }
 type ToolResult = { result: string } | Inspection
 
 // The live view never enters the assessment, report or session cache.
@@ -143,7 +143,7 @@ export function LxcTools({ onClose }: { onClose: () => void }) {
       </DialogHeader>
       {confirm ? <>
         <p className="text-sm break-words">LXC {confirm.item.vmid} · {confirm.item.name} — {label(confirm.action)}</p>
-        <p className="text-sm text-muted-foreground">{label(confirm.action === "install" ? "risk" : "schedule")}</p>
+        <p className="text-sm text-muted-foreground">{label(confirm.action === "install" ? "risk" : confirm.action === "scan" ? "scanHint" : "schedule")}</p>
         <DialogFooter>
           <Button variant="outline" onClick={() => setConfirm(null)}>{t("actions.cancel")}</Button>
           <Button className="whitespace-normal h-auto" onClick={() => run(confirm.item, confirm.action)}>{label(confirm.action)}</Button>
@@ -165,10 +165,13 @@ export function LxcTools({ onClose }: { onClose: () => void }) {
               {row && ("result" in row ? <p role="status">{label(row.result)}</p> : <>
                 <p>Fail2ban · {label(row.fail2ban)} · {label("bans")} {row.bans?.length ?? "—"}</p>
                 <p>lynis.timer · {label(row.timer)}</p>
+                {row.lynis && <p>lynis.service · {label(row.lynis)}</p>}
+                {row.lynis === "failed" && <p role="alert">{label("scanFailed")}</p>}
                 {row.job === "failed" && <p role="alert">{label("jobFailed")}</p>}
                 {row.job === "pending" ? <p>{label("pending")}</p> : row.writable &&
                   <div className="flex flex-wrap gap-2">
                     {row.fail2ban !== "active" && button("install")}
+                    {row.job !== "unknown" && (row.lynis === "idle" || row.lynis === "failed") && button("scan")}
                     {row.timer !== "missing" && row.timer !== "unknown" && <>
                       {row.timer !== "active" && button("enable")}
                       {row.timer !== "inactive" && button("disable")}
