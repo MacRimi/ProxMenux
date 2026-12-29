@@ -132,7 +132,7 @@ from flask_zfs_boot_routes import zfs_boot_bp  # noqa: E402
 from flask_lxc_removal_routes import lxc_removal_bp, reconcile_link_detachments  # noqa: E402
 from flask_vm_backup_routes import active_vzdump  # noqa: E402
 from guest_backup_archives import (BUILTIN_BACKUP_TYPES, BackupArchiveError, compare_guest_backup, delete_guest_backups,
-                                   guest_backup_deletion_status, package_history)  # noqa: E402
+                                   guest_backup_deletion_status, package_history, changed_files)  # noqa: E402
 from notification_manager import notification_manager, resolve_notification_hostname  # noqa: E402
 from notification_templates import health_linked_event  # noqa: E402
 import post_install_versions  # noqa: E402  — Sprint 12A: detect post-install function updates
@@ -13845,6 +13845,16 @@ def api_compare_vm_backup(vmid):
 @app.route('/api/vms/<int:vmid>/backups/packages', methods=['GET'])
 @require_admin_scope
 def api_backup_packages(vmid):
+    return _backup_history(vmid, package_history)
+
+
+@app.route('/api/vms/<int:vmid>/backups/changed-files', methods=['GET'])
+@require_admin_scope
+def api_backup_changed_files(vmid):
+    return _backup_history(vmid, changed_files)
+
+
+def _backup_history(vmid, read):
     """Use the same signed-in administrator requirement as the LXC Files tab."""
     if not (getattr(g, 'identity', None) or {}).get('username'):
         return jsonify({'error': 'Sign in as an administrator'}), 403
@@ -13852,7 +13862,7 @@ def api_backup_packages(vmid):
         args = request.args
         if request.method != 'GET' or set(args) != {'storage', 'volid'} or any(len(args.getlist(k)) != 1 for k in args):
             raise BackupArchiveError("Invalid backup selection")
-        response = jsonify(package_history(vmid, **args.to_dict()))
+        response = jsonify(read(vmid, **args.to_dict()))
     except BackupArchiveError as error:
         response = jsonify({'error': str(error)})
         response.status_code = error.code
