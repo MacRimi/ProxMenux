@@ -242,6 +242,12 @@ def mounted_points(mountinfo=None):
     return {_field(fields[4]) for fields in (line.split() for line in lines) if len(fields) > 4}
 
 
+def has_submount(resolved, mounts):
+    """A plain bind includes the source itself but not a mount beneath it."""
+    prefix = resolved.rstrip('/') + '/'
+    return any(point.startswith(prefix) for point, _, _ in mounts)
+
+
 def plain_fuse_targets(sources):
     """FUSE can refuse a second bind. Keep PVE's plain bind when there
     is nothing mounted below it. An overlay on a parent destination would
@@ -257,8 +263,7 @@ def plain_fuse_targets(sources):
             continue
         chain = {parent for parent in paths if _inside(target, parent)}
         # Never hide a submount by exposing the empty directory beneath it.
-        if not any(point.startswith(paths[parent].rstrip('/') + '/')
-                   for parent in chain for point, _, _ in mounts):
+        if not any(has_submount(paths[parent], mounts) for parent in chain):
             plain.update(chain)
     return plain
 

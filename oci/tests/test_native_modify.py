@@ -28,6 +28,28 @@ class NativePlanTests(unittest.TestCase):
         p = patch.object(native.transaction, 'preflight')
         self.preflight = p.start(); self.addCleanup(p.stop)
 
+    def test_modify_a_plain_fuse_bind_cannot_hide_a_nested_share(self):
+        config = self.config + b'mp2: /pool/old,mp=/media,backup=0,ro=1\n'
+        original = dict(type='host-bind', source='/pool/old', container_path='/media',
+                        backup=False, read_only=True)
+        self.record['deployment']['mounts'] = [original]
+        self.record['observed'].update(config=config.decode(), config_sha256=native.sha(config))
+        pool = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        (pool / 'new' / 'share').mkdir(parents=True)
+        (pool / 'alias').symlink_to(pool / 'new', target_is_directory=True)
+        mounts = [(str(pool), 'fuse.mergerfs', 'branches'), (str(pool / 'new/share'), 'tmpfs', 'tmpfs')]
+        with patch.object(native.host_mounts, 'mount_table', return_value=mounts):
+            for source, expected in (('new', None), ('alias', None), ('newer', 'native'),
+                                     ('new/share', 'native')):
+                with self.subTest(source=source):
+                    self.candidate['deployment']['mounts'] = [dict(original, source=str(pool / source))]
+                    route, _ = update.in_place_changes(self.record, self.candidate, config, 'recreate')
+                    self.assertEqual(route, expected)
+            # A raw recursive bind would shadow PVE's user namespace mapping.
+            mapped = dict(original, source=str(pool / 'new'), idmap='u:1000:2000:1;g:1000:2000:1')
+            self.candidate['deployment']['mounts'] = [mapped]
+            self.assertEqual(update.in_place_changes(self.record, self.candidate, config, 'recreate')[0], 'native')
+
     def test_environment_preserves_image_defaults_and_other_runtime_values(self):
         self.candidate['deployment']['environment'] = [{'name': 'SECRET', 'value': "a' $x \" ; = value", 'sensitive': True}]
         result = native.plan(self.record, self.candidate, self.config)
