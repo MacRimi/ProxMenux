@@ -178,7 +178,7 @@
       {
         "endpoint": "/api/proxmenux/self-update/run",
         "method": "POST",
-        "use": "Potvrďte nainštalovanú aj cieľovú verziu. Zmena kanála vyžaduje ďalšie potvrdenie. Úloha pokračuje aj počas reštartu Monitora. Po odpovedi HTTP 202 skontrolujte stav úlohy. <code>confirm=true, installed, expected_channel, channel, expected_version, confirm_channel_change</code>"
+        "use": "Potvrďte nainštalovanú aj cieľovú verziu. Zmena kanála vyžaduje administrátora a ďalšie potvrdenie. Úloha pokračuje aj počas reštartu Monitora. Po odpovedi HTTP 202 skontrolujte stav úlohy. <code>confirm=true, installed, expected_channel, channel, expected_version, confirm_channel_change</code>"
       },
       {
         "endpoint": "/api/proxmenux/self-update/status",

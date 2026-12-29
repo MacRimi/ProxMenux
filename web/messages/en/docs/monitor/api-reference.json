@@ -178,7 +178,7 @@
       {
         "endpoint": "/api/proxmenux/self-update/run",
         "method": "POST",
-        "use": "Confirm the installed and target versions. A channel switch needs separate consent. The job survives the Monitor restart. Poll the status endpoint after HTTP 202. <code>confirm=true, installed, expected_channel, channel, expected_version, confirm_channel_change</code>"
+        "use": "Confirm the installed and target versions. A channel switch needs an administrator and separate consent. The job survives the Monitor restart. Poll the status endpoint after HTTP 202. <code>confirm=true, installed, expected_channel, channel, expected_version, confirm_channel_change</code>"
       },
       {
         "endpoint": "/api/proxmenux/self-update/status",

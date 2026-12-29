@@ -178,7 +178,7 @@
       {
         "endpoint": "/api/proxmenux/self-update/run",
         "method": "POST",
-        "use": "Installierte Version und Zielversion bestätigen. Ein Kanalwechsel erfordert eine zusätzliche Bestätigung. Der Auftrag läuft beim Neustart von Monitor weiter. Nach HTTP 202 den Status abfragen. <code>confirm=true, installed, expected_channel, channel, expected_version, confirm_channel_change</code>"
+        "use": "Installierte Version und Zielversion bestätigen. Ein Kanalwechsel erfordert einen Administrator und eine zusätzliche Bestätigung. Der Auftrag läuft beim Neustart von Monitor weiter. Nach HTTP 202 den Status abfragen. <code>confirm=true, installed, expected_channel, channel, expected_version, confirm_channel_change</code>"
       },
       {
         "endpoint": "/api/proxmenux/self-update/status",

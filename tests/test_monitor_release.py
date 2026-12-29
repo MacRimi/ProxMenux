@@ -33,8 +33,8 @@ class ReleaseTest(unittest.TestCase):
         self.data = dict(confirm=True, expected_channel='stable', channel='stable',
                          installed='1.3.0', expected_version='1.3.1')
 
-    def request(self, **kw):
-        return release.start(dict(self.data, **kw), self.run, self.state)[1]
+    def request(self, admin=True, **kw):
+        return release.start(dict(self.data, **kw), self.run, self.state, can_switch=admin)[1]
 
     def test_strict_confirmation_and_stale_or_invalid_requests(self):
         for args in [dict(confirm=1), dict(channel=[]), dict(channel='main'),
@@ -58,6 +58,16 @@ class ReleaseTest(unittest.TestCase):
         self.assertEqual(self.request(expected_channel='beta', installed='1.3.2'), 400)
         self.assertEqual(self.request(expected_channel='beta', installed='1.3.2',
                                       confirm_channel_change=True), 202)
+
+    def test_only_an_administrator_changes_the_channel(self):
+        for args in [dict(channel='beta'), dict(channel='beta', confirm_channel_change=True)]:
+            self.assertEqual(self.request(admin=False, **args), 403)
+        self.run.assert_not_called()
+        self.assertEqual(self.request(admin=False), 202)
+        (self.root / 'beta_version.txt').write_text('1.3.0')
+        self.assertEqual(self.request(admin=False, expected_channel='beta',
+                                      confirm_channel_change=True), 403)
+        self.assertEqual(self.request(admin=False, expected_channel='beta', channel='beta'), 202)
 
     def test_overlap_rejected_and_completed_unit_released(self):
         with release._launch:

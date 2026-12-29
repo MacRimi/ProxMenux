@@ -24892,8 +24892,11 @@ def api_system_pve_update_cancel():
 @app.route('/api/proxmenux/self-update/run', methods=['POST'])
 @require_admin_scope
 def api_proxmenux_self_update_run():
+    from jwt_middleware import has_full_access
     from proxmenux_release import start
-    result, status = start(request.get_json(silent=True), _action_run, _action_state)
+    # Updating takes the `update` permission; changing the channel, administering.
+    result, status = start(request.get_json(silent=True), _action_run, _action_state,
+                           can_switch=has_full_access())
     return jsonify(result), status
 
 

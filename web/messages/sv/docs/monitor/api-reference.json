@@ -178,7 +178,7 @@
       {
         "endpoint": "/api/proxmenux/self-update/run",
         "method": "POST",
-        "use": "Bekräfta installerad version och målversion. Kanalbyte kräver en extra bekräftelse. Jobbet fortsätter när Monitor startas om. Kontrollera status efter HTTP 202. <code>confirm=true, installed, expected_channel, channel, expected_version, confirm_channel_change</code>"
+        "use": "Bekräfta installerad version och målversion. Kanalbyte kräver en administratör och en extra bekräftelse. Jobbet fortsätter när Monitor startas om. Kontrollera status efter HTTP 202. <code>confirm=true, installed, expected_channel, channel, expected_version, confirm_channel_change</code>"
       },
       {
         "endpoint": "/api/proxmenux/self-update/status",

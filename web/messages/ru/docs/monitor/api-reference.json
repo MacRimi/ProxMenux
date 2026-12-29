@@ -178,7 +178,7 @@
       {
         "endpoint": "/api/proxmenux/self-update/run",
         "method": "POST",
-        "use": "Подтвердите текущую и целевую версии. Для смены канала требуется отдельное подтверждение. Задача продолжится при перезапуске Monitor. После ответа HTTP 202 проверьте состояние задачи. <code>confirm=true, installed, expected_channel, channel, expected_version, confirm_channel_change</code>"
+        "use": "Подтвердите текущую и целевую версии. Для смены канала требуются права администратора и отдельное подтверждение. Задача продолжится при перезапуске Monitor. После ответа HTTP 202 проверьте состояние задачи. <code>confirm=true, installed, expected_channel, channel, expected_version, confirm_channel_change</code>"
       },
       {
         "endpoint": "/api/proxmenux/self-update/status",

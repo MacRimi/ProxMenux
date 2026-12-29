@@ -20,7 +20,8 @@ UNIT = 'proxmenux-action-self-update'
 _launch = threading.Lock()
 
 
-def start(data, run, state):
+def start(data, run, state, *, can_switch=False):
+    """`can_switch`: whether who asks may move the host to the other channel."""
     if not isinstance(data, dict) or data.get('confirm') is not True:
         return {'error': 'Confirmation required'}, 400
     target = data.get('channel')
@@ -35,6 +36,8 @@ def start(data, run, state):
         source = active_channel()
         if data.get('expected_channel') != source:
             return {'error': 'Installed channel changed'}, 409
+        if target != source and not can_switch:
+            return {'error': 'Only an administrator can change the release channel'}, 403
         if target != source and data.get('confirm_channel_change') is not True:
             return {'error': 'Channel change acknowledgement required'}, 400
         status = version_status(force=True)
