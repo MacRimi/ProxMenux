@@ -55,6 +55,24 @@ function FileFolders({ files, active, onOpen, prefix = "" }: {
 type ConfigFile = { path: string, text: string, revision: string }
 type ConfigFolder = { name: string, directory: boolean }
 
+function FolderPane({ children, count }: { children: React.ReactNode, count: number }) {
+  const t = useT()
+  const pane = useRef<HTMLDetailsElement>(null)
+  useEffect(() => {
+    const wide = window.matchMedia("(min-width: 1024px)")
+    function resize() {
+      if (pane.current) pane.current.open = wide.matches
+    }
+    resize()
+    wide.addEventListener("change", resize)
+    return () => wide.removeEventListener("change", resize)
+  }, [])
+  return <details ref={pane} className="mt-2 lg:[&_.grid]:grid-cols-1 lg:[&_.grid]:max-h-[48dvh]">
+    <summary className="cursor-pointer rounded p-1 text-sm hover:bg-muted">{t("vmLxc.files.browse")} ({count}/8)</summary>
+    {children}
+  </details>
+}
+
 function ConfigBrowser({ vmid, instance }: { vmid: number, instance: string }) {
   const t = useT()
   const [folder, setFolder] = useState("")
@@ -139,11 +157,10 @@ function ConfigBrowser({ vmid, instance }: { vmid: number, instance: string }) {
               {tab.path}
             </Button>)}
           </div>
-          <details>
-            <summary className="cursor-pointer rounded p-1 text-sm hover:bg-muted">{t("vmLxc.files.browse")} ({files.length}/8)</summary>
+          <FolderPane count={files.length}>
             {busy && <span role="status">{t("app.loading")}</span>}
             {browser}
-          </details>
+          </FolderPane>
           {failed && <p role="alert">{t("vmLxc.files.configError")}</p>}
         </> }}
         config={{
@@ -258,9 +275,12 @@ function CopyEditor({ text, path, download, config, tabs }: {
       {!config && <DialogTrigger asChild>
         <Button size="sm" variant="outline" className="h-8">{t("vmLxc.files.editCopy")}</Button>
       </DialogTrigger>}
-      <DialogContent className="max-h-[95dvh] w-[96vw] max-w-3xl overflow-auto">
+      <DialogContent className={tabs
+        ? "max-h-[95dvh] w-[96vw] max-w-7xl grid-cols-1 overflow-auto lg:grid-cols-[minmax(16rem,28%)_minmax(0,1fr)]"
+        : "max-h-[95dvh] w-[96vw] max-w-3xl overflow-auto"}>
+        {tabs && <fieldset className="min-w-0 pr-5 lg:border-r lg:pr-4" disabled={saving}>{tabs.controls}</fieldset>}
+        <div className="grid grid-cols-1 min-w-0 content-start gap-4">
         <DialogTitle className="break-all pr-6">{path}</DialogTitle>
-        {tabs && <fieldset className="min-w-0" disabled={saving}>{tabs.controls}</fieldset>}
         <DialogDescription role={rejected ? "alert" : undefined} className={rejected ? "text-destructive" : undefined}>
           {t(config ? "vmLxc.files.configHint" : "vmLxc.files.copyHint")}
         </DialogDescription>
@@ -332,6 +352,7 @@ function CopyEditor({ text, path, download, config, tabs }: {
           </Button>
           {download && <Button onClick={() => { if (copy !== undefined) download(copy) }}>{t("vmLxc.files.saveCopy")}</Button>}
           {config && <Button disabled={saving || tabs?.busy || saveError || copy === text} onClick={save}>{t("actions.save")}</Button>}
+        </div>
         </div>
       </DialogContent>
     </Dialog>
