@@ -146,6 +146,9 @@
           "p": "Con il motore OCI aggiornato puoi sospendere la coda dal terminale dopo l’app corrente. Dopo una pausa o interruzione, controlla cosa è stato installato, riprendi la verifica e avvia manualmente le app rimanenti. Inserisci di nuovo le impostazioni. La cronologia mostra gli ultimi 50 tentativi senza l’output del terminale. Attiva le notifiche nelle impostazioni."
         },
         {
+          "p": "Il tuo account può ricordare se le app installate automaticamente si avviano con Proxmox e se il watchdog le riavvia in caso di arresto anomalo. Per cancellare le preferenze, scegli il valore della ricetta per entrambe le opzioni e salva. I motori OCI meno recenti rifiutano le preferenze salvate. Aggiorna il motore o cancellale."
+        },
+        {
           "p": "Sotto In evidenza, la griglia ha 1, 2, 3 o 4 colonne in base alla larghezza disponibile e i riquadri passano a righe successive quando necessario. Elenca le collezioni dell’account; <strong>Nuove negli ultimi 30 giorni</strong> compare solo se il catalogo indica <code>newDays &gt; 0</code>, e <strong>Nuova collezione</strong> solo se l’ambito dell’account consente la scrittura."
         },
         {

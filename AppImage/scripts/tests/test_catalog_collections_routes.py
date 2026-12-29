@@ -40,6 +40,7 @@ ROUTE_HANDLERS = (
     "api_catalog_collections_create",
     "api_catalog_install_later",
     "api_catalog_queue_history",
+    "api_catalog_queue_startup",
     "api_catalog_collections_rename",
     "api_catalog_collections_delete",
     "api_catalog_collections_item",
@@ -152,6 +153,47 @@ class CollectionRoutes(unittest.TestCase):
                 # Without a token, the real guard must answer before the handler.
                 sample = path.replace("<int:collection_id>", "1")
                 self.assertEqual(self.call(method, sample).status_code, 401)
+
+    def test_startup_preferences_are_explicit_private_and_reversible(self):
+        import catalog_queue_history as log
+        alice, bob = self.add_user("alice"), self.add_user("bob")
+        path = "/api/catalog/collections/queue-startup"
+        default = {"onboot": None, "watchdog": None}
+        saved = {"onboot": False, "watchdog": True}
+        body = {"startup": saved, "previous": default}
+        def put(token, payload):
+            return self.call("PUT", path, token, json=payload)
+
+        self.assertEqual(self.call("GET", path).status_code, 401)
+        self.assertEqual(put(self.add_user("reader", "observer"), body).status_code, 403)
+        self.assertEqual(put(self.api_token("admin", "read_only"), body).status_code, 403)
+        for invalid in [dict(body, owner="other"), dict(body, previous={}), {"startup": saved},
+                        dict(body, startup=dict(saved, password="private")),
+                        dict(body, startup=dict(saved, onboot=0)), dict(body, startup={"watchdog": True}),
+                        dict(body, previous=dict(saved, watchdog="false"))]:
+            response = put(alice, invalid)
+            self.assertEqual(response.status_code, 400)
+            self.assertNotIn("private", response.get_data(as_text=True))
+        self.assertEqual(self.call("GET", path, alice).json["startup"], default)
+        for _ in range(2):
+            response = put(alice, body)
+            self.assertEqual(response.headers["Cache-Control"], "no-store")
+            self.assertEqual(response.json["startup"], saved)
+        self.assertEqual(self.call("GET", path, bob).json["startup"], default)
+        self.assertEqual(self.call("GET", path, alice).json["startup"], saved)
+        self.assertEqual(put(alice, {"previous": default, "startup": default}).status_code, 409)
+        batch = "custom:a,unattended:b"
+        owner = self.local_owner("alice")
+        self.assertEqual(log.startup_batch(owner, batch), "startup:01," + batch)
+        self.assertEqual(log.startup_batch(owner, "custom:b"), "custom:b")
+        self.assertEqual(log.startup_batch(self.local_owner("bob"), batch), batch)
+        self.assertEqual(log.startup_batch(collections.LOCAL_OWNER, batch), batch)
+        with self.assertRaises(collections.CollectionError):
+            log.startup(collections.LOCAL_OWNER, body)
+        self.assertEqual(put(alice, {"previous": saved, "startup": default}).status_code, 200)
+        self.assertEqual(log.startup_batch(owner, batch), batch)
+        with collections._connection() as db:
+            self.assertEqual(db.execute("SELECT count(*) FROM catalog_queue_startup").fetchone()[0], 0)
 
     def test_terminal_ticket_keeps_the_account_key_only_on_the_server(self):
         import secrets

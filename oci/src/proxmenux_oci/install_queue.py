@@ -86,11 +86,28 @@ def _check(inventory, key):
         raise InstallError(translate("An OCI application operation is in progress. Wait for it to finish and try again."))
 
 
+def _startup(raw):
+    """Optional account defaults for the unattended section only.
+
+    An older engine rejects the prefix as an invalid mode before planning.
+    Keep the original syntax when there are no saved choices.
+    """
+    if not raw.startswith("startup:"):
+        return {}, raw
+    prefix, _, batch = raw.partition(",")
+    match = re.fullmatch(r"startup:([01-])([01-])", prefix)
+    if not match or not any(pair.startswith("unattended:") for pair in batch.split(",")):
+        raise InstallError(translate("Invalid installation queue"))
+    return {key: flag == "1" for key, flag in zip(("onboot", "watchdog"), match.groups())
+            if flag != "-"}, batch
+
+
 def run(catalog, ui, raw):
     sys.path.insert(0, str(cli.PROJECT_ROOT / "remote"))
     import oci_catalog_installed as inventory
     import oci_instances
 
+    startup, raw = _startup(raw)
     plans = []
     used = set()
     for mode, slug, original in _selection(catalog, raw):
@@ -115,6 +132,9 @@ def run(catalog, ui, raw):
             template = copy.deepcopy(original)
             plan = build_deployment(template, _Defaults(), DEFAULT_MODE)
             plan["watchdog"] = cli.watchdog_default(template)
+            if startup and plan.get("execution_mode") == "one-shot":
+                raise InstallError(f"{slug}: {translate('Invalid installation queue')}")
+            plan.update(startup)
         if not plan["security"]["unprivileged"] or plan["security"]["relaxation_acknowledged"]:
             raise InstallError(f"{slug}: {translate('Invalid installation queue')}")
         if plan["vmid"] is not None:

@@ -161,3 +161,46 @@ def checkpoints(owner, batch, env, detached=None):
         env["PROXMENUX_QUEUE_FD"] = str(worker.fileno())
         threading.Thread(target=_watch_batch, args=(monitor, owner, entries, detached), daemon=True).start()
         yield (worker.fileno(),)
+
+
+def startup(owner, change=None):
+    """Two explicit account preferences, independent of wizard and history."""
+    from catalog_collections import LOCAL_OWNER
+    if not owner or owner == LOCAL_OWNER:
+        raise CollectionError("identity_required", 403)
+    fields = ("onboot", "watchdog")
+    if change is not None:
+        if set(change) != {"previous", "startup"} or any(
+                not isinstance(pair, dict) or set(pair) != set(fields)
+                or any(flag is not None and type(flag) is not bool for flag in pair.values())
+                for pair in change.values()):
+            raise CollectionError("invalid_body")
+    with _connection() as db:
+        db.execute("""CREATE TABLE IF NOT EXISTS catalog_queue_startup (
+            owner TEXT PRIMARY KEY, onboot INTEGER CHECK(onboot IN (0, 1)),
+            watchdog INTEGER CHECK(watchdog IN (0, 1)))""")
+        if change is not None:
+            db.execute("BEGIN IMMEDIATE")
+        row = db.execute("SELECT onboot, watchdog FROM catalog_queue_startup WHERE owner=?", (owner,)).fetchone()
+        current = {key: bool(row[key]) if row and row[key] is not None else None for key in fields}
+        if change is None or change["startup"] == current:
+            return current
+        if change["previous"] != current:
+            raise CollectionError("queue_changed", 409)
+        saved = change["startup"]
+        if all(value is None for value in saved.values()):
+            db.execute("DELETE FROM catalog_queue_startup WHERE owner=?", (owner,))
+        else:
+            db.execute("INSERT OR REPLACE INTO catalog_queue_startup (owner, onboot, watchdog) VALUES (?, ?, ?)",
+                       (owner, saved["onboot"], saved["watchdog"]))
+        return saved
+
+
+def startup_batch(owner, batch):
+    """Only Monitor adds the prefix, after validating the browser's plain batch."""
+    from catalog_collections import LOCAL_OWNER
+    if owner == LOCAL_OWNER or not any(pair.startswith("unattended:") for pair in batch.split(",")):
+        return batch
+    saved = startup(owner)
+    flags = "".join({None: "-", False: "0", True: "1"}[saved[key]] for key in ("onboot", "watchdog"))
+    return batch if flags == "--" else f"startup:{flags},{batch}"

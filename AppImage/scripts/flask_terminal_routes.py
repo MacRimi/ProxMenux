@@ -820,13 +820,18 @@ def script_websocket(ws, session_id):
         ws.send(error_msg)
         return
     
-    from catalog_queue_history import checkpoints
+    from catalog_queue_history import checkpoints, startup_batch
     queue_owner = None
     if relative == "catalog/run_item.sh" and params.get("KIND") == "oci-queue":
         if not owner:
             ws.send(json.dumps({"type": "error", "message": "Unauthorized"}))
             return
         queue_owner = owner
+        try:
+            batch = startup_batch(owner, params["ITEM"])
+        except Exception:
+            ws.send(json.dumps({"type": "error", "message": "Invalid installation queue"}))
+            return
 
     web_log_fd, web_log_path = tempfile.mkstemp(suffix='.log', prefix='proxmenux_web_')
     
@@ -836,6 +841,8 @@ def script_websocket(ws, session_id):
     env = _script_env(params, web_log_path, granted)
 
     script_started_at = time.monotonic()
+    if queue_owner:
+        env["ITEM"] = batch
     detached = threading.Event()
     with checkpoints(queue_owner, params.get("ITEM"), env, detached) as descriptors:
         script_process = subprocess.Popen(

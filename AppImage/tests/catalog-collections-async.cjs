@@ -416,6 +416,7 @@ function queueFixture(fetchApi) {
       if (!(index in values)) values[index] = initial
       return [values[index], value => { values[index] = typeof value === 'function' ? value(values[index]) : value }]
     },
+    QueueStartup: 'QueueStartup',
     useRef(initial) { return refs[refIndex++] ??= { current: initial } },
     useEffect(callback, deps) {
       const index = effectIndex++, previous = effects[index]
@@ -462,7 +463,8 @@ test('paused and interrupted queues require manual review before any section sta
 test('queue history and results are translated in all catalog languages', () => {
   for (const locale of ['de', 'en', 'es', 'fr', 'it', 'pt', 'ru', 'sk', 'sv']) {
     const { catalog } = JSON.parse(fs.readFileSync(path.join(root, 'messages', locale, 'common.json'), 'utf8'))
-    for (const key of ['history', 'pause', 'paused', 'resume', 'running', 'completed', 'failure', 'cancelled', 'interrupted']) {
+    for (const key of ['startup', 'recipeDefault', 'startupHelp', 'startupReload',
+      'history', 'pause', 'paused', 'resume', 'running', 'completed', 'failure', 'cancelled', 'interrupted']) {
       assert.ok(catalog.later[key]?.trim(), locale + ' lacks catalog.later.' + key)
     }
   }

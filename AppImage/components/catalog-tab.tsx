@@ -26,6 +26,7 @@ import { Label } from "./ui/label"
 import { cancelButtonClass } from "../lib/utils"
 import { Switch } from "./ui/switch"
 import { ScriptTerminalModal } from "./script-terminal-modal"
+import { QueueStartup } from "./catalog-queue-startup"
 import { QueueHistory, useQueueHistory } from "./catalog-queue-history"
 import { PlainLxcCreate } from "./plain-lxc-wizard"
 import { CloudVmCreate } from "./cloud-vm-wizard"
@@ -537,6 +538,7 @@ function InstallerQueue({ queue, items, onRun, blocked, attempts = [] }: {
           <section key={mode} className="grid gap-3 rounded-xl border border-border bg-card p-4">
             <h3 className="m-0 font-semibold">{t(`catalog.later.${mode}`)}</h3>
             <p className="m-0 text-sm text-muted-foreground">{t(`catalog.later.${mode}Help`)}</p>
+            {mode === "unattended" && <QueueStartup disabled={busy || !!blocked} />}
             {rows.map((entry, index) => {
               const item = byKey.get(entry.item_key)
               // History only suggests an action. Always launch from the current

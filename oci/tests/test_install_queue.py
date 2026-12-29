@@ -78,6 +78,39 @@ class InstallQueueTests(unittest.TestCase):
                 queue.run(self.catalog, self.ui, "custom:cyberchef,custom:it-tools")
             self.install.assert_called_once()
 
+    def test_saved_startup_is_reviewed_and_only_overrides_unattended(self):
+        def summary(template, plan):
+            return f"{plan.get('onboot')}/{plan.get('watchdog')}"
+
+        cli._deployment_summary_text.side_effect = summary
+        self.ui.review.return_value = False
+        with self.assertRaises(queue.UserCancelled):
+            queue.run(self.catalog, self.ui, "startup:01,unattended:it-tools,custom:cyberchef")
+        self.install.assert_not_called()
+        review = self.ui.review.call_args.args[0]
+        self.assertIn("it-tools\nFalse/True", review)
+        self.assertIn("cyberchef\nNone/None", review)
+        self.ui.review.return_value = True
+        with patch.object(cli, "watchdog_default", return_value=True):
+            for flags, boot, watchdog in (("1-", True, True), ("-0", None, False), ("00", False, False)):
+                self.assertEqual(queue.run(self.catalog, self.ui, "startup:" + flags + ",unattended:it-tools"), 0)
+                plan = self.install.call_args.args[2]
+                self.assertIs(plan.get("onboot"), boot)
+                self.assertIs(plan["watchdog"], watchdog)
+
+    def test_preferences_do_not_enable_other_answers_or_unsupported_apps(self):
+        for batch in ("startup:1,unattended:it-tools", "startup:xx,unattended:it-tools",
+                      "startup:11,custom:it-tools", "startup:11,unattended:oscam",
+                      "startup:11,unattended:immich", "startup:11,unattended:tailscale-gateway",
+                      "startup:11,startup:00,unattended:it-tools", "startup:11,password:secret"):
+            with self.subTest(batch=batch), self.assertRaises(InstallError):
+                queue.run(self.catalog, self.ui, batch)
+        with patch.object(queue, "build_deployment", return_value={"execution_mode": "one-shot"}):
+            with self.assertRaises(InstallError):
+                queue.run(self.catalog, self.ui, "startup:11,unattended:it-tools")
+        self.install.assert_not_called()
+        self.ui.review.assert_not_called()
+
     def test_prepare_all_then_run_in_section_order(self):
         value = 'unattended:cyberchef,custom:it-tools,unattended:homepage,custom:stirling-pdf'
         self.assertEqual(queue.run(self.catalog, self.ui, value), 0)
