@@ -11,6 +11,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "remote"))
 
+import oci_host_mounts as host_mounts
 import oci_nested_mounts as nested
 import oci_runtime_settings as runtime_settings
 import oci_stack_replay
@@ -22,10 +23,24 @@ mp1: /mnt/pve,mp=/source,backup=0,ro=1
 mp2: /mnt/backups,mp=/backups,backup=0
 unprivileged: 1
 """
-READ_WRITE = "lxc.mount.entry: /mnt/backups backups none rbind,rslave,create=dir 0 0"
-READ_ONLY = "lxc.mount.entry: /mnt/pve source none rbind,rslave,ro,create=dir 0 0"
+READ_WRITE = "lxc.mount.entry: /mnt/backups backups none rbind,rslave,optional,create=dir 0 0"
+READ_ONLY = "lxc.mount.entry: /mnt/pve source none rbind,rslave,ro,optional,create=dir 0 0"
 HOOK = ("lxc.hook.mount: /bin/sh -c 'mount -o remount,bind,ro=recursive "
         "\"$LXC_ROOTFS_MOUNT/source\"'")
+
+
+def setUpModule():
+    table = patch.object(host_mounts, "MOUNTINFO")
+    table.start().read_text.return_value = ""
+    unittest.addModuleCleanup(table.stop)
+
+
+def mounted(*points):
+    """The host mounts, on top of a root and a MergerFS pool at /tank."""
+    table = "1 0 0:1 / / rw - ext4 /dev/example rw\n2 1 0:2 / /tank rw - fuse.mergerfs pool rw\n"
+    table += "".join(f"{number} 1 0:{number} / {point} rw - zfs pool/data rw\n"
+                     for number, point in enumerate(points, 3))
+    return patch.object(host_mounts, "MOUNTINFO", **{"read_text.return_value": table})
 
 
 def lines(config):
@@ -51,6 +66,23 @@ class LinesTests(unittest.TestCase):
     def test_a_path_that_would_break_the_entry_keeps_the_plain_mount_point(self):
         for source in ("/mnt/it's", "/mnt/a$b", "/mnt/a`b", '/mnt/a"b', "/mnt/a\\040b"):
             self.assertEqual(lines(f"mp0: {source},mp=/data,backup=0\n"), [], source)
+
+    def test_a_directory_the_container_cannot_reach_does_not_stop_its_start(self):
+        for line in (READ_WRITE, READ_ONLY):
+            self.assertIn("optional", line.split()[4].split(","))
+
+    def test_an_entry_that_brings_mounts_inside_stops_the_start(self):
+        with mounted("/data/files/photos", "/tank/disk"):
+            self.assertNotIn("optional", lines("mp0: /data/files,mp=/files\n")[0])
+            self.assertNotIn("optional", lines("mp0: /tank,mp=/files\n")[0])
+            for source in ("/tank/share", "/data/files/photos", "/data/files2"):
+                self.assertIn("optional", lines(f"mp0: {source},mp=/files\n")[0], source)
+
+    def test_an_entry_below_another_one_stops_the_start(self):
+        # Left out, the application would use /pool/media instead of its directory.
+        first, second = lines("mp0: /pool,mp=/data\nmp1: /other/media,mp=/data/media\n")
+        self.assertIn("optional", first)
+        self.assertNotIn("optional", second)
 
     def test_a_directory_goes_before_the_ones_mounted_inside_it(self):
         config = "mp0: /mnt/pve/media,mp=/data/media,backup=0\nmp1: /mnt/pve,mp=/data,backup=0\n"
@@ -78,6 +110,18 @@ class CheckTests(unittest.TestCase):
     def test_a_read_only_entry_without_its_hook_is_refused(self):
         with self.assertRaises(ValueError):
             nested.check(self.config(READ_ONLY))
+
+    def test_the_entries_of_an_earlier_version_are_accepted(self):
+        earlier = self.config(*(line.replace(",optional", "") for line in (READ_WRITE, READ_ONLY, HOOK)))
+        nested.check(earlier)
+        self.assertFalse(nested.stale(earlier))
+        self.assertEqual(nested.without(earlier), self.config())
+
+    def test_what_the_host_mounts_later_does_not_change_the_check(self):
+        config = self.config(READ_WRITE, READ_ONLY, HOOK)
+        with mounted("/mnt/pve/nas"):
+            nested.check(config)
+            self.assertFalse(nested.stale(config))
 
     def test_a_repeated_entry_is_refused(self):
         with self.assertRaises(ValueError):
@@ -117,6 +161,10 @@ class FollowTests(unittest.TestCase):
     def test_writing_them_again_changes_nothing(self):
         once = self.follow(CONFIG)
         self.assertEqual(self.follow(once), once)
+
+    def test_the_entries_of_an_earlier_version_become_optional(self):
+        once = self.follow(CONFIG)
+        self.assertEqual(self.follow(once.replace(",optional", "")), once)
 
     def test_the_lines_of_a_removed_mount_point_go_with_it(self):
         once = self.follow(CONFIG)
