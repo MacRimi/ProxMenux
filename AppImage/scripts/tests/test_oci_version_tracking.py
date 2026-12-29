@@ -161,5 +161,143 @@ class VersionTrackingTests(unittest.TestCase):
         self.assertTrue(payload["installed"].startswith("2026.8.5"))
 
 
+class StackReleaseTests(unittest.TestCase):
+    """The monitor, the app test and Update must name the same release."""
+    MAIN, WORKER = 130, 131
+    OLD = "ghcr.io/goauthentik/server:2026.5.10"
+    NEW = "ghcr.io/goauthentik/server:2026.11.0"
+    DIGESTS = {OLD: "sha256:" + "11" * 32, REFERENCE: INSTALLED, NEXT: PUBLISHED, NEW: "sha256:" + "22" * 32}
+
+    def setUp(self):
+        self.sidecar = {"apps": [{"id": "test", "installed_via": "oci_image", "state": {}}]}
+        self.records = {}
+        self.tags = [oci_installation_state.image_tag(tag) for tag in self.DIGESTS]
+        self.listed, self.asked = [], []
+        self.failure = None
+
+        def tags(repository):
+            self.listed.append(repository)
+            if self.failure == "tags":
+                raise RuntimeError("The registry could not be reached.")
+            return self.tags
+
+        def resolve(module, reference, architecture, known=None):
+            self.asked.append(reference)
+            if self.failure == reference:
+                raise RuntimeError("The registry could not be reached.")
+            digest = reference.split("@")[-1] if "@" in reference else self.DIGESTS[reference]
+            return {"manifest_digest": digest, "layers": [digest]}
+
+        for item in (patch.object(lxc_apps, "_read_oci_record", side_effect=lambda n: self.records.get(n)),
+                     patch.object(lxc_apps, "_oci_operation_running", return_value=False),
+                     patch.object(lxc_apps, "_read_sidecar", return_value=self.sidecar),
+                     patch.object(lxc_apps, "_write_sidecar"), patch.object(lxc_apps, "_retry_oci_registry"),
+                     patch.object(lxc_apps, "_oci_catalog_icons", return_value={}),
+                     patch.object(lxc_apps, "_oci_state_module", return_value=oci_installation_state),
+                     patch.object(lxc_apps, "_oci_resolve", side_effect=resolve),
+                     patch.object(oci_installation_state, "catalog_image_change", return_value=None),
+                     patch.object(oci_installation_state, "list_tags", side_effect=tags)):
+            item.start()
+            self.addCleanup(item.stop)
+
+    def install(self, main, worker):
+        for vmid, name, reference in [(self.MAIN, "server", main), (self.WORKER, "worker", worker)]:
+            template = {"container_contract": {"image": {"reference": reference}}, "lifecycle": TEMPLATE["lifecycle"]}
+            self.records[vmid] = {"vmid": vmid, "status": "installed", "template": template,
+                                  "stack_member": {"name": name, "primary_vmid": self.MAIN},
+                                  "observed": {"image": {"manifest_digest": self.DIGESTS[reference]}}}
+        self.records[self.MAIN]["stack"] = {"members": [{"vmid": n} for n in self.records], "template": TEMPLATE}
+
+    def check(self):
+        self.listed.clear()
+        self.asked.clear()
+        return lxc_apps.check_app(self.MAIN, "test", force=True, notify=False)["apps"][0]["state"]
+
+    def test_only_the_older_worker_moves_then_both_take_the_next_branch(self):
+        self.install(NEXT, self.OLD)
+        for _ in range(2):
+            result = self.check()
+            self.assertFalse(result["image_update_available"])
+            self.assertIsNone(result["latest_tag"])
+            self.assertTrue(result["update_available"])
+            self.assertEqual(result["changed_members"][0]["version"], "2026.8.7")
+            self.assertEqual(self.listed, ["ghcr.io/goauthentik/server"])
+            self.assertNotIn(self.NEW, self.asked)
+        self.assertEqual(lxc_apps._test_oci_image(self.MAIN)[2:], ("2026.8.7", None, False))
+        self.assertNotIn(self.NEW, self.asked)
+        self.install(NEXT, NEXT)
+        result = self.check()
+        self.assertEqual(result["latest_reference"], self.NEW)
+        self.assertEqual(result["members"][str(self.WORKER)]["latest_reference"], self.NEW)
+        self.assertEqual(len(self.listed), 1)
+
+    def test_newer_worker_stays_on_its_branch_and_is_not_announced(self):
+        self.install(REFERENCE, NEXT)
+        result = self.check()
+        self.assertEqual(result["latest_reference"], NEXT)
+        self.assertEqual(result["changed_members"], [])
+        self.assertNotIn(self.NEW, self.asked)
+
+    def test_an_older_worker_invalidates_the_previously_announced_branch_on_retry(self):
+        self.install(NEXT, NEXT)
+        self.assertEqual(self.check()["latest_reference"], self.NEW)
+        self.install(NEXT, self.OLD)
+        self.failure = "tags"
+        failure = self.check()
+        self.assertTrue(failure["registry_retry"])
+        self.assertFalse(failure.get("update_available"))
+        self.assertIsNone(failure.get("latest_reference"))
+        self.failure = None
+        self.assertFalse(self.check()["image_update_available"])
+
+    def test_an_alias_uses_the_same_tag_list_for_both_following_releases(self):
+        with patch.dict(self.DIGESTS, {NEXT: INSTALLED}):
+            self.install(REFERENCE, REFERENCE)
+            result = self.check()
+        self.assertEqual(len(self.listed), 1)
+        self.assertEqual(result["latest_reference"], self.NEW)
+        self.assertEqual(result["members"][str(self.WORKER)]["latest_reference"], self.NEW)
+
+    def test_a_retagged_worker_also_invalidates_the_plan_without_a_digest_change(self):
+        self.install(NEXT, NEXT)
+        self.check()
+        self.install(NEXT, self.OLD)
+        self.records[self.WORKER]["observed"]["image"]["manifest_digest"] = PUBLISHED
+        self.failure = "tags"
+        self.assertIsNone(self.check().get("latest_reference"))
+
+    def test_registration_changed_while_checking_discard_then_retry(self):
+        self.install(NEXT, REFERENCE)
+
+        def moved(repository):
+            self.install(NEXT, NEXT)
+            return self.tags
+
+        with patch.object(oci_installation_state, "list_tags", side_effect=moved):
+            self.assertEqual(self.check(), {})
+        self.assertEqual(self.check()["latest_reference"], self.NEW)
+
+    def test_a_secondary_preview_does_not_list_tags_or_choose_a_release(self):
+        self.install(NEXT, self.OLD)
+        preview = lxc_apps._test_oci_image(self.WORKER)
+        self.assertEqual(preview[0], "2026.5.10")
+        self.assertIsNone(preview[2])
+        self.assertEqual(self.listed, [])
+
+    def test_incomplete_stack_identity_does_not_select_another_members_release(self):
+        record = {"stack": {"members": [{"vmid": self.WORKER}]}}
+        self.assertIsNone(lxc_apps._oci_stack_check(record, {}))
+        self.assertEqual(self.listed, [])
+
+    def test_tag_changes_at_the_registry_do_not_restore_a_different_target(self):
+        self.install(REFERENCE, REFERENCE)
+        self.assertEqual(self.check()["latest_reference"], NEXT)
+        self.tags.remove("2026.8.7")
+        self.failure = self.NEW
+        result = self.check()
+        self.assertTrue(result["registry_retry"])
+        self.assertIsNone(result.get("latest_reference"))
+
+
 if __name__ == "__main__":
     unittest.main()

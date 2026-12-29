@@ -11,7 +11,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "src"), str(ROOT / "remote")]
@@ -194,9 +194,12 @@ class FirstSeenAge(unittest.TestCase):
         when = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=days_ago)
         return {"first_seen": when.isoformat(), "registry_digest": candidate(char)["registry_digest"], "release": None}
 
-    def save(self, seen, installed=INSTALLED["manifest_digest"], installation="install-1"):
-        (self.root / "120" / management.RELEASE_DELAY_FILE).write_text(json.dumps(
-            {"installation_id": installation, "installed": installed, "seen": seen}))
+    def save(self, seen, installed=INSTALLED["manifest_digest"], installation="install-1",
+             reference="repo/app:latest", vmid=120):
+        saved = {"installation_id": installation, "installed": installed, "seen": seen}
+        if reference is not None:
+            saved["reference"] = reference
+        (self.root / str(vmid) / management.RELEASE_DELAY_FILE).write_text(json.dumps(saved))
 
     def check(self):
         pins = {}
@@ -263,6 +266,75 @@ class FirstSeenAge(unittest.TestCase):
         self.assertIs(self.check()[0], True)
         self.save({digest("b"): self.seen("b", 9)}, installation="install-0")
         self.assertIs(self.check()[0], True)
+
+    def test_an_older_file_without_a_reference_starts_the_wait_again(self):
+        self.save({digest("b"): self.seen("b", 8)}, reference=None)
+        self.answer = candidate("b")
+        self.assertEqual(self.check(), (True, {}))
+        self.assertEqual(self.store()["reference"], "repo/app:latest")
+        first = self.store()
+        self.assertEqual(self.check(), (True, {}))
+        self.assertEqual(self.store(), first)
+
+    def test_an_unreadable_history_or_a_broken_entry_cannot_authorize_an_update(self):
+        path = self.root / "120" / management.RELEASE_DELAY_FILE
+        self.answer = candidate("c")
+        for broken in (None, [], "truncated"):
+            with self.subTest(broken=broken):
+                if broken == "truncated":
+                    path.write_text('{"seen":')
+                else:
+                    self.save({digest("b"): self.seen("b", 9), digest("c"): broken})
+                self.assertEqual(self.check(), (True, {}))
+                self.assertEqual(set(self.store()["seen"]), {digest("c")})
+
+    def test_returning_to_the_same_image_under_a_different_tag_starts_a_new_wait(self):
+        self.answer = candidate("b")
+        self.assertEqual(self.check(), (True, {}))
+        old = self.store()
+        old["seen"][digest("b")]["first_seen"] = self.seen("b", 8)["first_seen"]
+        (self.root / "120" / management.RELEASE_DELAY_FILE).write_text(json.dumps(old))
+
+        # Between scheduled runs, try a different image and return to the
+        # original digest through another tag. Both are valid manual choices.
+        ui = Mock()
+        ui.review.return_value = True
+        with patch.object(state, "catalog_version_tracking", return_value=None):
+            for tag, image in (("testing", candidate("d")), ("stable", INSTALLED)):
+                ui.ask.return_value = tag
+                self.answer = image
+                args = management._select_update_tag(ui, self.record, b"arch: amd64\n")
+                self.assertEqual(args[-1], tag)
+                state.with_image_reference(self.record["template"], state.manual_tag_reference(self.record, tag))
+                self.record["observed"]["image"] = dict(image)
+
+        self.answer = candidate("c")
+        self.lookups.clear()
+        self.assertEqual(self.check(), (True, {}))
+        self.assertEqual(self.lookups, ["repo/app:stable"])
+        self.assertEqual(set(self.store()["seen"]), {digest("c")})
+        self.assertEqual(self.check(), (True, {}))
+        self.save({digest("c"): self.seen("c", 8)}, reference="repo/app:stable")
+        self.assertEqual(self.check(), (False, {120: (candidate("c")["registry_digest"], None)}))
+
+    def test_only_the_stack_member_whose_reference_changed_restarts_its_wait(self):
+        self.record["stack"] = {"members": [{"vmid": 120}, {"vmid": 121}]}
+        member = dict(self.record, vmid=121, installation_id="install-2",
+                      template={"container_contract": {"image": {"reference": "repo/db:stable"}}})
+        del member["stack"]
+        (self.root / "121").mkdir()
+        oci_instances.read.side_effect = lambda root, vmid: self.record if vmid == 120 else member
+        self.save({digest("b"): self.seen("b", 9)})
+        self.save({digest("b"): self.seen("b", 9)}, installation="install-2", reference="repo/db:latest", vmid=121)
+        self.answer = candidate("c")
+        self.assertEqual(self.check(), (True, {120: (candidate("b")["registry_digest"], None)}))
+        self.assertNotIn("repo/db@" + candidate("b")["registry_digest"], self.lookups)
+
+    def test_a_new_followed_release_keeps_older_candidates_of_the_same_installed_tag(self):
+        self.save({digest("b"): dict(self.seen("b", 9), release="repo/app:2")})
+        state.update_references.return_value = {120: "repo/app:3"}
+        self.answer = candidate("c")
+        self.assertEqual(self.check(), (False, {120: (candidate("b")["registry_digest"], "repo/app:2")}))
 
     def test_the_same_image_in_the_docker_format_is_not_a_new_one(self):
         self.answer = candidate("d", created=INSTALLED["created"], layers=INSTALLED["layers"])

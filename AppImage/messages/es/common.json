@@ -1,6 +1,9 @@
 {
   "catalog": {
     "later": {
+      "selectApps": "Seleccionar aplicaciones OCI para la cola",
+      "selectAll": "Seleccionar todas",
+      "noneEligible": "No hay más aplicaciones compatibles con la cola personalizada.",
       "title": "Instalar más tarde",
       "help": "Al instalar todo, primero se ejecutan las instalaciones personalizadas. Si cancelas o hay un fallo, las aplicaciones pendientes siguen en la cola.",
       "custom": "Instalación personalizada",
@@ -1662,6 +1665,7 @@
       "editCopy": "Editar copia",
       "browse": "Explorar /etc",
       "configHint": "Solo para LXC sin privilegios con Python 3. Edita archivos UTF-8 completos de hasta 64 KiB (.conf, .cfg, .ini, .toml). Cada vez que guardes se crea un backup en /root. Los servicios no se reinician.",
+      "filterFolder": "Filtrar nombres en esta carpeta",
       "configError": "No se puede abrir esta ruta. Comprueba el contenedor, Python 3, el tipo de archivo y los permisos.",
       "confirmSave": "¿Reemplazar {path} como root en el CT {vmid}?",
       "saved": "Guardado. La versión anterior está en {backup}.",
@@ -7495,6 +7499,12 @@
       "enable": "Activar el temporizador de Lynis",
       "disable": "Desactivar el temporizador de Lynis",
       "schedule": "El cambio afecta a lynis.timer ahora y al arrancar. El horario se define en el contenedor. Al desactivarlo, el análisis en curso continúa.",
+      "scan": "Ejecutar Lynis ahora",
+      "scanHint": "Se iniciará lynis.service una vez sin cambiar su temporizador. El análisis puede tardar varios minutos y sustituye el informe local.",
+      "scanning": "Análisis en curso",
+      "idle": "En reposo",
+      "noService": "Servicio de Lynis no disponible",
+      "scanFailed": "Consulta journalctl -u lynis.service en el LXC.",
       "active": "Activo y habilitado",
       "inactive": "Inactivo y deshabilitado",
       "partial": "Revisa la configuración de arranque",
@@ -8814,6 +8824,7 @@
       "started": "Inicio estimado el {date}",
       "vzstart": "Tarea de inicio de PVE",
       "vzreboot": "Tarea de reinicio de PVE",
+      "journalNoStop": "El arranque anterior terminó sin una marca de cierre del journal. También puede ocurrir al forzar el apagado.",
       "nodeBoot": "El nodo se ha reiniciado",
       "note": "El contador de memoria corresponde al cgroup actual. Los cambios se comparan con el mismo VMID de la auditoría de referencia. Que una tarea coincida con el inicio no demuestra la causa."
     },

@@ -131,8 +131,11 @@ def cached(root=instances.ROOT, configs=Path('/etc/pve/lxc'), now=None, apps=APP
             checked_members = state.get('members') if isinstance(state.get('members'), dict) else {}
             for member in app['members']:
                 saved = checked_members.get(str(member['vmid']))
-                if (member['vmid'] != app['vmid'] and isinstance(saved, dict) and saved.get('installed_digest')
-                        and saved['installed_digest'] != member['image']['manifest_digest']):
+                if member['vmid'] == app['vmid'] or not isinstance(saved, dict):
+                    continue
+                if saved.get('installed_digest') and saved['installed_digest'] != member['image']['manifest_digest']:
+                    raise ValueError('Unusable result')
+                if saved.get('image_reference') and moved_reference(saved['image_reference']) != member['reference']:
                     raise ValueError('Unusable result')
             result['checked'] = True
             if state['update_available']:

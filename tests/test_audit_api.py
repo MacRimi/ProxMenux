@@ -147,6 +147,50 @@ class AuditApiTests(unittest.TestCase):
             run.return_value = {"bans": ["192.0.2.1"]}
             self.client.post(path, json=dict(body, action="inspect", confirm=False))
             self.assertEqual(log.call_count, 1)
+            scan = dict(body, action="scan")
+            for bad in (dict(scan, confirm=False), dict(scan, unit="other.service")):
+                self.assertEqual(self.client.post(path, json=bad).status_code, 400)
+            run.return_value = {"result": "submitted"}
+            self.assertEqual(self.client.post(path, json=scan).json["result"], "submitted")
+            log.assert_called_with("lxc.tools", "fixture", "LXC 101",
+                                   {"action": "scan", "result": "submitted"}, ok=True)
+            run.assert_called_with("fixture", 101, "a" * 64, "scan")
+            for result in ("busy", "noService"):
+                run.return_value = {"result": result}
+                self.assertEqual(self.client.post(path, json=scan).json["result"], result)
+                log.assert_called_with("lxc.tools", "fixture", "LXC 101",
+                                       {"action": "scan", "result": result}, ok=False)
+
+    def test_lxc_tools_lynis_scan_is_explicit_and_independent_of_timer(self):
+        tools = self.routes.audit_lxc_tools
+        writes = []
+
+        def read(argv):
+            if argv[1] != "show":
+                writes.append(argv)
+                return ""
+            if argv[-1] == "lynis.service":
+                return f"LoadState={load}\nActiveState={active}\nUnitFileState=static\n"
+            return "LoadState=not-found\nActiveState=inactive\n"
+
+        for load, active, status, result in (
+                ("not-found", "inactive", "missing", "noService"),
+                ("masked", "inactive", "unknown", "noService"),
+                ("loaded", "<unknown>", "unknown", "noService"),
+                ("loaded", "active", "scanning", "busy"),
+                ("loaded", "activating", "scanning", "busy"),
+                ("loaded", "deactivating", "scanning", "busy"),
+                ("loaded", "inactive", "idle", "submitted"),
+                ("loaded", "failed", "failed", "submitted")):
+            with self.subTest(load=load, active=active):
+                writes.clear()
+                row = tools._execute(read, "inspect")
+                self.assertEqual(row["lynis"], status)
+                self.assertEqual(row["timer"], "missing")
+                self.assertEqual(writes, [])
+                self.assertEqual(tools._execute(read, "scan"), {"result": result})
+                self.assertEqual(writes, [("/usr/bin/systemctl", "start", "--no-block", "lynis.service")]
+                                 if result == "submitted" else [])
 
     def test_lxc_tools_validate_bans_and_never_repeat_install(self):
         tools = self.routes.audit_lxc_tools
@@ -157,6 +201,8 @@ class AuditApiTests(unittest.TestCase):
             self.assertIsNone(parse(bad))
         from unittest.mock import Mock
         for state, action, result in (
+                (["pending"], "scan", "busy"),
+                (["unknown"], "scan", "busy"),
                 (["missing", "active", "active"], "install", "unchanged"),
                 (["pending", "missing", "inactive"], "install", "busy"),
                 (["missing", "inactive", "active"], "enable", "unchanged"),
@@ -180,6 +226,41 @@ class AuditApiTests(unittest.TestCase):
             self.assertEqual(read.call_count, 2)
             self.assertIn("--no-block", read.call_args.args[0])
             self.assertIn("--property=TimeoutStartSec=15min", read.call_args.args[0])
+
+    def test_lxc_tools_live_bans_grouped_by_jail_from_one_sample(self):
+        tools = self.routes.audit_lxc_tools
+        sample = "[{'ssh': ['192.0.2.1/32']}, {'other': ['2001:db8::1', '192.0.2.1']}, {'empty': []}]\n"
+        self.assertEqual(tools.audit_lxc._jail_counts(sample), (3, 3))
+        with patch.object(tools.native, "_scan_reservation"), patch.object(tools.native, "_guard"), \
+                patch.object(tools.audit_lxc, "_verify", return_value=("debian", "unprivileged: 1")), \
+                patch.object(tools.guest_exec, "status", return_value=(True, "2")), \
+                patch.object(tools, "_state", return_value="active") as state, \
+                patch.object(tools.audit_lxc, "_read") as read:
+            def inspect(text):
+                read.reset_mock()
+                read.side_effect = ["ID=debian\n", text]
+                result = tools.run("node", 101, "a" * 64, "inspect")
+                self.assertEqual([call.args[1] for call in read.call_args_list],
+                                 [tools.audit_lxc._RELEASE, ("/usr/bin/fail2ban-client", "banned")])
+                return result
+
+            row = inspect(sample)
+            self.assertEqual(row["bans"], ["192.0.2.1", "2001:db8::1"])
+            self.assertEqual(row["jails"], [
+                {"name": "ssh", "bans": ["192.0.2.1"]},
+                {"name": "other", "bans": ["192.0.2.1", "2001:db8::1"]},
+                {"name": "empty", "bans": []}])
+            self.assertEqual(inspect("[]\n")["jails"], [])
+            for invalid in ("[{'a': ['192.0.2.1']}, {'b': ['bad']}]\n", "[{'a': []}, {'a': []}]\n",
+                            "[{'<bad>': []}]\n", sample.rstrip(), tools.native.ProbeError("timeout")):
+                row = inspect(invalid)
+                self.assertIsNone(row["jails"])
+                self.assertIsNone(row["bans"])
+            state.return_value = "inactive"
+            read.reset_mock()
+            read.side_effect = ["ID=debian\n"]
+            self.assertIsNone(tools.run("node", 101, "a" * 64, "inspect")["jails"])
+            self.assertEqual(read.call_count, 1)
 
     def test_lxc_tools_refuse_privileged_changed_busy_or_stopped_container(self):
         tools = self.routes.audit_lxc_tools

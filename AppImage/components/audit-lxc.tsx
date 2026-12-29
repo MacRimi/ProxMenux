@@ -87,8 +87,8 @@ export function AuditLxc({ vm, onClose, onRun }: { vm: boolean; onClose: () => v
   )
 }
 
-type ToolAction = "install" | "enable" | "disable"
-type Inspection = { writable: boolean; job: string; fail2ban: string; timer: string; bans: string[] | null }
+type ToolAction = "install" | "enable" | "disable" | "scan"
+type Inspection = { writable: boolean; job: string; fail2ban: string; timer: string; lynis?: string; bans: string[] | null }
 type ToolResult = { result: string } | Inspection
 
 // The live view never enters the assessment, report or session cache.
@@ -143,7 +143,7 @@ export function LxcTools({ onClose }: { onClose: () => void }) {
       </DialogHeader>
       {confirm ? <>
         <p className="text-sm break-words">LXC {confirm.item.vmid} · {confirm.item.name} — {label(confirm.action)}</p>
-        <p className="text-sm text-muted-foreground">{label(confirm.action === "install" ? "risk" : "schedule")}</p>
+        <p className="text-sm text-muted-foreground">{label(confirm.action === "install" ? "risk" : confirm.action === "scan" ? "scanHint" : "schedule")}</p>
         <DialogFooter>
           <Button variant="outline" onClick={() => setConfirm(null)}>{t("actions.cancel")}</Button>
           <Button className="whitespace-normal h-auto" onClick={() => run(confirm.item, confirm.action)}>{label(confirm.action)}</Button>
@@ -163,12 +163,15 @@ export function LxcTools({ onClose }: { onClose: () => void }) {
                 </Button>
               </div>
               {row && ("result" in row ? <p role="status">{label(row.result)}</p> : <>
-                <p>Fail2ban · {label(row.fail2ban)} · {label("bans")} {row.bans?.length ?? "—"}</p>
+                <Fail2banStatus {...row} />
                 <p>lynis.timer · {label(row.timer)}</p>
+                {row.lynis && <p>lynis.service · {label(row.lynis)}</p>}
+                {row.lynis === "failed" && <p role="alert">{label("scanFailed")}</p>}
                 {row.job === "failed" && <p role="alert">{label("jobFailed")}</p>}
                 {row.job === "pending" ? <p>{label("pending")}</p> : row.writable &&
                   <div className="flex flex-wrap gap-2">
                     {row.fail2ban !== "active" && button("install")}
+                    {row.job !== "unknown" && (row.lynis === "idle" || row.lynis === "failed") && button("scan")}
                     {row.timer !== "missing" && row.timer !== "unknown" && <>
                       {row.timer !== "active" && button("enable")}
                       {row.timer !== "inactive" && button("disable")}
@@ -185,4 +188,29 @@ export function LxcTools({ onClose }: { onClose: () => void }) {
       </>}
     </DialogContent>
   </Dialog>
+}
+
+// Only the live tools view receives jail names and addresses. Older Monitor
+// versions return the unique addresses without a breakdown.
+export function Fail2banStatus({ fail2ban, bans, jails }: {
+  fail2ban: string
+  bans: string[] | null
+  jails?: { name: string; bans: string[] }[] | null
+}) {
+  const t = useT()
+  const blocked = t("audit.tools.bans")
+  const protections = t("securityPage.fail2ban.jails")
+  return <>
+    <p>Fail2ban · {t(`audit.tools.${fail2ban}`)} · {blocked} {bans?.length ?? "—"}</p>
+    {jails && (jails.length === 0 ? <p>{protections} 0</p> :
+      <details>
+        <summary className="cursor-pointer">{protections} ({jails.length})</summary>
+        <ul className="max-h-48 space-y-1 overflow-y-auto break-all pl-3">
+          {jails.map(jail => <li key={jail.name}>
+            <strong>{jail.name}</strong> · {blocked} {jail.bans.length}
+            {!!jail.bans.length && <p className="text-muted-foreground">{jail.bans.join(", ")}</p>}
+          </li>)}
+        </ul>
+      </details>)}
+  </>
 }

@@ -1,6 +1,9 @@
 {
   "catalog": {
     "later": {
+      "selectApps": "OCI-Apps für die Warteschlange auswählen",
+      "selectAll": "Alle auswählen",
+      "noneEligible": "Keine weiteren Apps für die benutzerdefinierte Warteschlange verfügbar.",
       "title": "Später installieren",
       "help": "Bei der Installation aller Apps sind zuerst die benutzerdefinierten Installationen an der Reihe. Nach Abbruch oder Fehler bleiben ausstehende Apps in der Warteschlange.",
       "custom": "Benutzerdefinierte Installation",
@@ -1509,6 +1512,7 @@
       "editCopy": "Kopie bearbeiten",
       "browse": "/etc durchsuchen",
       "configHint": "Nur für unprivilegierte LXC mit Python 3. Bearbeiten Sie vollständige UTF-8-Dateien bis 64 KiB (.conf, .cfg, .ini, .toml). Beim Speichern wird eine Sicherung in /root angelegt. Dienste werden nicht neu gestartet.",
+      "filterFolder": "Namen in diesem Ordner filtern",
       "configError": "Pfad kann nicht geöffnet werden. Prüfen Sie Container, Python 3, Dateityp und Berechtigungen.",
       "confirmSave": "{path} als root im CT {vmid} ersetzen?",
       "saved": "Gespeichert. Die vorherige Version liegt unter {backup}.",
@@ -7342,6 +7346,12 @@
       "enable": "Lynis-Timer aktivieren",
       "disable": "Lynis-Timer deaktivieren",
       "schedule": "Die Änderung gilt für lynis.timer sofort und beim Systemstart. Der Zeitplan liegt im Container. Laufende Prüfungen werden beim Deaktivieren fortgesetzt.",
+      "scan": "Lynis jetzt ausführen",
+      "scanHint": "Startet lynis.service einmalig, ohne den Timer zu ändern. Die Prüfung kann mehrere Minuten dauern und ersetzt den lokalen Bericht.",
+      "scanning": "Prüfung läuft",
+      "idle": "Inaktiv",
+      "noService": "Lynis-Dienst nicht verfügbar",
+      "scanFailed": "Prüfen Sie journalctl -u lynis.service im LXC.",
       "active": "Aktiv und aktiviert",
       "inactive": "Inaktiv und deaktiviert",
       "partial": "Starteinstellungen prüfen",
@@ -8655,6 +8665,7 @@
       "started": "Geschätzter Start {date}",
       "vzstart": "PVE-Startaufgabe",
       "vzreboot": "PVE-Neustartaufgabe",
+      "journalNoStop": "Beim vorherigen Start fehlt die Stoppmeldung des Journals. Das kann auch nach einem erzwungenen Stopp vorkommen.",
       "nodeBoot": "Host neu gestartet",
       "note": "Der OOM-Zähler gilt für die aktuelle cgroup. Verglichen wird dieselbe VMID mit der Referenzprüfung. Eine zeitliche Übereinstimmung mit einer Aufgabe belegt keine Ursache."
     },

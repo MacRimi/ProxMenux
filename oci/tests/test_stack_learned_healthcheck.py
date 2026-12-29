@@ -167,9 +167,22 @@ class Checking(unittest.TestCase):
             stack.healthcheck(4800)
         self.assertEqual(probe.calls[-1][-1], "http://10.77.20.30:9200/")
 
+    def test_running_member_does_not_pass_while_lxc_is_stopping(self):
+        stack = adapter()
+        stack.learned = {"4800": dict(native.member_tx.RUNNING_CHECK, stability_seconds=0)}
+        with patch.object(stack, "is_running", return_value=True), \
+                patch.object(native.member_tx, "init_ended", return_value=True), \
+                patch.object(native.member_tx, "space_note", return_value=""), \
+                patch.object(native.member_tx.gpu_devices, "validate_runtime"), \
+                self.assertRaisesRegex(native.NotReady, "stopped"):
+            stack.service_ready(4800)
+
     def test_a_running_check_waits_for_the_member_to_keep_running(self):
         stack = adapter()
         stack.learned = {"4800": dict(native.member_tx.RUNNING_CHECK)}
+        ended = patch.object(native.member_tx, "init_ended", return_value=False)
+        ended.start()
+        self.addCleanup(ended.stop)
         clock = iter(range(0, 1000, 5))
         with patch.object(stack, "is_running", side_effect=[True, True, False]), \
                 patch.object(native.time, "monotonic", side_effect=lambda: next(clock)), \

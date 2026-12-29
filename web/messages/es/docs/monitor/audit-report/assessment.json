@@ -22,10 +22,16 @@
           "p": "<strong>Ejecutar evaluación</strong> inicia una ejecución con el perfil seleccionado en <strong>Informe</strong>. La vista muestra la fecha de la última ejecución y el tiempo transcurrido."
         },
         {
+          "p": "<strong>Herramientas de LXC</strong> · Fail2ban — La vista en directo cuenta cada dirección una sola vez por LXC. Despliega <strong>Protecciones</strong> para ver las direcciones bloqueadas por cada jail. Una dirección puede aparecer en varias. El informe no guarda nombres ni direcciones."
+        },
+        {
           "p": "En Auditoría completa o Diagnóstico rápido, pulsa <strong>Evaluar con comprobaciones en LXC</strong> para buscar imágenes del kernel, paquetes a medio instalar o configurar, paquetes de Docker Engine en contenedores privilegiados, servicios de systemd con fallos o reinicios repetidos, procesos terminados por falta de memoria, servicios TCP a la escucha en todas las interfaces, contraseñas vacías, cadenas de entrada de nftables, la política global de SSH para root, los mensajes de fallo en entradas etiquetadas como OpenSSH, Fail2ban e informes de Lynis existentes. Solo los administradores pueden seleccionar hasta ocho LXC Debian o Ubuntu por evaluación. Los contenedores apagados o inaccesibles quedan sin verificar. El informe avisa si el soporte estándar ya ha terminado o termina en los próximos 90 días. Si se desconoce la fecha, revisa el paquete distro-info-data del host. Despliega el resultado de Fail2ban para comparar el estado del servicio, las jails y los bloqueos activos de cada LXC seleccionado en el momento de la evaluación. Cada bloqueo se cuenta una vez por jail."
         },
         {
           "p": "<strong>Herramientas de LXC</strong> · Los administradores con sesión iniciada pueden consultar cada LXC de Debian o Ubuntu por separado. Solo las acciones confirmadas aplican cambios. Actualiza cada fila para ver los resultados actuales. Los cambios requieren un LXC sin privilegios con systemd. Instalar y activar Fail2ban — Se pueden instalar Fail2ban y nftables y bloquear conexiones, incluida la tuya. Mantén el acceso a la consola. Activar el temporizador de Lynis / Desactivar el temporizador de Lynis — El cambio afecta a lynis.timer ahora y al arrancar. El horario se define en el contenedor. Al desactivarlo, el análisis en curso continúa."
+        },
+        {
+          "p": "<strong>Ejecutar Lynis ahora</strong> · Se iniciará lynis.service una vez sin cambiar su temporizador. El análisis puede tardar varios minutos y sustituye el informe local. Actualiza el estado del LXC. Cuando termine el análisis, ejecuta una nueva evaluación con ese LXC seleccionado para leer su informe."
         }
       ]
     },

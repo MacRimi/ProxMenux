@@ -1,6 +1,9 @@
 {
   "catalog": {
     "later": {
+      "selectApps": "Välj OCI-appar för kön",
+      "selectAll": "Markera alla",
+      "noneEligible": "Det finns inga fler appar för den anpassade kön.",
       "title": "Installera senare",
       "help": "När du installerar alla appar körs anpassade installationer först. Vid avbrott eller fel ligger återstående appar kvar i kön.",
       "custom": "Anpassad installation",
@@ -1509,6 +1512,7 @@
       "editCopy": "Redigera kopia",
       "browse": "Bläddra i /etc",
       "configHint": "Endast för oprivilegierade LXC med Python 3. Hela UTF-8-filer upp till 64 KiB (.conf, .cfg, .ini, .toml). Varje gång du sparar skapas en säkerhetskopia i /root. Tjänsterna startas inte om.",
+      "filterFolder": "Filtrera namn i den här mappen",
       "configError": "Kan inte öppna sökvägen. Kontrollera containern, Python 3, filtypen och behörigheterna.",
       "confirmSave": "Ersätt {path} som root i CT {vmid}?",
       "saved": "Sparat. Den tidigare versionen finns i {backup}.",
@@ -7342,6 +7346,12 @@
       "enable": "Aktivera Lynis-timern",
       "disable": "Inaktivera Lynis-timern",
       "schedule": "Ändringen av lynis.timer gäller direkt och vid uppstart. Schemat anges i containern. En pågående kontroll fortsätter även om timern inaktiveras.",
+      "scan": "Kör Lynis nu",
+      "scanHint": "Startar lynis.service en gång utan att ändra timern. Kontrollen kan ta flera minuter och ersätter den lokala rapporten.",
+      "scanning": "Kontroll pågår",
+      "idle": "Vilande",
+      "noService": "Lynis-tjänsten är inte tillgänglig",
+      "scanFailed": "Kontrollera journalctl -u lynis.service i LXC-containern.",
       "active": "Aktiv och aktiverad",
       "inactive": "Inaktiv och inaktiverad",
       "partial": "Kontrollera startinställningar",
@@ -8655,6 +8665,7 @@
       "started": "Beräknad starttid {date}",
       "vzstart": "Startuppgift i PVE",
       "vzreboot": "Omstartsuppgift i PVE",
+      "journalNoStop": "Journalen saknar en stoppmarkering för föregående uppstart. Det kan även bero på ett framtvingat stopp.",
       "nodeBoot": "Värden har startats om",
       "note": "OOM-räknaren gäller aktuell cgroup. Ändringar jämförs med samma VMID i referensgranskningen. Att en uppgift sammanfaller med starten visar inte orsaken."
     },
