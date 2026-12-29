@@ -11,6 +11,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "remote"))
 
+import oci_host_mounts as host_mounts
 import oci_nested_mounts as nested
 import oci_runtime_settings as runtime_settings
 import oci_stack_replay
@@ -26,6 +27,12 @@ READ_WRITE = "lxc.mount.entry: /mnt/backups backups none rbind,rslave,create=dir
 READ_ONLY = "lxc.mount.entry: /mnt/pve source none rbind,rslave,ro,create=dir 0 0"
 HOOK = ("lxc.hook.mount: /bin/sh -c 'mount -o remount,bind,ro=recursive "
         "\"$LXC_ROOTFS_MOUNT/source\"'")
+
+
+def setUpModule():
+    table = patch.object(host_mounts, "MOUNTINFO")
+    table.start().read_text.return_value = ""
+    unittest.addModuleCleanup(table.stop)
 
 
 def lines(config):
@@ -110,6 +117,56 @@ class FollowTests(unittest.TestCase):
             with patch.object(nested, "Path", lambda value: conf):
                 nested.follow(113)
             return conf.read_text()
+
+    def mount_table(self, extra=""):
+        directory = self.enterContext(tempfile.TemporaryDirectory())
+        table = Path(directory) / "mountinfo"
+        table.write_text("1 0 0:1 / / rw - ext4 /dev/example rw\n"
+                         "2 1 0:2 / /tank rw - fuse.mergerfs pool rw\n" + extra)
+        self.enterContext(patch.object(host_mounts, "MOUNTINFO", table))
+
+    def test_fuse_uses_the_pve_bind_only_and_preserves_a_read_only_mount(self):
+        self.mount_table("3 1 0:3 / /other rw - fuse.sshfs remote rw\n")
+        config = ("mp0: /tank/share,mp=/library,backup=0\n"
+                  "mp1: /other,mp=/music,ro=1,backup=0\n")
+        self.assertEqual(self.follow(config), config)
+        nested.check(config.encode())
+
+    def test_old_fuse_overlay_and_hook_are_removed_together(self):
+        self.mount_table()
+        config = "mp1: /tank/files,mp=/source,backup=0,ro=1\n"
+        old = config + READ_ONLY.replace("/mnt/pve", "/tank/files") + "\n" + HOOK + "\n"
+        nested.check(old.encode())
+        with self.assertRaises(ValueError):
+            nested.check(old.replace(HOOK, "").encode())
+        with self.assertRaises(ValueError):
+            nested.check(old.replace("entry: /tank/files", "entry: /other").encode())
+        self.assertTrue(nested.stale(old.encode()))
+        snapshot = "\n[previous]\n" + old
+        once = self.follow(old + snapshot)
+        self.assertEqual(once, config + snapshot)
+        self.assertEqual(self.follow(once), once)
+        self.assertFalse(nested.stale(config.encode()))
+
+    def test_recursive_binds_still_follow_nested_mounts_and_siblings(self):
+        self.mount_table("3 2 0:3 / /tank/sub/disk rw - zfs pool/disk rw\n")
+        for source in ("/tank/sub", "/tank/sub/disk/data", "/tank2", "/mnt/pve"):
+            with self.subTest(source=source):
+                self.assertIn("rbind,rslave", self.follow(f"mp0: {source},mp=/data\n"))
+        self.assertEqual(lines("mp0: /tank/s,mp=/data\n"), [])
+
+    def test_a_parent_overlay_cannot_hide_a_plain_fuse_child(self):
+        self.mount_table()
+        config = ("mp0: /local,mp=/data\nmp1: /tank/music,mp=/data/music,ro=1\n"
+                  "mp2: /local2,mp=/data2\n")
+        self.assertEqual(lines(config), [
+            "lxc.mount.entry: /local2 data2 none rbind,rslave,create=dir 0 0"])
+
+    def test_a_real_share_under_the_parent_cannot_be_hidden(self):
+        self.mount_table("3 1 0:3 / /local/photos rw - nfs server:/photos rw\n")
+        config = "mp0: /local,mp=/data\nmp1: /tank/music,mp=/data/music,ro=1\n"
+        self.assertEqual(len(lines(config)), 3)
+        nested.check(self.follow(config).encode())
 
     def test_the_lines_are_written_after_the_rest_of_the_configuration(self):
         self.assertEqual(self.follow(CONFIG), CONFIG + READ_WRITE + "\n" + READ_ONLY + "\n" + HOOK + "\n")

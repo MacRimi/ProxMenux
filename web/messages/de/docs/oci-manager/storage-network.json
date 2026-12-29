@@ -111,7 +111,7 @@
           "p": "Das rootfs ist den Binärdateien und dem Inhalt des Images vorbehalten. Eine Aktualisierung oder Neuerstellung ersetzt es, ohne eine der beiden Arten von Mountpoints anzutasten."
         },
         {
-          "p": "Ein Host-Verzeichnis wird mit allem eingebunden, was der Host darin eingehängt hat. Ein Verzeichnis wie <code>/mnt/pve</code> zeigt seine Netzwerkfreigaben, Datenträger und Datasets im Container, und was der Host dort später ein- oder aushängt, erscheint oder verschwindet, ohne dass der Container neu gestartet wird. Ein schreibgeschützt hinzugefügtes Verzeichnis ist zusammen mit dem, was beim Start des Containers darin eingehängt ist, schreibgeschützt. Ein Dateisystem, das der Host danach einhängt, kommt mit den Berechtigungen an, mit denen der Host es einhängt, und wird beim Neustart des Containers ebenfalls schreibgeschützt."
+          "p": "Ein Host-Verzeichnis wird mit allem eingebunden, was der Host darin eingehängt hat. Ein Verzeichnis wie <code>/mnt/pve</code> zeigt seine Netzwerkfreigaben, Datenträger und Datasets im Container, und was der Host dort später ein- oder aushängt, erscheint oder verschwindet, ohne dass der Container neu gestartet wird. Ein schreibgeschützt hinzugefügtes Verzeichnis ist zusammen mit dem, was beim Start des Containers darin eingehängt ist, schreibgeschützt. Ein Dateisystem, das der Host danach einhängt, kommt mit den Berechtigungen an, mit denen der Host es einhängt, und wird beim Neustart des Containers ebenfalls schreibgeschützt. Enthält ein FUSE-Verzeichnis (etwa auf MergerFS) keine weiteren Einhängepunkte, behält ProxMenux den normalen Bind-Mount von Proxmox bei. Wenn du später eine Freigabe darin einhängst, binde sie im Container separat ein."
         }
       ]
     },

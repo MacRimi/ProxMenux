@@ -111,7 +111,7 @@
           "p": "O rootfs fica reservado para os binários e o conteúdo da imagem. Uma atualização ou recriação substitui-o sem tocar em nenhum dos dois tipos de ponto de montagem."
         },
         {
-          "p": "Um diretório do host é montado com tudo o que o host montou dentro dele. Um diretório como <code>/mnt/pve</code> mostra no contêiner seus compartilhamentos de rede, discos e datasets, e o que o host lá montar ou desmontar mais tarde aparece ou desaparece sem reiniciar o contêiner. Um diretório adicionado somente leitura fica somente leitura juntamente com o que estiver montado dentro dele quando o contêiner inicia. Um sistema de arquivos que o host monte depois chega com as permissões com que o host o monta e passa também a somente leitura quando o contêiner é reiniciado."
+          "p": "Um diretório do host é montado com tudo o que o host montou dentro dele. Um diretório como <code>/mnt/pve</code> mostra no contêiner seus compartilhamentos de rede, discos e datasets, e o que o host lá montar ou desmontar mais tarde aparece ou desaparece sem reiniciar o contêiner. Um diretório adicionado somente leitura fica somente leitura juntamente com o que estiver montado dentro dele quando o contêiner inicia. Um sistema de arquivos que o host monte depois chega com as permissões com que o host o monta e passa também a somente leitura quando o contêiner é reiniciado. Se um diretório FUSE, como os do MergerFS, não contiver outras montagens, o ProxMenux mantém a montagem padrão do Proxmox. Se mais tarde montar um compartilhamento nesse diretório, monte-o separadamente no contêiner."
         }
       ]
     },

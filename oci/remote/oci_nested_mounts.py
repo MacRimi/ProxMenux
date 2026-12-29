@@ -12,6 +12,7 @@ import os
 from pathlib import Path
 import re
 
+from oci_host_mounts import plain_fuse_targets
 from oci_installation_state import parse_config
 from oci_ui import translate
 
@@ -30,10 +31,11 @@ def own(line):
     return bool(ENTRY.fullmatch(line) or HOOK.fullmatch(line))
 
 
-def groups(config):
+def groups(config, *, existing=False):
     """The lines of each host directory among the mount points, a directory
     before the ones mounted inside it."""
     found = {}
+    sources = {}
     for key, value in parse_config(config).items():
         if not re.fullmatch(r'mp[0-9]+', key) or not value.startswith('/'):
             continue
@@ -47,12 +49,16 @@ def groups(config):
         if (not target or UNSAFE.search(source) or UNSAFE.search(target) or source == '/'
                 or any(source == tree or source.startswith(tree + '/') for tree in SYSTEM_TREES)):
             continue
+        sources[target] = source
         if options.get('ro') == '1':
             found[target] = [f'lxc.mount.entry: {source} {target} none rbind,rslave,ro,create=dir 0 0',
                              READ_ONLY.format(target)]
         else:
             found[target] = [f'lxc.mount.entry: {source} {target} none rbind,rslave,create=dir 0 0']
-    return [found[target] for target in sorted(found)]
+    # A complete overlay from an older install is valid input to an
+    # update. Only select new overlays according to the current host.
+    plain = set() if existing or not sources else plain_fuse_targets(sources)
+    return [found[target] for target in sorted(found) if target not in plain]
 
 
 def idmapped_overlays(config):
@@ -76,7 +82,7 @@ def check(config):
     """Every line of this kind belongs to a mount point of the container, and
     none of a mount point is missing while another of it is there."""
     present = [line for line in config.decode().splitlines() if own(line)]
-    expected = [line for group in groups(config) if any(line in present for line in group) for line in group]
+    expected = [line for group in groups(config, existing=True) if any(line in present for line in group) for line in group]
     if sorted(present) != sorted(expected):
         raise ValueError(translate('A container mount has a source, backup or permission different from the saved record'))
 
