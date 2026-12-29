@@ -4,6 +4,7 @@ import ast
 import copy
 import importlib.util
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -310,6 +311,91 @@ class ComparisonTests(unittest.TestCase):
             self.assertEqual(error.exception.code, 409)
 
 
+    def test_changed_files_checks_the_selected_backup_and_running_instance(self):
+        current = self.saved + "ostype: debian\nunprivileged: 1\n"
+        self.path.write_text(current)
+        row = dict(self.row, ctime=123)
+        payload = {"limited": False, "files": [[124, "/etc/demo/site.conf"]]}
+        with patch.object(archives, "_node", return_value="pve1"), patch.object(
+                archives, "_pvesh") as pve, patch.object(lxc_files, "_editable", return_value=True) as allowed, \
+                patch.object(lxc_files, "_instance", return_value="same") as instance, \
+                patch.object(lxc_files.guest_exec, "status", return_value=(True, "200")), \
+                patch.object(Path, "stat", return_value=Mock(st_ino=12)), \
+                patch.object(lxc_files, "bounded_run", return_value=json.dumps(payload)) as read:
+            def check(saved=self.saved):
+                pve.side_effect = [[row], saved]
+                return archives.changed_files(100, "local", VOLUME)
+
+            self.assertEqual(check(), {"timestamp": 123, "limited": False,
+                                       "files": [{"path": "/etc/demo/site.conf", "modified": 124}]})
+            self.assertEqual(read.call_args.args[0], [lxc_files.guest_exec.LXC_ATTACH, "-n", "100",
+                             "--clear-env", "--", "/usr/bin/python3", "-ISB", "-c",
+                             archives._MODIFIED_CONFIGS, "123", "12"])
+            read.reset_mock()
+            with self.assertRaises(archives.BackupArchiveError):
+                check(self.saved.replace("abcdefghijklmnopqrst", "zzzzzzzzzzzzzzzzzzzz"))
+            allowed.return_value = False
+            with self.assertRaises(archives.BackupArchiveError):
+                check()
+            allowed.return_value = True
+            instance.side_effect = ["first", "new"]
+            with self.assertRaises(archives.BackupArchiveError):
+                check()
+            read.assert_not_called()
+            instance.side_effect = ["first", "first", "new"]
+            with self.assertRaises(archives.BackupArchiveError):
+                check()
+            read.assert_called_once()
+
+    @unittest.skipUnless(sys.platform == "linux", "Linux mount IDs")
+    def test_metadata_probe_on_an_isolated_tree(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "app").mkdir(mode=0o755)
+            (root / "app").chmod(0o755)
+            (root / "app/service.conf").write_text("private contents")
+            (root / "app/service.conf").chmod(0o644)
+            (root / "password.txt").write_text("private")
+            (root / "app/symlink.conf").symlink_to(root / "password.txt")
+            (root / "app/loop").symlink_to(root)
+            os.mkfifo(root / "app/pipe.ini")
+            (root / "app/old.cfg").touch()
+            os.utime(root / "app/old.cfg", (100, 100))
+            os.utime(root / "app/service.conf", (101, 101))
+            # The fixture directory takes the place of /etc. Use the runner's
+            # UID and mount as the synthetic root instead of requiring root.
+            script = archives._MODIFIED_CONFIGS.replace("os.open('/etc',", f"os.open({tmp!r},").replace(
+                "os.open('/',", f"os.open({tmp!r},").replace("info.st_uid != 0", "info.st_uid != os.getuid()")
+
+            def scan():
+                output = subprocess.check_output([sys.executable, "-ISB", "-c", script, "100",
+                                                  str(Path("/proc/self/ns/pid").stat().st_ino)], timeout=4)
+                self.assertNotIn(b"private", output)
+                return archives._validate_files(output, 100)
+
+            root.chmod(0o770)
+            with self.assertRaises(subprocess.CalledProcessError):
+                scan()
+            root.chmod(0o700)
+            result = scan()
+            self.assertFalse(result["limited"])
+            self.assertEqual([row["path"] for row in result["files"]], ["/etc/app/service.conf"])
+            for index in range(101):
+                (root / f"demo-{index}.toml").touch(mode=0o644)
+            result = scan()
+            self.assertTrue(result["limited"])
+            self.assertEqual(len(result["files"]), 100)
+
+    def test_changed_files_rejects_malformed_guest_metadata_without_partial_rows(self):
+        item = [125, "/etc/test.conf"]
+        for invalid in ([item, item], [item, [125, "/etc/../private.cfg"]], [[126, "/etc/demo.log"]],
+                        [[126, "/etc/.hidden.conf"]], [[123, "/etc/too-old.conf"]], [[True, "/etc/bad.conf"]],
+                        [[10**20, "/etc/future.conf"]], [item, "bad"], [item] * 101):
+            with self.assertRaises(ValueError):
+                archives._validate_files(json.dumps({"files": invalid, "limited": False}), 123)
+        self.assertEqual(archives._validate_files('{"files":[],"limited":true}', 123),
+                         {"timestamp": 123, "files": [], "limited": True})
+
     def test_package_history_checks_archive_identity_before_reading_the_lxc(self):
         current = self.saved + "ostype: debian\n"
         self.path.write_text(current)
@@ -424,17 +510,35 @@ class RouteTests(unittest.TestCase):
         self.status = Mock(return_value={"volid": VOLUME, "status": "deleted"})
         self.invalidate = Mock()
         self.packages = Mock(return_value={"timestamp": 123, "events": []})
-        self.namespace = {"app": self.app, "package_history": self.packages, "g": g, "require_admin_scope": middleware.require_admin_scope,
+        self.files = Mock(return_value={"timestamp": 123, "files": [], "limited": False})
+        self.namespace = {"app": self.app, "changed_files": self.files, "package_history": self.packages, "g": g, "require_admin_scope": middleware.require_admin_scope,
                           "require_auth": middleware.require_auth, "compare_guest_backup": self.compare,
                           "request": request, "jsonify": jsonify, "BackupArchiveError": archives.BackupArchiveError,
                           "delete_guest_backups": self.service, "guest_backup_deletion_status": self.status,
                           "_vm_cache_invalidate": self.invalidate, "_vm_backups_cache": {}}
         source = ast.parse((SCRIPTS / "flask_server.py").read_text())
-        wanted = {"api_delete_vm_backups", "api_vm_backup_deletion_status", "api_compare_vm_backup", "api_backup_packages"}
+        wanted = {"api_delete_vm_backups", "api_vm_backup_deletion_status", "api_compare_vm_backup",
+                  "api_backup_packages", "api_backup_changed_files", "_backup_history"}
         routes = [node for node in source.body if isinstance(node, ast.FunctionDef) and node.name in wanted]
-        self.assertEqual(len(routes), 4)
+        self.assertEqual(len(routes), len(wanted))
         exec(compile(ast.Module(body=routes, type_ignores=[]), "flask_server.py", "exec"), self.namespace)
         self.client = self.app.test_client()
+
+    def test_file_history_requires_admin_and_accepts_only_the_archive_reference(self):
+        url = f"/api/vms/100/backups/changed-files?storage=local&volid={VOLUME}"
+        self.assertEqual(self.client.get(url).status_code, 401)
+        for token in ("backup", "operator", "reader"):
+            self.assertEqual(self.client.get(url, headers={"Authorization": "Bearer " + token}).status_code, 403)
+        headers = {"Authorization": "Bearer admin"}
+        for extra in ("&storage=other", "&path=/tmp", "&timestamp=123", "&kind=qemu"):
+            self.assertEqual(self.client.get(url + extra, headers=headers).status_code, 400)
+        self.assertEqual(self.client.head(url, headers=headers).status_code, 400)
+        self.files.assert_not_called()
+        response = self.client.get(url, headers=headers)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.headers["Cache-Control"], "no-store")
+        self.files.assert_called_once_with(100, storage="local", volid=VOLUME)
+        self.packages.assert_not_called()
 
     def test_package_history_requires_admin_and_rejects_paths_dates_and_extra_arguments(self):
         url = f"/api/vms/100/backups/packages?storage=local&volid={VOLUME}"
