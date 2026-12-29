@@ -312,8 +312,16 @@ class CatalogTests(unittest.TestCase):
         store["content-dirs"] = "iso=images"
         self.assertEqual(self.result(checks._unmatched_archives)["classification"], "observation")
 
+    def test_archive_review_accepts_surrounding_slashes_in_overrides(self):
+        for value, subdir in (("iso=template/iso/", "dump"), ("backup=archives/", "archives"),
+                              ("backup=/other", "other"), ("iso=/images/,backup=/a/b/", "a/b")):
+            with self.subTest(value=value):
+                self.assertEqual(checks._backup_subdir({"content-dirs": value}), subdir)
+        self.ctx.storages[0]["content-dirs"] = "iso=template/iso/"
+        self.assertEqual(self.result(checks._unmatched_archives)["classification"], "conformant")
+
     def test_archive_review_does_not_guess_bad_directory_overrides(self):
-        for value in ("backup=", "backup=/other", "backup=../other", "backup=local/../x",
+        for value in ("backup=", "backup=/", "backup=../other", "backup=local/../x",
                       "backup=dir,backup=other", "backup=two words", "backup"):
             with self.subTest(value=value):
                 self.ctx.storages[0]["content-dirs"] = value

@@ -1620,12 +1620,13 @@ def _backup_subdir(store):
     overrides = {}
     if "content-dirs" in store:
         for item in re.split(r"[,;\s]+", store["content-dirs"].strip()):
-            kind, _, directory = item.partition("=")
-            if (not re.fullmatch(r"[a-z]+", kind) or kind in overrides
-                    or any(part in ("", ".", "..") for part in directory.split("/"))):
+            kind, sep, directory = item.partition("=")
+            if not sep or not re.fullmatch(r"[a-z]+", kind) or kind in overrides:
                 return None
-            overrides[kind] = directory
-    return overrides.get("backup", "dump")
+            overrides[kind] = directory.strip("/")
+    # PVE accepts surrounding slashes. Only the backup path has to be usable.
+    subdir = overrides.get("backup", "dump")
+    return None if any(part in ("", ".", "..") for part in subdir.split("/")) else subdir
 
 
 @register("backup.unmatched_archives", AREA_BACKUP, "INFO")
