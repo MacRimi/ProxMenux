@@ -373,7 +373,7 @@ class RepositoryTests(unittest.TestCase):
             stored=[], revoked=[], JWT_ISSUER="proxmenux-monitor", JWT_AUDIENCE="api",
             load_auth_config=lambda: {}, access_mode=lambda config: mode,
             find_user=lambda name, config=None: {"uid": "u1", "username": name} if name == "Pedro" else None,
-            _get_jwt_secret=lambda: "secret")
+            _get_jwt_secret=lambda: "s" * 48)
         auth.store_api_token_metadata = lambda token, name, scope, plugin: (
             auth.stored.append((name, scope, plugin)) or {"id": "tok1"})
         auth.revoke_api_token = lambda token_id: auth.revoked.append(token_id)
