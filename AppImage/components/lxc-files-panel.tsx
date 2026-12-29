@@ -9,6 +9,7 @@ import { OptionSelect } from "./option-select"
 import { Button } from "./ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "./ui/dialog"
 import { Input } from "./ui/input"
+import { journalExport } from "../lib/lxc-file-search"
 
 type GuestFile = { key: string, path: string }
 type Listing = { instance: string, files: GuestFile[], configEditor?: boolean }
@@ -656,12 +657,20 @@ function Preview({ endpoint, file, vmid, vmJournal }: { endpoint: string, file: 
   if (state === "failed") return <p role="alert" className="p-4 text-sm text-destructive">{t(vmJournal ? "vmLxc.files.vmError" : "vmLxc.files.error")}</p>
   if (text === undefined) return <p role="status" className="p-4 text-sm">{t("app.loading")}</p>
   const visible = query && !context ? rows.filter(row => row.offsets.length) : rows
+  const guest = vmJournal ? "vm" : "ct"
+  const filename = `${guest}-${vmid}-${file.key.replace(/[^a-z0-9_-]/gi, "")}`
   function download(copy?: string) {
-    // Plain text only. Preview exports respect filters, drafts use their own contents.
-    const blob = new Blob([copy ?? visible.map(row => row.line).join("\n")], { type: "text/plain;charset=utf-8" })
+    saveLocal(copy ?? visible.map(row => row.line).join("\n"), "text/plain", copy === undefined ? "preview.txt" : "copy.txt")
+  }
+  function exportJournal() {
+    if (!entries || !visible.length || !window.confirm(t("vmLxc.files.confirmExport"))) return
+    saveLocal(journalExport(guest, vmid, visible, entries), "application/json", "preview.json")
+  }
+  function saveLocal(contents: string, mime: string, suffix: string) {
+    const blob = new Blob([contents], { type: `${mime};charset=utf-8` })
     const link = document.createElement("a")
     link.href = URL.createObjectURL(blob)
-    link.download = `${vmJournal ? "vm" : "ct"}-${vmid}-${file.key.replace(/[^a-z0-9_-]/gi, "")}-${copy === undefined ? "preview" : "copy"}.txt`
+    link.download = `${filename}-${suffix}`
     link.click()
     window.setTimeout(() => URL.revokeObjectURL(link.href), 1000)
   }
@@ -679,6 +688,12 @@ function Preview({ endpoint, file, vmid, vmJournal }: { endpoint: string, file: 
               className="h-8 gap-1.5 aria-pressed:border-blue-500 aria-pressed:bg-blue-500/10">
               {following ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
               {t(following ? "vmLxc.consoleLog.pause" : "vmLxc.consoleLog.follow")}
+            </Button>
+          )}
+          {journal && entries && (
+            <Button size="sm" variant="outline" className="h-8" onClick={exportJournal} disabled={!visible.length}
+              aria-label={`${t("vmLxc.files.download")} (JSON)`} title={`${t("vmLxc.files.download")} (JSON)`}>
+              <Download className="mr-1 h-4 w-4" />JSON
             </Button>
           )}
           <Button size="icon" variant="outline" className="h-8 w-8" onClick={() => download()} disabled={!visible.length}

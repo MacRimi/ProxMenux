@@ -1,7 +1,17 @@
 // The qualified offline lane runs the same helpers as the read-only Files panel.
 const assert = require('node:assert/strict')
 const { loadTypeScript } = require('./ts-fixture.cjs')
-const { searchPreview, keepTabs } = loadTypeScript('lib/lxc-file-search.ts')
+const { journalExport, searchPreview, keepTabs } = loadTypeScript('lib/lxc-file-search.ts')
+
+const filtered = searchPreview('private\n<b>literal</b>\nsecret', 'literal', i => i === 1)
+const report = JSON.parse(journalExport('vm', 42, filtered.rows, [
+  { service: 'private' }, { service: 'example', priority: '0', token: 'secret' },
+]))
+assert.equal(report.guest, 'vm')
+assert.equal(report.vmid, 42)
+assert.equal(report.scope, 'visible-preview')
+assert.deepEqual(report.entries, [{ number: 2, line: '<b>literal</b>', service: 'example', priority: '0' }])
+assert.doesNotMatch(JSON.stringify(report), /private|secret/)
 
 // Keep preview numbering, including blank lines, when matches span several rows.
 const text = 'first\n\nSecond SECOND\nİ second'

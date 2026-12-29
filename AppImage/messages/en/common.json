@@ -2074,6 +2074,7 @@
       "download": "Download visible lines",
       "noLines": "No lines to show.",
       "first": "First 200 lines at most",
+      "confirmExport": "Download the visible journal entries as JSON? Check for sensitive data before sharing the file.",
       "journal": "System journal · up to 200 latest entries",
       "last": "Last 200 lines at most"
     },

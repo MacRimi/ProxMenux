@@ -1542,6 +1542,7 @@
       "download": "Baixar linhas visíveis",
       "noLines": "Nenhuma linha para exibir.",
       "first": "No máximo as primeiras 200 linhas",
+      "confirmExport": "Baixar as entradas visíveis do registro em JSON? Verifique se há dados confidenciais antes de compartilhar o arquivo.",
       "journal": "Registro do sistema · até as últimas 200 entradas",
       "last": "No máximo as últimas 200 linhas"
     },

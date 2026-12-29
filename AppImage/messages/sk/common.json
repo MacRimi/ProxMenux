@@ -1763,6 +1763,7 @@
       "download": "Stiahnuť viditeľné riadky",
       "noLines": "Žiadne riadky na zobrazenie.",
       "first": "Najviac prvých 200 riadkov",
+      "confirmExport": "Stiahnuť viditeľné záznamy denníka vo formáte JSON? Pred zdieľaním skontrolujte, či súbor neobsahuje citlivé údaje.",
       "journal": "Systémový denník · najviac posledných 200 záznamov",
       "last": "Najviac posledných 200 riadkov"
     },

@@ -1695,6 +1695,7 @@
       "download": "Descargar líneas visibles",
       "noLines": "No hay líneas que mostrar.",
       "first": "Hasta las primeras 200 líneas",
+      "confirmExport": "¿Descargar las entradas visibles del registro en JSON? Revisa si hay datos sensibles antes de compartir el archivo.",
       "journal": "Registro del sistema · hasta las últimas 200 entradas",
       "last": "Hasta las últimas 200 líneas"
     },
