@@ -72,6 +72,136 @@ class MonitorLinksI18nTests(unittest.TestCase):
         links._probe.assert_not_called()
         self.assertEqual(self.path.read_bytes(), before)
 
+    def enable_pairing(self):
+        self.enterContext(mock.patch.object(peers, "_OWNER", peers.os.geteuid()))
+        self.enterContext(mock.patch.object(links.pbs_manager, "is_pbs_host", return_value=False))
+        self.enterContext(mock.patch.dict(sys.modules, {"auth_manager": self.provider}))
+        config = {"id": "1" * 64, "allowPairing": True,
+                  "targets": {"west": {"id": "2" * 64, "host": "west.test", "port": 8008}}}
+        peers.CONFIG.write_text(json.dumps(config))
+        peers.CONFIG.chmod(0o600)
+        return config
+
+    def test_scoped_pairing_and_revocation(self):
+        config = self.enable_pairing()
+        members = self.enterContext(mock.patch.object(links.pve_mirror, "read_members", return_value={"nodename": "a"}))
+        def post(data, role="admin", secure=True, path="pairing"):
+            return self.client.post("/api/monitor-links/" + path, json=data,
+                                    base_url="https://lab.test" if secure else "http://lab.test",
+                                    headers={"Authorization": "Bearer " + role} if role else {})
+        request = dict(action="issue", name="east", scope="metrics")
+        self.assertEqual(post(request, "reader").status_code, 403)
+        self.assertEqual(post(request, secure=False).status_code, 403)
+        self.assertEqual(post(dict(request, scope="write")).status_code, 409)
+        members.return_value = {"nodelist": ["a"]}
+        self.assertEqual(post(request).status_code, 409)
+        members.return_value = {"nodename": "a"}
+        response = post(request)
+        self.assertEqual(response.headers["Cache-Control"], "no-store")
+        code = response.json["code"]
+        self.assertIsNone(peers.grant("Bearer " + code))
+        pending = peers.pairing()["incoming"][0]
+        self.assertTrue(pending["pending"])
+        self.assertNotIn(code, json.dumps(pending))
+        self.assertNotIn(code.encode(), peers.CONFIG.with_name("monitor-pairings.sqlite").read_bytes())
+        redeem = dict(code=code, destination=config["id"])
+        self.assertEqual(post(dict(redeem, destination="0" * 64), None, path="redeem").status_code, 409)
+        result = post(redeem, None, path="redeem")
+        self.assertEqual(result.status_code, 200)
+        self.assertEqual(post(redeem, None, path="redeem").status_code, 409)
+        header = "Bearer " + result.json["token"]
+        self.assertEqual(peers.grant(header), (config["id"], "metrics"))
+        members.return_value = {"nodelist": ["a"]}
+        self.assertEqual(self.client.get("/api/monitor-links/export", base_url="https://lab.test",
+                                         headers={"Authorization": header}).status_code, 409)
+        self.assertTrue(peers.pairing()["incoming"][0]["pending"])
+        self.assertEqual(peers.grant(header, activate=True), (config["id"], "metrics"))
+        revoke = dict(action="revoke", name="east", revision=pending["revision"])
+        self.assertEqual(post(revoke).status_code, 409)
+        current = peers.pairing()["incoming"][0]
+        self.assertFalse(current["pending"])
+        self.assertEqual(post(dict(revoke, revision=current["revision"])).status_code, 200)
+        self.assertIsNone(peers.grant(header))
+        self.assertEqual(json.loads(peers.CONFIG.read_text()), config)
+
+    def test_pairing_deadline_and_simultaneous_redeem(self):
+        from concurrent.futures import ThreadPoolExecutor
+        config = self.enable_pairing()
+        def issue():
+            return dict(peers.change(dict(action="issue", name="east", scope="both")), destination=config["id"])
+        with mock.patch.object(peers.time, "time", return_value=100):
+            expired = issue()
+        with mock.patch.object(peers.time, "time", return_value=400), self.assertRaises(ValueError):
+            peers.redeem(expired)
+        payload = issue()
+        def attempt(_):
+            try:
+                return peers.redeem(payload)["token"]
+            except ValueError:
+                return None
+        with ThreadPoolExecutor(4) as pool:
+            self.assertEqual(sum(bool(x) for x in pool.map(attempt, range(4))), 1)
+
+    def test_interrupted_pairing_expires_and_revocation_survives_missing_inventory(self):
+        config = self.enable_pairing()
+        with mock.patch.object(peers.time, "time", return_value=100):
+            code = peers.change(dict(action="issue", name="east", scope="metrics"))
+            result = peers.redeem(dict(code, destination=config["id"]))
+            with mock.patch.object(links.pve_mirror, "read_members", return_value={"nodelist": ["a"]}), \
+                    mock.patch.object(links, "infrastructure", return_value=dict(nodes=None, guests=None)):
+                response = self.client.get("/api/monitor-links/infrastructure", base_url="https://lab.test",
+                                           headers={"Authorization": "Bearer admin"})
+                self.assertFalse(response.json["pairing"]["canIssue"])
+                self.assertTrue(response.json["pairing"]["incoming"][0]["pending"])
+        with mock.patch.object(peers.time, "time", return_value=401):
+            self.assertIsNone(peers.grant("Bearer " + result["token"]))
+            self.assertFalse(peers.pairing()["incoming"])
+
+    def test_concurrent_pairing_reserves_destination_before_exchange(self):
+        from concurrent.futures import ThreadPoolExecutor
+        self.enable_pairing()
+        def pair(digit):
+            try:
+                peers.change(dict(action="pair", name="west", code=digit * 64))
+                return True
+            except peers.sqlite3.Error:
+                return False
+        with mock.patch.object(peers, "_exchange", return_value="4" * 64) as exchange, ThreadPoolExecutor(2) as pool:
+            self.assertEqual(sum(pool.map(pair, "56")), 1)
+            exchange.assert_called_once()
+
+    def test_pairing_is_bound_to_root_target_and_identity(self):
+        config = self.enable_pairing()
+        request = dict(action="pair", name="west", code="3" * 64)
+        with mock.patch.object(peers.http.client, "HTTPSConnection") as conn:
+            for bad in (dict(request, name="saved"), dict(request, host="other")):
+                with self.assertRaises(ValueError):
+                    peers.change(bad)
+            conn.assert_not_called()
+            response = conn.return_value.getresponse.return_value
+            response.status = 302
+            with self.assertRaises(ValueError):
+                peers.change(request)
+            response.status = 200
+            response.read.return_value = json.dumps(dict(id="0" * 64, token="4" * 64))
+            with self.assertRaises(ValueError):
+                peers.change(request)
+            response.read.return_value = json.dumps(dict(id="2" * 64, token="4" * 64))
+            valid = response.read.return_value
+            response.read.return_value = valid + " " * 1025
+            with self.assertRaises(ValueError):
+                peers.change(request)
+            response.read.return_value = valid
+            self.assertEqual(peers.change(request), {})
+            self.assertEqual(peers.peers()["west"]["token"], "4" * 64)
+            self.assertNotIn("4" * 64, json.dumps(peers.pairing()))
+            config["targets"]["west"]["host"] = "elsewhere.test"
+            peers.CONFIG.write_text(json.dumps(config))
+            self.assertEqual(peers.peers(), {})
+            outgoing = peers.pairing()["outgoing"][0]
+            peers.change(dict(outgoing, action="unlink"))
+            self.assertEqual(peers.pairing()["outgoing"], [])
+
     def test_inventory_peers_are_explicit_and_never_come_from_saved_links(self):
         path = "/infrastructure/west"
         with mock.patch.object(links.pbs_manager, "is_pbs_host", return_value=False), \

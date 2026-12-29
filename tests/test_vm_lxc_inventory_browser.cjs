@@ -88,6 +88,10 @@ let accessMode = "password"
 let isAdmin = true
 let infrastructureState = "initial"
 let infrastructureReads = 0
+const pairingWrites = []
+let finishIssue
+const issueResponse = new Promise(resolve => { finishIssue = resolve })
+const pairingFixture = { canIssue: true, targets: ["west"], incoming: [], outgoing: [] }
 let sessionId
 let id = 0
 let buffer = ""
@@ -455,6 +459,33 @@ async function respond({ requestId, request }) {
     if (lxc && Object.hasOwn(payload.interfaces, "net0")) pendingFirewallFlag = payload.interfaces.net0
     return json({ saved: true, pending: Object.keys(payload.interfaces), interface: null })
   }
+  if (url.origin === origin && url.pathname === "/api/monitor-links/pairing") {
+    assert.equal(request.method, "POST")
+    assert.equal(accessMode, "password")
+    assert.equal(isAdmin, true)
+    const data = JSON.parse(request.postData)
+    pairingWrites.push(data.action)
+    if (data.action === "issue") {
+      assert.deepEqual(data, { action: "issue", name: "east", scope: "inventory" })
+      await issueResponse
+      pairingFixture.incoming.push({ name: "east", scope: "inventory", revision: "new", pending: true })
+      return reply(200, JSON.stringify({ code: "a".repeat(64) }), "application/json")
+    }
+    if (data.action === "pair") {
+      if (data.code === "b".repeat(64)) return reply(409, '{"error":"private error"}', "application/json")
+      assert.deepEqual(data, { action: "pair", name: "west", code: "c".repeat(64) })
+      pairingFixture.targets = []
+      pairingFixture.outgoing.push({ name: "west", revision: "old" })
+    } else if (data.action === "revoke") {
+      assert.deepEqual(data, { action: "revoke", name: "east", revision: "new" })
+      pairingFixture.incoming = []
+    } else {
+      assert.deepEqual(data, { action: "unlink", name: "west", revision: "old" })
+      pairingFixture.outgoing = []
+      pairingFixture.targets = ["west"]
+    }
+    return reply(200, "{}", "application/json")
+  }
   if (request.method !== "GET") {
     rejectedWrites.push([request.method, url.pathname])
     return reply(403, "", "text/plain")
@@ -520,6 +551,7 @@ async function respond({ requestId, request }) {
     if (infrastructureState === "failed") return reply(503, "{}", "application/json")
     return reply(200, JSON.stringify({
       version: 1, sampledAt: Math.floor(Date.now() / 1000), truncated: false,
+      pairing: infrastructureState === "initial" ? pairingFixture : undefined,
       peers: infrastructureState === "paired" ? ["west", "missing"] : [],
       nodes: infrastructureState === "partial" ? null : [
         { name: "node-a", status: "online", cpu: 0.15, mem: 2 ** 31, maxmem: 2 ** 33 },
@@ -1530,6 +1562,68 @@ async function verifyInfrastructure(allowed) {
   infrastructureState = "initial"
   await click(refresh)
   await waitFor(`${row("demo-cloud")}?.includes("node-a")`)
+  const details = `${dialog}?.querySelector("details")`
+  const expand = async () => {
+    await waitFor(`Boolean(${details}?.querySelector("summary"))`)
+    await click(`${details}.querySelector("summary")`)
+    await waitFor(`${details}.open`)
+  }
+  const action = label => `[...${details}?.querySelectorAll('button') ?? []].find(el => el.textContent.trim() === ${JSON.stringify(label)})`
+  const change = (label, value) => evaluate(`(() => {
+    const field = ${details}.querySelector('[aria-label="' + ${JSON.stringify(label)} + '"]')
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), "value").set.call(field, ${JSON.stringify(value)})
+    field.dispatchEvent(new Event("input", { bubbles: true }))
+  })()`)
+  const choosePairOption = async (label, choice) => {
+    await evaluate(`(${labelled(label)}).dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}))`)
+    const item = `[...document.querySelectorAll('[role=option]')].find(item => item.textContent.trim() === ${JSON.stringify(choice)})`
+    await waitFor(`Boolean(${item})`)
+    await click(item)
+    await waitFor(`!${labelled(label)}.getAttribute('data-state').includes('open')`)
+  }
+  await expand()
+  await change("Name", "bad/name")
+  assert.equal(await evaluate(`${action("Create code")}.disabled`), true)
+  await change("Name", "east")
+  await choosePairOption("Shared data", "VM and LXC inventory")
+  const reads = infrastructureReads
+  await click(action("Create code"))
+  await waitFor(`${refresh}.disabled`)
+  await escape()
+  assert.equal(await evaluate(`Boolean(${dialog})`), true)
+  finishIssue()
+  await waitFor(`${dialog}.querySelector("code")?.textContent === "a".repeat(64)`)
+  assert.equal(infrastructureReads, reads)
+  assert.equal(await evaluate(`${refresh}.disabled`), true)
+  await click(`${dialog}.querySelector("code").parentElement.querySelector("button")`)
+  await expand()
+  assert.equal(await evaluate(`${dialog}.textContent.includes("a".repeat(64))`), false)
+  assert.equal(await evaluate(`${details}.textContent.includes("east · VM and LXC inventory · Pending")`), true)
+  await choosePairOption("Select Monitor", "west")
+  await change("Pairing code", "b".repeat(64))
+  await click(action("Pair"))
+  await waitFor(`${details}.textContent.includes("Could not confirm the change")`)
+  assert.ok(!await evaluate(`${dialog}.textContent.includes("private error")`))
+  assert.equal(await evaluate(`${details}.querySelector("input[type=password]").value`), "")
+  await change("Pairing code", "c".repeat(64))
+  await click(action("Pair"))
+  await waitFor(`Boolean(${action("Unlink")})`)
+  await expand()
+  await evaluate("window.confirm = () => false")
+  await click(action("Unlink"))
+  await click(action("Revoke"))
+  assert.deepEqual(pairingWrites, ["issue", "pair", "pair"])
+  await evaluate("window.confirm = () => true")
+  await click(action("Unlink"))
+  await waitFor(`Boolean(${action("Pair")})`)
+  await expand()
+  pairingFixture.canIssue = false
+  await click(action("Revoke"))
+  await waitFor(`Boolean(${action("Pair")}) && !${action("Revoke")}`)
+  assert.deepEqual(pairingWrites, ["issue", "pair", "pair", "unlink", "revoke"])
+  assert.equal(await evaluate(`Boolean(${action("Create code")})`), false)
+  assert.equal(await evaluate(`["a","b","c"].some(c => JSON.stringify([localStorage,sessionStorage]).includes(c.repeat(64)))`), false)
+  await evaluate("delete window.confirm")
   await escape()
   await waitFor(`!${dialog}`)
   console.log("Infrastructure: node metrics, filters, migration, partial snapshot, failure and retry")

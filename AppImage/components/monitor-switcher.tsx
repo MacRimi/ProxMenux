@@ -4,6 +4,7 @@ import { useEffect, useState } from "react"
 import useSWR, { mutate as refreshCache } from "swr"
 import { ArrowLeft, ChevronDown, DatabaseBackup, ExternalLink, Globe, Pencil, Plus, Server, Trash2 } from "lucide-react"
 import { Button } from "./ui/button"
+import { OptionSelect } from "./option-select"
 import { Input } from "./ui/input"
 import { Label } from "./ui/label"
 import { Switch } from "./ui/switch"
@@ -422,7 +423,105 @@ function ManageLinksDialog({ open, onOpenChange }: { open: boolean; onOpenChange
   </Dialog>
 }
 
+interface PairingState {
+  canIssue: boolean
+  targets: string[]
+  incoming: { name: string; scope: string; pending: boolean; revision: string }[]
+  outgoing: { name: string; revision: string }[]
+}
+
+function Pairing({ state, onRefresh, onLock }: {
+  state: PairingState; onRefresh: () => void; onLock: (locked: "busy" | "issued" | false) => void
+}) {
+  const t = useT()
+  const [name, setName] = useState("")
+  const [scope, setScope] = useState("metrics")
+  const [target, setTarget] = useState("")
+  const [code, setCode] = useState("")
+  const [issued, setIssued] = useState("")
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const scopes = new Map([
+    ["metrics", t("monitorLinks.metrics")], ["inventory", t("monitorLinks.inventory")], ["both", t("monitorLinks.both")],
+  ])
+
+  async function submit(action: "issue" | "pair" | "revoke" | "unlink", fields: Record<string, string>) {
+    if (busy || issued) return
+    if ((action === "revoke" || action === "unlink") &&
+        !window.confirm(t(action === "revoke" ? "monitorLinks.confirmRevoke" : "monitorLinks.confirmUnlink", { name: fields.name }))) return
+    setBusy(true)
+    onLock("busy")
+    setFailed(false)
+    setCode("")
+    try {
+      const result = await fetchApi<{ code?: string }>("/api/monitor-links/pairing", {
+        method: "POST", body: JSON.stringify({ action, ...fields }), signal: AbortSignal.timeout(30000),
+      })
+      if (action === "issue") {
+        if (!result.code || typeof result.code !== "string") throw new Error()
+        onLock("issued")
+        setIssued(result.code)
+      } else {
+        onRefresh()
+      }
+    } catch {
+      setFailed(true)
+      setBusy(false)
+      onLock(false)
+    }
+  }
+
+  if (issued) return <div className="space-y-2 rounded-md border p-3 text-sm">
+    <strong>{name} · {scopes.get(scope)}</strong>
+    <p>{t("monitorLinks.once")}</p>
+    <code className="block select-all break-all rounded bg-muted p-2">{issued}</code>
+    <Button size="sm" onClick={onRefresh}>{t("actions.close")}</Button>
+  </div>
+
+  return <details className="rounded-md border p-3 text-sm">
+    <summary className="cursor-pointer rounded p-1 font-medium hover:bg-black/5 dark:hover:bg-white/5">{t("monitorLinks.pairing")}</summary>
+    <fieldset className="mt-3 min-w-0 space-y-3" disabled={busy}>
+      {state.canIssue && <>
+        <p>{t("monitorLinks.share")}</p>
+        <div className="flex flex-wrap items-center gap-2">
+          <Input className="min-w-32 flex-1" aria-label={t("monitorLinks.name")} placeholder={t("monitorLinks.name")}
+            value={name} onChange={event => setName(event.target.value)} autoComplete="off" maxLength={63} />
+          <OptionSelect className="w-auto max-w-full bg-background" ariaLabel={t("monitorLinks.scopeLabel")}
+            value={scope} onChange={setScope} disabled={busy}
+            options={Array.from(scopes, ([value, label]) => ({ value, label }))} />
+          <Button size="sm" disabled={!/^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$/.test(name) || state.incoming.some(row => row.name === name)}
+            onClick={() => submit("issue", { name, scope })}>{t("monitorLinks.issue")}</Button>
+        </div>
+      </>}
+      {state.incoming.map(({ name, scope, revision, pending }) =>
+        <div key={name} className="flex flex-wrap items-center justify-between gap-2">
+          <span className="break-all">{name} · {scopes.get(scope) ?? t("common.unknown")}{pending && " · " + t("monitorLinks.pending")}</span>
+          <Button size="sm" variant="outline" onClick={() => submit("revoke", { name, revision })}>{t("monitorLinks.revoke")}</Button>
+        </div>)}
+      <p className="border-t pt-3">{t("monitorLinks.receive")}</p>
+      {state.targets.length > 0 && <div className="flex flex-wrap items-center gap-2">
+        <OptionSelect className="w-auto max-w-full bg-background" ariaLabel={t("monitorLinks.target")}
+          value={target} disabled={busy} onChange={value => { setTarget(value); setCode("") }}
+          options={[{ value: "", label: t("monitorLinks.target") }, ...state.targets.map(value => ({ value, label: value }))]} />
+        <Input type="password" autoComplete="off" className="min-w-32 flex-1" disabled={!target}
+          aria-label={t("monitorLinks.code")} placeholder={t("monitorLinks.code")} value={code}
+          onChange={event => setCode(event.target.value)} />
+        <Button size="sm" disabled={!state.targets.includes(target) || !code.trim()}
+          onClick={() => submit("pair", { name: target, code: code.trim() })}>{t("monitorLinks.pair")}</Button>
+      </div>}
+      {state.outgoing.map(({ name, revision }) =>
+        <div key={name} className="flex flex-wrap items-center justify-between gap-2">
+          <span className="break-all">{name}</span>
+          <Button size="sm" variant="outline" onClick={() => submit("unlink", { name, revision })}>{t("monitorLinks.unlink")}</Button>
+        </div>)}
+      {busy && <p role="status">{t("app.loading")}</p>}
+      {failed && <p role="alert">{t("monitorLinks.pairFailed")}</p>}
+    </fieldset>
+  </details>
+}
+
 interface Infrastructure {
+  pairing?: PairingState
   peers?: string[]
   scope?: "both" | "metrics" | "inventory"
   sampledAt: number
@@ -433,6 +532,7 @@ interface Infrastructure {
 
 function InfrastructureDialog({ onClose }: { onClose: () => void }) {
   const t = useT()
+  const [locked, setLocked] = useState<"busy" | "issued" | false>(false)
   const [reports, setReports] = useState<Map<string, Infrastructure | null>>(new Map())
   const [snapshot, setSnapshot] = useState<Infrastructure | null>(null)
   const [failed, setFailed] = useState(false)
@@ -475,8 +575,8 @@ function InfrastructureDialog({ onClose }: { onClose: () => void }) {
     [row.node, row.name, row.vmid, row.type, row.type === "qemu" ? "VM" : "LXC", row.oci ? "OCI" : ""]
       .some(value => String(value).toLowerCase().includes(query.trim().toLowerCase())))
   const gib = (bytes: number | null) => bytes == null ? "—" : (bytes / 2 ** 30).toLocaleString(undefined, { maximumFractionDigits: 2 })
-  return <Dialog open onOpenChange={open => { if (!open) onClose() }}>
-    <DialogContent className="grid-cols-1 max-w-3xl max-h-[85vh] overflow-y-auto" onClick={event => event.stopPropagation()}>
+  return <Dialog open onOpenChange={open => { if (!open && locked !== "busy") onClose() }}>
+    <DialogContent hideClose={locked === "busy"} className="grid-cols-1 max-w-3xl max-h-[85vh] overflow-y-auto" onClick={event => event.stopPropagation()}>
       <DialogHeader>
         <DialogTitle>{t("monitorLinks.infrastructure")}</DialogTitle>
         <DialogDescription>{t("monitorLinks.scope")}</DialogDescription>
@@ -484,11 +584,13 @@ function InfrastructureDialog({ onClose }: { onClose: () => void }) {
       <div className="flex items-center justify-between flex-wrap gap-2 text-sm">
         <span role="status">{failed ? t("monitorLinks.loadFailed") : !snapshot ? t("monitorLinks.checking")
           : t("monitorLinks.readAt", { time: new Date(snapshot.sampledAt * 1000).toLocaleString() })}</span>
-        <Button size="sm" variant="outline" disabled={!snapshot && !failed} onClick={() => setRevision(n => n + 1)}>
+        <Button size="sm" variant="outline" disabled={!!locked || (!snapshot && !failed)} onClick={() => setRevision(n => n + 1)}>
           {t("actions.refresh")}
         </Button>
       </div>
       {snapshot && <>
+        {snapshot.pairing && <Pairing state={snapshot.pairing} onLock={setLocked}
+          onRefresh={() => { setLocked(false); setSnapshot(null); setRevision(n => n + 1) }} />}
         {sources.length > 0 && <div className="text-sm break-words" aria-live="polite">
           <strong>{t("monitorLinks.reporting")} · {Array.from(reports.values()).filter(Boolean).length}/{sources.length}</strong>
           {sources.map(name => {

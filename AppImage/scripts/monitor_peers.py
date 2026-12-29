@@ -1,5 +1,9 @@
 """One-way, opt-in inventory grants. Independent of ordinary Monitor links."""
 
+from contextlib import closing, contextmanager
+import hashlib
+import secrets
+import sqlite3
 import hmac
 import http.client
 import json
@@ -14,6 +18,7 @@ import time
 
 import console_snapshot
 
+_OWNER = 0
 CONFIG = Path("/etc/proxmenux/infrastructure.json")
 _ROUTE = "/api/monitor-links/export"
 _NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,62}")
@@ -28,7 +33,7 @@ def _config():
         fd = os.open(CONFIG, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
         try:
             info = os.fstat(fd)
-            if (not stat.S_ISREG(info.st_mode) or info.st_uid != 0
+            if (not stat.S_ISREG(info.st_mode) or info.st_uid != _OWNER
                     or info.st_mode & 0o077 or info.st_size > 32768):
                 return {}
             data = json.loads(os.read(fd, 32769))
@@ -43,17 +48,203 @@ def _valid(value, pattern=_TOKEN):
     return isinstance(value, str) and pattern.fullmatch(value) is not None
 
 
-def grant(header):
+def _enabled(data):
+    return data.get("allowPairing") is True and _valid(data.get("id"))
+
+
+def _targets(data):
+    targets = data.get("targets", {})
+    manual = data.get("peers", {})
+    if not isinstance(targets, dict) or not isinstance(manual, dict) or len(targets) + len(manual) > 20:
+        return {}
+    seen = {data["id"]}
+    for name, peer in list(manual.items()) + list(targets.items()):
+        if (not _valid(name, _NAME) or not isinstance(peer, dict)
+                or not _valid(peer.get("id")) or peer["id"] in seen
+                or not _valid(peer.get("host"), _NAME)
+                or type(peer.get("port")) is not int or not 1 <= peer["port"] <= 65535
+                or ("ca" in peer and (not isinstance(peer["ca"], str) or not peer["ca"].startswith("/")))):
+            return {}
+        seen.add(peer["id"])
+    return targets if not manual.keys() & targets.keys() else {}
+
+
+def _digest(value):
+    return hashlib.sha256(value.encode()).hexdigest()
+
+
+def _binding(target):
+    return _digest(json.dumps(target, sort_keys=True))
+
+
+@contextmanager
+def _store(data, write=False):
+    # The static allowlist and manual credentials are never rewritten.
+    path = CONFIG.with_name("monitor-pairings.sqlite")
+    if not write and not os.path.lexists(path):
+        yield None
+        return
+    parent = path.parent.lstat()
+    if not stat.S_ISDIR(parent.st_mode) or parent.st_uid != _OWNER or parent.st_mode & 0o022:
+        raise ValueError
+    fd = os.open(path, os.O_RDWR | os.O_NOFOLLOW | os.O_NONBLOCK | (os.O_CREAT if write else 0), 0o600)
+    try:
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode) or info.st_uid != _OWNER or info.st_mode & 0o077 or info.st_nlink != 1:
+            raise ValueError
+    finally:
+        os.close(fd)
+    with closing(sqlite3.connect(path, timeout=1)) as db, db:
+        db.row_factory = sqlite3.Row
+        if write:
+            db.execute("PRAGMA secure_delete=ON")
+            db.execute("BEGIN IMMEDIATE")
+            if _config() != data:
+                raise ValueError
+            db.execute("""CREATE TABLE IF NOT EXISTS links(
+                owner TEXT, direction TEXT, name TEXT, revision TEXT,
+                scope TEXT, secret TEXT, expires INTEGER, binding TEXT,
+                PRIMARY KEY(owner,direction,name))""")
+            db.execute("DELETE FROM links WHERE expires > 0 AND expires <= ?", (int(time.time()),))
+        yield db
+
+
+def _links(data):
+    if not _enabled(data):
+        return []
+    with _store(data) as db:
+        if db is None:
+            return []
+        return db.execute("SELECT * FROM links WHERE owner=? AND (expires=0 OR expires>?)",
+                          (data["id"], int(time.time()))).fetchall()
+
+
+def pairing():
+    data = _config()
+    if not _enabled(data):
+        return None
+    targets = set(_targets(data))
+    incoming, outgoing = [], []
+    for row in _links(data):
+        entry = dict(name=row["name"], revision=row["revision"])
+        if row["direction"] == "in":
+            incoming.append(dict(entry, scope=row["scope"], pending=bool(row["expires"])))
+        else:
+            outgoing.append(entry)
+            targets.discard(row["name"])
+    return dict(incoming=incoming, outgoing=outgoing, targets=sorted(targets))
+
+
+def _exchange(target, code):
+    context = ssl.create_default_context(cafile=target.get("ca"))
+    conn = http.client.HTTPSConnection(target["host"], target["port"], timeout=3, context=context)
+    with closing(conn):
+        conn.connect()
+        timer = threading.Timer(4, _stop, (conn.sock,))
+        timer.start()
+        try:
+            conn.request("POST", "/api/monitor-links/redeem",
+                         json.dumps(dict(code=code, destination=target["id"])).encode(),
+                         {"Content-Type": "application/json"})
+            response = conn.getresponse()
+            if response.status != 200:
+                raise ValueError
+            raw = response.read(1025)
+            if len(raw) > 1024:
+                raise ValueError
+            body = json.loads(raw)
+            if not isinstance(body, dict) or body.get("id") != target["id"] or not _valid(body.get("token")):
+                raise ValueError
+            return body["token"]
+        finally:
+            timer.cancel()
+
+
+def change(payload):
+    data = _config()
+    if not _enabled(data) or not isinstance(payload, dict) or not _valid(payload.get("name"), _NAME):
+        raise ValueError
+    action, name = payload.get("action"), payload["name"]
+    scope = payload.get("scope")
+    result = {}
+    if action == "issue" and set(payload) == {"action", "name", "scope"} and scope in ("metrics", "inventory", "both"):
+        result["code"] = secrets.token_hex(32)
+        values = ("in", scope, _digest(result["code"]), int(time.time()) + 300, "")
+    elif action == "pair" and set(payload) == {"action", "name", "code"} and _valid(payload["code"]):
+        target = _targets(data).get(name)
+        if not target:
+            raise ValueError
+        values = ("out", "", "", 0, _binding(target))
+    elif action in ("revoke", "unlink") and set(payload) == {"action", "name", "revision"} and _valid(payload["revision"]):
+        with _store(data, True) as db:
+            if db.execute("DELETE FROM links WHERE owner=? AND direction=? AND name=? AND revision=?",
+                          (data["id"], "in" if action == "revoke" else "out", name, payload["revision"])).rowcount != 1:
+                raise ValueError
+        return {}
+    else:
+        raise ValueError
+    with _store(data, True) as db:
+        if db.execute("SELECT count(*) FROM links WHERE owner=? AND direction=?",
+                      (data["id"], values[0])).fetchone()[0] >= 20:
+            raise ValueError
+        db.execute("INSERT INTO links VALUES(?,?,?,?,?,?,?,?)",
+                   (data["id"], values[0], name, secrets.token_hex(32), *values[1:]))
+        # Reserve capacity and the unique name before spending the remote
+        # code. An interrupted exchange expires unless the first read arrives.
+        if action == "pair":
+            token = _exchange(target, payload["code"])
+            if _config() != data:
+                raise ValueError
+            db.execute("UPDATE links SET secret=? WHERE owner=? AND direction='out' AND name=?",
+                       (token, data["id"], name))
+    return result
+
+
+def redeem(payload):
+    data = _config()
+    if (not _enabled(data) or not isinstance(payload, dict) or set(payload) != {"code", "destination"}
+            or not _valid(payload["code"]) or payload["destination"] != data["id"]):
+        raise ValueError
+    if not any(row["direction"] == "in" and not row["binding"] and row["expires"]
+               and hmac.compare_digest(row["secret"], _digest(payload["code"])) for row in _links(data)):
+        raise ValueError
+    token = secrets.token_hex(32)
+    with _store(data, True) as db:
+        if db.execute("""UPDATE links SET secret=?, revision=?, expires=?, binding='awaiting-read'
+                         WHERE owner=? AND direction='in' AND expires>? AND binding='' AND secret=?""",
+                      (_digest(token), secrets.token_hex(32), int(time.time()) + 300, data["id"], int(time.time()),
+                       _digest(payload["code"]))).rowcount != 1:
+            raise ValueError
+    return dict(id=data["id"], token=token)
+
+
+def grant(header, *, activate=False):
     token = header.removeprefix("Bearer ")
     if token == header or not _valid(token):
         return None
     data = _config()
-    grants = data.get("grants")
+    grants = data.get("grants", {})
     if not _valid(data.get("id")) or not isinstance(grants, dict):
         return None
     matches = [item.get("scope") for item in grants.values()
                if isinstance(item, dict) and _valid(item.get("token"))
                and hmac.compare_digest(token, item["token"])]
+    try:
+        for row in _links(data):
+            if row["direction"] != "in" or not hmac.compare_digest(_digest(token), row["secret"]):
+                continue
+            if row["expires"]:
+                if row["binding"] != "awaiting-read":
+                    return None
+                if activate:
+                    with _store(data, True) as db:
+                        if db.execute("""UPDATE links SET expires=0 WHERE owner=? AND direction='in'
+                                         AND revision=? AND secret=? AND (expires=0 OR expires>?)""",
+                                      (data["id"], row["revision"], row["secret"], int(time.time()))).rowcount != 1:
+                            return None
+            matches.append(row["scope"])
+    except (OSError, sqlite3.Error, ValueError):
+        return None
     if len(matches) == 1 and matches[0] in ("metrics", "inventory", "both"):
         return data["id"], matches[0]
     return None
@@ -61,7 +252,7 @@ def grant(header):
 
 def peers():
     data = _config()
-    sources = data.get("peers")
+    sources = data.get("peers", {})
     if not isinstance(sources, dict) or len(sources) > 20 or not _valid(data.get("id")):
         return {}
     result = {}
@@ -74,6 +265,15 @@ def peers():
             return {}
         result[name] = peer
         seen.add(peer["id"])
+    if _enabled(data):
+        targets = _targets(data)
+        try:
+            for row in _links(data):
+                target = targets.get(row["name"])
+                if row["direction"] == "out" and target and _binding(target) == row["binding"] and _valid(row["secret"]):
+                    result[row["name"]] = dict(target, token=row["secret"])
+        except (OSError, sqlite3.Error, ValueError):
+            return {}
     return result
 
 

@@ -47,3 +47,45 @@ The optional `ca` path points to a trusted CA certificate on A. Omit it for syst
 Refresh the dialog on A. Search by the peer name or VMID. The same VMID on two servers should appear twice, identified by source. An unreachable Monitor is distinct from a PVE node reporting offline. If the peer does not respond, check direct HTTPS, the CA and hostname, time, IDs, permissions and the grant on B. Remote summaries are never cached on the server. Each browser requests up to three peers at once.
 
 To revoke access, remove A's grant on B. Refresh A and verify that B no longer reports. Then remove B from A's peers. Previously displayed data stays visible until refresh or close. No restart is required. To pair again, generate a fresh grant. Replacing B requires changing its ID and grants on both sides.
+
+## Pair from the Infrastructure dialog
+
+As an alternative to exchanging a permanent token, keep the same host IDs,
+directory permissions and HTTPS requirements above. Use direct HTTPS on
+**both** Monitors. On B set `"allowPairing": true` alongside its ID. On A
+use a root-approved target without a token:
+
+```json
+{
+  "id": "<A installation ID>",
+  "allowPairing": true,
+  "targets": {
+    "west": {
+      "id": "<B installation ID>",
+      "host": "monitor-b.example.org",
+      "port": 8008,
+      "ca": "/etc/proxmenux/west-ca.pem"
+    }
+  }
+}
+```
+
+1. On standalone B, open **Infrastructure** as a signed-in administrator.
+   Choose a unique label for A and the minimum read scope needed. Generate
+   a code. Anyone with this code can claim that grant until it is used or
+   expires in five minutes. Share it privately with A's administrator.
+2. On A select the approved destination and enter the code. Refresh to
+   confirm the first authorized read within five minutes of exchange.
+   An unconfirmed exchange expires automatically. In case of interruption,
+   check B, revoke any pending or active grant, unlink the entry on A if
+   present, then start with a new code. Pair one direction at a time.
+3. To stop sharing, **revoke on B first**. Unlinking on A only forgets
+   its credential. Manual grants remain managed through the root file.
+   Changes to a target's address, CA path or ID require unlinking and
+   pairing again. Keep aliases and IDs unique across peers and targets.
+
+The root-only `monitor-pairings.sqlite` next to the configuration holds
+outgoing credentials and hashes of incoming grants. Protect its backups.
+Disabling pairing suspends these links without erasing them. Revoke before
+disabling and review grants after restoring an older database, which can
+reinstate previously revoked access. Do not copy this database to a clone.

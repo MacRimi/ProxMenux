@@ -1,5 +1,8 @@
 """Links between ProxMenux Monitors for the node selector in the header."""
 
+import http.client
+import sqlite3
+
 from flask import Blueprint, g, jsonify, request
 import monitor_links
 import monitor_peers
@@ -41,9 +44,50 @@ def infrastructure():
     sources = list(monitor_peers.peers())
     if sources:
         snapshot["peers"] = sources
-    elif snapshot["nodes"] is None and snapshot["guests"] is None:
+    if request.is_secure:
+        try:
+            pairing = monitor_peers.pairing()
+            if pairing:
+                members = monitor_links.pve_mirror.read_members()
+                snapshot["pairing"] = dict(pairing, canIssue=bool(members and not members.get("nodelist")))
+        except (OSError, sqlite3.Error, ValueError):
+            pass
+    if not sources and "pairing" not in snapshot and snapshot["nodes"] is None and snapshot["guests"] is None:
         return jsonify(error="infrastructure_unavailable"), 503
     return jsonify(snapshot)
+
+
+def _pair_request(redeem):
+    from auth_manager import access_mode
+    if (not request.is_secure or request.args or not request.is_json
+            or not 0 < (request.content_length or 0) <= 1024 or request.headers.get("Transfer-Encoding")
+            or monitor_links.pbs_manager.is_pbs_host() or access_mode() not in ("password", "proxmox")):
+        return jsonify(error="forbidden"), 403
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return jsonify(error="invalid_request"), 400
+    if redeem or payload.get("action") == "issue":
+        members = monitor_links.pve_mirror.read_members()
+        if not members or members.get("nodelist"):
+            return jsonify(error="standalone_required"), 409
+    try:
+        return jsonify(monitor_peers.redeem(payload) if redeem else monitor_peers.change(payload))
+    except (OSError, ValueError, TypeError, RecursionError, sqlite3.Error, http.client.HTTPException):
+        return jsonify(error="pairing_failed"), 409
+
+
+@monitor_links_bp.route("/api/monitor-links/pairing", methods=["POST"])
+@require_admin_scope
+def manage_pairing():
+    if not (getattr(g, "identity", None) or {}).get("username"):
+        return jsonify(error="admin_required"), 403
+    return _pair_request(False)
+
+
+@monitor_links_bp.route("/api/monitor-links/redeem", methods=["POST"])
+def redeem_pairing():
+    # Only an unexpired one-time secret can authorize this machine request.
+    return _pair_request(True)
 
 
 @monitor_links_bp.route("/api/monitor-links/infrastructure/<name>")
@@ -85,8 +129,8 @@ def export_local():
         data.update(guests=None, truncated=False)
     elif scope == "inventory":
         data.update(nodes=None)
-    if (monitor_peers.grant(header) != grant or monitor_links.pve_mirror.read_members() != members
-            or access_mode() not in ("password", "proxmox")):
+    if (monitor_links.pve_mirror.read_members() != members or access_mode() not in ("password", "proxmox")
+            or monitor_peers.grant(header, activate=True) != grant):
         return jsonify(error="forbidden"), 403
     return jsonify(dict(data, id=identity, scope=scope))
 
