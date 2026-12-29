@@ -156,6 +156,49 @@ class ReleaseTest(unittest.TestCase):
                 release.install('stable', '1.3.0', 'stable', '1.3.0')
         self.assertFalse(any(c.args[0][:2] == ['systemctl', 'start'] for c in self.system.call_args_list))
 
+    def _leave_beta(self, *, active):
+        beta = self.root / 'beta_version.txt'
+        beta.write_text('1.3.1')
+        (self.root / 'monitor-releases.json').write_text('{}')
+        (self.root / 'install_proxmenux_beta.sh').write_text('exit 0')
+        config = self.root / 'config.json'
+        config.write_text(json.dumps({'beta_program': {'status': 'active'}, 'beta_version': '1.3.1',
+                                      'install_branch': 'develop', 'other': 123}))
+        self._installer(status=0, active=active)
+        execute = self.system.side_effect
+
+        def leave(argv, **kwargs):
+            if argv[-1] == '--update':
+                beta.unlink()
+            return execute(argv, **kwargs)
+        self.system.side_effect = leave
+        return config
+
+    def _assert_beta_removed(self, config):
+        self.assertEqual(json.loads(config.read_text()), {'other': 123})
+        self.assertFalse((self.root / 'monitor-releases.json').exists())
+        self.assertFalse((self.root / 'install_proxmenux_beta.sh').exists())
+
+    def test_leave_beta_finishes_before_waiting_for_a_slow_monitor(self):
+        config = self._leave_beta(active='active')
+        self.responds.return_value = False
+        with patch.object(release.time, 'monotonic', side_effect=[0, 31]):
+            with self.assertRaisesRegex(RuntimeError, 'did not answer'):
+                release.install('beta', '1.3.1', 'stable', '1.3.0')
+        self._assert_beta_removed(config)
+
+    def test_leave_beta_finishes_when_installer_left_monitor_stopped(self):
+        config = self._leave_beta(active='inactive')
+        with self.assertRaisesRegex(RuntimeError, 'left Monitor stopped'):
+            release.install('beta', '1.3.1', 'stable', '1.3.0')
+        self._assert_beta_removed(config)
+
+    def test_unreadable_configuration_does_not_prevent_recovery(self):
+        self._leave_beta(active='inactive').write_text('{')
+        with self.assertRaisesRegex(RuntimeError, 'left Monitor stopped'):
+            release.install('beta', '1.3.1', 'stable', '1.3.0')
+        self.assertEqual(self.system.call_args.args[0], ['systemctl', 'start', 'proxmenux-monitor.service'])
+
     def test_leave_beta_preserves_unrelated_configuration(self):
         beta = self.root / 'beta_version.txt'
         beta.write_text('1.3.1')

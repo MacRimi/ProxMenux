@@ -120,6 +120,25 @@ def _recover_if_stopped():
         raise RuntimeError('Cannot confirm Monitor startup')
 
 
+def _finish_channel_change(target):
+    (ROOT / 'monitor-releases.json').unlink(missing_ok=True)
+    if target == 'stable':
+        # Match set_stable_release_config in the console.
+        path = ROOT / 'config.json'
+        if path.exists():
+            config = json.loads(path.read_text())
+            for key in ('beta_program', 'beta_version', 'install_branch'):
+                config.pop(key, None)
+            flags = config.get('update_available', {})
+            flags.pop('beta', None)
+            flags.pop('beta_version', None)
+            monitor = config.get('proxmenux_monitor', {})
+            if monitor.get('status') == 'beta_updated':
+                monitor['status'] = 'updated'
+            _write_json(path, config)
+        (ROOT / 'install_proxmenux_beta.sh').unlink(missing_ok=True)
+
+
 def install(source, installed, target, version):
     # Load all helpers before starting. The installer may replace the AppImage.
     url = INSTALLERS[target]
@@ -144,31 +163,19 @@ def install(source, installed, target, version):
                 print(recovery, file=sys.stderr)
             raise
     # The installer can return zero after a Monitor installation warning.
-    _recover_if_stopped()
+    # Settings follow the installed channel even when the Monitor did not start.
+    try:
+        if source != target and active_channel() == target:
+            _finish_channel_change(target)
+    finally:
+        _recover_if_stopped()
     if previous == _monitor_id():
         raise RuntimeError('Installer did not restart Monitor')
-    _wait_for_monitor()
     if active_channel() != target:
         raise RuntimeError('Installed release does not match the confirmed release')
-    if source != target:
-        (ROOT / 'monitor-releases.json').unlink(missing_ok=True)
-        if target == 'stable':
-            # Match set_stable_release_config in the console.
-            path = ROOT / 'config.json'
-            if path.exists():
-                config = json.loads(path.read_text())
-                for key in ('beta_program', 'beta_version', 'install_branch'):
-                    config.pop(key, None)
-                flags = config.get('update_available', {})
-                flags.pop('beta', None)
-                flags.pop('beta_version', None)
-                monitor = config.get('proxmenux_monitor', {})
-                if monitor.get('status') == 'beta_updated':
-                    monitor['status'] = 'updated'
-                _write_json(path, config)
-            (ROOT / 'install_proxmenux_beta.sh').unlink(missing_ok=True)
     if _read_version(target) != version:
         raise RuntimeError('Installed release does not match the confirmed release')
+    _wait_for_monitor()
 
 
 if __name__ == '__main__':
