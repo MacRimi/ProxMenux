@@ -136,6 +136,9 @@
           }
         },
         {
+          "p": "The terminal header shows which app needs input and when the batch is waiting for final confirmation. If you cancel before confirming, the history records no installation attempt."
+        },
+        {
           "p": "With an updated OCI engine, pause in the terminal to stop after the current app. After a pause or interruption, check what was installed, resume for review and start the remaining apps manually. Enter settings again. The history shows the last 50 attempts without terminal output. Enable queue notifications in Settings."
         },
         {

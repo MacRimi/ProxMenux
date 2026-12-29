@@ -19,6 +19,8 @@
       "startupHelp": "Estas opciones se guardan para todas las instalaciones desatendidas de tu cuenta en este nodo. Revisa los valores finales en la terminal antes de instalar.",
       "startupReload": "Los ajustes pueden haber cambiado. Vuelve a cargarlos antes de editar.",
       "unattendedHelp": "Tras confirmar, se usan los valores predeterminados de cada aplicación y los ajustes de arranque que hayas guardado.",
+      "waitingInput": "{app} espera tus respuestas",
+      "waitingReview": "Pendiente de confirmación final",
       "installerExit": "Código de salida del instalador {code}",
       "history": "Historial de la cola",
       "pause": "Pausar después de esta aplicación",

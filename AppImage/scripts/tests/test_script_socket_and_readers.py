@@ -79,6 +79,15 @@ class ScriptParameters(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.t["_script_params"]("oci/manage_instance.sh", ["VMID"])
 
+    def test_only_the_queue_watcher_sets_checkpoint_variables(self):
+        names = ("PROXMENUX_QUEUE_FD", "PROXMENUX_QUEUE_EXIT_CODES", "PROXMENUX_QUEUE_PROMPTS")
+        with mock.patch.dict(os.environ, dict.fromkeys(names, "1")):
+            env = self.t["_script_env"]({"KIND": "oci-queue"}, "/tmp/web.log")
+            for name in names:
+                self.assertNotIn(name, env)
+                with self.assertRaises(ValueError):
+                    self.t["_script_params"]("catalog/run_item.sh", {name: "1"})
+
     def test_the_environment_keeps_web_mode_and_drops_what_bash_would_run(self):
         with mock.patch.dict(os.environ, {"BASH_ENV": "/tmp/x", "BASH_FUNC_ls%%": "() { id; }",
                                                    "LANG": "C.UTF-8"}):

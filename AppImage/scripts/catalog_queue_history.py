@@ -140,7 +140,7 @@ def _notify(event, app):
         pass
 
 
-def _watch_batch(channel, owner, entries, detached):
+def _watch_batch(channel, owner, entries, detached, prompts):
     # Delivery may wait on an external service. Keep the order of at most
     # 51 events without delaying the engine's next checkpoint.
     events = queue.SimpleQueue()
@@ -151,17 +151,39 @@ def _watch_batch(channel, owner, entries, detached):
 
     threading.Thread(target=deliver, daemon=True).start()
     try:
-        _watch(channel, owner, entries, detached, lambda event, app: events.put((event, app)))
+        _watch(channel, owner, entries, detached, lambda event, app: events.put((event, app)), prompts)
     finally:
         events.put(None)
 
 
-def _watch(channel, owner, entries, detached=None, notify=_notify):
-    # The batch is already known. Accept only outcome and optional exit bytes,
+def _confirmed(channel, entries, prompts):
+    # One wait/done pair per custom app, then one for the joint review.
+    # An older engine starts directly with B. Neither waiting nor an
+    # interrupted wizard counts as an attempt or grants permission to run.
+    first = channel.recv(1)
+    if first != b"W" or prompts is None:
+        return first == b"B"
+    count = sum(mode == "custom" for mode, _, _ in entries) + 1
+    for position in range(1, count + 1):
+        if position > 1 and channel.recv(1) != b"W":
+            return False
+        prompts.put(position)
+        try:
+            if channel.recv(1) != b"D":
+                return False
+        finally:
+            prompts.put(0)
+    return channel.recv(1) == b"B"
+
+
+def _watch(channel, owner, entries, detached=None, notify=_notify, prompts=None):
+    # The batch is already known. Accept only fixed markers and optional exit bytes,
     # never terminal escape sequences, filenames, arguments or exception text.
     with channel:
+        if not _confirmed(channel, entries, prompts):
+            return
         for index, (_, app, _) in enumerate(entries):
-            if channel.recv(1) != b"B":
+            if index and channel.recv(1) != b"B":
                 return
             if detached and detached.is_set():
                 channel.sendall(b"N")
@@ -203,7 +225,7 @@ def _watch(channel, owner, entries, detached=None, notify=_notify):
 
 
 @contextmanager
-def checkpoints(owner, entries, env, detached=None):
+def checkpoints(owner, entries, env, detached=None, prompts=None):
     """Run only around Popen. The engine keeps its FD until the batch ends."""
     if owner is None:
         yield ()
@@ -212,7 +234,9 @@ def checkpoints(owner, entries, env, detached=None):
     with worker:
         env["PROXMENUX_QUEUE_FD"] = str(worker.fileno())
         env["PROXMENUX_QUEUE_EXIT_CODES"] = "1"
-        threading.Thread(target=_watch_batch, args=(monitor, owner, entries, detached), daemon=True).start()
+        if prompts is not None:
+            env["PROXMENUX_QUEUE_PROMPTS"] = "1"
+        threading.Thread(target=_watch_batch, args=(monitor, owner, entries, detached, prompts), daemon=True).start()
         yield (worker.fileno(),)
 
 

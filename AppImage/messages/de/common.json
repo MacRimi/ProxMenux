@@ -19,6 +19,8 @@
       "startupHelp": "Diese Optionen gelten für alle unbeaufsichtigten Installationen deines Kontos auf diesem Knoten. Prüfe die endgültigen Werte vor der Installation im Terminal.",
       "startupReload": "Die Einstellungen haben sich möglicherweise geändert. Lade sie vor der Bearbeitung neu.",
       "unattendedHelp": "Nach der Bestätigung gelten die Standardwerte der Apps und deine gespeicherten Startoptionen.",
+      "waitingInput": "{app} wartet auf Eingaben",
+      "waitingReview": "Die Installation wartet auf Bestätigung",
       "installerExit": "Exitcode des Installationsprogramms {code}",
       "history": "Warteschlangenverlauf",
       "pause": "Nach dieser App pausieren",

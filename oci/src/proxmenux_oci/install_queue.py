@@ -117,9 +117,15 @@ def _startup(raw):
             if flag != "-"}, batch
 
 
-def run(catalog, ui, raw):
-    sys.path.insert(0, str(cli.PROJECT_ROOT / "remote"))
-    import oci_catalog_installed as inventory
+def _prompt(channel, event):
+    if channel is not None:
+        try:
+            channel.sendall(event)
+        except OSError:
+            raise UserCancelled() from None
+
+
+def _plans(catalog, ui, raw, inventory, prompts):
     import oci_instances
 
     startup, raw = _startup(raw)
@@ -128,6 +134,7 @@ def run(catalog, ui, raw):
     for mode, slug, original, profile in _selection(catalog, raw):
         _check(inventory, original["id"])
         if mode == "custom":
+            _prompt(prompts, b"W")
             notice = cli.external_services_notice(original)
             if notice and not ui.confirm(notice + "\n\n" + translate("Continue?"), False):
                 raise UserCancelled()
@@ -143,6 +150,7 @@ def run(catalog, ui, raw):
                     ui.message(f"{translate('This VMID is already in use in the cluster.')} {plan['vmid']}")
                 else:
                     break
+            _prompt(prompts, b"D")
         else:
             template = copy.deepcopy(original)
             resources = {k: profile.pop(k) for k in ("cores", "memory_mb") if k in profile}
@@ -175,20 +183,30 @@ def run(catalog, ui, raw):
 
     summary = "\n\n".join(f"{slug}\n{cli._deployment_summary_text(template, plan)}"
                             for slug, template, plan in plans)
+    _prompt(prompts, b"W")
     if not ui.review(summary, translate("Installation summary"),
                      question=translate("Install with this configuration?"), default=False):
         raise UserCancelled()
+    _prompt(prompts, b"D")
+    return plans
+
+
+def run(catalog, ui, raw):
+    sys.path.insert(0, str(cli.PROJECT_ROOT / "remote"))
+    import oci_catalog_installed as inventory
 
     # Monitor owns the other end of this private socket. Do not copy answers,
     # terminal output or exception text into the history. An older Monitor
     # supplies no descriptor and runs the same batch without checkpoints.
     fd = os.environ.pop("PROXMENUX_QUEUE_FD", None)
     report_exit = os.environ.pop("PROXMENUX_QUEUE_EXIT_CODES", None) == "1"
+    report_prompts = os.environ.pop("PROXMENUX_QUEUE_PROMPTS", None) == "1"
     channel = socket.socket(fileno=int(fd)) if fd else None
     try:
         if channel is not None:
             channel.set_inheritable(False)
             channel.settimeout(15)
+        plans = _plans(catalog, ui, raw, inventory, channel if report_prompts else None)
         for index, (slug, template, plan) in enumerate(plans, 1):
             if channel is not None:
                 # A pause or lost Monitor must stop before another install.

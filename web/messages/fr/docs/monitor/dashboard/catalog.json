@@ -143,6 +143,9 @@
           }
         },
         {
+          "p": "L’en-tête du terminal indique quelle application attend votre réponse et à quel moment vous devez confirmer l’installation. Si vous annulez avant de confirmer, aucune tentative d’installation ne figure dans l’historique."
+        },
+        {
           "p": "Avec le moteur OCI à jour, suspendez la file dans le terminal après l’application en cours. Après une pause ou une interruption, vérifiez les installations, reprenez la vérification et lancez les applications restantes manuellement. Saisissez de nouveau les paramètres. L’historique affiche les 50 dernières tentatives sans la sortie du terminal. Activez les notifications dans les paramètres."
         },
         {

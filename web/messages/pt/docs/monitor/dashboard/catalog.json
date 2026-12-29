@@ -143,6 +143,9 @@
           }
         },
         {
+          "p": "O cabeçalho do terminal indica que aplicação aguarda uma resposta e quando é necessária a confirmação final. Se cancelares antes de confirmar, o histórico não regista qualquer tentativa de instalação."
+        },
+        {
           "p": "Com o motor OCI atualizado, podes pausar a fila no terminal após a aplicação atual. Após uma pausa ou interrupção, verifica o que foi instalado, retoma a revisão e inicia manualmente as aplicações pendentes. Volta a introduzir as definições. O histórico mostra as últimas 50 tentativas sem a saída do terminal. Ativa as notificações nas definições."
         },
         {

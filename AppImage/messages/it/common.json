@@ -19,6 +19,8 @@
       "startupHelp": "Queste scelte valgono per tutte le installazioni automatiche del tuo account su questo nodo. Verifica i valori finali nel terminale prima di installare.",
       "startupReload": "Le impostazioni potrebbero essere cambiate. Ricaricale prima di modificarle.",
       "unattendedHelp": "Dopo la conferma vengono usati i valori predefiniti delle app e le impostazioni di avvio salvate.",
+      "waitingInput": "{app} è in attesa di una risposta",
+      "waitingReview": "In attesa della conferma finale",
       "installerExit": "Codice di uscita del programma di installazione {code}",
       "history": "Cronologia della coda",
       "pause": "Pausa dopo questa app",

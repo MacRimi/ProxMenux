@@ -50,6 +50,38 @@ class InstallQueueTests(unittest.TestCase):
         self.events.append(('run', template['id'], plan['vmid']))
         return {'vmid': plan['vmid']}
 
+    def test_prompt_checkpoints_cover_only_custom_apps_and_final_confirmation(self):
+        for batch, expected in (("unattended:it-tools,custom:cyberchef", b"WDWDBSBS"),
+                                ("unattended:it-tools", b"WDBS")):
+            with self.subTest(batch=batch):
+                monitor, worker = socket.socketpair()
+                env = {"PROXMENUX_QUEUE_FD": str(worker.detach()), "PROXMENUX_QUEUE_PROMPTS": "1"}
+                with monitor, worker, patch.dict(os.environ, env):
+                    monitor.settimeout(2)
+                    monitor.sendall(b"Y" * len(batch.split(",")))
+                    cli._deployment_summary_text.return_value = "private answer"
+                    self.assertEqual(queue.run(self.catalog, self.ui, batch), 0)
+                    with monitor.makefile("rb") as reader:
+                        self.assertEqual(reader.read(), expected)
+
+    def test_leaving_a_prompt_never_requests_an_install(self):
+        for cancel, expected in (("escape", b"W"), ("error", b"W"), ("review", b"WDW")):
+            with self.subTest(cancel=cancel):
+                monitor, worker = socket.socketpair()
+                env = {"PROXMENUX_QUEUE_FD": str(worker.detach()), "PROXMENUX_QUEUE_PROMPTS": "1"}
+                with monitor, worker, patch.dict(os.environ, env):
+                    monitor.settimeout(2)
+                    self.ui.review.return_value = False
+                    if cancel != "review":
+                        cli._prepare_template.side_effect = [None if cancel == "escape" else InstallError("private")]
+                    else:
+                        cli._prepare_template.side_effect = lambda ui, t, mode: (t, self.plan(t))
+                    with self.assertRaises(InstallError if cancel == "error" else queue.UserCancelled):
+                        queue.run(self.catalog, self.ui, "custom:it-tools")
+                    with monitor.makefile("rb") as reader:
+                        self.assertEqual(reader.read(), expected)
+        self.install.assert_not_called()
+
     def test_monitor_checkpoint_stops_before_next_app_without_approval(self):
         for response, outcome, expected in ((b"YN", True, b"BSB"), (b"Y", False, b"BF"),
                                             (b"Y", queue.UserCancelled(), b"BC")):

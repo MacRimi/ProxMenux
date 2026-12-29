@@ -19,6 +19,8 @@
       "startupHelp": "Valen gäller alla obevakade installationer för ditt konto på den här noden. Kontrollera de slutliga värdena i terminalen före installationen.",
       "startupReload": "Inställningarna kan ha ändrats. Läs in dem igen innan du redigerar.",
       "unattendedHelp": "Efter bekräftelsen används apparnas standardvärden och sparade startval.",
+      "waitingInput": "{app} väntar på svar",
+      "waitingReview": "Väntar på slutlig bekräftelse",
       "installerExit": "Installationsprogrammets avslutningskod {code}",
       "history": "Köhistorik",
       "pause": "Pausa efter den här appen",
