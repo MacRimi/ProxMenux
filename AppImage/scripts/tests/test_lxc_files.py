@@ -163,6 +163,8 @@ class PreviewTests(unittest.TestCase):
         self.index.write_bytes(b"".join(task(start=t) for t in range(980, 1000)))
         self.assertEqual([t["start"] for t in nearby(301, False, [1000])], list(range(999, 983, -1)))
         self.assertEqual(nearby(301, False, [100, 2000]), [])
+        self.index.write_bytes(task("vzrollback"))
+        self.assertEqual([t["type"] for t in nearby(301, False, [1000])], ["vzrollback"])
 
     def test_journal_transport_allows_cursor_overhead_but_limits_the_preview(self):
         record = json.dumps({"MESSAGE": "example", "PRIORITY": "4", "__CURSOR": "x" * 400})
@@ -357,6 +359,9 @@ class VMJournalTests(unittest.TestCase):
         self.assertEqual([item["type"] for item in response.json["pveTasks"]], ["qmstart", "qmrestore"])
         self.assertEqual(response.headers["Cache-Control"], "no-store")
         self.probe.assert_called_once()
+        for kind in ("qmigrate", "qmreset", "qmrollback"):
+            self.index.write_bytes(task(kind))
+            self.assertEqual([t["type"] for t in files.pve_task_context.nearby(301, True, [1000])], [kind])
 
     def test_qga_exec_is_fixed_bounded_and_only_returns_the_preview(self):
         selected = self.selection()

@@ -8,9 +8,11 @@ INDEX = Path("/var/log/pve/tasks/index")
 _TASK = re.compile(
     rb"UPID:[^: ]+:[0-9A-F]+:[0-9A-F]+:([0-9A-F]{8}):([a-z]+):([0-9]+):[^: ]+: "
     rb"([0-9A-F]{8}) [^\r\n]+\n")
-_LXC = {b"vzstart", b"vzstop", b"vzshutdown", b"vzreboot", b"vzrestore", b"vzmigrate", b"vzsnapshot"}
+_LXC = {b"vzstart", b"vzstop", b"vzshutdown", b"vzreboot", b"vzrestore", b"vzrollback", b"vzmigrate",
+        b"vzsnapshot"}
 _BOUNDARIES = {b"vzcreate", b"vzdestroy", b"vzrestore", b"qmcreate", b"qmdestroy", b"qmrestore"}
-_VM = {b"qmstart", b"qmstop", b"qmshutdown", b"qmreboot", b"qmrestore", b"qmmigrate", b"qmsnapshot"}
+_VM = {b"qmstart", b"qmstop", b"qmshutdown", b"qmreboot", b"qmreset", b"qmrestore", b"qmrollback", b"qmigrate",
+       b"qmsnapshot"}
 
 
 def tail(path):
