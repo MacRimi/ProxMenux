@@ -5,6 +5,7 @@ import io
 import json
 from pathlib import Path
 import sys
+import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
@@ -17,7 +18,16 @@ import oci_instance_reconcile as reconcile
 
 class CancellationFixture(unittest.TestCase):
     def setUp(self):
-        self.record = {'status': 'installed', 'vmid': 110, 'deployment': {}, 'template': {}}
+        # Unattended updates also check the installation mark in the local
+        # PVE config. Keep that read inside the fixture on every host.
+        pve = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.enterContext(patch.object(instances, 'PVE', pve))
+        self.config = pve / 'lxc' / '110.conf'
+        self.config.parent.mkdir()
+        identity = 'bc090ccd-f251-4564-a187-d393829e714c'
+        self.config.write_text(f'#proxmenux-instance={identity}\n')
+        self.record = {'status': 'installed', 'vmid': 110, 'installation_id': identity,
+                       'deployment': {}, 'template': {}}
         self.original = copy.deepcopy(self.record)
         self.row = dict(vmid=110, reason='matched', stack=False, pending=False, status='installed',
                         title='Fixture application', hostname='fixture', image='fixture:latest')
@@ -139,6 +149,13 @@ class UpdateCancellationTests(CancellationFixture):
         self.assertEqual(menu.direct_management(ROOT / 'oci', 110, 'update', unattended=True), 0)
         self.lifecycle.assert_called_once()
         self.write.assert_not_called()
+
+    def test_unattended_update_rejects_an_identity_found_only_in_a_snapshot(self):
+        self.config.write_text('hostname: replacement\n[snapshot]\n' + self.config.read_text())
+        with redirect_stdout(io.StringIO()):
+            result = menu.direct_management(ROOT / 'oci', 110, 'update', unattended=True)
+        self.assertEqual(result, menu.EXIT_NOT_MATCHED)
+        self.no_effects()
 
     def test_existing_unattended_review_age_busy_and_missing_codes_are_preserved(self):
         def declined(unattended, *_args, **_kwargs):

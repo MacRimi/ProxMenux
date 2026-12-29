@@ -722,6 +722,20 @@ def publish_stack(root, primary_id, template, deployment, members):
             write(location(root, vmid), record)
 
 
+def stack_members_by_vmid(primary):
+    return {int(member['vmid']): member for member in (primary.get('stack') or {}).get('members', [])}
+
+
+def stack_member_matches(primary, saved, current):
+    """A VMID can have been reassigned to another installation or stack."""
+    link = current.get('stack_member')
+    if not isinstance(link, dict) or not str(link.get('primary_vmid')).isdecimal():
+        return False
+    return (int(link['primary_vmid']) == primary['vmid']
+            and link.get('stack_id', primary.get('installation_id')) == primary.get('installation_id')
+            and saved.get('installation_id', current.get('installation_id')) == current.get('installation_id'))
+
+
 def stack_primary(root, record):
     """The record of the main container of the stack `record` belongs to: the
     record itself when it is no member of another one. None when the record
@@ -779,7 +793,7 @@ def identity(config):
 def native_identity(config):
     """The Notes of a local PVE config are comments. Never borrow the mark
     of a snapshot or of a pending configuration."""
-    current = config.split(b'\n[', 1)[0].decode()
+    current = re.split(rb'(?m)^\[', config, maxsplit=1)[0].decode()
     description = '\n'.join(line[1:] for line in current.splitlines() if line.startswith('#'))
     return identity(json.dumps({'description': description}).encode())
 
