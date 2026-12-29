@@ -283,7 +283,7 @@ function CopyEditor({ text, path, download, config }: {
                 </span>
               ))}
             </pre>
-            <textarea ref={editor} aria-label={t("vmLxc.files.editCopy")} className={`relative block h-full w-full resize-none bg-transparent p-2 ${lines ? "text-transparent caret-foreground selection:text-foreground selection:bg-muted forced-colors:text-foreground" : ""}`}
+            <textarea ref={editor} aria-label={t("vmLxc.files.editCopy")} className={`relative block h-full w-full resize-none bg-transparent p-2 ${lines ? "text-transparent caret-foreground selection:bg-blue-600 selection:text-white forced-colors:text-foreground" : ""}`}
               disabled={saving} value={copy ?? ""} spellCheck={false} autoComplete="off" autoCapitalize="off" wrap="off" maxLength={65536}
               onScroll={e => {
                 const { scrollLeft, scrollTop } = e.currentTarget
