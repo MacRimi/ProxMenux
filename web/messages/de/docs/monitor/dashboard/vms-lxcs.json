@@ -184,7 +184,7 @@
       {
         "section": "Mit PBS vergleichen",
         "endpoint": "/api/lxc/<vmid>/config-files",
-        "source": "Öffnen Sie eine vorhandene Konfigurationsdatei in /etc ohne ausstehende Änderungen. Unterstützt werden reguläre UTF-8-Dateien bis 64 KiB in root.pxar. Eine fehlgeschlagene Überprüfung verhindert die Vorschau. Beim Speichern wird die aktuelle Datei in /root gesichert. Dienste werden nicht neu gestartet. Wählen Sie einen Snapshot, um die Datei als Entwurf zu laden. Prüfen Sie diesen vor dem Speichern. Der LXC läuft weiter."
+        "source": "Öffnen Sie eine vorhandene Konfigurationsdatei in /etc ohne ausstehende Änderungen. Unterstützt werden reguläre UTF-8-Dateien bis 64 KiB in root.pxar. Eine fehlgeschlagene Überprüfung verhindert die Vorschau. Beim Speichern wird die aktuelle Datei in /root gesichert. Dienste werden nicht neu gestartet. Wählen Sie einen Snapshot, um die Datei als Entwurf zu laden. Prüfen Sie diesen vor dem Speichern. Der LXC läuft weiter. Wählen Sie ein zweites Backup zum Dateivergleich, ohne den Entwurf zu ändern."
       },
       {
         "section": "Konfiguration im LXC bearbeiten",

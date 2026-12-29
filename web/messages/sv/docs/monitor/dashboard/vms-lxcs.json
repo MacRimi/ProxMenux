@@ -184,7 +184,7 @@
       {
         "section": "Jämför med PBS",
         "endpoint": "/api/lxc/<vmid>/config-files",
-        "source": "Öppna en befintlig konfigurationsfil i /etc utan osparade ändringar. Endast vanliga UTF-8-filer upp till 64 KiB i root.pxar stöds. Om verifieringen har misslyckats blockeras förhandsvisningen. När du sparar lagras den aktuella filen i /root utan att tjänsterna startas om. Välj en ögonblicksbild för att läsa in filen som ett utkast. Granska det innan du bekräftar att du vill spara. LXC-containern fortsätter att köras."
+        "source": "Öppna en befintlig konfigurationsfil i /etc utan osparade ändringar. Endast vanliga UTF-8-filer upp till 64 KiB i root.pxar stöds. Om verifieringen har misslyckats blockeras förhandsvisningen. När du sparar lagras den aktuella filen i /root utan att tjänsterna startas om. Välj en ögonblicksbild för att läsa in filen som ett utkast. Granska det innan du bekräftar att du vill spara. LXC-containern fortsätter att köras. Välj en andra säkerhetskopia för att jämföra filen utan att ändra utkastet."
       },
       {
         "section": "Redigera konfigurationen i LXC",

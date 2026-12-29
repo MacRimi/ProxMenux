@@ -184,7 +184,7 @@
       {
         "section": "Porovnať s PBS",
         "endpoint": "/api/lxc/<vmid>/config-files",
-        "source": "Otvorte existujúci konfiguračný súbor v /etc bez neuložených zmien. Podporované sú len bežné súbory UTF-8 do 64 KiB v archíve root.pxar. Pri neúspešnom overení sa ukážka zablokuje. Pri uložení sa aktuálny súbor zálohuje v /root bez reštartovania služieb. Vyberte snímku, aby sa súbor načítal ako koncept. Pred potvrdením uloženia ho skontrolujte. LXC zostane spustený."
+        "source": "Otvorte existujúci konfiguračný súbor v /etc bez neuložených zmien. Podporované sú len bežné súbory UTF-8 do 64 KiB v archíve root.pxar. Pri neúspešnom overení sa ukážka zablokuje. Pri uložení sa aktuálny súbor zálohuje v /root bez reštartovania služieb. Vyberte snímku, aby sa súbor načítal ako koncept. Pred potvrdením uloženia ho skontrolujte. LXC zostane spustený. Vyberte druhú zálohu na porovnanie súboru bez zmeny konceptu."
       },
       {
         "section": "Úprava konfigurácie v LXC",

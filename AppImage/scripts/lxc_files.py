@@ -339,7 +339,7 @@ print(json.dumps(handle(), ensure_ascii=True))
 
 # Reuse PVE's native PBS namespace, fingerprint and encryption handling.
 # Only stream a regular file. Do not mount the archive or unpack it on the host.
-_PBS_FILE = r"""
+_PBS_CLIENT = r"""
 use strict;
 use warnings;
 use PVE::Storage;
@@ -353,6 +353,14 @@ die unless $scfg->{type} eq 'pbs';
 my (undef, $snap) = PVE::Storage::parse_volname($cfg, $volume);
 my $client = PVE::PBSClient->new($scfg, $store);
 my $path = "/root.pxar.didx$file";
+"""
+
+_PBS_LIST = _PBS_CLIENT + r"""
+my $rows = $client->file_restore_list($snap, $path, 0, {timeout => 10});
+print JSON::PP::encode_json($rows);
+"""
+
+_PBS_FILE = _PBS_CLIENT + r"""
 (my $dir = $path) =~ s!/[^/]+$!!;
 my $rows = $client->file_restore_list($snap, $dir, 0, {timeout => 10});
 my @matches = grep { decode_base64($_->{filepath}) eq substr($path, 1) } @$rows;
@@ -368,32 +376,48 @@ $client->file_restore_extract('/proc/self/fd/' . fileno($out), $snap, $path, 0, 
 """
 
 
-def _pbs_preview(vmid, data):
-    import os
+def _pbs_store(vmid, volume):
     import guest_backup_archives as archives
 
-    if set(data) != {"action", "instance", "path", "volid"} or not isinstance(data["volid"], str):
-        raise ValueError
-    volume = data["volid"]
     store = volume.partition(":")[0]
     if (not archives.STORAGE_RE.fullmatch(store) or not re.fullmatch(
             rf"backup/ct/{vmid}/[0-9]{{4}}-[0-9]{{2}}-[0-9]{{2}}T[0-9]{{2}}:[0-9]{{2}}:[0-9]{{2}}Z",
             volume.partition(":")[2])):
         raise ValueError
+    return store
+
+
+def _pbs_read(store, volume, path, *, directory=False):
+    import os
+
+    script = _PBS_LIST if directory else _PBS_FILE
+    with os.fdopen(os.memfd_create("pbs-config"), "w+b") as source:
+        source.write(json.dumps([store, volume, path]).encode())
+        source.seek(0)
+        output = bounded_run(["/usr/bin/perl", "-e", script], time.monotonic() + 25,
+                             max_seconds=25, output_bytes=OUTPUT_BYTES + 1024, stdin=source)
+    if directory:
+        return json.loads(output)
+    size, sep, text = output.partition("\n")
+    length = len(text.encode())
+    if not sep or size != str(length) or length > OUTPUT_BYTES or _plain(text) != text:
+        raise Unavailable
+    return text
+
+
+def _pbs_preview(vmid, data):
+    import guest_backup_archives as archives
+
+    if set(data) != {"action", "instance", "path", "volid"} or not isinstance(data["volid"], str):
+        raise ValueError
+    volume = data["volid"]
+    store = _pbs_store(vmid, volume)
     # The editor validates /etc paths, the live instance and file safety.
     request = dict(action="read", instance=data["instance"], path=data["path"])
     before = config_file(vmid, request)
     try:
         archives._checked_settings(vmid, "lxc", store, volume, for_restore=True)
-        with os.fdopen(os.memfd_create("pbs-config"), "w+b") as source:
-            source.write(json.dumps([store, volume, data["path"]]).encode())
-            source.seek(0)
-            output = bounded_run(["/usr/bin/perl", "-e", _PBS_FILE], time.monotonic() + 25,
-                                 max_seconds=25, output_bytes=OUTPUT_BYTES + 1024, stdin=source)
-        size, sep, text = output.partition("\n")
-        length = len(text.encode())
-        if not sep or size != str(length) or length > OUTPUT_BYTES or _plain(text) != text:
-            raise Unavailable
+        text = _pbs_read(store, volume, data["path"])
     except (OSError, ValueError, ProbeError, archives.BackupArchiveError):
         raise Unavailable from None
     if config_file(vmid, request) != before:

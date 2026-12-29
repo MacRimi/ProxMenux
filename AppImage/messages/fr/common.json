@@ -1514,6 +1514,8 @@
       "saved": "Enregistrement effectué. La version précédente se trouve dans {backup}.",
       "saveError": "Enregistrement non confirmé. Vérifiez le fichier et les sauvegardes dans /root avant de réessayer.",
       "pbs": "Comparer avec PBS",
+      "pbsPair": "Choisissez une autre sauvegarde pour comparer le fichier sans modifier le brouillon.",
+      "pbsEqual": "Les deux sauvegardes contiennent le même texte.",
       "pbsHint": "Sélectionnez un instantané pour charger ce fichier comme brouillon. Relisez-le avant de confirmer l’enregistrement. Le LXC continue de fonctionner.",
       "pbsEmpty": "Aucune sauvegarde PBS compatible pour ce LXC.",
       "pbsError": "Sauvegarde illisible. Vérifiez l’accès à PBS, l’identité du LXC et le chemin du fichier dans l’archive racine.",

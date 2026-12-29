@@ -184,7 +184,7 @@
       {
         "section": "Confronta con PBS",
         "endpoint": "/api/lxc/<vmid>/config-files",
-        "source": "Apri un file di configurazione esistente in /etc senza modifiche in sospeso. Sono supportati solo file regolari UTF-8 fino a 64 KiB in root.pxar. Una verifica non riuscita blocca l’anteprima. Il salvataggio conserva il file attuale in /root senza riavviare i servizi. Scegli uno snapshot per caricare il file come bozza. Controllala prima di confermare il salvataggio. Il container LXC resta in esecuzione."
+        "source": "Apri un file di configurazione esistente in /etc senza modifiche in sospeso. Sono supportati solo file regolari UTF-8 fino a 64 KiB in root.pxar. Una verifica non riuscita blocca l’anteprima. Il salvataggio conserva il file attuale in /root senza riavviare i servizi. Scegli uno snapshot per caricare il file come bozza. Controllala prima di confermare il salvataggio. Il container LXC resta in esecuzione. Scegli un altro backup per confrontare il file senza modificare la bozza."
       },
       {
         "section": "Modificare la configurazione nel LXC",

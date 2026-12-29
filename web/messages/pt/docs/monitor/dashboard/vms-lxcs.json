@@ -184,7 +184,7 @@
       {
         "section": "Comparar com PBS",
         "endpoint": "/api/lxc/<vmid>/config-files",
-        "source": "Abra um ficheiro de configuração existente em /etc sem alterações pendentes. Apenas são suportados ficheiros normais UTF-8 até 64 KiB em root.pxar. Uma verificação falhada bloqueia a pré-visualização. A gravação guarda uma cópia do ficheiro atual em /root sem reiniciar os serviços. Escolha um snapshot para carregar o ficheiro como rascunho. Reveja-o antes de confirmar a gravação. O LXC continua em execução."
+        "source": "Abra um ficheiro de configuração existente em /etc sem alterações pendentes. Apenas são suportados ficheiros normais UTF-8 até 64 KiB em root.pxar. Uma verificação falhada bloqueia a pré-visualização. A gravação guarda uma cópia do ficheiro atual em /root sem reiniciar os serviços. Escolha um snapshot para carregar o ficheiro como rascunho. Reveja-o antes de confirmar a gravação. O LXC continua em execução. Escolha outro backup para comparar o ficheiro sem alterar o rascunho."
       },
       {
         "section": "Editar a configuração no LXC",

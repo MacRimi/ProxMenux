@@ -10,6 +10,7 @@ on:
       - 'AppImage/components/guest-backup-list.tsx'
       - 'AppImage/lib/guest-backup-archives.ts'
       - 'AppImage/components/lxc-files-panel.tsx'
+      - 'AppImage/components/lxc-pbs-preview.tsx'
       - 'AppImage/lib/lxc-file-search.ts'
       - 'AppImage/components/lxc-remove-dialog.tsx'
       - 'AppImage/lib/lxc-removal.ts'

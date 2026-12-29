@@ -1514,6 +1514,8 @@
       "saved": "Alterações salvas. A versão anterior está em {backup}.",
       "saveError": "Não foi possível confirmar a gravação. Confira o arquivo e os backups em /root antes de tentar novamente.",
       "pbs": "Comparar com PBS",
+      "pbsPair": "Escolha outro backup para comparar o ficheiro sem alterar o rascunho.",
+      "pbsEqual": "Os dois backups contêm o mesmo texto.",
       "pbsHint": "Escolha um snapshot para carregar o ficheiro como rascunho. Reveja-o antes de confirmar a gravação. O LXC continua em execução.",
       "pbsEmpty": "Não há backups PBS compatíveis com este LXC.",
       "pbsError": "Não foi possível ler o backup. Verifique o acesso ao PBS, a identidade do LXC e o caminho do ficheiro no arquivo da raiz.",

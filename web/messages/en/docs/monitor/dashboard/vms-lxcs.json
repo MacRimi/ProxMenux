@@ -207,7 +207,7 @@
       {
         "section": "Compare with PBS",
         "endpoint": "/api/lxc/<vmid>/config-files",
-        "source": "Open an existing /etc configuration file with no pending edits. Only regular UTF-8 files up to 64 KiB in root.pxar are supported. A failed verification blocks the preview. Save keeps the current file in /root and does not restart services. Choose a snapshot to load this file as a draft. Review it before confirming Save. The LXC keeps running."
+        "source": "Open an existing /etc configuration file with no pending edits. Only regular UTF-8 files up to 64 KiB in root.pxar are supported. A failed verification blocks the preview. Save keeps the current file in /root and does not restart services. Choose a snapshot to load this file as a draft. Review it before confirming Save. The LXC keeps running. Select a second backup to compare this file without changing the draft."
       },
       {
         "section": "Edit configuration in the LXC",

@@ -545,3 +545,59 @@ class ConfigTests(unittest.TestCase):
         self.assertEqual(path.read_text(), "another editor")
         self.assertEqual(list((root / "root").iterdir()), [backup])
         self.assertNotIn("private draft", str(self.audit.call_args_list))
+
+
+class PbsExportTests(unittest.TestCase):
+    def setUp(self):
+        import lxc_pbs_export as export
+
+        self.volume = "store:backup/ct/301/2026-01-02T03:04:05Z"
+        self.export = lambda: export.export_directory(301, self.volume, "/etc/example")
+        self.instance = self.enterContext(patch.object(export, "_instance", return_value="token"))
+        self.enterContext(patch.object(export, "_editable", return_value=True))
+        self.settings = self.enterContext(patch.object(export.archives, "_checked_settings", return_value="ok"))
+        self.read = self.enterContext(patch.object(export, "_pbs_read"))
+        self.temp = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        create = tempfile.mkdtemp
+        self.stage = self.enterContext(patch.object(export.tempfile, "mkdtemp",
+                                                     side_effect=lambda **kw: create(dir=self.temp)))
+
+    @staticmethod
+    def row(name, kind="f"):
+        from base64 import b64encode
+        path = ("root.pxar.didx/etc/example/" + name).encode()
+        return dict(filepath=b64encode(path).decode(), type=kind)
+
+    def test_private_export_and_retry_do_not_overwrite(self):
+        self.read.side_effect = [[self.row("sub", "d")], [self.row("sub/app.conf")], "value\n"] * 2
+        first = self.export()
+        self.assertEqual(first.stat().st_mode & 0o777, 0o700)
+        path = first / "sub/app.conf"
+        self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+        path.write_text("changed")
+        second = self.export()
+        self.assertNotEqual(first, second)
+        self.assertEqual((second / "sub/app.conf").read_text(), "value\n")
+        self.assertEqual(path.read_text(), "changed")
+        self.settings.assert_called_with(301, "lxc", "store", self.volume, for_restore=True)
+
+    def test_refuse_links_invalid_paths_duplicates_and_large_trees(self):
+        for rows in ([], [self.row("../secret")], [self.row("nested/path")], [self.row("link", "l")],
+                     [self.row("dup")] * 2, [self.row(str(i)) for i in range(33)]):
+            self.read.side_effect = [rows, "ok"]
+            with self.assertRaises(files.Unavailable):
+                self.export()
+        self.stage.assert_not_called()
+
+    def test_no_partial_output_after_failure_or_identity_change(self):
+        self.read.side_effect = [[self.row("a")], files.Unavailable, [self.row("a")], "ok"]
+        self.instance.side_effect = ["token", "token", "new"]
+        for _ in range(2):
+            with self.assertRaises(files.Unavailable):
+                self.export()
+        self.stage.assert_not_called()
+        self.instance.side_effect = None
+        self.read.side_effect = [[self.row("a")], "ok"]
+        with patch("os.fchmod", side_effect=OSError), self.assertRaises(OSError):
+            self.export()
+        self.assertEqual(list(self.temp.iterdir()), [])

@@ -1514,6 +1514,8 @@
       "saved": "Sparat. Den tidigare versionen finns i {backup}.",
       "saveError": "Det gick inte att bekräfta att filen sparades. Kontrollera filen och säkerhetskopiorna i /root innan du försöker igen.",
       "pbs": "Jämför med PBS",
+      "pbsPair": "Välj en andra säkerhetskopia för att jämföra filen utan att ändra utkastet.",
+      "pbsEqual": "Båda säkerhetskopiorna innehåller samma text.",
       "pbsHint": "Välj en ögonblicksbild för att läsa in filen som ett utkast. Granska det innan du bekräftar att du vill spara. LXC-containern fortsätter att köras.",
       "pbsEmpty": "Inga lämpliga PBS-säkerhetskopior för denna LXC.",
       "pbsError": "Kunde inte läsa säkerhetskopian. Kontrollera åtkomsten till PBS, LXC-containerns identitet och filens sökväg i rotarkivet.",

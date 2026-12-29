@@ -184,7 +184,7 @@
       {
         "section": "Comparer avec PBS",
         "endpoint": "/api/lxc/<vmid>/config-files",
-        "source": "Ouvrez un fichier de configuration existant dans /etc sans modifications en attente. Seuls les fichiers ordinaires UTF-8 de 64 Kio maximum dans root.pxar sont pris en charge. Un échec de vérification bloque l’aperçu. L’enregistrement conserve le fichier actuel dans /root sans redémarrer les services. Sélectionnez un instantané pour charger ce fichier comme brouillon. Relisez-le avant de confirmer l’enregistrement. Le LXC continue de fonctionner."
+        "source": "Ouvrez un fichier de configuration existant dans /etc sans modifications en attente. Seuls les fichiers ordinaires UTF-8 de 64 Kio maximum dans root.pxar sont pris en charge. Un échec de vérification bloque l’aperçu. L’enregistrement conserve le fichier actuel dans /root sans redémarrer les services. Sélectionnez un instantané pour charger ce fichier comme brouillon. Relisez-le avant de confirmer l’enregistrement. Le LXC continue de fonctionner. Choisissez une autre sauvegarde pour comparer le fichier sans modifier le brouillon."
       },
       {
         "section": "Modifier la configuration dans le LXC",
