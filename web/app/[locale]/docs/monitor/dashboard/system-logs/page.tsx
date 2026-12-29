@@ -149,16 +149,16 @@ export default async function SystemLogsTabPage({
       <CopyableCode
         code={`${t("dataCollected.codeComment1")}
 curl -H "Authorization: Bearer <token>" \\
-  "http://<host>:8008/api/logs?severity=error&since=1h&search=zfs"
+  "https://<host>:8008/api/logs?priority=3&since_days=1"
 
 ${t("dataCollected.codeComment2")}
 curl -H "Authorization: Bearer <token>" \\
   -o pmx-journal.txt \\
-  "http://<host>:8008/api/logs/download?since=6h"
+  "https://<host>:8008/api/logs/download?hours=6"
 
 ${t("dataCollected.codeComment3")}
 curl -H "Authorization: Bearer <token>" \\
-  "http://<host>:8008/api/task-log/<upid>"`}
+  "https://<host>:8008/api/task-log/<upid>"`}
         className="my-4"
       />
 

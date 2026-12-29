@@ -1,21 +1,21 @@
 {
   "meta": {
     "title": "ProxMenux Monitor — Dashboard: System Logs tab | ProxMenux Documentation",
-    "description": "The System Logs tab consolidates three sources into one screen: live journalctl with filters and download, Proxmox task history (UPIDs), and notification log — all searchable, filterable by severity / time range, and downloadable as text bundles."
+    "description": "Filter the system journal and Proxmox events, export matching entries and review backups and notifications."
   },
   "header": {
     "title": "Dashboard: System Logs tab",
-    "description": "Three sub-tabs under one roof: the system journal (journalctl with filters), Proxmox task history, and the notification log. All three are searchable, filterable and downloadable as text bundles.",
+    "description": "Filter the system journal and Proxmox events, export matching entries and review backups and notifications.",
     "section": "ProxMenux Monitor · Dashboard"
   },
   "readOnly": {
     "title": "Read-only by design",
-    "body": "Nothing on this tab modifies log files. Filters live in the URL / state, downloads are server-side bundles. The dashboard never deletes log entries — for housekeeping use the host's own <code>journalctl --vacuum-time=&lt;N&gt;</code> or <code>logrotate</code>."
+    "body": "Nothing on this tab modifies log files. The dashboard never deletes log entries — for housekeeping use the host's own <code>journalctl --vacuum-time=&lt;N&gt;</code> or <code>logrotate</code>."
   },
   "topRow": {
     "heading": "Top row: four counters",
     "items": [
-      "<strong>Total Entries</strong> — number of log records inside the active filter window.",
+      "<strong>Total entries</strong> — The first three cards cover the entire journal for the selected period after exclusions. Each message counts once, even if it spans several lines. A dash (—) means the count is not available.",
       "<strong>Errors</strong> — count of severity ≤ 3 (<code>err</code> / <code>crit</code> / <code>alert</code> / <code>emerg</code>).",
       "<strong>Warnings</strong> — count of severity 4 (<code>warning</code>).",
       "<strong>Backups</strong>: number of backup archives on the configured backup storages."
@@ -24,19 +24,19 @@
   "subtabs": {
     "heading": "Three sub-tabs",
     "logsTitle": "Logs",
-    "logsIntro": "The system journal, served by <code>journalctl</code> on the backend. Filters available in the toolbar:",
+    "logsIntro": "The table shows up to 10,000 of the latest journal entries plus up to 50 Proxmox events. Search, level and service filters apply in the browser and leave the counts unchanged.",
     "logsFilters": [
       "<strong>Level</strong>: All levels, Error, Warning or Info.",
       "<strong>Time range</strong>: 1 day / 3 days / 1 week / 2 weeks / 1 month, or a custom number of days (up to 90).",
       "<strong>Free-text search</strong>: case-insensitive substring over message, service, PID, hostname and unit, applied in the browser.",
-      "<strong>Service filter</strong>: restrict to one service (the journal <code>SYSLOG_IDENTIFIER</code>).",
-      "<strong>Hide entries</strong>: texts whose entries are left out of the list and the counters, such as a message that floods the journal. Add one in the field under the filters or from the <strong>Log Details</strong> modal; each one shows as a tag that brings its entries back when removed. <code>journalctl</code> applies them on the backend, ignoring case, and they are kept in this browser."
+      "<strong>Filter by service</strong> — The service name comes from <code>SYSLOG_IDENTIFIER</code>, then <code>_SYSTEMD_UNIT</code> if needed. If both are missing, the name is <code>system</code>.",
+      "<strong>Hide entries that contain…</strong> — Enter text here or in the log details to hide matching messages regardless of case. The browser remembers each exclusion until you remove its tag."
     ],
-    "logsRowsAfter": "Each row shows timestamp, severity badge, source unit and the message. Long messages collapse with a \"show more\" toggle. The <strong>Download</strong> action bundles the current filter into a single <code>.txt</code> file via <code>GET /api/logs/download</code> — useful when you want to share a slice of journal with someone.",
+    "logsRowsAfter": "Use <strong>Export logs</strong> to save all filtered rows as a TXT file in the browser, including those yet to be displayed.",
     "logDetailsModalTitle": "Log Details modal",
-    "logDetailsBody": "Clicking any row opens a <strong>Log Details</strong> modal with every structured field journald captured for that single entry — the same view you'd build by hand running <code>journalctl --output=verbose</code> on the host.",
+    "logDetailsBody": "Select a journal entry to see the fields returned by <code>/api/logs</code>. Proxmox tasks open in a separate event details dialog.",
     "logDetailsShotAlt": "Log details modal: level, service, timestamp, source, process ID, hostname, the full message and the field to hide the entries that contain a text",
-    "logDetailsImageCaption": "Log Details modal — every structured field journald carries for this entry, with the full untruncated message at the bottom. Useful for cron and service logs where the executed command line matters.",
+    "logDetailsImageCaption": "Journal entry with the full message and a field for hiding similar entries.",
     "fieldsIntro": "Fields shown:",
     "fields": [
       "<strong>Level</strong> — coloured severity badge (INFO / WARNING / ERROR / CRITICAL).",
@@ -63,14 +63,24 @@
     "headerSource": "Source",
     "rows": [
       {
-        "subtab": "Logs (live filter)",
+        "subtab": "Journal",
         "endpoint": "/api/logs",
-        "source": "The tab requests <code>/api/logs?since_days=N</code>; level, service and text filters run in the browser. The API also accepts <code>priority</code> and <code>service</code>, which the tab does not use yet."
+        "source": "Most recent entries for the selected period, after exclusions."
       },
       {
-        "subtab": "Download",
+        "subtab": "Journal counts",
+        "endpoint": "/api/logs/counts",
+        "source": "Full period with the same exclusions. The counts exclude Proxmox events."
+      },
+      {
+        "subtab": "Proxmox events",
+        "endpoint": "/api/events",
+        "source": "Recent tasks in the selected period."
+      },
+      {
+        "subtab": "Direct download",
         "endpoint": "/api/logs/download",
-        "source": "Same query, returned as plain text for grep / less."
+        "source": "Independent plain-text journal download. The table export runs in the browser."
       },
       {
         "subtab": "Backups",
@@ -88,9 +98,9 @@
         "source": "<code>journalctl --grep</code> over Proxmox units, <code>/etc/pve/notifications.cfg</code> and backup tasks from <code>pvesh get /cluster/tasks</code>."
       }
     ],
-    "apiIntro": "Both the live filter and the downloads are also reachable via the API:",
-    "codeComment1": "# Last hour of errors and worse, with a keyword",
-    "codeComment2": "# Download the full journal of the last 6 hours as plain text",
+    "apiIntro": "Examples of direct API requests",
+    "codeComment1": "# Errors and more severe messages over the past day",
+    "codeComment2": "# Download the last six hours of the journal as plain text",
     "codeComment3": "# Look up the full output of a specific task by UPID"
   },
   "whereNext": {

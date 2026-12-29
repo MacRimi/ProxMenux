@@ -1,21 +1,21 @@
 {
   "meta": {
     "title": "ProxMenux Monitor — Pannello: Log di sistema | Documentazione ProxMenux",
-    "description": "La scheda System Logs consolida tre sorgenti in una schermata: live journalctl con filtri e download, cronologia delle attività Proxmox (UPID), e registro di notifica — tutti ricercabili, filtrabili per gravità / intervallo di tempo e scaricabili come pacchetti di testo."
+    "description": "Filtra il registro di sistema e gli eventi Proxmox, esporta i risultati e consulta i backup e le notifiche."
   },
   "header": {
     "title": "Pannello: Log di sistema",
-    "description": "Tre sottoschede in una schermata: journal di sistema (journalctl con filtri), cronologia delle attività Proxmox e registro delle notifiche. Tutte consentono di cercare, filtrare e scaricare i dati come pacchetti di testo.",
+    "description": "Filtra il registro di sistema e gli eventi Proxmox, esporta i risultati e consulta i backup e le notifiche.",
     "section": "ProxMenux Monitor · Dashboard"
   },
   "readOnly": {
     "title": "sola lettura per design",
-    "body": "Questa scheda non modifica i file di log. I filtri risiedono nell'URL o nello stato dell'interfaccia; i file da scaricare sono preparati sul server. Il pannello non elimina mai le voci: per la manutenzione usa <code>journalctl --vacuum-time=&lt;N&gt;</code> o <code>logrotate</code> sull'host."
+    "body": "Questa scheda non modifica i file di log. Il pannello non elimina mai le voci. Per la manutenzione usa <code>journalctl --vacuum-time=&lt;N&gt;</code> o <code>logrotate</code> sull'host."
   },
   "topRow": {
     "heading": "Riga superiore: quattro contatori",
     "items": [
-      "<strong>Voci totali</strong> — numero di record nel periodo del filtro attivo.",
+      "<strong>Voci totali</strong> — Le prime tre schede considerano l’intero registro del periodo scelto dopo le esclusioni. Ogni messaggio conta una sola volta, anche se occupa più righe. Un trattino (—) indica che il conteggio non è disponibile.",
       "<strong>Errori</strong> — numero di voci con gravità ≤ 3 (<code>err</code> / <code>crit</code> / <code>alert</code> / <code>emerg</code>).",
       "<strong>Avvisi</strong> — numero di voci con gravità 4 (<code>warning</code>).",
       "<strong>Backup</strong>: numero di archivi di backup negli storage di backup configurati."
@@ -24,18 +24,18 @@
   "subtabs": {
     "heading": "Tre sottoschede",
     "logsTitle": "Log",
-    "logsIntro": "Il journal di sistema, letto sul server con <code>journalctl</code>. Filtri disponibili nella barra degli strumenti:",
+    "logsIntro": "La tabella raccoglie fino a 10.000 delle voci più recenti del registro e fino a 50 eventi Proxmox. La ricerca e i filtri per livello e servizio agiscono nel browser senza modificare i conteggi.",
     "logsFilters": [
       "<strong>Livello</strong>: Tutti i livelli, Errore, Avviso o Informazioni.",
       "<strong>Intervallo di tempo</strong>: 1 giorno / 3 giorni / 1 settimana / 2 settimane / 1 mese, oppure un numero personalizzato di giorni (fino a 90).",
       "<strong>Ricerca libera</strong>: sottostringa senza distinzione tra maiuscole e minuscole su messaggio, servizio, PID, hostname e unità, applicata nel browser.",
-      "<strong>Filtro per servizio</strong>: limita a un servizio (il <code>SYSLOG_IDENTIFIER</code> del journal).",
-      "<strong>Nascondi le voci che contengono…</strong>: esclude dall’elenco e dai conteggi le voci che contengono il testo specificato, ad esempio un messaggio ripetuto di frequente nel journal. Aggiungi un testo nel campo sotto i filtri o dalla finestra <strong>Dettagli log</strong>. Per mostrare di nuovo le voci, rimuovi l’etichetta corrispondente. I filtri sono salvati in questo browser e applicati sul server da <code>journalctl</code>, senza distinzione tra maiuscole e minuscole."
+      "<strong>Filtra per servizio</strong> — Il nome del servizio deriva da <code>SYSLOG_IDENTIFIER</code> o, in sua assenza, da <code>_SYSTEMD_UNIT</code>. Se mancano entrambi, si usa <code>system</code>.",
+      "<strong>Nascondi le voci che contengono…</strong> — Inserisci un testo qui o nei dettagli del log per nascondere i messaggi che lo contengono, senza distinguere maiuscole e minuscole. Il browser conserva ogni esclusione finché non ne rimuovi l’etichetta."
     ],
-    "logsRowsAfter": "Ogni riga mostra timestamp, tasso di gravità, unità sorgente e il messaggio. I messaggi lunghi crollano con un \"mostra di più\". L'azione <strong>Download</strong> raggruppa il filtro corrente in un unico file <code>.txt</code> tramite <code>GET /api/logs/download</code> — utile quando si desidera condividere una fetta di giornale con qualcuno.",
+    "logsRowsAfter": "Con <strong>Esporta log</strong> il browser crea un file TXT con tutte le righe filtrate, comprese quelle ancora da visualizzare.",
     "logDetailsModalTitle": "Finestra Dettagli del log",
-    "logDetailsBody": "Un clic su una riga apre <strong>Dettagli del log</strong> con tutti i campi strutturati acquisiti da journald per quella voce, come eseguendo <code>journalctl --output=verbose</code> sull'host.",
-    "logDetailsImageCaption": "Dettagli del log — tutti i campi strutturati di questa voce journald, con il messaggio completo non troncato in fondo. Utile per i log di cron e dei servizi quando conta la riga di comando eseguita.",
+    "logDetailsBody": "Seleziona una voce del registro per vedere i campi restituiti da <code>/api/logs</code>. Per le attività Proxmox si apre una finestra separata con i dettagli dell’evento.",
+    "logDetailsImageCaption": "Voce del registro con il messaggio completo e il campo per nascondere le voci simili.",
     "fieldsIntro": "Campi indicati:",
     "fields": [
       "<strong>Level</strong> — distintivo di gravità colorato (INFO / ATTENZIONE / ERROR / CRITICAL).",
@@ -62,14 +62,24 @@
     "headerSource": "Fonte",
     "rows": [
       {
-        "subtab": "Registri (filtro in tempo reale)",
+        "subtab": "Registro",
         "endpoint": "/api/logs",
-        "source": "La scheda richiede <code>/api/logs?since_days=N</code>; i filtri per livello, servizio e testo vengono applicati nel browser. L’API accetta anche <code>priority</code> e <code>service</code>, che la scheda non usa ancora."
+        "source": "Voci più recenti del periodo scelto dopo le esclusioni."
       },
       {
-        "subtab": "Scarica",
+        "subtab": "Conteggi del registro",
+        "endpoint": "/api/logs/counts",
+        "source": "Intero periodo con le stesse esclusioni. Gli eventi Proxmox sono esclusi dal conteggio."
+      },
+      {
+        "subtab": "Eventi Proxmox",
+        "endpoint": "/api/events",
+        "source": "Attività recenti del periodo scelto."
+      },
+      {
+        "subtab": "Download diretto",
         "endpoint": "/api/logs/download",
-        "source": "La stessa query, restituita come testo semplice per grep / less."
+        "source": "Download indipendente del registro come testo semplice. Il browser gestisce l’esportazione della tabella."
       },
       {
         "subtab": "Backup",
@@ -87,9 +97,9 @@
         "source": "<code>journalctl --grep</code> sulle unità Proxmox, <code>/etc/pve/notifications.cfg</code> e le attività di backup da <code>pvesh get /cluster/tasks</code>."
       }
     ],
-    "apiIntro": "Il filtro in tempo reale e i download sono accessibili anche tramite API:",
-    "codeComment1": "# Errori ed eventi più gravi dell'ultima ora con una parola chiave",
-    "codeComment2": "# Scarica il journal completo delle ultime 6 ore come testo semplice",
+    "apiIntro": "Esempi di richieste dirette all’API",
+    "codeComment1": "# Errori e messaggi più gravi delle ultime 24 ore",
+    "codeComment2": "# Scarica le ultime sei ore del registro come testo semplice",
     "codeComment3": "# Cerca l'output completo di un'attività specifica tramite UPID"
   },
   "whereNext": {
