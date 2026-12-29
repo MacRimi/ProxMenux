@@ -810,19 +810,30 @@ class JournalWatcher:
     
     def _process_entry(self, entry: Dict):
         """Process a parsed journald JSON entry."""
+        if not isinstance(entry, dict):
+            return
         msg = entry.get('MESSAGE', '')
         if not msg or not isinstance(msg, str):
             return
         
+        # journalctl emits arrays for repeated/binary fields and null for
+        # oversized ones. Only the journal's kernel transport can establish
+        # a kernel source when the identifier is ambiguous.
         unit = entry.get('_SYSTEMD_UNIT', '')
         syslog_id = entry.get('SYSLOG_IDENTIFIER', '')
-        priority = int(entry.get('PRIORITY', 6))
+        if not isinstance(syslog_id, str):
+            syslog_id = 'kernel' if entry.get('_TRANSPORT') == 'kernel' else 'unknown'
+        raw = entry.get('PRIORITY')
+        priority = int(raw) if isinstance(raw, (str, int)) and re.fullmatch('[0-7]', str(raw)) else 6
         
         self._check_auth_failure(msg, syslog_id, entry)
         self._check_fail2ban(msg, syslog_id)
         self._check_kernel_critical(msg, syslog_id, priority, entry)
         # systemd names the unit its messages are about in UNIT.
-        self._check_service_failure(msg, entry.get('UNIT') or unit, entry.get('INVOCATION_ID', ''))
+        target = entry.get('UNIT', '')
+        invocation = entry.get('INVOCATION_ID', '')
+        if isinstance(target, str) and isinstance(target or unit, str):
+            self._check_service_failure(msg, target or unit, invocation if isinstance(invocation, str) else '')
         self._check_disk_io(msg, syslog_id, priority, entry)
         self._check_cluster_events(msg, syslog_id)
         if unit == 'nut-monitor.service' and entry.get('_COMM') == 'upsmon':
