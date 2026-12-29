@@ -7484,6 +7484,11 @@
     }
   },
   "audit": {
+    "batch": {
+      "title": "Fail2ban en varios LXC",
+      "notice": "Consulta primero el estado. Solo se solicitará la instalación en los LXC que aparezcan en la confirmación.",
+      "readOnly": "Solo lectura. Los cambios requieren un LXC sin privilegios."
+    },
     "tools": {
       "title": "Herramientas de LXC",
       "notice": "Los administradores con sesión iniciada pueden consultar cada LXC de Debian o Ubuntu por separado. Solo las acciones confirmadas aplican cambios. Actualiza cada fila para ver los resultados actuales. Los cambios requieren un LXC sin privilegios con systemd.",

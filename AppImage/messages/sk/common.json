@@ -7482,6 +7482,11 @@
     }
   },
   "audit": {
+    "batch": {
+      "title": "Fail2ban vo viacerých LXC",
+      "notice": "Najprv skontrolujte stav. Žiadosť o inštaláciu sa odošle iba do kontajnerov uvedených pri potvrdení.",
+      "readOnly": "Iba na čítanie. Zmeny vyžadujú neprivilegovaný LXC."
+    },
     "tools": {
       "title": "Nástroje LXC",
       "notice": "Prihlásení správcovia môžu skontrolovať každý LXC s Debianom alebo Ubuntu samostatne. Zmeny vykonajú len potvrdené akcie. Aktuálne výsledky získate obnovením každého riadka. Zmeny vyžadujú neprivilegovaný LXC so systemd.",
