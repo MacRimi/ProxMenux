@@ -149,6 +149,9 @@
           "p": "Váš účet si môže zapamätať, či sa bezobslužne nainštalované aplikácie spustia s Proxmoxom a či ich watchdog po zlyhaní znova spustí. Ak chcete voľby vymazať, vyberte pri oboch hodnotu podľa receptu a uložte. Staršie nástroje OCI odmietnu uložené voľby. Aktualizujte nástroj alebo voľby vymažte."
         },
         {
+          "p": "Každá aplikácia vo fronte na bezobslužnú inštaláciu má vlastný profil. Jeho nastavenia spustenia majú prednosť pred nastaveniami účtu. Ak chcete profil odstrániť, pre obe možnosti vyberte nastavenia účtu, vymažte hodnoty CPU a RAM a zmeny uložte. Profil sa zachová aj po odstránení aplikácie z frontu. Neobsahuje prihlasovacie údaje."
+        },
+        {
           "p": "Pod Odporúčané má mriežka podľa dostupnej šírky 1, 2, 3 alebo 4 stĺpce a dlaždice sa podľa potreby presunú do ďalších riadkov. Uvádza kolekcie účtu; <strong>Nové za posledných 30 dní</strong> sa zobrazí iba vtedy, keď katalóg hlási <code>newDays &gt; 0</code>, a <strong>Nová kolekcia</strong> iba vtedy, keď rozsah účtu povoľuje zápis."
         },
         {

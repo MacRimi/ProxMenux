@@ -195,6 +195,50 @@ class CollectionRoutes(unittest.TestCase):
         with collections._connection() as db:
             self.assertEqual(db.execute("SELECT count(*) FROM catalog_queue_startup").fetchone()[0], 0)
 
+    def test_profiles_are_bound_to_live_unattended_rows_and_reused_by_app(self):
+        import catalog_queue_history as log
+        alice, bob = self.add_user("alice"), self.add_user("bob")
+        owner = self.local_owner("alice")
+        path = "/api/catalog/collections/queue-startup?entry="
+        clear = dict.fromkeys(("onboot", "watchdog", "cores", "memory_mb"))
+        saved = dict(clear, onboot=False, memory_mb=768, cores=2)
+        payload = {"startup": saved, "previous": clear}
+        batch = "unattended:a,custom:b,unattended:c"
+
+        def add(mode, key):
+            with collections._connection() as db:
+                return str(db.execute("INSERT INTO catalog_install_later(owner, mode, item_key) VALUES (?, ?, ?)",
+                                      (owner, mode, key)).lastrowid)
+
+        entry = add("unattended", "oci:a")
+        custom = add("custom", "oci:b")
+        self.assertEqual(self.call("GET", path + entry, bob).status_code, 409)
+        self.assertEqual(self.call("PUT", path + custom, alice, json=payload).status_code, 409)
+        for key in ("", "0", "1&entry=2", "-1", "1&owner=alice", "9" * 24):
+            self.assertEqual(self.call("GET", path + key, alice).status_code, 400)
+        for bad in (dict(saved, cores=True), dict(saved, memory_mb=0), dict(saved, password="private"),
+                    dict(saved, watchdog=0), dict(saved, cores=1.5), dict(saved, memory_mb=1048577)):
+            self.assertEqual(self.call("PUT", path + entry, alice, json=dict(payload, startup=bad)).status_code, 400)
+        for _ in range(2):
+            self.assertEqual(self.call("PUT", path + entry, alice, json=payload).json["startup"], saved)
+        self.assertEqual(self.call("PUT", path + entry, alice, json=dict(payload, startup=clear)).status_code, 409)
+        self.assertEqual(log.startup_batch(owner, batch), "unattended:a:0:-:2:768,custom:b,unattended:c")
+        self.assertEqual(log.startup_batch(owner, "custom:a"), "custom:a")
+        self.assertEqual(log.startup_batch(self.local_owner("bob"), batch), batch)
+        collections.update_install_queue(owner, {"remove": int(entry)})
+        new = add("unattended", "oci:a")
+        reset = {"startup": clear, "previous": saved}
+        self.assertEqual(self.call("PUT", path + entry, alice, json=reset).status_code, 409)
+        self.assertEqual(self.call("GET", path + new, alice).json["startup"], saved)
+        self.assertEqual(self.call("PUT", path + new, alice, json=reset).json["startup"], clear)
+        self.assertEqual(log.startup_batch(owner, batch), batch)
+        self.assertEqual(self.call("PUT", path + new, alice, json=payload).status_code, 200)
+        self.assertTrue(auth_manager.delete_user("alice")[0])
+        replacement = self.add_user("alice")
+        self.assertNotEqual(owner, self.local_owner("alice"))
+        self.assertEqual(self.call("GET", path + new, replacement).status_code, 409)
+        self.assertEqual(log.startup_batch(self.local_owner("alice"), batch), batch)
+
     def test_terminal_ticket_keeps_the_account_key_only_on_the_server(self):
         import secrets
         import threading

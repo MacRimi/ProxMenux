@@ -34,7 +34,7 @@ class InstallQueueTests(unittest.TestCase):
         self.executor = cli._execute_template
         self.install = self.replace(cli, '_execute_template', side_effect=self.execute)
         self.replace(cli, '_prepare_template', side_effect=lambda ui, t, mode: (t, self.plan(t)))
-        self.replace(queue, 'build_deployment', side_effect=lambda t, ui, mode: self.plan(t))
+        self.replace(queue, 'build_deployment', side_effect=lambda t, ui, mode, queue_resources: dict(self.plan(t), resources=queue_resources))
 
     def replace(self, module, name, **kwargs):
         replacement = patch.object(module, name, **kwargs)
@@ -110,6 +110,46 @@ class InstallQueueTests(unittest.TestCase):
                 queue.run(self.catalog, self.ui, "startup:11,unattended:it-tools")
         self.install.assert_not_called()
         self.ui.review.assert_not_called()
+
+    def test_profile_only_follows_its_app_when_plans_are_reordered(self):
+        def summary(template, plan):
+            return str([plan.get(key) for key in ("onboot", "watchdog")] +
+                       [plan.get("resources", {}).get(key) for key in ("cores", "memory_mb")])
+
+        cli._deployment_summary_text.side_effect = summary
+        self.ui.review.return_value = False
+        with patch.object(queue.host, "cpu_count", return_value=8), \
+                patch.object(queue.host, "memory_total_mb", return_value=8192), \
+                self.assertRaises(queue.UserCancelled):
+            queue.run(self.catalog, self.ui, "startup:01,unattended:it-tools:1:-:2:768,custom:cyberchef,"
+                      "unattended:homepage")
+        review = self.ui.review.call_args.args[0]
+        self.assertIn("it-tools\n[True, True, 2, 768]", review)
+        self.assertIn("homepage\n[False, True,", review)
+        self.assertTrue(review.startswith("cyberchef"))
+        self.install.assert_not_called()
+
+    def test_invalid_or_unavailable_resources_reject_the_whole_batch(self):
+        with patch.object(queue.host, "cpu_count", return_value=2), \
+                patch.object(queue.host, "memory_total_mb", return_value=4096):
+            for entry in ("custom:it-tools:1:0:1:768", "unattended:it-tools:a:1:1:512",
+                          "unattended:it-tools:1:0:3:512", "unattended:it-tools:-:-:-:4097",
+                          "unattended:it-tools:1:1:0:256", "unattended:it-tools:-:-:1:255",
+                          "unattended:it-tools:-:-:-:512:extra", "unattended:it-tools:"):
+                with self.subTest(entry=entry), self.assertRaises(InstallError):
+                    queue.run(self.catalog, self.ui, "custom:cyberchef," + entry)
+        self.install.assert_not_called()
+        self.ui.review.assert_not_called()
+
+    def test_do_not_silently_drop_resource_answers(self):
+        for plan in ({"resources": {"memory_mb": 512}},
+                     {"execution_mode": "one-shot", "resources": {"memory_mb": 768}}):
+            with patch.object(queue.host, "memory_total_mb", return_value=4096), \
+                    patch.object(queue, "build_deployment", return_value=plan), \
+                    self.assertRaises(InstallError):
+                queue.run(self.catalog, self.ui, "unattended:it-tools:-:-:-:768")
+        self.ui.review.assert_not_called()
+        self.install.assert_not_called()
 
     def test_prepare_all_then_run_in_section_order(self):
         value = 'unattended:cyberchef,custom:it-tools,unattended:homepage,custom:stirling-pdf'

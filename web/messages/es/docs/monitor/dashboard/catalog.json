@@ -149,6 +149,9 @@
           "p": "Tu cuenta puede recordar si las aplicaciones de la cola desatendida arrancan con Proxmox y si Watchdog las reinicia cuando fallan. Para borrar las preferencias, elige «Según la receta» en ambas opciones y guarda. Si el motor OCI es antiguo, rechazará los ajustes guardados. Actualiza el motor o borra las preferencias antes de instalar."
         },
         {
+          "p": "Cada aplicación de la cola desatendida tiene su propio perfil. Sus opciones de arranque tienen prioridad sobre las de tu cuenta. Para borrar el perfil, elige los ajustes de la cuenta en ambas opciones, vacía los campos de CPU y RAM y guarda los cambios. El perfil se conserva al quitar la aplicación de la cola. No guarda credenciales."
+        },
+        {
           "p": "Bajo Destacadas, la cuadrícula tiene 1, 2, 3 o 4 columnas según el ancho disponible y los recuadros pasan a más filas cuando hace falta. Muestra las colecciones de la cuenta; <strong>Nuevas en los últimos 30 días</strong> solo aparece si el catálogo indica <code>newDays &gt; 0</code>, y <strong>Nueva colección</strong> solo si el ámbito de la cuenta permite escritura."
         },
         {

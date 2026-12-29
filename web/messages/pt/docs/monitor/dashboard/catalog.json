@@ -149,6 +149,9 @@
           "p": "A tua conta pode memorizar se as aplicações instaladas automaticamente arrancam com o Proxmox e se o watchdog as reinicia após uma falha. Para apagar as preferências, escolhe o valor da receita nas duas opções e guarda. Os motores OCI antigos recusam as preferências guardadas. Atualiza o motor ou apaga as preferências."
         },
         {
+          "p": "Cada aplicação na fila automática tem o seu perfil. As opções de arranque do perfil têm prioridade sobre as da conta. Para eliminar o perfil, escolha as definições da conta para ambas as opções, limpe os campos CPU e RAM e guarde. O perfil mantém-se quando remove a aplicação da fila. Não contém credenciais."
+        },
+        {
           "p": "Sob Em destaque, a grelha tem 1, 2, 3 ou 4 colunas consoante a largura disponível, e os blocos passam para linhas seguintes quando necessário. Lista as coleções da conta; <strong>Novos nos últimos 30 dias</strong> só aparece quando o catálogo indica <code>newDays &gt; 0</code>, e <strong>Nova coleção</strong> só quando o âmbito da conta permite escrita."
         },
         {

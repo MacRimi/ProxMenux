@@ -463,7 +463,7 @@ test('paused and interrupted queues require manual review before any section sta
 test('queue history and results are translated in all catalog languages', () => {
   for (const locale of ['de', 'en', 'es', 'fr', 'it', 'pt', 'ru', 'sk', 'sv']) {
     const { catalog } = JSON.parse(fs.readFileSync(path.join(root, 'messages', locale, 'common.json'), 'utf8'))
-    for (const key of ['startup', 'recipeDefault', 'startupHelp', 'startupReload',
+    for (const key of ['profile', 'inherit', 'profileHelp', 'startup', 'recipeDefault', 'startupHelp', 'startupReload',
       'history', 'pause', 'paused', 'resume', 'running', 'completed', 'failure', 'cancelled', 'interrupted']) {
       assert.ok(catalog.later[key]?.trim(), locale + ' lacks catalog.later.' + key)
     }

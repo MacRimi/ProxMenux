@@ -196,6 +196,68 @@ def startup(owner, change=None):
         return saved
 
 
+def _profiles(db):
+    db.execute("""CREATE TABLE IF NOT EXISTS catalog_queue_profiles (
+        owner TEXT NOT NULL, item_key TEXT NOT NULL,
+        onboot INTEGER CHECK(onboot IN (0, 1)), watchdog INTEGER CHECK(watchdog IN (0, 1)),
+        cores INTEGER CHECK(cores BETWEEN 1 AND 8192),
+        memory_mb INTEGER CHECK(memory_mb BETWEEN 256 AND 1048576),
+        PRIMARY KEY(owner, item_key))""")
+
+
+def app_profile(owner, entry, change=None):
+    """Persist only explicit resource and startup choices, never wizard answers."""
+    from catalog_collections import LOCAL_OWNER
+    if not owner or owner == LOCAL_OWNER:
+        raise CollectionError("identity_required", 403)
+    if not entry.isascii() or not entry.isdecimal() or len(entry) > 19 or not 1 <= int(entry) < 2**63:
+        raise CollectionError("invalid_item")
+    fields = ("onboot", "watchdog", "cores", "memory_mb")
+    if change is not None:
+        if set(change) != {"previous", "startup"}:
+            raise CollectionError("invalid_body")
+        for options in change.values():
+            if not isinstance(options, dict) or set(options) != set(fields):
+                raise CollectionError("invalid_body")
+            for key, value in options.items():
+                if value is None:
+                    continue
+                if key in ("onboot", "watchdog"):
+                    if type(value) is not bool:
+                        raise CollectionError("invalid_body")
+                else:
+                    low, high = (1, 8192) if key == "cores" else (256, 1048576)
+                    if type(value) is not int or not low <= value <= high:
+                        raise CollectionError("invalid_body")
+    with _connection() as db:
+        _profiles(db)
+        db.execute("BEGIN IMMEDIATE" if change is not None else "BEGIN")
+        queued = db.execute("SELECT item_key FROM catalog_install_later "
+                            "WHERE owner=? AND id=? AND mode='unattended'", (owner, int(entry))).fetchone()
+        if not queued:
+            raise CollectionError("queue_changed", 409)
+        # Queue IDs never repeat. Re-adding the same app gets its saved profile
+        # but cannot revive an old editor for a previous entry.
+        scope = owner, queued["item_key"]
+        row = db.execute("SELECT * FROM catalog_queue_profiles WHERE owner=? AND item_key=?", scope).fetchone()
+        current = {key: row[key] if row else None for key in fields}
+        for key in ("onboot", "watchdog"):
+            if current[key] is not None:
+                current[key] = bool(current[key])
+        if change is None or change["startup"] == current:
+            return current
+        if change["previous"] != current:
+            raise CollectionError("queue_changed", 409)
+        saved = change["startup"]
+        if all(value is None for value in saved.values()):
+            db.execute("DELETE FROM catalog_queue_profiles WHERE owner=? AND item_key=?", scope)
+        else:
+            db.execute("INSERT OR REPLACE INTO catalog_queue_profiles "
+                       "(owner, item_key, onboot, watchdog, cores, memory_mb) VALUES (?, ?, ?, ?, ?, ?)",
+                       (*scope, *(saved[key] for key in fields)))
+        return saved
+
+
 def startup_batch(owner, batch):
     """Only Monitor adds the prefix, after validating the browser's plain batch."""
     from catalog_collections import LOCAL_OWNER
@@ -203,4 +265,20 @@ def startup_batch(owner, batch):
         return batch
     saved = startup(owner)
     flags = "".join({None: "-", False: "0", True: "1"}[saved[key]] for key in ("onboot", "watchdog"))
+    pairs = batch.split(",")
+    with _connection() as db:
+        _profiles(db)
+        for i, pair in enumerate(pairs):
+            mode, slug = pair.split(":")
+            if mode != "unattended":
+                continue
+            row = db.execute("SELECT * FROM catalog_queue_profiles WHERE owner=? AND item_key=?",
+                             (owner, "oci:" + slug)).fetchone()
+            if row:
+                # A suffix belongs to its slug even after the custom section
+                # is sorted first. Older engines reject it before installation.
+                suffix = ":".join(str(row[k]) if row[k] is not None else "-"
+                                  for k in ("onboot", "watchdog", "cores", "memory_mb"))
+                pairs[i] += ":" + suffix
+    batch = ",".join(pairs)
     return batch if flags == "--" else f"startup:{flags},{batch}"

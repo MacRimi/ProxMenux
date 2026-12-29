@@ -7,7 +7,7 @@ import socket
 import re
 import sys
 
-from . import cli
+from . import cli, host
 from .catalog import is_multi_container
 from .i18n import translate
 from .installer import ADVANCED_MODE, DEFAULT_MODE, InstallError, build_deployment, checked_vmid
@@ -63,6 +63,8 @@ def _selection(catalog, raw):
         raise InstallError(translate("Invalid installation queue"))
     selected = {}
     for pair in items:
+        parts = pair.split(":", 2)
+        pair = ":".join(parts[:2])
         if not re.fullmatch(r"(custom|unattended):[A-Za-z0-9][A-Za-z0-9._-]{0,127}", pair):
             raise InstallError(translate("Invalid installation queue"))
         mode, slug = pair.split(":")
@@ -74,7 +76,18 @@ def _selection(catalog, raw):
                 or ui.get("hidden") or cli._host_architecture() not in ui["architectures"]
                 or not template["compatibility"]["automatic_install_candidate"] or mode not in modes(template)):
             raise InstallError(f"{slug}: {translate('Invalid installation queue')}")
-        selected[key] = (mode, slug, template)
+        profile = {}
+        if len(parts) == 3:
+            match = re.fullmatch(r"([01-]):([01-]):(-|[1-9][0-9]{0,3}):(-|[1-9][0-9]{0,6})", parts[2])
+            if mode != "unattended" or not match:
+                raise InstallError(translate("Invalid installation queue"))
+            for name, value in zip(("onboot", "watchdog", "cores", "memory_mb"), match.groups()):
+                if value != "-":
+                    profile[name] = value == "1" if name in ("onboot", "watchdog") else int(value)
+            if ("cores" in profile and profile["cores"] > min(8192, host.cpu_count() or 0)
+                    or "memory_mb" in profile and not 256 <= profile["memory_mb"] <= min(1048576, host.memory_total_mb() or 0)):
+                raise InstallError(f"{slug}: {translate('Use the advanced installation for this application.')}")
+        selected[key] = (mode, slug, template, profile)
     return sorted(selected.values(), key=lambda row: row[0] != "custom")
 
 
@@ -110,7 +123,7 @@ def run(catalog, ui, raw):
     startup, raw = _startup(raw)
     plans = []
     used = set()
-    for mode, slug, original in _selection(catalog, raw):
+    for mode, slug, original, profile in _selection(catalog, raw):
         _check(inventory, original["id"])
         if mode == "custom":
             notice = cli.external_services_notice(original)
@@ -130,11 +143,14 @@ def run(catalog, ui, raw):
                     break
         else:
             template = copy.deepcopy(original)
-            plan = build_deployment(template, _Defaults(), DEFAULT_MODE)
+            resources = {k: profile.pop(k) for k in ("cores", "memory_mb") if k in profile}
+            plan = build_deployment(template, _Defaults(), DEFAULT_MODE, queue_resources=resources)
             plan["watchdog"] = cli.watchdog_default(template)
-            if startup and plan.get("execution_mode") == "one-shot":
+            if ((startup or profile or resources) and plan.get("execution_mode") == "one-shot"
+                    or any(plan.get("resources", {}).get(key) != value for key, value in resources.items())):
                 raise InstallError(f"{slug}: {translate('Invalid installation queue')}")
             plan.update(startup)
+            plan.update(profile)
         if not plan["security"]["unprivileged"] or plan["security"]["relaxation_acknowledged"]:
             raise InstallError(f"{slug}: {translate('Invalid installation queue')}")
         if plan["vmid"] is not None:

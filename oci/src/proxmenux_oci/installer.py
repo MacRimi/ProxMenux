@@ -641,6 +641,7 @@ def build_deployment(
     template: dict[str, Any],
     ui: TerminalUI | DialogUI | None = None,
     mode: str = ADVANCED_MODE,
+    *, queue_resources: dict[str, int] | None = None,
 ) -> dict[str, Any]:
     ui = ui or TerminalUI()
     if template.get('proxmox', {}).get('installer_profile', {}).get('stack_driver') == 'arr-suite':
@@ -749,7 +750,12 @@ def build_deployment(
     memory_default, memory_note = fit_memory_to_host(
         int(installer_profile.get('resources', {}).get('memory_default_mb', defaults['memory_mb'])),
         host.memory_total_mb())
+    # Apply validated queue answers before deriving tmpfs and environment
+    # defaults from RAM, just as the interactive wizard does.
     cores_default = proportional_cores(int(defaults["cores"]), memory_default, host.cpu_count())
+    if queue_resources:
+        memory_default = queue_resources.get("memory_mb", memory_default)
+        cores_default = queue_resources.get("cores", cores_default)
     if memory_note and not _answers_from_recipe(ui):
         ui.info(memory_note)
     mac_address = installer_profile.get("network", {}).get("mac_address")

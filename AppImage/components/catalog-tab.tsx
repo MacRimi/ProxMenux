@@ -556,6 +556,8 @@ function InstallerQueue({ queue, items, onRun, blocked, attempts = [] }: {
                   </div>
                   <Button type="button" size="sm" variant="ghost" disabled={busy}
                     onClick={() => void queue.request({ remove: entry.id })}>{t("catalog.later.remove")}</Button>
+                  {mode === "unattended" && <QueueStartup disabled={busy || !!blocked || !!queue.error}
+                    entry={entry.id} name={item?.name ?? entry.item_key} />}
                   {retry && <Button type="button" size="sm" variant="outline"
                     aria-label={`${t("actions.retry")} · ${item?.name ?? entry.item_key}`}
                     disabled={!!blocked || busy || !!queue.error || !ready(entry)}

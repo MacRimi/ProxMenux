@@ -15051,7 +15051,13 @@ def api_catalog_queue_startup():
             return error
     try:
         action = _catalog_collections_payload() if request.method == 'PUT' else None
-        choices = catalog_queue_history.startup(_catalog_collections_owner(), action)
+        owner = _catalog_collections_owner()
+        if not request.args:
+            choices = catalog_queue_history.startup(owner, action)
+        elif set(request.args) == {"entry"} and len(request.args.getlist("entry")) == 1:
+            choices = catalog_queue_history.app_profile(owner, request.args["entry"], action)
+        else:
+            raise catalog_collections.CollectionError("invalid_body")
         response = jsonify({'startup': choices})
         response.headers['Cache-Control'] = 'no-store'
         return response
