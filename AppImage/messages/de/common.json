@@ -1509,6 +1509,7 @@
       "editCopy": "Kopie bearbeiten",
       "browse": "/etc durchsuchen",
       "configHint": "Nur für unprivilegierte LXC mit Python 3. Bearbeiten Sie vollständige UTF-8-Dateien bis 64 KiB (.conf, .cfg, .ini, .toml). Beim Speichern wird eine Sicherung in /root angelegt. Dienste werden nicht neu gestartet.",
+      "filterFolder": "Namen in diesem Ordner filtern",
       "configError": "Pfad kann nicht geöffnet werden. Prüfen Sie Container, Python 3, Dateityp und Berechtigungen.",
       "confirmSave": "{path} als root im CT {vmid} ersetzen?",
       "saved": "Gespeichert. Die vorherige Version liegt unter {backup}.",
