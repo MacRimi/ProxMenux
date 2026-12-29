@@ -7987,6 +7987,14 @@
             "evaluationFailed": "A verificação não pôde ser avaliada"
           }
         },
+        "vm_oom_kills": {
+          "title": "Processos encerrados por falta de memória nas VMs",
+          "rationale": "Verifica se o kernel encerrou processos por falta de memória desde a inicialização da VM. O agente da VM lê o contador oom_kill em /proc/vmstat. Um valor positivo não indica quando o evento ocorreu ou se ainda falta memória.",
+          "summary": {
+            "result": "VM {selected} · Com processos terminados por falta de memória {found} · Sem verificação {unread}",
+            "evaluationFailed": "A verificação não pôde ser avaliada"
+          }
+        },
         "lxc_oom_kills": {
           "title": "Processos terminados por falta de memória nos LXC",
           "rationale": "Consulta o contador de cgroup v2 do anfitrião desde a criação do grupo de controlo atual do contentor. Não identifica reinícios nem as respetivas causas.",
@@ -8691,7 +8699,7 @@
       "lynisOpt": "Ler o relatório existente do Lynis na VM {id} sem executar o Lynis",
       "run": "Avaliar com verificações nas VM",
       "title": "Verificações das VM",
-      "description": "Apenas para esta avaliação, o agente QEMU lê /etc/os-release para verificar o suporte padrão do Debian e do Ubuntu e consulta o systemd sobre serviços com falha e reinícios automáticos repetidos nas VM Linux selecionadas. Se faltarem dados, a respetiva verificação fica por concluir.",
+      "description": "Apenas para esta avaliação, o agente QEMU lê /etc/os-release para verificar o suporte padrão do Debian e do Ubuntu e consulta o systemd sobre serviços com falha e reinícios automáticos repetidos nas VM Linux selecionadas. Se faltarem dados, a respetiva verificação fica por concluir. Verifica se o kernel encerrou processos por falta de memória desde a inicialização da VM.",
       "select": "Selecione até {limit} VM",
       "empty": "Não há VM Linux em execução com o agente ativado neste nó.",
       "unavailable": "Não foi possível carregar a lista de VM."

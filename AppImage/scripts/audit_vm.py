@@ -15,7 +15,8 @@ RESTART = "guests.vm_restart_attempts"
 LYNIS = "guests.vm_lynis_report"
 TCP = "guests.vm_wildcard_tcp"
 NFT = "guests.vm_nft_input"
-CHECKS = frozenset((SUPPORT, FAILED, RESTART, LYNIS, TCP, NFT))
+OOM = "guests.vm_oom_kills"
+CHECKS = frozenset((SUPPORT, FAILED, RESTART, LYNIS, TCP, NFT, OOM))
 
 
 def selection(items, profile, areas):
@@ -129,6 +130,18 @@ def services(ctx, check=FAILED):
         states = ctx._once(f"vm:{vmid}:{identity}:services", lambda: _service_states(ctx, vmid, identity))
         return states.get(state, "lxcServiceUnknown") if states else "lxcServiceUnknown"
     return _evaluate(ctx, reason, "lxcServiceUnknown")
+
+
+def oom_kills(ctx):
+    def reason(vmid, identity, row):
+        # Ask only for the kernel's cumulative counter for this boot.
+        data = _read(ctx, vmid, identity, ("/bin/grep", "^oom_kill", "/proc/vmstat"))
+        match = re.fullmatch(r"oom_kill ([0-9]{1,20})\n", data or "")
+        if not match or int(match[1]) >= 2**64:
+            return "lxcOomUnknown"
+        return "lxcOomKilled" if int(match[1]) else None
+
+    return _evaluate(ctx, reason, "lxcOomUnknown")
 
 
 def release_support(ctx):

@@ -8145,6 +8145,14 @@
             "evaluationFailed": "No se pudo evaluar la comprobación"
           }
         },
+        "vm_oom_kills": {
+          "title": "Procesos terminados por falta de memoria en las VM",
+          "rationale": "Comprueba si el kernel ha terminado procesos por falta de memoria desde el arranque de la VM. El agente de la VM lee el contador oom_kill de /proc/vmstat. Un valor positivo no indica cuándo ocurrió ni si sigue faltando memoria.",
+          "summary": {
+            "result": "VM {selected} · Con procesos terminados por falta de memoria {found} · Sin verificar {unread}",
+            "evaluationFailed": "No se pudo evaluar la comprobación"
+          }
+        },
         "lxc_oom_kills": {
           "title": "Procesos terminados por falta de memoria en los LXC",
           "rationale": "Consulta el contador de cgroup v2 del host desde la creación del grupo de control actual del contenedor. No permite identificar reinicios ni su causa.",
@@ -8850,7 +8858,7 @@
       "lynisOpt": "Leer el informe existente de Lynis en la VM {id} sin ejecutar Lynis",
       "run": "Evaluar con comprobaciones en VM",
       "title": "Comprobaciones de las VM",
-      "description": "Solo para esta evaluación, el agente de QEMU lee /etc/os-release para comprobar el soporte estándar de Debian y Ubuntu y consulta si hay servicios de systemd en estado de fallo o con reinicios automáticos repetidos en las VM Linux seleccionadas. Si faltan datos para una comprobación, queda sin verificar.",
+      "description": "Solo para esta evaluación, el agente de QEMU lee /etc/os-release para comprobar el soporte estándar de Debian y Ubuntu y consulta si hay servicios de systemd en estado de fallo o con reinicios automáticos repetidos en las VM Linux seleccionadas. Si faltan datos para una comprobación, queda sin verificar. Comprueba si el kernel ha terminado procesos por falta de memoria desde el arranque de la VM.",
       "select": "Selecciona hasta {limit} VM",
       "empty": "En este nodo no hay VM Linux en ejecución con el agente de QEMU habilitado.",
       "unavailable": "No se pudo cargar la lista de VM."

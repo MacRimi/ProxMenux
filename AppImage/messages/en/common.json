@@ -8008,7 +8008,7 @@
       "lynisOpt": "Read the existing Lynis report on VM {id} without running Lynis",
       "run": "Assess with VM checks",
       "title": "VM checks",
-      "description": "For this assessment only, the QEMU guest agent reads /etc/os-release to check standard support for Debian and Ubuntu and queries systemd for failed services and repeated automatic restarts on the selected Linux VMs. Each check is marked unverified if its data is unavailable.",
+      "description": "For this assessment only, the QEMU guest agent reads /etc/os-release to check standard support for Debian and Ubuntu and queries systemd for failed services and repeated automatic restarts on the selected Linux VMs. Each check is marked unverified if its data is unavailable. Checks whether the kernel has killed any processes due to low memory since the VM booted.",
       "select": "Select up to {limit} VMs",
       "empty": "No running Linux VMs with the guest agent enabled on this node.",
       "unavailable": "Could not load the VM list."
@@ -8477,6 +8477,14 @@
           "rationale": "Reports the hardening index, warning count and report age. Stale reports use the same age limit as the host. If no reports exist, this check does not apply.",
           "summary": {
             "result": "LXC {selected} · Index/warnings/age in days by LXC {reports} · LXC with current warnings {found} · Unverified {unread}",
+            "evaluationFailed": "The check could not be evaluated"
+          }
+        },
+        "vm_oom_kills": {
+          "title": "Out-of-memory kills in VMs",
+          "rationale": "Checks whether the kernel has killed any processes due to low memory since the VM booted. The guest agent reads the oom_kill counter in /proc/vmstat. A positive value does not indicate when the event occurred or whether memory is still low.",
+          "summary": {
+            "result": "VM {selected} · With OOM kills {found} · Unverified {unread}",
             "evaluationFailed": "The check could not be evaluated"
           }
         },

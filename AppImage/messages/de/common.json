@@ -7987,6 +7987,14 @@
             "evaluationFailed": "Die Überprüfung konnte nicht ausgewertet werden"
           }
         },
+        "vm_oom_kills": {
+          "title": "Prozessabbrüche durch Speichermangel in VMs",
+          "rationale": "Prüft, ob der Kernel seit dem Start der VM Prozesse wegen Speichermangels beendet hat. Der Gastagent liest den Zähler oom_kill in /proc/vmstat. Ein positiver Wert zeigt weder den Zeitpunkt noch einen weiterhin bestehenden Speichermangel an.",
+          "summary": {
+            "result": "VM {selected} · Mit OOM-Abbrüchen {found} · Ungeprüft {unread}",
+            "evaluationFailed": "Die Überprüfung konnte nicht ausgewertet werden"
+          }
+        },
         "lxc_oom_kills": {
           "title": "Wegen Speichermangels beendete Prozesse in LXC",
           "rationale": "Prüft den Zähler von cgroup v2 auf dem Host seit Erstellung der aktuellen Kontrollgruppe des Containers. Er gibt keinen Aufschluss über Neustarts oder deren Ursache.",
@@ -8691,7 +8699,7 @@
       "lynisOpt": "Vorhandenen Lynis-Bericht der VM {id} lesen, ohne Lynis zu starten",
       "run": "Mit VM-Prüfung auswerten",
       "title": "VM-Prüfungen",
-      "description": "Nur für diese Auswertung liest der QEMU Guest Agent auf den ausgewählten Linux-VMs /etc/os-release zur Prüfung des regulären Supports für Debian und Ubuntu und fragt systemd nach fehlgeschlagenen Diensten und wiederholten automatischen Neustarts. Fehlen Daten für eine Prüfung, bleibt ihr Ergebnis ungeprüft.",
+      "description": "Nur für diese Auswertung liest der QEMU Guest Agent auf den ausgewählten Linux-VMs /etc/os-release zur Prüfung des regulären Supports für Debian und Ubuntu und fragt systemd nach fehlgeschlagenen Diensten und wiederholten automatischen Neustarts. Fehlen Daten für eine Prüfung, bleibt ihr Ergebnis ungeprüft. Prüft, ob der Kernel seit dem Start der VM Prozesse wegen Speichermangels beendet hat.",
       "select": "Bis zu {limit} VMs auswählen",
       "empty": "Auf diesem Knoten laufen keine Linux-VMs mit aktiviertem Gastagenten.",
       "unavailable": "Die VM-Liste konnte nicht geladen werden."

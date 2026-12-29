@@ -7987,6 +7987,14 @@
             "evaluationFailed": "Kontrollen kunde inte utvärderas"
           }
         },
+        "vm_oom_kills": {
+          "title": "Processer avslutade på grund av minnesbrist i virtuella maskiner",
+          "rationale": "Kontrollerar om kärnan har avslutat processer på grund av minnesbrist sedan den virtuella maskinen startade. Gästagenten läser räknaren oom_kill i /proc/vmstat. Ett positivt värde visar inte när det hände eller om det fortfarande råder minnesbrist.",
+          "summary": {
+            "result": "VM {selected} · Med avslutade processer på grund av minnesbrist {found} · Ej verifierade {unread}",
+            "evaluationFailed": "Kontrollen kunde inte utvärderas"
+          }
+        },
         "lxc_oom_kills": {
           "title": "Processer avslutade på grund av minnesbrist i LXC",
           "rationale": "Läser värdens cgroup v2-räknare sedan containerns aktuella kontrollgrupp skapades. Den visar inte om en omstart har skett eller vad som orsakade den.",
@@ -8691,7 +8699,7 @@
       "lynisOpt": "Läs den befintliga Lynis-rapporten på VM {id} utan att starta Lynis",
       "run": "Utvärdera med VM-kontroll",
       "title": "VM-kontroller",
-      "description": "Bara för den här granskningen läser QEMU:s gästagent /etc/os-release för att kontrollera ordinarie support för Debian och Ubuntu och frågar systemd om misslyckade tjänster och upprepade automatiska omstarter i valda Linux-VM:ar. Om uppgifter saknas för en kontroll markeras den som ej verifierad.",
+      "description": "Bara för den här granskningen läser QEMU:s gästagent /etc/os-release för att kontrollera ordinarie support för Debian och Ubuntu och frågar systemd om misslyckade tjänster och upprepade automatiska omstarter i valda Linux-VM:ar. Om uppgifter saknas för en kontroll markeras den som ej verifierad. Kontrollerar om kärnan har avslutat processer på grund av minnesbrist sedan den virtuella maskinen startade.",
       "select": "Välj upp till {limit} virtuella maskiner",
       "empty": "Inga Linux-maskiner med aktiverad gästagent körs på den här noden.",
       "unavailable": "Kunde inte läsa in listan över virtuella maskiner."

@@ -7987,6 +7987,14 @@
             "evaluationFailed": "La vérification n'a pas pu être évaluée"
           }
         },
+        "vm_oom_kills": {
+          "title": "Processus arrêtés par manque de mémoire dans les VM",
+          "rationale": "Vérifie si le noyau a arrêté des processus par manque de mémoire depuis le démarrage de la VM. L’agent invité lit le compteur oom_kill dans /proc/vmstat. Une valeur positive ne précise ni la date de l’événement ni si la mémoire manque encore.",
+          "summary": {
+            "result": "VM {selected} · Avec des arrêts par manque de mémoire {found} · Non vérifiées {unread}",
+            "evaluationFailed": "La vérification n'a pas pu être évaluée"
+          }
+        },
         "lxc_oom_kills": {
           "title": "Arrêts par manque de mémoire dans les LXC",
           "rationale": "Consulte le compteur cgroup v2 de l’hôte depuis la création du groupe de contrôle actuel du conteneur. Il ne permet pas de détecter un redémarrage ni sa cause.",
@@ -8691,7 +8699,7 @@
       "lynisOpt": "Lire le rapport Lynis existant de la VM {id} sans lancer Lynis",
       "run": "Évaluer avec les contrôles des VM",
       "title": "Vérifications des VM",
-      "description": "Pour cette évaluation uniquement, l’agent invité QEMU lit /etc/os-release afin de vérifier le support standard de Debian et Ubuntu et interroge systemd sur les services en échec et les redémarrages automatiques répétés dans les VM Linux sélectionnées. Un contrôle sans données exploitables reste non vérifié.",
+      "description": "Pour cette évaluation uniquement, l’agent invité QEMU lit /etc/os-release afin de vérifier le support standard de Debian et Ubuntu et interroge systemd sur les services en échec et les redémarrages automatiques répétés dans les VM Linux sélectionnées. Un contrôle sans données exploitables reste non vérifié. Vérifie si le noyau a arrêté des processus par manque de mémoire depuis le démarrage de la VM.",
       "select": "Sélectionnez jusqu’à {limit} VM",
       "empty": "Aucune VM Linux en cours d’exécution avec l’agent invité activé sur ce nœud.",
       "unavailable": "Impossible de charger la liste des VM."

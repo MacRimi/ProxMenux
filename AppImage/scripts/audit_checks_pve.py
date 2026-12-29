@@ -493,6 +493,11 @@ def _vm_lynis_report(ctx):
     return audit_vm.lynis(ctx)
 
 
+@register(audit_vm.OOM, AREA_GUESTS, "WARNING", budget=audit_lxc.BUDGET)
+def _vm_oom_kills(ctx):
+    return audit_vm.oom_kills(ctx)
+
+
 @register(audit_vm.SUPPORT, AREA_GUESTS, "WARNING", budget=audit_lxc.BUDGET)
 def _vm_release_support(ctx):
     return audit_vm.release_support(ctx)

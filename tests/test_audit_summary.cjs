@@ -96,6 +96,11 @@ for (const locale of ['en', 'es', 'de', 'fr', 'it', 'pt', 'ru', 'sk', 'sv']) {
   const retryHtml = render(locale, [retryVm], 'complete', 'diagnostic').html;
   assert(retryHtml.includes('VM 200') && retryHtml.includes(esc(t('audit.presentation.reasons.lxcRestartAttempts'))));
   assert(retryHtml.includes(esc(t('audit.checks.guests.vm_restart_attempts.summary.result', retryVm.summary_params))));
+  const oomVm = {...vm, check_id: 'guests.vm_oom_kills',
+    affected: [{type: 'qemu', vmid: 200, classification: 'warning', reason_key: 'lxcOomKilled'}]};
+  const oomHtml = render(locale, [oomVm], 'complete', 'diagnostic').html;
+  assert(oomHtml.includes('VM 200') && oomHtml.includes(esc(t('audit.presentation.reasons.lxcOomKilled'))));
+  assert(oomHtml.includes(esc(t('audit.checks.guests.vm_oom_kills.summary.result', oomVm.summary_params))));
   const lxc = [
     ['lxc_kernel_images', 'lxcKernelImage', 'warning'],
     ['lxc_privileged_docker', 'lxcPrivilegedDocker', 'observation'],

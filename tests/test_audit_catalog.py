@@ -65,6 +65,7 @@ EXPECTED = {
     "guests.vm_release_support": "conformant",
     "guests.vm_lynis_report": "conformant",
     "guests.vm_failed_services": "conformant",
+    "guests.vm_oom_kills": "unverified",
     "guests.vm_restart_attempts": "conformant",
     "guests.privileged_containers": "conformant", "guests.qemu_without_agent": "conformant",
     "guests.autostart": "conformant", "guests.stuck_snapshots": "conformant",
@@ -925,6 +926,43 @@ class VmReleaseTests(unittest.TestCase):
                 self.assertNotIn("9001", str(result))
                 if result["affected"]:
                     self.assertEqual(result["affected"][0]["type"], "qemu")
+
+    def test_vm_oom_is_opt_in_and_bound_to_the_running_guest(self):
+        check = checks._vm_oom_kills
+        self.assertIsNone(check(Context()))
+        self.run.assert_not_called()
+
+        def run(data, **extra):
+            self.run.return_value = json.dumps({"exited": 1, "exitcode": 0, "out-data": data, **extra})
+            return check(self.ctx)
+
+        issue = run("oom_kill 43829\n")
+        self.run.assert_called_once_with(
+            ["/usr/sbin/qm", "guest", "exec", "200", "--timeout", "2", "--",
+             "/bin/grep", "^oom_kill", "/proc/vmstat"], 888, output_bytes=16384)
+        self.assertEqual(issue["classification"], "warning")
+        self.assertEqual(issue["affected"][0]["reason_key"], "lxcOomKilled")
+        self.assertEqual(issue["affected"][0]["type"], "qemu")
+        self.assertNotIn("43829", str(issue))
+        self.assertEqual(run("oom_kill 0\n")["classification"], "conformant")
+
+        for data in ("", "oom_kill 0", "oom_kill 0\noom_kill 1\n", "oom_kill -1\n",
+                     "oom_kill 18446744073709551616\n", "oom_kill private\n"):
+            result = run(data)
+            self.assertEqual(result["classification"], "unverified")
+            self.assertEqual(result["affected"][0]["reason_key"], "lxcOomUnknown")
+            self.assertNotIn("private", str(result))
+        for extra in ({"out-truncated": 1}, {"exitcode": 1}, {"err-data": "unavailable"}):
+            self.assertTrue(run("oom_kill 0\n", **extra)["incomplete"])
+
+        self.ctx.vm_targets[201] = "b" * 64
+        mixed = run("oom_kill 1\n")
+        self.assertTrue(mixed["incomplete"])
+        self.assertEqual(mixed["summary_params"], {"selected": "200, 201", "found": 1, "unread": 1})
+        self.run.reset_mock()
+        self.pid.unlink()
+        self.assertEqual(run("oom_kill 0\n")["classification"], "unverified")
+        self.run.assert_not_called()
 
     def test_vm_restart_uses_the_same_service_snapshot(self):
         retry = "ActiveState=activating\nSubState=auto-restart\nResult=exit-code\nNRestarts=3\n"
