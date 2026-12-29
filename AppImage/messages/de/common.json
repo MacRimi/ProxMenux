@@ -1527,6 +1527,7 @@
       "download": "Sichtbare Zeilen herunterladen",
       "noLines": "Keine Zeilen zum Anzeigen.",
       "first": "Höchstens die ersten 200 Zeilen",
+      "confirmExport": "Sichtbare Journaleinträge als JSON herunterladen? Prüfe die Datei vor der Weitergabe auf sensible Daten.",
       "journal": "Systemjournal · höchstens die letzten 200 Einträge",
       "last": "Höchstens die letzten 200 Zeilen"
     },

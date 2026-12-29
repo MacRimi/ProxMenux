@@ -1,3 +1,16 @@
+// Use original preview positions even after filtering. Never serialize the
+// raw response, the search string or the guest identity token.
+export function journalExport(guest: "ct" | "vm", vmid: number,
+  visible: { number: number, line: string }[], journal: { service: string, priority: string }[]) {
+  return JSON.stringify({
+    format: "proxmenux-journal-v1", guest, vmid, exportedAt: new Date().toISOString(),
+    scope: "visible-preview",
+    entries: visible.map(({ number, line }) => ({
+      number, line, service: journal[number - 1]?.service ?? "", priority: journal[number - 1]?.priority ?? "",
+    })),
+  }, null, 2)
+}
+
 // Search only the preview already in the browser. Keep offsets in the original
 // line so Unicode case folding never shifts the highlighted text.
 export function searchPreview(text: string, query: string, include?: (index: number) => boolean) {
