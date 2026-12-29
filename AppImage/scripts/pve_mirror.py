@@ -282,8 +282,10 @@ def cluster_resources_vm(*, prefer_config_identity=False):
                 fields = ('lock', 'tags', name_key, 'template') if prefer_config_identity else ('lock', 'tags')
                 props = config_properties(text, fields)
                 if prefer_config_identity:
-                    # A VMID may have been reused since the last sample.
-                    stats['name'] = props.pop(name_key, '')
+                    # A VMID may have been reused since the last sample. Without
+                    # a name in the configuration, PVE shows these.
+                    unnamed = f'CT{vmid}' if entry['type'] == 'lxc' else f'VM {vmid}'
+                    stats['name'] = props.pop(name_key, '') or unnamed
                     stats['template'] = int(props.pop('template', '').lower() in _TRUE_VALUES)
                 stats.update(props)
             resources.append(stats)

@@ -570,7 +570,9 @@ class MonitorLinksI18nTests(unittest.TestCase):
                                        "pve-vm-9.0/104:0:fallback:stopped:0\n")
             (vm / "101.conf").write_text("memory: 512\n[PENDING]\nname: later\ntemplate: 1\n")
             (ct / "103.conf").write_text("hostname: replacement\n[old]\ntemplate: 1\n")
-            self.assertEqual(inventory(), {100: "archive", 101: "", 103: "replacement", 104: "fallback"})
+            self.assertEqual(inventory(), {100: "archive", 101: "VM 101", 103: "replacement", 104: "fallback"})
+            (ct / "103.conf").write_text("memory: 512\n[old]\nhostname: replacement\n")
+            self.assertEqual(inventory()[103], "CT103")
             for enabled, disabled in (("On", "off"), ("yes", "No"), ("TRUE", "False")):
                 with self.subTest(template=enabled):
                     (vm / "101.conf").write_text(f"name: test-vm\ntemplate: {enabled}\n")
