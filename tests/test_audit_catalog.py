@@ -283,12 +283,41 @@ class CatalogTests(unittest.TestCase):
     def test_archive_review_skips_shared_remote_and_nonlocal_storage(self):
         store = self.ctx.storages[0]
         for extra in ({"type":"pbs"}, {"type":"nfs"}, {"shared":"1"}, {"nodes":"other"},
-                      {"disable":"1"}, {"content-dirs":"backup=other"}):
+                      {"disable":"1"}):
             self.ctx.storages = [{**store, **extra}]
             self.assertIsNone(self.result(checks._unmatched_archives))
         self.ctx.storages = [store]
         self.ctx.responses[DUMP_FS_CMD] = (0, "nfs4")
         self.assertIsNone(self.result(checks._unmatched_archives))
+
+    def test_archive_review_checks_the_configured_backup_directory(self):
+        store = self.ctx.storages[0]
+        store["path"] = "/backups/"
+        self.ctx.responses[DUMP_FS_CMD[:-1] + ("/backups/",)] = (0, "ext4")
+        custom = DUMP_FS_CMD[:-1] + ("/backups/local/archives",)
+        self.ctx.responses[DUMP_FS_CMD] = (0, "nfs4")
+        self.ctx.responses[custom] = (0, "zfs")
+        self.ctx.responses[VM_CMD] = (0, '[{"vmid":200}]')
+        self.ctx.files["/etc/pve/.vmlist"] = '{"ids":{"200":{}}}'
+        for separator in (",", ";", " "):
+            store["content-dirs"] = separator.join(("iso=images", "backup=local/archives"))
+            result = self.result(checks._unmatched_archives)
+            self.assertEqual([row["vmid"] for row in result["affected"]], [101])
+        self.ctx.responses[DUMP_FS_CMD] = (0, "ext4")
+        for remote in ("nfs4", "cifs"):
+            self.ctx.responses[custom] = (0, remote)
+            self.assertIsNone(self.result(checks._unmatched_archives))
+        self.ctx.responses[custom] = (1, "")
+        self.assertEqual(self.result(checks._unmatched_archives)["classification"], "unverified")
+        store["content-dirs"] = "iso=images"
+        self.assertEqual(self.result(checks._unmatched_archives)["classification"], "observation")
+
+    def test_archive_review_does_not_guess_bad_directory_overrides(self):
+        for value in ("backup=", "backup=/other", "backup=../other", "backup=local/../x",
+                      "backup=dir,backup=other", "backup=two words", "backup"):
+            with self.subTest(value=value):
+                self.ctx.storages[0]["content-dirs"] = value
+                self.assertEqual(self.result(checks._unmatched_archives)["classification"], "unverified")
 
     def test_empty_storage_before_first_dump(self):
         self.ctx.responses[DUMP_FS_CMD] = (1, "")

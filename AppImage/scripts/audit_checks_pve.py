@@ -1615,6 +1615,19 @@ def _last_backup_age(ctx):
             "incomplete": bool(failed), "evidence": evidence}
 
 
+def _backup_subdir(store):
+    """Match PVE's content-dirs list without guessing an ambiguous path."""
+    overrides = {}
+    if "content-dirs" in store:
+        for item in re.split(r"[,;\s]+", store["content-dirs"].strip()):
+            kind, _, directory = item.partition("=")
+            if (not re.fullmatch(r"[a-z]+", kind) or kind in overrides
+                    or any(part in ("", ".", "..") for part in directory.split("/"))):
+                return None
+            overrides[kind] = directory
+    return overrides.get("backup", "dump")
+
+
 @register("backup.unmatched_archives", AREA_BACKUP, "INFO")
 def _unmatched_archives(ctx):
     """Review local vzdump archives, never claim ownership or recommend removal."""
@@ -1624,15 +1637,18 @@ def _unmatched_archives(ctx):
         return None
 
     # A directory can itself be an NFS/CIFS mount without the PVE shared
-    # flag. Only consider recognised local filesystems and default dump paths.
+    # flag. Check the actual backup directory, which may be a separate mount.
     archives, inspected = {}, []
     for store in stores:
         sid, path = store["id"], store.get("path")
-        if not path or "content-dirs" in store:
+        if not path:
             continue
+        subdir = _backup_subdir(store)
+        if subdir is None:
+            return _unverified(f"{sid}: cannot determine backup directory")
         findmnt = ["findmnt", "-rn", "-o", "FSTYPE", "--first-only", "--target"]
-        rc, fs = ctx.run(findmnt + [path.rstrip("/") + "/dump"], allowed_codes=(0, 1))
-        # PVE may not have created dump/ yet. In that case only accept
+        rc, fs = ctx.run(findmnt + [path.rstrip("/") + "/" + subdir], allowed_codes=(0, 1))
+        # PVE may not have created the directory yet. In that case only accept
         # an empty backup inventory on a known local parent filesystem.
         missing_dump = rc == 1 and not fs.strip()
         if missing_dump:
