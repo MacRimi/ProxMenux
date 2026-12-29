@@ -689,6 +689,30 @@ esac
                 self.assertFalse(diff["resolved"])
                 self.assertEqual(len(diff["unverified"]), 1)
 
+    def test_vm_tls_comparison_requires_the_same_opted_in_instances(self):
+        audit = engine.audit_vm
+        selected = [c for c in engine.registered_checks() if c.check_id == audit.TLS]
+
+        def run(opted_in, identity="a"):
+            return engine.run_assessment("full", vm_targets=[
+                {"vmid": i, "identity": identity * 64, "tls": i == opted_in} for i in (200, 201)])
+
+        with patch.object(engine, "registered_checks", return_value=selected), patch.object(
+                engine.AuditContext, "run", return_value=(0, "")), patch.object(
+                engine.AuditContext, "monitor_snapshot", {}), patch.object(
+                engine.AuditContext, "policy", audit_policy.Policy()), patch.object(
+                audit, "_read", side_effect=[f"notAfter=Feb  1 00:00:00 {year} GMT\n"
+                                          for year in (2001, 2099, 2099, 2099)]) as read:
+            self.assertEqual(store.get_findings(run(None)), [])
+            read.assert_not_called()
+            warning, clean, replacement, different = run(200), run(200), run(200, "b"), run(201)
+            self.assertEqual([call.args[1] for call in read.call_args_list], [200, 200, 200, 201])
+            self.assertEqual(len(engine.compare_runs(warning, clean)["resolved"]), 1)
+            for other in (replacement, different):
+                diff = engine.compare_runs(warning, other)
+                self.assertFalse(diff["resolved"])
+                self.assertEqual(len(diff["unverified"]), 1)
+
     def test_vm_selection_is_ephemeral_and_reused_id_is_not_a_fix(self):
         audit = engine.audit_vm
         selected = [c for c in engine.registered_checks() if c.check_id == audit.SUPPORT]

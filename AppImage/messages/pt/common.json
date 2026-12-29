@@ -7543,6 +7543,11 @@
         "lxcLynisMissing": "Nenhum relatório do Lynis encontrado",
         "lxcLynisOld": "O relatório do Lynis está desatualizado",
         "lxcLynisUnknown": "Não foi possível verificar o relatório do Lynis",
+        "vmMissingShutdown": "Arranque registado sem marca de desligamento",
+        "vmShutdownUnknown": "Arranque anterior indisponível",
+        "vmTlsExpired": "TLS expirado · {date}",
+        "vmTlsSoon": "TLS expira em 30 dias ou menos · {date}",
+        "vmTlsUnknown": "Validade TLS desconhecida",
         "lxcOomKilled": "Um processo foi terminado por falta de memória",
         "lxcOomUnknown": "Não foi possível ler o contador de processos terminados por falta de memória",
         "lxcStopped": "Contêiner parado. Não avaliado.",
@@ -7930,6 +7935,14 @@
             "evaluationFailed": "A verificação não pôde ser avaliada"
           }
         },
+        "vm_empty_passwords": {
+          "title": "Palavras-passe em branco nas VMs",
+          "rationale": "Conta as entradas que o comando passwd assinala com NP na VM. Exclui as palavras-passe bloqueadas. Não mostra nomes de contas nem tenta iniciar sessão.",
+          "summary": {
+            "result": "VM {selected} · Total com palavras-passe em branco {found} · Sem resultados nas VM {none} · Por verificar {unread}",
+            "evaluationFailed": "A verificação não pôde ser avaliada"
+          }
+        },
         "vm_wildcard_tcp": {
           "title": "Serviços TCP à escuta em todas as interfaces das VM",
           "rationale": "Verifica os sockets TCP locais com ss. Estar à escuta em todas as interfaces não garante o acesso a partir do exterior. Os endereços e as portas não são guardados.",
@@ -8015,6 +8028,30 @@
           "rationale": "Mostra o índice de segurança, o número de avisos e a idade do relatório. O prazo de validade é o mesmo do host. Sem relatórios, a verificação não se aplica.",
           "summary": {
             "result": "LXC {selected} · Índice/avisos/idade em dias por LXC {reports} · LXC com avisos recentes {found} · Não verificados {unread}",
+            "evaluationFailed": "A verificação não pôde ser avaliada"
+          }
+        },
+        "vm_previous_shutdown": {
+          "title": "Desligamento anterior das VMs",
+          "rationale": "Procura o início do desligamento no arranque anterior registado pelo systemd. Pode faltar se o registo estiver incompleto. A marca confirma apenas o início do desligamento.",
+          "summary": {
+            "result": "VM {selected} · A verificar {found} · Sem verificação {unread}",
+            "evaluationFailed": "A verificação não pôde ser avaliada"
+          }
+        },
+        "vm_tls": {
+          "title": "Validade de TLS nas VMs",
+          "rationale": "Opcional por VM. Verifica se o certificado predefinido em 127.0.0.1:443 expira dentro de 30 dias, sem verificar a confiança nem os sites com nome.",
+          "summary": {
+            "result": "VM {selected} · A verificar {found} · Sem verificação {unread}",
+            "evaluationFailed": "A verificação não pôde ser avaliada"
+          }
+        },
+        "vm_oom_kills": {
+          "title": "Processos encerrados por falta de memória nas VMs",
+          "rationale": "Verifica se o kernel encerrou processos por falta de memória desde a inicialização da VM. O agente da VM lê o contador oom_kill em /proc/vmstat. Um valor positivo não indica quando o evento ocorreu ou se ainda falta memória.",
+          "summary": {
+            "result": "VM {selected} · Com processos terminados por falta de memória {found} · Sem verificação {unread}",
             "evaluationFailed": "A verificação não pôde ser avaliada"
           }
         },
@@ -8723,7 +8760,8 @@
       "lynisOpt": "Ler o relatório existente do Lynis na VM {id} sem executar o Lynis",
       "run": "Avaliar com verificações nas VM",
       "title": "Verificações das VM",
-      "description": "Apenas para esta avaliação, o agente QEMU lê /etc/os-release para verificar o suporte padrão do Debian e do Ubuntu e consulta o systemd sobre serviços com falha e reinícios automáticos repetidos nas VM Linux selecionadas. Se faltarem dados, a respetiva verificação fica por concluir.",
+      "description": "Apenas para esta avaliação, o agente QEMU lê /etc/os-release para verificar o suporte padrão do Debian e do Ubuntu e consulta o systemd sobre serviços com falha e reinícios automáticos repetidos nas VM Linux selecionadas. Se faltarem dados, a respetiva verificação fica por concluir. Verifica se o kernel encerrou processos por falta de memória desde a inicialização da VM. Procura o início do desligamento no arranque anterior registado pelo systemd. Pode faltar se o registo estiver incompleto. A marca confirma apenas o início do desligamento.",
+      "tlsOpt": "Verificar o certificado TLS predefinido de 127.0.0.1:443 na VM {id}",
       "select": "Selecione até {limit} VM",
       "empty": "Não há VM Linux em execução com o agente ativado neste nó.",
       "unavailable": "Não foi possível carregar a lista de VM."

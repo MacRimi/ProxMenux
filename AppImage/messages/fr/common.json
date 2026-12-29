@@ -7543,6 +7543,11 @@
         "lxcLynisMissing": "Aucun rapport Lynis trouvé",
         "lxcLynisOld": "Le rapport Lynis est obsolète",
         "lxcLynisUnknown": "Impossible de vérifier le rapport Lynis",
+        "vmMissingShutdown": "Démarrage enregistré sans trace d’arrêt",
+        "vmShutdownUnknown": "Démarrage précédent indisponible",
+        "vmTlsExpired": "TLS expiré · {date}",
+        "vmTlsSoon": "Expiration TLS dans 30 jours ou moins · {date}",
+        "vmTlsUnknown": "Expiration TLS inconnue",
         "lxcOomKilled": "Un processus a été arrêté par manque de mémoire",
         "lxcOomUnknown": "Impossible de lire le compteur des arrêts par manque de mémoire",
         "lxcStopped": "Conteneur arrêté. Non évalué.",
@@ -7930,6 +7935,14 @@
             "evaluationFailed": "La vérification n'a pas pu être évaluée"
           }
         },
+        "vm_empty_passwords": {
+          "title": "Mots de passe vides dans les VM",
+          "rationale": "Compte les entrées que passwd signale par NP dans la VM. Les mots de passe verrouillés sont exclus. Aucun nom de compte n’est affiché et aucune connexion n’est tentée.",
+          "summary": {
+            "result": "VM {selected} · Total avec mots de passe vides {found} · Aucun résultat pour les VM {none} · Non vérifiées {unread}",
+            "evaluationFailed": "La vérification n'a pas pu être évaluée"
+          }
+        },
         "vm_wildcard_tcp": {
           "title": "Services TCP à l’écoute sur toutes les interfaces des VM",
           "rationale": "Vérifie les sockets TCP locaux avec ss. Écouter sur toutes les interfaces ne garantit pas un accès de l’extérieur. Les adresses et les ports ne sont pas conservés.",
@@ -8015,6 +8028,30 @@
           "rationale": "Seuls l’indice de durcissement, le nombre d’avertissements et l’âge du rapport sont affichés. La limite d’âge est la même que pour l’hôte. Sans rapport, ce contrôle ne s’applique pas.",
           "summary": {
             "result": "LXC {selected} · Indice/avertissements/âge en jours par LXC {reports} · LXC avec avertissements récents {found} · Non vérifiés {unread}",
+            "evaluationFailed": "La vérification n'a pas pu être évaluée"
+          }
+        },
+        "vm_previous_shutdown": {
+          "title": "Arrêt précédent des VM",
+          "rationale": "Recherche le début de l’arrêt dans le journal systemd du démarrage précédent. Son absence peut aussi indiquer un journal incomplet. Seul le début de l’arrêt est attesté.",
+          "summary": {
+            "result": "VM {selected} · À vérifier {found} · Non vérifiées {unread}",
+            "evaluationFailed": "La vérification n'a pas pu être évaluée"
+          }
+        },
+        "vm_tls": {
+          "title": "Expiration TLS des VM",
+          "rationale": "Facultatif par VM. Vérifie si le certificat par défaut de 127.0.0.1:443 expire dans les 30 jours, sans vérifier la confiance ni les sites nommés.",
+          "summary": {
+            "result": "VM {selected} · À vérifier {found} · Non vérifiées {unread}",
+            "evaluationFailed": "La vérification n'a pas pu être évaluée"
+          }
+        },
+        "vm_oom_kills": {
+          "title": "Processus arrêtés par manque de mémoire dans les VM",
+          "rationale": "Vérifie si le noyau a arrêté des processus par manque de mémoire depuis le démarrage de la VM. L’agent invité lit le compteur oom_kill dans /proc/vmstat. Une valeur positive ne précise ni la date de l’événement ni si la mémoire manque encore.",
+          "summary": {
+            "result": "VM {selected} · Avec des arrêts par manque de mémoire {found} · Non vérifiées {unread}",
             "evaluationFailed": "La vérification n'a pas pu être évaluée"
           }
         },
@@ -8723,7 +8760,8 @@
       "lynisOpt": "Lire le rapport Lynis existant de la VM {id} sans lancer Lynis",
       "run": "Évaluer avec les contrôles des VM",
       "title": "Vérifications des VM",
-      "description": "Pour cette évaluation uniquement, l’agent invité QEMU lit /etc/os-release afin de vérifier le support standard de Debian et Ubuntu et interroge systemd sur les services en échec et les redémarrages automatiques répétés dans les VM Linux sélectionnées. Un contrôle sans données exploitables reste non vérifié.",
+      "description": "Pour cette évaluation uniquement, l’agent invité QEMU lit /etc/os-release afin de vérifier le support standard de Debian et Ubuntu et interroge systemd sur les services en échec et les redémarrages automatiques répétés dans les VM Linux sélectionnées. Un contrôle sans données exploitables reste non vérifié. Vérifie si le noyau a arrêté des processus par manque de mémoire depuis le démarrage de la VM. Recherche le début de l’arrêt dans le journal systemd du démarrage précédent. Son absence peut aussi indiquer un journal incomplet. Seul le début de l’arrêt est attesté.",
+      "tlsOpt": "Vérifier le certificat TLS par défaut de 127.0.0.1:443 dans la VM {id}",
       "select": "Sélectionnez jusqu’à {limit} VM",
       "empty": "Aucune VM Linux en cours d’exécution avec l’agent invité activé sur ce nœud.",
       "unavailable": "Impossible de charger la liste des VM."

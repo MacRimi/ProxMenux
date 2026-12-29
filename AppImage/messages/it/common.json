@@ -7543,6 +7543,11 @@
         "lxcLynisMissing": "Nessun rapporto Lynis trovato",
         "lxcLynisOld": "Il rapporto Lynis è obsoleto",
         "lxcLynisUnknown": "Impossibile verificare il rapporto Lynis",
+        "vmMissingShutdown": "Avvio registrato senza segnale di arresto",
+        "vmShutdownUnknown": "Avvio precedente non disponibile",
+        "vmTlsExpired": "TLS scaduto · {date}",
+        "vmTlsSoon": "TLS in scadenza entro 30 giorni · {date}",
+        "vmTlsUnknown": "Scadenza TLS sconosciuta",
         "lxcOomKilled": "Un processo è stato terminato per memoria insufficiente",
         "lxcOomUnknown": "Impossibile leggere il contatore dei processi terminati per memoria insufficiente",
         "lxcStopped": "Container arrestato. Non valutato.",
@@ -7930,6 +7935,14 @@
             "evaluationFailed": "Non è stato possibile valutare il controllo"
           }
         },
+        "vm_empty_passwords": {
+          "title": "Password vuote nelle VM",
+          "rationale": "Conta gli account contrassegnati con NP da passwd nella VM. Esclude le password bloccate. Non mostra i nomi degli account e non tenta alcun accesso.",
+          "summary": {
+            "result": "VM {selected} · Totale con password vuote {found} · Nessun risultato nelle VM {none} · Non verificate {unread}",
+            "evaluationFailed": "Non è stato possibile valutare il controllo"
+          }
+        },
         "vm_wildcard_tcp": {
           "title": "Servizi TCP in ascolto su tutte le interfacce delle VM",
           "rationale": "Controlla i socket TCP locali con ss. L’ascolto su tutte le interfacce non garantisce l’accesso dall’esterno. Gli indirizzi e le porte non vengono salvati.",
@@ -8015,6 +8028,30 @@
           "rationale": "Vengono mostrati l’indice di sicurezza, il numero di avvisi e l’età del rapporto. Si applica lo stesso limite di età dell’host. Senza rapporti il controllo non si applica.",
           "summary": {
             "result": "LXC {selected} · Indice/avvisi/età in giorni per LXC {reports} · LXC con avvisi recenti {found} · Non verificati {unread}",
+            "evaluationFailed": "Non è stato possibile valutare il controllo"
+          }
+        },
+        "vm_previous_shutdown": {
+          "title": "Ultimo arresto delle VM",
+          "rationale": "Cerca nel registro systemd del precedente avvio il segnale di arresto. Può mancare se il registro è incompleto. Conferma solo l’inizio dell’arresto.",
+          "summary": {
+            "result": "VM {selected} · Da controllare {found} · Non verificate {unread}",
+            "evaluationFailed": "Non è stato possibile valutare il controllo"
+          }
+        },
+        "vm_tls": {
+          "title": "Scadenza TLS nelle VM",
+          "rationale": "Facoltativo per ogni VM. Controlla se il certificato predefinito su 127.0.0.1:443 scade entro 30 giorni, senza verificare l’attendibilità o i siti con nome.",
+          "summary": {
+            "result": "VM {selected} · Da controllare {found} · Non verificate {unread}",
+            "evaluationFailed": "Non è stato possibile valutare il controllo"
+          }
+        },
+        "vm_oom_kills": {
+          "title": "Processi terminati per memoria insufficiente nelle VM",
+          "rationale": "Verifica se il kernel ha terminato processi per memoria insufficiente dall’avvio della VM. L’agente della VM legge il contatore oom_kill in /proc/vmstat. Un valore positivo non indica quando è successo o se la memoria è ancora insufficiente.",
+          "summary": {
+            "result": "VM {selected} · Con processi terminati per memoria insufficiente {found} · Non verificate {unread}",
             "evaluationFailed": "Non è stato possibile valutare il controllo"
           }
         },
@@ -8723,7 +8760,8 @@
       "lynisOpt": "Leggi il rapporto Lynis esistente nella VM {id} senza avviare Lynis",
       "run": "Valuta con i controlli sulle VM",
       "title": "Controlli delle VM",
-      "description": "Solo per questa valutazione, sulle VM Linux selezionate il guest agent di QEMU legge /etc/os-release per verificare il supporto standard di Debian e Ubuntu e interroga systemd sui servizi in errore e sui riavvii automatici ripetuti. Se mancano dati, il relativo controllo resta non verificato.",
+      "description": "Solo per questa valutazione, sulle VM Linux selezionate il guest agent di QEMU legge /etc/os-release per verificare il supporto standard di Debian e Ubuntu e interroga systemd sui servizi in errore e sui riavvii automatici ripetuti. Se mancano dati, il relativo controllo resta non verificato. Verifica se il kernel ha terminato processi per memoria insufficiente dall’avvio della VM. Cerca nel registro systemd del precedente avvio il segnale di arresto. Può mancare se il registro è incompleto. Conferma solo l’inizio dell’arresto.",
+      "tlsOpt": "Verifica il certificato TLS predefinito di 127.0.0.1:443 nella VM {id}",
       "select": "Seleziona fino a {limit} VM",
       "empty": "Nessuna VM Linux in esecuzione con guest agent abilitato su questo nodo.",
       "unavailable": "Impossibile caricare l’elenco delle VM."

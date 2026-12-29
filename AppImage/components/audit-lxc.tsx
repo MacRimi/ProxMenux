@@ -21,6 +21,7 @@ export function AuditLxc({ vm, onClose, onRun }: { vm: boolean; onClose: () => v
   const [inventory, setInventory] = useState<{ targets: Choice[]; limit: number } | null>(null)
   const [selected, setSelected] = useState<Choice[]>([])
   const [optedIn, setOptedIn] = useState<number[]>([])
+  const [vmTls, setVmTls] = useState<number[]>([])
   const [failed, setFailed] = useState(false)
 
   useEffect(() => {
@@ -38,7 +39,7 @@ export function AuditLxc({ vm, onClose, onRun }: { vm: boolean; onClose: () => v
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{vm ? t("audit.vm.title") : t("audit.lxc.title")}</DialogTitle>
-          <DialogDescription>{vm ? <>{t("audit.vm.description")} {t("audit.lxc.wildcardTcp")} {t("audit.lxc.nftInput")}</> : <>{t("audit.lxc.description")} {t("audit.lxc.sshRoot")} {t("audit.lxc.sshFailures")} {t("audit.lxc.wildcardTcp")} {t("audit.lxc.emptyPasswords")} {t("audit.lxc.nftInput")} {t("audit.lxc.fail2ban")} {t("audit.lxc.lynisReport")}</>}</DialogDescription>
+          <DialogDescription>{vm ? <>{t("audit.vm.description")} {t("audit.lxc.emptyPasswords")} {t("audit.lxc.wildcardTcp")} {t("audit.lxc.nftInput")}</> : <>{t("audit.lxc.description")} {t("audit.lxc.sshRoot")} {t("audit.lxc.sshFailures")} {t("audit.lxc.wildcardTcp")} {t("audit.lxc.emptyPasswords")} {t("audit.lxc.nftInput")} {t("audit.lxc.fail2ban")} {t("audit.lxc.lynisReport")}</>}</DialogDescription>
         </DialogHeader>
         {failed ? <p role="alert" className="text-sm text-destructive">{vm ? t("audit.vm.unavailable") : t("audit.lxc.unavailable")}</p>
           : !inventory ? <Loader2 className="h-5 w-5 animate-spin" />
@@ -56,6 +57,7 @@ export function AuditLxc({ vm, onClose, onRun }: { vm: boolean; onClose: () => v
                         <Checkbox checked={checked} disabled={disabled}
                           onCheckedChange={value => {
                             setSelected(value === true ? [...selected, item] : selected.filter(c => c !== item))
+                            setVmTls(old => old.filter(id => id !== item.vmid))
                             setOptedIn(old => old.filter(id => id !== item.vmid))
                           }} />
                         <span className="min-w-0 [overflow-wrap:anywhere]">{vm ? "VM" : "LXC"} {item.vmid} · {item.name || item.os}</span>
@@ -68,6 +70,14 @@ export function AuditLxc({ vm, onClose, onRun }: { vm: boolean; onClose: () => v
                           {t(vm ? "audit.vm.lynisOpt" : "audit.activity.tlsOpt", { id: String(item.vmid) })}
                         </label>
                       )}
+                      {checked && vm && (
+                        <label className="flex items-center gap-2 px-3 pb-3 pl-10 text-xs cursor-pointer">
+                          <Checkbox checked={vmTls.includes(item.vmid)}
+                            onCheckedChange={value => setVmTls(old => value === true
+                              ? [...old, item.vmid] : old.filter(id => id !== item.vmid))} />
+                          {t("audit.vm.tlsOpt", { id: String(item.vmid) })}
+                        </label>
+                      )}
                     </div>
                   )
                 })}
@@ -77,8 +87,10 @@ export function AuditLxc({ vm, onClose, onRun }: { vm: boolean; onClose: () => v
           <Button variant="outline" onClick={onClose}>{t("audit.lynis.cancel")}</Button>
           <Button disabled={!selected.length}
             onClick={() => onRun(selected.map(({ vmid, identity }) => {
-              if (!optedIn.includes(vmid)) return { vmid, identity }
-              return vm ? { vmid, identity, lynis_report: true } : { vmid, identity, tls: true }
+              const target: LxcTarget = { vmid, identity }
+              if (vm && optedIn.includes(vmid)) target.lynis_report = true
+              if ((vm ? vmTls : optedIn).includes(vmid)) target.tls = true
+              return target
             }))}>
             {t("audit.run")}
           </Button>
