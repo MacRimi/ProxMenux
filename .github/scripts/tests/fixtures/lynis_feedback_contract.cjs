@@ -14,7 +14,7 @@ const eraseTypes = text => text.replace(/fetchApi<\{[^}]+\}>/g, 'fetchApi')
 const uninstall = eraseTypes(source.slice(begin, end));
 const anchor = source.indexOf('if (confirm(st("confirm.deleteAuditReport")))');
 assert(anchor !== -1);
-const clickBegin = source.lastIndexOf('onClick={(e) => {', anchor);
+const clickBegin = source.lastIndexOf('onClick={() => {', anchor);
 const clickEnd = source.indexOf('\n                          className=', anchor);
 assert(clickBegin !== -1 && clickEnd > anchor);
 const click = eraseTypes(source.slice(clickBegin + 'onClick={'.length, clickEnd).trim().replace(/}\s*$/, ''));

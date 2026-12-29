@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useRef } from "react"
+import { useState, useEffect, useId, useRef } from "react"
 import { Button } from "./ui/button"
 import { Input } from "./ui/input"
 import { OptionSelect } from "./option-select"
@@ -249,6 +249,7 @@ export function Security({ hostType = "pve", focusFirewall = false }: { hostType
   const [lynisReport, setLynisReport] = useState<LynisReport | null>(null)
   const [lynisReportLoading, setLynisReportLoading] = useState(false)
   const [lynisShowReport, setLynisShowReport] = useState(false)
+  const lynisReportId = useId()
   const [lynisActiveTab, setLynisActiveTab] = useState<"overview" | "warnings" | "suggestions" | "checks">("overview")
   // Tracks the active Lynis poll so a component unmount mid-audit clears
   // the setInterval. Without this the timer kept firing every 3s and
@@ -4377,19 +4378,23 @@ ${(report.sections && report.sections.length > 0) ? `
 
                   {/* Report row - clickable to expand */}
                   <div className="border border-border rounded-lg overflow-hidden">
-                    <button
-                      onClick={() => setLynisShowReport(!lynisShowReport)}
-                      className="w-full flex items-center justify-between p-3 bg-muted/20 hover:bg-muted/40 transition-colors text-left"
-                    >
-                      <div className="flex items-center gap-3">
+                    <div className="relative flex items-center justify-between p-3 bg-muted/20 hover:bg-muted/40 transition-colors">
+                      {/* Extend the toggle across the row, behind the two action buttons. */}
+                      <button
+                        type="button"
+                        aria-expanded={lynisShowReport}
+                        aria-controls={lynisReportId}
+                        onClick={() => setLynisShowReport(!lynisShowReport)}
+                        className="flex min-w-0 items-center gap-3 text-left after:absolute after:inset-0"
+                      >
                         <FileText className="h-4 w-4 text-cyan-500 flex-shrink-0" />
-                        <div>
-                          <p className="text-sm font-medium">
+                        <span>
+                          <span className="block text-sm font-medium">
                             {st("lynis.auditReportTitle")} - {lynisReport.datetime_start
                               ? lynisReport.datetime_start.replace("T", " ").substring(0, 16)
                               : lynisInfo.last_scan?.replace("T", " ").substring(0, 16) || st("values.unknownDate")}
-                          </p>
-                          <p className="text-[11px] text-muted-foreground">
+                          </span>
+                          <span className="block text-[11px] text-muted-foreground">
                             {(() => {
                               const { displayScore, reportComplete } = getLynisScoreState(lynisReport)
                               if (!reportComplete) return st("lynis.reportIncompleteShort")
@@ -4401,18 +4406,19 @@ ${(report.sections && report.sections.length > 0) ? `
                                 suggestions: lynisCountText("suggestions", getActionableCount(lynisReport.suggestions.length, lynisReport.proxmox_expected_suggestions ?? 0)),
                               })
                             })()}
-                          </p>
-                        </div>
-                      </div>
+                          </span>
+                        </span>
+                      </button>
                       <div className="flex items-center gap-2">
                         {(() => {
                           const { reportComplete } = getLynisScoreState(lynisReport)
                           return (
                         <Button
+                          type="button"
+                          aria-label={st("lynis.printSavePdf")}
                           variant="outline"
                           size="sm"
-                          onClick={(e) => {
-                            e.stopPropagation()
+                          onClick={() => {
                             if (!reportComplete) return
                             const html = generatePrintableReport(lynisReport)
                             // Use Blob URL for Safari-safe preview (avoids document.write issues)
@@ -4423,7 +4429,7 @@ ${(report.sections && report.sections.length > 0) ? `
                             if (w) setTimeout(() => URL.revokeObjectURL(url), 60000)
                           }}
                           disabled={!reportComplete}
-                          className="h-7 gap-1.5 px-2.5 text-xs border-cyan-500/30 text-cyan-500 hover:text-cyan-400 hover:bg-cyan-500/10"
+                          className="relative h-7 gap-1.5 px-2.5 text-xs border-cyan-500/30 text-cyan-500 hover:text-cyan-400 hover:bg-cyan-500/10 disabled:pointer-events-auto"
                           title={reportComplete ? st("lynis.printSavePdf") : st("lynis.reportIncompleteShort")}
                         >
                           <Printer className="h-3.5 w-3.5" />
@@ -4431,14 +4437,15 @@ ${(report.sections && report.sections.length > 0) ? `
                         </Button>
                           )
                         })()}
-                        <ChevronDown className={`h-4 w-4 text-muted-foreground transition-transform ${lynisShowReport ? "rotate-180" : ""}`} />
+                        <ChevronDown aria-hidden="true" className={`pointer-events-none h-4 w-4 text-muted-foreground transition-transform ${lynisShowReport ? "rotate-180" : ""}`} />
                         {/* Delete button separated with divider to prevent accidental clicks */}
                         <div className="hidden sm:block w-px h-5 bg-border mx-1" />
                         {capabilities.execute && (<Button
+                          type="button"
+                          aria-label={st("lynis.deleteReport")}
                           variant="ghost"
                           size="sm"
-                          onClick={(e) => {
-                            e.stopPropagation()
+                          onClick={() => {
                             if (confirm(st("confirm.deleteAuditReport"))) {
                               setError("")
                               setSuccess("")
@@ -4461,17 +4468,17 @@ ${(report.sections && report.sections.length > 0) ? `
                                 })
                             }
                           }}
-                          className="h-7 px-2 text-xs text-red-500 hover:text-red-400 hover:bg-red-500/10 ml-2 sm:ml-0"
+                          className="relative h-7 px-2 text-xs text-red-500 hover:text-red-400 hover:bg-red-500/10 ml-2 sm:ml-0"
                           title={st("lynis.deleteReport")}
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </Button>)}
                       </div>
-                    </button>
+                    </div>
 
                     {/* Expanded report details */}
-                    {lynisShowReport && (
-                      <div className="border-t border-border">
+                    <div id={lynisReportId} hidden={!lynisShowReport} className="border-t border-border">
+                      {lynisShowReport && <>
                         {/* System info strip */}
                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-px bg-border">
                           <div className="p-2.5 bg-card text-center">
@@ -4739,8 +4746,8 @@ ${(report.sections && report.sections.length > 0) ? `
                             )}
                           </div>
                         )}
-                      </div>
-                    )}
+                      </>}
+                    </div>
                   </div>
                 </div>
               )}
