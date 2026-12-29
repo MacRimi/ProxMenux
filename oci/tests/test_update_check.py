@@ -309,6 +309,11 @@ class UpdateCheckTests(unittest.TestCase):
                 with self.subTest(vmid=vmid):
                     conf.write_text(f'#proxmenux-instance={uuid.uuid4()}\n[old]\n{original}')
                     self.assertEqual(run(), management.EXIT_NOT_MATCHED)
+                    # A truncated file can begin at the snapshot itself.
+                    conf.write_text(f'[old]\n{original}')
+                    self.assertEqual(run(), management.EXIT_NOT_MATCHED)
+                    self.assertFalse(self.status()['available'])
+                    self.assertIsNone(lxc_apps._read_oci_record(vmid))
                     conf.unlink()
                     self.assertEqual(run(), management.EXIT_NOT_MATCHED)
                     path.write_text(json.dumps({**record, 'pending_transaction': 'tx'}))

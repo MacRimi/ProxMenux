@@ -793,7 +793,7 @@ def identity(config):
 def native_identity(config):
     """The Notes of a local PVE config are comments. Never borrow the mark
     of a snapshot or of a pending configuration."""
-    current = config.split(b'\n[', 1)[0].decode()
+    current = re.split(rb'(?m)^\[', config, maxsplit=1)[0].decode()
     description = '\n'.join(line[1:] for line in current.splitlines() if line.startswith('#'))
     return identity(json.dumps({'description': description}).encode())
 
