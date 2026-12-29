@@ -2025,6 +2025,8 @@
       "title": "Files",
       "vmTitle": "VM journal",
       "vmHint": "Select journalctl to read the Linux system journal through the QEMU guest agent. Logs may contain sensitive data.",
+      "board": "Guest journals",
+      "boardHint": "Select up to four running LXCs or Linux VMs with the QEMU guest agent. Only selected journals are read. Logs may contain secrets.",
       "vmSelect": "No VM logs have been read.",
       "vmError": "Journal unavailable. Check that the VM is running, the QEMU guest agent allows guest-exec and journalctl is installed. Refresh to try again.",
       "hint": "Read-only previews of selected system files and logs.",

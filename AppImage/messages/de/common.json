@@ -1493,6 +1493,8 @@
       "title": "Dateien",
       "vmTitle": "VM-Journal",
       "vmHint": "Wählen Sie journalctl, um das Linux-Systemjournal über den QEMU-Gastagenten zu lesen. Die Protokolle können vertrauliche Daten enthalten.",
+      "board": "Gastprotokolle",
+      "boardHint": "Wähle bis zu vier laufende LXC oder Linux-VMs mit QEMU-Gastagent aus. Nur ausgewählte Protokolle werden gelesen. Sie können sensible Daten enthalten.",
       "vmSelect": "Es wurden noch keine VM-Protokolle gelesen.",
       "vmError": "Journal nicht verfügbar. Prüfen Sie, ob die VM läuft, der QEMU-Gastagent guest-exec erlaubt und journalctl installiert ist. Aktualisieren Sie die Ansicht, um es erneut zu versuchen.",
       "hint": "Ausgewählte Systemdateien und Protokolle können nur gelesen werden.",

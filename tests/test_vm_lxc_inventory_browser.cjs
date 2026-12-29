@@ -797,6 +797,43 @@ async function verifyBackupComparison() {
   console.log("Backups: VM and LXC, current or protected target, same-minute snapshots, stale selection and Escape")
 }
 
+async function verifyBoard() {
+  const button = name => `[...document.querySelectorAll("button")].find(el => el.textContent.trim() === ${JSON.stringify(name)})`
+  const board = button("Guest journals")
+  const lxc = button("LXC 100 · demo-container-with-a-long-name")
+  const vm = button("VM 202 · demo-running-vm")
+  const before = [fileReads.length, vmJournalReads.length]
+  await click(board)
+  await waitFor(`Boolean(${lxc})`)
+  assert.equal(await evaluate(`Boolean(${button("VM 201 · demo-cortendesk-windows-builder-test")})`), false)
+  const search = value => evaluate(`(() => {
+    const field = ${firewallDialog}.querySelector("input")
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), "value").set.call(field, ${JSON.stringify(value)})
+    field.dispatchEvent(new Event("input", { bubbles: true }))
+  })()`)
+  await search("missing guest")
+  await waitFor('document.body.innerText.includes("No VMs or LXCs match your search.")')
+  await search("")
+  await waitFor(`Boolean(${lxc})`)
+  assert.deepEqual([fileReads.length, vmJournalReads.length], before)
+  await click(lxc)
+  await waitFor('document.body.innerText.includes("service: <b>literal</b>")')
+  assert.equal(vmJournalReads.length, before[1])
+  await click(vm)
+  await waitFor('document.body.innerText.includes("Journal unavailable.")')
+  assert.equal(await evaluate('document.body.innerText.includes("service: <b>literal</b>")'), true)
+  await click(lxc)
+  await waitFor('!document.body.innerText.includes("service: <b>literal</b>")')
+  await send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 })
+  await waitFor(`!${firewallDialog}`)
+  await click(board)
+  await waitFor(`Boolean(${lxc})`)
+  assert.equal(await evaluate(`${lxc}.getAttribute("aria-pressed")`), "false")
+  await send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 })
+  await waitFor(`!${firewallDialog}`)
+  console.log("Guest journals: explicit selection, stopped guest, isolated failure, deselect and close")
+}
+
 async function verifyVmJournal() {
   const button = label => `[...${firewallDialog}.querySelectorAll('button')].find(el=>el.textContent.trim()===${JSON.stringify(label)})`
   await click(labelled("View details for demo-running-vm"))
@@ -2086,6 +2123,7 @@ async function run() {
   await verifyBackupComparison()
   await verifyFilePreview()
   await verifyVmJournal()
+  await verifyBoard()
   await verifyBackupInventory()
   await verifyPlainLxcWizard()
   await verifyPipelineReport()

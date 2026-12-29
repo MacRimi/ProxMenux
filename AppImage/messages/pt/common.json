@@ -1493,6 +1493,8 @@
       "title": "Arquivos",
       "vmTitle": "Registo da VM",
       "vmHint": "Selecione journalctl para ler o registo do sistema Linux através do agente QEMU. Os registos podem conter dados sensíveis.",
+      "board": "Registros de VMs e LXCs",
+      "boardHint": "Selecione até quatro LXCs ou VMs Linux em execução. As VMs precisam do agente QEMU. Somente os registros selecionados serão lidos. Eles podem conter dados confidenciais.",
       "vmSelect": "Ainda não foram lidos registos da VM.",
       "vmError": "Registo indisponível. Verifique se a VM está em execução, se o agente QEMU permite guest-exec e se o journalctl está instalado. Atualize para tentar novamente.",
       "hint": "Visualização somente leitura de alguns arquivos e registros do sistema.",

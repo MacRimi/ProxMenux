@@ -1646,6 +1646,8 @@
       "title": "Archivos",
       "vmTitle": "Diario de la VM",
       "vmHint": "Selecciona journalctl para leer el diario de Linux mediante el agente QEMU. Los registros pueden contener datos sensibles.",
+      "board": "Registros de las VM y los LXC",
+      "boardHint": "Selecciona hasta cuatro LXC o VM Linux en ejecución. Las VM necesitan el agente QEMU. Solo se leen los registros seleccionados. Pueden contener datos sensibles.",
       "vmSelect": "Aún no se han leído registros de la VM.",
       "vmError": "Diario no disponible. Comprueba que la VM esté en ejecución, que el agente QEMU permita guest-exec y que journalctl esté instalado. Actualiza para volver a intentarlo.",
       "hint": "Vista de solo lectura de algunos archivos y registros del sistema.",

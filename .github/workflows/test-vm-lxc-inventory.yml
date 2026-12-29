@@ -9,6 +9,7 @@ on:
       - 'AppImage/components/oci-pipeline-status.tsx'
       - 'AppImage/components/guest-backup-list.tsx'
       - 'AppImage/lib/guest-backup-archives.ts'
+      - 'AppImage/components/guest-journals.tsx'
       - 'AppImage/components/lxc-files-panel.tsx'
       - 'AppImage/lib/lxc-file-search.ts'
       - 'AppImage/components/lxc-remove-dialog.tsx'

@@ -573,3 +573,5 @@ export function LxcFilesPanel({ vmid, vmJournal = false }: { vmid: number, vmJou
     </div>
   )
 }
+
+export { Preview as JournalPreview }

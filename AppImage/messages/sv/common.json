@@ -1493,6 +1493,8 @@
       "title": "Filer",
       "vmTitle": "VM-logg",
       "vmHint": "Välj journalctl för att läsa systemloggen i Linux via QEMU:s gästagent. Loggarna kan innehålla känsliga uppgifter.",
+      "board": "Loggar för VM och LXC",
+      "boardHint": "Välj upp till fyra aktiva LXC eller virtuella Linux-maskiner med QEMU-gästagent. Endast valda loggar läses. De kan innehålla känsliga uppgifter.",
       "vmSelect": "Inga loggar från VM:n har lästs ännu.",
       "vmError": "Loggen är inte tillgänglig. Kontrollera att VM:n körs, att QEMU:s gästagent tillåter guest-exec och att journalctl är installerat. Uppdatera för att försöka igen.",
       "hint": "Vissa systemfiler och loggar kan förhandsvisas i skrivskyddat läge.",

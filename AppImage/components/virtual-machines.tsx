@@ -39,6 +39,7 @@ import { GuestBackupList } from "./guest-backup-list"
 import { GuestSnapshotList, type GuestSnapshot } from "./guest-snapshot-list"
 import { GuestFirewallPanel } from "./guest-firewall-panel"
 import type { GuestBackup } from "../lib/guest-backup-archives"
+import { GuestJournals } from "./guest-journals"
 import { LxcFilesPanel } from "./lxc-files-panel"
 import { OciConsoleLogPanel } from "./oci-console-log-panel"
 import { OciPipelineStatus, type PipelineReport } from "./oci-pipeline-status"
@@ -3599,6 +3600,8 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
               </CardTitle>
               <LxcCheckNow onFinished={() => void mutate()} />
             </div>
+            {capabilities.admin && !isPbs && (accessMode === "password" || accessMode === "proxmox") &&
+              <GuestJournals guests={safeVMData} />}
             {capabilities.admin && !isPbs && <div className="flex w-full flex-wrap gap-2 sm:w-auto">
               <CloudVmCreate onCreated={() => void mutate()} />
               <PlainLxcCreate onCreated={() => void mutate()}

@@ -1493,6 +1493,8 @@
       "title": "Fichiers",
       "vmTitle": "Journal de la VM",
       "vmHint": "Sélectionnez journalctl pour lire le journal système Linux via l’agent invité QEMU. Les journaux peuvent contenir des données sensibles.",
+      "board": "Journaux des VM et LXC",
+      "boardHint": "Sélectionnez jusqu’à quatre LXC ou VM Linux en cours d’exécution. Les VM nécessitent l’agent invité QEMU. Seuls les journaux sélectionnés sont lus. Ils peuvent contenir des données sensibles.",
       "vmSelect": "Aucun journal de la VM n’a encore été lu.",
       "vmError": "Journal indisponible. Vérifiez que la VM est en marche, que l’agent invité QEMU autorise guest-exec et que journalctl est installé. Actualisez pour réessayer.",
       "hint": "Aperçu en lecture seule de certains fichiers et journaux système.",
