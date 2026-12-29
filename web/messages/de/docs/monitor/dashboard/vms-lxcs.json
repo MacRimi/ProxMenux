@@ -47,6 +47,7 @@
       "<strong>Inline-Metriken</strong> — drei Prozent mit ihrem Symbol (CPU %, Memory %, Disk %). Jedes Symbol wird orange, wenn die Metrik eine Aufmerksamkeitsschwelle überschreitet (z. B. Speicher über 90 %), so dass ein schneller Scan Ihnen sagt, welcher Gast unter Druck steht, ohne ihn zu öffnen."
     ],
     "clickHint": "Ein Klick auf eine Zeile öffnet den Detaildialog, unabhängig davon, ob der Gast läuft oder gestoppt ist.",
+    "journals": "Melden Sie sich als Administrator an, öffnen Sie über der Liste <strong>Gastprotokolle</strong> und wählen Sie bis zu vier laufende LXC-Container oder Linux-VMs aus. Nur deren Systemprotokolle werden gelesen. Der QEMU-Gastagent jeder VM muss <code>guest-exec</code> erlauben. Die Markierung <strong>E/A-Fehler</strong> zeigt an, dass der Kernel einen Fehler an einem Blockgerät gemeldet hat. Das allein belegt keinen Defekt eines physischen Laufwerks.",
     "columnsTitle": "Image oder Betriebssystem anzeigen",
     "columnsBody": "Die Spalte ist standardmäßig ausgeblendet. Öffnen Sie in der kompakten Liste <strong>Spalteneinstellungen</strong> und aktivieren Sie <strong>Image / OS</strong> unter <strong>Sichtbare Spalten</strong>. Blenden Sie auf dem Smartphone bei Platzmangel andere Spalten aus und nutzen Sie <strong>Sortieren nach</strong> zum Sortieren. Wenn in der Kopfzeile Spaltentrenner sichtbar sind, ziehen Sie daran, um die Spaltenbreite anzupassen. Das funktioniert auch auf einem iPad oder einem anderen Gerät mit Touchscreen.",
     "columnsItems": [
