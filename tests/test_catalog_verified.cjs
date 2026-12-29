@@ -272,29 +272,22 @@ test('the sheet takes verification from the loaded recipe, including a withdrawa
   }
 })
 
-test('warm catalog schedules bounded checks even if the worker has only just started', async () => {
+function catalogFixture(replies, itemsCache = new Map(), current = null) {
   const tree = ts.createSourceFile(filename, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
   const tab = tree.statements.find(node => ts.isFunctionDeclaration(node) && node.name.text === 'CatalogTab')
   const effect = tab.body.statements.find(node => ts.isExpressionStatement(node)
     && node.getText(tree).includes('itemsCache.get(language)'))
-  const itemsCache = new Map([['es', { items: [labItem], sections: [], catalog: 'old' }]])
   const timers = new Map(), calls = []
-  let cleanup, visible, resolveStale, current = labItem, items
-  const replies = [
-    { unchanged: true, refreshing: true, catalog: 'old' },
-    { unchanged: true, refreshing: true, catalog: 'old' },
-    new Promise(resolve => { resolveStale = resolve }),
-    { catalog: 'new', items: [unverified], refreshing: true },
-    { catalog: 'latest', items: [], refreshing: true },
-    { catalog: 'latest', unchanged: true, refreshing: true },
-  ]
-  vm.runInNewContext(compile(effect.getText(tree)), {
-    language: 'es', attempt: 0, itemsCache,
+  const state = { current }
+  let cleanup, visible
+  const context = {
+    attempt: 0, itemsCache,
     useEffect(fn) { cleanup = fn() },
     fetchApi: async url => { calls.push(url); return replies.shift() },
-    setItems: value => { items = value },
-    setOpen: update => { current = update(current) },
-    setSections() {}, setNewDays() {}, setFailed() {}, followIconThemes() {},
+    setItems: value => { state.items = value },
+    setOpen: update => { state.current = update(state.current) },
+    setFailed: value => { state.failed = value },
+    setSections() {}, setNewDays() {}, followIconThemes() {},
     document: { visibilityState: 'visible', addEventListener(_, fn) { visible = fn }, removeEventListener() {} },
     setTimeout(fn, delay) {
       const fire = () => { timers.delete(fire); return fn() }
@@ -302,7 +295,26 @@ test('warm catalog schedules bounded checks even if the worker has only just sta
       return fire
     },
     clearTimeout(fn) { timers.delete(fn) },
-  })
+  }
+  function load(language) {
+    cleanup?.()
+    vm.runInNewContext(compile(effect.getText(tree)), { ...context, language })
+  }
+  load('es')
+  return { state, timers, calls, load, visible: () => visible(), cleanup: () => cleanup() }
+}
+
+test('warm catalog schedules bounded checks even if the worker has only just started', async () => {
+  const itemsCache = new Map([['es', { items: [labItem], sections: [], catalog: 'old' }]])
+  let resolveStale
+  const { state, timers, calls, visible, cleanup } = catalogFixture([
+    { unchanged: true, refreshing: true, catalog: 'old' },
+    { unchanged: true, refreshing: true, catalog: 'old' },
+    new Promise(resolve => { resolveStale = resolve }),
+    { catalog: 'new', items: [unverified], refreshing: true },
+    { catalog: 'latest', items: [], refreshing: true },
+    { catalog: 'latest', unchanged: true, refreshing: true },
+  ], itemsCache, labItem)
   await flush()
   assert.deepEqual([...timers.values()], [45000, 120000])
   const [first, second] = timers.keys()
@@ -311,14 +323,14 @@ test('warm catalog schedules bounded checks even if the worker has only just sta
   assert.deepEqual([...timers.keys()], [first, second], 'visibility changes must not postpone the checks')
   visible()
   await first()
-  assert.equal(items[0], unverified)
-  assert.equal(current, unverified)
+  assert.equal(state.items[0], unverified)
+  assert.equal(state.current, unverified)
   assert.deepEqual([...timers.keys()], [second], 'the first follow-up cannot start an endless loop')
   resolveStale({ catalog: 'intermediate', items: [labItem] })
   await flush()
-  assert.equal(current, unverified, 'a late reply cannot reinstate old verification')
+  assert.equal(state.current, unverified, 'a late reply cannot reinstate old verification')
   await second()
-  assert.equal(current, null, 'a removed recipe can no longer be launched from the open sheet')
+  assert.equal(state.current, null, 'a removed recipe can no longer be launched from the open sheet')
   assert.deepEqual(calls.map(url => url.split('known=')[1]), ['old', 'old', 'old', 'old', 'new'])
   assert.equal(timers.size, 0, 'the second follow-up also stops')
   visible()
@@ -326,4 +338,70 @@ test('warm catalog schedules bounded checks even if the worker has only just sta
   assert.equal(timers.size, 2, 'a later refresh still gets its own pair')
   cleanup()
   assert.equal(timers.size, 0)
+})
+
+test('a visibility check can finish the first PBS load without a catalog revision', async () => {
+  // PBS only returns scripts and sections. Neither request has a known revision.
+  const script = { key: 'cs:tool', kind: 'cs', id: 'tool' }
+  let resolveFirst
+  const { state, visible, cleanup } = catalogFixture([
+    new Promise(resolve => { resolveFirst = resolve }), { items: [script], sections: [] },
+  ])
+  visible()
+  await flush()
+  assert.equal(state.items?.[0], script)
+  resolveFirst({ items: [], sections: [] })
+  await flush()
+  assert.equal(state.items[0], script)
+  cleanup()
+})
+
+test('a successful visibility check clears a failed initial request', async () => {
+  const { state, visible, cleanup } = catalogFixture([
+    Promise.reject(new Error('offline')), { items: [labItem], catalog: 'new' },
+  ])
+  await flush()
+  assert.equal(state.failed, true)
+  visible()
+  await flush()
+  assert.equal(state.items[0], labItem)
+  assert.equal(state.failed, false)
+  cleanup()
+})
+
+test('a later unchanged response confirms the current revision over a late replacement', async () => {
+  const cache = new Map([['es', { items: [unverified], sections: [], catalog: 'current' }]])
+  let resolveFirst
+  const { state, visible, cleanup } = catalogFixture([
+    new Promise(resolve => { resolveFirst = resolve }), { unchanged: true, catalog: 'current' },
+  ], cache, unverified)
+  visible()
+  await flush()
+  resolveFirst({ items: [labItem], catalog: 'old' })
+  await flush()
+  assert.equal(state.items[0], unverified)
+  assert.equal(state.current, unverified)
+  cleanup()
+})
+
+test('switching languages reconciles the open sheet with each cached list', async () => {
+  let resolveFirst
+  const cache = new Map([
+    ['es', { items: [labItem], sections: [], catalog: 'old' }],
+    ['en', { items: [unverified], sections: [], catalog: 'new' }],
+    ['de', { items: [], sections: [], catalog: 'removed' }],
+  ])
+  const { state, load, cleanup } = catalogFixture([
+    new Promise(resolve => { resolveFirst = resolve }),
+    { unchanged: true, catalog: 'new' }, { unchanged: true, catalog: 'removed' },
+  ], cache, labItem)
+  load('en')
+  resolveFirst({ items: [labItem], catalog: 'late' })
+  await flush()
+  assert.equal(state.items[0], unverified)
+  assert.equal(state.current, unverified)
+  load('de')
+  await flush()
+  assert.equal(state.current, null)
+  cleanup()
 })

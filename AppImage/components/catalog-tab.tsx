@@ -198,7 +198,8 @@ const canRun = (item: CatalogItem, capabilities: Capabilities) =>
   item.kind === "pmx" ? capabilities.admin : capabilities.execute
 const SETTINGS_KEY = "proxmenux-catalog-settings"
 
-const itemsCache = new Map<string, { items: CatalogItem[]; sections: Section[]; catalog?: string; newDays?: number }>()
+type CatalogList = { items: CatalogItem[]; sections: Section[]; catalog?: string; newDays?: number }
+const itemsCache = new Map<string, CatalogList>()
 
 // Installation state belongs to this node and session, not to the catalog
 // revision or language. Match recipe IDs, never the name shared across sources.
@@ -1623,9 +1624,18 @@ export function CatalogTab() {
   const updateSettings = (next: Settings) => { setSettings(next); writeSettings(next) }
 
   useEffect(() => {
+    const show = (list: CatalogList) => {
+      setItems(list.items)
+      setSections(list.sections)
+      setNewDays(list.newDays || 0)
+      setFailed(false)
+      // Re-read an open recipe on replacement, including a cached language
+      // change. A removed recipe must not stay available to install.
+      setOpen(current => current?.kind === "oci" ? list.items.find(item => item.key === current.key) ?? null : current)
+    }
     const cached = itemsCache.get(language)
-    if (cached) { setItems(cached.items); setSections(cached.sections); setNewDays(cached.newDays || 0) } else { setItems(null) }
-    setFailed(false)
+    if (cached) show(cached)
+    else { setItems(null); setFailed(false) }
     let active = true
     const timers: ReturnType<typeof setTimeout>[] = []
     let requested = 0, applied = 0
@@ -1648,20 +1658,19 @@ export function CatalogTab() {
             }, 120000))
           }
           // A visibility check can finish after a later refresh.
-          if (data.unchanged || request < applied) return
+          if (request < applied) return
+          const previous = itemsCache.get(language)
+          if (data.unchanged) {
+            if (known && known === previous?.catalog) applied = request
+            return
+          }
           applied = request
           followIconThemes(data.catalog)
-          const previous = itemsCache.get(language)
-          // A quiet reload only replaces the cards when a newer catalog arrived.
-          if (quiet && previous?.catalog === data.catalog) return
+          // PBS has no catalog revision. A quiet reply can be its first list.
+          if (quiet && previous && previous.catalog === data.catalog) return
           const loaded = { items: data.items || [], sections: data.sections || [], catalog: data.catalog, newDays: data.new_days || 0 }
           itemsCache.set(language, loaded)
-          setItems(loaded.items)
-          setSections(loaded.sections)
-          setNewDays(loaded.newDays)
-          // Re-read an open recipe on catalog replacement, even for the
-          // same ID. A removed recipe must not stay available to install.
-          setOpen(current => current?.kind === "oci" ? loaded.items.find(item => item.key === current.key) ?? null : current)
+          show(loaded)
         })
         .catch(() => { if (active && !quiet && request > applied) setFailed(true) })
     }
