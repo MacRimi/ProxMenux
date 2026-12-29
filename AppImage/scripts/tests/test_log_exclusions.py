@@ -2,11 +2,15 @@
 entries whose message contains an excluded text, so a flood of one message
 does not fill the entries loaded, and the counters leave them out too."""
 from pathlib import Path
+import ast
 import json
 import re
+import subprocess
 import sys
 import tempfile
 import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
 
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
@@ -68,6 +72,62 @@ class Reading(unittest.TestCase):
         self.assertEqual(self.messages(log_exclusions.newest_lines(self.journal(50_000), 3)),
                          ["m49997", "m49998", "m49999"])
         self.assertEqual(self.messages(log_exclusions.newest_lines(self.journal(2), 10)), ["m0", "m1"])
+
+
+class EntryCounts(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        server = SCRIPTS / "flask_server.py"
+        route = next(node for node in ast.parse(server.read_text()).body
+                     if isinstance(node, ast.FunctionDef) and node.name == "api_logs_counts")
+        route.decorator_list = []
+        cls.code = compile(ast.Module(body=[route], type_ignores=[]), str(server), "exec")
+
+    def counts(self, output, status=0, days="1", exclude=()):
+        args = SimpleNamespace(get=lambda key, default: days, getlist=lambda key: exclude)
+        scope = dict(request=SimpleNamespace(args=args), jsonify=lambda data: data, subprocess=subprocess)
+        exec(self.code, scope)
+        popen = subprocess.Popen
+        self.commands = []
+
+        def journal(command, *args, **kwargs):
+            self.commands.append(command)
+            # The default journalctl format can wrap a single entry onto several lines.
+            text = output
+            if text and "--output=json" not in command:
+                text = "node: failed\n      details\n"
+            return popen([sys.executable, "-c", f"print({text!r}); raise SystemExit({status})"], *args, **kwargs)
+
+        with patch.object(subprocess, "Popen", journal):
+            return scope["api_logs_counts"]()
+
+    def test_one_entry_per_message_and_one_pass_for_all_priorities(self):
+        rows = [json.dumps({"PRIORITY": str(p)}) for p in range(8)] + ["{}"]
+        self.assertEqual(self.counts("\n".join(rows), days="120", exclude=["test [1]"]),
+                         dict(since_days=90, total=9, errors=4, warnings=1, info=4))
+        command, = self.commands
+        self.assertEqual(command[0], "journalctl")
+        self.assertIn("--output-fields=PRIORITY", command)
+        self.assertIn("90 days ago", command)
+        self.assertNotIn("-n", command)
+        self.assertEqual(command[-3:], log_exclusions.grep_arguments(["test [1]"]))
+
+    def test_empty_range_is_not_a_partial_or_failed_query(self):
+        empty = dict(since_days=1, total=0, errors=0, warnings=0, info=0)
+        self.assertEqual(self.counts("", days="invalid"), empty)
+        self.assertEqual(self.counts("", status=1, exclude=["excluded"]), empty)
+        for text, status in [("", 1), ('{"PRIORITY":"3"}', 1), ("private text", 0), ("null", 0), ("", -9)]:
+            with self.subTest(text=text, status=status):
+                result = self.counts(text, status)
+                self.assertIn("error", result)
+                self.assertNotIn("private text", str(result))
+                self.assertFalse(result["total"])
+
+    def test_timeout_discards_a_partial_read_and_the_next_query_works(self):
+        command = [sys.executable, "-c", "import time; print('{}', flush=True); time.sleep(20)"]
+        with self.assertRaises(subprocess.CalledProcessError):
+            log_exclusions.count_entries(command, timeout=0.2)
+        self.assertEqual(self.counts('{"PRIORITY":"4"}')["warnings"], 1)
 
 
 class Server(unittest.TestCase):
