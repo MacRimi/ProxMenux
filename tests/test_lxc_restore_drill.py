@@ -1,0 +1,66 @@
+"""Offline checks for the lab-only LXC restore drill. No PVE imports or guest access."""
+from pathlib import Path
+import subprocess
+import unittest
+
+SCRIPT = Path(__file__).resolve().parents[1] / "scripts/backup_restore/lxc_restore_drill.pl"
+SOURCE = """arch: amd64
+hostname: fixture
+ostype: debian
+meta: ctime=1,uid=aaaaaaaaaaaaaaaaaaaa
+unprivileged: 1
+onboot: 0
+rootfs: local:subvol-111-disk-0,size=3G
+"""
+COPY = SOURCE.replace("fixture", "pmx-drill").replace("-111-", "-222-").replace("a" * 20, "b" * 20)
+
+
+class RestoreDrill(unittest.TestCase):
+    def evaluate(self, code, *args):
+        return subprocess.run(
+            ["perl", "-e", "require shift; " + code, str(SCRIPT), *args],
+            text=True, capture_output=True, timeout=5)
+
+    def test_explicit_consent(self):
+        for args in ([], ["--boot"], ["--trusted-lab", "--boot", "--vmid", "222"]):
+            result = subprocess.run(["perl", str(SCRIPT), *args], capture_output=True, text=True, timeout=5)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("Usage:", result.stderr)
+
+    def test_lab_profile(self):
+        code = 'print RestoreDrill::profile($ARGV[0])->{owner}'
+        self.assertEqual(self.evaluate(code, SOURCE).stdout, "111")
+        for extra in ("net0: name=eth0", "mp0: /mnt,mp=/data", "dev0: /dev/dri",
+                      "lxc.mount.entry: /data", "hookscript: local:snippets/test.pl",
+                      "features: nesting=1", "unused0: local:volume", "lock: backup",
+                      "unprivileged: 1", "[pending]", "entrypoint: /bin/sh", "tags: oci"):
+            with self.subTest(extra=extra):
+                self.assertNotEqual(self.evaluate(code, SOURCE + extra).returncode, 0)
+        for key, value in (("unprivileged: 1", "unprivileged: 0"), ("3G", "40G"),
+                           ("debian", "other"), ("local:subvol-111-disk-0", "/host"),
+                           ("uid=", "old=")):
+            self.assertNotEqual(self.evaluate(code, SOURCE.replace(key, value)).returncode, 0)
+
+    def test_identity_and_volume_must_both_match(self):
+        code = '''my $src = RestoreDrill::profile($ARGV[0]);
+                  print RestoreDrill::restored_guard($ARGV[1], $src, 222, "pmx-drill", "local")->{volume};'''
+        self.assertEqual(self.evaluate(code, SOURCE, COPY).stdout, "local:subvol-222-disk-0")
+        for key, value in (("pmx-drill", "another"), ("-222-", "-223-"), ("local:", "other:"),
+                           ("b" * 20, "a" * 20), ("onboot: 0", "onboot: 1")):
+            with self.subTest(key=key):
+                self.assertNotEqual(self.evaluate(code, SOURCE, COPY.replace(key, value)).returncode, 0)
+
+    def test_change_during_drill_prevents_cleanup(self):
+        # The same guard runs again inside the locked native PVE worker.
+        code = '''
+            no warnings "redefine";
+            local *RestoreDrill::read_config = sub { $ARGV[0] };
+            local *RestoreDrill::check_reservations = sub { };
+            local *PlainLxcRemoval::root_volume_exists = sub { die "must not reach volume checks" };
+            my $guard = RestoreDrill::restored_guard($ARGV[1], RestoreDrill::profile($ARGV[2]),
+                                                      222, "pmx-drill", "local");
+            RestoreDrill::assert_owned($guard);
+        '''
+        result = self.evaluate(code, COPY + "memory: 384\n", COPY, SOURCE)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("identity or configuration changed", result.stderr)

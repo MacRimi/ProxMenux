@@ -1,0 +1,31 @@
+# LXC restore drill for a standalone PVE lab
+
+This optional command tests a **trusted synthetic** local vzdump backup. It restores to a spare VMID, checks the new guest identity and root volume, then removes the temporary CT. With `--boot` it also starts the copy, checks its marker, loopback-only networking and systemd multi-user target, then stops it before removal. This is a guest boot check. It cannot certify application health or the completeness of production backups.
+
+Run it as root from a trusted checkout on a standalone lab host. Never supply an untrusted archive. An LXC shares the host kernel. A checksum and marker identify the file you chose but cannot make guest code safe to execute.
+
+## Prepare a disposable source
+
+1. Use a minimal unprivileged Debian LXC with a PVE guest UID and one managed 1–4 GiB ZFS or LVM-thin root disk. No network interfaces, features, hooks, external mounts, devices, firewall rules, custom LXC settings, tags or notes. The tool rejects unknown settings. Tested on Proxmox VE 9.3.1.
+2. In that lab container only, run `printf 'pmx-lab\n' > /root/pmx-lab`. Create a local `.tar.zst` vzdump of at most 1 GiB. Keep the SHA-256 from the time of backup in a separate trusted location. The archive must be root-owned and only root may write to it. It must include an empty `./etc/vzdump/pct.fw`, as generated in this test with no firewall rules. A missing file also fails the preflight.
+3. Reserve a free VMID used by no other service, job, ACL or operator. Verify free space for a private archive copy in `/var/tmp` and the restored disk on local ZFS or LVM-thin storage. Avoid scheduled backups and host maintenance during the drill.
+
+## Run
+
+Replace the example values below. Use the complete checkout, including `scripts/lxc/PlainLxcRemoval.pm`. The transient systemd service keeps the operation running if the terminal closes. Record the unit name and target ID before launching.
+
+```bash
+unit="pmx-drill-$(date +%s)"
+echo "$unit"
+systemd-run --collect --service-type=exec --unit="$unit" \
+  /usr/bin/perl "$PWD/scripts/backup_restore/lxc_restore_drill.pl" \
+  --trusted-lab --vmid 9901 --storage local-zfs \
+  --archive "/absolute/path/to/backup.tar.zst" --sha256 "<64 lowercase hex characters>"
+journalctl -u "$unit" -f
+```
+
+By default the CT remains stopped. To run the guest OS, append `--boot` to the command **only after reviewing the lab backup**. A submitted unit has only started the job. Look for the final restore and cleanup confirmation in the journal. Press Ctrl+C to leave the journal viewer.
+
+## Failure or interruption
+
+Reconnect to the node, read `journalctl -u UNIT`, check the PVE task log and inspect the target with `pct config ID` and `pvesm list STORAGE --vmid ID`. A failed probe still attempts cleanup. A failed restore, changed configuration or uncertain ownership can leave a CT or disk for manual review. Do not retry or remove anything until the task has finished and the hostname, guest UID and disk have been verified against the drill. A hard host shutdown can also leave the private archive copy. The tool never forces an overwrite or purges unrelated disks.
