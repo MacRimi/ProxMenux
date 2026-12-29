@@ -493,6 +493,10 @@ def update_install_queue(owner, payload):
         key = _check_item_key(payload["add"])
         if not catalog_tab.valid_oci_selection([key]):
             raise CollectionError("invalid_item")
+        # A retry without a mode accepts the existing choice. An explicit
+        # choice from a stale sheet must agree with it, just as for add_many.
+        if "mode" in payload and any(row["item_key"] == key and row["mode"] != mode for row in before):
+            raise CollectionError("queue_changed", 409)
         if key not in keys:
             additions.append(key)
             keys.append(key)
