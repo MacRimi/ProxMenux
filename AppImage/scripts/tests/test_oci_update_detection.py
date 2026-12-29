@@ -392,7 +392,8 @@ class CheckedImagesStillInstalled(unittest.TestCase):
 
     def test_a_stale_result_is_not_reused_by_the_cache_and_is_not_shown(self):
         sidecar = {"vmid": 149, "apps": [{"id": "app", "installed_via": "oci_image", "state": dict(self.STATE)}]}
-        records = {149: self.PRIMARY, 150: {"vmid": 150, "observed": {"image": {"manifest_digest": PUBLISHED}}}}
+        records = {149: self.PRIMARY, 150: {"vmid": 150, "stack_member": {"primary_vmid": 149},
+                                         "observed": {"image": {"manifest_digest": PUBLISHED}}}}
         with patch.object(lxc_apps, "_read_sidecar", return_value=sidecar), \
                 patch.object(lxc_apps, "_read_oci_record", side_effect=lambda vmid: records.get(int(vmid))), \
                 patch.object(lxc_apps, "_recheck_after_oci_operation") as recheck:
@@ -412,7 +413,9 @@ class DailySummary(unittest.TestCase):
                          "image_created": BUILT, "latest_image_created": "2026-12-01T00:00:00Z"}}
         with tempfile.TemporaryDirectory() as directory:
             Path(directory, "120.json").write_text(json.dumps({"vmid": 120, "apps": [app]}), encoding="utf-8")
-            with patch.object(lxc_apps, "_APPS_DIR", directory), patch.dict(sys.modules, {"notification_manager": module}):
+            with patch.object(lxc_apps, "_APPS_DIR", directory), \
+                    patch.object(lxc_apps, "_read_oci_record", return_value={"vmid": 120, "status": "installed"}), \
+                    patch.dict(sys.modules, {"notification_manager": module}):
                 self.assertEqual(lxc_apps.emit_all_pending_updates(), 1)
         self.assertEqual(len(calls), 1)
         self.assertIn(PUBLISHED.split(":", 1)[1][:8], calls[0]["data"]["latest"])

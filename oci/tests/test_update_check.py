@@ -18,7 +18,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / 'src'), str(ROOT / 'remote'), str(ROOT.parent / 'AppImage/scripts')]
 import oci_update_check as check
 import oci_menu_bridge as bridge
+import oci_instance_info
 import lxc_apps
+from proxmenux_oci import management
 
 OLD = 'sha256:' + 'a' * 64
 NEW = 'sha256:' + 'b' * 64
@@ -28,7 +30,8 @@ class UpdateCheckTests(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory(); self.addCleanup(tmp.cleanup)
         self.folder = Path(tmp.name)
-        self.root, self.configs, self.apps = [self.folder / name for name in ('instances', 'configs', 'apps')]
+        self.root, self.configs, self.apps = [self.folder / name for name in ('instances', 'lxc', 'apps')]
+        self.enterContext(patch.object(check.instances, 'PVE', self.folder))
         for path in (self.root, self.configs, self.apps): path.mkdir()
         self.now = datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0)
 
@@ -120,6 +123,240 @@ class UpdateCheckTests(unittest.TestCase):
         (self.configs / '110.conf').write_text(
             f"arch: amd64\n\n[previous]\n#proxmenux-instance={record['installation_id']}\n")
         self.assertFalse(self.status()['available'])
+
+    def local_monitor(self):
+        self.enterContext(patch.object(lxc_apps, '_APPS_DIR', str(self.apps)))
+        self.enterContext(patch.object(lxc_apps, '_OCI_INSTANCE_ROOT', str(self.root)))
+        self.enterContext(patch.object(oci_instance_info, '_conf_dir', return_value=self.configs))
+        self.enterContext(patch.object(lxc_apps, '_oci_app_verification', return_value=None))
+
+    def test_interrupted_operation_hides_pending_image_until_the_whole_stack_is_ready(self):
+        primary = self.record(110, stack={'members': [{'vmid': 110}, {'vmid': 111}]})
+        self.record(111, stack_member={'primary_vmid': 110, 'stack_id': primary['installation_id']})
+        self.sidecar(changed_members=[{'vmid': 111}])
+        before = (self.apps / '110.json').read_bytes()
+        self.local_monitor()
+        with patch.object(lxc_apps, '_emit_app_update_event') as event, \
+                patch.object(lxc_apps, '_recheck_after_oci_operation'), \
+                patch.object(lxc_apps, '_oci_image_versions', return_value={'busy': True}) as registry:
+            for vmid in (110, 111):
+                path = self.root / str(vmid) / 'oci-compose.json'
+                record = json.loads(path.read_text())
+                for change in ({'status': 'updating'}, {'status': 'recovering'},
+                               {'pending_transaction': 'tx'}, {'pending_stack_transaction': 'stack-tx'}):
+                    with self.subTest(vmid=vmid, change=change):
+                        path.write_text(json.dumps({**record, **change}))
+                        self.assertFalse(self.status()['available'])
+                        self.assertTrue(lxc_apps._oci_operation_running(110))
+                        for result in (lxc_apps.load_sidecar(110), lxc_apps.check_app(110, 'app-110'),
+                                       lxc_apps.check_all(110, force=True)):
+                            state = result['apps'][0]['state']
+                            self.assertIsNone(state['update_available'])
+                            self.assertFalse(state['changed_members'])
+                        self.assertEqual(lxc_apps.emit_all_pending_updates(), 0)
+                        self.assertEqual((self.apps / '110.json').read_bytes(), before)
+                path.write_text(json.dumps(record))
+            registry.assert_not_called()
+            event.assert_not_called()
+            self.assertEqual(len(self.status()['available']), 1)
+            self.assertTrue(lxc_apps.check_app(110, 'app-110')['apps'][0]['state']['update_available'])
+            self.assertEqual(lxc_apps.emit_all_pending_updates(), 1)
+
+    def test_missing_or_reused_dependency_cannot_announce_an_update(self):
+        primary = self.record(110, stack={'members': [{'vmid': 110}, {'vmid': 111}]})
+        primary['stack']['members'][1]['installation_id'] = str(uuid.uuid4())
+        (self.root / '110/oci-compose.json').write_text(json.dumps(primary))
+        self.sidecar()
+        self.local_monitor()
+        with patch.object(lxc_apps, '_emit_app_update_event') as event, \
+                patch.object(lxc_apps, '_recheck_after_oci_operation'), \
+                patch.object(lxc_apps, '_oci_image_versions', return_value={'busy': True}) as registry:
+            for link in (None, {}, {'primary_vmid': 122, 'stack_id': primary['installation_id']},
+                         {'primary_vmid': 110, 'stack_id': str(uuid.uuid4())},
+                         {'primary_vmid': 110, 'stack_id': primary['installation_id']}):
+                with self.subTest(link=link):
+                    if link is not None:
+                        self.record(111, stack_member=link)
+                    self.assertFalse(self.status()['available'])
+                    self.assertIsNone(lxc_apps.get_active_apps()['110'][0]['update_available'])
+                    self.assertIsNone(lxc_apps.check_app(110, 'app-110', force=True)['apps'][0]['state']['update_available'])
+                    self.assertEqual(lxc_apps.emit_all_pending_updates(), 0)
+            registry.assert_not_called()
+            event.assert_not_called()
+
+    def test_numeric_links_and_an_orphan_from_an_older_stack(self):
+        primary = self.record(110, stack={'members': [{'vmid': 110}, {'vmid': 111}]},
+                              stack_member={'primary_vmid': '110'})
+        link = {'primary_vmid': '110', 'stack_id': primary['installation_id']}
+        child = self.record(111, stack_member=link)
+        self.record(112, stack_member={**link, 'stack_id': str(uuid.uuid4())}, status='recovering')
+        self.sidecar()
+        self.local_monitor()
+        with patch.object(check.instances, 'ROOT', self.root), patch.object(lxc_apps, '_recheck_after_oci_operation'):
+            app, = check.snapshot(self.root, self.configs)
+            self.assertEqual([m['vmid'] for m in app['members']], [110, 111])
+            self.assertEqual(len(self.status()['available']), 1)
+            self.assertTrue(lxc_apps.load_sidecar(110)['apps'][0]['state']['update_available'])
+            self.assertIs(management._interrupted_operation(ROOT, 111), False)
+            self.assertIsNone(management._interrupted_operation(ROOT, 112))
+            primary['stack']['members'][1]['installation_id'] = child['installation_id']
+            (self.root / '110/oci-compose.json').write_text(json.dumps(primary))
+            self.record(111, stack_member=link, pending_transaction='another installation')
+            self.assertIsNone(management._interrupted_operation(ROOT, 111))
+            self.assertIsNone(lxc_apps.load_sidecar(110)['apps'][0]['state']['update_available'])
+
+    def test_startup_summary_waits_for_the_dependency_and_rechecks_once(self):
+        primary = self.record(110, stack={'members': [{'vmid': 110}, {'vmid': 111}]})
+        child = self.record(111, stack_member={'primary_vmid': 110, 'stack_id': primary['installation_id']},
+                            pending_transaction='tx')
+        self.sidecar()
+        self.local_monitor()
+        with patch.object(lxc_apps, '_oci_rechecks', set()), patch.object(threading, 'Thread') as worker, \
+                patch.object(lxc_apps, '_emit_app_update_event') as event, patch.object(lxc_apps, 'check_app') as check_app:
+            self.assertEqual(lxc_apps.emit_all_pending_updates(), 0)
+            self.assertIsNone(lxc_apps.load_sidecar(110)['apps'][0]['state']['update_available'])
+            worker.assert_called_once()
+            event.assert_not_called()
+
+            def poll(_):
+                check_app.assert_not_called()
+                if wait.call_count == 2:
+                    child.pop('pending_transaction')
+                    (self.root / '111/oci-compose.json').write_text(json.dumps(child))
+
+            with patch.object(lxc_apps.time, 'sleep', side_effect=poll) as wait:
+                worker.call_args.kwargs['target']()
+            self.assertEqual(wait.call_count, 2)
+            check_app.assert_called_once_with(110, 'app-110', force=True)
+            self.assertFalse(lxc_apps._oci_rechecks)
+
+    def test_a_dependency_enters_recovery_while_the_registry_is_answering(self):
+        primary = self.record(110, stack={'members': [{'vmid': 110}, {'vmid': 111}]})
+        child = self.record(111, stack_member={'primary_vmid': 110, 'stack_id': primary['installation_id']})
+        self.sidecar()
+        before = (self.apps / '110.json').read_bytes()
+
+        def registry(vmid, **kwargs):
+            if vmid == 111:
+                (self.root / '111/oci-compose.json').write_text(json.dumps({**child, 'status': 'recovering'}))
+            return {'installed_digest': OLD, 'latest_digest': NEW, 'update_available': vmid == 110}
+
+        self.local_monitor()
+        with patch.object(lxc_apps, '_fire_update_notification') as event, \
+                patch.object(lxc_apps, '_recheck_after_oci_operation'), \
+                patch.object(lxc_apps, '_oci_image_versions', side_effect=registry):
+            result = lxc_apps.check_app(110, 'app-110', force=True)
+            self.assertIsNone(result['apps'][0]['state']['update_available'])
+            self.assertEqual((self.apps / '110.json').read_bytes(), before)
+            event.assert_not_called()
+
+    def test_schedule_defers_before_resolving_an_image_for_an_interrupted_stack(self):
+        primary = self.record(110, stack={'members': [{'vmid': 110}, {'vmid': 111}]})
+        self.record(111, stack_member={'primary_vmid': 110, 'stack_id': primary['installation_id']})
+        with patch.object(check.instances, 'ROOT', self.root), \
+                patch.object(management.os, 'geteuid', return_value=0), \
+                patch.object(management.shutil, 'which', return_value='/usr/sbin/pct'), \
+                patch.object(management, 'recover_automatically'), patch.object(management, '_move_legacy_seccomp'), \
+                patch.object(management, 'saved_inventory', return_value=[{'vmid': 110, 'stack': True}]), \
+                patch.object(management, '_image_too_recent', return_value=True) as registry, \
+                patch.object(management, 'manage_instance') as manage:
+            for vmid in (110, 111):
+                path = self.root / str(vmid) / 'oci-compose.json'
+                record = json.loads(path.read_text())
+                for change in ({'status': 'recovering'}, {'pending_transaction': 'tx'},
+                               {'pending_stack_transaction': 'stack-tx'}):
+                    with self.subTest(vmid=vmid, change=change):
+                        path.write_text(json.dumps({**record, **change}))
+                        self.assertEqual(management.direct_management(
+                            ROOT, 110, 'update', unattended=True, min_image_age_days=1), management.EXIT_PENDING)
+                path.write_text(json.dumps(record))
+            registry.assert_not_called()
+            manage.assert_not_called()
+            self.assertFalse(management._interrupted_operation(ROOT, 110))
+            (self.root / '111/oci-compose.json').unlink()
+            for missing in (True, False):
+                if not missing:
+                    self.record(111, pending_transaction='unrelated', stack_member={
+                        'primary_vmid': 122, 'stack_id': str(uuid.uuid4())})
+                self.assertEqual(management.direct_management(
+                    ROOT, 110, 'update', unattended=True, min_image_age_days=1), management.EXIT_NOT_MATCHED)
+            registry.assert_not_called()
+            manage.assert_not_called()
+
+    def test_schedule_checks_local_ownership_after_pending_markers_and_before_registry_queries(self):
+        primary = self.record(110, stack={'members': [{'vmid': 110}, {'vmid': 111}]})
+        self.record(111, stack_member={'primary_vmid': 110, 'stack_id': primary['installation_id']})
+        self.sidecar()
+        self.local_monitor()
+
+        def run():
+            return management.direct_management(ROOT, 110, 'update', unattended=True, min_image_age_days=1)
+
+        with patch.object(check.instances, 'ROOT', self.root), \
+                patch.object(management.os, 'geteuid', return_value=0), \
+                patch.object(management.shutil, 'which', return_value='/usr/sbin/pct'), \
+                patch.object(management, 'recover_automatically'), patch.object(management, '_move_legacy_seccomp'), \
+                patch.object(check.instances, 'locked'), \
+                patch.object(management, 'on_this_node', side_effect=lambda i: (self.configs / f'{i}.conf').is_file()), \
+                patch.object(management, '_image_too_recent', return_value=True) as registry, \
+                patch.object(management, 'manage_instance') as manage, \
+                patch.object(lxc_apps, '_recheck_after_oci_operation'):
+            for vmid in (110, 111):
+                path = self.root / str(vmid) / 'oci-compose.json'
+                conf = self.configs / f'{vmid}.conf'
+                original = conf.read_text()
+                record = json.loads(path.read_text())
+                with self.subTest(vmid=vmid):
+                    conf.write_text(f'#proxmenux-instance={uuid.uuid4()}\n[old]\n{original}')
+                    self.assertEqual(run(), management.EXIT_NOT_MATCHED)
+                    conf.unlink()
+                    self.assertEqual(run(), management.EXIT_NOT_MATCHED)
+                    path.write_text(json.dumps({**record, 'pending_transaction': 'tx'}))
+                    self.assertEqual(run(), management.EXIT_PENDING)
+                    conf.write_text(original)
+                    for status in ('installing', 'assembling', 'failed'):
+                        path.write_text(json.dumps({**record, 'status': status}))
+                        self.assertFalse(self.status()['available'])
+                        self.assertIsNone(lxc_apps.load_sidecar(110)['apps'][0]['state']['update_available'])
+                        self.assertEqual(run(), management.EXIT_BUSY if status != 'failed' else management.EXIT_NOT_MATCHED)
+                    path.write_text(json.dumps(record))
+            with patch.object(Path, 'read_bytes', side_effect=PermissionError()):
+                self.assertEqual(run(), management.EXIT_FAILED)
+            registry.assert_not_called()
+            manage.assert_not_called()
+            self.assertEqual(run(), management.EXIT_TOO_RECENT)
+            registry.assert_called_once()
+
+    def test_a_restored_stack_with_a_renumbered_dependency_discards_the_old_answer(self):
+        primary = self.record(110, stack={'members': [{'vmid': 110}, {'vmid': 112}]})
+        self.record(112, stack_member={'primary_vmid': 110, 'stack_id': primary['installation_id']})
+        self.record(111)  # Its old VMID now belongs to another installation.
+        self.local_monitor()
+        with patch.object(lxc_apps, '_recheck_after_oci_operation') as recheck, \
+                patch.object(lxc_apps, '_emit_app_update_event') as event:
+            for stale in ({'members': {'111': {'installed_digest': OLD}}}, {'changed_members': [{'vmid': 111}]}):
+                self.sidecar(**stale)
+                self.assertFalse(self.status()['available'])
+                self.assertIsNone(lxc_apps.load_sidecar(110)['apps'][0]['state']['update_available'])
+                self.assertEqual(lxc_apps.emit_all_pending_updates(), 0)
+            self.assertTrue(recheck.called)
+            event.assert_not_called()
+            self.sidecar(members={'112': {'installed_digest': OLD}}, changed_members=[{'vmid': 112}])
+            self.assertEqual(len(self.status()['available']), 1)
+            self.assertEqual(lxc_apps.emit_all_pending_updates(), 1)
+
+    def test_replaced_container_cannot_receive_a_late_answer_even_on_a_single_check(self):
+        self.record(); self.sidecar()
+        self.local_monitor()
+
+        def registry(*args, **kwargs):
+            (self.configs / '110.conf').write_text(f'#proxmenux-instance={uuid.uuid4()}\n')
+            return {'installed_digest': OLD, 'latest_digest': NEW, 'update_available': True}
+
+        with patch.object(lxc_apps, '_oci_image_versions', side_effect=registry), \
+                patch.object(lxc_apps, '_fire_update_notification') as event:
+            self.assertEqual(lxc_apps.check_app(110, 'app-110', force=True)['apps'], [])
+            event.assert_not_called()
 
     def test_remote_or_deleted_guest_is_excluded(self):
         self.record(); self.sidecar(); (self.configs / '110.conf').unlink()

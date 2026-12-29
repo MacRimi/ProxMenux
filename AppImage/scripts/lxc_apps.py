@@ -3656,10 +3656,11 @@ def load_sidecar(vmid) -> Optional[dict]:
             sidecar["apps"] = [app for app in sidecar["apps"] if app.get("installed_via") != "oci_image"]
         for app in sidecar["apps"]:
             state = app.get("state")
-            if app.get("installed_via") == "oci_image" and not _oci_state_current(vmid, state, record):
-                # Updated outside the Monitor, from the OCI menu for example:
-                # nothing is said about an update until it is checked again.
-                app["state"] = {**state, "update_available": None, "changed_members": []}
+            if app.get("installed_via") == "oci_image" and (
+                    _oci_update_pending(record) or not _oci_state_current(vmid, state, record)):
+                # The last answer cannot describe an interrupted operation
+                # or an image replaced outside the Monitor.
+                app["state"] = {**(state or {}), "update_available": None, "changed_members": []}
                 _recheck_after_oci_operation(vmid, app.get("id"))
     return sidecar
 
@@ -3851,6 +3852,10 @@ def _oci_rebuilding(vmid) -> bool:
             record = json.load(handle)
     except (OSError, ValueError, TypeError):
         return False
+    return _oci_record_busy(record)
+
+
+def _oci_record_busy(record) -> bool:
     return isinstance(record, dict) and bool(
         record.get("status") in ("installing", "assembling", "updating", "recovering")
         or record.get("pending_transaction") or record.get("pending_stack_transaction"))
@@ -4735,7 +4740,10 @@ def _check_oci_app(vmid, app_id, force=False, notify=True, max_age=None):
             if not app or app.get("installed_via") != "oci_image":
                 return sidecar
             state = app.get("state") or _empty_state()
-            if not force and state.get("checked_at") and _oci_state_current(vmid, state):
+            before_record = _read_oci_record(vmid)
+            if before_record is None or _oci_update_pending(before_record):
+                return load_sidecar(vmid)
+            if not force and state.get("checked_at") and _oci_state_current(vmid, state, before_record):
                 try:
                     checked = datetime.datetime.strptime(state["checked_at"].rstrip("Z"), "%Y-%m-%dT%H:%M:%S")
                     age = (datetime.datetime.utcnow() - checked).total_seconds()
@@ -4744,9 +4752,6 @@ def _check_oci_app(vmid, app_id, force=False, notify=True, max_age=None):
                 except (ValueError, TypeError):
                     pass
             before_app = copy.deepcopy(app)
-            before_record = _read_oci_record(vmid)
-            if before_record is None:
-                return load_sidecar(vmid)
 
         # No global cache lock is held while waiting for registries. The same
         # native resolver, credentials and digest comparisons are retained.
@@ -4755,9 +4760,11 @@ def _check_oci_app(vmid, app_id, force=False, notify=True, max_age=None):
         result = _oci_with_members(vmid, before_record, result, state)
         if result.get("busy"):
             _recheck_after_oci_operation(vmid, app_id)
-            return _read_sidecar(vmid)
+            return load_sidecar(vmid)
 
         with _cache_lock:
+            if _oci_update_pending(_read_oci_record(vmid)):
+                return load_sidecar(vmid)
             # Re-read rather than writing the pre-query copy: other apps,
             # schedules and registrations may have changed while we waited.
             sidecar = _read_sidecar(vmid)
@@ -4898,7 +4905,7 @@ def emit_all_pending_updates() -> int:
         except ValueError:
             continue
         try:
-            sidecar = _read_sidecar(vmid)
+            sidecar = load_sidecar(vmid)
             if not sidecar:
                 print(f"[ProxMenux] emit_all_pending_updates: CT {vmid} sidecar empty", flush=True)
                 continue
@@ -5085,7 +5092,7 @@ def check_all(
             check_app(vmid, app.get("id"), force=force, notify=notify, **limit)
         except Exception as e:
             print(f"[ProxMenux] lxc_apps.check_all: CT {vmid} app {app.get('id')} failed: {e}")
-    return _read_sidecar(vmid)
+    return load_sidecar(vmid)
 
 
 def refresh_all_apps(force: bool = False, notify: bool = True, max_age: Optional[int] = None) -> int:
@@ -6283,7 +6290,7 @@ def _oci_secondary_member(record) -> bool:
     if not isinstance(record, dict):
         return False
     member = record.get("stack_member") if isinstance(record.get("stack_member"), dict) else {}
-    return member.get("primary_vmid") not in (None, record.get("vmid"))
+    return member.get("primary_vmid") is not None and str(member["primary_vmid"]) != str(record.get("vmid"))
 
 
 # One registration at a time for each container: the sweep at startup, the App
@@ -6437,6 +6444,23 @@ def _oci_registration_ports(meta: dict, secondary: bool) -> list:
     return ports
 
 
+def _oci_update_pending(record) -> bool:
+    """A stack has one update. Read its live members, not the copies saved
+    on the primary before a dependency started updating or recovering."""
+    if not isinstance(record, dict) or record.get("status", "installed") != "installed" or _oci_record_busy(record):
+        return True
+    for member, installation in _oci_stack_installations(record).items():
+        current = _read_oci_record(member)
+        if (current is None or current.get("status", "installed") != "installed" or _oci_record_busy(current)
+                or (installation and installation != current.get("installation_id"))):
+            return True
+        link = current.get("stack_member")
+        if (not isinstance(link, dict) or str(link.get("primary_vmid")) != str(record.get("vmid"))
+                or link.get("stack_id", record.get("installation_id")) != record.get("installation_id")):
+            return True
+    return False
+
+
 def _oci_operation_running(vmid) -> bool:
     """Whether an update or recreation of this container is still running;
     its record is only published again when the operation commits."""
@@ -6445,7 +6469,7 @@ def _oci_operation_running(vmid) -> bool:
             record = json.load(handle)
     except (OSError, ValueError, TypeError):
         return False
-    return isinstance(record, dict) and record.get("status") == "updating"
+    return _oci_update_pending(record)
 
 
 _oci_rechecks: set = set()
@@ -6530,7 +6554,7 @@ def _oci_instance_meta(vmid) -> Optional[dict]:
     role = str((record.get("stack_member") or {}).get("name") or "").strip()
 
     member = record.get("stack_member") or {}
-    is_primary = not stack_template or member.get("primary_vmid") in (None, record.get("vmid"))
+    is_primary = not stack_template or not _oci_secondary_member(record)
     ui = template.get("catalog_ui") or stack_template.get("catalog_ui") or {}
     if stack_template and is_primary and (stack_template.get("catalog_ui") or not template.get("catalog_ui")):
         # Only the member the stack is reached on inherits the stack endpoint.
@@ -7048,6 +7072,11 @@ def _oci_state_current(vmid, state, record=None) -> bool:
     if state.get("installed_digest") and current and current != state["installed_digest"]:
         return False
     members = state.get("members") if isinstance(state.get("members"), dict) else {}
+    live = {str(member) for member in _oci_stack_members(record)}
+    if (members and set(members) != live) or any(
+            not isinstance(item, dict) or str(item.get("vmid")) not in live
+            for item in state.get("changed_members") or []):
+        return False  # The stack was restored with different VMIDs.
     for member in _oci_stack_members(record):
         saved = members.get(str(member))
         if not isinstance(saved, dict) or not saved.get("installed_digest"):
@@ -7060,17 +7089,22 @@ def _oci_state_current(vmid, state, record=None) -> bool:
 
 def _oci_stack_members(record) -> list:
     """The other containers of the stack a main container runs."""
+    return list(_oci_stack_installations(record))
+
+
+def _oci_stack_installations(record) -> dict:
+    """Keep member order and the installation identities saved by the main container."""
     if not isinstance(record, dict) or _oci_secondary_member(record):
-        return []
+        return {}
     stack = record.get("stack") if isinstance(record.get("stack"), dict) else {}
-    found = []
+    found = {}
     for member in stack.get("members") or []:
         try:
             vmid = int(member.get("vmid") if isinstance(member, dict) else member)
         except (TypeError, ValueError):
             continue
         if vmid != record.get("vmid") and vmid not in found:
-            found.append(vmid)
+            found[vmid] = member.get("installation_id") if isinstance(member, dict) else None
     return found
 
 
