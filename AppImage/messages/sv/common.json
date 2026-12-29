@@ -9552,6 +9552,10 @@
       "temperature": {
         "sampleSpan": "De höga mätvärdena sträcker sig över {duration}."
       },
+      "ups": {
+        "charge": "Batteriladdning: {percent} %",
+        "runtime": "Beräknad drifttid: {minutes} min"
+      },
       "backup": {
         "unconfirmedTitle": "{hostname}: säkerhetskopians resultat obekräftat",
         "confirmedTitle": "{hostname}: säkerhetskopiering klar",

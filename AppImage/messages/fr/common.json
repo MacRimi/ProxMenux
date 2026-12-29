@@ -9552,6 +9552,10 @@
       "temperature": {
         "sampleSpan": "Les relevés élevés s'étendent sur {duration}."
       },
+      "ups": {
+        "charge": "Charge de la batterie : {percent} %",
+        "runtime": "Autonomie estimée : {minutes} min"
+      },
       "backup": {
         "unconfirmedTitle": "{hostname} : résultat de la sauvegarde non confirmé",
         "confirmedTitle": "{hostname} : sauvegarde terminée",

@@ -9704,6 +9704,10 @@
       "temperature": {
         "sampleSpan": "Измерения с повышенной температурой охватывают период {duration}."
       },
+      "ups": {
+        "charge": "Заряд батареи: {percent}%",
+        "runtime": "Расчётное время работы: {minutes} мин"
+      },
       "backup": {
         "unconfirmedTitle": "{hostname}: Результат резервного копирования не подтверждён",
         "confirmedTitle": "{hostname}: Резервное копирование завершено",

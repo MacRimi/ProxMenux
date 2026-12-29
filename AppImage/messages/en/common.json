@@ -10245,6 +10245,10 @@
       "temperature": {
         "sampleSpan": "High samples span {duration}."
       },
+      "ups": {
+        "charge": "Battery charge: {percent}%",
+        "runtime": "Estimated runtime: {minutes} min"
+      },
       "backup": {
         "unconfirmedTitle": "{hostname}: Backup outcome unconfirmed",
         "confirmedTitle": "{hostname}: Backup complete",

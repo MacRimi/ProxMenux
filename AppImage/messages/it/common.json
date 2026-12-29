@@ -9552,6 +9552,10 @@
       "temperature": {
         "sampleSpan": "Intervallo dei campioni sopra soglia: {duration}."
       },
+      "ups": {
+        "charge": "Carica della batteria: {percent}%",
+        "runtime": "Autonomia stimata: {minutes} min"
+      },
       "backup": {
         "unconfirmedTitle": "{hostname}: esito backup non confermato",
         "confirmedTitle": "{hostname}: backup completato",

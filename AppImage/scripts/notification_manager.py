@@ -476,7 +476,6 @@ GROUP_RATE_LIMITS = {
     'vm_ct':     {'max_per_minute': 10, 'max_per_hour': 60},
     'backup':    {'max_per_minute': 5,  'max_per_hour': 30},
     'services':  {'max_per_minute': 5,  'max_per_hour': 30},
-    'ups':       {'max_per_minute': 10, 'max_per_hour': 30},
     'health':    {'max_per_minute': 3,  'max_per_hour': 20},
     # Bumped from 3/min-15/hour: startup reset re-fires every update
     # event (app_update x N + nvidia + secure_gateway + post_install
@@ -594,6 +593,11 @@ _DEFAULT_AGGREGATION = {'window': 60, 'min_count': 2, 'burst_type': 'burst_gener
 # Keep each UPS and transition distinct even when several share a host.
 _UPS_EVENTS = frozenset({'ups_onbatt', 'ups_online', 'ups_lowbatt',
                          'ups_commbad', 'ups_replbatt', 'ups_fsd'})
+# Each UPS event has its own budget: a connection that comes and goes must
+# not use up the one of the battery and shutdown notices.
+GROUP_RATE_LIMITS.update({
+    name: {'max_per_minute': 10, 'max_per_hour': 30} for name in _UPS_EVENTS
+})
 _AGGREGATION_EXEMPT_EVENTS = frozenset({
     'error_resolved',
     # Registered-app updates are grouped deliberately by their producer during
@@ -1474,9 +1478,9 @@ class NotificationManager:
         try:
             template = TEMPLATES.get(event.event_type, {})
             group = template.get('group', 'other')
-            # A power outage must not consume the services budget needed
-            # for the node shutdown notice. Keep the same channel switches.
-            rate_group = 'ups' if event.event_type in _UPS_EVENTS else group
+            # A UPS event must not consume the budget of another one, nor the
+            # services budget needed for the node shutdown notice.
+            rate_group = event.event_type if event.event_type in _UPS_EVENTS else group
             if not unthrottled and not self._group_limiter.allow(rate_group):
                 return
 
@@ -2417,9 +2421,10 @@ class NotificationManager:
             cooldown = 5
         
         # JournalWatcher already suppresses duplicate NUT notices. Let a
-        # power transition through even if another just occurred.
+        # power transition through even if another just occurred. A lost
+        # connection or a worn battery is a lasting state, not a transition.
         if event.event_type in _UPS_EVENTS and cooldown_str is None:
-            cooldown = 0
+            cooldown = {'ups_commbad': 3600, 'ups_replbatt': 86400}.get(event.event_type, 0)
 
         # System shutdown/reboot must be delivered immediately -- the node
         # is going down and there may be only seconds to send the message.

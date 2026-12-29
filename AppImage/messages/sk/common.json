@@ -9703,6 +9703,10 @@
       "temperature": {
         "sampleSpan": "Vysoké vzorky pokrývajú interval {duration}."
       },
+      "ups": {
+        "charge": "Nabitie batérie: {percent} %",
+        "runtime": "Odhadovaná výdrž: {minutes} min"
+      },
       "backup": {
         "unconfirmedTitle": "{hostname}: Výsledok zálohovania nepotvrdený",
         "confirmedTitle": "{hostname}: Zálohovanie je dokončené",

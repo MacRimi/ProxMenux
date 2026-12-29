@@ -9552,6 +9552,10 @@
       "temperature": {
         "sampleSpan": "Die hohen Messwerte erstrecken sich über {duration}."
       },
+      "ups": {
+        "charge": "Batterieladung: {percent} %",
+        "runtime": "Geschätzte Restlaufzeit: {minutes} Min"
+      },
       "backup": {
         "unconfirmedTitle": "{hostname}: Backup-Ergebnis nicht bestätigt",
         "confirmedTitle": "{hostname}: Backup abgeschlossen",

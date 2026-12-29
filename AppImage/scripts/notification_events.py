@@ -2122,23 +2122,23 @@ class JournalWatcher:
         return {}
 
     @staticmethod
-    def _ups_battery(device: str) -> str:
+    def _ups_battery(device: str) -> Dict[str, int]:
         # Never pass journal hostnames, ports or options to upsc. Only sample
         # default-port local devices and share a short budget across both reads.
         local = re.fullmatch(r'([A-Za-z0-9_][A-Za-z0-9_.-]{0,63})(?:@(?:localhost|127\.0\.0\.1)(?::3493)?)?', device)
         if not local:
-            return ''
+            return {}
         deadline = time.monotonic() + 0.35
-        details = []
-        for field, limit, unit in (('battery.charge', 100, '%'), ('battery.runtime', 9999999, ' s')):
+        readings = {}
+        for field, limit in (('battery.charge', 100), ('battery.runtime', 9999999)):
             try:
                 value = native.bounded_run(
                     ['/usr/bin/upsc', local[1] + '@127.0.0.1:3493', field], deadline, output_bytes=1024)
             except (OSError, native.ProbeError):
                 continue
             if re.fullmatch(r'[0-9]{1,7}\n?', value) and int(value) <= limit:
-                details.append(f' · {field} {int(value)}{unit}')
-        return ''.join(details)
+                readings[field.replace('.', '_')] = int(value)
+        return readings
 
     def _check_ups(self, msg: str):
         """Recognize only the standard NUT upsmon notices, never custom commands."""
@@ -2159,8 +2159,9 @@ class JournalWatcher:
                 # Distinguish identically named devices on different NUT servers
                 # without forwarding the server address or raw journal record.
                 key = hashlib.sha256(match['device'].encode()).hexdigest()[:16]
-                battery = '' if kind == 'ups_commbad' else self._ups_battery(match['device'])
-                self._emit(kind, severity, {'hostname': self._hostname, 'ups': match['name'], 'battery': battery},
+                battery = {} if kind == 'ups_commbad' else self._ups_battery(match['device'])
+                self._emit(kind, severity, {'hostname': self._hostname, 'ups_event': kind,
+                                            'ups': match['name'], **battery},
                            entity='ups', entity_id=key)
                 return
 
