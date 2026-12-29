@@ -1496,6 +1496,8 @@
       "title": "Dateien",
       "vmTitle": "VM-Journal",
       "vmHint": "Wählen Sie journalctl, um das Linux-Systemjournal über den QEMU-Gastagenten zu lesen. Die Protokolle können vertrauliche Daten enthalten.",
+      "board": "Gastprotokolle",
+      "boardHint": "Wählen Sie bis zu vier laufende LXC oder Linux-VMs mit QEMU-Gastagent aus. Nur ausgewählte Protokolle werden gelesen. Diese können sensible Daten enthalten.",
       "vmSelect": "Es wurden noch keine VM-Protokolle gelesen.",
       "nearbyTasks": "Zeitlich nahe PVE-Aufgaben",
       "nearbyHint": "Bis zu 16 kürzlich abgeschlossene lokale Aufgaben mit derselben VMID. # markiert die nächste sichtbare Journalzeile während der Aufgabe oder bis zu 5 Minuten davor oder danach. Zeitliche Nähe belegt keine Ursache. Uhren können abweichen und VMIDs erneut vergeben werden.",

@@ -39,6 +39,7 @@ import { GuestBackupList } from "./guest-backup-list"
 import { GuestSnapshotList, type GuestSnapshot } from "./guest-snapshot-list"
 import { GuestFirewallPanel } from "./guest-firewall-panel"
 import type { GuestBackup } from "../lib/guest-backup-archives"
+import { GuestJournals } from "./guest-journals"
 import { LxcFilesPanel } from "./lxc-files-panel"
 import { OciConsoleLogPanel } from "./oci-console-log-panel"
 import { OciPipelineStatus, type PipelineReport } from "./oci-pipeline-status"
@@ -3602,6 +3603,7 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
               {canBrowseFiles && <Button asChild variant="outline">
                 <a href="/?view=lxc-files"><FolderOpen className="mr-2 h-4 w-4" />{t("vmLxc.files.explorer")}</a>
               </Button>}
+              {(accessMode === "password" || accessMode === "proxmox") && <GuestJournals guests={safeVMData} />}
               <CloudVmCreate onCreated={() => void mutate()} />
               <PlainLxcCreate onCreated={() => void mutate()}
                 onOpenTerminal={capabilities.terminal ? openLxcTerminal : undefined} />

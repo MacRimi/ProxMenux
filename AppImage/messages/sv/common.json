@@ -1496,6 +1496,8 @@
       "title": "Filer",
       "vmTitle": "VM-logg",
       "vmHint": "Välj journalctl för att läsa systemloggen i Linux via QEMU:s gästagent. Loggarna kan innehålla känsliga uppgifter.",
+      "board": "Loggar för VM och LXC",
+      "boardHint": "Välj upp till fyra aktiva LXC eller virtuella Linux-maskiner med QEMU-gästagent. Endast valda loggar läses. De kan innehålla känsliga uppgifter.",
       "vmSelect": "Inga loggar från VM:n har lästs ännu.",
       "nearbyTasks": "Närliggande PVE-uppgifter",
       "nearbyHint": "Upp till 16 nyligen avslutade lokala uppgifter med samma VMID. Tecknet # markerar den närmaste synliga journalraden under uppgiften eller inom 5 minuter före eller efter. Närhet i tid bevisar inget orsakssamband. Klockorna kan skilja sig och VMID kan återanvändas.",
