@@ -189,7 +189,7 @@
       {
         "section": "Registo da VM",
         "endpoint": "/api/qemu/<vmid>/journal",
-        "source": "Os administradores com sessão iniciada podem selecionar <code>journalctl</code> numa VM Linux local em execução (<code>l26</code>). A abertura do separador não lê os registos. O agente QEMU deve permitir <code>guest-exec</code>. A pré-visualização só de leitura mostra até 200 entradas (64 KiB) com filtros por serviço e nível. A atualização a cada cinco segundos para quando é colocada em pausa, quando a vista é ocultada ou fechada ou se a leitura falhar. Os registos podem conter dados sensíveis. Verifique o ficheiro antes de o partilhar."
+        "source": "Os administradores com sessão iniciada podem selecionar <code>journalctl</code> numa VM Linux local em execução (<code>l26</code>). A abertura do separador não lê os registos. O agente QEMU deve permitir <code>guest-exec</code>. A pré-visualização só de leitura mostra até 200 entradas (64 KiB) com filtros por serviço e nível. A atualização a cada cinco segundos para quando é colocada em pausa, quando a vista é ocultada ou fechada ou se a leitura falhar. Os registos podem conter dados sensíveis. Verifique o ficheiro antes de o partilhar. Tarefas do PVE próximas no tempo (VM/LXC) · Até 16 tarefas locais concluídas recentemente com o mesmo VMID. O símbolo # indica a linha visível do registo mais próxima durante a tarefa ou nos 5 minutos anteriores ou seguintes. A proximidade temporal não prova a causa. Os relógios podem divergir e os VMID podem ser reutilizados."
       },
       {
         "section": "Registro de console OCI (aba Logs)",

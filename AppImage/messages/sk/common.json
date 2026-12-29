@@ -1718,6 +1718,8 @@
       "vmTitle": "Denník VM",
       "vmHint": "Vyberte journalctl na čítanie systémového denníka Linuxu cez hosťovského agenta QEMU. Záznamy môžu obsahovať citlivé údaje.",
       "vmSelect": "Denník VM sa ešte nečítal.",
+      "nearbyTasks": "Časovo blízke úlohy PVE",
+      "nearbyHint": "Najviac 16 nedávno dokončených lokálnych úloh s rovnakým VMID. Znak # označuje najbližší viditeľný riadok denníka počas úlohy alebo do 5 minút pred ňou či po nej. Časová zhoda nedokazuje príčinu. Hodiny sa môžu líšiť a VMID sa môžu používať opakovane.",
       "vmError": "Denník nie je dostupný. Skontrolujte, či VM beží, či hosťovský agent QEMU povoľuje guest-exec a či je nainštalovaný journalctl. Obnovte zobrazenie a skúste to znova.",
       "hint": "Vybrané systémové súbory a denníky sú dostupné len na čítanie.",
       "select": "Výberom súboru zobrazíte jeho obsah. Priečinky môžete zbaliť.",

@@ -56,6 +56,6 @@ def preview(vmid, key=None, instance=None):
             pass
         if len(output.encode()) > 192 * 1024 or _instance(vmid) != current:
             raise Unavailable
-        return journal_preview(output)
+        return journal_preview(output, vmid, vm=True)
     except (OSError, ProbeError, IndexError, ValueError, RecursionError):
         raise Unavailable from None

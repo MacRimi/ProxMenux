@@ -1497,6 +1497,8 @@
       "vmTitle": "Journal de la VM",
       "vmHint": "Sélectionnez journalctl pour lire le journal système Linux via l’agent invité QEMU. Les journaux peuvent contenir des données sensibles.",
       "vmSelect": "Aucun journal de la VM n’a encore été lu.",
+      "nearbyTasks": "Tâches PVE proches dans le temps",
+      "nearbyHint": "Jusqu’à 16 tâches locales terminées récemment avec le même VMID. Le symbole # indique la ligne visible du journal la plus proche pendant la tâche ou dans les 5 minutes avant ou après. La proximité temporelle ne prouve pas la cause. Les horloges peuvent différer et les VMID peuvent être réutilisés.",
       "vmError": "Journal indisponible. Vérifiez que la VM est en marche, que l’agent invité QEMU autorise guest-exec et que journalctl est installé. Actualisez pour réessayer.",
       "hint": "Aperçu en lecture seule de certains fichiers et journaux système.",
       "select": "Sélectionnez un fichier pour le prévisualiser. Vous pouvez replier les dossiers.",

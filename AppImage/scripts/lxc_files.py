@@ -7,6 +7,7 @@ import re
 import time
 
 import guest_exec
+import pve_task_context
 from oci_instance_info import OciStateError, check_plain_lxc
 from native_app_discovery import OUTPUT_BYTES, ProbeError, bounded_run
 
@@ -78,9 +79,9 @@ def _plain(text):
     return re.sub(r"[\x00-\x08\x0b-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]", "�", text)
 
 
-def journal_preview(output):
+def journal_preview(output, vmid, *, vm=False):
     """Keep one visible line per record. Never expose raw journal metadata."""
-    lines, journal = [], []
+    lines, journal, timestamps = [], [], []
     try:
         for record in output.removesuffix("\n").split("\n") if output else ():
             if len(lines) >= 200:
@@ -98,19 +99,29 @@ def journal_preview(output):
                 priority = ""
             stamp = entry.get("__REALTIME_TIMESTAMP")
             prefix = ""
+            seconds = None
             if isinstance(stamp, str) and re.fullmatch("[0-9]{1,18}", stamp):
-                prefix = datetime.fromtimestamp(int(stamp) // 1000000, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ ")
+                seconds = int(stamp) // 1000000
+                prefix = datetime.fromtimestamp(seconds, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ ")
             # journalctl may return arrays or null for binary or oversized fields.
             message = entry.get("MESSAGE")
             body = _plain(message).replace("\n", r"\n") if isinstance(message, str) and message else "…"
             lines.append(prefix + (service + ": " if service else "") + body)
             journal.append({"service": service, "priority": priority})
+            timestamps.append(seconds)
         text = "\n".join(lines)
         if len(text.encode("utf-8")) > OUTPUT_BYTES:
             raise Unavailable
     except (ValueError, OSError, OverflowError, RecursionError):
         raise Unavailable from None
-    return {"text": text, "journal": journal}
+    result = {"text": text, "journal": journal}
+    tasks = pve_task_context.nearby(vmid, vm, timestamps)
+    if tasks:
+        result["pveTasks"] = tasks
+        for entry, seconds in zip(journal, timestamps):
+            if seconds is not None:
+                entry["timestamp"] = seconds
+    return result
 
 
 def _instance(vmid):
@@ -206,7 +217,7 @@ def preview(vmid, key=None, instance=None):
             listing["configEditor"] = True
         return listing
     if key == "journal":
-        return journal_preview(output)
+        return journal_preview(output, vmid)
     # dpkg output in apt/term.log ends lines with CRLF.
     return {"text": _plain(output.replace("\r\n", "\n")).rstrip("\n")}
 

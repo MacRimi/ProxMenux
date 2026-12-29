@@ -189,7 +189,7 @@
       {
         "section": "Denník VM",
         "endpoint": "/api/qemu/<vmid>/journal",
-        "source": "Prihlásení správcovia môžu vybrať <code>journalctl</code> na spustenej lokálnej VM s Linuxom (<code>l26</code>). Otvorením karty sa denník ešte nečíta. Hosťovský agent QEMU musí povoľovať <code>guest-exec</code>. Náhľad len na čítanie zobrazuje najviac 200 záznamov (64 KiB) s filtrami podľa služby a úrovne. Obnovovanie každých päť sekúnd sa zastaví pri pozastavení, skrytí alebo zatvorení náhľadu či pri chybe čítania. Záznamy môžu obsahovať citlivé údaje. Pred zdieľaním súbor skontrolujte."
+        "source": "Prihlásení správcovia môžu vybrať <code>journalctl</code> na spustenej lokálnej VM s Linuxom (<code>l26</code>). Otvorením karty sa denník ešte nečíta. Hosťovský agent QEMU musí povoľovať <code>guest-exec</code>. Náhľad len na čítanie zobrazuje najviac 200 záznamov (64 KiB) s filtrami podľa služby a úrovne. Obnovovanie každých päť sekúnd sa zastaví pri pozastavení, skrytí alebo zatvorení náhľadu či pri chybe čítania. Záznamy môžu obsahovať citlivé údaje. Pred zdieľaním súbor skontrolujte. Časovo blízke úlohy PVE (VM/LXC) · Najviac 16 nedávno dokončených lokálnych úloh s rovnakým VMID. Znak # označuje najbližší viditeľný riadok denníka počas úlohy alebo do 5 minút pred ňou či po nej. Časová zhoda nedokazuje príčinu. Hodiny sa môžu líšiť a VMID sa môžu používať opakovane."
       },
       {
         "section": "Záznam konzoly OCI (karta Logy)",

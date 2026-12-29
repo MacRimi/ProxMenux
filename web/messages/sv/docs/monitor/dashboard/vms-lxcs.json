@@ -189,7 +189,7 @@
       {
         "section": "VM-logg",
         "endpoint": "/api/qemu/<vmid>/journal",
-        "source": "Inloggade administratörer kan välja <code>journalctl</code> på en lokal Linux-VM som körs (<code>l26</code>). Inga loggar läses när fliken öppnas. QEMU:s gästagent måste tillåta <code>guest-exec</code>. Den skrivskyddade förhandsvisningen visar högst 200 poster (64 KiB) med filter för tjänst och nivå. Uppdateringen var femte sekund stoppas vid paus, när vyn döljs eller stängs eller om läsningen misslyckas. Loggarna kan innehålla känsliga uppgifter. Kontrollera filen innan du delar den."
+        "source": "Inloggade administratörer kan välja <code>journalctl</code> på en lokal Linux-VM som körs (<code>l26</code>). Inga loggar läses när fliken öppnas. QEMU:s gästagent måste tillåta <code>guest-exec</code>. Den skrivskyddade förhandsvisningen visar högst 200 poster (64 KiB) med filter för tjänst och nivå. Uppdateringen var femte sekund stoppas vid paus, när vyn döljs eller stängs eller om läsningen misslyckas. Loggarna kan innehålla känsliga uppgifter. Kontrollera filen innan du delar den. Närliggande PVE-uppgifter (VM/LXC) · Upp till 16 nyligen avslutade lokala uppgifter med samma VMID. Tecknet # markerar den närmaste synliga journalraden under uppgiften eller inom 5 minuter före eller efter. Närhet i tid bevisar inget orsakssamband. Klockorna kan skilja sig och VMID kan återanvändas."
       },
       {
         "section": "OCI-konsollogg (fliken Loggar)",
