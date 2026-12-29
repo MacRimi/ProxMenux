@@ -5,6 +5,7 @@ from pathlib import Path
 import re
 
 import audit_lxc
+import audit_lxc_activity
 import audit_store
 import native_app_discovery as native
 import pve_mirror
@@ -15,11 +16,15 @@ RESTART = "guests.vm_restart_attempts"
 LYNIS = "guests.vm_lynis_report"
 TCP = "guests.vm_wildcard_tcp"
 NFT = "guests.vm_nft_input"
-CHECKS = frozenset((SUPPORT, FAILED, RESTART, LYNIS, TCP, NFT))
+OOM = "guests.vm_oom_kills"
+TLS = "guests.vm_tls"
+SHUTDOWN = "guests.vm_previous_shutdown"
+EMPTY = "guests.vm_empty_passwords"
+CHECKS = frozenset((SUPPORT, FAILED, RESTART, LYNIS, TCP, NFT, OOM, TLS, SHUTDOWN, EMPTY))
 
 
 def selection(items, profile, areas):
-    return audit_lxc.selection(items, profile, areas, option="lynis_report")
+    return audit_lxc.selection(items, profile, areas, options=("lynis_report", "tls"))
 
 
 def _target(node, vmid, config):
@@ -79,14 +84,15 @@ def _read(ctx, vmid, identity, command, output_bytes=16384):
         return None
 
 
-def network(ctx, check):
+def policy(ctx, check):
     command, parse, normal, observed, unknown = {
+        EMPTY: (audit_lxc._EMPTY, audit_lxc._password_count, "none", "lxcEmptyPassword", "lxcEmptyPasswordUnknown"),
         TCP: (audit_lxc._SS, audit_lxc._tcp_listeners, "none", "lxcTcpWildcard", "lxcTcpWildcardUnknown"),
         NFT: (audit_lxc._NFT, audit_lxc._nft_input, "present", "lxcNftEmpty", "lxcNftUnknown"),
     }[check]
 
     def read(vmid, identity):
-        data = _read(ctx, vmid, identity, command, output_bytes=131072)
+        data = _read(ctx, vmid, identity, command, output_bytes=1024 if check == EMPTY else 131072)
         return parse(data) if data else unknown
 
     return audit_lxc.policy_summary(getattr(ctx, "vm_targets", {}), "qemu", read,
@@ -131,6 +137,59 @@ def services(ctx, check=FAILED):
     return _evaluate(ctx, reason, "lxcServiceUnknown")
 
 
+def oom_kills(ctx):
+    def reason(vmid, identity, row):
+        # Ask only for the kernel's cumulative counter for this boot.
+        data = _read(ctx, vmid, identity, ("/bin/grep", "^oom_kill", "/proc/vmstat"))
+        match = re.fullmatch(r"oom_kill ([0-9]{1,20})\n", data or "")
+        if not match or int(match[1]) >= 2**64:
+            return "lxcOomUnknown"
+        return "lxcOomKilled" if int(match[1]) else None
+
+    return _evaluate(ctx, reason, "lxcOomUnknown")
+
+
+def previous_shutdown(ctx):
+    # Last startup or shutdown marker of the previous retained boot. logind
+    # announces a shutdown; PID 1 reaching shutdown.target covers the ones that
+    # bypass it. Only the fixed message ID crosses the guest agent boundary.
+    startup = "b07a249cd024414a82dd00cd181378ff"
+    shutdown = "98268866d1d54a499c4e98921d93bc40"
+    reached = "39f53479d3a045ac8e11786248231fbf"
+    command = ("/usr/bin/journalctl", "--boot=-1", "--lines=1", "--output=cat",
+               "--output-fields=MESSAGE_ID", "--no-pager",
+               "_PID=1", "MESSAGE_ID=" + startup, "+",
+               "_SYSTEMD_UNIT=systemd-logind.service", "MESSAGE_ID=" + shutdown, "+",
+               "_PID=1", "UNIT=shutdown.target", "MESSAGE_ID=" + reached)
+
+    def reason(vmid, identity, row):
+        data = _read(ctx, vmid, identity, command)
+        if data in (shutdown + "\n", reached + "\n"):
+            return None
+        return "vmMissingShutdown" if data == startup + "\n" else "vmShutdownUnknown"
+
+    return _evaluate(ctx, reason, "vmShutdownUnknown")
+
+
+def tls(ctx):
+    # qm may stop waiting before a blocked guest command exits.
+    command = ("/usr/bin/timeout", "-k", "0.2", "1.5", *audit_lxc_activity._TLS)
+
+    def reason(vmid, identity, row):
+        data = _read(ctx, vmid, identity, command)
+        expiry = audit_lxc_activity.certificate_expiry(data) if data else None
+        if not expiry:
+            return "vmTlsUnknown"
+        if expiry["state"] != "later":
+            row["tls_date"] = expiry["date"]
+            return "vmTlsExpired" if expiry["state"] == "expired" else "vmTlsSoon"
+        return None
+
+    selected = {i: identity for i, identity in getattr(ctx, "vm_targets", {}).items()
+                if i in getattr(ctx, "vm_tls", ())}
+    return _evaluate(ctx, reason, "vmTlsUnknown", targets=selected)
+
+
 def release_support(ctx):
     def reason(vmid, identity, row):
         release = _release(ctx, vmid, identity)
@@ -138,8 +197,9 @@ def release_support(ctx):
     return _evaluate(ctx, reason, "lxcSupportUnknown")
 
 
-def _evaluate(ctx, evaluate, unknown):
-    targets = getattr(ctx, "vm_targets", {})
+def _evaluate(ctx, evaluate, unknown, *, targets=None):
+    if targets is None:
+        targets = getattr(ctx, "vm_targets", {})
     if not targets:
         return None
     affected = []

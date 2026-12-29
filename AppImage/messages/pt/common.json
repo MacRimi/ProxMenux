@@ -1,6 +1,9 @@
 {
   "catalog": {
     "later": {
+      "selectApps": "Selecionar aplicações OCI para a fila",
+      "selectAll": "Selecionar todas",
+      "noneEligible": "Não há mais aplicações compatíveis com a fila personalizada.",
       "title": "Instalar mais tarde",
       "help": "Ao instalar tudo, as instalações personalizadas têm prioridade. Se cancelares ou ocorrer um erro, as aplicações pendentes ficam na fila.",
       "custom": "Instalação personalizada",
@@ -8,7 +11,24 @@
       "addCustom": "Adicionar à fila personalizada",
       "addUnattended": "Adicionar à fila automática",
       "customHelp": "Configura todas as aplicações desta secção antes de iniciares a primeira instalação.",
-      "unattendedHelp": "Após a confirmação, estas aplicações usam as definições predefinidas sem pedir mais dados.",
+      "startup": "Arranque das aplicações instaladas automaticamente",
+      "recipeDefault": "Valor padrão da aplicação",
+      "profile": "Perfil da aplicação",
+      "inherit": "Usar definições da conta",
+      "profileHelp": "Guarde estas definições para futuras instalações automáticas desta aplicação neste nó. Deixe os campos CPU e RAM em branco para usar os valores padrão da aplicação.",
+      "startupHelp": "Estas opções aplicam-se a todas as instalações automáticas da tua conta neste nó. Revê os valores finais no terminal antes de instalar.",
+      "startupReload": "As definições podem ter mudado. Volta a carregá-las antes de editar.",
+      "unattendedHelp": "Após a confirmação, são usados os valores padrão das aplicações e as definições de arranque guardadas.",
+      "installerExit": "Código de saída do instalador {code}",
+      "history": "Histórico da fila",
+      "pause": "Pausar após esta aplicação",
+      "paused": "Em pausa. Revê as aplicações pendentes antes de continuar.",
+      "resume": "Retomar para rever",
+      "running": "Em curso",
+      "completed": "Concluída",
+      "failure": "Falhou",
+      "cancelled": "Cancelada",
+      "interrupted": "Interrompida",
       "installSection": "Instalar esta secção",
       "installAll": "Instalar tudo",
       "changed": "A fila mudou. Revê-a antes de voltares a iniciar a instalação.",
@@ -1493,7 +1513,11 @@
       "title": "Arquivos",
       "vmTitle": "Registo da VM",
       "vmHint": "Selecione journalctl para ler o registo do sistema Linux através do agente QEMU. Os registos podem conter dados sensíveis.",
+      "board": "Registros de VMs e LXCs",
+      "boardHint": "Selecione até quatro LXCs ou VMs Linux em execução. As VMs precisam do agente QEMU. Somente os registros selecionados serão lidos. Eles podem conter dados confidenciais.",
       "vmSelect": "Ainda não foram lidos registos da VM.",
+      "nearbyTasks": "Tarefas do PVE próximas no tempo",
+      "nearbyHint": "Até 16 tarefas locais concluídas recentemente com o mesmo VMID. O símbolo # indica a linha visível do registo mais próxima durante a tarefa ou nos 5 minutos anteriores ou seguintes. A proximidade temporal não prova a causa. Os relógios podem divergir e os VMID podem ser reutilizados.",
       "vmError": "Registo indisponível. Verifique se a VM está em execução, se o agente QEMU permite guest-exec e se o journalctl está instalado. Atualize para tentar novamente.",
       "hint": "Visualização somente leitura de alguns arquivos e registros do sistema.",
       "select": "Selecione um arquivo para ver o conteúdo. Você pode recolher as pastas.",
@@ -1508,12 +1532,30 @@
       "next": "Próximo resultado",
       "editCopy": "Editar cópia",
       "browse": "Explorar /etc",
+      "history": "Versões anteriores",
+      "historyHint": "Escolha um dos últimos 10 backups vinculados ao arquivo para comparar. O arquivo só é substituído ao salvar. Backups antigos sem caminho não aparecem.",
       "configHint": "Apenas LXC sem privilégios com Python 3. Arquivos UTF-8 completos de até 64 KiB (.conf, .cfg, .ini, .toml). Cada alteração salva cria um backup em /root sem reiniciar os serviços.",
+      "filterFolder": "Filtrar nomes nesta pasta",
       "configError": "Não foi possível abrir o caminho. Verifique o contêiner, o Python 3, o tipo de arquivo e as permissões.",
       "confirmSave": "Substituir {path} como root no CT {vmid}?",
       "saved": "Alterações salvas. A versão anterior está em {backup}.",
       "saveError": "Não foi possível confirmar a gravação. Confira o arquivo e os backups em /root antes de tentar novamente.",
+      "pbs": "Comparar com PBS",
+      "pbsCurrent": "Arquivo aberto",
+      "pbsPair": "Escolha outro backup para comparar o arquivo sem alterar o rascunho.",
+      "pbsEqual": "Os dois backups contêm o mesmo texto.",
+      "pbsHint": "Escolha um snapshot para carregar o arquivo como rascunho. Revise-o antes de confirmar a gravação. O LXC continua em execução.",
+      "pbsEmpty": "Não há backups PBS compatíveis com este LXC.",
+      "pbsError": "Não foi possível ler o backup. Verifique o acesso ao PBS, a identidade do LXC e o caminho do arquivo no backup do sistema raiz.",
+      "pbsSame": "O arquivo corresponde à versão aberta.",
       "copyHint": "Você pode editar até as primeiras 200 linhas sem filtros. O LXC permanece inalterado. Baixe a cópia antes de sair.",
+      "explorer": "Explorador de arquivos LXC",
+      "choose": "Escolha um LXC em execução",
+      "refreshGuests": "Atualizar contêineres",
+      "noContainers": "Nenhum LXC em execução.",
+      "pageHint": "Escolha um contêiner para ver os arquivos e registros disponíveis. Feche as abas do editor antes de mudar de contêiner.",
+      "inventoryError": "Não foi possível carregar a lista de contêineres.",
+      "goLine": "Ir para a linha",
       "exact": "Buscar texto exato",
       "with": "Substituir por",
       "replaceOne": "Substituir seleção",
@@ -1527,6 +1569,7 @@
       "download": "Baixar linhas visíveis",
       "noLines": "Nenhuma linha para exibir.",
       "first": "No máximo as primeiras 200 linhas",
+      "confirmExport": "Baixar as entradas visíveis do registro em JSON? Verifique se há dados confidenciais antes de compartilhar o arquivo.",
       "journal": "Registro do sistema · até as últimas 200 entradas",
       "last": "No máximo as últimas 200 linhas"
     },
@@ -1581,6 +1624,11 @@
       "comparePairHint": "Compare este backup com as configurações atuais ou com outro backup. A comparação inclui apenas algumas configurações do Proxmox e exclui arquivos e o conteúdo dos discos.",
       "compareSame": "Nenhuma diferença nas opções comparadas.",
       "compareChanged": "A seleção foi alterada ou pertence a outra máquina. Atualize a lista e tente novamente.",
+      "fileHistory": "Verificar datas em /etc",
+      "fileHint": "Requer um LXC Debian ou Ubuntu sem privilégios, em execução e com Python 3. Mostra até 100 ficheiros .conf, .cfg, .ini e .toml de root no sistema de ficheiros raiz alterados após este backup. Só verifica datas. Não deteta ficheiros eliminados nem alterações que preservem a data.",
+      "fileError": "Não foi possível verificar /etc. Verifique o backup, o tipo e o estado do LXC e a presença do Python 3.",
+      "fileEmpty": "Não foram encontradas datas mais recentes entre os ficheiros verificados.",
+      "fileLimit": "Resultados parciais. Foi atingido um limite ou algumas entradas foram ignoradas.",
       "packageHistory": "Consultar alterações de pacotes",
       "packageHint": "Num LXC Debian ou Ubuntu em execução, consultar no dpkg.log até às últimas 200 operações de pacotes posteriores a este backup. O registo pode estar incompleto.",
       "packageError": "Histórico indisponível. Verifique o tipo de LXC, a identidade do backup e a disponibilidade do registo.",
@@ -3064,6 +3112,12 @@
         "node_disconnect": "Contato com nó perdido",
         "node_reconnect": "Contato com nó restabelecido",
         "system_startup": "Relatório de inicialização do sistema",
+        "ups_onbatt": "UPS a funcionar com bateria",
+        "ups_online": "UPS novamente alimentada pela rede",
+        "ups_lowbatt": "Bateria da UPS fraca",
+        "ups_commbad": "Comunicação com a UPS perdida",
+        "ups_replbatt": "É necessário substituir a bateria da UPS",
+        "ups_fsd": "Encerramento forçado em curso indicado pela UPS",
         "system_shutdown": "Sistema desligando",
         "system_reboot": "Reinicialização do sistema",
         "system_restore_completed": "Restauração do host concluída",
@@ -3098,6 +3152,9 @@
         "secure_gateway_update_available": "Atualização do Secure Gateway disponível",
         "nvidia_driver_update_available": "Atualização de driver NVIDIA disponível",
         "coral_driver_update_available": "Atualização do driver Coral TPU disponível",
+        "oci_queue_started": "Fila OCI iniciada",
+        "oci_queue_completed": "Aplicação OCI da fila instalada",
+        "oci_queue_failed": "Falha ao instalar uma aplicação OCI da fila",
         "oci_update_completed": "Aplicação OCI atualizada",
         "oci_update_failed": "Falha na atualização da aplicação OCI",
         "oci_recreate_completed": "Aplicação OCI recriada",
@@ -7325,6 +7382,11 @@
     "customLinkBindingHelp": "Vincular este link a uma VM ou CT para adicionar seu ID + nome ao cartão e saltar para o hóspede com um clique."
   },
   "audit": {
+    "batch": {
+      "title": "Fail2ban em vários LXC",
+      "notice": "Verifique primeiro o estado. Só os LXC indicados na confirmação receberão o pedido de instalação.",
+      "readOnly": "Apenas leitura. As alterações exigem um LXC sem privilégios."
+    },
     "tools": {
       "title": "Ferramentas LXC",
       "notice": "Os administradores com sessão iniciada podem verificar cada LXC Debian ou Ubuntu separadamente. Só as ações confirmadas fazem alterações. Atualize cada linha para ver os resultados atuais. As alterações exigem um LXC sem privilégios com systemd.",
@@ -7334,6 +7396,12 @@
       "enable": "Ativar o temporizador do Lynis",
       "disable": "Desativar o temporizador do Lynis",
       "schedule": "A alteração do lynis.timer aplica-se agora e no arranque. O horário é definido no contentor. Desativar o temporizador não interrompe uma análise em curso.",
+      "scan": "Executar o Lynis agora",
+      "scanHint": "Inicia o lynis.service uma vez sem alterar o temporizador. A análise pode demorar vários minutos e substitui o relatório local.",
+      "scanning": "Análise em curso",
+      "idle": "Em espera",
+      "noService": "Serviço do Lynis indisponível",
+      "scanFailed": "Consulte journalctl -u lynis.service no LXC.",
       "active": "Ativo e ativado",
       "inactive": "Inativo e desativado",
       "partial": "Verifique as definições de arranque",
@@ -7512,6 +7580,11 @@
         "lxcLynisMissing": "Nenhum relatório do Lynis encontrado",
         "lxcLynisOld": "O relatório do Lynis está desatualizado",
         "lxcLynisUnknown": "Não foi possível verificar o relatório do Lynis",
+        "vmMissingShutdown": "Arranque registado sem marca de desligamento",
+        "vmShutdownUnknown": "Arranque anterior indisponível",
+        "vmTlsExpired": "TLS expirado · {date}",
+        "vmTlsSoon": "TLS expira em 30 dias ou menos · {date}",
+        "vmTlsUnknown": "Validade TLS desconhecida",
         "lxcOomKilled": "Um processo foi terminado por falta de memória",
         "lxcOomUnknown": "Não foi possível ler o contador de processos terminados por falta de memória",
         "lxcStopped": "Contêiner parado. Não avaliado.",
@@ -7899,6 +7972,14 @@
             "evaluationFailed": "A verificação não pôde ser avaliada"
           }
         },
+        "vm_empty_passwords": {
+          "title": "Palavras-passe em branco nas VMs",
+          "rationale": "Conta as entradas que o comando passwd assinala com NP na VM. Exclui as palavras-passe bloqueadas. Não mostra nomes de contas nem tenta iniciar sessão.",
+          "summary": {
+            "result": "VM {selected} · Total com palavras-passe em branco {found} · Sem resultados nas VM {none} · Por verificar {unread}",
+            "evaluationFailed": "A verificação não pôde ser avaliada"
+          }
+        },
         "vm_wildcard_tcp": {
           "title": "Serviços TCP à escuta em todas as interfaces das VM",
           "rationale": "Verifica os sockets TCP locais com ss. Estar à escuta em todas as interfaces não garante o acesso a partir do exterior. Os endereços e as portas não são guardados.",
@@ -7984,6 +8065,30 @@
           "rationale": "Mostra o índice de segurança, o número de avisos e a idade do relatório. O prazo de validade é o mesmo do host. Sem relatórios, a verificação não se aplica.",
           "summary": {
             "result": "LXC {selected} · Índice/avisos/idade em dias por LXC {reports} · LXC com avisos recentes {found} · Não verificados {unread}",
+            "evaluationFailed": "A verificação não pôde ser avaliada"
+          }
+        },
+        "vm_previous_shutdown": {
+          "title": "Desligamento anterior das VMs",
+          "rationale": "Procura o início do desligamento no arranque anterior registado pelo systemd. Pode faltar se o registo estiver incompleto. A marca confirma apenas o início do desligamento.",
+          "summary": {
+            "result": "VM {selected} · A verificar {found} · Sem verificação {unread}",
+            "evaluationFailed": "A verificação não pôde ser avaliada"
+          }
+        },
+        "vm_tls": {
+          "title": "Validade de TLS nas VMs",
+          "rationale": "Opcional por VM. Verifica se o certificado predefinido em 127.0.0.1:443 expira dentro de 30 dias, sem verificar a confiança nem os sites com nome.",
+          "summary": {
+            "result": "VM {selected} · A verificar {found} · Sem verificação {unread}",
+            "evaluationFailed": "A verificação não pôde ser avaliada"
+          }
+        },
+        "vm_oom_kills": {
+          "title": "Processos encerrados por falta de memória nas VMs",
+          "rationale": "Verifica se o kernel encerrou processos por falta de memória desde a inicialização da VM. O agente da VM lê o contador oom_kill em /proc/vmstat. Um valor positivo não indica quando o evento ocorreu ou se ainda falta memória.",
+          "summary": {
+            "result": "VM {selected} · Com processos terminados por falta de memória {found} · Sem verificação {unread}",
             "evaluationFailed": "A verificação não pôde ser avaliada"
           }
         },
@@ -8647,6 +8752,7 @@
       "started": "Início estimado em {date}",
       "vzstart": "Tarefa de início do PVE",
       "vzreboot": "Tarefa de reinício do PVE",
+      "journalNoStop": "Falta a marca de paragem do journal no arranque anterior. Isto também pode acontecer após uma paragem forçada.",
       "nodeBoot": "Nó reiniciado",
       "note": "O contador OOM refere-se ao cgroup atual. As alterações comparam o mesmo VMID com a auditoria de referência. A coincidência com uma tarefa não comprova a causa do arranque."
     },
@@ -8691,7 +8797,8 @@
       "lynisOpt": "Ler o relatório existente do Lynis na VM {id} sem executar o Lynis",
       "run": "Avaliar com verificações nas VM",
       "title": "Verificações das VM",
-      "description": "Apenas para esta avaliação, o agente QEMU lê /etc/os-release para verificar o suporte padrão do Debian e do Ubuntu e consulta o systemd sobre serviços com falha e reinícios automáticos repetidos nas VM Linux selecionadas. Se faltarem dados, a respetiva verificação fica por concluir.",
+      "description": "Apenas para esta avaliação, o agente QEMU lê /etc/os-release para verificar o suporte padrão do Debian e do Ubuntu e consulta o systemd sobre serviços com falha e reinícios automáticos repetidos nas VM Linux selecionadas. Se faltarem dados, a respetiva verificação fica por concluir. Verifica se o kernel encerrou processos por falta de memória desde a inicialização da VM. Procura o início do desligamento no arranque anterior registado pelo systemd. Pode faltar se o registo estiver incompleto. A marca confirma apenas o início do desligamento.",
+      "tlsOpt": "Verificar o certificado TLS predefinido de 127.0.0.1:443 na VM {id}",
       "select": "Selecione até {limit} VM",
       "empty": "Não há VM Linux em execução com o agente ativado neste nó.",
       "unavailable": "Não foi possível carregar a lista de VM."
@@ -8763,6 +8870,21 @@
           "title": "{hostname}: LXC {ct_name} ({vmid}) atualização {result}",
           "body": "{details}",
           "label": "Atualização LXC aplicada"
+        },
+        "oci_queue_started": {
+          "title": "{hostname} · Fila OCI iniciada",
+          "body": "{app_name}",
+          "label": "Fila OCI iniciada"
+        },
+        "oci_queue_completed": {
+          "title": "{hostname} · Aplicação OCI da fila instalada",
+          "body": "{app_name}",
+          "label": "Aplicação OCI da fila instalada"
+        },
+        "oci_queue_failed": {
+          "title": "{hostname} · Falha ao instalar uma aplicação OCI da fila",
+          "body": "{app_name}",
+          "label": "Falha ao instalar uma aplicação OCI da fila"
         },
         "oci_update_completed": {
           "title": "{hostname}: {app_name} atualizado",
@@ -9058,6 +9180,36 @@
           "title": "{hostname}: {reason}",
           "body": "{summary}",
           "label": "Relatório de inicialização do sistema"
+        },
+        "ups_onbatt": {
+          "title": "{hostname}: UPS a funcionar com bateria",
+          "body": "Dispositivo · {ups}{battery}",
+          "label": "UPS a funcionar com bateria"
+        },
+        "ups_online": {
+          "title": "{hostname}: UPS novamente alimentada pela rede",
+          "body": "Dispositivo · {ups}{battery}",
+          "label": "UPS novamente alimentada pela rede"
+        },
+        "ups_lowbatt": {
+          "title": "{hostname}: Bateria da UPS fraca",
+          "body": "Dispositivo · {ups}{battery}",
+          "label": "Bateria da UPS fraca"
+        },
+        "ups_commbad": {
+          "title": "{hostname}: Comunicação com a UPS perdida",
+          "body": "Dispositivo · {ups}{battery}",
+          "label": "Comunicação com a UPS perdida"
+        },
+        "ups_replbatt": {
+          "title": "{hostname}: É necessário substituir a bateria da UPS",
+          "body": "Dispositivo · {ups}{battery}",
+          "label": "É necessário substituir a bateria da UPS"
+        },
+        "ups_fsd": {
+          "title": "{hostname}: Encerramento forçado em curso indicado pela UPS",
+          "body": "Dispositivo · {ups}{battery}",
+          "label": "Encerramento forçado em curso indicado pela UPS"
         },
         "system_shutdown": {
           "title": "{hostname}: Sistema desligando",
@@ -9516,6 +9668,10 @@
       "temperature": {
         "sampleSpan": "As amostras elevadas abrangem {duration}."
       },
+      "ups": {
+        "charge": "Carga da bateria: {percent}%",
+        "runtime": "Autonomia estimada: {minutes} min"
+      },
       "backup": {
         "unconfirmedTitle": "{hostname}: resultado do backup não confirmado",
         "confirmedTitle": "{hostname}: backup concluído",
@@ -9869,7 +10025,7 @@
     "knownBody": "{name} liga estes Monitores. Escolha os que quer adicionar a este Monitor.",
     "addSelected": "Adicionar selecionados",
     "pbsWebInterface": "Interface web do PBS",
-    "changeAddress": "Alterar endereço",
+    "changeAddress": "Editar nó",
     "cancel": "Cancelar",
     "errors": {
       "addressRequired": "Insira o endereço do Monitor.",

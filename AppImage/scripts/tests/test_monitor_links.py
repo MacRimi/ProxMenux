@@ -53,9 +53,18 @@ class MonitorLinksTests(unittest.TestCase):
     def test_normalize_url_keeps_only_the_origin_and_rejects_credentials(self):
         self.assertEqual(links.normalize_url("192.168.0.49:8008/dashboard?x=1"), "https://192.168.0.49:8008")
         self.assertEqual(links.normalize_url("http://pve.lan"), "http://pve.lan")
+        self.assertEqual(links.normalize_url("  pve:8008/my dashboard?node=lab one  "), "https://pve:8008")
+        self.assertEqual(links.normalize_url("https://[2001:db8::1]:8008/lab one"), "https://[2001:db8::1]:8008")
         for bad in ("", "ftp://host", "https://user:pass@host", "https://host:99999", "javascript:alert(1)"):
             with self.subTest(bad=bad), self.assertRaises(links.LinkError):
                 links.normalize_url(bad)
+
+    def test_invalid_pbs_address_does_not_hide_the_next_server(self):
+        rows = [{"url": "https://bad host"}, {"name": "Office backup", "url": "https://office.lan:8007"}]
+        with mock.patch.object(links.pbs_manager, "public_servers", return_value=rows):
+            servers = {row["host"]: row for row in links._pbs_servers()}
+        self.assertNotIn("bad host", servers)
+        self.assertEqual(servers["office.lan"]["native_url"], "https://office.lan:8007")
 
     def test_discovers_other_cluster_nodes_and_pbs_without_the_local_node(self):
         probed = []
@@ -135,6 +144,23 @@ class MonitorLinksTests(unittest.TestCase):
         links.delete_link(key)
         self.assertEqual(json.loads((self.root / "links.json").read_text())["manual"], [])
         self.assertEqual((self.root / "links.json").stat().st_mode & 0o777, 0o600)
+
+    def test_manual_and_detected_nodes_can_be_renamed(self):
+        key = links.add_link({"name": "lab", "url": "10.0.0.46:8008", "product": "pve"})
+        links.update_link(key, {"name": "Laboratorio"})
+        links.update_link("cluster:constructor", {"name": "Constructor"})
+        with mock.patch.object(links, "_probe", return_value=False), \
+                mock.patch.object(links, "_is_private", return_value=True):
+            rows = {row["key"]: row for row in links.list_links()["links"]}
+        self.assertEqual(rows[key]["name"], "Laboratorio")
+        self.assertIsNone(rows[key]["detected_name"])
+        self.assertEqual(rows["cluster:constructor"]["name"], "Constructor")
+        self.assertEqual(rows["cluster:constructor"]["detected_name"], "constructor")
+        links.update_link("cluster:constructor", {"name": ""})
+        with mock.patch.object(links, "_probe", return_value=False), \
+                mock.patch.object(links, "_is_private", return_value=True):
+            names = {row["key"]: row["name"] for row in links.list_links()["links"]}
+        self.assertEqual(names["cluster:constructor"], "constructor")
 
     def test_cached_list_is_served_without_new_probes_and_renewed_when_stale(self):
         links._snapshot.update(at=0.0, data=None)

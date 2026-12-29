@@ -130,6 +130,7 @@ _READING = {
     "/api/vms/<int:vmid>/backups/delete-status": "backup",
     "/api/vms/<int:vmid>/backups/compare": "backup",
     "/api/vms/<int:vmid>/backups/packages": "admin",
+    "/api/vms/<int:vmid>/backups/changed-files": "admin",
     # What an application prints may include its passwords, or a login link.
     "/api/lxc/<int:vmid>/files": "admin",
     "/api/qemu/<int:vmid>/journal": "admin",

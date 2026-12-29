@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import warnings
 from unittest.mock import patch
 
 from flask import Flask, g, jsonify, request
@@ -21,6 +22,10 @@ ROUTE = "/api/lxc/<int:vmid>/files"
 URL = "/api/lxc/301/files"
 
 
+def task(kind="vzdump", vmid=301, start=1000, end=1020):
+    return f"UPID:host:ABC:123:{start:08X}:{kind}:{vmid}:private@realm: {end:08X} private status\n".encode()
+
+
 class PreviewTests(unittest.TestCase):
     def setUp(self):
         scope = functions(SCRIPTS / "flask_server.py", "api_lxc_files", "_guest_preview", g=g, request=request, jsonify=jsonify)
@@ -30,6 +35,8 @@ class PreviewTests(unittest.TestCase):
         self.identity = self.enterContext(patch.object(auth, "request_identity"))
         self.identity.return_value = ("password", auth._identity("example", "admin"), None)
         self.enterContext(patch("access_log.refused"))
+        self.index = Path(self.enterContext(tempfile.TemporaryDirectory())) / "index"
+        self.enterContext(patch.object(files.pve_task_context, "INDEX", self.index))
         self.instance = self.enterContext(patch.object(files, "_instance", return_value="token"))
         self.probe = self.enterContext(patch.object(files, "bounded_run", return_value="/etc/hosts\n"))
 
@@ -118,6 +125,47 @@ class PreviewTests(unittest.TestCase):
             "text": "1970-01-01T00:00:01Z job.service: <b>message</b>��\\nmore",
             "journal": [{"service": "job.service", "priority": "0"}],
         })
+
+    def test_journal_context_matches_only_local_guest_tasks_and_real_timestamps(self):
+        self.index.write_bytes(task("vzstart") + task("qmstart") + task(vmid=3010)
+                               + task(vmid="") + task("other") + task(start=1021, end=999)
+                               + task(start=1400, end=1800) + task().rstrip())
+        self.probe.return_value = json.dumps({"MESSAGE": "1970-01-01T00:16:40Z"})
+        url = URL + "?key=journal&instance=token"
+        with patch.object(files.pve_task_context, "tail") as tail:
+            self.assertNotIn("pveTasks", self.client.get(url).json)
+            tail.assert_not_called()
+        for stamp in (699, 700, 1000, 1320):
+            self.probe.return_value = json.dumps({"MESSAGE": "msg", "__REALTIME_TIMESTAMP": str(stamp * 1000000)})
+            result = self.client.get(url).json
+            if stamp == 699:
+                self.assertNotIn("pveTasks", result)
+                continue
+            expected = [{"type": "vzstart", "start": 1000, "end": 1020}]
+            if stamp == 1320:
+                expected.insert(0, {"type": "vzdump", "start": 1400, "end": 1800})
+            self.assertEqual(result["pveTasks"], expected)
+            self.assertEqual(result["journal"][0]["timestamp"], stamp)
+            self.assertNotIn("private", json.dumps(result))
+        self.index.unlink()
+        self.assertNotIn("pveTasks", self.client.get(url).json)
+
+    def test_only_complete_recent_records_for_the_current_vmid_incarnation(self):
+        nearby = files.pve_task_context.nearby
+        for kind in ("vzcreate", "vzdestroy", "qmcreate", "qmdestroy", "qmrestore", "vzrestore"):
+            self.index.write_bytes(task("vzstop") + task(kind) + task("vzstart", start=999, end=1021)
+                                   + task("vzdump", start=1022, end=1023))
+            self.assertEqual([t["type"] for t in nearby(301, False, [1000])],
+                             ["vzdump", "vzrestore"] if kind == "vzrestore" else ["vzdump"])
+        self.index.write_bytes(b"old" + task().ljust(65536))
+        self.assertEqual(nearby(301, False, [1000]), [])
+        self.index.write_bytes(b"old\n" + task().ljust(65536))
+        self.assertEqual(len(nearby(301, False, [1000])), 1)
+        self.index.write_bytes(b"".join(task(start=t) for t in range(980, 1000)))
+        self.assertEqual([t["start"] for t in nearby(301, False, [1000])], list(range(999, 983, -1)))
+        self.assertEqual(nearby(301, False, [100, 2000]), [])
+        self.index.write_bytes(task("vzrollback"))
+        self.assertEqual([t["type"] for t in nearby(301, False, [1000])], ["vzrollback"])
 
     def test_journal_transport_allows_cursor_overhead_but_limits_the_preview(self):
         record = json.dumps({"MESSAGE": "example", "PRIORITY": "4", "__CURSOR": "x" * 400})
@@ -252,6 +300,8 @@ class VMJournalTests(unittest.TestCase):
         root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.enterContext(patch.multiple(vm_journal.pve_mirror, PVE_DIR=str(root), QEMU_RUN_DIR=str(root),
                                          PROC_DIR=str(root)))
+        self.index = root / "index"
+        self.enterContext(patch.object(files.pve_task_context, "INDEX", self.index))
         self.config = root / "local/qemu-server/301.conf"
         self.config.parent.mkdir(parents=True)
         self.config.write_text("ostype: l26\nagent: enabled=1,freeze-fs-on-backup=0\n[snapshot]\nagent: 0\n")
@@ -300,6 +350,19 @@ class VMJournalTests(unittest.TestCase):
         self.config.unlink()
         self.assertEqual(self.client.get(self.url).status_code, 409)
         self.probe.assert_not_called()
+
+    def test_vm_task_context_ignores_lxc_and_pre_restore_tasks(self):
+        selected = self.selection()
+        self.index.write_bytes(task("vzdump") + task("qmrestore") + task("qmstart", start=1021, end=1022) + task("vzstart"))
+        entry = json.dumps({"__REALTIME_TIMESTAMP": "1000000000", "MESSAGE": "msg"})
+        self.probe.return_value = json.dumps({"exited": 1, "exitcode": 0, "out-data": entry})
+        response = self.client.get(selected)
+        self.assertEqual([item["type"] for item in response.json["pveTasks"]], ["qmstart", "qmrestore"])
+        self.assertEqual(response.headers["Cache-Control"], "no-store")
+        self.probe.assert_called_once()
+        for kind in ("qmigrate", "qmreset", "qmrollback"):
+            self.index.write_bytes(task(kind))
+            self.assertEqual([t["type"] for t in files.pve_task_context.nearby(301, True, [1000])], [kind])
 
     def test_qga_exec_is_fixed_bounded_and_only_returns_the_preview(self):
         selected = self.selection()
@@ -370,6 +433,8 @@ class ConfigTests(unittest.TestCase):
         self.enterContext(patch.object(files, "_CONFIG", self.tmp))
         self.enterContext(patch.object(files, "_OCI_ROOT", self.tmp / "instances"))
         self.enterContext(patch.object(files.guest_exec, "status", return_value=(True, str(os.getpid()))))
+        self.index = Path(self.enterContext(tempfile.TemporaryDirectory())) / "index"
+        self.enterContext(patch.object(files.pve_task_context, "INDEX", self.index))
         self.instance = self.enterContext(patch.object(files, "_instance", return_value="token"))
         self.conf = self.tmp / "301.conf"
         self.conf.write_text("ostype: debian\nunprivileged: 1\n")
@@ -383,7 +448,8 @@ class ConfigTests(unittest.TestCase):
             ("password", "test", "observer"), ("proxmox", "test", "operator"),
         ]:
             self.identity.return_value = (mode, auth._identity(name, profile), None)
-            for data in (self.save, dict(action="list", path="/etc", instance="token")):
+            for data in (self.save, dict(action="list", path="/etc", instance="token"),
+                         dict(action="history", path=self.save["path"], instance="token")):
                 self.assertEqual(self.client.post(self.url, json=data).status_code, 403)
         self.instance.assert_not_called()
 
@@ -395,9 +461,81 @@ class ConfigTests(unittest.TestCase):
         self.assertEqual(self.client.post(self.url, json=self.save).status_code, 403)
         self.instance.assert_not_called()
 
+    def test_guest_helper_compiles_without_warnings(self):
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            compile(files._CONFIG_EDITOR, "guest", "exec")
+
+    def test_pbs_preview_requires_explicit_same_ct_volume_and_admin(self):
+        volid = "test:backup/ct/301/2026-01-02T03:04:05Z"
+        body = dict(instance="token", path=self.save["path"], action="pbs", volid=volid)
+        for bad in ({"volid": volid.replace("301", "302")}, {"volid": volid.replace("ct", "vm")},
+                    {"volid": volid + "/other"}, {"path": "/etc/../private.ini"}, {"text": "unsafe"}):
+            self.assertEqual(self.client.post(self.url, json=dict(body, **bad)).status_code, 400)
+        for mode, name, profile in (("open", None, "admin"), ("password", "test", "observer"),
+                                    ("password", "test", "operator")):
+            self.identity.return_value = (mode, auth._identity(name, profile), None)
+            self.assertEqual(self.client.post(self.url, json=body).status_code, 403)
+        self.instance.assert_not_called()
+
+    @unittest.skipUnless(sys.platform == "linux", "Linux procfs and memfd")
+    def test_pbs_preview_rechecks_live_revision_and_never_saves(self):
+        import guest_backup_archives as archives
+
+        volid = "test:backup/ct/301/2026-01-02T03:04:05Z"
+        body = dict(instance="token", path=self.save["path"], action="pbs", volid=volid)
+        meta = "unprivileged: 1\nmeta: ctime=123\n"
+        (self.tmp / "lxc").mkdir()
+        (self.tmp / "lxc/301.conf").write_text(meta)
+        self.enterContext(patch.object(archives, "_LOCAL", self.tmp))
+        self.enterContext(patch.object(archives, "_node", return_value="node"))
+        record = {"vmid": 301, "subtype": "lxc", "volid": volid}
+        inventory = self.enterContext(patch.object(archives, "_inventory", return_value=[record]))
+        extract = self.enterContext(patch.object(archives, "_pvesh", return_value=meta))
+        received = []
+        output = "5\nold!\n"
+        revision = "a" * 64
+
+        def run(argv, deadline, *, stdin, **limits):
+            nonlocal revision
+            if argv[-1] == files._CONFIG_EDITOR:
+                self.assertEqual(json.load(stdin)["action"], "read")
+                return json.dumps({"text": "live", "revision": revision})
+            self.assertEqual(argv, ["/usr/bin/perl", "-e", files._PBS_FILE])
+            self.assertEqual(json.load(stdin), ["test", volid, body["path"]])
+            received.append(True)
+            if output == "change":
+                revision = "b" * 64
+                return "5\nold!\n"
+            return output
+
+        self.enterContext(patch.object(files, "bounded_run", side_effect=run))
+        for entries in ([], [record, record], [{**record, "verification": {"state": "failed"}}]):
+            inventory.return_value = entries
+            self.assertEqual(self.client.post(self.url, json=body).status_code, 409)
+        inventory.return_value = [record]
+        for value in (meta.replace("123", "124"), meta.replace("ctime", "uid=" + "a" * 20 + ",ctime")):
+            extract.return_value = value
+            self.assertEqual(self.client.post(self.url, json=body).status_code, 409)
+        (self.tmp / "lxc/301.conf").write_text(meta.replace("ctime", "uid=" + "b" * 20 + ",ctime"))
+        self.assertEqual(self.client.post(self.url, json=body).status_code, 409)
+        (self.tmp / "lxc/301.conf").write_text(meta)
+        self.assertFalse(received)
+        extract.return_value = meta
+        result = self.client.post(self.url, json=body)
+        self.assertEqual(result.json, {"text": "old!\n"})
+        self.assertEqual(result.headers["Cache-Control"], "no-store")
+        for output in ("2\nx", "2\nx\0", "1\n\u202e", "65537\n" + "x" * 65537, "private detail", "change"):
+            result = self.client.post(self.url, json=body)
+            self.assertEqual(result.status_code, 409)
+            self.assertNotIn("private", result.get_data(as_text=True))
+        self.audit.assert_not_called()
+
     def test_editor_visibility_requires_python_and_eligible_container(self):
         with patch.object(files, "bounded_run", return_value="config-editor\n") as probe:
             self.assertTrue(files.preview(301)["configEditor"])
+            self.conf.write_text("unprivileged: 1\nmeta: ctime=123\n")
+            self.assertEqual(files.preview(301)["created"], 123)
             self.conf.write_text("unprivileged: 0\n")
             self.assertNotIn("configEditor", files.preview(301))
             self.conf.write_text("unprivileged: 1\n")
@@ -471,6 +609,19 @@ class ConfigTests(unittest.TestCase):
         backup = root / saved.json["backup"].lstrip("/")
         self.assertEqual(backup.stat().st_mode & 0o777, 0o600)
         self.assertEqual(backup.read_text(), before["text"])
+        history = post(action="history", path=self.save["path"]).json["versions"]
+        self.assertEqual(len(history), 1)
+        fields = dict(action="previous", path=self.save["path"], version=history[0]["id"])
+        self.assertEqual(post(**fields).json["text"], before["text"])
+        self.assertEqual(path.read_text(), self.save["text"])
+        self.assertEqual(post(**dict(fields, version="../other")).status_code, 400)
+        (folder / "other.ini").write_text("another file")
+        self.assertEqual(post(**dict(fields, path="/etc/sample/other.ini")).status_code, 409)
+        backup.write_text("tampered")
+        self.assertEqual(post(**fields).status_code, 409)
+        backup.unlink()
+        backup.symlink_to(path)
+        self.assertEqual(post(**fields).status_code, 409)
         path.write_text("another editor")
         conflict = self.client.post(self.url, json=self.save)
         self.assertEqual(conflict.status_code, 409)
@@ -478,3 +629,97 @@ class ConfigTests(unittest.TestCase):
         self.assertEqual(path.read_text(), "another editor")
         self.assertEqual(list((root / "root").iterdir()), [backup])
         self.assertNotIn("private draft", str(self.audit.call_args_list))
+
+
+class PbsFileTests(unittest.TestCase):
+    # Minimal stand-ins for the PVE modules. The listing comes from the test.
+    STUBS = r"""
+BEGIN { $INC{'PVE/Storage.pm'} = $INC{'PVE/PBSClient.pm'} = 1; }
+sub PVE::Storage::config { {} }
+sub PVE::Storage::storage_config { {type => 'pbs'} }
+sub PVE::Storage::parse_volname { (undef, 'snapshot') }
+sub PVE::PBSClient::new { bless {}, shift }
+sub PVE::PBSClient::file_restore_list {
+    die unless $_[2] eq '/root.pxar.didx/etc/example';
+    [map { {filepath => MIME::Base64::encode_base64($_, ''), type => 'f', size => 2} } split /,/, $ENV{ROWS}]
+}
+sub PVE::PBSClient::file_restore_extract { print STDERR "extract $_[3]" }
+"""
+
+    def read(self, *rows):
+        return subprocess.run(["perl", "-e", self.STUBS + files._PBS_FILE], text=True, capture_output=True, timeout=10,
+                              input=json.dumps(["store", "volume", "/etc/example/app.conf"]),
+                              env=dict(os.environ, ROWS=",".join(rows)))
+
+    def test_accepts_single_and_split_archives_only(self):
+        for archive in ("root.pxar.didx", "root.mpxar.didx"):
+            result = self.read(archive + "/etc/example/app.conf", archive + "/etc/example/appXconf")
+            self.assertEqual((result.returncode, result.stdout), (0, "2\n"), result.stderr)
+            self.assertEqual(result.stderr, "extract /root.pxar.didx/etc/example/app.conf")
+        for row in ("root.ppxar.didx/etc/example/app.conf", "other.pxar.didx/etc/example/app.conf",
+                    "root.mpxar.didx/etc/example/appXconf", "root.pxar.didx/etc/example/app.conf/x"):
+            result = self.read(row)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertNotIn("extract", result.stderr)
+
+
+class PbsExportTests(unittest.TestCase):
+    def setUp(self):
+        import lxc_pbs_export as export
+
+        self.volume = "store:backup/ct/301/2026-01-02T03:04:05Z"
+        self.export = lambda: export.export_directory(301, self.volume, "/etc/example")
+        self.instance = self.enterContext(patch.object(export, "_instance", return_value="token"))
+        self.enterContext(patch.object(export, "_editable", return_value=True))
+        self.settings = self.enterContext(patch.object(export.archives, "_checked_settings", return_value="ok"))
+        self.read = self.enterContext(patch.object(export, "_pbs_read"))
+        self.temp = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        create = tempfile.mkdtemp
+        self.stage = self.enterContext(patch.object(export.tempfile, "mkdtemp",
+                                                     side_effect=lambda **kw: create(dir=self.temp)))
+
+    @staticmethod
+    def row(name, kind="f", archive="root.pxar.didx"):
+        from base64 import b64encode
+        path = (archive + "/etc/example/" + name).encode()
+        return dict(filepath=b64encode(path).decode(), type=kind)
+
+    def test_private_export_and_retry_do_not_overwrite(self):
+        self.read.side_effect = [[self.row("sub", "d")], [self.row("sub/app.conf")], "value\n"] * 2
+        first = self.export()
+        self.assertEqual(first.stat().st_mode & 0o777, 0o700)
+        path = first / "sub/app.conf"
+        self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+        path.write_text("changed")
+        second = self.export()
+        self.assertNotEqual(first, second)
+        self.assertEqual((second / "sub/app.conf").read_text(), "value\n")
+        self.assertEqual(path.read_text(), "changed")
+        self.settings.assert_called_with(301, "lxc", "store", self.volume, for_restore=True)
+
+    def test_split_archives_are_listed_with_the_metadata_name(self):
+        split = "root.mpxar.didx"
+        self.read.side_effect = [[self.row("sub", "d", split)], [self.row("sub/app.conf", archive=split)], "value\n"]
+        self.assertEqual((self.export() / "sub/app.conf").read_text(), "value\n")
+
+    def test_refuse_links_invalid_paths_duplicates_and_large_trees(self):
+        for rows in ([], [self.row("../secret")], [self.row("nested/path")], [self.row("link", "l")],
+                     [self.row("a", archive="root.ppxar.didx")], [self.row("a", archive="other.pxar.didx")],
+                     [self.row("dup")] * 2, [self.row(str(i)) for i in range(33)]):
+            self.read.side_effect = [rows, "ok"]
+            with self.assertRaises(files.Unavailable):
+                self.export()
+        self.stage.assert_not_called()
+
+    def test_no_partial_output_after_failure_or_identity_change(self):
+        self.read.side_effect = [[self.row("a")], files.Unavailable, [self.row("a")], "ok"]
+        self.instance.side_effect = ["token", "token", "new"]
+        for _ in range(2):
+            with self.assertRaises(files.Unavailable):
+                self.export()
+        self.stage.assert_not_called()
+        self.instance.side_effect = None
+        self.read.side_effect = [[self.row("a")], "ok"]
+        with patch("os.fchmod", side_effect=OSError), self.assertRaises(OSError):
+            self.export()
+        self.assertEqual(list(self.temp.iterdir()), [])

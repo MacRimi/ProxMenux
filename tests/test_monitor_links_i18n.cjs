@@ -89,6 +89,42 @@ async function main() {
     f.input(t('monitorLinks.address')).props.onChange({target: {value: 'https://changed.test'}}); f.render();
     await f.button(t('monitorLinks.save')).props.onClick(); f.render();
     assert.equal(f.calls[0].method, 'PATCH'); assert.deepEqual(JSON.parse(f.calls[0].body), {url: 'https://changed.test'});
+    f.button(t('monitorLinks.changeAddress')).props.onClick(); f.render();
+    assert.equal(f.input(t('monitorLinks.name')).props.value, 'Saved', 'Edit starts with the current name');
+    f.input(t('monitorLinks.name')).props.onChange({target: {value: ' '}}); f.render();
+    assert.equal(f.button(t('monitorLinks.save')).props.disabled, true, 'An added node needs a name');
+    f.input(t('monitorLinks.name')).props.onChange({target: {value: 'Renamed'}}); f.render();
+    await f.button(t('monitorLinks.save')).props.onClick(); f.render();
+    assert.equal(f.calls[1].method, 'PATCH'); assert.deepEqual(JSON.parse(f.calls[1].body), {name: 'Renamed'});
+    // Revalidating the node list can reveal another administrator's edit
+    // while this form is open. The untouched field must follow that edit.
+    for (const manual of [true, false]) {
+      const links = [{key: manual ? 'manual:saved' : 'cluster:saved', name: 'Saved', url: 'https://saved.test', manual}];
+      const editor = fixture({locale, links});
+      const edit = () => { editor.render(); editor.button(t('monitorLinks.changeAddress')).props.onClick(); editor.render(); };
+      const change = (field, value) => { editor.input(t('monitorLinks.' + field)).props.onChange({target: {value}}); editor.render(); };
+      edit();
+      change('address', (manual ? links[0].url : '') + ' ');
+      assert.equal(editor.button(t('monitorLinks.save')).props.disabled, true);
+      const name = manual ? 'Draft name' : ''; // Clearing a detected alias restores its automatic name.
+      change('name', name);
+      links[0] = {...links[0], url: 'https://updated.test', custom_url: !manual};
+      editor.render();
+      assert.equal(editor.input(t('monitorLinks.address')).props.value, links[0].url);
+      await editor.button(t('monitorLinks.save')).props.onClick();
+      assert.deepEqual(JSON.parse(editor.calls[0].body), {name});
+      edit();
+      change('name', 'Temporary');
+      change('name', links[0].name + ' '); // Keep the space while typing a second word.
+      assert.equal(editor.input(t('monitorLinks.name')).props.value, 'Saved ');
+      assert.equal(editor.button(t('monitorLinks.save')).props.disabled, true);
+      change('address', 'https://draft.test');
+      links[0] = {...links[0], name: 'Updated name'};
+      editor.render();
+      assert.equal(editor.input(t('monitorLinks.name')).props.value, 'Updated name');
+      await editor.button(t('monitorLinks.save')).props.onClick();
+      assert.deepEqual(JSON.parse(editor.calls[1].body), {url: 'https://draft.test'});
+    }
     assert.equal(f.button(t('monitorLinks.add')).props.disabled, true, 'Blank address cannot be submitted');
     f.input('monitor-link-url').props.onChange({target: {value: 'ftp://bad.test'}}); f.render();
     f.fail(failure('monitor_link_invalid_address')); await f.button(t('monitorLinks.add')).props.onClick(); f.render();
@@ -97,6 +133,13 @@ async function main() {
     assert.ok(!f.text().includes('RAW ENGLISH'));
     f.fail(new Error('raw network details')); await f.button(t('monitorLinks.remove')).props.onClick(); f.render();
     assert.ok(f.text().includes(t('monitorLinks.saveFailed')));
+    const detected = fixture({locale, links: [{key: 'cluster:pve2', name: 'Lab', detected_name: 'pve2', url: 'https://pve2.test'}]});
+    detected.render(); detected.button(t('monitorLinks.changeAddress')).props.onClick(); detected.render();
+    detected.input(t('monitorLinks.name')).props.onChange({target: {value: ''}}); detected.render();
+    assert.equal(detected.input(t('monitorLinks.name')).props.placeholder, 'pve2', 'The detected name is shown');
+    assert.equal(detected.button(t('monitorLinks.save')).props.disabled, false, 'A detected node can lose its custom name');
+    await detected.button(t('monitorLinks.save')).props.onClick(); detected.render();
+    assert.equal(detected.calls[0].method, 'PATCH'); assert.deepEqual(JSON.parse(detected.calls[0].body), {name: ''});
     const failedRead = fixture({locale, loadError: new Error('raw')}); failedRead.render();
     assert.ok(failedRead.text().includes(t('monitorLinks.loadFailed')));
     const pendingRead = fixture({locale, loading: true}); pendingRead.render();

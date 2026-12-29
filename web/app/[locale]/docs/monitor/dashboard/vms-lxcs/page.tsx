@@ -406,7 +406,7 @@ export default async function VmsLxcsTabPage({
               <tr key={row.section} className={idx < dataRows.length - 1 ? "border-b border-gray-100" : ""}>
                 <td className="px-3 py-2 align-top">{row.section}</td>
                 <td className="px-3 py-2 align-top font-mono text-xs">{row.endpoint}</td>
-                <td className="px-3 py-2 align-top">{t.rich(`dataCollected.rows.${idx}.source`, { code })}</td>
+                <td className="px-3 py-2 align-top">{t.rich(`dataCollected.rows.${idx}.source`, { code, strong })}</td>
               </tr>
             ))}
           </tbody>

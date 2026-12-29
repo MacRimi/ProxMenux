@@ -30,7 +30,7 @@ _SS = ("/usr/bin/ss", "-ltnO")
 EMPTY = "guests.lxc_empty_passwords"
 CHECKS |= {EMPTY}
 # passwd -Sa emits statuses, not password material. Reduce them inside the
-# container, including the exit status, so no account names leave it.
+# guest, including the exit status, so no account names leave it.
 _EMPTY = ("/usr/bin/awk", r"""
 BEGIN {
     cmd = "LC_ALL=C /usr/bin/passwd -Sa 2>/dev/null"
@@ -90,15 +90,15 @@ def choices(ctx):
             if 100 <= vmid <= 999999999 and (target := _target(ctx.node, vmid, text))]
 
 
-def selection(items, profile, areas, *, option="tls"):
+def selection(items, profile, areas, *, options=("tls",)):
     """Validate the request before starting a worker. No 'all' or saved choices."""
     if (profile not in ("full", "diagnostic") or (areas is not None and "guests" not in areas)
             or not isinstance(items, list) or not 1 <= len(items) <= LIMIT):
         raise ValueError
     selected = {}
     for item in items:
-        if (not isinstance(item, dict) or set(item) - {option} != {"vmid", "identity"}
-                or not isinstance(item.get(option, False), bool)):
+        if (not isinstance(item, dict) or set(item).difference(options) != {"vmid", "identity"}
+                or any(not isinstance(item.get(key, False), bool) for key in options)):
             raise ValueError
         vmid, identity = item["vmid"], item["identity"]
         if (type(vmid) is not int or not 100 <= vmid <= 999999999 or vmid in selected
@@ -485,15 +485,18 @@ def _jail_counts(text):
     return _parse_bans(text, None)
 
 
-def banned_addresses(text):
+def banned_addresses(text, jails=None):
     # For the administrator's live view only. Never include these in an audit.
-    addresses = set()
-    if _parse_bans(text, addresses) is None:
+    # Publish only a fully validated sample, never the prefix of a bad one.
+    rows = []
+    if _parse_bans(text, rows) is None:
         return None
-    return sorted(addresses)
+    if jails is not None:
+        jails.extend(rows)
+    return sorted({address for row in rows for address in row["bans"]})
 
 
-def _parse_bans(text, addresses):
+def _parse_bans(text, rows):
     # The client prints a list of single-entry dictionaries, not JSON.
     # Accept only that flat format. Never evaluate guest text, invoke a
     # command with a returned name, or keep names/addresses in the report.
@@ -508,8 +511,8 @@ def _parse_bans(text, addresses):
         if not match or match[1] in names:
             return None
         names.add(match[1])
+        seen = set()
         if match[2]:
-            seen = set()
             for address in match[2].split(", "):
                 if not re.fullmatch(r"'[0-9a-fA-F.:/]{1,49}'", address):
                     return None
@@ -520,9 +523,11 @@ def _parse_bans(text, addresses):
                 if network in seen:
                     return None
                 seen.add(network)
-                if addresses is not None:
-                    addresses.add(str(network.network_address if network.prefixlen == network.max_prefixlen else network))
                 bans += 1
+        if rows is not None:
+            addresses = sorted(str(net.network_address if net.prefixlen == net.max_prefixlen else net)
+                               for net in seen)
+            rows.append({"name": match[1], "bans": addresses})
     return (len(names), bans)
 
 

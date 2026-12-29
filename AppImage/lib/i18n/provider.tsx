@@ -143,6 +143,14 @@ export function getCountFormKey(language: LanguageCode, key: string, count: numb
   })
 }
 
+export function getNestedCountKey(language: LanguageCode, key: string, count: number): string {
+  return selectCountKey(language, count, {
+    one: `${key}.one`,
+    few: `${key}.few`,
+    other: `${key}.many`,
+  })
+}
+
 export function getDiskCountKey(language: LanguageCode, scope: "overview" | "storage", count: number): string {
   return selectCountKey(language, count, {
     one: `${scope}.diskSingular`,

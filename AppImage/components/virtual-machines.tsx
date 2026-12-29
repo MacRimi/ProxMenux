@@ -39,6 +39,7 @@ import { GuestBackupList } from "./guest-backup-list"
 import { GuestSnapshotList, type GuestSnapshot } from "./guest-snapshot-list"
 import { GuestFirewallPanel } from "./guest-firewall-panel"
 import type { GuestBackup } from "../lib/guest-backup-archives"
+import { GuestJournals } from "./guest-journals"
 import { LxcFilesPanel } from "./lxc-files-panel"
 import { OciConsoleLogPanel } from "./oci-console-log-panel"
 import { OciPipelineStatus, type PipelineReport } from "./oci-pipeline-status"
@@ -55,7 +56,7 @@ import { guestImageOs, isOciGuest, type GuestTypeSource } from "../lib/guest-typ
 import { refreshCheckLxcUpdates, getLxcOsUpdateState, isLxcUpdateStale } from "../lib/lxc-update-observation"
 import DOMPurify from "dompurify"
 import { marked } from "marked"
-import { getCountFormKey, useI18n, useT } from "@/lib/i18n/provider"
+import { getCountFormKey, getNestedCountKey, useI18n, useT } from "@/lib/i18n/provider"
 
 // A schedule record predating the structured reason code still contains one
 // of these exact diagnostic messages. Recognise only those known historical
@@ -1077,8 +1078,8 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
   // Tab state for modal
   const [activeModalTab, setActiveModalTab] = useState<"status" | "mounts" | "backups" | "app" | "updates" | "firewall" | "logs" | "files">("status")
   const vmJournal = selectedVM?.type === "qemu"
-  const canPreviewFiles = capabilities.admin && !isPbs && (accessMode === "password" || accessMode === "proxmox")
-    && guestStillPresent && selectedVM?.status === "running"
+  const canBrowseFiles = capabilities.admin && !isPbs && (accessMode === "password" || accessMode === "proxmox")
+  const canPreviewFiles = canBrowseFiles && guestStillPresent && selectedVM?.status === "running"
     && (selectedVM.type === "lxc" || (vmJournal && vmDetails?.vmid === selectedVM.vmid && vmDetails.config?.ostype === "l26"
       && agentEnabled(vmDetails.config.agent)))
   const previewTitle = t(vmJournal ? "vmLxc.files.vmTitle" : "vmLxc.files.title")
@@ -3183,8 +3184,7 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
   }
 
   const formatCoreCount = (count: number) => {
-    const key = count === 1 ? "one" : count >= 2 && count <= 4 ? "few" : "many"
-    return t(`vmLxc.coreCount.${key}`, { count })
+    return t(getNestedCountKey(language, "vmLxc.coreCount", count), { count })
   }
 
 
@@ -3600,6 +3600,10 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
               <LxcCheckNow onFinished={() => void mutate()} />
             </div>
             {capabilities.admin && !isPbs && <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+              {canBrowseFiles && <Button asChild variant="outline">
+                <a href="/?view=lxc-files"><FolderOpen className="mr-2 h-4 w-4" />{t("vmLxc.files.explorer")}</a>
+              </Button>}
+              {(accessMode === "password" || accessMode === "proxmox") && <GuestJournals guests={safeVMData} />}
               <CloudVmCreate onCreated={() => void mutate()} />
               <PlainLxcCreate onCreated={() => void mutate()}
                 onOpenTerminal={capabilities.terminal ? openLxcTerminal : undefined} />

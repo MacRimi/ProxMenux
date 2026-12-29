@@ -82,12 +82,17 @@ def snapshot(root=instances.ROOT, configs=Path('/etc/pve/lxc')):
     for primary, members in sorted(groups.items()):
         main = records.get(primary)
         try:
-            expected = {int(m['vmid']) for m in ((main or {}).get('record', {}).get('stack') or {}).get('members', [])}
-            complete = main is not None
+            expected = instances.stack_members_by_vmid((main or {}).get('record', {}))
+            complete = main is not None and main['primary'] == primary
         except (ValueError, TypeError, KeyError, AttributeError):
-            expected, complete = set(), False
+            expected, complete = {}, False
+        # A previous installation at this VMID may have left other members.
+        if main is not None:
+            members = [m for m in members if m['vmid'] == primary or m['vmid'] in expected]
         present = {m['vmid'] for m in members}
-        complete = complete and expected.issubset(present)
+        complete = complete and expected.keys() <= present and all(
+            vmid == primary or instances.stack_member_matches(main['record'], saved, records[vmid]['record'])
+            for vmid, saved in expected.items())
         applications.append({'vmid': primary, 'title': title((main or members[0])['record']),
                              'members': members,
                              'complete': complete})
@@ -129,10 +134,18 @@ def cached(root=instances.ROOT, configs=Path('/etc/pve/lxc'), now=None, apps=APP
             # of them changed, a dependencies-only update included, it no longer
             # describes what is installed.
             checked_members = state.get('members') if isinstance(state.get('members'), dict) else {}
+            live = {str(m['vmid']) for m in app['members'] if m['vmid'] != app['vmid']}
+            if (checked_members and set(checked_members) != live) or any(
+                    not isinstance(item, dict) or str(item.get('vmid')) not in live
+                    for item in state.get('changed_members') or []):
+                raise ValueError('Unusable result')
             for member in app['members']:
                 saved = checked_members.get(str(member['vmid']))
-                if (member['vmid'] != app['vmid'] and isinstance(saved, dict) and saved.get('installed_digest')
-                        and saved['installed_digest'] != member['image']['manifest_digest']):
+                if member['vmid'] == app['vmid'] or not isinstance(saved, dict):
+                    continue
+                if saved.get('installed_digest') and saved['installed_digest'] != member['image']['manifest_digest']:
+                    raise ValueError('Unusable result')
+                if saved.get('image_reference') and moved_reference(saved['image_reference']) != member['reference']:
                     raise ValueError('Unusable result')
             result['checked'] = True
             if state['update_available']:

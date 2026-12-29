@@ -478,19 +478,39 @@ def _lxc_partial_packages(ctx):
     return audit_lxc.packages(ctx, audit_lxc.PARTIAL)
 
 
+@register(audit_vm.EMPTY, AREA_GUESTS, "INFO", budget=audit_lxc.BUDGET)
+def _vm_empty_passwords(ctx):
+    return audit_vm.policy(ctx, audit_vm.EMPTY)
+
+
 @register(audit_vm.TCP, AREA_GUESTS, "INFO", budget=audit_lxc.BUDGET)
 def _vm_wildcard_tcp(ctx):
-    return audit_vm.network(ctx, audit_vm.TCP)
+    return audit_vm.policy(ctx, audit_vm.TCP)
 
 
 @register(audit_vm.NFT, AREA_GUESTS, "INFO", budget=audit_lxc.BUDGET)
 def _vm_nft_input(ctx):
-    return audit_vm.network(ctx, audit_vm.NFT)
+    return audit_vm.policy(ctx, audit_vm.NFT)
 
 
 @register(audit_vm.LYNIS, AREA_GUESTS, "WARNING", budget=audit_lxc.BUDGET)
 def _vm_lynis_report(ctx):
     return audit_vm.lynis(ctx)
+
+
+@register(audit_vm.SHUTDOWN, AREA_GUESTS, "WARNING", budget=audit_lxc.BUDGET)
+def _vm_previous_shutdown(ctx):
+    return audit_vm.previous_shutdown(ctx)
+
+
+@register(audit_vm.TLS, AREA_GUESTS, "WARNING", budget=audit_lxc.BUDGET)
+def _vm_tls(ctx):
+    return audit_vm.tls(ctx)
+
+
+@register(audit_vm.OOM, AREA_GUESTS, "WARNING", budget=audit_lxc.BUDGET)
+def _vm_oom_kills(ctx):
+    return audit_vm.oom_kills(ctx)
 
 
 @register(audit_vm.SUPPORT, AREA_GUESTS, "WARNING", budget=audit_lxc.BUDGET)
@@ -1615,6 +1635,20 @@ def _last_backup_age(ctx):
             "incomplete": bool(failed), "evidence": evidence}
 
 
+def _backup_subdir(store):
+    """Match PVE's content-dirs list without guessing an ambiguous path."""
+    overrides = {}
+    if "content-dirs" in store:
+        for item in re.split(r"[,;\s]+", store["content-dirs"].strip()):
+            kind, sep, directory = item.partition("=")
+            if not sep or not re.fullmatch(r"[a-z]+", kind) or kind in overrides:
+                return None
+            overrides[kind] = directory.strip("/")
+    # PVE accepts surrounding slashes. Only the backup path has to be usable.
+    subdir = overrides.get("backup", "dump")
+    return None if any(part in ("", ".", "..") for part in subdir.split("/")) else subdir
+
+
 @register("backup.unmatched_archives", AREA_BACKUP, "INFO")
 def _unmatched_archives(ctx):
     """Review local vzdump archives, never claim ownership or recommend removal."""
@@ -1624,15 +1658,18 @@ def _unmatched_archives(ctx):
         return None
 
     # A directory can itself be an NFS/CIFS mount without the PVE shared
-    # flag. Only consider recognised local filesystems and default dump paths.
+    # flag. Check the actual backup directory, which may be a separate mount.
     archives, inspected = {}, []
     for store in stores:
         sid, path = store["id"], store.get("path")
-        if not path or "content-dirs" in store:
+        if not path:
             continue
+        subdir = _backup_subdir(store)
+        if subdir is None:
+            return _unverified(f"{sid}: cannot determine backup directory")
         findmnt = ["findmnt", "-rn", "-o", "FSTYPE", "--first-only", "--target"]
-        rc, fs = ctx.run(findmnt + [path.rstrip("/") + "/dump"], allowed_codes=(0, 1))
-        # PVE may not have created dump/ yet. In that case only accept
+        rc, fs = ctx.run(findmnt + [path.rstrip("/") + "/" + subdir], allowed_codes=(0, 1))
+        # PVE may not have created the directory yet. In that case only accept
         # an empty backup inventory on a known local parent filesystem.
         missing_dump = rc == 1 and not fs.strip()
         if missing_dump:

@@ -22,6 +22,8 @@ import { useAccess } from "../lib/access"
 interface MonitorLink {
   key: string
   name: string
+  // The automatic name of a detected node, whatever it is called in the list.
+  detected_name?: string | null
   product: "pve" | "pbs"
   group: "cluster" | "standalone" | "pbs"
   url: string | null
@@ -208,7 +210,8 @@ export function MonitorSwitcher({ nodeName, compact = false }: { nodeName: strin
   }
 
   return <div onClick={event => event.stopPropagation()}>
-    <DropdownMenu>
+    {/* Only the dialog should lock the page while the menu animates out. */}
+    <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
         <Button variant="outline" size="sm" className={`gap-2 border-border bg-transparent hover:bg-secondary ${compact ? "h-8 px-2.5 text-xs" : ""}`}>
           <Server className={compact ? "h-3.5 w-3.5" : "h-4 w-4"} />
@@ -302,12 +305,21 @@ export function MonitorSwitcher({ nodeName, compact = false }: { nodeName: strin
   </div>
 }
 
+interface FieldEdit { original: string; value: string }
+
+function draftValue(current: string, field?: FieldEdit) {
+  // Preserve spaces while typing. A reverted field should follow a refresh,
+  // even when its text still has the trailing space of an unfinished word.
+  if (!field || (field.original !== current && field.value.trim() === field.original)) return current
+  return field.value
+}
+
 function ManageLinksDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const t = useT()
   const { data, mutate, error: loadError, isLoading } = useSWR<MonitorLinks>("/api/monitor-links?all=1", fetcher, { revalidateOnFocus: false })
   const [form, setForm] = useState({ name: "", url: "", product: "pve" })
-  const [addresses, setAddresses] = useState<Record<string, string>>({})
-  const [editing, setEditing] = useState<string | null>(null)
+  // Keep only user edits. A refresh can bring another administrator's changes.
+  const [editing, setEditing] = useState<{ key: string; name?: FieldEdit; url?: FieldEdit } | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
 
@@ -370,10 +382,15 @@ function ManageLinksDialog({ open, onOpenChange }: { open: boolean; onOpenChange
         {data?.links.map(link => {
           const own = link.manual || link.custom_url
           const shown = link.url || ""
-          const draft = addresses[link.key] ?? (own ? shown : "")
-          const isEditing = editing === link.key
-          // A read-only card is a panel; while its address is edited it lets the field stand out.
-          return <div key={link.key} className={`space-y-2 rounded-lg border border-border p-3 ${isEditing ? "" : "bg-card"} ${link.hidden ? "opacity-60" : ""}`}>
+          const currentUrl = own ? shown : ""
+          const edit = editing?.key === link.key ? editing : null
+          const draft = { name: draftValue(link.name, edit?.name), url: draftValue(currentUrl, edit?.url) }
+          const nameChanged = draft.name.trim() !== link.name
+          const urlChanged = draft.url.trim() !== currentUrl
+          // An empty name gives a detected node its automatic name back.
+          const canSave = !busy && (nameChanged || urlChanged) && (!link.manual || (draft.name.trim().length > 0 && draft.url.trim().length > 0))
+          // A read-only card is a panel; while it is edited its fields stand out.
+          return <div key={link.key} className={`space-y-2 rounded-lg border border-border p-3 ${edit ? "" : "bg-card"} ${link.hidden ? "opacity-60" : ""}`}>
             <div className="flex items-center gap-2">
               <ProductIcon product={link.product} className="h-4 w-4 text-muted-foreground" />
               <span className="min-w-0 flex-1 truncate font-medium">{link.name}</span>
@@ -393,26 +410,34 @@ function ManageLinksDialog({ open, onOpenChange }: { open: boolean; onOpenChange
                   <span className="min-w-0 flex-1 truncate text-sm text-foreground">{t("monitorLinks.pbsWebInterface")}</span>
                   <span className="shrink-0 rounded border border-border px-1.5 py-0.5 text-[11px] text-muted-foreground">{t("monitorLinks.thisNode")}</span>
                 </div>
-              : isEditing
-              ? <div className="grid grid-cols-2 gap-2 sm:flex">
-                  <Input className="col-span-2 min-w-0 sm:flex-1" value={draft} disabled={busy} autoFocus aria-label={t("monitorLinks.address")}
-                    placeholder={link.manual ? "" : `${t("monitorLinks.autoAddress")}${shown ? `: ${shown}` : ""}`}
-                    onChange={event => setAddresses({ ...addresses, [link.key]: event.target.value })} />
-                  <Button size="sm" className="h-10 bg-blue-600 text-white hover:bg-blue-700 disabled:bg-blue-600/50 disabled:text-white disabled:opacity-100"
-                    disabled={busy || addresses[link.key] === undefined || (link.manual && !draft.trim())}
-                    onClick={() => run(async () => {
-                      await send(`/api/monitor-links/${encodeURIComponent(link.key)}`, "PATCH", { url: addresses[link.key] })
-                      setAddresses(({ [link.key]: _, ...rest }) => rest)
-                      setEditing(null)
-                    })}>{t("monitorLinks.save")}</Button>
-                  <Button variant="outline" size="sm" className="h-10" disabled={busy}
-                    onClick={() => { setAddresses(({ [link.key]: _, ...rest }) => rest); setEditing(null) }}>{t("monitorLinks.cancel")}</Button>
+              : edit
+              ? <div className="space-y-2">
+                  <Input value={draft.name} disabled={busy} autoFocus aria-label={t("monitorLinks.name")}
+                    placeholder={link.detected_name || t("monitorLinks.name")} maxLength={64}
+                    onChange={event => setEditing({ ...edit, name: { original: link.name, value: event.target.value } })} />
+                  <div className="grid grid-cols-2 gap-2 sm:flex">
+                    <Input className="col-span-2 min-w-0 sm:flex-1" value={draft.url} disabled={busy} aria-label={t("monitorLinks.address")}
+                      placeholder={link.manual ? "" : `${t("monitorLinks.autoAddress")}${shown ? `: ${shown}` : ""}`}
+                      onChange={event => setEditing({ ...edit, url: { original: currentUrl, value: event.target.value } })} />
+                    <Button size="sm" className="h-10 bg-blue-600 text-white hover:bg-blue-700 disabled:bg-blue-600/50 disabled:text-white disabled:opacity-100"
+                      disabled={!canSave}
+                      onClick={() => run(async () => {
+                        const payload: { name?: string; url?: string } = {}
+                        const name = draft.name.trim()
+                        if (name !== link.name) payload.name = name
+                        if (urlChanged) payload.url = draft.url.trim()
+                        await send(`/api/monitor-links/${encodeURIComponent(link.key)}`, "PATCH", payload)
+                        setEditing(null)
+                      })}>{t("monitorLinks.save")}</Button>
+                    <Button variant="outline" size="sm" className="h-10" disabled={busy}
+                      onClick={() => setEditing(null)}>{t("monitorLinks.cancel")}</Button>
+                  </div>
                 </div>
               : <div className="flex items-center gap-2">
                   <span className="min-w-0 flex-1 truncate font-mono text-sm text-foreground">{shown || "—"}</span>
                   {!link.manual && !link.custom_url && <span className="shrink-0 rounded border border-border px-1.5 py-0.5 text-[11px] text-muted-foreground">{t("monitorLinks.autoAddress")}</span>}
                   <Button variant="ghost" size="sm" disabled={busy} aria-label={t("monitorLinks.changeAddress")} title={t("monitorLinks.changeAddress")}
-                    onClick={() => setEditing(link.key)}>
+                    onClick={() => setEditing({ key: link.key })}>
                     <Pencil className="h-4 w-4 text-muted-foreground" />
                   </Button>
                 </div>}

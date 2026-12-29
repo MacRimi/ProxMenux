@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 from datetime import datetime, timezone
 from pathlib import Path
@@ -9,6 +10,7 @@ import re
 import time
 
 import guest_exec
+import pve_task_context
 from native_app_discovery import ProbeError
 
 # No addresses, certificates, paths or shell fragments come from the request.
@@ -111,16 +113,11 @@ def _start_info(vmid, ticks):
     except (AttributeError, OSError, ValueError, OverflowError):
         return {}
     try:
-        # Never spawn pvesh, scan rotated logs or return task IDs and accounts.
-        with _TASK_INDEX.open("rb") as source:
-            offset = max(0, source.seek(0, os.SEEK_END) - 65536)
-            # One look-behind byte distinguishes a cut line from a full first line.
-            source.seek(max(0, offset - 1))
-            data = source.read(65537 if offset else 65536)
+        lines = pve_task_context.tail(_TASK_INDEX)
     except OSError:
         return result
     matches = set()
-    for line in (data.partition(b"\n")[2] if offset else data).splitlines(keepends=True):
+    for line in lines:
         match = _START_TASK.fullmatch(line)
         if match and match[3] == str(vmid).encode() and int(match[1], 16) <= started <= int(match[4], 16):
             matches.add(match[2].decode())
@@ -138,9 +135,8 @@ def _kills(vmid):
         return None
 
 
-def _certificate(vmid, read, deadline):
+def certificate_expiry(text):
     try:
-        text = read(vmid, _TLS, min(deadline, time.monotonic() + 1.5))
         match = re.fullmatch(r"notAfter=([A-Z][a-z]{2}) +([0-9]{1,2}) ([0-9]{2}):([0-9]{2}):([0-9]{2}) ([0-9]{4}) GMT\n?", text)
         if not match:
             return None
@@ -150,8 +146,58 @@ def _certificate(vmid, read, deadline):
         left = expires.timestamp() - time.time()
         return {"date": expires.date().isoformat(),
                 "state": "expired" if left <= 0 else "soon" if left <= 30 * 86400 else "later"}
+    except (OSError, ValueError, OverflowError):
+        return None
+
+
+def _certificate(vmid, read, deadline):
+    try:
+        return certificate_expiry(read(vmid, _TLS, min(deadline, time.monotonic() + 1.5)))
     except (OSError, ValueError, OverflowError, ProbeError):
         return None
+
+
+# Do not infer crashes from "last" (some LXC boots share the host boot
+# timestamp) or a missing PVE task. Look for adjacent journal records only.
+_JOURNAL = ("/bin/sh", "-ec", """
+/bin/cat /proc/sys/kernel/random/boot_id
+/usr/bin/journalctl --no-pager -q -b -1 -n 32 -o json --output-fields=MESSAGE_ID
+/usr/bin/journalctl --no-pager -q -b 0 -n +1 -o json --output-fields=MESSAGE_ID
+""")
+_JOURNAL_START = "f77379a8490b408bbe5f6940505a777b"
+_JOURNAL_STOP = "d93fb3c9c24d451a97cea615ce59c00b"
+
+
+def _missing_stop(vmid, read, deadline):
+    """Only note a missing marker where the journal sequence spans both boots."""
+    def unique(pairs):
+        row = dict(pairs)
+        if len(row) != len(pairs):
+            raise ValueError
+        return row
+
+    try:
+        text = read(vmid, _JOURNAL, min(deadline, time.monotonic() + 1.5))
+        # One boot ID, 32 previous entries, one current entry and a final newline.
+        lines = text.split("\n")
+        if len(lines) != 35 or lines[-1] or not re.fullmatch(
+                r"[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}", lines[0]):
+            return False
+        current = lines[0].replace("-", "")
+        rows = [json.loads(line, object_pairs_hook=unique) for line in lines[1:-1]]
+        previous, stream = rows[0]["_BOOT_ID"], rows[0]["__SEQNUM_ID"]
+        if previous == current or not all(re.fullmatch(r"[a-f0-9]{32}", key) for key in (previous, stream)):
+            return False
+        for i, row in enumerate(rows):
+            if (row["__SEQNUM_ID"] != stream or row["_BOOT_ID"] != (current if i == 32 else previous)
+                    or not re.fullmatch(r"[1-9][0-9]{0,19}", row["__SEQNUM"])
+                    or int(row["__SEQNUM"]) != int(rows[0]["__SEQNUM"]) + i
+                    or "MESSAGE_ID" in row and not re.fullmatch(r"[a-f0-9]{32}", row["MESSAGE_ID"])):
+                return False
+        return (rows[-1].get("MESSAGE_ID") == _JOURNAL_START and
+                all(row.get("MESSAGE_ID") != _JOURNAL_STOP for row in rows[:-1]))
+    except (OSError, ValueError, TypeError, KeyError, RecursionError, ProbeError):
+        return False
 
 
 def sample(vmid, config, read, tls, deadline):
@@ -164,6 +210,8 @@ def sample(vmid, config, read, tls, deadline):
                   **_start_info(vmid, ticks)}
         if tls:
             record["tls"] = _certificate(vmid, read, deadline)
+        if _missing_stop(vmid, read, deadline):
+            record["journal_no_stop"] = True
         return record if _instance(vmid, deadline) == session else None
     except (OSError, ValueError, IndexError):
         return None

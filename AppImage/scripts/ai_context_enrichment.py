@@ -363,7 +363,7 @@ def enrich_context_for_ai(
     title: str,
     body: str,
     event_type: str,
-    data: Dict[str, Any],
+    data: Optional[Dict[str, Any]],
     journal_context: str = '',
     detail_level: str = 'standard'
 ) -> str:
@@ -387,6 +387,7 @@ def enrich_context_for_ai(
     Returns:
         Enriched context string
     """
+    data = data or {}
     context_parts = []
     combined_text = f"{title} {body} {journal_context}"
     
@@ -435,8 +436,15 @@ def enrich_context_for_ai(
             if smart_data:
                 context_parts.append(smart_data)
     
-    # 4. Known error matching
-    known_error_ctx = get_error_context(combined_text, category=category, detail_level=detail_level)
+    # Generated headings such as "Disk I/O and errors" also occur in the
+    # body of grouped health alerts. Match only findings and journal lines.
+    findings = body
+    payload = data.get('health_degraded')
+    if event_type == 'health_degraded' and isinstance(payload, dict):
+        items = payload.get('categories')
+        if isinstance(items, list) and items:
+            findings = '\n'.join(str(item.get('reason') or '') for item in items if isinstance(item, dict))
+    known_error_ctx = get_error_context(f"{findings}\n{journal_context}", category=category, detail_level=detail_level)
     if known_error_ctx:
         context_parts.append(known_error_ctx)
     

@@ -165,6 +165,23 @@ class NotificationDeliveryDedupTests(unittest.TestCase):
         self.assertEqual(successes, [(0,), (1,)])
         self.assertEqual(claim_count, 0)
 
+    def test_a_retried_queue_app_is_notified_again(self):
+        for event_type in ('oci_queue_started', 'oci_queue_completed', 'oci_queue_failed'):
+            with self.subTest(event_type=event_type):
+                channel = RecordingChannel()
+                manager = self._manager(channel)
+                manager._config[f'email.event.{event_type}'] = 'true'
+                now = time.time()
+                for elapsed in (0, 5, 15):
+                    with mock.patch.object(notification_manager.time, 'time', return_value=now + elapsed):
+                        event = NotificationEvent(event_type, 'WARNING', {'hostname': 'pve-test', 'app_name': 'it-tools'},
+                                                  source='menux', entity='oci', entity_id='it-tools')
+                        ready = manager._aggregator.ingest(event)
+                        self.assertIs(ready, event)
+                        manager._dispatch_event(ready)
+                # The one after five seconds is an exact duplicate.
+                self.assertEqual(channel.calls, 2)
+
 
 if __name__ == '__main__':
     unittest.main()

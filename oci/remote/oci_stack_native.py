@@ -1031,12 +1031,12 @@ class NativeAdapter:
         if check['type'] == 'running':
             settled = time.monotonic() + int(check.get('stability_seconds', 0))
             while time.monotonic() < settled:
-                if not self.is_running(vmid):
+                if not self.is_running(vmid) or member_tx.init_ended(vmid):
                     raise stopped()
-                time.sleep(2)
+                time.sleep(min(2, max(0, settled - time.monotonic())))
         deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
-            if not self.is_running(vmid):
+            if not self.is_running(vmid) or (check['type'] == 'running' and member_tx.init_ended(vmid)):
                 raise stopped()
             try:
                 if check['type'] == 'exec':

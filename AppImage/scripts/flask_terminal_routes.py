@@ -45,13 +45,13 @@ _SAFE_ID_RE = re.compile(r'^[A-Za-z0-9_-]{1,64}$')
 # short (5 s) — the client should issue and use the ticket immediately.
 # See audit Tier 1 #2 + #17d.
 
-_TERMINAL_TICKETS = {}     # ticket (str) -> (created_at_ts, permissions of its issuer)
+_TERMINAL_TICKETS = {}     # ticket (str) -> (created_at_ts, permissions, account key)
 _TICKETS_LOCK = threading.Lock()
 _TICKET_TTL = 5            # seconds
 _TICKET_MAX_INFLIGHT = 256 # sanity cap to keep memory bounded
 
 
-def _issue_terminal_ticket(granted=frozenset(permissions.PERMISSIONS)):
+def _issue_terminal_ticket(granted=frozenset(permissions.PERMISSIONS), owner=None):
     """Issue a fresh ticket carrying the permissions of whoever asked for it,
     and prune expired entries while holding the lock."""
     now = time.time()
@@ -70,11 +70,11 @@ def _issue_terminal_ticket(granted=frozenset(permissions.PERMISSIONS)):
                 _TERMINAL_TICKETS.pop(oldest, None)
             except StopIteration:
                 pass
-        _TERMINAL_TICKETS[ticket] = (now, frozenset(granted))
+        _TERMINAL_TICKETS[ticket] = (now, frozenset(granted), owner)
     return ticket
 
 
-def _take_terminal_ticket(ticket):
+def _take_terminal_ticket(ticket, *, account=False):
     """Atomically consume a ticket and return the permissions it carries, or
     None when it is missing, expired or already used."""
     if not ticket or not isinstance(ticket, str):
@@ -84,8 +84,10 @@ def _take_terminal_ticket(ticket):
         entry = _TERMINAL_TICKETS.pop(ticket, None)
     if entry is None:
         return None
-    issued_at, granted = entry
-    return granted if (now - issued_at) <= _TICKET_TTL else None
+    issued_at, granted, owner = entry
+    if now - issued_at > _TICKET_TTL:
+        return None
+    return (granted, owner) if account else granted
 
 
 def _consume_terminal_ticket(ticket, need):
@@ -107,7 +109,7 @@ def _ws_auth_check(need):
     return granted is not None and need in granted
 
 
-def _ws_granted():
+def _ws_granted(*, account=False):
     """The permissions of the current WebSocket handshake: all of them on an
     open Monitor, those of its ticket otherwise, None when not authorized."""
     try:
@@ -118,10 +120,15 @@ def _ws_granted():
         # closed — better to refuse a terminal than to grant root unauth.
         return None
     if mode == 'open':
-        return frozenset(permissions.PERMISSIONS)
+        grants = frozenset(permissions.PERMISSIONS)
+        if account:
+            from catalog_collections import LOCAL_OWNER
+            return grants, LOCAL_OWNER
+        return grants
     if mode not in ('password', 'proxmox'):
         return None
-    return _take_terminal_ticket(request.args.get('ticket', ''))
+    ticket = request.args.get('ticket', '')
+    return _take_terminal_ticket(ticket, account=True) if account else _take_terminal_ticket(ticket)
 
 
 # The scripts /ws/script runs, each with the parameters it accepts and the
@@ -223,7 +230,7 @@ def _script_env(params, web_log_path, granted=None):
     the account, so a menu the script opens offers no more than they allow."""
     env = {k: v for k, v in os.environ.items()
            if k not in _UNSAFE_ENV_NAMES and not k.startswith('BASH_FUNC_')
-           and k != 'PROXMENUX_MONITOR_PERMISSIONS'}
+           and k not in ('PROXMENUX_MONITOR_PERMISSIONS', 'PROXMENUX_QUEUE_FD', 'PROXMENUX_QUEUE_EXIT_CODES')}
     env.update(params)
     if granted is not None:
         env['PROXMENUX_MONITOR_PERMISSIONS'] = ' '.join(sorted(granted))
@@ -471,7 +478,7 @@ def issue_terminal_ticket_route():
         granted = {"terminal"}
     return jsonify({
         'success': True,
-        'ticket': _issue_terminal_ticket(granted),
+        'ticket': _issue_terminal_ticket(granted, auth_manager.account_owner_key(username)),
         'ttl_seconds': _TICKET_TTL,
     })
 
@@ -739,7 +746,7 @@ def script_websocket(ws, session_id):
     # Auth gate first — see /ws/terminal for the rationale. Without this an
     # unauth attacker who can craft an `init_data` payload pointing at any
     # bash script gets remote code execution as root. See audit Tier 1 #2.
-    granted = _ws_granted()
+    granted, owner = _ws_granted(account=True) or (None, None)
     if not granted or not granted & {'execute', 'guests', 'update', 'backup', 'admin'}:
         try:
             ws.send('{"type": "error", "message": "Unauthorized"}\r\n')
@@ -813,6 +820,21 @@ def script_websocket(ws, session_id):
         ws.send(error_msg)
         return
     
+    from catalog_queue_history import checkpoints, queue_snapshot, startup_batch
+    queue_owner = None
+    entries = None
+    if relative == "catalog/run_item.sh" and params.get("KIND") == "oci-queue":
+        if not owner:
+            ws.send(json.dumps({"type": "error", "message": "Unauthorized"}))
+            return
+        queue_owner = owner
+        try:
+            entries = queue_snapshot(owner, params["ITEM"])
+            batch = startup_batch(owner, params["ITEM"])
+        except Exception:
+            ws.send(json.dumps({"type": "error", "message": "Invalid installation queue"}))
+            return
+
     web_log_fd, web_log_path = tempfile.mkstemp(suffix='.log', prefix='proxmenux_web_')
     
     # Create pseudo-terminal for script execution
@@ -821,14 +843,19 @@ def script_websocket(ws, session_id):
     env = _script_env(params, web_log_path, granted)
 
     script_started_at = time.monotonic()
-    script_process = subprocess.Popen(
-        ['/bin/bash', script_path],
-        stdin=slave_fd,
-        stdout=slave_fd,
-        stderr=slave_fd,
-        preexec_fn=os.setsid,
-        env=env
-    )
+    if queue_owner:
+        env["ITEM"] = batch
+    detached = threading.Event()
+    with checkpoints(queue_owner, entries, env, detached) as descriptors:
+        script_process = subprocess.Popen(
+            ['/bin/bash', script_path],
+            stdin=slave_fd,
+            stdout=slave_fd,
+            stderr=slave_fd,
+            start_new_session=True,
+            env=env,
+            pass_fds=descriptors,
+        )
 
     # The child inherited the slave side of the PTY.  Keeping the parent's
     # duplicate open can prevent the reader from seeing EOF after the script
@@ -1026,6 +1053,9 @@ def script_websocket(ws, session_id):
     except Exception as e:
         pass
     finally:
+        # The child can outlive its launcher to finish rollback. It must
+        # never be authorized to start another app after disconnection.
+        detached.set()
         try:
             script_process.terminate()
             script_process.wait(timeout=1)

@@ -60,11 +60,15 @@ EXPECTED = {
     "guests.lxc_kernel_images": "conformant",
     "guests.lxc_privileged_docker": "conformant", "guests.lxc_partial_packages": "conformant",
     "guests.lxc_release_support": "conformant",
+    "guests.vm_empty_passwords": "unverified",
     "guests.vm_wildcard_tcp": "unverified",
     "guests.vm_nft_input": "unverified",
     "guests.vm_release_support": "conformant",
     "guests.vm_lynis_report": "conformant",
     "guests.vm_failed_services": "conformant",
+    "guests.vm_tls": "unverified",
+    "guests.vm_previous_shutdown": "unverified",
+    "guests.vm_oom_kills": "unverified",
     "guests.vm_restart_attempts": "conformant",
     "guests.privileged_containers": "conformant", "guests.qemu_without_agent": "conformant",
     "guests.autostart": "conformant", "guests.stuck_snapshots": "conformant",
@@ -250,6 +254,7 @@ class CatalogTests(unittest.TestCase):
     @patch.object(audit_vm, "_service_states", return_value={audit_lxc.FAILED: None, audit_lxc.RESTART: None})
     @patch.object(audit_vm, "_read", return_value=f"{NOW} 82 0\n")
     def test_every_check_has_a_real_fixture(self, read, services, release, inspect):
+        self.ctx.vm_tls = {200}
         self.ctx.vm_lynis = {200}
         self.ctx.vm_targets = {200: "b" * 64}
         self.ctx.files["/usr/share/distro-info/debian.csv"] = "version,release,eol\n13,2025-08-09,2099-01-01\n"
@@ -283,12 +288,49 @@ class CatalogTests(unittest.TestCase):
     def test_archive_review_skips_shared_remote_and_nonlocal_storage(self):
         store = self.ctx.storages[0]
         for extra in ({"type":"pbs"}, {"type":"nfs"}, {"shared":"1"}, {"nodes":"other"},
-                      {"disable":"1"}, {"content-dirs":"backup=other"}):
+                      {"disable":"1"}):
             self.ctx.storages = [{**store, **extra}]
             self.assertIsNone(self.result(checks._unmatched_archives))
         self.ctx.storages = [store]
         self.ctx.responses[DUMP_FS_CMD] = (0, "nfs4")
         self.assertIsNone(self.result(checks._unmatched_archives))
+
+    def test_archive_review_checks_the_configured_backup_directory(self):
+        store = self.ctx.storages[0]
+        store["path"] = "/backups/"
+        self.ctx.responses[DUMP_FS_CMD[:-1] + ("/backups/",)] = (0, "ext4")
+        custom = DUMP_FS_CMD[:-1] + ("/backups/local/archives",)
+        self.ctx.responses[DUMP_FS_CMD] = (0, "nfs4")
+        self.ctx.responses[custom] = (0, "zfs")
+        self.ctx.responses[VM_CMD] = (0, '[{"vmid":200}]')
+        self.ctx.files["/etc/pve/.vmlist"] = '{"ids":{"200":{}}}'
+        for separator in (",", ";", " "):
+            store["content-dirs"] = separator.join(("iso=images", "backup=local/archives"))
+            result = self.result(checks._unmatched_archives)
+            self.assertEqual([row["vmid"] for row in result["affected"]], [101])
+        self.ctx.responses[DUMP_FS_CMD] = (0, "ext4")
+        for remote in ("nfs4", "cifs"):
+            self.ctx.responses[custom] = (0, remote)
+            self.assertIsNone(self.result(checks._unmatched_archives))
+        self.ctx.responses[custom] = (1, "")
+        self.assertEqual(self.result(checks._unmatched_archives)["classification"], "unverified")
+        store["content-dirs"] = "iso=images"
+        self.assertEqual(self.result(checks._unmatched_archives)["classification"], "observation")
+
+    def test_archive_review_accepts_surrounding_slashes_in_overrides(self):
+        for value, subdir in (("iso=template/iso/", "dump"), ("backup=archives/", "archives"),
+                              ("backup=/other", "other"), ("iso=/images/,backup=/a/b/", "a/b")):
+            with self.subTest(value=value):
+                self.assertEqual(checks._backup_subdir({"content-dirs": value}), subdir)
+        self.ctx.storages[0]["content-dirs"] = "iso=template/iso/"
+        self.assertEqual(self.result(checks._unmatched_archives)["classification"], "conformant")
+
+    def test_archive_review_does_not_guess_bad_directory_overrides(self):
+        for value in ("backup=", "backup=/", "backup=../other", "backup=local/../x",
+                      "backup=dir,backup=other", "backup=two words", "backup"):
+            with self.subTest(value=value):
+                self.ctx.storages[0]["content-dirs"] = value
+                self.assertEqual(self.result(checks._unmatched_archives)["classification"], "unverified")
 
     def test_empty_storage_before_first_dump(self):
         self.ctx.responses[DUMP_FS_CMD] = (1, "")
@@ -926,6 +968,137 @@ class VmReleaseTests(unittest.TestCase):
                 if result["affected"]:
                     self.assertEqual(result["affected"][0]["type"], "qemu")
 
+    def test_vm_empty_passwords_keeps_only_the_status(self):
+        check = checks._vm_empty_passwords
+        self.assertIsNone(check(Context()))
+        self.run.assert_not_called()
+
+        def run(text, **extra):
+            self.run.return_value = json.dumps({"exited": 1, "exitcode": 0, "out-data": text, **extra})
+            return check(self.ctx)
+
+        self.assertEqual(run("0\n")["classification"], "conformant")
+        self.run.assert_called_once_with(
+            ["/usr/sbin/qm", "guest", "exec", "200", "--timeout", "2", "--", *audit_lxc._EMPTY],
+            888, output_bytes=1024)
+        result = run("12345\n")
+        self.assertEqual(result["classification"], "observation")
+        self.assertEqual(result["affected"][0]["reason_key"], "lxcEmptyPassword")
+        self.assertEqual(result["affected"][0]["type"], "qemu")
+        self.assertNotIn("12345", str(result))
+        for text in ("", "0", "0\n0\n", "-1\n", "private NP\n"):
+            result = run(text)
+            self.assertEqual(result["classification"], "unverified")
+            self.assertEqual(result["affected"][0]["reason_key"], "lxcEmptyPasswordUnknown")
+            self.assertNotIn("private", str(result))
+        for extra in ({"out-truncated": 1}, {"exitcode": 1}, {"err-data": "unavailable"}):
+            self.assertTrue(run("0\n", **extra)["incomplete"])
+        self.ctx.vm_targets[201] = "b" * 64
+        mixed = run("1\n")
+        self.assertTrue(mixed["incomplete"])
+        self.assertEqual(mixed["summary_params"], {"selected": "200, 201", "none": "—", "found": 1, "unread": 1})
+        self.pid.unlink()
+        self.run.reset_mock()
+        self.assertEqual(run("0\n")["classification"], "unverified")
+        self.run.assert_not_called()
+
+    def test_vm_previous_shutdown_requires_a_known_marker(self):
+        self.assertIsNone(checks._vm_previous_shutdown(Context()))
+        self.run.assert_not_called()
+        for data, expected in (("b07a249cd024414a82dd00cd181378ff\n", "warning"),
+                               ("98268866d1d54a499c4e98921d93bc40\n", "conformant"),
+                               ("39f53479d3a045ac8e11786248231fbf\n", "conformant"),
+                               ("98268866d1d54a499c4e98921d93bc40\nprivate\n", "unverified"),
+                               ("", "unverified")):
+            self.run.return_value = json.dumps({"exited": 1, "exitcode": 0, "out-data": data})
+            result = checks._vm_previous_shutdown(self.ctx)
+            self.assertEqual(result["classification"], expected)
+            self.assertNotIn("private", str(result))
+        command = self.run.call_args.args[0]
+        self.assertIn("--boot=-1", command)
+        self.assertIn("--output-fields=MESSAGE_ID", command)
+        # Each marker is matched together with the process that writes it.
+        self.assertEqual(" ".join(command[command.index("_PID=1"):]).split(" + "), [
+            "_PID=1 MESSAGE_ID=b07a249cd024414a82dd00cd181378ff",
+            "_SYSTEMD_UNIT=systemd-logind.service MESSAGE_ID=98268866d1d54a499c4e98921d93bc40",
+            "_PID=1 UNIT=shutdown.target MESSAGE_ID=39f53479d3a045ac8e11786248231fbf"])
+
+    def test_vm_tls_is_separately_selected_and_bounded(self):
+        self.assertIsNone(checks._vm_tls(self.ctx))
+        self.run.assert_not_called()
+        self.ctx.vm_tls = {200}
+        self.ctx.vm_targets[201] = "b" * 64
+        for data, expected in (("notAfter=Jan  1 00:00:00 2001 GMT\n", "warning"),
+                               ("notAfter=Feb 30 00:00:00 2001 GMT\n", "unverified"),
+                               ("notAfter=Jan  1 00:00:00 2099 GMT\n", "conformant"),
+                               ("private\n", "unverified")):
+            self.run.return_value = json.dumps({"exited": 1, "exitcode": 0, "out-data": data})
+            result = checks._vm_tls(self.ctx)
+            self.assertEqual(result["summary_params"]["selected"], "200")
+            self.assertEqual(result["classification"], expected)
+            self.assertNotIn("private", str(result))
+        command = self.run.call_args.args[0]
+        self.assertIn("/usr/bin/timeout", command)
+        self.assertIn("127.0.0.1:443", command[-1])
+        self.pid.unlink()
+        self.run.reset_mock()
+        self.assertTrue(checks._vm_tls(self.ctx)["incomplete"])
+        self.assertTrue(checks._vm_previous_shutdown(self.ctx)["incomplete"])
+        self.run.assert_not_called()
+
+    def test_vm_tls_decision_does_not_survive_expiry_or_a_new_date(self):
+        self.ctx.vm_tls = {200}
+
+        def scope(state, date):
+            self.run.return_value = json.dumps({"exited": 1, "exitcode": 0, "out-data": "data\n"})
+            with patch.object(audit_vm.audit_lxc_activity, "certificate_expiry",
+                              return_value={"state": state, "date": date}):
+                result = checks._vm_tls(self.ctx)
+            self.assertEqual(result["classification"], "warning")
+            return audit_store.finding_scope(dict(result, check_id=audit_vm.TLS))
+
+        soon = scope("soon", "2027-01-20")
+        self.assertEqual(soon, scope("soon", "2027-01-20"))
+        self.assertNotEqual(soon, scope("expired", "2027-01-20"))
+        self.assertNotEqual(soon, scope("soon", "2027-01-21"))
+
+    def test_vm_oom_is_opt_in_and_bound_to_the_running_guest(self):
+        check = checks._vm_oom_kills
+        self.assertIsNone(check(Context()))
+        self.run.assert_not_called()
+
+        def run(data, **extra):
+            self.run.return_value = json.dumps({"exited": 1, "exitcode": 0, "out-data": data, **extra})
+            return check(self.ctx)
+
+        issue = run("oom_kill 43829\n")
+        self.run.assert_called_once_with(
+            ["/usr/sbin/qm", "guest", "exec", "200", "--timeout", "2", "--",
+             "/bin/grep", "^oom_kill", "/proc/vmstat"], 888, output_bytes=16384)
+        self.assertEqual(issue["classification"], "warning")
+        self.assertEqual(issue["affected"][0]["reason_key"], "lxcOomKilled")
+        self.assertEqual(issue["affected"][0]["type"], "qemu")
+        self.assertNotIn("43829", str(issue))
+        self.assertEqual(run("oom_kill 0\n")["classification"], "conformant")
+
+        for data in ("", "oom_kill 0", "oom_kill 0\noom_kill 1\n", "oom_kill -1\n",
+                     "oom_kill 18446744073709551616\n", "oom_kill private\n"):
+            result = run(data)
+            self.assertEqual(result["classification"], "unverified")
+            self.assertEqual(result["affected"][0]["reason_key"], "lxcOomUnknown")
+            self.assertNotIn("private", str(result))
+        for extra in ({"out-truncated": 1}, {"exitcode": 1}, {"err-data": "unavailable"}):
+            self.assertTrue(run("oom_kill 0\n", **extra)["incomplete"])
+
+        self.ctx.vm_targets[201] = "b" * 64
+        mixed = run("oom_kill 1\n")
+        self.assertTrue(mixed["incomplete"])
+        self.assertEqual(mixed["summary_params"], {"selected": "200, 201", "found": 1, "unread": 1})
+        self.run.reset_mock()
+        self.pid.unlink()
+        self.assertEqual(run("oom_kill 0\n")["classification"], "unverified")
+        self.run.assert_not_called()
+
     def test_vm_restart_uses_the_same_service_snapshot(self):
         retry = "ActiveState=activating\nSubState=auto-restart\nResult=exit-code\nNRestarts=3\n"
         running = "ActiveState=active\nSubState=running\nResult=success\nNRestarts=900\n"
@@ -1089,6 +1262,9 @@ class LxcKernelTests(unittest.TestCase):
             if isinstance(self.services, Exception):
                 raise self.services
             return self.services
+        if args == list(activity._JOURNAL):
+            self.assertIn("--output-fields=MESSAGE_ID", args[-1])
+            return getattr(self, "journal", "")
         if args == list(audit_lxc._LYNIS):
             if isinstance(self.lynis, Exception):
                 raise self.lynis
@@ -1815,7 +1991,41 @@ class LxcKernelTests(unittest.TestCase):
             checks._lxc_partial_packages(self.ctx)
         self.assertNotIn("tls", self.ctx.lxc_activity["101"])
         self.assertEqual(self.ctx.lxc_activity["101"]["kills"], 0)
-        self.assertEqual(len([v for v in self.argv if "/usr/bin/env" in v]), 3)
+        self.assertEqual(len([v for v in self.argv if "/usr/bin/env" in v]), 4)
+        self.assertEqual(sum(cmd[-1] == activity._JOURNAL[-1] for cmd in self.argv), 1)
+        self.assertNotIn("journal_no_stop", self.ctx.lxc_activity["101"])
+
+    def test_activity_needs_contiguous_boot_records_to_note_a_missing_stop(self):
+        boot = "11111111-2222-3333-4444-555555555555"
+        rows = [{"__SEQNUM_ID": "a" * 32, "__SEQNUM": str(i + 100), "_BOOT_ID": "b" * 32}
+                for i in range(33)]
+        rows[-1].update(_BOOT_ID=boot.replace("-", ""), MESSAGE_ID=activity._JOURNAL_START)
+
+        def data(records):
+            return boot + "\n" + "".join(json.dumps(row) + "\n" for row in records)
+
+        def signal(text):
+            return activity._missing_stop(101, lambda *args: text, self.ctx._check_deadline)
+
+        self.journal = data(rows)
+        self.ctx.lxc_activity = {"101": None}
+        self.ctx.lxc_tls = set()
+        with patch.object(activity, "_instance", return_value=("instance", 456)), patch.object(
+                activity, "_start_info", return_value={}), patch.object(activity, "_kills", return_value=0):
+            checks._lxc_kernel_images(self.ctx)
+        self.assertIs(self.ctx.lxc_activity["101"]["journal_no_stop"], True)
+        self.assertNotIn(boot, json.dumps(self.ctx.lxc_activity))
+        for bad in (self.journal[:-1], data(rows[1:]), data(rows[:-1]), self.journal + "extra\n",
+                    self.journal.replace('{', '{"__SEQNUM":"1",', 1),
+                    self.journal.replace("__SEQNUM", "noSeqNum"),
+                    self.journal.replace(boot, "0" * 36), self.journal.replace("11111111-", "11111112-"),
+                    self.journal.replace(activity._JOURNAL_START, "c" * 32)):
+            self.assertFalse(signal(bad))
+        for change in ({"MESSAGE_ID": activity._JOURNAL_STOP}, {"__SEQNUM": "99"},
+                       {"__SEQNUM_ID": "c" * 32}, {"_BOOT_ID": "d" * 32}, {"MESSAGE_ID": ["unknown"]}):
+            self.assertFalse(signal(data([*rows[:20], {**rows[20], **change}, *rows[21:]])))
+        with patch.object(audit_lxc.native, "bounded_run", side_effect=activity.ProbeError("timeout")):
+            self.assertFalse(activity._missing_stop(101, audit_lxc._read, self.ctx._check_deadline))
 
     def test_activity_expiry_and_fixed_guest_command(self):
         deadline = self.ctx._check_deadline
@@ -1850,8 +2060,8 @@ class LxcKernelTests(unittest.TestCase):
         with patch.object(activity, "_instance", side_effect=[("one", 123), ("two", 456), None]), patch.object(
                 activity, "_start_info", return_value={}), patch.object(
                 activity, "_kills", return_value=None):
-            for _ in range(2):
-                self.assertIsNone(activity.sample(101, "", self.fail, False, self.ctx._check_deadline))
+            self.assertIsNone(activity.sample(101, "", audit_lxc._read, False, self.ctx._check_deadline))
+            self.assertIsNone(activity.sample(101, "", self.fail, False, self.ctx._check_deadline))
         with patch.object(activity.guest_exec, "status", return_value=(True, "123")), patch.object(
                 Path, "read_bytes", return_value=b"123 (a) b) S " + b"0 " * 18 + b"456 789"):
             self.assertEqual(activity._instance(101, self.ctx._check_deadline),

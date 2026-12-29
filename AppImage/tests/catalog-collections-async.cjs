@@ -388,7 +388,7 @@ test('all nine languages have loading, read error and specific delete error', ()
   for (const locale of locales) {
     const catalog = JSON.parse(fs.readFileSync(path.join(root, 'messages', locale, 'common.json'), 'utf8')).catalog
     for (const key of ['title', 'check', 'remove', 'help', 'empty', 'unavailable', 'failed', 'full',
-      'custom', 'unattended', 'addCustom', 'addUnattended', 'customHelp', 'unattendedHelp', 'installSection', 'installAll', 'changed']) {
+      'selectApps', 'selectAll', 'noneEligible', 'custom', 'unattended', 'addCustom', 'addUnattended', 'customHelp', 'unattendedHelp', 'installSection', 'installAll', 'changed']) {
       assert.ok(catalog.later[key]?.trim(), locale + ' lacks catalog.later.' + key)
     }
     const collections = catalog.collections
@@ -408,14 +408,15 @@ function queueFixture(fetchApi) {
   let stateIndex, refIndex, effectIndex
   const scope = {
     React: { createElement: (type, props, ...children) => ({ type, props: { ...props, children } }) },
-    Button: 'Button', QueueError: 'QueueError', ItemIcon: 'ItemIcon', Check: 'Check',
+    ArrowUp: 'ArrowUp', ArrowDown: 'ArrowDown', Button: 'Button', QueueError: 'QueueError', ItemIcon: 'ItemIcon', Check: 'Check',
     InstalledOciContext: {}, useContext: () => ({ status: new Set() }),
-    useT: () => key => key, fetchApi, window, document: new EventTarget(), AbortController,
+    useT: () => key => key, fetchApi, window, document: new EventTarget(), AbortController, URLSearchParams,
     useState(initial) {
       const index = stateIndex++
       if (!(index in values)) values[index] = initial
       return [values[index], value => { values[index] = typeof value === 'function' ? value(values[index]) : value }]
     },
+    QueueStartup: 'QueueStartup',
     useRef(initial) { return refs[refIndex++] ??= { current: initial } },
     useEffect(callback, deps) {
       const index = effectIndex++, previous = effects[index]
@@ -424,7 +425,7 @@ function queueFixture(fetchApi) {
       effects[index] = { deps, cleanup: callback() }
     },
   }
-  const names = ['useInstallLater', 'InstallerQueue', 'QueueToggle']
+  const names = ['queueModes', 'useInstallLater', 'InstallerQueue', 'QueueToggle']
   const program = names.map(name => tree.statements.find(
     node => ts.isFunctionDeclaration(node) && node.name?.text === name).getText(tree)).join('\n')
   vm.runInContext(transpile(program, { jsx: ts.JsxEmit.React }), vm.createContext(scope))
@@ -433,19 +434,43 @@ function queueFixture(fetchApi) {
       stateIndex = refIndex = effectIndex = 0
       return scope.useInstallLater(enabled, reviewing, terminal)
     },
-    queue(queue, onRun) {
+    queue(queue, onRun, blocked = false, attempts = []) {
       stateIndex = refIndex = effectIndex = 0
       const items = ['a','b','c','d'].map(id => ({key: 'oci:' + id, id, kind: 'oci'}))
-      return scope.InstallerQueue({ queue, items, onRun })
+      return scope.InstallerQueue({ queue, items, onRun, blocked, attempts })
     },
     toggle(queue, sheet = false) {
       stateIndex = refIndex = effectIndex = 0
       return scope.QueueToggle({queue, sheet, item: {key:'oci:a', id:'a', kind:'oci'}})
     },
+    modes: scope.queueModes,
     focus: () => window.dispatchEvent(new Event('focus')),
     close: () => effects.forEach(effect => effect.cleanup?.()),
   }
 }
+
+test('paused and interrupted queues require manual review before any section starts', () => {
+  const f = queueFixture()
+  const entries = [{ mode: 'custom', id: 1, item_key: 'oci:a', status: 'needs_input' }]
+  const view = f.queue({ entries, request: assert.fail, busy: false, error: '' }, assert.fail, true)
+  for (const label of ['catalog.later.installAll', 'catalog.later.installSection']) {
+    const button = queueButtons(view, label)[0]
+    assert.equal(button.props.disabled, true)
+    button.props.onClick()
+  }
+  f.close()
+})
+
+test('queue history and results are translated in all catalog languages', () => {
+  for (const locale of ['de', 'en', 'es', 'fr', 'it', 'pt', 'ru', 'sk', 'sv']) {
+    const { catalog } = JSON.parse(fs.readFileSync(path.join(root, 'messages', locale, 'common.json'), 'utf8'))
+    assert.match(catalog.later.installerExit, /\{code\}/)
+    for (const key of ['profile', 'inherit', 'profileHelp', 'startup', 'recipeDefault', 'startupHelp', 'startupReload',
+      'history', 'pause', 'paused', 'resume', 'running', 'completed', 'failure', 'cancelled', 'interrupted']) {
+      assert.ok(catalog.later[key]?.trim(), locale + ' lacks catalog.later.' + key)
+    }
+  }
+})
 
 test('install later rechecks the queue on terminal close and retries only after user input', async () => {
   const row = { id: 8, item_key: 'oci:a', mode: 'custom', status: 'needs_input' }
@@ -497,6 +522,49 @@ test('a late read never overwrites a new review, even if the request ignores abo
   f.close()
 })
 
+test('retry checks just the chosen app and never launches a neighbor or replacement', async () => {
+  const prior = { id: 1, item_key: 'oci:a', mode: 'custom', status: 'unavailable' }
+  const target = { id: 2, item_key: 'oci:b', mode: 'custom', status: 'needs_input' }
+  const next = { id: 3, item_key: 'oci:c', mode: 'custom', status: 'needs_input' }
+  const attempt = { app: 'b', mode: 'custom', result: 'failed' }
+  for (const [result, dismiss, expected] of [
+    [[prior, next], false, []], // inventory confirmed the target is already installed
+    [[prior, { ...target, id: 4 }, next], false, []],
+    [[{ ...target, item_key: 'oci:d' }], false, []],
+    [[{ ...target, mode: 'unattended' }], false, []],
+    [[{ ...target, status: 'unavailable' }], false, []],
+    [null, false, []], [[target], true, []],
+    [[prior, target, next], false, ['custom:b']],
+  ]) {
+    const f = queueFixture()
+    const starts = []
+    let checks = 0
+    const queue = { entries: [prior, target, next], busy: false, error: '', request(action) {
+      assert.equal(action.check, true)
+      checks++
+      return Promise.resolve(result)
+    } }
+    const render = (blocked, attempts) => f.queue(queue, (_, batch) => starts.push(batch), blocked, attempts)
+    const buttons = (blocked, attempts) => queueButtons(render(blocked, attempts), 'actions.retry')
+    assert.equal(buttons(false, [attempt]).length, 1, 'a failed app needs an individual retry action')
+    assert.equal(buttons(false, [{ ...attempt, app: 'a' }])[0].props.disabled, true)
+    assert.equal(buttons(false, [{ ...attempt, result: 'completed' }, attempt]).length, 0)
+    assert.equal(buttons(false, [{ ...attempt, mode: 'unattended' }]).length, 0)
+    assert.equal(buttons(true, [{ ...attempt, result: 'interrupted' }])[0].props.disabled, true)
+    assert.equal(buttons(false, [{ ...attempt, result: 'cancelled' }])[0].props.disabled, false)
+    const view = render(false, [attempt])
+    assert.equal(queueButtons(view, 'catalog.later.installSection')[0].props.disabled, true)
+    const retries = queueButtons(view, 'actions.retry')
+    assert.equal(retries.length, 1)
+    retries[0].props.onClick()
+    if (dismiss) f.close()
+    await flush()
+    assert.equal(checks, 1)
+    assert.deepEqual(starts, expected)
+    f.close()
+  }
+})
+
 test('starting requires the same checked entry and cannot reopen a dismissed queue', async () => {
   const row = { id: 9, item_key: 'oci:a', mode: 'custom', status: 'needs_input' }
   const starts = []
@@ -533,6 +601,21 @@ function queueButtons(view, label) {
   visit(view)
   return buttons
 }
+
+test('moving an app sends only the ordered neighbors of its own mode', () => {
+  const entries = ['a', 'b', 'c'].map((slug, id) => ({
+    id: id + 1, item_key: 'oci:' + slug, mode: id % 2 ? 'custom' : 'unattended', status: 'needs_input',
+  }))
+  const f = queueFixture()
+  const calls = []
+  const view = f.queue({ entries, request: action => calls.push(JSON.stringify(action)) }, assert.fail)
+  const controls = queueButtons(view).filter(x => x.props['aria-label']?.startsWith('pveAccounts.move'))
+  assert.deepEqual(controls.map(x => x.props.disabled), [true, false, false, true])
+  controls[1].props.onClick()
+  controls[2].props.onClick()
+  assert.deepEqual(calls, ['{"swap":[1,3]}', '{"swap":[1,3]}'])
+  f.close()
+})
 
 test('install all and each section preserve order and reject stale batches', async () => {
   const entries = ['a', 'b', 'c', 'd'].map((slug, id) => ({
@@ -585,4 +668,23 @@ test('OCI picker prefers custom, details respect mode support and existing rows 
     assert.deepEqual(actions.at(-1), {remove:44})
     f.close()
   }
+})
+
+test('collection preview preserves saved order, limits lookups and fails closed on mixed results', async () => {
+  const keys = Array.from({length: 103}, (_, i) => 'oci:app' + i)
+  const batches = []
+  let reverse = false
+  const f = queueFixture(async url => {
+    const batch = new URL(url, 'https://example.test').searchParams.getAll('item')
+    batches.push(batch.length)
+    if (reverse) batch.reverse()
+    return {items: batch.map(key => ({ key, status: key === keys[0] ? 'installed' : 'needs_input',
+      queue_modes: key === keys[55] ? ['unattended'] : ['custom'] }))}
+  })
+  const modes = await f.modes(keys)
+  assert.deepEqual(batches, [50, 50, 3])
+  assert.deepEqual([...modes.keys()], keys)
+  assert.deepEqual(keys.filter(key => modes.get(key).includes('custom')), keys.filter((_, i) => i !== 0 && i !== 55))
+  reverse = true
+  await assert.rejects(f.modes(keys))
 })

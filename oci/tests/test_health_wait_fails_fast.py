@@ -54,6 +54,37 @@ class PythonChecks(unittest.TestCase):
                 transaction.healthcheck(900, {}, check=dict(HTTP))
         probe.assert_called_once()
 
+    def test_running_check_samples_the_end_of_the_wait_after_modify_and_restore(self):
+        for modified, message in ((True, "after the change"), (False, "restored service stopped")):
+            for seconds in (0, 1, 4):
+                with self.subTest(modified=modified, seconds=seconds):
+                    elapsed = 0
+
+                    def sleep(delay):
+                        nonlocal elapsed
+                        elapsed += delay
+
+                    def status(*args):
+                        self.assertEqual(args, ("pct", "status", "900"))
+                        return b"status: running" if elapsed < seconds else b"status: stopped"
+
+                    with patch.object(transaction, "run", status), patch.object(transaction, "init_ended", return_value=False), \
+                            patch.object(transaction.time, "sleep", sleep), patch.object(transaction.time, "monotonic", lambda: elapsed):
+                        with self.assertRaisesRegex(ValueError, message):
+                            transaction.healthcheck(900, {}, check={"type": "running", "stability_seconds": seconds},
+                                                    modified=modified)
+                    self.assertEqual(elapsed, seconds)
+
+    def test_running_check_confirms_lxc_state_when_pct_still_says_running(self):
+        for state in ("STOPPING", "RUNNING", None):
+            with self.subTest(state=state), patch.object(transaction, "run", fake_run(state, [])):
+                check = {"type": "running", "stability_seconds": 0}
+                if state == "STOPPING":
+                    with self.assertRaisesRegex(ValueError, "restored service stopped"):
+                        transaction.healthcheck(900, {}, check=check)
+                else:
+                    self.assertIsNone(transaction.healthcheck(900, {}, check=check))
+
     def test_a_modified_container_is_not_called_restored(self):
         clock = iter(range(0, 10000))
         for check, run, expected in (
@@ -126,6 +157,30 @@ def shell(lxc_state):
 
 
 class InstallerChecks(unittest.TestCase):
+    def test_startup_checks_observe_a_stop_during_the_last_sleep(self):
+        for name, duration in (("first_start_steady", 5), ("running_check", 0), ("running_check", 3)):
+            function = re.search(rf"^{name}\(\) \{{\n.*?^\}}\n", INSTALLER, re.M | re.S).group(0)
+            for stop in (duration, duration + 1):
+                with self.subTest(name=name, duration=duration, stop=stop):
+                    script = function + """
+VMID=900 RUNTIME_CONSOLE_LOG="" READY_STOPPED=0
+translate() { printf '%s' "$1"; }
+msg_info() { :; }; oci_uncaught_output() { :; }; oci_log() { :; }
+container_is_running() { (( elapsed < stop )); }
+date() { echo "$elapsed"; }
+sleep() { elapsed=$((elapsed + $1)); SECONDS=$elapsed; }
+unset SECONDS
+RC_STABILITY=$1 stop=$2 elapsed=0 SECONDS=0
+if "$3"; then echo "ok $elapsed"; else echo "failed $elapsed $READY_ERROR"; fi
+"""
+                    result = subprocess.run(["bash", "-euc", script, "_", str(duration), str(stop), name],
+                                            capture_output=True, check=True, text=True, timeout=5)
+                    if stop == duration:
+                        self.assertIn(f"failed {duration} ", result.stdout)
+                        self.assertIn("stopped", result.stdout)
+                    else:
+                        self.assertEqual(result.stdout.strip(), f"ok {duration}")
+
     def test_the_installer_sees_the_end_of_the_application(self):
         self.assertEqual(shell("STOPPING"), "stopped")
         self.assertEqual(shell("STOPPED"), "stopped")

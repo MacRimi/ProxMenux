@@ -12,8 +12,8 @@
 # Dispatcher for the post-installation options: Automated
 # (zero-prompt baseline), Customizable (checklist per category)
 # and Uninstall Optimizations (reverse any previously applied
-# change). Also exposes two community post-install scripts
-# (Proxmox VE Post Install and Microcode) via wget | bash.
+# change). Also offers Community Scripts for post-install and
+# microcode on Proxmox VE and Proxmox Backup Server.
 # ==========================================================
 
 LOCAL_SCRIPTS="/usr/local/share/proxmenux/scripts"
@@ -235,14 +235,32 @@ run_updates_dialog() {
 }
 
 
+# Only the downloaded script runs in the child shell. Leave its stdin
+# attached to the terminal and keep the translated pause in this menu.
+run_community_script() {
+    local url="$1" content status=0
+    if ! content=$(curl -fsSL --connect-timeout 5 --max-time 60 "$url") || [[ -z "${content//[[:space:]]/}" ]]; then
+        msg_error "$(translate "Error: Failed to download the script.")"
+        status=1
+    else
+        bash -c "$content" || status=$?
+        if (( status != 0 )); then
+            msg_error "$(translate "The installation ended with exit code") $status"
+        fi
+    fi
+    msg_success "$(translate 'Press ENTER to continue...')"
+    read -r _
+    return "$status"
+}
+
 declare -a COMMUNITY_SCRIPTS=(
-    "Proxmox VE Post Install|Community Scripts|bash -c \"\$(wget -qLO - https://raw.githubusercontent.com/community-scripts/ProxmoxVE/main/tools/pve/post-pve-install.sh); msg_success \\\"\$(translate 'Press ENTER to continue...')\\\"; read -r _\""
-    "Proxmox VE Microcode|Community Scripts|bash -c \"\$(wget -qLO - https://raw.githubusercontent.com/community-scripts/ProxmoxVE/main/tools/pve/microcode.sh); msg_success \\\"\$(translate 'Press ENTER to continue...')\\\"; read -r _\""
+    "Proxmox VE Post Install|Community Scripts|run_community_script https://raw.githubusercontent.com/community-scripts/ProxmoxVE/main/tools/pve/post-pve-install.sh"
+    "Proxmox VE Microcode|Community Scripts|run_community_script https://raw.githubusercontent.com/community-scripts/ProxmoxVE/main/tools/pve/microcode.sh"
 )
 if [[ "$PMX_ON_PBS" == true ]]; then
     COMMUNITY_SCRIPTS=(
-        "Proxmox Backup Server Post Install|Community Scripts|bash -c \"\$(wget -qLO - https://raw.githubusercontent.com/community-scripts/ProxmoxVE/main/tools/pve/post-pbs-install.sh); msg_success \\\"\$(translate 'Press ENTER to continue...')\\\"; read -r _\""
-        "Proxmox Backup Server Microcode|Community Scripts|bash -c \"\$(wget -qLO - https://raw.githubusercontent.com/community-scripts/ProxmoxVE/main/tools/pve/pbs-microcode.sh); msg_success \\\"\$(translate 'Press ENTER to continue...')\\\"; read -r _\""
+        "Proxmox Backup Server Post Install|Community Scripts|run_community_script https://raw.githubusercontent.com/community-scripts/ProxmoxVE/main/tools/pve/post-pbs-install.sh"
+        "Proxmox Backup Server Microcode|Community Scripts|run_community_script https://raw.githubusercontent.com/community-scripts/ProxmoxVE/main/tools/pve/pbs-microcode.sh"
     )
 fi
 

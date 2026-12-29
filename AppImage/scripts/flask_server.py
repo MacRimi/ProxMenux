@@ -132,7 +132,7 @@ from flask_zfs_boot_routes import zfs_boot_bp  # noqa: E402
 from flask_lxc_removal_routes import lxc_removal_bp, reconcile_link_detachments  # noqa: E402
 from flask_vm_backup_routes import active_vzdump  # noqa: E402
 from guest_backup_archives import (BUILTIN_BACKUP_TYPES, BackupArchiveError, compare_guest_backup, delete_guest_backups,
-                                   guest_backup_deletion_status, package_history)  # noqa: E402
+                                   guest_backup_deletion_status, package_history, changed_files)  # noqa: E402
 from notification_manager import notification_manager, resolve_notification_hostname  # noqa: E402
 from notification_templates import health_linked_event  # noqa: E402
 import post_install_versions  # noqa: E402  — Sprint 12A: detect post-install function updates
@@ -13845,6 +13845,16 @@ def api_compare_vm_backup(vmid):
 @app.route('/api/vms/<int:vmid>/backups/packages', methods=['GET'])
 @require_admin_scope
 def api_backup_packages(vmid):
+    return _backup_history(vmid, package_history)
+
+
+@app.route('/api/vms/<int:vmid>/backups/changed-files', methods=['GET'])
+@require_admin_scope
+def api_backup_changed_files(vmid):
+    return _backup_history(vmid, changed_files)
+
+
+def _backup_history(vmid, read):
     """Use the same signed-in administrator requirement as the LXC Files tab."""
     if not (getattr(g, 'identity', None) or {}).get('username'):
         return jsonify({'error': 'Sign in as an administrator'}), 403
@@ -13852,7 +13862,7 @@ def api_backup_packages(vmid):
         args = request.args
         if request.method != 'GET' or set(args) != {'storage', 'volid'} or any(len(args.getlist(k)) != 1 for k in args):
             raise BackupArchiveError("Invalid backup selection")
-        response = jsonify(package_history(vmid, **args.to_dict()))
+        response = jsonify(read(vmid, **args.to_dict()))
     except BackupArchiveError as error:
         response = jsonify({'error': str(error)})
         response.status_code = error.code
@@ -15033,6 +15043,56 @@ def api_catalog_collections():
     import catalog_collections
     try:
         return jsonify({'collections': catalog_collections.list_collections(_catalog_collections_owner())})
+    except catalog_collections.CollectionError as e:
+        return _catalog_collections_error(e)
+    except Exception:
+        return _catalog_collections_internal_error()
+
+
+@app.route('/api/catalog/collections/queue-startup', methods=['GET', 'PUT'])
+@require_auth
+def api_catalog_queue_startup():
+    from jwt_middleware import permission_error
+    import catalog_collections
+    import catalog_queue_history
+    for need, areas in [('view', ('menux',)), ('execute', ())]:
+        error = permission_error(need, areas)
+        if error is not None:
+            return error
+    try:
+        action = _catalog_collections_payload() if request.method == 'PUT' else None
+        owner = _catalog_collections_owner()
+        if not request.args:
+            choices = catalog_queue_history.startup(owner, action)
+        elif set(request.args) == {"entry"} and len(request.args.getlist("entry")) == 1:
+            choices = catalog_queue_history.app_profile(owner, request.args["entry"], action)
+        else:
+            raise catalog_collections.CollectionError("invalid_body")
+        response = jsonify({'startup': choices})
+        response.headers['Cache-Control'] = 'no-store'
+        return response
+    except catalog_collections.CollectionError as e:
+        return _catalog_collections_error(e)
+    except Exception:
+        return _catalog_collections_internal_error()
+
+
+@app.route('/api/catalog/collections/queue-history', methods=['GET', 'PUT'])
+@require_auth
+def api_catalog_queue_history():
+    from jwt_middleware import permission_error
+    import catalog_collections
+    import catalog_queue_history
+    for need, areas in [('view', ('menux',)), ('execute', ())]:
+        error = permission_error(need, areas)
+        if error is not None:
+            return error
+    try:
+        action = _catalog_collections_payload() if request.method == 'PUT' else None
+        rows = catalog_queue_history.history(_catalog_collections_owner(), action)
+        response = jsonify({'history': rows})
+        response.headers['Cache-Control'] = 'no-store'
+        return response
     except catalog_collections.CollectionError as e:
         return _catalog_collections_error(e)
     except Exception:

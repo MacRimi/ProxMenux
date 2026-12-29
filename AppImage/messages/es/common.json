@@ -1,6 +1,9 @@
 {
   "catalog": {
     "later": {
+      "selectApps": "Seleccionar aplicaciones OCI para la cola",
+      "selectAll": "Seleccionar todas",
+      "noneEligible": "No hay más aplicaciones compatibles con la cola personalizada.",
       "title": "Instalar más tarde",
       "help": "Al instalar todo, primero se ejecutan las instalaciones personalizadas. Si cancelas o hay un fallo, las aplicaciones pendientes siguen en la cola.",
       "custom": "Instalación personalizada",
@@ -8,7 +11,24 @@
       "addCustom": "Añadir a la cola personalizada",
       "addUnattended": "Añadir a la cola desatendida",
       "customHelp": "Configura todas las aplicaciones de esta sección antes de iniciar la primera instalación.",
-      "unattendedHelp": "Tras confirmar, estas aplicaciones se instalan con los valores predeterminados sin pedir más datos.",
+      "startup": "Arranque de aplicaciones desatendidas",
+      "recipeDefault": "Valor predeterminado de la aplicación",
+      "profile": "Perfil de la aplicación",
+      "inherit": "Usar ajustes de la cuenta",
+      "profileHelp": "Guarda estos ajustes para futuras instalaciones desatendidas de esta aplicación en este nodo. Deja la CPU y la RAM en blanco para usar los valores predeterminados de la aplicación.",
+      "startupHelp": "Estas opciones se guardan para todas las instalaciones desatendidas de tu cuenta en este nodo. Revisa los valores finales en la terminal antes de instalar.",
+      "startupReload": "Los ajustes pueden haber cambiado. Vuelve a cargarlos antes de editar.",
+      "unattendedHelp": "Tras confirmar, se usan los valores predeterminados de cada aplicación y los ajustes de arranque que hayas guardado.",
+      "installerExit": "Código de salida del instalador {code}",
+      "history": "Historial de la cola",
+      "pause": "Pausar después de esta aplicación",
+      "paused": "Cola en pausa. Revisa las aplicaciones pendientes antes de continuar.",
+      "resume": "Reanudar para revisar",
+      "running": "En curso",
+      "completed": "Completada",
+      "failure": "Fallida",
+      "cancelled": "Cancelada",
+      "interrupted": "Interrumpida",
       "installSection": "Instalar esta sección",
       "installAll": "Instalar todo",
       "changed": "La cola ha cambiado. Revísala antes de volver a empezar.",
@@ -1646,7 +1666,11 @@
       "title": "Archivos",
       "vmTitle": "Diario de la VM",
       "vmHint": "Selecciona journalctl para leer el diario de Linux mediante el agente QEMU. Los registros pueden contener datos sensibles.",
+      "board": "Registros de las VM y los LXC",
+      "boardHint": "Selecciona hasta cuatro LXC o VM Linux en ejecución. Las VM necesitan el agente QEMU. Solo se leen los registros seleccionados. Pueden contener datos sensibles.",
       "vmSelect": "Aún no se han leído registros de la VM.",
+      "nearbyTasks": "Tareas de PVE próximas en el tiempo",
+      "nearbyHint": "Hasta 16 tareas locales finalizadas recientemente con el mismo VMID. El símbolo # indica la línea visible más cercana del diario durante la tarea o hasta 5 minutos antes o después. La coincidencia temporal no demuestra la causa. Los relojes pueden diferir y los VMID se pueden reutilizar.",
       "vmError": "Diario no disponible. Comprueba que la VM esté en ejecución, que el agente QEMU permita guest-exec y que journalctl esté instalado. Actualiza para volver a intentarlo.",
       "hint": "Vista de solo lectura de algunos archivos y registros del sistema.",
       "select": "Elige un archivo para ver su contenido. Puedes plegar las carpetas.",
@@ -1661,12 +1685,30 @@
       "next": "Coincidencia siguiente",
       "editCopy": "Editar copia",
       "browse": "Explorar /etc",
+      "history": "Versiones anteriores",
+      "historyHint": "Elige uno de los últimos 10 backups vinculados a este archivo para compararlo. El archivo solo se sustituye al guardar. Se omiten los backups antiguos sin ruta.",
       "configHint": "Solo para LXC sin privilegios con Python 3. Edita archivos UTF-8 completos de hasta 64 KiB (.conf, .cfg, .ini, .toml). Cada vez que guardes se crea un backup en /root. Los servicios no se reinician.",
+      "filterFolder": "Filtrar nombres en esta carpeta",
       "configError": "No se puede abrir esta ruta. Comprueba el contenedor, Python 3, el tipo de archivo y los permisos.",
       "confirmSave": "¿Reemplazar {path} como root en el CT {vmid}?",
       "saved": "Guardado. La versión anterior está en {backup}.",
       "saveError": "No se ha podido confirmar el guardado. Comprueba el archivo y los backups en /root antes de reintentar.",
+      "pbs": "Comparar con PBS",
+      "pbsCurrent": "Archivo abierto",
+      "pbsPair": "Elige otro backup para comparar el archivo sin cambiar el borrador.",
+      "pbsEqual": "Ambos backups contienen el mismo texto.",
+      "pbsHint": "Elige una instantánea para cargar el archivo como borrador. Revísalo antes de confirmar Guardar. El LXC sigue en marcha.",
+      "pbsEmpty": "No hay backups de PBS compatibles para este LXC.",
+      "pbsError": "No se pudo leer el backup. Comprueba el acceso a PBS, la identidad del LXC y si el archivo existe en la misma ruta del sistema raíz.",
+      "pbsSame": "El archivo coincide con la versión abierta.",
       "copyHint": "Puedes editar hasta las primeras 200 líneas sin filtros. El LXC no cambia. Descarga tu copia antes de salir.",
+      "explorer": "Explorador de archivos LXC",
+      "choose": "Elige un LXC en ejecución",
+      "refreshGuests": "Actualizar contenedores",
+      "noContainers": "No hay LXC en ejecución.",
+      "pageHint": "Elige un contenedor para ver los archivos y registros disponibles. Cierra las pestañas del editor antes de cambiar de contenedor.",
+      "inventoryError": "No se pudo cargar la lista de contenedores.",
+      "goLine": "Ir a la línea",
       "exact": "Buscar texto exacto",
       "with": "Reemplazar por",
       "replaceOne": "Reemplazar selección",
@@ -1680,6 +1722,7 @@
       "download": "Descargar líneas visibles",
       "noLines": "No hay líneas que mostrar.",
       "first": "Hasta las primeras 200 líneas",
+      "confirmExport": "¿Descargar las entradas visibles del registro en JSON? Revisa si hay datos sensibles antes de compartir el archivo.",
       "journal": "Registro del sistema · hasta las últimas 200 entradas",
       "last": "Hasta las últimas 200 líneas"
     },
@@ -1734,6 +1777,11 @@
       "comparePairHint": "Consulta los cambios desde este backup hasta la configuración actual u otro backup. Solo se comparan algunas opciones de Proxmox. Se excluyen los archivos y el contenido de los discos.",
       "compareSame": "No hay diferencias en las opciones comparadas.",
       "compareChanged": "La selección ha cambiado o pertenece a otra máquina. Actualiza la lista y vuelve a intentarlo.",
+      "fileHistory": "Consultar fechas de /etc",
+      "fileHint": "Requiere un LXC Debian o Ubuntu sin privilegios, en ejecución y con Python 3. Muestra hasta 100 archivos .conf, .cfg, .ini y .toml de root modificados tras este backup en el montaje raíz. Solo compara fechas. No detecta archivos borrados ni cambios que conserven la fecha.",
+      "fileError": "No se pudo consultar /etc. Comprueba el backup, el tipo y el estado del LXC y la instalación de Python 3.",
+      "fileEmpty": "No se encontraron fechas posteriores entre los archivos revisados.",
+      "fileLimit": "Resultados parciales. Se alcanzó un límite o se omitieron algunas entradas.",
       "packageHistory": "Leer cambios de paquetes",
       "packageHint": "En un LXC Debian o Ubuntu en ejecución, consulta en dpkg.log hasta las últimas 200 operaciones de paquetes posteriores a este backup. El registro puede estar incompleto.",
       "packageError": "No se pudo leer el historial. Comprueba el tipo de LXC, la identidad del backup y la disponibilidad del registro.",
@@ -3217,6 +3265,12 @@
         "node_disconnect": "Contacto con nodo del clúster perdido",
         "node_reconnect": "Contacto con nodo del clúster restablecido",
         "system_startup": "Informe de inicio del sistema",
+        "ups_onbatt": "SAI funcionando con batería",
+        "ups_online": "SAI de nuevo con alimentación de red",
+        "ups_lowbatt": "Batería baja del SAI",
+        "ups_commbad": "Comunicación perdida con el SAI",
+        "ups_replbatt": "El SAI necesita un cambio de batería",
+        "ups_fsd": "Apagado forzado en curso por el SAI",
         "system_shutdown": "Sistema apagándose",
         "system_reboot": "Reinicio del sistema",
         "system_restore_completed": "Restauración del host completada",
@@ -3237,6 +3291,9 @@
         "update_summary": "Actualizaciones de paquetes del host",
         "pve_update": "Actualización de Proxmox VE disponible",
         "update_complete": "Actualización del host completada",
+        "oci_queue_started": "Cola OCI iniciada",
+        "oci_queue_completed": "Aplicación OCI de la cola instalada",
+        "oci_queue_failed": "Error al instalar una aplicación OCI de la cola",
         "oci_update_completed": "Aplicación OCI actualizada",
         "oci_update_failed": "Actualización de aplicación OCI fallida",
         "oci_recreate_completed": "Aplicación OCI recreada",
@@ -7478,6 +7535,11 @@
     }
   },
   "audit": {
+    "batch": {
+      "title": "Fail2ban en varios LXC",
+      "notice": "Consulta primero el estado. Solo se solicitará la instalación en los LXC que aparezcan en la confirmación.",
+      "readOnly": "Solo lectura. Los cambios requieren un LXC sin privilegios."
+    },
     "tools": {
       "title": "Herramientas de LXC",
       "notice": "Los administradores con sesión iniciada pueden consultar cada LXC de Debian o Ubuntu por separado. Solo las acciones confirmadas aplican cambios. Actualiza cada fila para ver los resultados actuales. Los cambios requieren un LXC sin privilegios con systemd.",
@@ -7487,6 +7549,12 @@
       "enable": "Activar el temporizador de Lynis",
       "disable": "Desactivar el temporizador de Lynis",
       "schedule": "El cambio afecta a lynis.timer ahora y al arrancar. El horario se define en el contenedor. Al desactivarlo, el análisis en curso continúa.",
+      "scan": "Ejecutar Lynis ahora",
+      "scanHint": "Se iniciará lynis.service una vez sin cambiar su temporizador. El análisis puede tardar varios minutos y sustituye el informe local.",
+      "scanning": "Análisis en curso",
+      "idle": "En reposo",
+      "noService": "Servicio de Lynis no disponible",
+      "scanFailed": "Consulta journalctl -u lynis.service en el LXC.",
       "active": "Activo y habilitado",
       "inactive": "Inactivo y deshabilitado",
       "partial": "Revisa la configuración de arranque",
@@ -7665,6 +7733,11 @@
         "lxcLynisMissing": "No se encontró el informe de Lynis",
         "lxcLynisOld": "El informe de Lynis está desactualizado",
         "lxcLynisUnknown": "No se pudo verificar el informe de Lynis",
+        "vmMissingShutdown": "Arranque registrado sin marca de apagado",
+        "vmShutdownUnknown": "Arranque anterior no disponible",
+        "vmTlsExpired": "TLS caducado · {date}",
+        "vmTlsSoon": "TLS caduca en 30 días o menos · {date}",
+        "vmTlsUnknown": "Caducidad TLS desconocida",
         "lxcOomKilled": "Se ha terminado un proceso por falta de memoria",
         "lxcOomUnknown": "No se pudo leer el contador de procesos terminados por falta de memoria",
         "lxcStopped": "Contenedor apagado. Sin evaluar.",
@@ -8057,6 +8130,14 @@
             "evaluationFailed": "No se pudo evaluar la comprobación"
           }
         },
+        "vm_empty_passwords": {
+          "title": "Contraseñas vacías en las VM",
+          "rationale": "Cuenta las entradas que passwd marca como NP dentro de la VM. Excluye las contraseñas bloqueadas. No se muestran nombres de cuenta ni se intenta iniciar sesión.",
+          "summary": {
+            "result": "VM {selected} · Total con contraseñas vacías {found} · Sin coincidencias en las VM {none} · Sin verificar {unread}",
+            "evaluationFailed": "No se pudo evaluar la comprobación"
+          }
+        },
         "vm_wildcard_tcp": {
           "title": "Servicios TCP en todas las interfaces de las VM",
           "rationale": "Consulta los sockets TCP locales con ss. Escuchar en todas las interfaces no implica que se pueda acceder desde fuera. No se guardan direcciones ni puertos.",
@@ -8142,6 +8223,30 @@
           "rationale": "Se muestran el índice de seguridad, el número de avisos y la antigüedad del informe. Se aplica el mismo límite de antigüedad que en el host. Si no hay informes, la comprobación no se aplica.",
           "summary": {
             "result": "LXC {selected} · Índice/avisos/antigüedad en días por LXC {reports} · LXC con avisos vigentes {found} · Sin verificar {unread}",
+            "evaluationFailed": "No se pudo evaluar la comprobación"
+          }
+        },
+        "vm_previous_shutdown": {
+          "title": "Apagado anterior de las VM",
+          "rationale": "Busca el inicio del apagado en el arranque anterior registrado por systemd. Puede faltar si el registro está incompleto. La marca solo confirma que comenzó el apagado.",
+          "summary": {
+            "result": "VM {selected} · Por revisar {found} · Sin verificar {unread}",
+            "evaluationFailed": "No se pudo evaluar la comprobación"
+          }
+        },
+        "vm_tls": {
+          "title": "Caducidad de TLS en las VM",
+          "rationale": "Opcional para cada VM. Comprueba si el certificado predeterminado de 127.0.0.1:443 caduca en 30 días, sin validar la confianza ni los sitios con nombre.",
+          "summary": {
+            "result": "VM {selected} · Por revisar {found} · Sin verificar {unread}",
+            "evaluationFailed": "No se pudo evaluar la comprobación"
+          }
+        },
+        "vm_oom_kills": {
+          "title": "Procesos terminados por falta de memoria en las VM",
+          "rationale": "Comprueba si el kernel ha terminado procesos por falta de memoria desde el arranque de la VM. El agente de la VM lee el contador oom_kill de /proc/vmstat. Un valor positivo no indica cuándo ocurrió ni si sigue faltando memoria.",
+          "summary": {
+            "result": "VM {selected} · Con procesos terminados por falta de memoria {found} · Sin verificar {unread}",
             "evaluationFailed": "No se pudo evaluar la comprobación"
           }
         },
@@ -8806,6 +8911,7 @@
       "started": "Inicio estimado el {date}",
       "vzstart": "Tarea de inicio de PVE",
       "vzreboot": "Tarea de reinicio de PVE",
+      "journalNoStop": "El arranque anterior terminó sin una marca de cierre del journal. También puede ocurrir al forzar el apagado.",
       "nodeBoot": "El nodo se ha reiniciado",
       "note": "El contador de memoria corresponde al cgroup actual. Los cambios se comparan con el mismo VMID de la auditoría de referencia. Que una tarea coincida con el inicio no demuestra la causa."
     },
@@ -8850,7 +8956,8 @@
       "lynisOpt": "Leer el informe existente de Lynis en la VM {id} sin ejecutar Lynis",
       "run": "Evaluar con comprobaciones en VM",
       "title": "Comprobaciones de las VM",
-      "description": "Solo para esta evaluación, el agente de QEMU lee /etc/os-release para comprobar el soporte estándar de Debian y Ubuntu y consulta si hay servicios de systemd en estado de fallo o con reinicios automáticos repetidos en las VM Linux seleccionadas. Si faltan datos para una comprobación, queda sin verificar.",
+      "description": "Solo para esta evaluación, el agente de QEMU lee /etc/os-release para comprobar el soporte estándar de Debian y Ubuntu y consulta si hay servicios de systemd en estado de fallo o con reinicios automáticos repetidos en las VM Linux seleccionadas. Si faltan datos para una comprobación, queda sin verificar. Comprueba si el kernel ha terminado procesos por falta de memoria desde el arranque de la VM. Busca el inicio del apagado en el arranque anterior registrado por systemd. Puede faltar si el registro está incompleto. La marca solo confirma que comenzó el apagado.",
+      "tlsOpt": "Comprobar el certificado TLS predeterminado de 127.0.0.1:443 dentro de la VM {id}",
       "select": "Selecciona hasta {limit} VM",
       "empty": "En este nodo no hay VM Linux en ejecución con el agente de QEMU habilitado.",
       "unavailable": "No se pudo cargar la lista de VM."
@@ -9148,6 +9255,21 @@
           "body": "{details}",
           "label": "Actualización LXC aplicada"
         },
+        "oci_queue_started": {
+          "title": "{hostname} · Cola OCI iniciada",
+          "body": "{app_name}",
+          "label": "Cola OCI iniciada"
+        },
+        "oci_queue_completed": {
+          "title": "{hostname} · Aplicación OCI de la cola instalada",
+          "body": "{app_name}",
+          "label": "Aplicación OCI de la cola instalada"
+        },
+        "oci_queue_failed": {
+          "title": "{hostname} · Error al instalar una aplicación OCI de la cola",
+          "body": "{app_name}",
+          "label": "Error al instalar una aplicación OCI de la cola"
+        },
         "oci_update_completed": {
           "title": "{hostname}: {app_name} actualizado",
           "body": "{app_name} se ha actualizado a su nueva imagen y sus datos se han conservado.\nContenedores: {containers}",
@@ -9442,6 +9564,36 @@
           "title": "{hostname}: {reason}",
           "body": "{summary}",
           "label": "Informe de inicio del sistema"
+        },
+        "ups_onbatt": {
+          "title": "{hostname}: SAI funcionando con batería",
+          "body": "Dispositivo · {ups}{battery}",
+          "label": "SAI funcionando con batería"
+        },
+        "ups_online": {
+          "title": "{hostname}: SAI de nuevo con alimentación de red",
+          "body": "Dispositivo · {ups}{battery}",
+          "label": "SAI de nuevo con alimentación de red"
+        },
+        "ups_lowbatt": {
+          "title": "{hostname}: Batería baja del SAI",
+          "body": "Dispositivo · {ups}{battery}",
+          "label": "Batería baja del SAI"
+        },
+        "ups_commbad": {
+          "title": "{hostname}: Comunicación perdida con el SAI",
+          "body": "Dispositivo · {ups}{battery}",
+          "label": "Comunicación perdida con el SAI"
+        },
+        "ups_replbatt": {
+          "title": "{hostname}: El SAI necesita un cambio de batería",
+          "body": "Dispositivo · {ups}{battery}",
+          "label": "El SAI necesita un cambio de batería"
+        },
+        "ups_fsd": {
+          "title": "{hostname}: Apagado forzado en curso por el SAI",
+          "body": "Dispositivo · {ups}{battery}",
+          "label": "Apagado forzado en curso por el SAI"
         },
         "system_shutdown": {
           "title": "{hostname}: Sistema apagándose",
@@ -9900,6 +10052,10 @@
       "temperature": {
         "sampleSpan": "Lecturas altas registradas a lo largo de {duration}."
       },
+      "ups": {
+        "charge": "Carga de la batería: {percent}%",
+        "runtime": "Autonomía estimada: {minutes} min"
+      },
       "backup": {
         "unconfirmedTitle": "{hostname}: Resultado del backup sin confirmar",
         "confirmedTitle": "{hostname}: Backup completado",
@@ -9985,7 +10141,7 @@
     "knownBody": "{name} enlaza estos Monitores. Elige los que quieres añadir a este Monitor.",
     "addSelected": "Añadir seleccionados",
     "pbsWebInterface": "Interfaz web de PBS",
-    "changeAddress": "Cambiar dirección",
+    "changeAddress": "Editar nodo",
     "cancel": "Cancelar",
     "errors": {
       "addressRequired": "Introduce la dirección del Monitor.",

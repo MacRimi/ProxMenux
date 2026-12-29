@@ -174,7 +174,7 @@ def keep_mark(previous: str, description: str, copy: bool = False) -> str:
 
 
 def installation_marker(config: str) -> str | None:
-    text = config.split("\n[", 1)[0]
+    text = re.split(r"(?m)^\[", config, maxsplit=1)[0]
     match = re.search(r"^#.*proxmenux-instance=([0-9a-f-]{36})(?![0-9a-f-])", text, re.MULTILINE)
     return match.group(1) if match else None
 

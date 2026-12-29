@@ -130,7 +130,7 @@
           "p": "<strong>Sparade</strong> är standardsamlingen. De andra samlingarna är dina: du kan skapa, byta namn på och ta bort dem. De tillhör det inloggade kontot och lagras i Monitorns databas, så de följer kontot mellan webbläsare och delas inte med andra konton."
         },
         {
-          "p": "Öppna bokmärket på ett OCI-kort som stöds och välj <strong>Installera senare</strong> för anpassad installation. I appens detaljer kan du även välja obevakad installation om det stöds. Kön visas när du har lagt till den första appen för ditt konto på noden. Du behöver installationsbehörighet. Varje avsnitt följer den ordning som apparna lades till i, med högst 50 appar totalt. Starta ett avsnitt eller välj <strong>Installera alla</strong>. Gör först inställningarna för alla anpassade installationer. När du har bekräftat installeras apparna en i taget, följt av de obevakade installationerna. Kön sparar inga svar. Bara appar med bekräftad installation tas bort automatiskt. Vid avbrott eller fel kan du kontrollera kön igen och försöka på nytt eller ta bort appen ur kön."
+          "p": "Välj <strong>Välj OCI-appar för kön</strong> i en samling för att lägga till flera kompatibla appar i den anpassade kön i den ordning de sparades. Öppna bokmärket på ett OCI-kort som stöds och välj <strong>Installera senare</strong> för anpassad installation. I appens detaljer kan du även välja obevakad installation om det stöds. Kön visas när du har lagt till den första appen för ditt konto på noden. Du behöver installationsbehörighet. Använd pilarna för att ändra ordningen inom varje avsnitt, med högst 50 appar totalt. Starta ett avsnitt eller välj <strong>Installera alla</strong>. Gör först inställningarna för alla anpassade installationer. När du har bekräftat installeras apparna en i taget, följt av de obevakade installationerna. Kön sparar inga svar. Bara appar med bekräftad installation tas bort automatiskt. Vid avbrott eller fel kan du kontrollera kön igen och försöka på nytt eller ta bort appen ur kön."
         },
         {
           "list": {
@@ -141,6 +141,18 @@
               "<strong>Monitor med skrivskydd och skrivskyddade omfång</strong> (till exempel en read_only-API-token): samlingarna syns, men bokmärkena och åtgärderna som ändrar dem är inaktiverade. Endast ett inloggat konto vars omfång tillåter skrivning kan hantera sina egna samlingar; ett read_only-omfång kan inte det. En lokal Observatör med fullständigt omfång kan."
             ]
           }
+        },
+        {
+          "p": "Med uppdaterad OCI-motor kan du pausa kön i terminalen efter den aktuella appen. Efter en paus eller ett avbrott kontrollerar du vad som installerats, återupptar granskningen och startar återstående appar manuellt. Ange inställningarna igen. Historiken visar de senaste 50 försöken utan terminalutdata. Aktivera aviseringar i inställningarna."
+        },
+        {
+          "p": "Historiken visar installationsprogrammets avslutningskod för varje app när den är tillgänglig. Kod 0 garanterar inte att appen är redo. Kontrollera installationsresultatet."
+        },
+        {
+          "p": "Ditt konto kan komma ihåg om obevakat installerade appar ska starta med Proxmox och om watchdog ska starta om dem efter en krasch. För att rensa valen väljer du appens standardvärde för båda och sparar. Äldre OCI-motorer avvisar sparade val. Uppdatera motorn eller rensa valen först."
+        },
+        {
+          "p": "Varje app i kön för obevakade installationer har en egen profil. Profilens startval går före kontots. Ta bort profilen genom att välja kontots inställningar för båda alternativen, tömma fälten för CPU och RAM och spara. Profilen finns kvar när du tar bort appen ur kön. Inga inloggningsuppgifter sparas i profilen."
         },
         {
           "p": "Under Utvalda har rutnätet 1, 2, 3 eller 4 kolumner beroende på tillgänglig bredd, och rutorna fortsätter på nya rader vid behov. Det listar kontots samlingar; <strong>Nya de senaste 30 dagarna</strong> visas bara när katalogen anger <code>newDays &gt; 0</code>, och <strong>Ny samling</strong> bara när kontots omfång tillåter skrivning."

@@ -479,6 +479,7 @@ class RouteTests(unittest.TestCase):
         self.auth.verify_token_full = lambda token: (
             ("fixture", "full_admin") if token == "valid" else
             ("fixture", "read_only") if token == "read-only" else (None, None))
+        self.auth.account_owner_key = lambda username: "local:fixture" if username == "fixture" else None
         self.auth.profile_for = lambda mode, username=None, scope=None: {"full_admin": "admin", "read_only": "observer"}.get(scope)
         self.auth_patch = patch.dict(sys.modules, {"auth_manager": self.auth})
         self.auth_patch.start()

@@ -39,6 +39,8 @@ ROUTE_HANDLERS = (
     "api_catalog_collections",
     "api_catalog_collections_create",
     "api_catalog_install_later",
+    "api_catalog_queue_history",
+    "api_catalog_queue_startup",
     "api_catalog_collections_rename",
     "api_catalog_collections_delete",
     "api_catalog_collections_item",
@@ -152,6 +154,145 @@ class CollectionRoutes(unittest.TestCase):
                 sample = path.replace("<int:collection_id>", "1")
                 self.assertEqual(self.call(method, sample).status_code, 401)
 
+    def test_startup_preferences_are_explicit_private_and_reversible(self):
+        import catalog_queue_history as log
+        alice, bob = self.add_user("alice"), self.add_user("bob")
+        path = "/api/catalog/collections/queue-startup"
+        default = {"onboot": None, "watchdog": None}
+        saved = {"onboot": False, "watchdog": True}
+        body = {"startup": saved, "previous": default}
+        def put(token, payload):
+            return self.call("PUT", path, token, json=payload)
+
+        self.assertEqual(self.call("GET", path).status_code, 401)
+        self.assertEqual(put(self.add_user("reader", "observer"), body).status_code, 403)
+        self.assertEqual(put(self.api_token("admin", "read_only"), body).status_code, 403)
+        for invalid in [dict(body, owner="other"), dict(body, previous={}), {"startup": saved},
+                        dict(body, startup=dict(saved, password="private")),
+                        dict(body, startup=dict(saved, onboot=0)), dict(body, startup={"watchdog": True}),
+                        dict(body, previous=dict(saved, watchdog="false"))]:
+            response = put(alice, invalid)
+            self.assertEqual(response.status_code, 400)
+            self.assertNotIn("private", response.get_data(as_text=True))
+        self.assertEqual(self.call("GET", path, alice).json["startup"], default)
+        for _ in range(2):
+            response = put(alice, body)
+            self.assertEqual(response.headers["Cache-Control"], "no-store")
+            self.assertEqual(response.json["startup"], saved)
+        self.assertEqual(self.call("GET", path, bob).json["startup"], default)
+        self.assertEqual(self.call("GET", path, alice).json["startup"], saved)
+        self.assertEqual(put(alice, {"previous": default, "startup": default}).status_code, 409)
+        batch = "custom:a,unattended:b"
+        owner = self.local_owner("alice")
+        self.assertEqual(log.startup_batch(owner, batch), "startup:01," + batch)
+        self.assertEqual(log.startup_batch(owner, "custom:b"), "custom:b")
+        self.assertEqual(log.startup_batch(self.local_owner("bob"), batch), batch)
+        self.assertEqual(log.startup_batch(collections.LOCAL_OWNER, batch), batch)
+        with self.assertRaises(collections.CollectionError):
+            log.startup(collections.LOCAL_OWNER, body)
+        self.assertEqual(put(alice, {"previous": saved, "startup": default}).status_code, 200)
+        self.assertEqual(log.startup_batch(owner, batch), batch)
+        with collections._connection() as db:
+            self.assertEqual(db.execute("SELECT count(*) FROM catalog_queue_startup").fetchone()[0], 0)
+
+    def test_profiles_are_bound_to_live_unattended_rows_and_reused_by_app(self):
+        import catalog_queue_history as log
+        alice, bob = self.add_user("alice"), self.add_user("bob")
+        owner = self.local_owner("alice")
+        path = "/api/catalog/collections/queue-startup?entry="
+        clear = dict.fromkeys(("onboot", "watchdog", "cores", "memory_mb"))
+        saved = dict(clear, onboot=False, memory_mb=768, cores=2)
+        payload = {"startup": saved, "previous": clear}
+        batch = "unattended:a,custom:b,unattended:c"
+
+        def add(mode, key):
+            with collections._connection() as db:
+                return str(db.execute("INSERT INTO catalog_install_later(owner, mode, item_key) VALUES (?, ?, ?)",
+                                      (owner, mode, key)).lastrowid)
+
+        entry = add("unattended", "oci:a")
+        custom = add("custom", "oci:b")
+        self.assertEqual(self.call("GET", path + entry, bob).status_code, 409)
+        self.assertEqual(self.call("PUT", path + custom, alice, json=payload).status_code, 409)
+        for key in ("", "0", "1&entry=2", "-1", "1&owner=alice", "9" * 24):
+            self.assertEqual(self.call("GET", path + key, alice).status_code, 400)
+        for bad in (dict(saved, cores=True), dict(saved, memory_mb=0), dict(saved, password="private"),
+                    dict(saved, watchdog=0), dict(saved, cores=1.5), dict(saved, memory_mb=1048577)):
+            self.assertEqual(self.call("PUT", path + entry, alice, json=dict(payload, startup=bad)).status_code, 400)
+        for _ in range(2):
+            self.assertEqual(self.call("PUT", path + entry, alice, json=payload).json["startup"], saved)
+        self.assertEqual(self.call("PUT", path + entry, alice, json=dict(payload, startup=clear)).status_code, 409)
+        self.assertEqual(log.startup_batch(owner, batch), "unattended:a:0:-:2:768,custom:b,unattended:c")
+        self.assertEqual(log.startup_batch(owner, "custom:a"), "custom:a")
+        self.assertEqual(log.startup_batch(self.local_owner("bob"), batch), batch)
+        collections.update_install_queue(owner, {"remove": int(entry)})
+        new = add("unattended", "oci:a")
+        reset = {"startup": clear, "previous": saved}
+        self.assertEqual(self.call("PUT", path + entry, alice, json=reset).status_code, 409)
+        self.assertEqual(self.call("GET", path + new, alice).json["startup"], saved)
+        self.assertEqual(self.call("PUT", path + new, alice, json=reset).json["startup"], clear)
+        self.assertEqual(log.startup_batch(owner, batch), batch)
+        self.assertEqual(self.call("PUT", path + new, alice, json=payload).status_code, 200)
+        self.assertTrue(auth_manager.delete_user("alice")[0])
+        replacement = self.add_user("alice")
+        self.assertNotEqual(owner, self.local_owner("alice"))
+        self.assertEqual(self.call("GET", path + new, replacement).status_code, 409)
+        self.assertEqual(log.startup_batch(self.local_owner("alice"), batch), batch)
+
+    def test_terminal_ticket_keeps_the_account_key_only_on_the_server(self):
+        import secrets
+        import threading
+        import time
+        from test_access_modes import functions
+        tickets = functions(SCRIPTS / "flask_terminal_routes.py", "_TERMINAL_TICKETS",
+                            "_TICKETS_LOCK", "_TICKET_TTL", "_TICKET_MAX_INFLIGHT",
+                            "_issue_terminal_ticket", "_take_terminal_ticket", "_ws_granted",
+                            "issue_terminal_ticket_route", g=g, request=request,
+                            threading=threading, time=time, secrets=secrets, jsonify=jsonify, os=os,
+                            permissions=auth_manager.permissions)
+        self.add_user("alice")
+        with self.client.application.test_request_context("/ticket", method="POST",
+                                                          json={"owner": "bob"}):
+            g.identity = {"permissions": {"execute"}, "username": "alice"}
+            payload = tickets["issue_terminal_ticket_route"]().json
+            self.assertNotIn("owner", payload)
+        with self.client.application.test_request_context("/ws?ticket=" + payload["ticket"]):
+            self.assertEqual(tickets["_ws_granted"](account=True), ({"execute"}, self.local_owner("alice")))
+            self.assertIsNone(tickets["_ws_granted"](account=True))
+
+    def test_history_pause_requires_current_owner_and_running_item(self):
+        import catalog_queue_history as log
+        alice, bob = self.add_user("alice"), self.add_user("bob")
+        path = "/api/catalog/collections/queue-history"
+        owner = self.local_owner("alice")
+        with collections._connection() as db:
+            db.execute("INSERT INTO catalog_install_later(owner, item_key) VALUES (?, 'oci:test')", (owner,))
+        entries = log.queue_snapshot(owner, "custom:test")
+        step = log._begin(owner, entries)
+        pause = {"id": step, "paused": True}
+        self.assertEqual(self.call("GET", path).status_code, 401)
+        self.assertEqual(self.call("GET", path, self.add_user("reader", "observer")).status_code, 403)
+        self.assertEqual(self.call("PUT", path, self.api_token("admin", "read_only"), json=pause).status_code, 403)
+        self.assertEqual(self.call("GET", path, bob).json["history"], [])
+        self.assertEqual(self.call("PUT", path, bob, json=pause).status_code, 409)
+        for invalid in [dict(pause, owner=owner), dict(pause, paused=1), dict(pause, id=True)]:
+            self.assertEqual(self.call("PUT", path, alice, json=invalid).status_code, 400)
+        for _ in range(2):
+            response = self.call("PUT", path, alice, json=pause)
+            self.assertEqual(response.headers["Cache-Control"], "no-store")
+            self.assertEqual(response.json["history"][0]["paused"], 1)
+        resume = dict(pause, paused=False)
+        self.assertEqual(self.call("PUT", path, alice, json=resume).status_code, 409)
+        with mock.patch.object(log, "_INSTANCE", "next-process"):
+            row = self.call("GET", path, alice).json["history"][0]
+            self.assertEqual(row["result"], "interrupted")
+            self.assertNotIn("owner", row)
+            self.assertNotIn("instance", row)
+            self.assertIsNone(log._begin(owner, entries))
+            self.assertEqual(self.call("PUT", path, alice, json=resume).status_code, 200)
+            self.assertIsNotNone(log._begin(owner, entries))
+            self.assertEqual(self.call("PUT", path, alice, json=pause).status_code, 409)
+
     def test_install_later_belongs_to_the_account_and_only_removes_confirmed_installs(self):
         alice = self.add_user("alice")
         bob = self.add_user("bob")
@@ -194,6 +335,42 @@ class CollectionRoutes(unittest.TestCase):
             self.assertEqual(self.call("GET", path, alice).json["entries"][0]["id"], first[0]["id"])
             self.assertEqual(put(alice, remove=first[0]["id"]).json["entries"], [])
 
+    def test_queue_collection_selection_is_ordered_and_atomic(self):
+        alice = self.add_user("alice")
+        path = "/api/catalog/collections/install-later"
+        states = {}
+
+        def plan(keys):
+            return {"items": [{"key": key, "status": states.get(key, "needs_input"),
+                               "queue_modes": ["custom", "unattended"]} for key in keys]}
+
+        def put(**payload):
+            return self.call("PUT", path, alice, json=payload)
+
+        with mock.patch("catalog_tab.oci_install_plan", side_effect=plan) as inspect:
+            for invalid in [[], None, "oci:b", ["oci:b", "cs:a"], ["oci:b", {}],
+                            ["oci:b", "oci:b"], ["oci:x"] * 51]:
+                self.assertEqual(put(add_many=invalid).status_code, 400)
+            inspect.assert_not_called()
+            original = put(add="oci:a", mode="unattended").json["entries"]
+            selection = ["oci:c", "oci:b"]
+            for state in ("installed", "unavailable", "duplicate"):
+                states["oci:b"] = state
+                self.assertEqual(put(add_many=selection).status_code, 409)
+                self.assertEqual(put(check=True).json["entries"], original)
+            states.clear()
+            self.assertEqual(put(add_many=["oci:x" + str(i) for i in range(50)]).json["error"],
+                             "too_many_items")
+            inspect.reset_mock()
+            rows = put(add_many=selection).json["entries"]
+            inspect.assert_called_once_with(["oci:a", "oci:c", "oci:b"])
+            self.assertEqual(rows[:1], original)
+            self.assertEqual([(r["item_key"], r["mode"]) for r in rows[1:]],
+                             [("oci:c", "custom"), ("oci:b", "custom")])
+            self.assertEqual(put(add_many=selection).json["entries"], rows)
+            self.assertEqual(put(add_many=["oci:a", "oci:d"]).status_code, 409)
+            self.assertEqual(put(check=True).json["entries"], rows)
+
     def test_queue_modes_persist_in_insertion_order_and_require_current_support(self):
         alice = self.add_user("alice")
         bob = self.add_user("bob")
@@ -233,6 +410,38 @@ class CollectionRoutes(unittest.TestCase):
             inspect.side_effect = lambda keys: {"items": [{"key": key, "status": "needs_input"} for key in keys]}
             self.assertEqual(put(add="oci:e").status_code, 409)
             self.assertEqual([row["status"] for row in put(check=True).json["entries"]], ["unavailable"] * 4)
+
+    def test_swap_only_current_neighbors_of_one_owner_and_mode(self):
+        alice, bob = self.add_user("alice"), self.add_user("bob")
+        path = "/api/catalog/collections/install-later"
+
+        def put(**payload):
+            return self.call("PUT", path, alice, json=payload)
+
+        def plan(keys):
+            return {"items": [{"key": k, "status": "needs_input",
+                               "queue_modes": ["custom", "unattended"]} for k in keys]}
+
+        with mock.patch("catalog_tab.oci_install_plan", side_effect=plan) as inspect:
+            put(add="oci:a")
+            put(add="oci:b", mode="unattended")
+            rows = put(add_many=["oci:c", "oci:d"]).json["entries"]
+            a, b, c, d = [row["id"] for row in rows]
+            inspect.reset_mock()
+            for pair in ([True, c], [c, c], [], "ac", [a], [a, b, c]):
+                self.assertEqual(put(swap=pair).status_code, 400)
+            for pair in ([a, b], [a, d], [c, a]):
+                self.assertEqual(put(swap=pair).status_code, 409)
+            self.assertEqual(self.call("PUT", path, bob, json={"swap": [a, c]}).status_code, 409)
+            self.assertEqual(put(swap=[a, c]).status_code, 200)
+            self.assertEqual(put(swap=[a, c]).status_code, 409)
+            inspect.assert_not_called()
+            self.assertEqual(put(check=True).json["entries"], [rows[i] for i in (2, 1, 0, 3)])
+            put(remove=c)
+            updated = put(add="oci:c").json["entries"]
+            self.assertEqual([r["id"] for r in updated[:-1]], [b, a, d])
+            self.assertGreater(updated[-1]["id"], d)
+            self.assertEqual(put(swap=[c, a]).status_code, 409)
 
     def test_install_later_rejects_stale_refresh_and_preserves_a_re_added_entry(self):
         alice = self.add_user("alice")
