@@ -1518,6 +1518,8 @@
       "board": "Loggar för VM och LXC",
       "boardHint": "Välj upp till fyra aktiva LXC eller virtuella Linux-maskiner med QEMU-gästagent. Endast valda loggar läses. De kan innehålla känsliga uppgifter.",
       "vmSelect": "Inga loggar från VM:n har lästs ännu.",
+      "ioError": "I/O-fel",
+      "ioHint": "De markerade raderna visar I/O-fel på en blockenhet. De räcker inte för att fastställa att en fysisk disk är trasig.",
       "nearbyTasks": "Närliggande PVE-uppgifter",
       "nearbyHint": "Upp till 16 nyligen avslutade lokala uppgifter med samma VMID. Tecknet # markerar den närmaste synliga journalraden under uppgiften eller inom 5 minuter före eller efter. Närhet i tid bevisar inget orsakssamband. Klockorna kan skilja sig och VMID kan återanvändas.",
       "vmError": "Loggen är inte tillgänglig. Kontrollera att VM:n körs, att QEMU:s gästagent tillåter guest-exec och att journalctl är installerat. Uppdatera för att försöka igen.",

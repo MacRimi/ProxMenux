@@ -542,7 +542,7 @@ const tones = {
 
 type Snapshot = {
   text: string
-  journal?: { service: string, priority: string, timestamp?: number }[]
+  journal?: { service: string, priority: string, timestamp?: number, ioError?: boolean }[]
   pveTasks?: { type: string, start: number, end: number }[]
 }
 
@@ -758,6 +758,9 @@ function Preview({ endpoint, file, vmid, vmJournal }: { endpoint: string, file: 
       {journal && entries && snapshot?.pveTasks && (
         <TaskContext tasks={snapshot.pveTasks} visible={visible} entries={entries} />
       )}
+      {journal && visible.some(row => entries?.[row.number - 1]?.ioError) && (
+        <p className="px-3 pb-2 text-xs text-muted-foreground">{t("vmLxc.files.ioHint")}</p>
+      )}
       <div ref={scroller} className="max-h-96 overflow-auto bg-muted/40 py-2" tabIndex={0} role="region" aria-label={file.path}>
         {!rows.length && <p className="p-2 text-sm text-muted-foreground">{t("vmLxc.files.noLines")}</p>}
         {visible.map(({ number, line, first, offsets }) => {
@@ -765,11 +768,17 @@ function Preview({ endpoint, file, vmid, vmJournal }: { endpoint: string, file: 
           // current one needs an element, and guest data remains plain text.
           const start = offsets[index - first]
           const field = start === undefined && previewPrefix(file.key, line, entries?.[number - 1]?.service)
-          const level = entries?.[number - 1]?.priority
+          const entry = entries?.[number - 1]
+          const level = entry?.priority
           const tone = entries ? (level ? journalTones[Number(level)] : "plain") : previewTone(line, log)
           return (
             <div className="flex font-mono text-xs leading-5" key={number}>
               <span aria-hidden className="w-12 shrink-0 select-none pr-3 text-right text-muted-foreground">{number}</span>
+              {entry?.ioError && (
+                <span className="mr-2 shrink-0 rounded bg-destructive/10 px-1 font-semibold text-destructive">
+                  {t("vmLxc.files.ioError")}
+                </span>
+              )}
               <span className={`whitespace-pre pr-3 ${tones[tone]}`}>
                 {start !== undefined ? (
                   <>{line.slice(0, start)}<mark ref={selected} className="bg-primary text-primary-foreground">

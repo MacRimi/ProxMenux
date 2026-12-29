@@ -5,7 +5,7 @@ const { journalExport, searchPreview, keepTabs } = loadTypeScript('lib/lxc-file-
 
 const filtered = searchPreview('private\n<b>literal</b>\nsecret', 'literal', i => i === 1)
 const report = JSON.parse(journalExport('vm', 42, filtered.rows, [
-  { service: 'private' }, { service: 'example', priority: '0', token: 'secret' },
+  { service: 'private' }, { service: 'example', priority: '0', token: 'secret', ioError: true },
 ]))
 assert.equal(report.guest, 'vm')
 assert.equal(report.vmid, 42)

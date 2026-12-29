@@ -169,6 +169,7 @@ export default async function VmsLxcsTabPage({
         ))}
       </ul>
       <p className="mb-6 text-gray-800 leading-relaxed">{t("inventory.clickHint")}</p>
+      <p className="mb-6 text-gray-800 leading-relaxed">{t.rich("inventory.journals", { strong, code })}</p>
 
       <h3 className="text-lg font-semibold mt-8 mb-2 text-gray-900">{t("inventory.columnsTitle")}</h3>
       <p className="mb-4 text-gray-800 leading-relaxed">

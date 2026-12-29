@@ -1518,6 +1518,8 @@
       "board": "Registros de VMs e LXCs",
       "boardHint": "Selecione até quatro LXCs ou VMs Linux em execução. As VMs precisam do agente QEMU. Somente os registros selecionados serão lidos. Eles podem conter dados confidenciais.",
       "vmSelect": "Ainda não foram lidos registos da VM.",
+      "ioError": "Erro de E/S",
+      "ioHint": "As linhas assinaladas indicam erros de E/S num dispositivo de blocos. Por si só, não confirmam uma avaria no disco físico.",
       "nearbyTasks": "Tarefas do PVE próximas no tempo",
       "nearbyHint": "Até 16 tarefas locais concluídas recentemente com o mesmo VMID. O símbolo # indica a linha visível do registo mais próxima durante a tarefa ou nos 5 minutos anteriores ou seguintes. A proximidade temporal não prova a causa. Os relógios podem divergir e os VMID podem ser reutilizados.",
       "vmError": "Registo indisponível. Verifique se a VM está em execução, se o agente QEMU permite guest-exec e se o journalctl está instalado. Atualize para tentar novamente.",
