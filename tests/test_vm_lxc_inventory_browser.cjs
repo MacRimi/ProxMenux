@@ -963,7 +963,6 @@ async function verifyFilePreview() {
   await waitFor(`Boolean(${button("app.conf")})`)
   await click(button("app.conf"))
   await waitFor(`${draft}?.value === "initial\\n"`)
-  assert.equal(await evaluate(`${copyButton("Save")}.disabled`), true)
   backupInventory = { vmid: 100, backups: [
     ...["store", "same", "error", "old"].map(storage => ({ storage, type: "lxc",
       timestamp: storage === "old" ? 99 : 200, volid: storage + ":backup/ct/100/2026-01-02T03:04:05Z" })),
@@ -990,6 +989,12 @@ async function verifyFilePreview() {
   assert.equal(await evaluate(`${draft}.value`), "updated\n")
   assert.equal(await evaluate(`Boolean(${copyButton("Compare with PBS")})`), false)
   backupInventory = undefined
+  await evaluate("window.confirm = () => false")
+  await click(copyButton("Save"))
+  assert.deepEqual(configRequests, ["list", "list", "read"])
+  await setDraftField("Edit copy", "initial\n")
+  assert.equal(await evaluate(`${copyButton("Save")}.disabled`), true)
+  await setDraftField("Edit copy", "updated\n")
   await evaluate("window.confirm = msg => { window.promptText = msg; return false }")
   await click(copyButton("Save"))
   assert.equal(await evaluate("window.promptText"), "Replace /etc/example/app.conf as root in CT 100?")
