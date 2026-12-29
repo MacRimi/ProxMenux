@@ -2043,6 +2043,8 @@
       "next": "Next match",
       "editCopy": "Edit copy",
       "browse": "Browse /etc",
+      "history": "Previous versions",
+      "historyHint": "Select one of the last 10 backups linked to this file to compare it. Only Save replaces the file. Older backups without a path are not listed.",
       "configHint": "Unprivileged Linux containers with Python 3 only. Edit complete UTF-8 files up to 64 KiB (.conf, .cfg, .ini, .toml). Each save keeps a backup in /root. Services are not restarted.",
       "filterFolder": "Filter names in this folder",
       "configError": "Cannot open this path. Check the container, Python 3, file type and permissions.",

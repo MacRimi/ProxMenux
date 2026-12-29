@@ -189,7 +189,7 @@
       {
         "section": "Redigera konfigurationen i LXC",
         "endpoint": "/api/lxc/<vmid>/config-files",
-        "source": "Inloggade administratörer kan bläddra i /etc på vanliga oprivilegierade LXC som körs med Python 3. Öppna en fil som ägs av root (.conf, .cfg, .ini eller .toml, UTF-8, LF, högst 64 KiB). Länkar, separata monteringar, utökade attribut och filer som andra användare kan skriva till undantas. Jämför ändringarna och bekräfta CT och sökväg. Hela filen ersätts utan att tjänster startas om. Vid återställning kontrollerar du originalet i /root/pmx-*.bak i containerns terminal och kopierar tillbaka innehållet till samma fil. Om resultatet är oklart, kontrollera båda versionerna före ett nytt försök."
+        "source": "Tidigare versioner. Välj en av de 10 senaste säkerhetskopiorna för den här filen för att jämföra. Filen ersätts först när du sparar. Äldre kopior utan sökväg visas inte. Inloggade administratörer kan bläddra i /etc på vanliga oprivilegierade LXC som körs med Python 3. Öppna en fil som ägs av root (.conf, .cfg, .ini eller .toml, UTF-8, LF, högst 64 KiB). Länkar, separata monteringar, utökade attribut och filer som andra användare kan skriva till undantas. Jämför ändringarna och bekräfta CT och sökväg. Hela filen ersätts utan att tjänster startas om. Vid återställning kontrollerar du originalet i /root/pmx-*.bak i containerns terminal och kopierar tillbaka innehållet till samma fil. Om resultatet är oklart, kontrollera båda versionerna före ett nytt försök."
       },
       {
         "section": "VM-logg",

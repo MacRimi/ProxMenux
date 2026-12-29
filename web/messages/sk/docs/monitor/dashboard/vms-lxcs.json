@@ -189,7 +189,7 @@
       {
         "section": "Úprava konfigurácie v LXC",
         "endpoint": "/api/lxc/<vmid>/config-files",
-        "source": "Prihlásení správcovia môžu prehľadávať /etc v bežiacich bežných neprivilegovaných LXC s Pythonom 3. Otvorte súbor používateľa root (.conf, .cfg, .ini alebo .toml, UTF-8, LF, do 64 KiB). Odkazy, samostatné pripojenia, rozšírené atribúty a súbory zapisovateľné inými používateľmi sú vylúčené. Porovnajte zmeny a potvrďte CT aj cestu. Uloženie nahradí celý súbor bez reštartovania služieb. Pri obnove skontrolujte originál v /root/pmx-*.bak v termináli kontajnera a skopírujte obsah späť do toho istého súboru. V prípade neistoty skontrolujte pred ďalším pokusom obe verzie."
+        "source": "Predchádzajúce verzie. Na porovnanie vyberte jednu z posledných 10 záloh tohto súboru. Súbor sa nahradí až pri uložení. Staršie zálohy bez cesty sa nezobrazujú. Prihlásení správcovia môžu prehľadávať /etc v bežiacich bežných neprivilegovaných LXC s Pythonom 3. Otvorte súbor používateľa root (.conf, .cfg, .ini alebo .toml, UTF-8, LF, do 64 KiB). Odkazy, samostatné pripojenia, rozšírené atribúty a súbory zapisovateľné inými používateľmi sú vylúčené. Porovnajte zmeny a potvrďte CT aj cestu. Uloženie nahradí celý súbor bez reštartovania služieb. Pri obnove skontrolujte originál v /root/pmx-*.bak v termináli kontajnera a skopírujte obsah späť do toho istého súboru. V prípade neistoty skontrolujte pred ďalším pokusom obe verzie."
       },
       {
         "section": "Denník VM",
