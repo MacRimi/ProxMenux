@@ -26,6 +26,7 @@ PYTHON_FILES = (
     "tests/test_host_update_controls.py",
     "tests/test_host_update_packaging.py",
     "tests/test_offline_installer.py",
+    "tests/test_offline_qualified_paths.py",
     "tests/test_host_update_version.py",
     "tests/test_lxc_update_jobs.py",
     "tests/test_oci_pipeline_status.py",
