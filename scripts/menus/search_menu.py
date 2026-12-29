@@ -371,7 +371,12 @@ def post_install_settings():
                           re.M | re.S)
     except OSError:
         return []
-    return re.findall(r'^\s*"([^"|]+)\|([^"|]+)\|([A-Za-z0-9_]+)"', block.group(1), re.M) if block else []
+    settings = re.findall(r'^\s*"([^"|]+)\|([^"|]+)\|([A-Za-z0-9_]+)"', block.group(1), re.M) if block else []
+    # Match the customizable checklist before building search results and
+    # the Monitor's individual actions and grouped descriptions.
+    if ARM:
+        settings = [row for row in settings if row[2] not in ("AMDFIXES", "VFIO_IOMMU")]
+    return settings
 
 
 def automated_post_install_tokens():
