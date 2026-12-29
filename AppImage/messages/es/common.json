@@ -1650,6 +1650,8 @@
       "vmTitle": "Diario de la VM",
       "vmHint": "Selecciona journalctl para leer el diario de Linux mediante el agente QEMU. Los registros pueden contener datos sensibles.",
       "vmSelect": "Aún no se han leído registros de la VM.",
+      "nearbyTasks": "Tareas de PVE próximas en el tiempo",
+      "nearbyHint": "Hasta 16 tareas locales finalizadas recientemente con el mismo VMID. El símbolo # indica la línea visible más cercana del diario durante la tarea o hasta 5 minutos antes o después. La coincidencia temporal no demuestra la causa. Los relojes pueden diferir y los VMID se pueden reutilizar.",
       "vmError": "Diario no disponible. Comprueba que la VM esté en ejecución, que el agente QEMU permita guest-exec y que journalctl esté instalado. Actualiza para volver a intentarlo.",
       "hint": "Vista de solo lectura de algunos archivos y registros del sistema.",
       "select": "Elige un archivo para ver su contenido. Puedes plegar las carpetas.",
@@ -7492,6 +7494,11 @@
     }
   },
   "audit": {
+    "batch": {
+      "title": "Fail2ban en varios LXC",
+      "notice": "Consulta primero el estado. Solo se solicitará la instalación en los LXC que aparezcan en la confirmación.",
+      "readOnly": "Solo lectura. Los cambios requieren un LXC sin privilegios."
+    },
     "tools": {
       "title": "Herramientas de LXC",
       "notice": "Los administradores con sesión iniciada pueden consultar cada LXC de Debian o Ubuntu por separado. Solo las acciones confirmadas aplican cambios. Actualiza cada fila para ver los resultados actuales. Los cambios requieren un LXC sin privilegios con systemd.",
@@ -9974,7 +9981,7 @@
     "knownBody": "{name} enlaza estos Monitores. Elige los que quieres añadir a este Monitor.",
     "addSelected": "Añadir seleccionados",
     "pbsWebInterface": "Interfaz web de PBS",
-    "changeAddress": "Cambiar dirección",
+    "changeAddress": "Editar nodo",
     "cancel": "Cancelar",
     "errors": {
       "addressRequired": "Introduce la dirección del Monitor.",

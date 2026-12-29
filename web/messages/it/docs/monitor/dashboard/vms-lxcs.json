@@ -194,7 +194,7 @@
       {
         "section": "Registro della VM",
         "endpoint": "/api/qemu/<vmid>/journal",
-        "source": "Gli amministratori autenticati possono selezionare <code>journalctl</code> su una VM Linux locale in esecuzione (<code>l26</code>). Aprire la scheda non legge i registri. L’agente guest QEMU deve consentire <code>guest-exec</code>. L’anteprima in sola lettura mostra fino a 200 voci (64 KiB) con filtri per servizio e livello. L’aggiornamento ogni cinque secondi si interrompe in caso di pausa, se la vista viene nascosta o chiusa o se la lettura fallisce. I registri possono contenere dati sensibili. Verifica il file prima di condividerlo."
+        "source": "Gli amministratori autenticati possono selezionare <code>journalctl</code> su una VM Linux locale in esecuzione (<code>l26</code>). Aprire la scheda non legge i registri. L’agente guest QEMU deve consentire <code>guest-exec</code>. L’anteprima in sola lettura mostra fino a 200 voci (64 KiB) con filtri per servizio e livello. L’aggiornamento ogni cinque secondi si interrompe in caso di pausa, se la vista viene nascosta o chiusa o se la lettura fallisce. I registri possono contenere dati sensibili. Verifica il file prima di condividerlo. Attività PVE vicine nel tempo (VM/LXC) · Fino a 16 attività locali concluse di recente con lo stesso VMID. Il simbolo # indica la riga visibile del registro più vicina durante l’attività o nei 5 minuti precedenti o successivi. La vicinanza temporale non prova un nesso causale. Gli orologi possono differire e i VMID possono essere riutilizzati."
       },
       {
         "section": "Log della console OCI (scheda Log)",

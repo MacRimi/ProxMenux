@@ -1497,6 +1497,8 @@
       "vmTitle": "Registo da VM",
       "vmHint": "Selecione journalctl para ler o registo do sistema Linux através do agente QEMU. Os registos podem conter dados sensíveis.",
       "vmSelect": "Ainda não foram lidos registos da VM.",
+      "nearbyTasks": "Tarefas do PVE próximas no tempo",
+      "nearbyHint": "Até 16 tarefas locais concluídas recentemente com o mesmo VMID. O símbolo # indica a linha visível do registo mais próxima durante a tarefa ou nos 5 minutos anteriores ou seguintes. A proximidade temporal não prova a causa. Os relógios podem divergir e os VMID podem ser reutilizados.",
       "vmError": "Registo indisponível. Verifique se a VM está em execução, se o agente QEMU permite guest-exec e se o journalctl está instalado. Atualize para tentar novamente.",
       "hint": "Visualização somente leitura de alguns arquivos e registros do sistema.",
       "select": "Selecione um arquivo para ver o conteúdo. Você pode recolher as pastas.",
@@ -7339,6 +7341,11 @@
     "customLinkBindingHelp": "Vincular este link a uma VM ou CT para adicionar seu ID + nome ao cartão e saltar para o hóspede com um clique."
   },
   "audit": {
+    "batch": {
+      "title": "Fail2ban em vários LXC",
+      "notice": "Verifique primeiro o estado. Só os LXC indicados na confirmação receberão o pedido de instalação.",
+      "readOnly": "Apenas leitura. As alterações exigem um LXC sem privilégios."
+    },
     "tools": {
       "title": "Ferramentas LXC",
       "notice": "Os administradores com sessão iniciada podem verificar cada LXC Debian ou Ubuntu separadamente. Só as ações confirmadas fazem alterações. Atualize cada linha para ver os resultados atuais. As alterações exigem um LXC sem privilégios com systemd.",
@@ -9858,7 +9865,7 @@
     "knownBody": "{name} liga estes Monitores. Escolha os que quer adicionar a este Monitor.",
     "addSelected": "Adicionar selecionados",
     "pbsWebInterface": "Interface web do PBS",
-    "changeAddress": "Alterar endereço",
+    "changeAddress": "Editar nó",
     "cancel": "Cancelar",
     "errors": {
       "addressRequired": "Insira o endereço do Monitor.",

@@ -1497,6 +1497,8 @@
       "vmTitle": "Journal de la VM",
       "vmHint": "Sélectionnez journalctl pour lire le journal système Linux via l’agent invité QEMU. Les journaux peuvent contenir des données sensibles.",
       "vmSelect": "Aucun journal de la VM n’a encore été lu.",
+      "nearbyTasks": "Tâches PVE proches dans le temps",
+      "nearbyHint": "Jusqu’à 16 tâches locales terminées récemment avec le même VMID. Le symbole # indique la ligne visible du journal la plus proche pendant la tâche ou dans les 5 minutes avant ou après. La proximité temporelle ne prouve pas la cause. Les horloges peuvent différer et les VMID peuvent être réutilisés.",
       "vmError": "Journal indisponible. Vérifiez que la VM est en marche, que l’agent invité QEMU autorise guest-exec et que journalctl est installé. Actualisez pour réessayer.",
       "hint": "Aperçu en lecture seule de certains fichiers et journaux système.",
       "select": "Sélectionnez un fichier pour le prévisualiser. Vous pouvez replier les dossiers.",
@@ -7339,6 +7341,11 @@
     "customLinkBindingHelp": "Liez ce lien à une VM ou un CT pour ajouter son ID et son nom à la carte et accéder à l'invité en un clic."
   },
   "audit": {
+    "batch": {
+      "title": "Fail2ban sur plusieurs LXC",
+      "notice": "Vérifiez d’abord l’état. Seuls les LXC affichés à la confirmation recevront une demande d’installation.",
+      "readOnly": "Lecture seule. Les modifications nécessitent un LXC non privilégié."
+    },
     "tools": {
       "title": "Outils LXC",
       "notice": "Les administrateurs connectés peuvent vérifier chaque LXC Debian ou Ubuntu séparément. Seules les actions confirmées apportent des modifications. Actualisez chaque ligne pour voir les résultats actuels. Les modifications nécessitent un LXC non privilégié avec systemd.",
@@ -9858,7 +9865,7 @@
     "knownBody": "{name} relie ces Monitors. Choisissez ceux à ajouter à ce Monitor.",
     "addSelected": "Ajouter la sélection",
     "pbsWebInterface": "Interface web de PBS",
-    "changeAddress": "Modifier l'adresse",
+    "changeAddress": "Modifier le nœud",
     "cancel": "Annuler",
     "errors": {
       "addressRequired": "Saisissez l'adresse du Monitor.",

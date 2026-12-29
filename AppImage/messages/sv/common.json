@@ -1497,6 +1497,8 @@
       "vmTitle": "VM-logg",
       "vmHint": "Välj journalctl för att läsa systemloggen i Linux via QEMU:s gästagent. Loggarna kan innehålla känsliga uppgifter.",
       "vmSelect": "Inga loggar från VM:n har lästs ännu.",
+      "nearbyTasks": "Närliggande PVE-uppgifter",
+      "nearbyHint": "Upp till 16 nyligen avslutade lokala uppgifter med samma VMID. Tecknet # markerar den närmaste synliga journalraden under uppgiften eller inom 5 minuter före eller efter. Närhet i tid bevisar inget orsakssamband. Klockorna kan skilja sig och VMID kan återanvändas.",
       "vmError": "Loggen är inte tillgänglig. Kontrollera att VM:n körs, att QEMU:s gästagent tillåter guest-exec och att journalctl är installerat. Uppdatera för att försöka igen.",
       "hint": "Vissa systemfiler och loggar kan förhandsvisas i skrivskyddat läge.",
       "select": "Välj en fil för att förhandsvisa den. Du kan fälla ihop mapparna.",
@@ -7339,6 +7341,11 @@
     "customLinkBindingHelp": "Bind denna länk till en VM eller CT för att lägga till sitt ID +-namn till kortet och hoppa till gästen med ett klick."
   },
   "audit": {
+    "batch": {
+      "title": "Fail2ban i flera LXC",
+      "notice": "Kontrollera status först. Installationsbegäran skickas endast till de containrar som visas vid bekräftelsen.",
+      "readOnly": "Skrivskyddad. Ändringar kräver en oprivilegierad LXC."
+    },
     "tools": {
       "title": "LXC-verktyg",
       "notice": "Inloggade administratörer kan kontrollera varje LXC med Debian eller Ubuntu separat. Bara bekräftade åtgärder gör ändringar. Uppdatera varje rad för att se aktuella resultat. Ändringar kräver en oprivilegierad LXC med systemd.",
@@ -9858,7 +9865,7 @@
     "knownBody": "{name} länkar dessa monitorer. Välj vilka du vill lägga till på denna monitor.",
     "addSelected": "Lägg till valda",
     "pbsWebInterface": "PBS webbgränssnitt",
-    "changeAddress": "Ändra adress",
+    "changeAddress": "Redigera nod",
     "cancel": "Avbryt",
     "errors": {
       "addressRequired": "Ange adressen till Monitor.",

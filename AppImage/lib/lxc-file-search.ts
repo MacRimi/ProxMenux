@@ -140,3 +140,16 @@ export function copyChanges(text: string, copy: string) {
   }
   return changes
 }
+
+// Keep editing native for very tall files instead of rebuilding thousands of
+// spans per keystroke. Never interpret markup or rewrite the draft.
+export function configLines(text: string) {
+  const lines = text.split("\n")
+  if (lines.length > 1500) return
+  return lines.map(line => {
+    if (previewTone(line, false) === "muted") return { tone: "comment", prefix: line, rest: "" }
+    if (/^\s*\[.+\]\s*$/.test(line)) return { tone: "section", prefix: line, rest: "" }
+    const prefix = line.match(/^\s*(?:"[^"]+"|[\w.-]+)(?=\s*[:=])/)?.[0] ?? ""
+    return { tone: "key", prefix, rest: line.slice(prefix.length) }
+  })
+}

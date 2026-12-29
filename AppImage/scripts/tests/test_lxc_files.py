@@ -22,6 +22,10 @@ ROUTE = "/api/lxc/<int:vmid>/files"
 URL = "/api/lxc/301/files"
 
 
+def task(kind="vzdump", vmid=301, start=1000, end=1020):
+    return f"UPID:host:ABC:123:{start:08X}:{kind}:{vmid}:private@realm: {end:08X} private status\n".encode()
+
+
 class PreviewTests(unittest.TestCase):
     def setUp(self):
         scope = functions(SCRIPTS / "flask_server.py", "api_lxc_files", "_guest_preview", g=g, request=request, jsonify=jsonify)
@@ -31,6 +35,8 @@ class PreviewTests(unittest.TestCase):
         self.identity = self.enterContext(patch.object(auth, "request_identity"))
         self.identity.return_value = ("password", auth._identity("example", "admin"), None)
         self.enterContext(patch("access_log.refused"))
+        self.index = Path(self.enterContext(tempfile.TemporaryDirectory())) / "index"
+        self.enterContext(patch.object(files.pve_task_context, "INDEX", self.index))
         self.instance = self.enterContext(patch.object(files, "_instance", return_value="token"))
         self.probe = self.enterContext(patch.object(files, "bounded_run", return_value="/etc/hosts\n"))
 
@@ -119,6 +125,47 @@ class PreviewTests(unittest.TestCase):
             "text": "1970-01-01T00:00:01Z job.service: <b>message</b>��\\nmore",
             "journal": [{"service": "job.service", "priority": "0"}],
         })
+
+    def test_journal_context_matches_only_local_guest_tasks_and_real_timestamps(self):
+        self.index.write_bytes(task("vzstart") + task("qmstart") + task(vmid=3010)
+                               + task(vmid="") + task("other") + task(start=1021, end=999)
+                               + task(start=1400, end=1800) + task().rstrip())
+        self.probe.return_value = json.dumps({"MESSAGE": "1970-01-01T00:16:40Z"})
+        url = URL + "?key=journal&instance=token"
+        with patch.object(files.pve_task_context, "tail") as tail:
+            self.assertNotIn("pveTasks", self.client.get(url).json)
+            tail.assert_not_called()
+        for stamp in (699, 700, 1000, 1320):
+            self.probe.return_value = json.dumps({"MESSAGE": "msg", "__REALTIME_TIMESTAMP": str(stamp * 1000000)})
+            result = self.client.get(url).json
+            if stamp == 699:
+                self.assertNotIn("pveTasks", result)
+                continue
+            expected = [{"type": "vzstart", "start": 1000, "end": 1020}]
+            if stamp == 1320:
+                expected.insert(0, {"type": "vzdump", "start": 1400, "end": 1800})
+            self.assertEqual(result["pveTasks"], expected)
+            self.assertEqual(result["journal"][0]["timestamp"], stamp)
+            self.assertNotIn("private", json.dumps(result))
+        self.index.unlink()
+        self.assertNotIn("pveTasks", self.client.get(url).json)
+
+    def test_only_complete_recent_records_for_the_current_vmid_incarnation(self):
+        nearby = files.pve_task_context.nearby
+        for kind in ("vzcreate", "vzdestroy", "qmcreate", "qmdestroy", "qmrestore", "vzrestore"):
+            self.index.write_bytes(task("vzstop") + task(kind) + task("vzstart", start=999, end=1021)
+                                   + task("vzdump", start=1022, end=1023))
+            self.assertEqual([t["type"] for t in nearby(301, False, [1000])],
+                             ["vzdump", "vzrestore"] if kind == "vzrestore" else ["vzdump"])
+        self.index.write_bytes(b"old" + task().ljust(65536))
+        self.assertEqual(nearby(301, False, [1000]), [])
+        self.index.write_bytes(b"old\n" + task().ljust(65536))
+        self.assertEqual(len(nearby(301, False, [1000])), 1)
+        self.index.write_bytes(b"".join(task(start=t) for t in range(980, 1000)))
+        self.assertEqual([t["start"] for t in nearby(301, False, [1000])], list(range(999, 983, -1)))
+        self.assertEqual(nearby(301, False, [100, 2000]), [])
+        self.index.write_bytes(task("vzrollback"))
+        self.assertEqual([t["type"] for t in nearby(301, False, [1000])], ["vzrollback"])
 
     def test_journal_transport_allows_cursor_overhead_but_limits_the_preview(self):
         record = json.dumps({"MESSAGE": "example", "PRIORITY": "4", "__CURSOR": "x" * 400})
@@ -253,6 +300,8 @@ class VMJournalTests(unittest.TestCase):
         root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.enterContext(patch.multiple(vm_journal.pve_mirror, PVE_DIR=str(root), QEMU_RUN_DIR=str(root),
                                          PROC_DIR=str(root)))
+        self.index = root / "index"
+        self.enterContext(patch.object(files.pve_task_context, "INDEX", self.index))
         self.config = root / "local/qemu-server/301.conf"
         self.config.parent.mkdir(parents=True)
         self.config.write_text("ostype: l26\nagent: enabled=1,freeze-fs-on-backup=0\n[snapshot]\nagent: 0\n")
@@ -301,6 +350,19 @@ class VMJournalTests(unittest.TestCase):
         self.config.unlink()
         self.assertEqual(self.client.get(self.url).status_code, 409)
         self.probe.assert_not_called()
+
+    def test_vm_task_context_ignores_lxc_and_pre_restore_tasks(self):
+        selected = self.selection()
+        self.index.write_bytes(task("vzdump") + task("qmrestore") + task("qmstart", start=1021, end=1022) + task("vzstart"))
+        entry = json.dumps({"__REALTIME_TIMESTAMP": "1000000000", "MESSAGE": "msg"})
+        self.probe.return_value = json.dumps({"exited": 1, "exitcode": 0, "out-data": entry})
+        response = self.client.get(selected)
+        self.assertEqual([item["type"] for item in response.json["pveTasks"]], ["qmstart", "qmrestore"])
+        self.assertEqual(response.headers["Cache-Control"], "no-store")
+        self.probe.assert_called_once()
+        for kind in ("qmigrate", "qmreset", "qmrollback"):
+            self.index.write_bytes(task(kind))
+            self.assertEqual([t["type"] for t in files.pve_task_context.nearby(301, True, [1000])], [kind])
 
     def test_qga_exec_is_fixed_bounded_and_only_returns_the_preview(self):
         selected = self.selection()
@@ -371,6 +433,8 @@ class ConfigTests(unittest.TestCase):
         self.enterContext(patch.object(files, "_CONFIG", self.tmp))
         self.enterContext(patch.object(files, "_OCI_ROOT", self.tmp / "instances"))
         self.enterContext(patch.object(files.guest_exec, "status", return_value=(True, str(os.getpid()))))
+        self.index = Path(self.enterContext(tempfile.TemporaryDirectory())) / "index"
+        self.enterContext(patch.object(files.pve_task_context, "INDEX", self.index))
         self.instance = self.enterContext(patch.object(files, "_instance", return_value="token"))
         self.conf = self.tmp / "301.conf"
         self.conf.write_text("ostype: debian\nunprivileged: 1\n")
