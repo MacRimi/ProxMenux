@@ -493,6 +493,16 @@ def _vm_lynis_report(ctx):
     return audit_vm.lynis(ctx)
 
 
+@register(audit_vm.SHUTDOWN, AREA_GUESTS, "WARNING", budget=audit_lxc.BUDGET)
+def _vm_previous_shutdown(ctx):
+    return audit_vm.previous_shutdown(ctx)
+
+
+@register(audit_vm.TLS, AREA_GUESTS, "WARNING", budget=audit_lxc.BUDGET)
+def _vm_tls(ctx):
+    return audit_vm.tls(ctx)
+
+
 @register(audit_vm.OOM, AREA_GUESTS, "WARNING", budget=audit_lxc.BUDGET)
 def _vm_oom_kills(ctx):
     return audit_vm.oom_kills(ctx)

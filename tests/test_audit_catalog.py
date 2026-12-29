@@ -65,6 +65,8 @@ EXPECTED = {
     "guests.vm_release_support": "conformant",
     "guests.vm_lynis_report": "conformant",
     "guests.vm_failed_services": "conformant",
+    "guests.vm_tls": "unverified",
+    "guests.vm_previous_shutdown": "unverified",
     "guests.vm_oom_kills": "unverified",
     "guests.vm_restart_attempts": "conformant",
     "guests.privileged_containers": "conformant", "guests.qemu_without_agent": "conformant",
@@ -251,6 +253,7 @@ class CatalogTests(unittest.TestCase):
     @patch.object(audit_vm, "_service_states", return_value={audit_lxc.FAILED: None, audit_lxc.RESTART: None})
     @patch.object(audit_vm, "_read", return_value=f"{NOW} 82 0\n")
     def test_every_check_has_a_real_fixture(self, read, services, release, inspect):
+        self.ctx.vm_tls = {200}
         self.ctx.vm_lynis = {200}
         self.ctx.vm_targets = {200: "b" * 64}
         self.ctx.files["/usr/share/distro-info/debian.csv"] = "version,release,eol\n13,2025-08-09,2099-01-01\n"
@@ -926,6 +929,45 @@ class VmReleaseTests(unittest.TestCase):
                 self.assertNotIn("9001", str(result))
                 if result["affected"]:
                     self.assertEqual(result["affected"][0]["type"], "qemu")
+
+    def test_vm_previous_shutdown_requires_a_known_marker(self):
+        self.assertIsNone(checks._vm_previous_shutdown(Context()))
+        self.run.assert_not_called()
+        for data, expected in (("b07a249cd024414a82dd00cd181378ff\n", "warning"),
+                               ("98268866d1d54a499c4e98921d93bc40\n", "conformant"),
+                               ("98268866d1d54a499c4e98921d93bc40\nprivate\n", "unverified"),
+                               ("", "unverified")):
+            self.run.return_value = json.dumps({"exited": 1, "exitcode": 0, "out-data": data})
+            result = checks._vm_previous_shutdown(self.ctx)
+            self.assertEqual(result["classification"], expected)
+            self.assertNotIn("private", str(result))
+        command = self.run.call_args.args[0]
+        self.assertIn("--boot=-1", command)
+        self.assertIn("_PID=1", command)
+        self.assertIn("--output-fields=MESSAGE_ID", command)
+
+    def test_vm_tls_is_separately_selected_and_bounded(self):
+        self.assertIsNone(checks._vm_tls(self.ctx))
+        self.run.assert_not_called()
+        self.ctx.vm_tls = {200}
+        self.ctx.vm_targets[201] = "b" * 64
+        for data, expected in (("notAfter=Jan  1 00:00:00 2001 GMT\n", "warning"),
+                               ("notAfter=Feb 30 00:00:00 2001 GMT\n", "unverified"),
+                               ("notAfter=Jan  1 00:00:00 2099 GMT\n", "conformant"),
+                               ("private\n", "unverified")):
+            self.run.return_value = json.dumps({"exited": 1, "exitcode": 0, "out-data": data})
+            result = checks._vm_tls(self.ctx)
+            self.assertEqual(result["summary_params"]["selected"], "200")
+            self.assertEqual(result["classification"], expected)
+            self.assertNotIn("private", str(result))
+        command = self.run.call_args.args[0]
+        self.assertIn("/usr/bin/timeout", command)
+        self.assertIn("127.0.0.1:443", command[-1])
+        self.pid.unlink()
+        self.run.reset_mock()
+        self.assertTrue(checks._vm_tls(self.ctx)["incomplete"])
+        self.assertTrue(checks._vm_previous_shutdown(self.ctx)["incomplete"])
+        self.run.assert_not_called()
 
     def test_vm_oom_is_opt_in_and_bound_to_the_running_guest(self):
         check = checks._vm_oom_kills

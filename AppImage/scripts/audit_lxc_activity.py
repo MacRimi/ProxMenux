@@ -138,9 +138,8 @@ def _kills(vmid):
         return None
 
 
-def _certificate(vmid, read, deadline):
+def certificate_expiry(text):
     try:
-        text = read(vmid, _TLS, min(deadline, time.monotonic() + 1.5))
         match = re.fullmatch(r"notAfter=([A-Z][a-z]{2}) +([0-9]{1,2}) ([0-9]{2}):([0-9]{2}):([0-9]{2}) ([0-9]{4}) GMT\n?", text)
         if not match:
             return None
@@ -150,6 +149,13 @@ def _certificate(vmid, read, deadline):
         left = expires.timestamp() - time.time()
         return {"date": expires.date().isoformat(),
                 "state": "expired" if left <= 0 else "soon" if left <= 30 * 86400 else "later"}
+    except (OSError, ValueError, OverflowError):
+        return None
+
+
+def _certificate(vmid, read, deadline):
+    try:
+        return certificate_expiry(read(vmid, _TLS, min(deadline, time.monotonic() + 1.5)))
     except (OSError, ValueError, OverflowError, ProbeError):
         return None
 

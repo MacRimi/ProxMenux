@@ -20,6 +20,7 @@ export function AuditLxc({ vm, onClose, onRun }: { vm: boolean; onClose: () => v
   const [inventory, setInventory] = useState<{ targets: Choice[]; limit: number } | null>(null)
   const [selected, setSelected] = useState<Choice[]>([])
   const [optedIn, setOptedIn] = useState<number[]>([])
+  const [vmTls, setVmTls] = useState<number[]>([])
   const [failed, setFailed] = useState(false)
 
   useEffect(() => {
@@ -55,6 +56,7 @@ export function AuditLxc({ vm, onClose, onRun }: { vm: boolean; onClose: () => v
                         <Checkbox checked={checked} disabled={disabled}
                           onCheckedChange={value => {
                             setSelected(value === true ? [...selected, item] : selected.filter(c => c !== item))
+                            setVmTls(old => old.filter(id => id !== item.vmid))
                             setOptedIn(old => old.filter(id => id !== item.vmid))
                           }} />
                         <span className="min-w-0 [overflow-wrap:anywhere]">{vm ? "VM" : "LXC"} {item.vmid} · {item.name || item.os}</span>
@@ -67,6 +69,14 @@ export function AuditLxc({ vm, onClose, onRun }: { vm: boolean; onClose: () => v
                           {t(vm ? "audit.vm.lynisOpt" : "audit.activity.tlsOpt", { id: String(item.vmid) })}
                         </label>
                       )}
+                      {checked && vm && (
+                        <label className="flex items-center gap-2 px-3 pb-3 pl-10 text-xs cursor-pointer">
+                          <Checkbox checked={vmTls.includes(item.vmid)}
+                            onCheckedChange={value => setVmTls(old => value === true
+                              ? [...old, item.vmid] : old.filter(id => id !== item.vmid))} />
+                          {t("audit.vm.tlsOpt", { id: String(item.vmid) })}
+                        </label>
+                      )}
                     </div>
                   )
                 })}
@@ -76,8 +86,10 @@ export function AuditLxc({ vm, onClose, onRun }: { vm: boolean; onClose: () => v
           <Button variant="outline" onClick={onClose}>{t("audit.lynis.cancel")}</Button>
           <Button disabled={!selected.length}
             onClick={() => onRun(selected.map(({ vmid, identity }) => {
-              if (!optedIn.includes(vmid)) return { vmid, identity }
-              return vm ? { vmid, identity, lynis_report: true } : { vmid, identity, tls: true }
+              const target: LxcTarget = { vmid, identity }
+              if (vm && optedIn.includes(vmid)) target.lynis_report = true
+              if ((vm ? vmTls : optedIn).includes(vmid)) target.tls = true
+              return target
             }))}>
             {t("audit.run")}
           </Button>

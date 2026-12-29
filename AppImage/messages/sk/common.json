@@ -7664,6 +7664,11 @@
         "lxcLynisMissing": "Správa Lynis sa nenašla",
         "lxcLynisOld": "Správa Lynis je zastaraná",
         "lxcLynisUnknown": "Správu Lynis sa nepodarilo overiť",
+        "vmMissingShutdown": "Zaznamenaný štart bez záznamu o vypnutí",
+        "vmShutdownUnknown": "Predchádzajúci štart nie je dostupný",
+        "vmTlsExpired": "Platnosť TLS skončila · {date}",
+        "vmTlsSoon": "Platnosť TLS skončí do 30 dní · {date}",
+        "vmTlsUnknown": "Platnosť TLS nie je známa",
         "lxcOomKilled": "Proces bol ukončený pre nedostatok pamäte",
         "lxcOomUnknown": "Počítadlo procesov ukončených pre nedostatok pamäte sa nepodarilo načítať",
         "lxcStopped": "Kontajner je zastavený. Kontrola sa nevykonala.",
@@ -7697,7 +7702,8 @@
       "lynisOpt": "Prečítať existujúcu správu Lynis vo VM {id} bez spustenia Lynis",
       "run": "Vyhodnotiť aj s kontrolou VM",
       "title": "Kontroly VM",
-      "description": "Len pri tomto hodnotení hosťovský agent QEMU vo vybraných VM s Linuxom načíta /etc/os-release na kontrolu štandardnej podpory Debianu a Ubuntu a zistí, či niektorá služba systemd zlyhala alebo sa opakovane automaticky reštartuje. Ak chýbajú údaje, výsledok príslušnej kontroly zostane neoverený. Overuje, či jadro od spustenia VM ukončilo procesy pre nedostatok pamäte.",
+      "description": "Len pri tomto hodnotení hosťovský agent QEMU vo vybraných VM s Linuxom načíta /etc/os-release na kontrolu štandardnej podpory Debianu a Ubuntu a zistí, či niektorá služba systemd zlyhala alebo sa opakovane automaticky reštartuje. Ak chýbajú údaje, výsledok príslušnej kontroly zostane neoverený. Overuje, či jadro od spustenia VM ukončilo procesy pre nedostatok pamäte. Hľadá začiatok vypnutia v denníku systemd pri predchádzajúcom štarte. Záznam môže chýbať aj pri neúplnom denníku. Potvrdzuje len začiatok vypínania.",
+      "tlsOpt": "Skontrolovať predvolený certifikát TLS na 127.0.0.1:443 v VM {id}",
       "select": "Vyberte najviac {limit} VM",
       "empty": "Na tomto uzle nie sú spustené žiadne VM s Linuxom a povoleným hosťovským agentom.",
       "unavailable": "Zoznam VM sa nepodarilo načítať."
@@ -8164,6 +8170,22 @@
           "rationale": "Zobrazuje index zabezpečenia, počet upozornení a vek správy. Platí rovnaký vekový limit ako na hostiteľovi. Ak správy chýbajú, kontrola sa neuplatní.",
           "summary": {
             "result": "LXC {selected} · Index/upozornenia/vek v dňoch podľa LXC {reports} · LXC s aktuálnymi upozorneniami {found} · Neoverené {unread}",
+            "evaluationFailed": "Kontrolu sa nepodarilo vyhodnotiť"
+          }
+        },
+        "vm_previous_shutdown": {
+          "title": "Predchádzajúce vypnutie VM",
+          "rationale": "Hľadá začiatok vypnutia v denníku systemd pri predchádzajúcom štarte. Záznam môže chýbať aj pri neúplnom denníku. Potvrdzuje len začiatok vypínania.",
+          "summary": {
+            "result": "VM {selected} · Na kontrolu {found} · Neoverené {unread}",
+            "evaluationFailed": "Kontrolu sa nepodarilo vyhodnotiť"
+          }
+        },
+        "vm_tls": {
+          "title": "Platnosť TLS vo VM",
+          "rationale": "Voliteľné pre každú VM. Overí, či predvolenému certifikátu na 127.0.0.1:443 vyprší platnosť do 30 dní. Neoveruje dôveryhodnosť ani pomenované lokality.",
+          "summary": {
+            "result": "VM {selected} · Na kontrolu {found} · Neoverené {unread}",
             "evaluationFailed": "Kontrolu sa nepodarilo vyhodnotiť"
           }
         },

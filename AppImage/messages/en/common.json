@@ -7975,6 +7975,11 @@
         "lxcLynisMissing": "No Lynis report found",
         "lxcLynisOld": "The Lynis report is stale",
         "lxcLynisUnknown": "Could not verify the Lynis report",
+        "vmMissingShutdown": "Startup recorded without a shutdown marker",
+        "vmShutdownUnknown": "Previous boot unavailable",
+        "vmTlsExpired": "TLS expired · {date}",
+        "vmTlsSoon": "TLS expires within 30 days · {date}",
+        "vmTlsUnknown": "TLS expiry unknown",
         "lxcOomKilled": "A process was killed due to a lack of memory",
         "lxcOomUnknown": "Could not read the OOM kill counter",
         "lxcStopped": "Container stopped. Not assessed.",
@@ -8008,7 +8013,8 @@
       "lynisOpt": "Read the existing Lynis report on VM {id} without running Lynis",
       "run": "Assess with VM checks",
       "title": "VM checks",
-      "description": "For this assessment only, the QEMU guest agent reads /etc/os-release to check standard support for Debian and Ubuntu and queries systemd for failed services and repeated automatic restarts on the selected Linux VMs. Each check is marked unverified if its data is unavailable. Checks whether the kernel has killed any processes due to low memory since the VM booted.",
+      "description": "For this assessment only, the QEMU guest agent reads /etc/os-release to check standard support for Debian and Ubuntu and queries systemd for failed services and repeated automatic restarts on the selected Linux VMs. Each check is marked unverified if its data is unavailable. Checks whether the kernel has killed any processes due to low memory since the VM booted. Checks the previous recorded boot for a systemd shutdown marker. Missing entries can also indicate incomplete logs. A marker only confirms that shutdown began.",
+      "tlsOpt": "Check the default TLS certificate on 127.0.0.1:443 inside VM {id}",
       "select": "Select up to {limit} VMs",
       "empty": "No running Linux VMs with the guest agent enabled on this node.",
       "unavailable": "Could not load the VM list."
@@ -8477,6 +8483,22 @@
           "rationale": "Reports the hardening index, warning count and report age. Stale reports use the same age limit as the host. If no reports exist, this check does not apply.",
           "summary": {
             "result": "LXC {selected} · Index/warnings/age in days by LXC {reports} · LXC with current warnings {found} · Unverified {unread}",
+            "evaluationFailed": "The check could not be evaluated"
+          }
+        },
+        "vm_previous_shutdown": {
+          "title": "Previous VM shutdown",
+          "rationale": "Checks the previous recorded boot for a systemd shutdown marker. Missing entries can also indicate incomplete logs. A marker only confirms that shutdown began.",
+          "summary": {
+            "result": "VM {selected} · Review {found} · Unverified {unread}",
+            "evaluationFailed": "The check could not be evaluated"
+          }
+        },
+        "vm_tls": {
+          "title": "TLS expiry in VMs",
+          "rationale": "Optional per VM. Checks the default certificate on 127.0.0.1:443 for expiry within 30 days, without checking trust or named sites.",
+          "summary": {
+            "result": "VM {selected} · Review {found} · Unverified {unread}",
             "evaluationFailed": "The check could not be evaluated"
           }
         },

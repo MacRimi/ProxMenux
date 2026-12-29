@@ -7512,6 +7512,11 @@
         "lxcLynisMissing": "Nenhum relatório do Lynis encontrado",
         "lxcLynisOld": "O relatório do Lynis está desatualizado",
         "lxcLynisUnknown": "Não foi possível verificar o relatório do Lynis",
+        "vmMissingShutdown": "Arranque registado sem marca de desligamento",
+        "vmShutdownUnknown": "Arranque anterior indisponível",
+        "vmTlsExpired": "TLS expirado · {date}",
+        "vmTlsSoon": "TLS expira em 30 dias ou menos · {date}",
+        "vmTlsUnknown": "Validade TLS desconhecida",
         "lxcOomKilled": "Um processo foi terminado por falta de memória",
         "lxcOomUnknown": "Não foi possível ler o contador de processos terminados por falta de memória",
         "lxcStopped": "Contêiner parado. Não avaliado.",
@@ -7984,6 +7989,22 @@
           "rationale": "Mostra o índice de segurança, o número de avisos e a idade do relatório. O prazo de validade é o mesmo do host. Sem relatórios, a verificação não se aplica.",
           "summary": {
             "result": "LXC {selected} · Índice/avisos/idade em dias por LXC {reports} · LXC com avisos recentes {found} · Não verificados {unread}",
+            "evaluationFailed": "A verificação não pôde ser avaliada"
+          }
+        },
+        "vm_previous_shutdown": {
+          "title": "Desligamento anterior das VMs",
+          "rationale": "Procura o início do desligamento no arranque anterior registado pelo systemd. Pode faltar se o registo estiver incompleto. A marca confirma apenas o início do desligamento.",
+          "summary": {
+            "result": "VM {selected} · A verificar {found} · Sem verificação {unread}",
+            "evaluationFailed": "A verificação não pôde ser avaliada"
+          }
+        },
+        "vm_tls": {
+          "title": "Validade de TLS nas VMs",
+          "rationale": "Opcional por VM. Verifica se o certificado predefinido em 127.0.0.1:443 expira dentro de 30 dias, sem verificar a confiança nem os sites com nome.",
+          "summary": {
+            "result": "VM {selected} · A verificar {found} · Sem verificação {unread}",
             "evaluationFailed": "A verificação não pôde ser avaliada"
           }
         },
@@ -8699,7 +8720,8 @@
       "lynisOpt": "Ler o relatório existente do Lynis na VM {id} sem executar o Lynis",
       "run": "Avaliar com verificações nas VM",
       "title": "Verificações das VM",
-      "description": "Apenas para esta avaliação, o agente QEMU lê /etc/os-release para verificar o suporte padrão do Debian e do Ubuntu e consulta o systemd sobre serviços com falha e reinícios automáticos repetidos nas VM Linux selecionadas. Se faltarem dados, a respetiva verificação fica por concluir. Verifica se o kernel encerrou processos por falta de memória desde a inicialização da VM.",
+      "description": "Apenas para esta avaliação, o agente QEMU lê /etc/os-release para verificar o suporte padrão do Debian e do Ubuntu e consulta o systemd sobre serviços com falha e reinícios automáticos repetidos nas VM Linux selecionadas. Se faltarem dados, a respetiva verificação fica por concluir. Verifica se o kernel encerrou processos por falta de memória desde a inicialização da VM. Procura o início do desligamento no arranque anterior registado pelo systemd. Pode faltar se o registo estiver incompleto. A marca confirma apenas o início do desligamento.",
+      "tlsOpt": "Verificar o certificado TLS predefinido de 127.0.0.1:443 na VM {id}",
       "select": "Selecione até {limit} VM",
       "empty": "Não há VM Linux em execução com o agente ativado neste nó.",
       "unavailable": "Não foi possível carregar a lista de VM."

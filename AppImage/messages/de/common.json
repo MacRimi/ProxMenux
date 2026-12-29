@@ -7512,6 +7512,11 @@
         "lxcLynisMissing": "Kein Lynis-Bericht gefunden",
         "lxcLynisOld": "Der Lynis-Bericht ist veraltet",
         "lxcLynisUnknown": "Der Lynis-Bericht konnte nicht geprüft werden",
+        "vmMissingShutdown": "Start ohne Eintrag zum Herunterfahren",
+        "vmShutdownUnknown": "Vorheriger Start nicht verfügbar",
+        "vmTlsExpired": "TLS abgelaufen · {date}",
+        "vmTlsSoon": "TLS läuft in höchstens 30 Tagen ab · {date}",
+        "vmTlsUnknown": "TLS-Ablaufdatum unbekannt",
         "lxcOomKilled": "Ein Prozess wurde wegen Speichermangels beendet",
         "lxcOomUnknown": "Der OOM-Zähler konnte nicht gelesen werden",
         "lxcStopped": "Container gestoppt. Nicht geprüft.",
@@ -7984,6 +7989,22 @@
           "rationale": "Zeigt Härtungsindex, Anzahl der Warnungen und Alter der Berichte. Es gilt dieselbe Altersgrenze wie auf dem Host. Ohne Berichte entfällt die Prüfung.",
           "summary": {
             "result": "LXC {selected} · Index/Warnungen/Alter in Tagen je LXC {reports} · LXC mit aktuellen Warnungen {found} · Ungeprüft {unread}",
+            "evaluationFailed": "Die Überprüfung konnte nicht ausgewertet werden"
+          }
+        },
+        "vm_previous_shutdown": {
+          "title": "Letztes Herunterfahren der VM",
+          "rationale": "Sucht im vorherigen protokollierten Start nach dem systemd-Eintrag zum Herunterfahren. Er kann bei unvollständigem Protokoll fehlen und bestätigt nur den Beginn des Vorgangs.",
+          "summary": {
+            "result": "VM {selected} · Zu prüfen {found} · Ungeprüft {unread}",
+            "evaluationFailed": "Die Überprüfung konnte nicht ausgewertet werden"
+          }
+        },
+        "vm_tls": {
+          "title": "TLS-Ablauf in VM",
+          "rationale": "Optional je VM. Prüft, ob das Standardzertifikat auf 127.0.0.1:443 innerhalb von 30 Tagen abläuft. Vertrauen und benannte Websites werden nicht geprüft.",
+          "summary": {
+            "result": "VM {selected} · Zu prüfen {found} · Ungeprüft {unread}",
             "evaluationFailed": "Die Überprüfung konnte nicht ausgewertet werden"
           }
         },
@@ -8699,7 +8720,8 @@
       "lynisOpt": "Vorhandenen Lynis-Bericht der VM {id} lesen, ohne Lynis zu starten",
       "run": "Mit VM-Prüfung auswerten",
       "title": "VM-Prüfungen",
-      "description": "Nur für diese Auswertung liest der QEMU Guest Agent auf den ausgewählten Linux-VMs /etc/os-release zur Prüfung des regulären Supports für Debian und Ubuntu und fragt systemd nach fehlgeschlagenen Diensten und wiederholten automatischen Neustarts. Fehlen Daten für eine Prüfung, bleibt ihr Ergebnis ungeprüft. Prüft, ob der Kernel seit dem Start der VM Prozesse wegen Speichermangels beendet hat.",
+      "description": "Nur für diese Auswertung liest der QEMU Guest Agent auf den ausgewählten Linux-VMs /etc/os-release zur Prüfung des regulären Supports für Debian und Ubuntu und fragt systemd nach fehlgeschlagenen Diensten und wiederholten automatischen Neustarts. Fehlen Daten für eine Prüfung, bleibt ihr Ergebnis ungeprüft. Prüft, ob der Kernel seit dem Start der VM Prozesse wegen Speichermangels beendet hat. Sucht im vorherigen protokollierten Start nach dem systemd-Eintrag zum Herunterfahren. Er kann bei unvollständigem Protokoll fehlen und bestätigt nur den Beginn des Vorgangs.",
+      "tlsOpt": "Standard-TLS-Zertifikat auf 127.0.0.1:443 in der VM {id} prüfen",
       "select": "Bis zu {limit} VMs auswählen",
       "empty": "Auf diesem Knoten laufen keine Linux-VMs mit aktiviertem Gastagenten.",
       "unavailable": "Die VM-Liste konnte nicht geladen werden."

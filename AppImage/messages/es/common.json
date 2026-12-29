@@ -7665,6 +7665,11 @@
         "lxcLynisMissing": "No se encontró el informe de Lynis",
         "lxcLynisOld": "El informe de Lynis está desactualizado",
         "lxcLynisUnknown": "No se pudo verificar el informe de Lynis",
+        "vmMissingShutdown": "Arranque registrado sin marca de apagado",
+        "vmShutdownUnknown": "Arranque anterior no disponible",
+        "vmTlsExpired": "TLS caducado · {date}",
+        "vmTlsSoon": "TLS caduca en 30 días o menos · {date}",
+        "vmTlsUnknown": "Caducidad TLS desconocida",
         "lxcOomKilled": "Se ha terminado un proceso por falta de memoria",
         "lxcOomUnknown": "No se pudo leer el contador de procesos terminados por falta de memoria",
         "lxcStopped": "Contenedor apagado. Sin evaluar.",
@@ -8142,6 +8147,22 @@
           "rationale": "Se muestran el índice de seguridad, el número de avisos y la antigüedad del informe. Se aplica el mismo límite de antigüedad que en el host. Si no hay informes, la comprobación no se aplica.",
           "summary": {
             "result": "LXC {selected} · Índice/avisos/antigüedad en días por LXC {reports} · LXC con avisos vigentes {found} · Sin verificar {unread}",
+            "evaluationFailed": "No se pudo evaluar la comprobación"
+          }
+        },
+        "vm_previous_shutdown": {
+          "title": "Apagado anterior de las VM",
+          "rationale": "Busca el inicio del apagado en el arranque anterior registrado por systemd. Puede faltar si el registro está incompleto. La marca solo confirma que comenzó el apagado.",
+          "summary": {
+            "result": "VM {selected} · Por revisar {found} · Sin verificar {unread}",
+            "evaluationFailed": "No se pudo evaluar la comprobación"
+          }
+        },
+        "vm_tls": {
+          "title": "Caducidad de TLS en las VM",
+          "rationale": "Opcional para cada VM. Comprueba si el certificado predeterminado de 127.0.0.1:443 caduca en 30 días, sin validar la confianza ni los sitios con nombre.",
+          "summary": {
+            "result": "VM {selected} · Por revisar {found} · Sin verificar {unread}",
             "evaluationFailed": "No se pudo evaluar la comprobación"
           }
         },
@@ -8858,7 +8879,8 @@
       "lynisOpt": "Leer el informe existente de Lynis en la VM {id} sin ejecutar Lynis",
       "run": "Evaluar con comprobaciones en VM",
       "title": "Comprobaciones de las VM",
-      "description": "Solo para esta evaluación, el agente de QEMU lee /etc/os-release para comprobar el soporte estándar de Debian y Ubuntu y consulta si hay servicios de systemd en estado de fallo o con reinicios automáticos repetidos en las VM Linux seleccionadas. Si faltan datos para una comprobación, queda sin verificar. Comprueba si el kernel ha terminado procesos por falta de memoria desde el arranque de la VM.",
+      "description": "Solo para esta evaluación, el agente de QEMU lee /etc/os-release para comprobar el soporte estándar de Debian y Ubuntu y consulta si hay servicios de systemd en estado de fallo o con reinicios automáticos repetidos en las VM Linux seleccionadas. Si faltan datos para una comprobación, queda sin verificar. Comprueba si el kernel ha terminado procesos por falta de memoria desde el arranque de la VM. Busca el inicio del apagado en el arranque anterior registrado por systemd. Puede faltar si el registro está incompleto. La marca solo confirma que comenzó el apagado.",
+      "tlsOpt": "Comprobar el certificado TLS predeterminado de 127.0.0.1:443 dentro de la VM {id}",
       "select": "Selecciona hasta {limit} VM",
       "empty": "En este nodo no hay VM Linux en ejecución con el agente de QEMU habilitado.",
       "unavailable": "No se pudo cargar la lista de VM."

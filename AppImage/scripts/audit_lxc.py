@@ -90,15 +90,15 @@ def choices(ctx):
             if 100 <= vmid <= 999999999 and (target := _target(ctx.node, vmid, text))]
 
 
-def selection(items, profile, areas, *, option="tls"):
+def selection(items, profile, areas, *, options=("tls",)):
     """Validate the request before starting a worker. No 'all' or saved choices."""
     if (profile not in ("full", "diagnostic") or (areas is not None and "guests" not in areas)
             or not isinstance(items, list) or not 1 <= len(items) <= LIMIT):
         raise ValueError
     selected = {}
     for item in items:
-        if (not isinstance(item, dict) or set(item) - {option} != {"vmid", "identity"}
-                or not isinstance(item.get(option, False), bool)):
+        if (not isinstance(item, dict) or set(item).difference(options) != {"vmid", "identity"}
+                or any(not isinstance(item.get(key, False), bool) for key in options)):
             raise ValueError
         vmid, identity = item["vmid"], item["identity"]
         if (type(vmid) is not int or not 100 <= vmid <= 999999999 or vmid in selected
