@@ -562,8 +562,8 @@ browser.stdio[4].on("data", data => {
   }
 })
 
-async function evaluate(expression) {
-  const { result, exceptionDetails } = await send("Runtime.evaluate", { expression, returnByValue: true })
+async function evaluate(expression, { awaitPromise = false } = {}) {
+  const { result, exceptionDetails } = await send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise })
   if (exceptionDetails) throw Error(exceptionDetails.exception?.description || exceptionDetails.text)
   return result.value
 }
@@ -719,6 +719,14 @@ async function verifyBackupInventory() {
   await close()
   backupInventory = undefined
   console.log("Backups: failed and partial scans, retry on reopen, stale data and confirmed empty list")
+}
+
+async function resizeFirewallViewport(width, height) {
+  await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false })
+  await waitFor(`innerWidth === ${width} && innerHeight === ${height}`)
+  // Radix closes open selects on resize. Chrome can expose the new dimensions
+  // before delivering that event, so wait for the next frame before interacting.
+  await evaluate("new Promise(resolve => requestAnimationFrame(resolve))", { awaitPromise: true })
 }
 
 async function firewallGeometry() {
@@ -1238,8 +1246,7 @@ async function verifyGuestFirewall() {
   ]
   await click(button("Refresh"))
   await waitFor(firewallText("0.0.0.0/0"))
-  await send("Emulation.setDeviceMetricsOverride", { width: 320, height: 740, deviceScaleFactor: 1, mobile: false })
-  await waitFor("innerWidth === 320")
+  await resizeFirewallViewport(320, 740)
   await click(firstRule)
   const moveMenu = labelled("Move")
   const option = label => `[...document.querySelectorAll('[role=menuitem]')].find(item => item.textContent.trim() === ${JSON.stringify(label)})`
@@ -1284,8 +1291,7 @@ async function verifyGuestFirewall() {
   assert.deepEqual(firewallWrites[5], { method: "PATCH", payload: {
     node: "fixture", type: "qemu", revision: "fixture-revision", pos: 0, to: 3,
   } })
-  await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 960, deviceScaleFactor: 1, mobile: false })
-  await waitFor("innerWidth === 1440")
+  await resizeFirewallViewport(1440, 960)
   const lastGrip = labelled("Drag rule 4 or open move actions")
   await waitFor(`Boolean(${lastGrip})`)
   await click(lastGrip)
@@ -1331,8 +1337,7 @@ async function verifyGuestFirewall() {
     Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), 'value').set.call(input, ${JSON.stringify(value)});
     input.dispatchEvent(new Event('input', { bubbles: true }));
   })()`)
-  await send("Emulation.setDeviceMetricsOverride", { width: 320, height: 740, deviceScaleFactor: 1, mobile: false })
-  await waitFor("innerWidth === 320")
+  await resizeFirewallViewport(320, 740)
   await click(button("Add rule"))
   await waitFor(`Boolean(${labelled("Proxmox macro")})`)
   assert.ok(await evaluate(`(${firewallPanel}).scrollWidth <= (${firewallPanel}).clientWidth + 1`))
@@ -1403,8 +1408,7 @@ async function verifyGuestFirewall() {
   await waitFor(firewallText("Rule changes were saved."))
   assert.equal(firewallWrites.at(-1).payload.rule.source, "192.0.2.0/24")
   assert.equal(firewallWrites.at(-1).payload.rule.dest, "+dc/shared")
-  await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 960, deviceScaleFactor: 1, mobile: false })
-  await waitFor("innerWidth === 1440")
+  await resizeFirewallViewport(1440, 960)
   console.log("Guest firewall editor: native protocol and macro selection, ports, ICMPv6, any protocol and 320 px layout")
   console.log("Guest firewall address picker: duplicate scopes, stored references and manual recovery")
   await verifyGuestFirewallObjects()
@@ -1464,8 +1468,7 @@ async function verifyGuestFirewall() {
   await send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 })
   await waitFor(`!${firewallDialog}`)
 
-  await send("Emulation.setDeviceMetricsOverride", { width: 1692, height: 1420, deviceScaleFactor: 1, mobile: false })
-  await waitFor("innerWidth === 1692 && innerHeight === 1420")
+  await resizeFirewallViewport(1692, 1420)
   await click(labelled("View details for demo-container-with-a-long-name"))
   await waitFor(`Boolean(${labelled("Firewall")})`)
   await waitFor(`${firewallDialog}.getAnimations().length === 0`)
@@ -1481,7 +1484,7 @@ async function verifyGuestFirewall() {
   await send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 })
   await waitFor(`!${firewallDialog}`)
   fixtureLxcRules.length = 0
-  await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 960, deviceScaleFactor: 1, mobile: false })
+  await resizeFirewallViewport(1440, 960)
   console.log("Guest detail: stable dialog, header, main tabs, content and footer across VM and LXC sections")
 }
 
@@ -1538,8 +1541,7 @@ async function verifyGuestSecurityGroup(type) {
   await waitFor(`Boolean(${button("Refresh")}) && !${button("Refresh")}.disabled`)
   await click(button("Refresh"))
   await waitFor(`Boolean(${button("Add group rule")})`)
-  await send("Emulation.setDeviceMetricsOverride", { width: 320, height: 740, deviceScaleFactor: 1, mobile: false })
-  await waitFor("innerWidth === 320")
+  await resizeFirewallViewport(320, 740)
   fixtureSecurityGroups = []
   await click(button("Add group rule"))
   await waitFor(firewallText("No security groups are defined in the datacenter."))
@@ -1587,8 +1589,7 @@ async function verifyGuestSecurityGroup(type) {
   } })
   await waitFor(`(${first}).textContent.includes('admin-net') && (${first}).textContent.includes('${type === "lxc" ? "Enabled" : "Disabled"}')`)
   groupRuleEditor = false
-  await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 960, deviceScaleFactor: 1, mobile: false })
-  await waitFor("innerWidth === 1440")
+  await resizeFirewallViewport(1440, 960)
   console.log(`Guest firewall security group rule: create and edit for ${type} at 320 px`)
 }
 
@@ -1605,8 +1606,7 @@ async function verifyGuestFirewallObjects() {
   await waitFor(`Boolean(${open})`)
   await click(open)
   await waitFor(`Boolean(${button("Add alias")})`)
-  await send("Emulation.setDeviceMetricsOverride", { width: 320, height: 740, deviceScaleFactor: 1, mobile: false })
-  await waitFor("innerWidth === 320")
+  await resizeFirewallViewport(320, 740)
   await waitFor(`${dialog}.getAnimations().length === 0`)
   assert.ok(await evaluate(`${dialog}.scrollWidth <= ${dialog}.clientWidth + 1`))
   const submit = async (label, expectedLength, scope) => {
@@ -1638,8 +1638,7 @@ async function verifyGuestFirewallObjects() {
   assert.deepEqual(guestObjects.entries, [])
   await click(button("Close"))
   await waitFor(`!document.querySelector('input[id^=guest-firewall-object]') && ![...document.querySelectorAll('[role=dialog] h2')].some(title => title.textContent === 'Aliases and IP sets')`)
-  await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 960, deviceScaleFactor: 1, mobile: false })
-  await waitFor("innerWidth === 1440")
+  await resizeFirewallViewport(1440, 960)
   console.log("Guest firewall objects: alias, IP set and entry management at 320 px")
 }
 
@@ -1688,8 +1687,7 @@ async function verifyGuestFirewallSettings() {
   await click(labelled("View details for demo-container-with-a-long-name"))
   await click(labelled("Firewall"))
   await waitFor(firewallText("net0"))
-  await send("Emulation.setDeviceMetricsOverride", { width: 320, height: 740, deviceScaleFactor: 1, mobile: false })
-  await waitFor("innerWidth === 320")
+  await resizeFirewallViewport(320, 740)
   assert.equal(await evaluate(`Boolean(${button("Add network interface")})`), false)
   await click(button("Configure firewall"))
   await waitFor(title("Configure firewall"))
@@ -1715,7 +1713,7 @@ async function verifyGuestFirewallSettings() {
   await waitFor(`!${firewallDialog}`)
   await verifyFirewallOptionOverrides("demo-container-with-a-long-name", "lxc")
   await verifyFirewallOptionOverrides("demo-running-vm", "qemu")
-  await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 960, deviceScaleFactor: 1, mobile: false })
+  await resizeFirewallViewport(1440, 960)
   firewallSettingsEditor = false
   console.log("Guest firewall settings: no interface creation controls, existing switch, pending interface and save feedback")
 }
