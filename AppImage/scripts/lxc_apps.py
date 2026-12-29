@@ -4776,7 +4776,7 @@ def _check_oci_app(vmid, app_id, force=False, notify=True, max_age=None):
             sidecar = _read_sidecar(vmid)
             app = _find_app(sidecar, app_id) if sidecar else None
             if app != before_app or _read_oci_record(vmid) != before_record or (stack and stack.changed()):
-                return sidecar  # Never publish a result for a replaced/edited app.
+                return load_sidecar(vmid)  # The previous answer may also name a replaced image.
             app["state"] = {
                 "installed_version": result.get("installed_version"),
                 "latest_version": result.get("latest_version"),
@@ -6526,13 +6526,18 @@ def _oci_unmarked_record(vmid) -> Optional[dict]:
     return record
 
 
+def _oci_checked_member(vmid) -> Optional[dict]:
+    """Use the same evidence for the member before and after the registry answers."""
+    return _read_oci_record(vmid) or _oci_unmarked_record(vmid)
+
+
 def _oci_update_pending(record) -> bool:
     """A stack has one update. Read its live members, not the copies saved
     on the primary before a dependency started updating or recovering."""
     if not isinstance(record, dict) or record.get("status", "installed") != "installed" or _oci_record_busy(record):
         return True
     for member, installation in _oci_stack_installations(record).items():
-        current = _read_oci_record(member) or _oci_unmarked_record(member)
+        current = _oci_checked_member(member)
         if (current is None or current.get("status", "installed") != "installed" or _oci_record_busy(current)
                 or (installation and installation != current.get("installation_id"))):
             return True
@@ -7198,7 +7203,8 @@ def _oci_state_current(vmid, state, record=None) -> bool:
         saved = members.get(str(member))
         if not isinstance(saved, dict) or not saved.get("installed_digest"):
             continue
-        if _oci_checked_image_changed(_read_oci_record(member), saved):
+        current = _oci_checked_member(member)
+        if _oci_checked_image_changed(current, saved):
             return False
     return True
 
@@ -7228,7 +7234,7 @@ class _OciStackReleases:
     """One native release decision and one registry tag list per repository, scoped to this check."""
 
     def __init__(self, record, members, known):
-        self.members = {n: _read_oci_record(n) for n in members}
+        self.members = {n: _oci_checked_member(n) for n in members}
         records = {record["vmid"]: record, **self.members}
         self.templates = {n: (row or {}).get("template") for n, row in records.items()}
         self.recipe = record["stack"].get("template") or {}
@@ -7246,7 +7252,7 @@ class _OciStackReleases:
                 break
 
     def changed(self):
-        return any(_read_oci_record(n) != row for n, row in self.members.items())
+        return any(_oci_checked_member(n) != row for n, row in self.members.items())
 
     def target(self, module, vmid, after):
         # A newer tag may still serve the installed image. Reuse the list the

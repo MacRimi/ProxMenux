@@ -379,11 +379,59 @@ class UpdateCheckTests(unittest.TestCase):
             self.assertTrue(lxc_apps.load_sidecar(110)['apps'][0]['state']['update_available'])
             self.assertEqual(lxc_apps.emit_all_pending_updates(), 1)
             recheck.assert_not_called()
+            # The disks still identify this member, but the last check may
+            # describe a different image or a tag it no longer follows.
+            for saved in ({'installed_digest': NEW},
+                          {'installed_digest': OLD, 'image_reference': 'example/app:previous'}):
+                with self.subTest(saved=saved):
+                    self.sidecar(members={'111': saved}, changed_members=[{'vmid': 111}])
+                    recheck.reset_mock()
+                    self.assertIsNone(lxc_apps.load_sidecar(110)['apps'][0]['state']['update_available'])
+                    self.assertEqual(lxc_apps.emit_all_pending_updates(), 0)
+                    recheck.assert_called()
+            self.sidecar(members={'111': {'installed_digest': OLD, 'image_reference': 'example/app:latest'}},
+                         changed_members=[{'vmid': 111}])
+            recheck.reset_mock()
+            self.assertEqual(lxc_apps.emit_all_pending_updates(), 1)
+            recheck.assert_not_called()
             for other in ('#my notes\n' + settings.format(999),
                           f'#proxmenux-instance={uuid.uuid4()}\n' + settings.format(111)):
                 conf.write_text(other)
                 self.assertIsNone(lxc_apps.load_sidecar(110)['apps'][0]['state']['update_available'])
                 self.assertEqual(lxc_apps.emit_all_pending_updates(), 0)
+
+    def test_a_stack_image_changed_during_a_check_with_edited_member_notes(self):
+        primary = self.record(110, stack={'members': [{'vmid': 110}, {'vmid': 111}]})
+        member = self.record(111, stack_member={'primary_vmid': 110, 'stack_id': primary['installation_id']})
+        disk = 'arch: amd64\nrootfs: local-lvm:vm-111-disk-0,size=8G\n'
+        member['observed']['config'] = f"description: proxmenux-instance={member['installation_id']}\n" + disk
+        (self.configs / '111.conf').write_text('#edited notes\n' + disk)
+        self.sidecar(members={'111': {'installed_digest': OLD}}, changed_members=[{'vmid': 111}])
+        before = (self.apps / '110.json').read_bytes()
+        self.local_monitor()
+
+        def registry(vmid, **kwargs):
+            if vmid == 111:
+                return {'error': 'no OCI installation record for this container'}
+            current = json.loads(path.read_text())
+            current['observed']['image']['manifest_digest'] = NEW
+            path.write_text(json.dumps(current))
+            return {'installed_digest': OLD, 'latest_digest': NEW, 'update_available': True}
+
+        for record in (primary, member):
+            for original in (primary, member):
+                (self.root / str(original['vmid']) / 'oci-compose.json').write_text(json.dumps(original))
+            path = self.root / str(record['vmid']) / 'oci-compose.json'
+            with self.subTest(vmid=record['vmid']), \
+                    patch.object(oci_instance_info, '_engine', return_value=check.instances), \
+                    patch.object(lxc_apps, '_oci_image_versions', side_effect=registry), \
+                    patch.object(lxc_apps, '_fire_update_notification') as event, \
+                    patch.object(lxc_apps, '_recheck_after_oci_operation') as recheck:
+                result = lxc_apps.check_app(110, 'app-110', force=True)
+                event.assert_not_called()
+                self.assertEqual((self.apps / '110.json').read_bytes(), before)
+                self.assertIsNone(result['apps'][0]['state']['update_available'])
+                recheck.assert_called()
 
     def test_replaced_container_cannot_receive_a_late_answer_even_on_a_single_check(self):
         self.record(); self.sidecar()
