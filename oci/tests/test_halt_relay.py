@@ -1140,8 +1140,11 @@ die() { echo "die: $1" >> "$CALLS"; exit 1; }
             # Stopped before its address was found: its own command, then the address.
             self.assertEqual(start("wrapped", 1, "detect_container_ipv4 x"),
                              (0, ["switch 101 --unwrap --timeout 60", "state fallback 10.0.0.5"]))
+            # The last sample of the initial wait can still trigger the fallback.
+            self.assertEqual(start("wrapped", 6, "IP=; ready_step first_start_steady"),
+                             (0, ["switch 101 --unwrap --timeout 60", "state fallback "]))
             # A check passed behind the init is run again with the own command.
-            self.assertEqual(start("wrapped", 6, "ready_step first_start_steady; detect_container_ipv4 x"),
+            self.assertEqual(start("wrapped", 7, "ready_step first_start_steady; detect_container_ipv4 x"),
                              (0, ["switch 101 --unwrap --timeout 60", "state fallback 10.0.0.5"]))
             self.assertEqual(start("unwrapped", 1, "detect_container_ipv4 x"), (9, ["failed 1"]))
             self.assertEqual(start("fallback", 1, "detect_container_ipv4 x"), (9, ["failed 1"]))

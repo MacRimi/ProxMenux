@@ -1297,13 +1297,13 @@ ready_failed() {
 first_start_steady() {
   local attempt
   READY_TIMED_OUT=0
-  for attempt in 1 2 3 4 5; do
+  for attempt in 0 1 2 3 4 5; do
+    (( attempt == 0 )) || sleep 1
     if ! container_is_running; then
       READY_STOPPED=1
       READY_ERROR="$(translate "The application stopped during its first start:") CT $VMID"
       return 1
     fi
-    sleep 1
   done
 }
 
@@ -1414,11 +1414,12 @@ prepare_running_check() {
 }
 
 running_check() {
-  local started
+  local deadline left
   READY_TIMED_OUT=0
   msg_info "$(translate "Checking that the container keeps running...")"
-  started=$(date +%s)
-  while (( $(date +%s) - started < RC_STABILITY )); do
+  deadline=$((SECONDS + RC_STABILITY))
+  # Check again after the last sleep, even for an odd or zero interval.
+  while :; do
     if ! container_is_running; then
       oci_log "The container stopped after starting. Last console messages:"
       [[ -s $RUNTIME_CONSOLE_LOG ]] && tr -d '\r' <"$RUNTIME_CONSOLE_LOG" | tail -n 100 >>"${OCI_LOG:-/dev/stderr}"
@@ -1427,7 +1428,9 @@ running_check() {
       READY_ERROR="$(translate "The container stopped after starting:") CT $VMID"
       return 1
     fi
-    sleep 2
+    left=$((deadline - SECONDS))
+    (( left > 0 )) || return 0
+    sleep "$((left < 2 ? left : 2))"
   done
 }
 

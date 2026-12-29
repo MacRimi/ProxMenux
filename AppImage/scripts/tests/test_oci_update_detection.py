@@ -31,6 +31,7 @@ class Engine:
     image_tag = staticmethod(oci_installation_state.image_tag)
     same_image = staticmethod(oci_installation_state.same_image)
     postgres_major = staticmethod(oci_installation_state.postgres_major)
+    postgres_major_reference = staticmethod(oci_installation_state.postgres_major_reference)
     same_major_reference = staticmethod(oci_installation_state.same_major_reference)
     version_from_environment = staticmethod(oci_installation_state.version_from_environment)
 
@@ -247,6 +248,30 @@ class RegistryAnswers(unittest.TestCase):
             self.assertEqual(result["error"], "registry unreachable")
             self.assertTrue(result["registry_retry"])
 
+    def test_a_retry_never_redirects_the_next_check_to_a_former_tag(self):
+        old = versions(Engine(published={"manifest_digest": PUBLISHED}))
+        self.assertTrue(old["update_available"])
+        new = REFERENCE.replace(":latest", ":2")
+        for cache in (old, {k: v for k, v in old.items() if k != "image_reference"}):
+            with self.subTest(legacy="image_reference" not in cache):
+                retry = versions(Engine(failure=TimeoutError()), known=cache, reference=new)
+                self.assertTrue(retry["registry_retry"])
+                self.assertIsNone(retry.get("update_available"))
+                self.assertNotIn("latest_reference", retry)
+                recovered = Engine()
+                result = versions(recovered, known=retry, reference=new)
+                self.assertEqual(recovered.asked, [new])
+                self.assertFalse(result["update_available"])
+
+    def test_a_previous_retry_cannot_pin_an_ordinary_image_to_a_different_tag(self):
+        stale = versions(Engine(published={"manifest_digest": PUBLISHED}))
+        new = REFERENCE.replace(":latest", ":2")
+        stale.update(image_reference=new, registry_retry=True)
+        recovered = Engine()
+        result = versions(recovered, known=stale, reference=new)
+        self.assertEqual(recovered.asked, [new])
+        self.assertFalse(result["update_available"])
+
     def test_a_lasting_cause_replaces_the_previous_answer(self):
         first = versions(Engine())
         result = versions(Engine(failure=RuntimeError("The registry refused access to the image.")), known=first)
@@ -292,6 +317,15 @@ class PostgresMajor(unittest.TestCase):
         self.assertEqual(again["latest_reference"], "docker.io/library/postgres:16")
         self.assertEqual(engine.asked, [("metadata", "docker.io/library/postgres:16")])
 
+    def test_a_pinned_database_never_inherits_a_previous_moving_tag(self):
+        pinned = "docker.io/library/postgres:16-alpine"
+        known = versions(self.Database("16"), image=self.OLD, reference=pinned)
+        known.update(latest_reference="docker.io/library/postgres:latest", registry_retry=True)
+        recovered = self.Database("16")
+        result = versions(recovered, known=known, image=self.OLD, reference=pinned)
+        self.assertEqual(recovered.asked, [pinned])
+        self.assertEqual(result["latest_reference"], pinned)
+
     def test_another_image_keeps_the_light_lookup(self):
         class Light(Engine):
             def resolve_candidate_metadata(self, reference, architecture, known):
@@ -317,7 +351,7 @@ class StackMembers(unittest.TestCase):
     def check(self, members, own=None):
         own = own or {"update_available": False, "latest_digest": INSTALLED, "installed_digest": INSTALLED}
         metas = {121: {"role": "database"}, 122: {"role": "cache"}}
-        with patch.object(lxc_apps, "_oci_image_versions", side_effect=lambda vmid, known=None: members[vmid]), \
+        with patch.object(lxc_apps, "_oci_image_versions", side_effect=lambda vmid, known=None, stack=None: members[vmid]), \
                 patch.object(lxc_apps, "_oci_instance_meta", side_effect=lambda vmid: metas.get(vmid)):
             return lxc_apps._oci_with_members(120, self.PRIMARY, own, {})
 
@@ -334,6 +368,41 @@ class StackMembers(unittest.TestCase):
                          "image_created": BUILT, "installed_digest": INSTALLED}}
         payload = lxc_apps._app_update_notification_payload(120, app)
         self.assertIn("database: 17.1", payload["latest"])
+
+    def test_a_registry_retry_cannot_turn_a_dependency_update_into_a_main_update(self):
+        current = {"update_available": False, "installed_digest": INSTALLED}
+        changed = dict(current, update_available=True, latest_digest=PUBLISHED)
+        for main_update in (False, True):
+            with self.subTest(main_update=main_update):
+                published = {"manifest_digest": PUBLISHED, "layers": ["new"]} if main_update else None
+                first = self.check({121: changed, 122: current}, own=versions(Engine(published)))
+                self.assertTrue(first["update_available"])
+                self.assertIs(first["image_update_available"], main_update)
+                # The dependency caught up. Only the main registry now times out.
+                own = versions(Engine(failure=RuntimeError("unreachable")), known=first)
+                retry = self.check({121: current, 122: current}, own=own)
+                self.assertTrue(retry["registry_retry"])
+                self.assertIs(retry["image_update_available"], main_update)
+                self.assertIs(retry["update_available"], main_update)
+                self.assertEqual(retry["changed_members"], [])
+
+    def test_a_cached_member_answer_also_schedules_a_retry_until_it_recovers(self):
+        current = versions(Engine())
+        retry = versions(Engine(failure=RuntimeError("unreachable")), known=current)
+        for changed in (False, True):
+            with self.subTest(other_update=changed):
+                result = self.check({121: retry, 122: dict(current, update_available=changed)})
+                self.assertIs(result["update_available"], changed)
+                self.assertTrue(result.get("registry_retry"))
+        self.assertFalse(self.check({121: current, 122: current}).get("registry_retry"))
+
+    def test_a_second_member_failure_does_not_hide_the_first_reason_or_a_pending_retry(self):
+        denied = {"installed_digest": INSTALLED, "error": "registry access refused"}
+        down = {"installed_digest": INSTALLED, "error": "registry unreachable", "registry_retry": True}
+        result = self.check({121: denied, 122: down})
+        self.assertTrue(result["registry_retry"])
+        self.assertEqual(result["error"], denied["error"])
+        self.assertEqual(result["failed_member"]["vmid"], 121)
 
     def test_a_member_that_cannot_be_checked_keeps_the_stack_from_being_up_to_date(self):
         result = self.check({121: {"error": "registry unreachable", "registry_retry": True,
@@ -386,6 +455,21 @@ class CheckedImagesStillInstalled(unittest.TestCase):
 
     def test_an_updated_main_image_makes_it_stale(self):
         self.assertFalse(self.current(INSTALLED, main_digest=PUBLISHED))
+
+    def test_different_tags_can_share_the_installed_image_but_have_different_updates(self):
+        def template(tag):
+            return {"container_contract": {"image": {"reference": tag}}}
+
+        state = dict(self.STATE, image_reference=REFERENCE,
+                     members={"150": {"installed_digest": INSTALLED, "image_reference": REFERENCE}})
+        changed = REFERENCE.replace(":latest", ":2")
+        for app, member, expected in ((REFERENCE, REFERENCE, True),
+                                      (changed, REFERENCE, False), (REFERENCE, changed, False)):
+            with self.subTest(app=app, member=member):
+                record = dict(self.PRIMARY, template=template(app))
+                dependency = {"template": template(member), "observed": record["observed"]}
+                with patch.object(lxc_apps, "_read_oci_record", return_value=dependency):
+                    self.assertIs(lxc_apps._oci_state_current(149, state, record), expected)
 
     def test_a_state_never_checked_is_left_alone(self):
         self.assertTrue(lxc_apps._oci_state_current(149, {"update_available": None}))

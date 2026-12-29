@@ -68,7 +68,7 @@ on:
       - 'oci/**'
       - 'AppImage/scripts/oci_menu_bridge.py'
       - 'AppImage/scripts/lxc_apps.py'
-      - 'AppImage/scripts/tests/test_oci_parallel_checks.py'
+      - 'AppImage/scripts/tests/test_oci*.py'
       - 'AppImage/scripts/*pbs*.py'
       - 'AppImage/scripts/tests/test_pbs.py'
       - 'AppImage/scripts/tests/test_pbs_i18n.py'
@@ -148,7 +148,7 @@ on:
       - 'oci/**'
       - 'AppImage/scripts/oci_menu_bridge.py'
       - 'AppImage/scripts/lxc_apps.py'
-      - 'AppImage/scripts/tests/test_oci_parallel_checks.py'
+      - 'AppImage/scripts/tests/test_oci*.py'
       - 'AppImage/scripts/*pbs*.py'
       - 'scripts/global/proxmox_platform.py'
   workflow_dispatch:

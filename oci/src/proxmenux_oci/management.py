@@ -1418,13 +1418,19 @@ def _first_seen(instances, vmid, record):
     since its installed image was installed."""
     path = instances.location(instances.ROOT, vmid).parent / RELEASE_DELAY_FILE
     installed = ((record.get('observed') or {}).get('image') or {}).get('manifest_digest')
+    # A tag change can return to the same installed digest between runs.
+    # Bind the delay to the installed reference, not the next release it follows.
+    reference = record['template']['container_contract']['image'].get('reference')
     try:
         saved = json.loads(path.read_text())
     except (OSError, ValueError):
         saved = None
     if (not isinstance(saved, dict) or not isinstance(saved.get('seen'), dict)
-            or saved.get('installation_id') != record.get('installation_id') or saved.get('installed') != installed):
-        saved = {'installation_id': record.get('installation_id'), 'installed': installed, 'seen': {}}
+            or saved.get('installation_id') != record.get('installation_id') or saved.get('installed') != installed
+            or not reference or saved.get('reference') != reference
+            or any(not isinstance(item, dict) for item in saved['seen'].values())):
+        saved = {'installation_id': record.get('installation_id'), 'installed': installed,
+                 'reference': reference, 'seen': {}}
     return path, saved
 
 

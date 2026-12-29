@@ -58,7 +58,12 @@ type ConfigFolder = { name: string, directory: boolean }
 function ConfigBrowser({ vmid, instance }: { vmid: number, instance: string }) {
   const t = useT()
   const [folder, setFolder] = useState("")
-  const [entries, setEntries] = useState<ConfigFolder[]>([])
+  const [filter, setFilter] = useState("")
+  const [listing, setEntries] = useState<ConfigFolder[]>([])
+  const query = filter.toLowerCase()
+  const entries = listing.filter(entry => entry.name.toLowerCase().includes(query))
+  const noMatches = listing.length > 0 && !entries.length
+  const parts = folder.split("/").slice(1)
   const [file, setFile] = useState<ConfigFile>()
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -72,6 +77,7 @@ function ConfigBrowser({ vmid, instance }: { vmid: number, instance: string }) {
       if (directory) {
         const { entries } = await fetchApi<{ entries: ConfigFolder[] }>(endpoint, { method: "POST", body })
         setEntries(entries.sort((a, b) => Number(b.directory) - Number(a.directory) || a.name.localeCompare(b.name)))
+        if (path !== folder) setFilter("")
         setFolder(path)
       } else {
         const { text, revision } = await fetchApi<ConfigFile>(endpoint, { method: "POST", body })
@@ -98,12 +104,25 @@ function ConfigBrowser({ vmid, instance }: { vmid: number, instance: string }) {
       {failed && <p role="alert" className="text-sm text-destructive">{t("vmLxc.files.configError")}</p>}
       {folder && <div className="rounded border bg-card p-3">
         <p className="text-xs text-muted-foreground">{t("vmLxc.files.configHint")}</p>
-        <div className="my-2 flex items-center gap-2">
+        <div className="my-2 flex flex-wrap items-center gap-2">
           {folder !== "/etc" && <Button size="sm" variant="outline" disabled={busy}
             onClick={() => load(folder.slice(0, folder.lastIndexOf("/")), true)}>..</Button>}
-          <span className="break-all font-mono text-sm">{folder}</span>
+          {parts.map((part, i) => {
+            const path = "/" + parts.slice(0, i + 1).join("/")
+            return path === folder
+              ? <span key={path} aria-current="location" className="break-all font-mono text-sm">/{part}</span>
+              : <Button key={path} variant="link" size="sm" disabled={busy} aria-label={path}
+                  className="h-auto max-w-full whitespace-normal break-all p-0 font-mono"
+                  onClick={() => load(path, true)}>/{part}</Button>
+          })}
+          <Button size="sm" variant="outline" disabled={busy} aria-label={t("actions.refresh") + " " + folder}
+            onClick={() => load(folder, true)}><RefreshCw className="h-4 w-4" /></Button>
+          <Input type="search" autoComplete="off" spellCheck={false} maxLength={128}
+            className="h-8 sm:ml-auto sm:w-64" value={filter} onChange={event => setFilter(event.target.value)}
+            aria-label={t("vmLxc.files.filterFolder")} placeholder={t("vmLxc.files.filterFolder")} />
         </div>
-        <div className="grid max-h-56 gap-1 overflow-auto sm:grid-cols-2 lg:grid-cols-3">
+        {noMatches && <span role="status" className="text-sm">{t("vmLxc.files.noMatches")}</span>}
+        <div key={folder} className={noMatches ? "hidden" : "grid max-h-56 gap-1 overflow-auto sm:grid-cols-2 lg:grid-cols-3"}>
           {!entries.length && <span className="text-sm">{t("vmLxc.files.empty")}</span>}
           {entries.map(entry => <button key={entry.name} disabled={busy} onClick={() => load(folder + "/" + entry.name, entry.directory)}
             className="break-all rounded px-2 py-1 text-left font-mono text-xs hover:bg-muted">

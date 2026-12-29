@@ -48,6 +48,7 @@ interface Finding {
 
 export type LxcActivity = Record<string, {
   kills: number | null
+  journal_no_stop?: boolean
   started?: string
   task?: "vzstart" | "vzreboot"
   tls?: { date: string; state: "expired" | "soon" | "later" } | null
@@ -112,6 +113,9 @@ export function LxcObservations({ activity, changes, details, increases }: {
               {t("audit.activity.started", { date: row.started })}
               {(row.task === "vzstart" || row.task === "vzreboot") && ` · ${t(`audit.activity.${row.task}`)}`}
             </span>
+          )}
+          {row?.journal_no_stop === true && (
+            <span className="text-amber-700 dark:text-amber-300">{t("audit.activity.journalNoStop")}</span>
           )}
           {row?.kills == null
             ? <span className="text-muted-foreground">{t("audit.activity.unread")}</span>

@@ -26,6 +26,7 @@ const canceledRequests = new Set()
 const lxcRequests = []
 const fileReads = []
 const configRequests = []
+let folderState = "initial"
 const vmJournalReads = []
 const firewallRequests = []
 const firewallWrites = []
@@ -217,7 +218,10 @@ async function respond({ requestId, request }) {
     assert.equal(data.instance, "fixture")
     configRequests.push(data.action)
     if (data.path === "/etc" && data.action === "list") {
-      return reply(200, JSON.stringify({ entries: [{ name: "example", directory: true }] }), "application/json")
+      if (folderState === "unavailable") return reply(409, '{"error":"private detail"}', "application/json")
+      const entries = [{ name: "example", directory: true }, { name: "other.cfg", directory: false }]
+      if (folderState === "updated") entries.push({ name: "sample.conf", directory: false })
+      return reply(200, JSON.stringify({ entries }), "application/json")
     }
     if (data.path === "/etc/example" && data.action === "list") {
       return reply(200, JSON.stringify({ entries: [{ name: "app.conf", directory: false }] }), "application/json")
@@ -984,6 +988,34 @@ async function verifyFilePreview() {
   await waitFor(`!${draft}`)
   await evaluate("delete window.confirm")
   assert.equal(await evaluate(`${labelled("/usr/lib/os-release")}.textContent.includes("NAME=Example")`), true)
+  const folderFilter = "Filter names in this folder"
+  await click(button("Browse /etc"))
+  await waitFor(`Boolean(${button("example/")})`)
+  await setDraftField(folderFilter, ".*")
+  await waitFor("document.body.innerText.includes('No matches')")
+  assert.equal(await evaluate(`Boolean(${button("example/")})`), false)
+  await setDraftField(folderFilter, "MP")
+  await waitFor(`Boolean(${button("example/")})`)
+  assert.equal(await evaluate(`Boolean(${button("other.cfg")})`), false)
+  assert.deepEqual(configRequests, ["list"])
+  folderState = "unavailable"
+  await click(labelled("Refresh /etc"))
+  await waitFor("document.body.innerText.includes('Cannot open this path')")
+  assert.equal(await evaluate("document.body.innerText.includes('private detail')"), false)
+  assert.equal(await evaluate(`${labelled(folderFilter)}.value`), "MP")
+  folderState = "updated"
+  await click(labelled("Refresh /etc"))
+  await waitFor(`Boolean(${button("sample.conf")})`)
+  assert.equal(await evaluate(`Boolean(${button("other.cfg")})`), false)
+  await click(button("example/"))
+  await waitFor(`Boolean(${button("app.conf")})`)
+  assert.equal(await evaluate(`${labelled(folderFilter)}.value`), "")
+  await click(button("/etc"))
+  await waitFor(`Boolean(${button("other.cfg")})`)
+  await click(button("Browse /etc"))
+  folderState = "initial"
+  assert.deepEqual(configRequests.splice(0), Array(5).fill("list"))
+  console.log("LXC config: local name filter, refresh failure and retry, ancestor navigation")
   assert.deepEqual(configRequests, [])
   await click(button("Browse /etc"))
   await waitFor(`Boolean(${button("example/")})`)

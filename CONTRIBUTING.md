@@ -889,9 +889,11 @@ and traceback before changing catalogs or translation-provider settings.
 #### Qualified offline `tests/` CI lanes
 
 `.github/workflows/test-offline-qualified.yml` runs **only** the explicitly listed
-ten Python files (including the native discovery fixtures, the inert active-notification payload fixture and
-the focused health recurrence tests) and twelve
-Node files in `.github/scripts/run_offline_qualified.py`.
+Python and Node files in `.github/scripts/run_offline_qualified.py`.
+Each file in that list must also trigger the workflow on its own. A test under
+`tests/` is covered by `tests/**`. For files outside that tree, check both
+the `pull_request` and `push` path lists. The Python lane checks this with
+`tests/test_offline_qualified_paths.py` using PyYAML.
 The Python runner gives each test file a private temporary directory through
 `TMPDIR`. It removes that directory after the test file finishes.
 Run the same allowlist locally from the root of a clean, disposable checkout

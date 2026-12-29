@@ -22,10 +22,16 @@
           "p": "<strong>Kör bedömning</strong> startar en körning med profilen som valts i <strong>Rapport</strong>. Vyn visar datumet för den senaste körningen och hur lång tid som gått."
         },
         {
+          "p": "<strong>LXC-verktyg</strong> · Fail2ban — I livevyn räknas varje adress en gång per LXC. Öppna <strong>Skydd</strong> för att se vilka adresser varje skydd har blockerat. Samma adress kan finnas i flera listor. Namn och adresser sparas inte i rapporten."
+        },
+        {
           "p": "Välj <strong>Utvärdera med LXC-kontroll</strong> i Fullständig granskning eller Snabbdiagnos för att hitta kärnavbilder, ofullständiga paketinstallationer, Docker Engine-paket i privilegierade containrar, misslyckade eller upprepat omstartade systemd-tjänster, processer som avslutats på grund av minnesbrist, TCP-lyssnare på alla gränssnitt, tomma lösenord, nftables-kedjor för inkommande trafik, den globala SSH-policyn för root, felmeddelanden i poster märkta med OpenSSH, Fail2ban och befintliga Lynis-rapporter. Bara administratörer kan välja upp till åtta Debian- eller Ubuntu-containrar per granskning. Stoppade eller otillgängliga containrar markeras som ej verifierade. Rapporten varnar när standardsupporten har upphört eller upphör inom 90 dagar. Om datumet är okänt, kontrollera paketet distro-info-data på värden. Fäll ut resultatet för Fail2ban för att jämföra tjänstens status, jails och aktiva blockeringar för varje vald container vid granskningen. Varje blockering räknas en gång per jail."
         },
         {
           "p": "<strong>LXC-verktyg</strong> · Inloggade administratörer kan kontrollera varje LXC med Debian eller Ubuntu separat. Bara bekräftade åtgärder gör ändringar. Uppdatera varje rad för att se aktuella resultat. Ändringar kräver en oprivilegierad LXC med systemd. Installera och aktivera Fail2ban — Detta kan installera Fail2ban och nftables samt blockera anslutningar, även din egen. Behåll åtkomst till konsolen. Aktivera Lynis-timern / Inaktivera Lynis-timern — Ändringen av lynis.timer gäller direkt och vid uppstart. Schemat anges i containern. En pågående kontroll fortsätter även om timern inaktiveras."
+        },
+        {
+          "p": "<strong>Kör Lynis nu</strong> · Startar lynis.service en gång utan att ändra timern. Kontrollen kan ta flera minuter och ersätter den lokala rapporten. Uppdatera LXC-containerns status. När kontrollen är klar väljer du containern i en ny granskning för att läsa in rapporten."
         }
       ]
     },
