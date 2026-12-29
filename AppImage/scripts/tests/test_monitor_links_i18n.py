@@ -84,6 +84,24 @@ class MonitorLinksI18nTests(unittest.TestCase):
             with self.subTest(case=case):
                 self.rejected(*case)
 
+    def test_host_whitespace_rejects_the_whole_change_and_allows_retry(self):
+        for method, path, address in [
+            ("POST", "", "bad host"),
+            ("POST", "", "https://[bad host]"),
+            ("PATCH", "/manual:saved", "https://bad host:8008"),
+            ("PATCH", "/cluster:node", "http://bad\thost.lan"),
+            ("PATCH", "/pbs:backup", "https://bad\u00a0host"),
+        ]:
+            with self.subTest(path=path):
+                self.rejected(method, path, {"url": address, "name": "Office node"},
+                              "The address must start with http:// or https:// and name a host.",
+                              "monitor_link_invalid_address")
+        response = self.send("PATCH", "/manual:saved", {"url": "office.lan:8008", "name": "Office node"})
+        self.assertEqual(response.json, {"success": True})
+        row = links._load()["manual"][0]
+        self.assertEqual((row["url"], row["name"]), ("https://office.lan:8008", "Office node"))
+        links.refresh.assert_called_once_with()
+
     def test_limit_uses_actual_count_and_preserves_previous_file(self):
         with mock.patch.object(links, "MAX_MANUAL", 1):
             self.rejected("POST", "", {"url": "https://new.test"}, "At most 1 nodes can be added.",
