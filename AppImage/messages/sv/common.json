@@ -9986,7 +9986,7 @@
     "sourceUnavailable": "Källan är inte tillgänglig",
     "reporting": "Fjärrmonitorer som svarar",
     "searchInventory": "Sök efter nod, namn, typ eller ID",
-    "readAt": "Hämtat kl. {time}",
+    "readAt": "Hämtat: {time}",
     "incomplete": "Ofullständig inventering",
     "noMatches": "Inga träffar",
     "onlineCount": "Online",

@@ -9986,7 +9986,7 @@
     "sourceUnavailable": "Origem indisponível",
     "reporting": "Monitores remotos que respondem",
     "searchInventory": "Pesquisar por nó, nome, tipo ou ID",
-    "readAt": "Consulta às {time}",
+    "readAt": "Consultado: {time}",
     "incomplete": "Inventário incompleto",
     "noMatches": "Nenhum resultado",
     "onlineCount": "Online",

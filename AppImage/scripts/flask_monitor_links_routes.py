@@ -177,9 +177,11 @@ def export_local():
         return jsonify(error="standalone_required"), 409
     identity, scope = grant
     data = monitor_links.infrastructure()
-    if (any(row["node"] != members["nodename"] for row in data["guests"] or [])
-            or any(row["name"] != members["nodename"] for row in data["nodes"] or [])):
+    if any(row["name"] != members["nodename"] for row in data["nodes"] or []):
         return jsonify(error="standalone_required"), 409
+    # A renamed host can keep guest files under its former name.
+    if data["guests"]:
+        data["guests"] = [row for row in data["guests"] if row["node"] == members["nodename"]]
     if scope == "metrics":
         data.update(guests=None, truncated=False)
     elif scope == "inventory":

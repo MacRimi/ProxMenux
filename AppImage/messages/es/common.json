@@ -10112,7 +10112,7 @@
     "sourceUnavailable": "Origen no disponible",
     "reporting": "Monitores remotos que responden",
     "searchInventory": "Buscar por nodo, nombre, tipo o ID",
-    "readAt": "Consultado a las {time}",
+    "readAt": "Consultado: {time}",
     "incomplete": "Inventario incompleto",
     "noMatches": "Sin coincidencias",
     "onlineCount": "En línea",

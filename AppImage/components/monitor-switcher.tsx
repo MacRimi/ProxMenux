@@ -456,7 +456,7 @@ interface PairingState {
 }
 
 function Pairing({ state, onRefresh, onLock }: {
-  state: PairingState; onRefresh: () => void; onLock: (locked: "busy" | "issued" | false) => void
+  state: PairingState; onRefresh: (paired?: boolean) => void; onLock: (locked: "busy" | "issued" | false) => void
 }) {
   const t = useT()
   const [name, setName] = useState("")
@@ -488,7 +488,7 @@ function Pairing({ state, onRefresh, onLock }: {
         onLock("issued")
         setIssued(result.code)
       } else {
-        onRefresh()
+        onRefresh(action === "pair")
       }
     } catch {
       setFailed(true)
@@ -502,7 +502,7 @@ function Pairing({ state, onRefresh, onLock }: {
     {readers && <p>{t("monitorLinks.readers")}</p>}
     <p>{t("monitorLinks.once")}</p>
     <code className="block select-all break-all rounded bg-muted p-2">{issued}</code>
-    <Button size="sm" onClick={onRefresh}>{t("actions.close")}</Button>
+    <Button size="sm" onClick={() => onRefresh()}>{t("actions.close")}</Button>
   </div>
 
   return <details className="rounded-md border p-3 text-sm">
@@ -669,7 +669,13 @@ function InfrastructureDialog({ admin, onClose }: { admin: boolean; onClose: () 
       </div>
       {snapshot && <>
         {admin && snapshot.pairing && <Pairing state={snapshot.pairing} onLock={setLocked}
-          onRefresh={() => { setLocked(false); setSnapshot(null); setRevision(n => n + 1) }} />}
+          onRefresh={paired => {
+            setLocked(false)
+            setSnapshot(null)
+            // The first read confirms a new pairing, so no filter may skip it.
+            if (paired) setSource("@all")
+            setRevision(n => n + 1)
+          }} />}
         {(peers.length > 0 || source !== "@all") && <OptionSelect
           ariaLabel={t("monitorLinks.sourceLabel")} disabled={!!locked}
           value={source} onChange={value => { setSnapshot(null); setSource(value) }}

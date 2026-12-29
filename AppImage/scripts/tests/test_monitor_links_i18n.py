@@ -456,7 +456,9 @@ class MonitorLinksI18nTests(unittest.TestCase):
             del settings["grants"]["copy"]
             with mock.patch.object(self.provider, "access_mode", side_effect=["password", "open"]):
                 self.assertEqual(fetch().status_code, 403)
-            with mock.patch.object(links, "infrastructure", return_value={"nodes": None, "guests": [{"node": "b"}]}):
+            with mock.patch.object(links, "infrastructure", return_value={"nodes": None, "guests": [{"node": "b"}, {"node": "a"}]}):
+                self.assertEqual(fetch().json["guests"], [{"node": "a"}])
+            with mock.patch.object(links, "infrastructure", return_value={"nodes": [{"name": "b"}], "guests": None}):
                 self.assertEqual(fetch().status_code, 409)
             members.side_effect = [{"nodename": "a"}, {"nodename": "b"}]
             self.assertEqual(fetch().status_code, 403)

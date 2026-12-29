@@ -10137,7 +10137,7 @@
     "sourceUnavailable": "Zdroj nie je dostupný",
     "reporting": "Vzdialené monitory, ktoré odpovedali",
     "searchInventory": "Hľadať podľa uzla, názvu, typu alebo ID",
-    "readAt": "Načítané o {time}",
+    "readAt": "Načítané: {time}",
     "incomplete": "Neúplný inventár",
     "noMatches": "Žiadne zhody",
     "onlineCount": "Online",

@@ -9986,7 +9986,7 @@
     "sourceUnavailable": "Quelle nicht verfügbar",
     "reporting": "Antwortende externe Monitore",
     "searchInventory": "Nach Knoten, Name, Typ oder ID suchen",
-    "readAt": "Abgerufen um {time}",
+    "readAt": "Abgerufen: {time}",
     "incomplete": "Unvollständiges Inventar",
     "noMatches": "Keine Treffer",
     "onlineCount": "Online",
