@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
+import { LxcFilesPage } from "../components/lxc-files-page"
 import { ProxmoxDashboard } from "../components/proxmox-dashboard"
 import { ShellConfirmation } from "../components/shell-confirmation"
 import { Login } from "../components/login"
@@ -24,6 +25,7 @@ export default function Home() {
     pveAuth: boolean
     localAccount: boolean
     oidcOnly?: boolean
+    filesPage?: boolean
     pbs: boolean
   }>({
     loading: true,
@@ -150,6 +152,12 @@ export default function Home() {
         authEnabled: data.auth_enabled,
         authConfigured: data.auth_configured,
         authenticated,
+        // Require an explicit signed-in PVE admin response, never the
+        // compatibility defaults used while authentication is unavailable.
+        filesPage: new URLSearchParams(window.location.search).get("view") === "lxc-files"
+          && data.product === "pve" && data.auth_enabled === true && authenticated === true
+          && (data.access_mode === "password" || data.access_mode === "proxmox")
+          && data.capabilities?.admin === true && data.capabilities?.areas?.guests !== false,
         accessMode: data.access_mode || (data.auth_configured ? "password" : "undecided"),
         capabilities: withAreas(data.capabilities),
         setupCodeRequired: !!data.setup_code_required,
@@ -216,7 +224,7 @@ export default function Home() {
   return (
     <AccessProvider value={{ mode: authStatus.accessMode, capabilities: authStatus.capabilities }}>
       <ShellConfirmation />
-      <ProxmoxDashboard />
+      {authStatus.filesPage ? <LxcFilesPage /> : <ProxmoxDashboard />}
     </AccessProvider>
   )
 }

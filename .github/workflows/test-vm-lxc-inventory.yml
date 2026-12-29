@@ -5,6 +5,8 @@ on:
     paths:
       - '.github/workflows/test-vm-lxc-inventory.yml'
       - 'tests/test_vm_lxc_inventory_browser.cjs'
+      - 'AppImage/app/page.tsx'
+      - 'AppImage/components/lxc-files-page.tsx'
       - 'AppImage/components/virtual-machines.tsx'
       - 'AppImage/components/oci-pipeline-status.tsx'
       - 'AppImage/components/guest-backup-list.tsx'
