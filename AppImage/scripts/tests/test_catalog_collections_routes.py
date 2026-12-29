@@ -194,6 +194,42 @@ class CollectionRoutes(unittest.TestCase):
             self.assertEqual(self.call("GET", path, alice).json["entries"][0]["id"], first[0]["id"])
             self.assertEqual(put(alice, remove=first[0]["id"]).json["entries"], [])
 
+    def test_queue_collection_selection_is_ordered_and_atomic(self):
+        alice = self.add_user("alice")
+        path = "/api/catalog/collections/install-later"
+        states = {}
+
+        def plan(keys):
+            return {"items": [{"key": key, "status": states.get(key, "needs_input"),
+                               "queue_modes": ["custom", "unattended"]} for key in keys]}
+
+        def put(**payload):
+            return self.call("PUT", path, alice, json=payload)
+
+        with mock.patch("catalog_tab.oci_install_plan", side_effect=plan) as inspect:
+            for invalid in [[], None, "oci:b", ["oci:b", "cs:a"], ["oci:b", {}],
+                            ["oci:b", "oci:b"], ["oci:x"] * 51]:
+                self.assertEqual(put(add_many=invalid).status_code, 400)
+            inspect.assert_not_called()
+            original = put(add="oci:a", mode="unattended").json["entries"]
+            selection = ["oci:c", "oci:b"]
+            for state in ("installed", "unavailable", "duplicate"):
+                states["oci:b"] = state
+                self.assertEqual(put(add_many=selection).status_code, 409)
+                self.assertEqual(put(check=True).json["entries"], original)
+            states.clear()
+            self.assertEqual(put(add_many=["oci:x" + str(i) for i in range(50)]).json["error"],
+                             "too_many_items")
+            inspect.reset_mock()
+            rows = put(add_many=selection).json["entries"]
+            inspect.assert_called_once_with(["oci:a", "oci:c", "oci:b"])
+            self.assertEqual(rows[:1], original)
+            self.assertEqual([(r["item_key"], r["mode"]) for r in rows[1:]],
+                             [("oci:c", "custom"), ("oci:b", "custom")])
+            self.assertEqual(put(add_many=selection).json["entries"], rows)
+            self.assertEqual(put(add_many=["oci:a", "oci:d"]).status_code, 409)
+            self.assertEqual(put(check=True).json["entries"], rows)
+
     def test_queue_modes_persist_in_insertion_order_and_require_current_support(self):
         alice = self.add_user("alice")
         bob = self.add_user("bob")

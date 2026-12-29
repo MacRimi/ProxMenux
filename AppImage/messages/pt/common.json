@@ -1,6 +1,9 @@
 {
   "catalog": {
     "later": {
+      "selectApps": "Selecionar aplicações OCI para a fila",
+      "selectAll": "Selecionar todas",
+      "noneEligible": "Não há mais aplicações compatíveis com a fila personalizada.",
       "title": "Instalar mais tarde",
       "help": "Ao instalar tudo, as instalações personalizadas têm prioridade. Se cancelares ou ocorrer um erro, as aplicações pendentes ficam na fila.",
       "custom": "Instalação personalizada",

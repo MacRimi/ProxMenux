@@ -440,8 +440,21 @@ def update_install_queue(owner, payload):
 
     before = install_queue(owner)
     keys = [row["item_key"] for row in before]
-    add = None
-    if set(payload) in ({"add"}, {"add", "mode"}):
+    additions = []
+    mode = "custom"
+    if set(payload) == {"add_many"}:
+        selection = payload["add_many"]
+        if not isinstance(selection, list) or not 1 <= len(selection) <= 50:
+            raise CollectionError("invalid_item")
+        selection = [_check_item_key(key) for key in selection]
+        if len(set(selection)) != len(selection) or not catalog_tab.valid_oci_selection(selection):
+            raise CollectionError("invalid_item")
+        # A concurrent addition in a different mode is not the selected plan.
+        if any(row["item_key"] in selection and row["mode"] != mode for row in before):
+            raise CollectionError("queue_changed", 409)
+        additions = [key for key in selection if key not in keys]
+        keys.extend(additions)
+    elif set(payload) in ({"add"}, {"add", "mode"}):
         mode = payload.get("mode", "custom")
         if mode not in ("custom", "unattended"):
             raise CollectionError("invalid_item")
@@ -449,7 +462,7 @@ def update_install_queue(owner, payload):
         if not catalog_tab.valid_oci_selection([key]):
             raise CollectionError("invalid_item")
         if key not in keys:
-            add = key
+            additions.append(key)
             keys.append(key)
     elif set(payload) != {"check"} or payload["check"] is not True:
         raise CollectionError("invalid_body")
@@ -475,7 +488,7 @@ def update_install_queue(owner, payload):
             states[item["key"]] = state
     except Exception:
         raise CollectionError("inventory_unavailable", 503) from None
-    if add and states[add] != "needs_input":
+    if any(states[key] != "needs_input" for key in additions):
         raise CollectionError("not_installable", 409)
 
     with _connection() as conn:
@@ -488,7 +501,7 @@ def update_install_queue(owner, payload):
             if item["status"] == "installed":
                 conn.execute("DELETE FROM catalog_install_later WHERE owner = ? AND id = ?",
                              (owner, row["id"]))
-        if add:
+        for key in additions:
             conn.execute("INSERT INTO catalog_install_later(owner, item_key, mode) VALUES (?, ?, ?)",
-                         (owner, add, mode))
+                         (owner, key, mode))
         return [dict(row, status=states[row["item_key"]]) for row in _queue_rows(conn, owner)]

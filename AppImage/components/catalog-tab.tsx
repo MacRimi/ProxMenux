@@ -21,6 +21,7 @@ import { CategoryIcon, CategoryTile, SymbolIcon, hasSymbol } from "./category-ic
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "./ui/dialog"
 import { OciVerifiedMark, type Verification } from "./oci-verification-mark"
 import { Button } from "./ui/button"
+import { Checkbox } from "./ui/checkbox"
 import { Input } from "./ui/input"
 import { Label } from "./ui/label"
 import { cancelButtonClass } from "../lib/utils"
@@ -296,7 +297,7 @@ interface QueueEntry {
   status?: "needs_input" | "unavailable" | "duplicate"
 }
 
-type QueueAction = { add: string; mode: QueueMode } | { remove: number } | { check: true }
+type QueueAction = { add_many: string[] } | { add: string; mode: QueueMode } | { remove: number } | { check: true }
 
 function useInstallLater(enabled: boolean, reviewing: boolean, inTerminal: boolean) {
   const [entries, setEntries] = useState<QueueEntry[]>([])
@@ -391,6 +392,107 @@ function QueueError({ queue }: { queue: InstallQueue }) {
   )
 }
 
+type PlanItem = { key: string; status: string; queue_modes?: QueueMode[] }
+
+async function queueModes(keys: string[], signal: AbortSignal) {
+  const modes = new Map<string, QueueMode[]>()
+  // Collections can contain 200 items. Preview at most 50 per host lookup.
+  for (let i = 0; i < keys.length; i += 50) {
+    const query = new URLSearchParams()
+    const batch = keys.slice(i, i + 50)
+    for (const key of batch) query.append("item", key)
+    const data = await fetchApi<{ items: PlanItem[] }>(`/api/catalog/oci-install-plan?${query}`, { signal })
+    batch.forEach((key, index) => {
+      const plan = data.items[index]
+      if (plan?.key !== key) throw Error()
+      modes.set(key, plan.status === "needs_input" && Array.isArray(plan.queue_modes)
+        ? plan.queue_modes.filter(mode => mode === "custom" || mode === "unattended") : [])
+    })
+  }
+  return modes
+}
+
+function QueueCollection({ items, queue, onAdded }: {
+  items: CatalogItem[]; queue: InstallQueue; onAdded: () => void
+}) {
+  const t = useT()
+  const status = useContext(InstalledOciContext)?.status
+  const [open, setOpen] = useState(false)
+  const [eligible, setEligible] = useState<string[] | null>()
+  const [selected, setSelected] = useState<string[]>([])
+  const [attempt, setAttempt] = useState(0)
+  const candidates = useMemo(() => items.filter(item => item.kind === "oci"
+    && status && typeof status !== "string" && !status.has(item.id)
+    && !queue.entries.some(row => row.item_key === item.key)), [items, status, queue.entries])
+
+  useEffect(() => {
+    setEligible(undefined)
+    if (!open) return
+    const controller = new AbortController()
+    const timeout = window.setTimeout(() => { controller.abort(); setEligible(null) }, 60000)
+    const keys = candidates.map(item => item.key)
+    queueModes(keys, controller.signal)
+      .then(modes => {
+        if (!controller.signal.aborted) setEligible(keys.filter(key => modes.get(key)?.includes("custom")))
+      })
+      .catch(() => { if (!controller.signal.aborted) setEligible(null) })
+      .finally(() => window.clearTimeout(timeout))
+    return () => { window.clearTimeout(timeout); controller.abort() }
+  }, [open, candidates, attempt])
+
+  if (!open && !candidates.length) return null
+  const choices = candidates.filter(item => eligible?.includes(item.key))
+  const keys = choices.map(item => item.key)
+  const additions = keys.filter(key => selected.includes(key))
+  const full = queue.entries.length + additions.length > 50
+  async function submit() {
+    if (await queue.request({ add_many: additions })) onAdded()
+  }
+
+  return (
+    <>
+      <Button size="sm" variant="outline" className="h-auto whitespace-normal" disabled={queue.busy}
+        onClick={() => { setSelected([]); setOpen(true) }}>{t("catalog.later.selectApps")}</Button>
+      <Dialog open={open} onOpenChange={value => { if (!queue.busy) setOpen(value) }}>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto" hideClose={queue.busy}>
+          <DialogHeader><DialogTitle className="pr-5">{t("catalog.later.selectApps")}</DialogTitle></DialogHeader>
+          <QueueError queue={queue} />
+          {eligible === undefined ? <p role="status">{t("catalog.sheet.checkingInstalled")}</p>
+            : eligible === null ? <div role="alert" className="grid gap-2">
+              {t("catalog.later.failed")}
+              <Button variant="outline" onClick={() => setAttempt(n => n + 1)}>{t("catalog.later.check")}</Button>
+            </div> : !keys.length ? <p role="status">{t("catalog.later.noneEligible")}</p> : (
+              <>
+                <label className="flex items-center gap-2 text-sm font-medium">
+                  <Checkbox checked={additions.length === keys.length} disabled={queue.busy}
+                    onCheckedChange={checked => setSelected(checked ? keys : [])} />
+                  {t("catalog.later.selectAll")} ({additions.length}/{keys.length})
+                </label>
+                <div className="grid gap-1 max-h-[42dvh] overflow-y-auto">
+                  {choices.map(item => (
+                    <label key={item.key} className="flex items-center gap-2 cursor-pointer rounded p-2 text-sm hover:bg-muted">
+                      <Checkbox checked={selected.includes(item.key)} disabled={queue.busy}
+                        onCheckedChange={checked => setSelected(prev => checked
+                          ? [...prev, item.key] : prev.filter(key => key !== item.key))} />
+                      <span className="break-all">{item.name}</span>
+                    </label>
+                  ))}
+                </div>
+                {full && <p role="alert">{t("catalog.later.full")}</p>}
+              </>
+            )}
+          <DialogFooter className="gap-2">
+            <Button variant="outline" className={cancelButtonClass} disabled={queue.busy}
+              onClick={() => setOpen(false)}>{t("actions.cancel")}</Button>
+            <Button className="h-auto whitespace-normal" disabled={queue.busy || !additions.length || full}
+              onClick={() => void submit()}>{t("catalog.later.addCustom")}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
+  )
+}
+
 function QueueToggle({ queue, item, sheet = false }: {
   queue: InstallQueue
   item: CatalogItem & { installable?: boolean }
@@ -412,15 +514,8 @@ function QueueToggle({ queue, item, sheet = false }: {
       controller.abort()
       setModes(null)
     }, 30000)
-    const url = `/api/catalog/oci-install-plan?item=${encodeURIComponent(item.key)}`
-    fetchApi<{ items: { key: string; status: string; queue_modes?: QueueMode[] }[] }>(url, { signal })
-      .then(data => {
-        if (signal.aborted) return
-        const plan = data.items[0]
-        if (plan?.key !== item.key) throw Error()
-        setModes(plan.status === "needs_input" && Array.isArray(plan.queue_modes)
-          ? plan.queue_modes.filter(mode => mode === "custom" || mode === "unattended") : [])
-      })
+    queueModes([item.key], signal)
+      .then(result => { if (!signal.aborted) setModes(result.get(item.key)) })
       .catch(() => { if (!signal.aborted) setModes(null) })
       .finally(() => window.clearTimeout(timeout))
     return () => { window.clearTimeout(timeout); controller.abort() }
@@ -2172,6 +2267,9 @@ export function CatalogTab() {
             <CategoryTile category={viewIcon} size="sm" />
             <h2 className="m-0 text-lg font-semibold">{viewTitle}</h2>
             <span className="text-sm text-muted-foreground tabular-nums">{t("catalog.itemsCount", { count: viewCount })}</span>
+            {view.type === "collection" && queue && (
+              <QueueCollection key={view.id} items={listed} queue={queue} onAdded={() => setView({ type: "later" })} />
+            )}
             {/* The user's own collections are renamed and deleted here;
                 Saved keeps its name and stays. */}
             {view.type === "collection" && activeCollection && !activeCollection.is_default && canSaveCollections && (
