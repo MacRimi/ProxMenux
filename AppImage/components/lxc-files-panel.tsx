@@ -542,7 +542,7 @@ const tones = {
 
 type Snapshot = {
   text: string
-  journal?: { service: string, priority: string, timestamp?: number, ioError?: boolean }[]
+  journal?: { service: string, priority: string, timestamp?: number, ioError?: boolean, activity?: "ssh" | "sudo" }[]
   pveTasks?: { type: string, start: number, end: number }[]
 }
 
@@ -589,6 +589,7 @@ function Preview({ endpoint, file, vmid, vmJournal }: { endpoint: string, file: 
   const [snapshot, setSnapshot] = useState<Snapshot>()
   const [service, setService] = useState("")
   const [priority, setPriority] = useState("")
+  const [activity, setActivity] = useState("")
   const text = snapshot?.text
   const entries = snapshot?.journal
   const [state, setState] = useState<"loading" | "ready" | "following" | "failed">("loading")
@@ -605,8 +606,9 @@ function Preview({ endpoint, file, vmid, vmJournal }: { endpoint: string, file: 
   const services = useMemo(() => [...new Set([service, ...(entries ?? []).map(entry => entry.service)])]
     .filter(Boolean).sort(), [entries, service])
   const { rows, count } = useMemo(() => searchPreview(text ?? "", query, i =>
-    (!service || entries?.[i]?.service === service) && (!priority || entries?.[i]?.priority === priority)),
-    [text, query, service, priority, entries])
+    (!service || entries?.[i]?.service === service) && (!priority || entries?.[i]?.priority === priority) &&
+    (!activity || (activity === "access" ? !!entries?.[i]?.activity : entries?.[i]?.activity === activity))),
+    [text, query, service, priority, activity, entries])
   const index = count ? current % count : 0
   useEffect(() => {
     if (following && !query && scroller.current) scroller.current.scrollTop = scroller.current.scrollHeight
@@ -618,7 +620,7 @@ function Preview({ endpoint, file, vmid, vmJournal }: { endpoint: string, file: 
     else if (m.bottom > p.top + pane.clientHeight) pane.scrollTop += m.bottom - p.top - pane.clientHeight
     if (m.left < p.left) pane.scrollLeft -= p.left - m.left
     else if (m.right > p.left + pane.clientWidth) pane.scrollLeft += m.right - p.left - pane.clientWidth
-  }, [index, query, context, following, text, service, priority])
+  }, [index, query, context, following, text, service, priority, activity])
 
   function move(step: number) {
     if (count) setCurrent(index => (index + step + count) % count)
@@ -734,6 +736,12 @@ function Preview({ endpoint, file, vmid, vmJournal }: { endpoint: string, file: 
             value={priority} onChange={value => { setPriority(value); setCurrent(0) }}
             options={[{ value: "", label: t("systemLogs.filters.allLevels") },
               ...levels.map((level, value) => ({ value, label: t(`systemLogs.levels.${level}`) }))]} />
+          <OptionSelect ariaLabel={t("vmLxc.files.byActivity")} className="h-8 min-w-0 max-w-full sm:w-52"
+            value={activity} onChange={value => { setActivity(value); setCurrent(0) }}
+            options={[{ value: "", label: t("vmLxc.files.allActivity") },
+              { value: "access", label: t("vmLxc.files.sshAndSudo") },
+              { value: "ssh", label: t("vmLxc.files.sshAccepted") },
+              { value: "sudo", label: t("vmLxc.files.sudoCommand") }]} />
         </div>
       )}
       {query && (
@@ -761,6 +769,9 @@ function Preview({ endpoint, file, vmid, vmJournal }: { endpoint: string, file: 
       {journal && visible.some(row => entries?.[row.number - 1]?.ioError) && (
         <p className="px-3 pb-2 text-xs text-muted-foreground">{t("vmLxc.files.ioHint")}</p>
       )}
+      {journal && visible.some(row => entries?.[row.number - 1]?.activity) && (
+        <p className="px-3 pb-2 text-xs text-muted-foreground">{t("vmLxc.files.activityHint")}</p>
+      )}
       <div ref={scroller} className="max-h-96 overflow-auto bg-muted/40 py-2" tabIndex={0} role="region" aria-label={file.path}>
         {!rows.length && <p className="p-2 text-sm text-muted-foreground">{t("vmLxc.files.noLines")}</p>}
         {visible.map(({ number, line, first, offsets }) => {
@@ -777,6 +788,11 @@ function Preview({ endpoint, file, vmid, vmJournal }: { endpoint: string, file: 
               {entry?.ioError && (
                 <span className="mr-2 shrink-0 rounded bg-destructive/10 px-1 font-semibold text-destructive">
                   {t("vmLxc.files.ioError")}
+                </span>
+              )}
+              {entry?.activity && (
+                <span className="mr-2 shrink-0 rounded bg-primary/10 px-1 font-semibold text-primary">
+                  {t(entry.activity === "ssh" ? "vmLxc.files.sshAccepted" : "vmLxc.files.sudoCommand")}
                 </span>
               )}
               <span className={`whitespace-pre pr-3 ${tones[tone]}`}>
