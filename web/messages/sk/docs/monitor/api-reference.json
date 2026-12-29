@@ -444,6 +444,11 @@
         "use": "Zálohy nájdené na úložiskách dir, NFS, CIFS a PBS zisťovaných cez lokálny uzol. Nejde o úplnú kontrolu všetkých uzlov klastra."
       },
       {
+        "endpoint": "/api/backups?scope=guests",
+        "method": "GET",
+        "use": "Vráti zoznam záloh VM a LXC dostupných z tohto uzla vrátane záloh na PBS. Odpoveď obsahuje <code>scope</code> s hodnotou <code>guests</code>, <code>backups</code> a <code>total</code>. Každý riadok obsahuje <code>type</code> (<code>qemu</code> alebo <code>lxc</code>), <code>vmid</code> ako text, <code>storage</code>, <code>volid</code>, <code>size</code>, <code>size_human</code>, <code>created</code> a <code>timestamp</code>. Pri <code>incomplete: true</code> môže nulový počet alebo nulová veľkosť znamenať, že chýbajú údaje."
+      },
+      {
         "endpoint": "/api/backup-storages",
         "method": "GET",
         "use": "Úložiská označené ako ciele záloh s voľným miestom."

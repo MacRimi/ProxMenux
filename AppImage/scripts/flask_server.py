@@ -131,8 +131,8 @@ from flask_cloud_vm_routes import cloud_vm_bp  # noqa: E402
 from flask_zfs_boot_routes import zfs_boot_bp  # noqa: E402
 from flask_lxc_removal_routes import lxc_removal_bp, reconcile_link_detachments  # noqa: E402
 from flask_vm_backup_routes import active_vzdump  # noqa: E402
-from guest_backup_archives import (BUILTIN_BACKUP_TYPES, BackupArchiveError, compare_guest_backup, delete_guest_backups,
-                                   guest_backup_deletion_status, package_history, changed_files)  # noqa: E402
+from guest_backup_archives import (BUILTIN_BACKUP_TYPES, BackupArchiveError, backup_guest, compare_guest_backup,
+                                   delete_guest_backups, guest_backup_deletion_status, package_history, changed_files)  # noqa: E402
 from notification_manager import notification_manager, resolve_notification_hostname  # noqa: E402
 from notification_templates import health_linked_event  # noqa: E402
 import post_install_versions  # noqa: E402  — Sprint 12A: detect post-install function updates
@@ -13398,6 +13398,39 @@ def api_notifications_download():
 @require_auth
 def api_backups():
     """Get list of all backup files from Proxmox storage"""
+    if 'scope' in request.args:
+        if request.args.getlist('scope') != ['guests']:
+            return jsonify(error="Invalid backup scope"), 400
+        # The Logs view needs the same identity checks as a single guest.
+        # Keep older archives even if a VMID was reused or no longer exists.
+        rows = []
+        try:
+            found = _scan_backup_storages()
+            incomplete = found.incomplete
+            for vmid in found:
+                group = _guest_backups_payload(vmid, found, 'all')
+                if group.get('incomplete'):
+                    incomplete = True
+                for item in group['backups']:
+                    if item['size'] is None:
+                        incomplete = True
+                    stamp = item['timestamp']
+                    # Never expose notes, verification tasks or guest-only fields here.
+                    rows.append({
+                        'storage': item['storage'], 'volid': item['volid'],
+                        'vmid': str(vmid), 'type': item['type'],
+                        'size': item['size'] or 0, 'size_human': item['size_human'],
+                        'timestamp': stamp, 'created': datetime.fromtimestamp(stamp).strftime('%Y-%m-%d %H:%M:%S'),
+                    })
+        except Exception:
+            incomplete = True
+        rows.sort(key=lambda row: row['timestamp'], reverse=True)
+        payload = {'scope': 'guests', 'backups': rows, 'total': len(rows)}
+        if incomplete:
+            payload['incomplete'] = True
+        return jsonify(payload)
+
+    # Compatibility for integrations listing all backup files, including host archives.
     try:
         backups = []
 
@@ -13842,19 +13875,13 @@ def api_vm_backup_deletion_status(vmid):
 
 def _backup_entry(item, storage_id, storage_type):
     """One backup of `pvesh get .../content`, as the backups tab shows it."""
-    backup_type = item.get('subtype', '')
-    if not backup_type:
-        volid = item.get('volid', '')
-        if 'vzdump-qemu-' in volid:
-            backup_type = 'qemu'
-        elif 'vzdump-lxc-' in volid:
-            backup_type = 'lxc'
-    size = item.get('size', 0)
+    # A missing size is unknown, whereas an explicit zero is a valid measurement.
+    size = item.get('size')
     ctime = item.get('ctime', 0)
     entry = {
         'volid': item.get('volid', ''),
         'storage': storage_id,
-        'type': backup_type,
+        'type': item.get('subtype', ''),
         'size': size,
         'size_human': format_bytes(size),
         'timestamp': ctime,
@@ -13970,24 +13997,13 @@ def _guest_backups_payload(vmid, found, kind):
     for entry in found.get(int(vmid), []):
         # A VMID can have been reused. Check the volume against its storage,
         # owner and subtype before showing either a bulk or a single-guest read.
-        storage, volume = entry['storage'], entry['volid']
-        prefix = f'{storage}:backup/'
-        name = volume[len(prefix):] if isinstance(volume, str) and volume.startswith(prefix) else ''
-        if storage in found.pbs:
-            match = re.fullmatch(r'(ct|vm)/(\d+)/[^/]+', name)
-        else:
-            match = re.fullmatch(r'vzdump-(lxc|openvz|qemu)-(\d+)-.+\.(?:tgz|(tar|vma)(?:\.(?:gz|lzo|zst|bz2))?)', name)
-            if match and (match[1] == 'qemu') != (match[3] == 'vma'):
-                match = None
-        if not match or match[2] != str(vmid) or entry['timestamp'] <= 0:
+        storage = entry['storage']
+        identity = backup_guest(entry['volid'], storage, pbs=storage in found.pbs, subtype=entry['type'])
+        if not identity or identity[1] != int(vmid) or entry['timestamp'] <= 0:
             incomplete = True
             continue
-        source_kind = 'qemu' if match[1] in ('qemu', 'vm') else 'lxc'
-        if entry['type'] and entry['type'] not in (source_kind, match[1]):
-            incomplete = True
-            continue
-        if kind == source_kind:
-            rows.append(dict(entry, type=kind))
+        if kind == 'all' or kind == identity[0]:
+            rows.append(dict(entry, type=identity[0]))
     rows.sort(key=lambda x: x['timestamp'], reverse=True)
     payload = {'backups': rows, 'vmid': vmid, 'total': len(rows)}
     if incomplete:

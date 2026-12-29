@@ -444,6 +444,11 @@
         "use": "Backups encontrados en almacenamientos dir, NFS, CIFS y PBS consultados desde el nodo local. No explora todos los nodos del clúster."
       },
       {
+        "endpoint": "/api/backups?scope=guests",
+        "method": "GET",
+        "use": "Enumera los backups de las VM y los LXC visibles desde este nodo, incluidos los de PBS. Devuelve <code>scope</code> con el valor <code>guests</code>, <code>backups</code> y <code>total</code>. Cada fila incluye <code>type</code> (<code>qemu</code> o <code>lxc</code>), <code>vmid</code> como texto, <code>storage</code>, <code>volid</code>, <code>size</code>, <code>size_human</code>, <code>created</code> y <code>timestamp</code>. Si aparece <code>incomplete: true</code>, un recuento o tamaño de cero puede indicar que faltan datos."
+      },
+      {
         "endpoint": "/api/backup-storages",
         "method": "GET",
         "use": "Almacenamientos que admiten backups, con espacio libre."

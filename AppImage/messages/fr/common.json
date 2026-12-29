@@ -4894,7 +4894,9 @@
     "backups": {
       "vm": "Sauvegardes de VM",
       "lxc": "Sauvegardes LXC",
-      "totalSize": "Taille totale"
+      "totalSize": "Taille totale",
+      "partial": "La liste des sauvegardes est incomplète.",
+      "unavailable": "Impossible de charger les sauvegardes."
     },
     "modals": {
       "logTitle": "Détails du journal",

@@ -35,6 +35,28 @@ _tasks = {}
 _lock = threading.Lock()
 
 
+def backup_guest(volid, sid, *, pbs=False, subtype=None):
+    """Match the queried storage, VMID and archive kind for inventory reads."""
+    prefix = f"{sid}:backup/"
+    if not isinstance(volid, str) or not volid.startswith(prefix):
+        return None
+    name = volid[len(prefix):]
+    if pbs:
+        match = re.fullmatch(r"(ct|vm)/([1-9][0-9]{0,8})/([^/\x00-\x1f\x7f]+)", name)
+        if not match or match[3] in (".", ".."):
+            return None
+    else:
+        match = re.fullmatch(
+            r"vzdump-(lxc|openvz|qemu)-([1-9][0-9]{0,8})-[^/\x00-\x1f\x7f]+"
+            r"\.(?:tgz|(tar|vma)(?:\.(?:gz|lzo|zst|bz2))?)", name)
+        if not match or (match[1] == "qemu") != (match[3] == "vma"):
+            return None
+    kind = "qemu" if match[1] in ("qemu", "vm") else "lxc"
+    if subtype not in (None, "", kind, match[1]):
+        return None
+    return kind, int(match[2])
+
+
 class BackupArchiveError(Exception):
     def __init__(self, message, code=400):
         super().__init__(message)

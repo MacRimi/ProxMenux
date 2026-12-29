@@ -36,12 +36,45 @@ import { useI18n } from "@/lib/i18n/provider"
 interface Backup {
   volid: string
   storage: string
-  vmid: string | null
-  type: string | null
+  vmid: string
+  type: "qemu" | "lxc"
   size: number
   size_human: string
   created: string
   timestamp: number
+}
+
+interface BackupList {
+  backups: Backup[]
+  incomplete?: boolean
+}
+
+function guestBackups(reply: BackupList & { scope?: string; error?: string }): BackupList | null {
+  if (reply?.error !== undefined || !Array.isArray(reply?.backups)) return null
+  if (reply.scope === "guests") return reply
+
+  // Older servers ignore scope, return host archives too and omit PBS guest IDs.
+  const backups: Backup[] = []
+  let incomplete = !!reply.incomplete
+  for (const row of reply.backups) {
+    const prefix = `${row?.storage}:backup/`
+    const name = typeof row?.volid === "string" && row.volid.startsWith(prefix) ? row.volid.slice(prefix.length) : ""
+    if (name.startsWith("host/")) continue
+    const pbs = /^(vm|ct)\/([1-9]\d{2,8})\/([^/\x00-\x1f\x7f]+)$/.exec(name)
+    const match = pbs ?? /^vzdump-(qemu|lxc|openvz)-([1-9]\d{2,8})-[^/\x00-\x1f\x7f]+\.(?:tgz|(vma|tar)(?:\.(?:gz|lzo|zst|bz2))?)$/.exec(name)
+    if (!match || (pbs ? [".", ".."].includes(pbs[3]) : (match[1] === "qemu") !== (match[3] === "vma"))) {
+      if (!name || row?.type || row?.vmid || /^(vm\/|ct\/|vzdump-)/.test(name)) incomplete = true
+      continue
+    }
+    const type = match[1] === "vm" || match[1] === "qemu" ? "qemu" : "lxc"
+    if ((row.type != null && row.type !== type) || (row.vmid != null && row.vmid !== match[2])
+        || !Number.isFinite(row.timestamp) || row.timestamp <= 0 || !Number.isFinite(row.size) || row.size < 0) {
+      incomplete = true
+      continue
+    }
+    backups.push({ ...row, type, vmid: match[2] })
+  }
+  return { backups, incomplete }
 }
 
 interface Event {
@@ -113,7 +146,7 @@ const MAX_EXCLUSION_LENGTH = 200
 export function SystemLogs() {
   const { language, t } = useI18n()
   const [range, setRange] = useState<LogRange | null>(null)
-  const [backups, setBackups] = useState<Backup[]>([])
+  const [inventory, setInventory] = useState<BackupList | null>()
   const [notifications, setNotifications] = useState<Notification[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -137,7 +170,6 @@ export function SystemLogs() {
   const [selectedNotification, setSelectedNotification] = useState<Notification | null>(null)
   const [isLogModalOpen, setIsLogModalOpen] = useState(false)
   const [isEventModalOpen, setIsEventModalOpen] = useState(false)
-  const [isBackupModalOpen, setIsBackupModalOpen] = useState(false)
   const [isNotificationModalOpen, setIsNotificationModalOpen] = useState(false)
 
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
@@ -180,8 +212,26 @@ export function SystemLogs() {
   const events = current?.events ?? []
   const logsCounts = current?.counts
 
-  // Single unified useEffect for all data loading
-  // Fires on mount, when filters change, or when refresh is triggered
+  // Storage reads are independent of journal filters and may take much longer.
+  useEffect(() => {
+    const controller = new AbortController()
+    const timeout = setTimeout(() => {
+      controller.abort()
+      setInventory(null)
+    }, 60_000)
+    void fetchApi<BackupList>("/api/backups?scope=guests", { signal: controller.signal })
+      .then(guestBackups)
+      .catch(() => null)
+      .then((result) => {
+        clearTimeout(timeout)
+        if (!controller.signal.aborted) setInventory(result)
+      })
+    return () => {
+      clearTimeout(timeout)
+      controller.abort()
+    }
+  }, [refreshCounter])
+
   useEffect(() => {
     let cancelled = false
     const loadData = async () => {
@@ -191,9 +241,8 @@ export function SystemLogs() {
       try {
         // Counting the whole range can take longer than fetching the latest 10,000 entries.
         const counts = fetchApi<LogCounts>(`/api/logs/counts?${query}`).catch(() => null)
-        const [logsRes, backupsRes, eventsRes, notificationsRes] = await Promise.all([
+        const [logsRes, eventsRes, notificationsRes] = await Promise.all([
           fetchApi<{ logs?: SystemLog[]; error?: string } | SystemLog[]>(`/api/logs?${query}`),
-          fetchApi<{ backups?: Backup[] }>("/api/backups"),
           fetchApi<{ events?: Event[]; error?: string }>(`/api/events?limit=50&since_days=${clampedDays}`),
           fetchApi<{ notifications?: Notification[] }>("/api/notifications"),
         ])
@@ -206,7 +255,6 @@ export function SystemLogs() {
         }
         const rows = { query, logs: Array.isArray(logsRes) ? logsRes : logsRes.logs || [], events: eventsRes.events || [] }
         setRange(rows)
-        setBackups(backupsRes.backups || [])
         setNotifications(notificationsRes.notifications || [])
         void counts.then((result) => {
           // Failed counts include zeros for compatibility with older clients.
@@ -230,6 +278,8 @@ export function SystemLogs() {
   }, [searchTerm, levelFilter, serviceFilter, dateFilter, customDays, exclusionQuery])
 
   const refreshData = () => {
+    setInventory(undefined)
+    setSelectedBackup(null)
     setRefreshCounter((prev) => prev + 1)
   }
 
@@ -531,24 +581,13 @@ export function SystemLogs() {
     [logs],
   )
 
-  const getBackupType = (volid: string): "vm" | "lxc" => {
-    if (volid.includes("/vm/") || volid.includes("vzdump-qemu")) {
-      return "vm"
-    }
-    return "lxc"
-  }
-
-  const getBackupTypeColor = (volid: string) => {
-    const type = getBackupType(volid)
-    return type === "vm"
+  const getBackupTypeColor = (type: Backup["type"]) => {
+    return type === "qemu"
       ? "bg-cyan-500/10 text-cyan-500 border-cyan-500/20"
       : "bg-orange-500/10 text-orange-500 border-orange-500/20"
   }
 
-  const getBackupTypeLabel = (volid: string) => {
-    const type = getBackupType(volid)
-    return type === "vm" ? "VM" : "LXC"
-  }
+  const getBackupTypeLabel = (type: Backup["type"]) => type === "qemu" ? "VM" : "LXC"
 
   const getBackupStorageType = (volid: string): "pbs" | "pve" => {
     // PBS backups have format: storage:backup/type/vmid/timestamp
@@ -571,26 +610,22 @@ export function SystemLogs() {
     return type === "pbs" ? "PBS" : "PVE"
   }
 
-  const backupStats = {
-    total: backups.length,
-    totalSize: backups.reduce((sum, b) => sum + b.size, 0),
-    qemu: backups.filter((b) => {
-      // Check if volid contains /vm/ for QEMU or vzdump-qemu for PVE
-      return b.volid.includes("/vm/") || b.volid.includes("vzdump-qemu")
-    }).length,
-    lxc: backups.filter((b) => {
-      // Check if volid contains /ct/ for LXC or vzdump-lxc for PVE
-      return b.volid.includes("/ct/") || b.volid.includes("vzdump-lxc")
-    }).length,
-  }
-
   const formatBytes = (bytes: number) => {
     if (bytes === 0) return "0 B"
     const k = 1024
-    const sizes = ["B", "KB", "MB", "GB", "TB"]
+    const sizes = ["B", "KB", "MB", "GB", "TB", "PB", "EB", "ZB", "YB"]
     const i = Math.floor(Math.log(bytes) / Math.log(k))
     return `${(bytes / Math.pow(k, i)).toFixed(2)} ${sizes[i]}`
   }
+
+  const backups = inventory?.backups ?? []
+  const backupNotice = inventory === undefined ? t("vmLxc.backups.loading")
+    : inventory === null ? t("systemLogs.backups.unavailable")
+    : inventory.incomplete ? t("systemLogs.backups.partial") : null
+  const showTotals = inventory && (!inventory.incomplete || backups.length > 0)
+  const backupSize = showTotals ? formatBytes(backups.reduce((sum, b) => sum + b.size, 0)) : "—"
+  const backupCount = (type?: Backup["type"]) =>
+    formatCount(showTotals ? (type ? backups.filter((b) => b.type === type).length : backups.length) : undefined)
 
   const getSectionIcon = (section: string) => {
     switch (section) {
@@ -692,8 +727,11 @@ export function SystemLogs() {
             <Database className="h-4 w-4 text-blue-500" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-blue-500">{backupStats.total.toLocaleString(language)}</div>
-            <p className="text-xs text-muted-foreground mt-2">{formatBytes(backupStats.totalSize)}</p>
+            <div className="text-2xl font-bold text-blue-500">{backupCount()}</div>
+            <p className="text-xs text-muted-foreground mt-2" role="status">
+              {showTotals && backupSize}
+              {backupNotice && <span className="block">{backupNotice}</span>}
+            </p>
           </CardContent>
         </Card>
       </div>
@@ -1003,24 +1041,25 @@ export function SystemLogs() {
 
             {/* Backups Tab */}
             <TabsContent value="backups" className="space-y-4">
+              {backupNotice && <p role="status" className="text-sm text-muted-foreground">{backupNotice}</p>}
               <div className="space-y-4 mb-4">
                 {/* First row: VM and LXC backups */}
                 <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
                   <Card className="bg-card/50 border-border">
                     <CardContent className="pt-6">
-                      <div className="text-2xl font-bold text-cyan-500">{backupStats.qemu}</div>
+                      <div className="text-2xl font-bold text-cyan-500">{backupCount("qemu")}</div>
                       <p className="text-xs text-muted-foreground mt-1">{t("systemLogs.backups.vm")}</p>
                     </CardContent>
                   </Card>
                   <Card className="bg-card/50 border-border">
                     <CardContent className="pt-6">
-                      <div className="text-2xl font-bold text-orange-500">{backupStats.lxc}</div>
+                      <div className="text-2xl font-bold text-orange-500">{backupCount("lxc")}</div>
                       <p className="text-xs text-muted-foreground mt-1">{t("systemLogs.backups.lxc")}</p>
                     </CardContent>
                   </Card>
                   <Card className="bg-card/50 border-border hidden md:block">
                     <CardContent className="pt-6">
-                      <div className="text-2xl font-bold text-foreground">{formatBytes(backupStats.totalSize)}</div>
+                      <div className="text-2xl font-bold text-foreground">{backupSize}</div>
                       <p className="text-xs text-muted-foreground mt-1">{t("systemLogs.backups.totalSize")}</p>
                     </CardContent>
                   </Card>
@@ -1029,13 +1068,13 @@ export function SystemLogs() {
                 {/* Second row: Total Size (mobile only, full width) */}
                 <Card className="bg-card/50 border-border md:hidden">
                   <CardContent className="pt-6">
-                    <div className="text-2xl font-bold text-foreground">{formatBytes(backupStats.totalSize)}</div>
+                    <div className="text-2xl font-bold text-foreground">{backupSize}</div>
                     <p className="text-xs text-muted-foreground mt-1">{t("systemLogs.backups.totalSize")}</p>
                   </CardContent>
                 </Card>
               </div>
 
-              <ScrollArea className="h-[500px] w-full rounded-md border border-border [&>[data-radix-scroll-area-viewport]>div]:!block">
+              <ScrollArea hidden={!showTotals} className="h-[500px] w-full rounded-md border border-border [&>[data-radix-scroll-area-viewport]>div]:!block">
                 <div className="space-y-2 p-4">
                   {backups.map((backup, index) => {
                     const uniqueKey = `backup-${backup.volid.replace(/[/:]/g, "-")}-${backup.timestamp || index}`
@@ -1044,9 +1083,15 @@ export function SystemLogs() {
                       <div
                         key={uniqueKey}
                         className="flex items-start space-x-4 p-3 rounded-lg border border-white/10 sm:border-border bg-white/5 sm:bg-card sm:hover:bg-white/5 transition-colors cursor-pointer"
-                        onClick={() => {
-                          setSelectedBackup(backup)
-                          setIsBackupModalOpen(true)
+                        role="button"
+                        tabIndex={0}
+                        aria-haspopup="dialog"
+                        onClick={() => setSelectedBackup(backup)}
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter" || event.key === " ") {
+                            event.preventDefault()
+                            setSelectedBackup(backup)
+                          }
                         }}
                       >
                         <div className="flex-shrink-0">
@@ -1056,8 +1101,8 @@ export function SystemLogs() {
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center justify-between mb-1 gap-2 flex-wrap">
                             <div className="flex items-center gap-2 flex-wrap">
-                              <Badge variant="outline" className={getBackupTypeColor(backup.volid)}>
-                                {getBackupTypeLabel(backup.volid)}
+                              <Badge variant="outline" className={getBackupTypeColor(backup.type)}>
+                                {getBackupTypeLabel(backup.type)}
                               </Badge>
                               <Badge variant="outline" className={getBackupStorageColor(backup.volid)}>
                                 {getBackupStorageLabel(backup.volid)}
@@ -1080,7 +1125,7 @@ export function SystemLogs() {
                     )
                   })}
 
-                  {backups.length === 0 && (
+                  {!backupNotice && backups.length === 0 && (
                     <div className="text-center py-8 text-muted-foreground">
                       <Database className="h-12 w-12 mx-auto mb-4 opacity-50" />
                       <p>{t("systemLogs.empty.backups")}</p>
@@ -1312,7 +1357,7 @@ export function SystemLogs() {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={isBackupModalOpen} onOpenChange={setIsBackupModalOpen}>
+      <Dialog open={!!selectedBackup} onOpenChange={(open) => { if (!open) setSelectedBackup(null) }}>
         <DialogContent className="max-w-3xl max-h-[80vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
@@ -1326,8 +1371,8 @@ export function SystemLogs() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <div className="text-sm font-medium text-muted-foreground mb-1">{t("systemLogs.fields.type")}</div>
-                  <Badge variant="outline" className={getBackupTypeColor(selectedBackup.volid)}>
-                    {getBackupTypeLabel(selectedBackup.volid)}
+                  <Badge variant="outline" className={getBackupTypeColor(selectedBackup.type)}>
+                    {getBackupTypeLabel(selectedBackup.type)}
                   </Badge>
                 </div>
                 <div>

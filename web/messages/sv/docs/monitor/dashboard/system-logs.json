@@ -18,7 +18,7 @@
       "<strong>Totalt antal poster</strong> — De tre första korten omfattar hela loggen för den valda perioden efter att undantagen har tillämpats. Varje meddelande räknas en gång, även om det tar flera rader. Ett streck (—) betyder att antalet saknas.",
       "<strong>Fel</strong> — antal poster med allvarlighetsgrad ≤ 3 (<code>err</code> / <code>crit</code> / <code>alert</code> / <code>emerg</code>).",
       "<strong>Varningar</strong> — antal poster med allvarlighetsgrad 4 (<code>warning</code>).",
-      "<strong>Säkerhetskopieringar</strong>: antal säkerhetskopieringsarkiv på de konfigurerade lagringarna för säkerhetskopiering."
+      "<strong>Säkerhetskopieringar</strong> — Antal och sammanlagd storlek för säkerhetskopior av virtuella maskiner och LXC-containrar som hittats. Ett streck (—) betyder att antalet inte är tillgängligt."
     ]
   },
   "subtabs": {
@@ -50,7 +50,7 @@
     "maxLevelStoreTitle": "Journald MaxLevelStore",
     "maxLevelStoreBody": "På en ny Proxmox-installation använder journald som standard <code>MaxLevelStore=warning</code>, vilket kastar bort info-meddelanden. Monitor upptäcker detta vid start och lägger till en kompletterande konfiguration (<code>/etc/systemd/journald.conf.d/proxmenux-loglevel.conf</code>) med gränsen <code>info</code>, så att informationsmeddelanden och allvarligare meddelanden sparas. Detta omfattar inte debug.",
     "backupsTitle": "Säkerhetskopieringar",
-    "backupsBody": "Säkerhetskopieringsarkiven på varje lagring som kan hålla säkerhetskopior (dir, NFS, CIFS, PBS), lästa med <code>pvesh get /nodes/localhost/storage/&lt;id&gt;/content</code>. Korten överst visar antal VM:ar och LXC samt total storlek; nedanför visas en rad per arkiv med typ, lagring, storlek och datum. Återställning sker i Proxmox webbgränssnitt.",
+    "backupsBody": "Korten visar antalet säkerhetskopior för virtuella maskiner och LXC-containrar var för sig. Välj en säkerhetskopia för att se VMID, lagring, volym, datum och storlek. Det gäller även PBS. Säkerhetskopior kan finnas kvar när en virtuell maskin eller LXC-container har tagits bort. Delad lagring kan också innehålla kopior från andra noder. En varning betyder att listan eller totalsiffrorna kan vara ofullständiga. Klicka på <em>Uppdatera</em> för att försöka igen. Återställning görs i Proxmox.",
     "notificationsTitle": "Aviseringar",
     "notificationsBody1": "Proxmox aviseringsaktivitet: journalrader från Proxmox-tjänster som nämner aviseringar, e-post, webhooks eller larm, målen i /etc/pve/notifications.cfg samt säkerhetskopieringsuppgifter från klustrets uppgiftslista. Rader för säkerhetskopieringsuppgifter kan ladda ner hela uppgiftsloggen. Historiken över vad Monitor själv har skickat finns under Inställningar → Aviseringar → Aviseringshistorik.",
     "notificationsBody2": "Använd fliken för att kontrollera vad Proxmox egna aviseringssystem gör. Kanalinställningar för Monitor finns på den detaljerade sidan <link>Aviseringar</link>."
@@ -83,8 +83,8 @@
       },
       {
         "subtab": "Säkerhetskopieringar",
-        "endpoint": "/api/backups",
-        "source": "Säkerhetskopieringsarkiv listade från varje lagring för säkerhetskopior med <code>pvesh get /nodes/localhost/storage/&lt;id&gt;/content</code>."
+        "endpoint": "/api/backups?scope=guests",
+        "source": "Säkerhetskopior av virtuella maskiner och LXC-containrar på lagring som kan nås från den här noden. Säkerhetskopior av värden ingår inte. Monitor frågar inte alla noder i klustret."
       },
       {
         "subtab": "Uppgiftslogg för säkerhetskopiering (Aviseringar)",

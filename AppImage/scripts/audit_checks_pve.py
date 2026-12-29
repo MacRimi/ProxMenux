@@ -30,7 +30,7 @@ from audit_checks import (
 )
 import audit_policy
 from guest_snapshots import snapshot_sections
-from guest_backup_archives import BUILTIN_BACKUP_TYPES
+from guest_backup_archives import BUILTIN_BACKUP_TYPES, backup_guest
 
 CLASS_CRITICAL = audit_store.CLASS_CRITICAL
 CLASS_WARNING = audit_store.CLASS_WARNING
@@ -1323,25 +1323,6 @@ def _backup_storages(ctx) -> list[dict]:
             and _local_enabled(s, ctx)]
 
 
-def _backup_guest(volid, sid, *, pbs=False):
-    """Match a guest only in the queried storage and its expected archive format."""
-    prefix = f"{sid}:backup/"
-    if not isinstance(volid, str) or not volid.startswith(prefix):
-        return None
-    name = volid[len(prefix):]
-    if pbs:
-        snapshot = re.fullmatch(r"(ct|vm)/(\d{1,9})/[^/]+", name)
-        if snapshot:
-            return ("qemu" if snapshot[1] == "vm" else "lxc", int(snapshot[2]))
-        return None
-    archive = re.fullmatch(
-        r"vzdump-(lxc|openvz|qemu)-(\d{1,9})-.+"
-        r"\.(?:tgz|(tar|vma)(?:\.(?:gz|lzo|zst|bz2))?)", name)
-    if archive and (archive[1] == "qemu") == (archive[3] == "vma"):
-        return ("qemu" if archive[1] == "qemu" else "lxc", int(archive[2]))
-    return None
-
-
 def _volid_timestamp(volid: str):
     """Epoch of a backup volume, read from its identifier.
 
@@ -1511,7 +1492,7 @@ def _last_backup_age(ctx):
             # Mixed storage may also list ISOs/templates without a VMID.
             if len(fields) >= 4 and fields[2] != "backup":
                 continue
-            identity = (_backup_guest(fields[0], storage["id"], pbs=storage.get("type") == "pbs")
+            identity = (backup_guest(fields[0], storage["id"], pbs=storage.get("type") == "pbs")
                         if len(fields) in (4, 5) else None)
             if ((len(fields) == 4 or (len(fields) == 5 and storage.get("type") in BUILTIN_BACKUP_TYPES))
                     and not identity
@@ -1695,7 +1676,7 @@ def _unmatched_archives(ctx):
                 return _unverified(f"{sid}: cannot locate listed backups")
             # Same archive grammar as PVE, which also lists renamed and
             # legacy (.tgz, bz2, openvz) archives under the guest's VMID.
-            identity = _backup_guest(volume, sid)
+            identity = backup_guest(volume, sid)
             if not identity or fields[4:] not in ([], [str(identity[1])]):
                 return _unverified(f"{sid}: inconsistent backup identity")
             kind, vmid = identity
@@ -2677,7 +2658,7 @@ def _backup_verification(ctx):
             else:
                 unreadable.append(sid + " (snapshot identity/date not verified)")
                 continue
-            identity = _backup_guest(entry.get("volid"), sid, pbs=True)
+            identity = backup_guest(entry.get("volid"), sid, pbs=True)
             if (not identity or identity[1] != vmid or
                     entry.get("subtype", identity[0]) != identity[0]):
                 unreadable.append(sid + " (snapshot identity not verified)")

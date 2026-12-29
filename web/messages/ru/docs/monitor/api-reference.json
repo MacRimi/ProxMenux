@@ -444,6 +444,11 @@
         "use": "Резервные копии, найденные в хранилищах dir, NFS, CIFS и PBS при запросе через локальный узел. Это не полное сканирование всех узлов кластера."
       },
       {
+        "endpoint": "/api/backups?scope=guests",
+        "method": "GET",
+        "use": "Список резервных копий ВМ и LXC, доступных с этого узла, включая копии в PBS. Ответ содержит <code>scope</code> со значением <code>guests</code>, <code>backups</code> и <code>total</code>. В каждой строке указаны <code>type</code> (<code>qemu</code> или <code>lxc</code>), <code>vmid</code> в виде строки, <code>storage</code>, <code>volid</code>, <code>size</code>, <code>size_human</code>, <code>created</code> и <code>timestamp</code>. При <code>incomplete: true</code> нулевое количество или размер может означать, что данных не хватает."
+      },
+      {
         "endpoint": "/api/backup-storages",
         "method": "GET",
         "use": "Хранилища, отмеченные как целевые для резервного копирования, с указанием свободного места."

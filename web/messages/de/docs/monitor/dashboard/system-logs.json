@@ -18,7 +18,7 @@
       "<strong>Gesamteinträge</strong> — Die ersten drei Karten erfassen das gesamte Journal im gewählten Zeitraum nach Anwendung der Ausschlüsse. Jede Meldung zählt einmal, auch wenn sie mehrere Zeilen umfasst. Ein Strich (—) steht für einen fehlenden Wert.",
       "<strong>Fehler</strong> — Anzahl der Einträge mit Schweregrad ≤ 3 (<code>err</code> / <code>crit</code> / <code>alert</code> / <code>emerg</code>).",
       "<strong>Warnungen</strong> — Anzahl der Einträge mit Schweregrad 4 (<code>warning</code>).",
-      "<strong>Sicherungen</strong>: Anzahl der Backup-Archive auf den konfigurierten Backup-Speichern."
+      "<strong>Backups</strong> — Anzahl und Gesamtgröße der gefundenen VM- und LXC-Backups. Ein Strich (—) bedeutet, dass die Anzahl nicht verfügbar ist."
     ]
   },
   "subtabs": {
@@ -49,8 +49,8 @@
     ],
     "maxLevelStoreTitle": "Journald MaxLevelStore",
     "maxLevelStoreBody": "Bei einer neuen Proxmox-Installation verwendet journald standardmäßig <code>MaxLevelStore=warning</code> und verwirft dadurch Info-Meldungen. Monitor erkennt dies beim Start und ergänzt eine Drop-in-Datei (<code>/etc/systemd/journald.conf.d/proxmenux-loglevel.conf</code>) mit dem Grenzwert <code>info</code>. So werden Informationsmeldungen und schwerwiegendere Meldungen gespeichert; debug ist darin nicht enthalten.",
-    "backupsTitle": "Sicherungen",
-    "backupsBody": "Die Backup-Archive auf jedem backupfähigen Speicher (dir, NFS, CIFS, PBS), gelesen mit <code>pvesh get /nodes/localhost/storage/&lt;id&gt;/content</code>. Karten oben zeigen die Anzahl der VMs und LXCs sowie die Gesamtgröße; darunter steht eine Zeile pro Archiv mit Typ, Speicher, Größe und Datum. Die Wiederherstellung erfolgt in der Proxmox-Weboberfläche.",
+    "backupsTitle": "Backups",
+    "backupsBody": "Die Karten zählen VM- und LXC-Backups getrennt. Wählen Sie ein Backup aus, um VMID, Speicher, Volume, Datum und Größe zu sehen. Das gilt auch für PBS. Backups können nach dem Löschen einer VM oder eines LXC erhalten bleiben. Auf gemeinsam genutztem Speicher können auch Backups anderer Knoten liegen. Eine Warnung weist auf eine möglicherweise unvollständige Liste oder unvollständige Summen hin. Klicken Sie zum erneuten Abruf auf <em>Aktualisieren</em>. Backups stellen Sie in Proxmox wieder her.",
     "notificationsTitle": "Benachrichtigungen",
     "notificationsBody1": "Proxmox-Benachrichtigungsaktivität: Journalzeilen von Proxmox-Diensten, die Benachrichtigungen, E-Mail, Webhooks oder Alarme erwähnen, die Ziele in /etc/pve/notifications.cfg und Backup-Aufgaben aus der Cluster-Aufgabenliste. Bei Zeilen von Backup-Aufgaben kann das vollständige Aufgabenprotokoll heruntergeladen werden. Der Verlauf dessen, was der Monitor selbst versendet hat, befindet sich unter Einstellungen → Benachrichtigungen → Benachrichtigungsverlauf.",
     "notificationsBody2": "Hier prüfen Sie, was das eigene Benachrichtigungssystem von Proxmox tut. Die Kanäle des Monitors konfigurieren Sie auf der Detailseite <link>Benachrichtigungen</link>."
@@ -82,9 +82,9 @@
         "source": "Separater Download des Journals als Klartext. Den Tabellenexport erstellt der Browser."
       },
       {
-        "subtab": "Sicherungen",
-        "endpoint": "/api/backups",
-        "source": "Backup-Archive, aufgelistet aus jedem Backup-Speicher mit <code>pvesh get /nodes/localhost/storage/&lt;id&gt;/content</code>."
+        "subtab": "Backups",
+        "endpoint": "/api/backups?scope=guests",
+        "source": "VM- und LXC-Backups auf den von diesem Knoten aus erreichbaren Speichern. Host-Backups sind ausgeschlossen. Der Monitor fragt nicht alle Clusterknoten ab."
       },
       {
         "subtab": "Protokoll der Sicherungsaufgabe (Benachrichtigungen)",

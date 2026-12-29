@@ -18,7 +18,7 @@
       "<strong>Total de entradas</strong> — Os três primeiros cartões abrangem todo o diário do período escolhido após as exclusões. Cada mensagem conta uma vez, mesmo que ocupe várias linhas. Um traço (—) indica que a contagem está indisponível.",
       "<strong>Erros</strong> — número de entradas com gravidade ≤ 3 (<code>err</code> / <code>crit</code> / <code>alert</code> / <code>emerg</code>).",
       "<strong>Avisos</strong> — número de entradas com gravidade 4 (<code>warning</code>).",
-      "<strong>Backups</strong>: número de arquivos de backup nos armazenamentos de backup configurados."
+      "<strong>Backups</strong> — Quantidade e tamanho total dos backups de VMs e LXCs encontrados. Um traço (—) indica que a contagem não está disponível."
     ]
   },
   "subtabs": {
@@ -49,8 +49,8 @@
     ],
     "maxLevelStoreTitle": "Journald MaxLevelStore",
     "maxLevelStoreBody": "Em uma instalação nova do Proxmox, journald utiliza por padrão <code>MaxLevelStore=warning</code>, que descarta mensagens info. O Monitor detecta isto na inicialização e acrescenta um arquivo de configuração complementar (<code>/etc/systemd/journald.conf.d/proxmenux-loglevel.conf</code>) com o limiar <code>info</code>, para salvar mensagens informativas e mais graves. Isto não inclui debug.",
-    "backupsTitle": "Backup",
-    "backupsBody": "Os arquivos de backup em cada armazenamento com capacidade de backup (dir, NFS, CIFS, PBS), lidos com <code>pvesh get /nodes/localhost/storage/&lt;id&gt;/content</code>. Os cartões no topo mostram o número de VMs e LXC e o tamanho total; abaixo, uma linha por arquivo com tipo, armazenamento, tamanho e data. A restauração está na interface web do Proxmox.",
+    "backupsTitle": "Backups",
+    "backupsBody": "Os cartões contam separadamente os backups de VMs e LXCs. Selecione um backup para ver o VMID, o armazenamento, o volume, a data e o tamanho, inclusive no PBS. Os backups podem permanecer após a remoção de uma VM ou de um LXC. O armazenamento compartilhado também pode conter backups de outros nós. Um aviso indica que a lista ou os totais podem estar incompletos. Clique em <em>Atualizar</em> para tentar de novo. A restauração é feita no Proxmox.",
     "notificationsTitle": "Notificações",
     "notificationsBody1": "Atividade de notificações do Proxmox: linhas do diário dos serviços Proxmox que mencionam notificações, email, webhooks ou alertas, os destinos em /etc/pve/notifications.cfg e as tarefas de backup da lista de tarefas do cluster. As linhas de tarefas de backup permitem baixar o registro completo da tarefa. O histórico do que o próprio Monitor enviou está em Configurações → Notificações → Histórico de notificações.",
     "notificationsBody2": "Utilize esta aba para verificar o que o próprio sistema de notificações do Proxmox está fazendo. Os canais do Monitor configuram-se na página detalhada <link>Notificações</link>."
@@ -82,9 +82,9 @@
         "source": "Download independente do diário em texto simples. O navegador gera a exportação da tabela."
       },
       {
-        "subtab": "Backup",
-        "endpoint": "/api/backups",
-        "source": "Arquivos de backup listados de cada armazenamento de backup com <code>pvesh get /nodes/localhost/storage/&lt;id&gt;/content</code>."
+        "subtab": "Backups",
+        "endpoint": "/api/backups?scope=guests",
+        "source": "Backups de VMs e LXCs nos armazenamentos acessíveis a partir deste nó. A lista exclui os backups do host. O Monitor não consulta todos os nós do cluster."
       },
       {
         "subtab": "Registro de tarefa de backup (Notificações)",

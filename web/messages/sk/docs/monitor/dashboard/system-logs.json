@@ -18,7 +18,7 @@
       "<strong>Všetky záznamy</strong> — Prvé tri karty zahŕňajú celý denník za zvolené obdobie po uplatnení vylúčení. Každá správa sa počíta raz, aj keď má viac riadkov. Pomlčka (—) znamená, že počet nie je k dispozícii.",
       "<strong>Chyby</strong> — počet záznamov so závažnosťou ≤ 3 (<code>err</code> / <code>crit</code> / <code>alert</code> / <code>emerg</code>).",
       "<strong>Upozornenia</strong> — počet záznamov so závažnosťou 4 (<code>warning</code>).",
-      "<strong>Zálohy</strong>: počet záložných archívov na nastavených úložiskách záloh."
+      "<strong>Zálohy</strong> — Počet a celková veľkosť nájdených záloh VM a LXC. Pomlčka (—) znamená, že počet nie je k dispozícii."
     ]
   },
   "subtabs": {
@@ -50,7 +50,7 @@
     "maxLevelStoreTitle": "Journald MaxLevelStore",
     "maxLevelStoreBody": "Na novej inštalácii Proxmox používa journald predvolene <code>MaxLevelStore=warning</code>, čím zahadzuje správy info. Monitor to pri štarte rozpozná a pridá doplnkovú konfiguráciu (<code>/etc/systemd/journald.conf.d/proxmenux-loglevel.conf</code>) s prahom <code>info</code>, aby sa uchovávali informačné a závažnejšie správy. Správy debug to nezahŕňa.",
     "backupsTitle": "Zálohy",
-    "backupsBody": "Záložné archívy na každom úložisku schopnom ukladať zálohy (dir, NFS, CIFS, PBS), načítané cez <code>pvesh get /nodes/localhost/storage/&lt;id&gt;/content</code>. Karty hore ukazujú počty VM a LXC a celkovú veľkosť; pod nimi je jeden riadok na archív s typom, úložiskom, veľkosťou a dátumom. Obnova sa vykonáva vo webovom rozhraní Proxmox.",
+    "backupsBody": "Karty uvádzajú počty záloh VM a LXC samostatne. Výberom zálohy zobrazíte VMID, úložisko, zväzok, dátum a veľkosť. Platí to aj pre PBS. Zálohy môžu zostať aj po odstránení VM alebo LXC. Na zdieľanom úložisku môžu byť aj zálohy z iných uzlov. Upozornenie znamená, že zoznam alebo súčty môžu byť neúplné. Kliknutím na <em>Obnoviť</em> zopakujete načítanie. Zálohy sa obnovujú v Proxmoxe.",
     "notificationsTitle": "Oznámenia",
     "notificationsBody1": "Aktivita oznámení Proxmox: riadky denníka zo služieb Proxmox, ktoré spomínajú oznámenia, e-mail, webhooky alebo upozornenia, ciele v /etc/pve/notifications.cfg a úlohy zálohovania zo zoznamu úloh klastra. Riadky úloh zálohovania umožňujú stiahnuť úplný záznam úlohy. História toho, čo odoslal samotný Monitor, je v Nastavenia → Notifikácie → História upozornení.",
     "notificationsBody2": "Táto karta slúži na kontrolu, čo robí vlastný systém oznámení Proxmoxu. Kanály Monitora sa nastavujú na podrobnej stránke <link>Oznámenia</link>."
@@ -83,8 +83,8 @@
       },
       {
         "subtab": "Zálohy",
-        "endpoint": "/api/backups",
-        "source": "Záložné archívy zo zoznamu každého úložiska záloh cez <code>pvesh get /nodes/localhost/storage/&lt;id&gt;/content</code>."
+        "endpoint": "/api/backups?scope=guests",
+        "source": "Zálohy VM a LXC na úložiskách dostupných z tohto uzla. Zálohy hostiteľa sú vylúčené. Monitor nekontroluje všetky uzly klastra."
       },
       {
         "subtab": "Záznam úlohy zálohovania (Notifikácie)",

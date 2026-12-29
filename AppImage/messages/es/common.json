@@ -5047,7 +5047,9 @@
     "backups": {
       "vm": "Backups de VM",
       "lxc": "Backups de LXC",
-      "totalSize": "tamaño total"
+      "totalSize": "tamaño total",
+      "partial": "La lista de backups está incompleta.",
+      "unavailable": "No se pudieron cargar los backups."
     },
     "modals": {
       "logTitle": "Detalles del registro",
