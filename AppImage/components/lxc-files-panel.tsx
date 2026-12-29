@@ -59,16 +59,18 @@ function ConfigBrowser({ vmid, instance }: { vmid: number, instance: string }) {
   const t = useT()
   const [folder, setFolder] = useState("")
   const [entries, setEntries] = useState<ConfigFolder[]>([])
+  const [file, setFile] = useState<ConfigFile>()
   const [files, setFiles] = useState<ConfigFile[]>([])
-  const [active, setActive] = useState("")
+  const active = file?.path
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
   const endpoint = `/api/lxc/${vmid}/config-files`
 
   async function load(path: string, directory: boolean) {
     if (busy) return
-    if (!directory && files.some(file => file.path === path)) {
-      setActive(path)
+    const existing = files.find(item => item.path === path)
+    if (!directory && existing) {
+      setFile(existing)
       setFailed(false)
       return
     }
@@ -82,8 +84,9 @@ function ConfigBrowser({ vmid, instance }: { vmid: number, instance: string }) {
         setFolder(path)
       } else {
         const { text, revision } = await fetchApi<ConfigFile>(endpoint, { method: "POST", body })
-        setFiles(previous => [...previous, { path, text, revision }])
-        setActive(path)
+        const opened = { path, text, revision }
+        setFiles(previous => [...previous, opened])
+        setFile(opened)
       }
     } catch {
       setFailed(true)
@@ -91,6 +94,19 @@ function ConfigBrowser({ vmid, instance }: { vmid: number, instance: string }) {
       setBusy(false)
     }
   }
+
+  const toggle = (<>
+      <Button size="sm" variant="outline" disabled={busy} aria-expanded={!!folder}
+        onClick={() => {
+          if (!folder) return void load("/etc", true)
+          setFolder("")
+          setFailed(false)
+        }}>
+        <FolderOpen className="mr-2 h-4 w-4" />{t("vmLxc.files.browse")}
+      </Button>
+      {busy && <span role="status" className="ml-2 text-sm">{t("app.loading")}</span>}
+      {failed && <p role="alert" className="text-sm text-destructive">{t("vmLxc.files.configError")}</p>}
+  </>)
 
   const browser = <div className="rounded border bg-card p-3">
         <p className="text-xs text-muted-foreground">{t("vmLxc.files.configHint")}</p>
@@ -112,23 +128,14 @@ function ConfigBrowser({ vmid, instance }: { vmid: number, instance: string }) {
 
   return (
     <div className="space-y-2">
-      <Button size="sm" variant="outline" disabled={busy} aria-expanded={!!folder}
-        onClick={() => {
-          if (!folder) return void load("/etc", true)
-          setFolder("")
-          setFailed(false)
-        }}>
-        <FolderOpen className="mr-2 h-4 w-4" />{t("vmLxc.files.browse")}
-      </Button>
-      {busy && <span role="status" className="ml-2 text-sm">{t("app.loading")}</span>}
-      {failed && <p role="alert" className="text-sm text-destructive">{t("vmLxc.files.configError")}</p>}
+      {toggle}
       {folder && !active && browser}
       {files.map(file => <CopyEditor key={file.path} text={file.text} path={file.path}
         tabs={{ active: active === file.path, busy, controls: <>
           <div className="flex flex-wrap gap-1">
             {files.map(tab => <Button key={tab.path} size="sm" variant="outline"
               className="h-auto max-w-full whitespace-normal break-all aria-pressed:border-blue-500 aria-pressed:bg-blue-500/10"
-              disabled={busy} aria-pressed={tab.path === active} onClick={() => setActive(tab.path)}>
+              disabled={busy} aria-pressed={tab.path === active} onClick={() => setFile(tab)}>
               {tab.path}
             </Button>)}
           </div>
@@ -143,13 +150,14 @@ function ConfigBrowser({ vmid, instance }: { vmid: number, instance: string }) {
           vmid, close: () => {
             const remaining = files.filter(item => item !== file)
             setFiles(remaining)
-            setActive(remaining.at(-1)?.path ?? "")
+            setFile(remaining.at(-1))
           },
           save: async text => {
             const body = JSON.stringify({ action: "save", path: file.path, instance, revision: file.revision, text })
             const result = await fetchApi<ConfigFile & { backup: string }>(endpoint, { method: "POST", body })
-            setFiles(previous => previous.map(item => item === file
-              ? { path: file.path, text: result.text, revision: result.revision } : item))
+            const saved = { path: file.path, text: result.text, revision: result.revision }
+            setFiles(previous => previous.map(item => item === file ? saved : item))
+            setFile(current => current === file ? saved : current)
             return result.backup
           },
         }} />)}
