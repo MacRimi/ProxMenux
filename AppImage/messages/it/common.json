@@ -7325,6 +7325,11 @@
     "customLinkBindingHelp": "Associa questo collegamento a una VM o a un CT per aggiungerne ID e nome alla scheda e accedere al guest con un clic."
   },
   "audit": {
+    "batch": {
+      "title": "Fail2ban su più LXC",
+      "notice": "Verifica prima lo stato. La richiesta di installazione sarà inviata solo agli LXC elencati alla conferma.",
+      "readOnly": "Sola lettura. Le modifiche richiedono un LXC non privilegiato."
+    },
     "tools": {
       "title": "Strumenti LXC",
       "notice": "Gli amministratori autenticati possono verificare ogni LXC Debian o Ubuntu separatamente. Solo le azioni confermate apportano modifiche. Aggiorna ogni riga per vedere i risultati attuali. Le modifiche richiedono un container LXC non privilegiato con systemd.",

@@ -7787,6 +7787,11 @@
     }
   },
   "audit": {
+    "batch": {
+      "title": "Fail2ban for multiple LXCs",
+      "notice": "Check status first. Only the containers listed at confirmation will be targeted.",
+      "readOnly": "Read only. Changes require an unprivileged LXC."
+    },
     "tools": {
       "title": "LXC tools",
       "notice": "Signed-in administrators can check each Debian or Ubuntu LXC separately. Only confirmed actions make changes. Refresh each row to see current results. Changes require an unprivileged LXC with systemd.",

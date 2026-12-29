@@ -7325,6 +7325,11 @@
     "customLinkBindingHelp": "Binden Sie diesen Link an eine VM oder CT, um die ID + den Namen der Karte hinzuzufügen und mit einem Klick zum Gast zu springen."
   },
   "audit": {
+    "batch": {
+      "title": "Fail2ban für mehrere LXC",
+      "notice": "Prüfe zuerst den Status. Nur die bei der Bestätigung aufgeführten LXC werden geändert.",
+      "readOnly": "Nur lesbar. Änderungen erfordern einen unprivilegierten LXC."
+    },
     "tools": {
       "title": "LXC-Werkzeuge",
       "notice": "Angemeldete Administratoren können jeden Debian- oder Ubuntu-LXC einzeln prüfen. Nur bestätigte Aktionen ändern etwas. Jede Zeile lässt sich aktualisieren. Änderungen erfordern einen unprivilegierten LXC mit systemd.",

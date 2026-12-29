@@ -7325,6 +7325,11 @@
     "customLinkBindingHelp": "Bind denna länk till en VM eller CT för att lägga till sitt ID +-namn till kortet och hoppa till gästen med ett klick."
   },
   "audit": {
+    "batch": {
+      "title": "Fail2ban i flera LXC",
+      "notice": "Kontrollera status först. Installationsbegäran skickas endast till de containrar som visas vid bekräftelsen.",
+      "readOnly": "Skrivskyddad. Ändringar kräver en oprivilegierad LXC."
+    },
     "tools": {
       "title": "LXC-verktyg",
       "notice": "Inloggade administratörer kan kontrollera varje LXC med Debian eller Ubuntu separat. Bara bekräftade åtgärder gör ändringar. Uppdatera varje rad för att se aktuella resultat. Ändringar kräver en oprivilegierad LXC med systemd.",

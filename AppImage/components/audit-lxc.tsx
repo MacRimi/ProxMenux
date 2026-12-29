@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
+import { Fail2banBatch } from "./fail2ban-batch"
 import { Loader2 } from "lucide-react"
 import { fetchApi } from "../lib/api-config"
 import { useT } from "../lib/i18n/provider"
@@ -11,7 +12,7 @@ import {
 } from "./ui/dialog"
 
 export type LxcTarget = { vmid: number; identity: string; tls?: boolean; lynis_report?: boolean }
-type Choice = LxcTarget & { name: string; os: string }
+export type Choice = LxcTarget & { name: string; os: string }
 
 // Mounted only for this dialog. Cancelling or starting another assessment
 // must never carry an earlier selection into the new run.
@@ -91,11 +92,15 @@ type ToolAction = "install" | "enable" | "disable"
 type Inspection = { writable: boolean; job: string; fail2ban: string; timer: string; bans: string[] | null }
 type ToolResult = { result: string } | Inspection
 
+export type { ToolResult }
+
 // The live view never enters the assessment, report or session cache.
 export function LxcTools({ onClose }: { onClose: () => void }) {
   const t = useT()
   const label = (name: string) => t(`audit.tools.${name}`)
   const [inventory, setInventory] = useState<Choice[] | null>(null)
+  const [limit, setLimit] = useState(0)
+  const [batch, setBatch] = useState(false)
   const inFlight = useRef(false)
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -103,8 +108,8 @@ export function LxcTools({ onClose }: { onClose: () => void }) {
   const [confirm, setConfirm] = useState<{ item: Choice; action: ToolAction } | null>(null)
   useEffect(() => {
     let active = true
-    fetchApi<{ targets: Choice[] }>("/api/audit/lxc-targets").then(data => {
-      if (active) setInventory(data.targets)
+    fetchApi<{ targets: Choice[]; limit: number }>("/api/audit/lxc-targets").then(data => {
+      if (active) { setInventory(data.targets); setLimit(data.limit) }
     }).catch(() => { if (active) setFailed(true) })
     return () => { active = false }
   }, [])
@@ -123,6 +128,10 @@ export function LxcTools({ onClose }: { onClose: () => void }) {
       setRows(old => ({ ...old, [vmid]: { result: "unknown" } }))
     } finally { inFlight.current = false; setBusy(false) }
   }
+
+  if (batch && inventory) return <Fail2banBatch inventory={inventory} limit={limit}
+    onResult={(id, row) => setRows(old => ({ ...old, [id]: row }))}
+    onClose={() => setBatch(false)} />
 
   const addresses = new Map<string, string[]>()
   for (const [id, row] of Object.entries(rows)) {
@@ -149,6 +158,8 @@ export function LxcTools({ onClose }: { onClose: () => void }) {
           <Button className="whitespace-normal h-auto" onClick={() => run(confirm.item, confirm.action)}>{label(confirm.action)}</Button>
         </DialogFooter>
       </> : <>
+        {!!inventory?.length && limit > 0 && <Button variant="outline" disabled={busy}
+          className="whitespace-normal h-auto" onClick={() => setBatch(true)}>{t("audit.batch.title")}</Button>}
         {busy && <Loader2 role="status" aria-label={t("app.loading")} className="size-4 animate-spin" />}
         {failed ? <p role="alert">{t("audit.lxc.unavailable")}</p> : !inventory ? t("app.loading") : !inventory.length ? t("audit.lxc.empty") :
           inventory.map(item => {
