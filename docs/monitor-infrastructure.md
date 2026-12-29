@@ -89,3 +89,10 @@ outgoing credentials and hashes of incoming grants. Protect its backups.
 Disabling pairing suspends these links without erasing them. Revoke before
 disabling and review grants after restoring an older database, which can
 reinstate previously revoked access. Do not copy this database to a clone.
+
+The relative age advances while the dialog is open, without polling the
+Monitors again. Refresh to fetch new data. A Monitor counts as reporting
+when at least one authorized section is available. An empty list of guests
+is a valid reading. A missing section within the grant or a truncated list
+is marked incomplete next to that source. Sections outside the grant are
+not expected.

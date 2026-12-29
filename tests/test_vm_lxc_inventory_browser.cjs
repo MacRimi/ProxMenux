@@ -536,9 +536,17 @@ async function respond({ requestId, request }) {
     assert.equal(request.method, "GET")
     assert.equal(infrastructureState, "paired")
     if (url.pathname.endsWith("/missing")) return reply(503, "{}", "application/json")
+    if (url.pathname.endsWith("/empty")) return reply(200, JSON.stringify({
+      version: 1, sampledAt: Math.floor(Date.now() / 1000), scope: "both",
+      nodes: null, guests: null, truncated: false,
+    }), "application/json")
+    if (url.pathname.endsWith("/inventory")) return reply(200, JSON.stringify({
+      version: 1, sampledAt: Math.floor(Date.now() / 1000), scope: "inventory",
+      nodes: null, guests: [], truncated: false,
+    }), "application/json")
     assert.ok(url.pathname.endsWith("/west"))
     return reply(200, JSON.stringify({
-      version: 1, sampledAt: Math.floor(Date.now() / 1000), truncated: false,
+      version: 1, sampledAt: Math.floor(Date.now() / 1000) - 85, scope: "both", truncated: false,
       nodes: [{ name: "node-b", status: "online", cpu: 0, mem: 0, maxmem: 2 ** 32 }],
       guests: [{ name: "remote-cloud", type: "lxc", vmid: 811, node: "node-b", status: "running", oci: false }],
     }), "application/json")
@@ -552,7 +560,7 @@ async function respond({ requestId, request }) {
     return reply(200, JSON.stringify({
       version: 1, sampledAt: Math.floor(Date.now() / 1000), truncated: false,
       pairing: infrastructureState === "initial" ? pairingFixture : undefined,
-      peers: infrastructureState === "paired" ? ["west", "missing"] : [],
+      peers: infrastructureState === "paired" ? ["west", "missing", "empty", "inventory"] : [],
       nodes: infrastructureState === "partial" ? null : [
         { name: "node-a", status: "online", cpu: 0.15, mem: 2 ** 31, maxmem: 2 ** 33 },
         { name: "node-b", status: "online", cpu: 0, mem: 0, maxmem: 2 ** 32 },
@@ -1549,7 +1557,13 @@ async function verifyInfrastructure(allowed) {
   await click(refresh)
   await waitFor(`${row("remote-cloud")}?.includes("west / node-b") && ${row("demo-cloud")}?.includes("node-b")`)
   await waitFor(`${dialog}?.textContent.includes("missing · No response")`)
-  assert.ok(await evaluate(`${dialog}?.textContent.includes("Remote Monitors reporting · 1/2")`))
+  await waitFor(`${dialog}?.textContent.includes("Remote Monitors reporting · 2/4")`)
+  const sourceLine = alias => `[...${dialog}.querySelectorAll('p')].find(el => el.textContent.startsWith(${JSON.stringify(alias + " · ")}))?.textContent`
+  await waitFor(`${sourceLine("empty")}?.includes("Incomplete inventory")`)
+  assert.match(await evaluate(sourceLine("west")), /1 minute ago/)
+  assert.match(await evaluate(sourceLine("empty")), /Incomplete inventory/)
+  assert.match(await evaluate(sourceLine("inventory")), /VM and LXC inventory/)
+  assert.doesNotMatch(await evaluate(sourceLine("inventory")), /Incomplete inventory/)
   infrastructureState = "partial"
   await click(refresh)
   await waitFor(`${dialog}?.textContent.includes("Incomplete inventory") && ${row("demo-cloud")}`)

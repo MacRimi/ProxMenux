@@ -16,7 +16,7 @@ import {
 } from "./ui/dropdown-menu"
 import { fetchApi } from "../lib/api-config"
 import { monitorLinkError } from "../lib/monitor-link-errors"
-import { useT } from "../lib/i18n/provider"
+import { useI18n, useT } from "../lib/i18n/provider"
 import { useAccess } from "../lib/access"
 
 interface MonitorLink {
@@ -530,6 +530,28 @@ interface Infrastructure {
   truncated: boolean
 }
 
+function incomplete(data: Infrastructure) {
+  return (!data.nodes && data.scope !== "inventory") || (!data.guests && data.scope !== "metrics") || data.truncated
+}
+
+function SampleTime({ sampledAt }: { sampledAt: number }) {
+  const { t, language } = useI18n()
+  const [now, setNow] = useState(Date.now)
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 15000)
+    return () => window.clearInterval(timer)
+  }, [])
+  const date = new Date(sampledAt * 1000)
+  const minutes = Math.trunc((now - date.getTime()) / 60000)
+  const relative = new Intl.RelativeTimeFormat(language, { numeric: "auto" })
+  const age = minutes < 0 ? t("vmLxc.snapshots.future")
+    : minutes < 1 ? relative.format(0, "minute")
+    : minutes < 60 ? relative.format(-minutes, "minute")
+    : minutes < 1440 ? relative.format(-Math.floor(minutes / 60), "hour")
+    : relative.format(-Math.floor(minutes / 1440), "day")
+  return <time dateTime={date.toISOString()}>{t("monitorLinks.readAt", { time: date.toLocaleString(language) })} ({age})</time>
+}
+
 function InfrastructureDialog({ onClose }: { onClose: () => void }) {
   const t = useT()
   const [locked, setLocked] = useState<"busy" | "issued" | false>(false)
@@ -583,7 +605,7 @@ function InfrastructureDialog({ onClose }: { onClose: () => void }) {
       </DialogHeader>
       <div className="flex items-center justify-between flex-wrap gap-2 text-sm">
         <span role="status">{failed ? t("monitorLinks.loadFailed") : !snapshot ? t("monitorLinks.checking")
-          : t("monitorLinks.readAt", { time: new Date(snapshot.sampledAt * 1000).toLocaleString() })}</span>
+          : <SampleTime sampledAt={snapshot.sampledAt} />}</span>
         <Button size="sm" variant="outline" disabled={!!locked || (!snapshot && !failed)} onClick={() => setRevision(n => n + 1)}>
           {t("actions.refresh")}
         </Button>
@@ -592,14 +614,18 @@ function InfrastructureDialog({ onClose }: { onClose: () => void }) {
         {snapshot.pairing && <Pairing state={snapshot.pairing} onLock={setLocked}
           onRefresh={() => { setLocked(false); setSnapshot(null); setRevision(n => n + 1) }} />}
         {sources.length > 0 && <div className="text-sm break-words" aria-live="polite">
-          <strong>{t("monitorLinks.reporting")} · {Array.from(reports.values()).filter(Boolean).length}/{sources.length}</strong>
+          <strong>{t("monitorLinks.reporting")} · {Array.from(reports.values()).filter(peer => peer?.nodes || peer?.guests).length}/{sources.length}</strong>
           {sources.map(name => {
             const peer = reports.get(name)
-            return <p key={name}>{name} · {peer ? t("monitorLinks.readAt", { time: new Date(peer.sampledAt * 1000).toLocaleString() })
-              : peer === null ? t("monitorLinks.noResponse") : t("monitorLinks.checking")}</p>
+            return <p key={name}>{name} · {peer ? <>
+              <SampleTime sampledAt={peer.sampledAt} />
+              {peer.scope === "inventory" && <> · {t("monitorLinks.inventory")}</>}
+              {peer.scope === "metrics" && <> · {t("monitorLinks.metrics")}</>}
+              {incomplete(peer) && <> · {t("monitorLinks.incomplete")}</>}
+            </> : peer === null ? t("monitorLinks.noResponse") : t("monitorLinks.checking")}</p>
           })}
         </div>}
-        {snapshots.some(([, data]) => !data || (!data.nodes && data.scope !== "inventory") || (!data.guests && data.scope !== "metrics") || data.truncated) && <p role="alert">{t("monitorLinks.incomplete")}</p>}
+        {snapshots.some(([, data]) => !data || incomplete(data)) && <p role="alert">{t("monitorLinks.incomplete")}</p>}
         {nodes.length > 0 && <>
           <strong>{t("monitorLinks.onlineCount")} · {nodes.filter(n => n.status === "online").length}/{nodes.length}</strong>
           <ul className="grid gap-2 sm:grid-cols-2">
