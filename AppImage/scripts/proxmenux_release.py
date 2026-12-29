@@ -1,10 +1,13 @@
 """Run a confirmed Monitor release change independently of the web service."""
+import http.client
 import json
 from pathlib import Path
+import ssl
 import subprocess
 import sys
 import tempfile
 import threading
+import time
 
 from host_update_controls import LOCK
 from proxmenux_version_status import ROOT, _read_version, _write_json, active_channel, version_status
@@ -71,6 +74,52 @@ def _monitor_id():
     return value
 
 
+def _monitor_responds():
+    # Probe the public login endpoint on loopback only. No proxy, redirects,
+    # credentials or cached results. Monitor can use a self-signed certificate.
+    for address in ('127.0.0.1', '::1'):
+        for tls in (False, True):
+            if tls:
+                context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+                context.check_hostname = False
+                context.verify_mode = ssl.CERT_NONE
+                connection = http.client.HTTPSConnection(address, 8008, timeout=1, context=context)
+            else:
+                connection = http.client.HTTPConnection(address, 8008, timeout=1)
+            try:
+                connection.request('GET', '/api/auth/status')
+                response = connection.getresponse()
+                if response.status == 200:
+                    data = json.loads(response.read(16384))
+                    if isinstance(data, dict) and type(data.get('auth_enabled')) is bool:
+                        return True
+            except (OSError, ValueError, http.client.HTTPException):
+                pass
+            finally:
+                connection.close()
+    return False
+
+
+def _wait_for_monitor():
+    deadline = time.monotonic() + 30
+    while not _monitor_responds():
+        if time.monotonic() >= deadline:
+            raise RuntimeError('Monitor did not answer after startup')
+        time.sleep(1)
+
+
+def _recover_if_stopped():
+    state = subprocess.run(['systemctl', 'show', '-p', 'ActiveState', '--value',
+                            'proxmenux-monitor.service'], text=True, capture_output=True,
+                           timeout=10, check=True).stdout.strip()
+    if state in ('inactive', 'failed'):
+        subprocess.run(['systemctl', 'start', 'proxmenux-monitor.service'], timeout=60, check=True)
+        _wait_for_monitor()
+        raise RuntimeError('Installer left Monitor stopped. Monitor is responding again')
+    if state not in ('active', 'activating', 'reloading'):
+        raise RuntimeError('Cannot confirm Monitor startup')
+
+
 def install(source, installed, target, version):
     # Load all helpers before starting. The installer may replace the AppImage.
     url = INSTALLERS[target]
@@ -84,14 +133,21 @@ def install(source, installed, target, version):
         if source != active_channel() or installed != _read_version(source):
             raise RuntimeError('Installation changed while downloading')
         previous = _monitor_id()
-        subprocess.run(['/bin/bash', str(script), '--update'], check=True)
-    # The upstream installer can return zero after a Monitor installation warning,
-    # and a failed verification or extraction leaves the service stopped.
-    if subprocess.run(['systemctl', 'is-active', '--quiet', 'proxmenux-monitor.service']).returncode:
-        subprocess.run(['systemctl', 'start', 'proxmenux-monitor.service'])
-        raise RuntimeError('Installer left Monitor stopped')
+        try:
+            subprocess.run(['/bin/bash', str(script), '--update'], check=True)
+        except subprocess.CalledProcessError:
+            # Even a failed installer may have already stopped the service.
+            # Keep its original error if recovery fails as well.
+            try:
+                _recover_if_stopped()
+            except (OSError, subprocess.SubprocessError, RuntimeError) as recovery:
+                print(recovery, file=sys.stderr)
+            raise
+    # The installer can return zero after a Monitor installation warning.
+    _recover_if_stopped()
     if previous == _monitor_id():
         raise RuntimeError('Installer did not restart Monitor')
+    _wait_for_monitor()
     if active_channel() != target:
         raise RuntimeError('Installed release does not match the confirmed release')
     if source != target:
