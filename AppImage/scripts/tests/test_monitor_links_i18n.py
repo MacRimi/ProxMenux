@@ -539,6 +539,54 @@ class MonitorLinksI18nTests(unittest.TestCase):
             links._probe.assert_not_called()
             links.refresh.assert_not_called()
 
+    def test_infrastructure_uses_active_guest_names_and_templates_between_samples(self):
+        root = self.path.parent
+        ids = {str(vmid): {"node": "one", "type": "lxc" if vmid in (100, 103) else "qemu"}
+               for vmid in range(100, 105)}
+        (root / ".members").write_text(json.dumps({"nodename": "one"}))
+        (root / ".vmlist").write_text(json.dumps({"ids": ids}))
+        (root / ".rrd").write_text("pve-vm-9.0/101:0:former:stopped:0\n"
+                                   "pve-vm-9.0/104:0:fallback:stopped:0\n")
+        ct, vm = root / "nodes/one/lxc", root / "nodes/one/qemu-server"
+        ct.mkdir(parents=True)
+        vm.mkdir()
+        (ct / "100.conf").write_text("hostname: files\ntags: oci\n[snapshot]\ntemplate: 1\n")
+        (vm / "101.conf").write_text("name: current\n[PENDING]\nname: later\ntemplate: 1\n")
+        (vm / "102.conf").write_text("name: base-vm\ntemplate: 1\n")
+        (ct / "103.conf").write_text("hostname: base-ct\ntemplate: 1\n")
+
+        with mock.patch.object(links.pbs_manager, "is_pbs_host", return_value=False), \
+                mock.patch.object(links.pve_mirror, "PVE_DIR", str(root)):
+            def inventory():
+                return {row["vmid"]: row["name"] for row in self.send("GET", "/infrastructure").json["guests"]}
+
+            self.assertEqual(inventory(), {100: "files", 101: "current", 104: "fallback"})
+            (ct / "100.conf").write_text("hostname: archive\ntemplate: 0\n")
+            (vm / "101.conf").write_text("name: current\ntemplate: 1\n")
+            self.assertEqual(inventory(), {100: "archive", 104: "fallback"})
+            # The VM name was cleared and the CT template's VMID was reused.
+            (root / ".rrd").write_text("pve-vm-9.0/101:0:former:stopped:0\n"
+                                       "pve-vm-9.0/103:0:base-ct:stopped:1\n"
+                                       "pve-vm-9.0/104:0:fallback:stopped:0\n")
+            (vm / "101.conf").write_text("memory: 512\n[PENDING]\nname: later\ntemplate: 1\n")
+            (ct / "103.conf").write_text("hostname: replacement\n[old]\ntemplate: 1\n")
+            self.assertEqual(inventory(), {100: "archive", 101: "VM 101", 103: "replacement", 104: "fallback"})
+            (ct / "103.conf").write_text("memory: 512\n[old]\nhostname: replacement\n")
+            self.assertEqual(inventory()[103], "CT103")
+            for enabled, disabled in (("On", "off"), ("yes", "No"), ("TRUE", "False")):
+                with self.subTest(template=enabled):
+                    (vm / "101.conf").write_text(f"name: test-vm\ntemplate: {enabled}\n")
+                    (ct / "103.conf").write_text(f"hostname: test-ct\ntemplate: {enabled}\n")
+                    self.assertEqual(inventory(), {100: "archive", 104: "fallback"})
+                    (vm / "101.conf").write_text(f"name: test-vm\ntemplate: {disabled}\n")
+                    (ct / "103.conf").write_text(f"hostname: test-ct\ntemplate: {disabled}\n")
+                    self.assertEqual(inventory(), {100: "archive", 101: "test-vm", 103: "test-ct", 104: "fallback"})
+            # The normal pvesh mirror still reports the sample as it was.
+            rows = {row["vmid"]: row for row in links.pve_mirror.cluster_resources_vm()}
+            self.assertNotIn("name", rows[100])
+            self.assertEqual((rows[101]["name"], rows[101]["template"]), ("former", 0))
+            self.assertEqual((rows[103]["name"], rows[103]["template"]), ("base-ct", 1))
+
     def test_infrastructure_keeps_empty_partial_and_unavailable_distinct(self):
         with mock.patch.object(links.pbs_manager, "is_pbs_host", return_value=False), \
                 mock.patch.object(links.pve_mirror, "cluster_resources_node", return_value=None) as nodes, \
