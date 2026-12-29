@@ -2,14 +2,23 @@
 one of the given texts are left out by journalctl itself, so a flood of one
 message does not fill the entries the viewer loads."""
 import collections
-from contextlib import contextmanager
+from contextlib import closing
 import json
 import re
 import subprocess
+import tempfile
 import threading
 
 MAX_EXCLUSIONS = 20
 MAX_LENGTH = 200
+
+
+def range_days(value):
+    """Use the same bounded range for the viewer rows and cards."""
+    try:
+        return max(1, min(int(value), 90))
+    except (TypeError, ValueError):
+        return 1
 
 
 def texts(values):
@@ -34,21 +43,30 @@ def grep_arguments(values):
     return ['--case-sensitive=false', '--grep', pattern]
 
 
-@contextmanager
-def _journal(command, timeout, stderr):
+def _journal_lines(command, timeout):
     """Stop the reader even if journalctl stalls or the consumer fails."""
-    process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=stderr, text=True)
-    timer = threading.Timer(timeout, process.kill)
-    timer.daemon = True
-    timer.start()
-    try:
-        yield process
-    finally:
-        timer.cancel()
-        if process.poll() is None:
-            process.kill()
-        process.wait()
-        process.stdout.close()
+    # Keep diagnostics out of both the JSON stream and the last N rows.
+    # An anonymous file cannot fill up a pipe while we consume stdout.
+    with tempfile.TemporaryFile() as diagnostics, subprocess.Popen(
+            command, stdout=subprocess.PIPE, stderr=diagnostics, text=True) as process:
+        timer = threading.Timer(timeout, process.kill)
+        timer.daemon = True
+        timer.start()
+        try:
+            seen = False
+            for line in process.stdout:
+                if line.strip():
+                    seen = True
+                    yield line
+            status = process.wait()
+            # With --grep, no matching entry gives status 1 and no output.
+            # Don't include the user's filter or diagnostics in errors.
+            if status and not (status == 1 and not seen and not diagnostics.tell() and "--grep" in command):
+                raise subprocess.CalledProcessError(status, "journalctl")
+        finally:
+            timer.cancel()
+            if process.poll() is None:
+                process.kill()
 
 
 def newest_lines(command, limit, timeout=120):
@@ -57,17 +75,14 @@ def newest_lines(command, limit, timeout=120):
     and reading newest first cannot stop at a date on a journal whose order
     is not by time, so the range is read forward and only the last lines are
     kept."""
-    with _journal(command, timeout, subprocess.DEVNULL) as process:
-        return list(collections.deque((line for line in process.stdout if line.strip()), maxlen=limit))
+    return list(collections.deque(_journal_lines(command, timeout), maxlen=limit))
 
 
 def count_entries(command, timeout=30):
     """Count complete journal records in one pass without retaining messages."""
     total = errors = warnings = 0
-    with _journal(command, timeout, subprocess.STDOUT) as process:
-        for line in process.stdout:
-            if not line.strip():
-                continue
+    with closing(_journal_lines(command, timeout)) as lines:
+        for line in lines:
             entry = json.loads(line)
             if not isinstance(entry, dict):
                 raise ValueError("Invalid journal entry")
@@ -77,9 +92,4 @@ def count_entries(command, timeout=30):
                 errors += 1
             elif priority == "4":
                 warnings += 1
-        status = process.wait()
-    # journalctl --grep returns 1 for an empty match. An interrupted read
-    # must never present the counts accumulated so far as the entire range.
-    if status and not (status == 1 and not total and "--grep" in command):
-        raise subprocess.CalledProcessError(status, command)
     return dict(total=total, errors=errors, warnings=warnings, info=total - errors - warnings)

@@ -1,6 +1,7 @@
 """Exclusions of the system log viewer (#781): journalctl leaves out the
 entries whose message contains an excluded text, so a flood of one message
 does not fill the entries loaded, and the counters leave them out too."""
+from datetime import datetime
 from pathlib import Path
 import ast
 import json
@@ -73,19 +74,43 @@ class Reading(unittest.TestCase):
                          ["m49997", "m49998", "m49999"])
         self.assertEqual(self.messages(log_exclusions.newest_lines(self.journal(2), 10)), ["m0", "m1"])
 
+    def test_diagnostics_do_not_consume_rows_or_count_as_entries(self):
+        for status in (0, 1):
+            script = 'import sys; print("diagnostic", file=sys.stderr); '
+            script += 'print("{}"); print("warning", file=sys.stderr)' if not status else 'sys.exit(1)'
+            command = [sys.executable, "-u", "-c", script, "--grep", "test"]
+            if not status:
+                self.assertEqual(log_exclusions.newest_lines(command, 1), ["{}\n"])
+                self.assertEqual(log_exclusions.count_entries(command)["total"], 1)
+            else:
+                with self.assertRaises(subprocess.CalledProcessError):
+                    log_exclusions.newest_lines(command, 1)
+
+    def test_partial_filtered_results_are_not_exportable(self):
+        for end in ("raise SystemExit(1)", "import time; time.sleep(20)"):
+            command = [sys.executable, "-c", f"print('{{}}', flush=True); {end}", "--grep", "private"]
+            with self.subTest(end=end):
+                with self.assertRaises(subprocess.CalledProcessError) as failed:
+                    log_exclusions.newest_lines(command, 10, timeout=0.25)
+                self.assertNotIn("private", str(failed.exception))
+        self.assertEqual(self.messages(log_exclusions.newest_lines(self.journal(3), 2)), ["m1", "m2"])
+
 
 class EntryCounts(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         server = SCRIPTS / "flask_server.py"
-        route = next(node for node in ast.parse(server.read_text()).body
-                     if isinstance(node, ast.FunctionDef) and node.name == "api_logs_counts")
-        route.decorator_list = []
-        cls.code = compile(ast.Module(body=[route], type_ignores=[]), str(server), "exec")
+        routes = [node for node in ast.parse(server.read_text()).body
+                  if isinstance(node, ast.FunctionDef) and node.name in ("api_logs_counts", "api_logs")]
+        for route in routes:
+            route.decorator_list = []
+        cls.code = compile(ast.Module(body=routes, type_ignores=[]), str(server), "exec")
 
-    def counts(self, output, status=0, days="1", exclude=()):
-        args = SimpleNamespace(get=lambda key, default: days, getlist=lambda key: exclude)
-        scope = dict(request=SimpleNamespace(args=args), jsonify=lambda data: data, subprocess=subprocess)
+    def query(self, route, output, status=0, days="1", exclude=()):
+        args = SimpleNamespace(get=lambda key, default: days if key == "since_days" else default,
+                               getlist=lambda key: exclude)
+        scope = dict(request=SimpleNamespace(args=args), jsonify=lambda data: data, subprocess=subprocess,
+                     datetime=datetime, json=json)
         exec(self.code, scope)
         popen = subprocess.Popen
         self.commands = []
@@ -94,12 +119,35 @@ class EntryCounts(unittest.TestCase):
             self.commands.append(command)
             # The default journalctl format can wrap a single entry onto several lines.
             text = output
-            if text and "--output=json" not in command:
+            if text and "--output=json" not in command and "json" not in command:
                 text = "node: failed\n      details\n"
             return popen([sys.executable, "-c", f"print({text!r}); raise SystemExit({status})"], *args, **kwargs)
 
         with patch.object(subprocess, "Popen", journal):
-            return scope["api_logs_counts"]()
+            return scope[route]()
+
+    def counts(self, *args, **kwargs):
+        return self.query("api_logs_counts", *args, **kwargs)
+
+    def test_rows_and_counts_use_the_same_interval_and_exclusions(self):
+        for days, interval in [("0", 1), ("invalid", 1), ("120", 90)]:
+            for route in ("api_logs", "api_logs_counts"):
+                with self.subTest(route=route, days=days):
+                    result = self.query(route, '{"PRIORITY":"3"}', days=days, exclude=["skip"])
+                    self.assertIn(f"{interval} days ago", self.commands[0])
+                    self.assertEqual(self.commands[0][-3:], log_exclusions.grep_arguments(["skip"]))
+                    self.assertEqual(result["total"], 1)
+        self.query("api_logs", "", days=None)
+        self.assertNotIn("--since", self.commands[0])
+        self.assertEqual(self.commands[0][1:3], ["-n", "200"])
+
+    def test_filtered_viewer_discards_rows_on_failure_and_can_retry(self):
+        row = '{"MESSAGE":"sample"}'
+        failed = self.query("api_logs", row, status=1, exclude=["private"])
+        self.assertIn("error", failed)
+        self.assertNotIn("private", str(failed))
+        self.assertEqual(failed["logs"], [])
+        self.assertEqual(self.query("api_logs", row, exclude=["private"])["total"], 1)
 
     def test_one_entry_per_message_and_one_pass_for_all_priorities(self):
         rows = [json.dumps({"PRIORITY": str(p)}) for p in range(8)] + ["{}"]

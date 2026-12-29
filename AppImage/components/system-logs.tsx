@@ -76,6 +76,21 @@ interface SystemLog {
   hostname?: string
 }
 
+interface LogCounts {
+  since_days: number
+  total?: number
+  errors?: number
+  warnings?: number
+  error?: string
+}
+
+interface LogRange {
+  query: string
+  logs: SystemLog[]
+  events: Event[]
+  counts?: LogCounts
+}
+
 interface CombinedLogEntry {
   timestamp: string
   level: string
@@ -97,9 +112,8 @@ const MAX_EXCLUSION_LENGTH = 200
 
 export function SystemLogs() {
   const { language, t } = useI18n()
-  const [logs, setLogs] = useState<SystemLog[]>([])
+  const [range, setRange] = useState<LogRange | null>(null)
   const [backups, setBackups] = useState<Backup[]>([])
-  const [events, setEvents] = useState<Event[]>([])
   const [notifications, setNotifications] = useState<Notification[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -134,14 +148,6 @@ export function SystemLogs() {
   const clampedDays = Math.max(1, Math.min(daysAgo || 1, 90))
   const [refreshCounter, setRefreshCounter] = useState(0)
 
-  // Real on-host counts for the selected date range. /api/logs caps
-  // the entries it returns at 10 000 for performance, but the Total
-  // / Errors / Warnings cards must show the actual counts in the
-  // selected window — otherwise on a busy host the user sees "10 000"
-  // when the host really has 438 000 entries. Fetched separately from
-  // /api/logs/counts which runs three lightweight `wc -l` queries.
-  const [logsCounts, setLogsCounts] = useState<{ total: number; errors: number; warnings: number; info: number } | null>(null)
-
   useEffect(() => {
     try {
       const saved = JSON.parse(window.localStorage.getItem(EXCLUSIONS_KEY) || "[]")
@@ -167,6 +173,12 @@ export function SystemLogs() {
   }
 
   const exclusionQuery = exclusions.map((text) => `&exclude=${encodeURIComponent(text)}`).join("")
+  const query = `since_days=${clampedDays}${exclusionQuery}`
+  // Never show or export rows from a different interval or set of exclusions.
+  const current = range?.query === query ? range : null
+  const logs = current?.logs ?? []
+  const events = current?.events ?? []
+  const logsCounts = current?.counts
 
   // Single unified useEffect for all data loading
   // Fires on mount, when filters change, or when refresh is triggered
@@ -177,12 +189,13 @@ export function SystemLogs() {
       setError(null)
       setEventsError(null)
       try {
-        const [logsRes, backupsRes, eventsRes, notificationsRes, countsRes] = await Promise.all([
-          fetchApi<{ logs?: SystemLog[]; error?: string } | SystemLog[]>(`/api/logs?since_days=${clampedDays}${exclusionQuery}`),
+        // Counting the whole range can take longer than fetching the latest 10,000 entries.
+        const counts = fetchApi<LogCounts>(`/api/logs/counts?${query}`).catch(() => null)
+        const [logsRes, backupsRes, eventsRes, notificationsRes] = await Promise.all([
+          fetchApi<{ logs?: SystemLog[]; error?: string } | SystemLog[]>(`/api/logs?${query}`),
           fetchApi<{ backups?: Backup[] }>("/api/backups"),
           fetchApi<{ events?: Event[]; error?: string }>(`/api/events?limit=50&since_days=${clampedDays}`),
           fetchApi<{ notifications?: Notification[] }>("/api/notifications"),
-          fetchApi<{ total: number; errors: number; warnings: number; info: number }>(`/api/logs/counts?since_days=${clampedDays}${exclusionQuery}`),
         ])
         if (cancelled) return
         if (!Array.isArray(logsRes) && logsRes.error) {
@@ -191,17 +204,17 @@ export function SystemLogs() {
         if (eventsRes.error) {
           setEventsError(t("systemLogs.errors.eventsFailed"))
         }
-        setLogs(Array.isArray(logsRes) ? logsRes : logsRes.logs || [])
+        const rows = { query, logs: Array.isArray(logsRes) ? logsRes : logsRes.logs || [], events: eventsRes.events || [] }
+        setRange(rows)
         setBackups(backupsRes.backups || [])
-        setEvents(eventsRes.events || [])
         setNotifications(notificationsRes.notifications || [])
-        setLogsCounts(countsRes)
+        void counts.then((result) => {
+          // Failed counts include zeros for compatibility with older clients.
+          if (!cancelled && result?.since_days === clampedDays && result.error === undefined) setRange({ ...rows, counts: result })
+        })
       } catch (err) {
         if (cancelled) return
-        // Do not export the previous range under the newly selected dates.
-        setLogs([])
-        setEvents([])
-        setLogsCounts(null)
+        setRange(null)
         setError(t("systemLogs.errors.loadFailed"))
       } finally {
         if (!cancelled) setLoading(false)
@@ -209,7 +222,7 @@ export function SystemLogs() {
     }
     loadData()
     return () => { cancelled = true }
-  }, [clampedDays, refreshCounter, exclusionQuery])
+  }, [clampedDays, refreshCounter, query])
 
   // Reset pagination when filters change
   useEffect(() => {
@@ -508,12 +521,10 @@ export function SystemLogs() {
     }
   }
 
-  const logCounts = {
-    total: logs.length,
-    error: logs.filter((log) => ["error", "critical", "emergency", "alert"].includes(log.level)).length,
-    warning: logs.filter((log) => log.level === "warning").length,
-    info: logs.filter((log) => ["info", "notice", "debug"].includes(log.level)).length,
-  }
+  const formatCount = (value?: number) =>
+    value !== undefined && Number.isSafeInteger(value) && value >= 0
+      ? value.toLocaleString(language)
+      : <span title={t("common.notAvailable")} aria-label={t("common.notAvailable")}>—</span>
 
   const uniqueServices = useMemo(
     () => [...new Set(logs.map((log) => log.service).filter(Boolean))].sort((a, b) => a.localeCompare(b)),
@@ -611,7 +622,7 @@ export function SystemLogs() {
     }
   }
 
-  if (loading && logs.length === 0 && events.length === 0) {
+  if (loading && !range) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[400px] gap-4">
         <div className="relative">
@@ -626,7 +637,7 @@ export function SystemLogs() {
 
   return (
     <div className="space-y-6 w-full max-w-full overflow-hidden">
-      {loading && (logs.length > 0 || events.length > 0) && (
+      {loading && range && (
         <div className="fixed inset-0 bg-background/60 backdrop-blur-sm z-50 flex items-center justify-center">
           <div className="flex flex-col items-center gap-3 p-6 rounded-xl bg-card border border-border shadow-xl">
             <div className="relative">
@@ -647,7 +658,7 @@ export function SystemLogs() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-foreground">
-              {(logsCounts?.total ?? 0).toLocaleString(language)}
+              {formatCount(logsCounts?.total)}
             </div>
             <p className="text-xs text-muted-foreground mt-2">{t("systemLogs.cards.selectedRange")}</p>
           </CardContent>
@@ -659,7 +670,7 @@ export function SystemLogs() {
             <XCircle className="h-4 w-4 text-red-500" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-red-500">{(logsCounts?.errors ?? 0).toLocaleString(language)}</div>
+            <div className="text-2xl font-bold text-red-500">{formatCount(logsCounts?.errors)}</div>
             <p className="text-xs text-muted-foreground mt-2">{t("systemLogs.cards.requiresAttention")}</p>
           </CardContent>
         </Card>
@@ -670,7 +681,7 @@ export function SystemLogs() {
             <AlertTriangle className="h-4 w-4 text-yellow-500" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-yellow-500">{(logsCounts?.warnings ?? 0).toLocaleString(language)}</div>
+            <div className="text-2xl font-bold text-yellow-500">{formatCount(logsCounts?.warnings)}</div>
             <p className="text-xs text-muted-foreground mt-2">{t("systemLogs.cards.monitorClosely")}</p>
           </CardContent>
         </Card>

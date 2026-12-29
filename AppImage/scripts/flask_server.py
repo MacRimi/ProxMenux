@@ -13036,11 +13036,7 @@ def api_logs_counts():
     """Count the full range, independently of the 10,000-entry viewer limit."""
     import log_exclusions
 
-    try:
-        days = max(1, min(int(request.args.get('since_days', '1')), 90))
-    except (TypeError, ValueError):
-        days = 1
-
+    days = log_exclusions.range_days(request.args.get('since_days', '1'))
     # Short output wraps multiline messages. JSON emits one record per entry.
     excluded = log_exclusions.grep_arguments(request.args.getlist('exclude'))
     command = ['journalctl', '--quiet', '--no-pager', '--since', f'{days} days ago',
@@ -13067,6 +13063,8 @@ def api_logs():
     to show accurate Total/Errors/Warnings cards and a "Load more"
     button when the user reaches the bottom of the loaded slice.
     """
+    import log_exclusions
+
     MAX_ENTRIES = 10000
     try:
         limit = request.args.get('limit', '200')
@@ -13074,21 +13072,11 @@ def api_logs():
         service = request.args.get('service', None)
         since_days = request.args.get('since_days', None)
 
-        if since_days:
-            try:
-                days = int(since_days)
-                # Cap at 90 days to prevent excessive queries
-                days = min(days, 90)
-                # Both `--since` AND `-n MAX_ENTRIES`: the date range
-                # bounds the query, and -n caps how many of those are
-                # actually returned to the client. journalctl applies
-                # -n to the END of the matching range, so we get the
-                # most-recent entries within the window. Without -n a
-                # 438k-entry day produced a 50 MB JSON response.
-                cmd = ['journalctl', '--since', f'{days} days ago', '-n', str(MAX_ENTRIES),
-                       '--output', 'json', '--no-pager']
-            except ValueError:
-                cmd = ['journalctl', '-n', limit, '--output', 'json', '--no-pager']
+        if since_days is not None:
+            days = log_exclusions.range_days(since_days)
+            # Bound the range and return the most recent slice to the client.
+            cmd = ['journalctl', '--since', f'{days} days ago', '-n', str(MAX_ENTRIES),
+                   '--output', 'json', '--no-pager']
         else:
             # Cap the user-supplied limit too — a misbehaving client
             # could ask for limit=1000000 otherwise.
@@ -13107,11 +13095,10 @@ def api_logs():
         service_filter = service
 
         # Longer timeout for date-range queries which may return many entries
-        query_timeout = 120 if since_days else 30
+        query_timeout = 120 if since_days is not None else 30
 
         # Messages the viewer excludes are left out by journalctl, so the
         # entries returned are the newest of the ones shown (#781).
-        import log_exclusions
         excluded = log_exclusions.grep_arguments(request.args.getlist('exclude'))
         if excluded and '--since' in cmd:
             # journalctl gives nothing for --since with -n and --grep: the

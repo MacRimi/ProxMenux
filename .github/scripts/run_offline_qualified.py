@@ -126,6 +126,7 @@ NODE_FILES = (
     "tests/test_host_backup_messages.cjs",
     "tests/test_pbs_i18n.cjs",
     "tests/test_monitor_links_i18n.cjs",
+    "tests/test_system_logs.cjs",
     "tests/test_monitor_language.cjs",
     "tests/lxc_updates/test_local_app_icons_ui.cjs",
     "tests/lxc_updates/test_docker_app_discovery_ui.cjs",
