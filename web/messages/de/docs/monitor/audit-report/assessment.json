@@ -26,6 +26,9 @@
         },
         {
           "p": "<strong>LXC-Werkzeuge</strong> · Angemeldete Administratoren können jeden Debian- oder Ubuntu-LXC einzeln prüfen. Nur bestätigte Aktionen ändern etwas. Jede Zeile lässt sich aktualisieren. Änderungen erfordern einen unprivilegierten LXC mit systemd. Fail2ban installieren und aktivieren — Dies kann Fail2ban und nftables installieren und auch die eigene Verbindung sperren. Halte den Konsolenzugriff bereit. Lynis-Timer aktivieren / Lynis-Timer deaktivieren — Die Änderung gilt für lynis.timer sofort und beim Systemstart. Der Zeitplan liegt im Container. Laufende Prüfungen werden beim Deaktivieren fortgesetzt."
+        },
+        {
+          "p": "<strong>Lynis jetzt ausführen</strong> · Startet lynis.service einmalig, ohne den Timer zu ändern. Die Prüfung kann mehrere Minuten dauern und ersetzt den lokalen Bericht. Aktualisieren Sie den LXC-Status. Wählen Sie nach Abschluss der Prüfung diesen LXC für eine neue Auswertung aus, um den Bericht einzulesen."
         }
       ]
     },

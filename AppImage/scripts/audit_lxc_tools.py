@@ -32,7 +32,9 @@ exit 1
 _JOB = "proxmenux-install-fail2ban.service"
 _F2B = "fail2ban.service"
 _TIMER = "lynis.timer"
+_LYNIS = "lynis.service"
 _ACTIONS = {
+    "scan": ("/usr/bin/systemctl", "start", "--no-block", _LYNIS),
     "install": ("/usr/bin/systemd-run", "--quiet", "--no-block", "--unit=" + _JOB,
                 "--property=Type=oneshot", "--property=TimeoutStartSec=15min", "/bin/sh", "-ec", _INSTALL),
     "enable": ("/usr/bin/systemctl", "enable", "--now", _TIMER),
@@ -52,6 +54,11 @@ def _state(read, unit):
     state = fields.get("ActiveState")
     if state == "failed":
         return "failed"
+    # The static service can run independently of its timer.
+    if unit == _LYNIS:
+        if state in ("activating", "active", "deactivating", "reloading"):
+            return "scanning"
+        return "idle" if state == "inactive" else "unknown"
     if unit == _JOB and state in ("activating", "active"):
         return "pending"
     if state in ("active", "inactive"):
@@ -63,18 +70,30 @@ def _state(read, unit):
 
 def _execute(read, action):
     job = _state(read, _JOB)
+    if action != "inspect" and job in ("pending", "unknown"):
+        return {"result": "busy"}
+    if action == "scan":
+        state = _state(read, _LYNIS)
+        if state == "scanning":
+            return {"result": "busy"}
+        if state not in ("idle", "failed"):
+            return {"result": "noService"}
+        read(_ACTIONS[action])
+        return {"result": "submitted"}
     fail2ban = _state(read, _F2B)
     timer = _state(read, _TIMER)
     if action == "inspect":
+        try:
+            lynis = _state(read, _LYNIS)
+        except (native.ProbeError, ValueError):
+            lynis = "unknown"
         bans = None
         if fail2ban in ("active", "partial"):
             try:
                 bans = audit_lxc.banned_addresses(read(("/usr/bin/fail2ban-client", "banned")))
             except native.ProbeError:
                 pass
-        return {"job": job, "fail2ban": fail2ban, "timer": timer, "bans": bans}
-    if job in ("pending", "unknown"):
-        return {"result": "busy"}
+        return {"job": job, "fail2ban": fail2ban, "timer": timer, "lynis": lynis, "bans": bans}
     if action == "install":
         if fail2ban == "active":
             return {"result": "unchanged"}

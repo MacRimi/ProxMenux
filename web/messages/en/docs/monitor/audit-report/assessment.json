@@ -26,6 +26,9 @@
         },
         {
           "p": "<strong>LXC tools</strong> · Signed-in administrators can check each Debian or Ubuntu LXC separately. Only confirmed actions make changes. Refresh each row to see current results. Changes require an unprivileged LXC with systemd. Install and enable Fail2ban — This can install Fail2ban and nftables and start blocking connections, including yours. Keep console access available. Enable Lynis timer / Disable Lynis timer — This changes the installed lynis.timer now and at boot. Its schedule is defined inside the container. Disabling it does not stop a running scan."
+        },
+        {
+          "p": "<strong>Run Lynis now</strong> · This starts the installed lynis.service once without changing its timer. The scan can take several minutes and replaces the local report. Refresh the LXC status. Once the scan finishes, run a new assessment with that LXC selected to read its report."
         }
       ]
     },
