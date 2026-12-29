@@ -12,7 +12,14 @@ def matching_lines(keywords, since, limit, exclude=None, timeout=5):
     words = [str(word) for word in keywords or () if word]
     if not words or limit <= 0:
         return ''
-    pattern = re.compile('|'.join(re.escape(word) for word in words), re.IGNORECASE)
+    # Keep ATA device prefixes (ata1.00, SATA) without capturing every
+    # mention of a database or metadata. Other keywords remain literal.
+    ata_patterns = {
+        'ata': r'\b(?:lib|[ps])?ata(?=\b|[0-9_])',
+        'sata': r'\bsata(?=\b|[0-9_])',
+    }
+    patterns = [ata_patterns.get(word.lower(), re.escape(word)) for word in words]
+    pattern = re.compile('|'.join(patterns), re.IGNORECASE)
     try:
         output = subprocess.run(
             ['journalctl', '-b', '0', '--since', since, '--no-pager', '-n', '500'],
