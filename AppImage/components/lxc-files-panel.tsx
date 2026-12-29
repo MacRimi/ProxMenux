@@ -331,7 +331,14 @@ function Preview({ endpoint, file, vmid, vmJournal }: { endpoint: string, file: 
   const index = count ? current % count : 0
   useEffect(() => {
     if (following && !query && scroller.current) scroller.current.scrollTop = scroller.current.scrollHeight
-    selected.current?.scrollIntoView({ block: "nearest", inline: "nearest" })
+    // Scroll only the pane to the match, not the dialog that contains it.
+    const pane = scroller.current, mark = selected.current
+    if (!pane || !mark) return
+    const p = pane.getBoundingClientRect(), m = mark.getBoundingClientRect()
+    if (m.top < p.top) pane.scrollTop -= p.top - m.top
+    else if (m.bottom > p.top + pane.clientHeight) pane.scrollTop += m.bottom - p.top - pane.clientHeight
+    if (m.left < p.left) pane.scrollLeft -= p.left - m.left
+    else if (m.right > p.left + pane.clientWidth) pane.scrollLeft += m.right - p.left - pane.clientWidth
   }, [index, query, context, following, text, service, priority])
 
   function move(step: number) {

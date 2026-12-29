@@ -3600,9 +3600,8 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
               </CardTitle>
               <LxcCheckNow onFinished={() => void mutate()} />
             </div>
-            {capabilities.admin && !isPbs && (accessMode === "password" || accessMode === "proxmox") &&
-              <GuestJournals guests={safeVMData} />}
             {capabilities.admin && !isPbs && <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+              {(accessMode === "password" || accessMode === "proxmox") && <GuestJournals guests={safeVMData} />}
               <CloudVmCreate onCreated={() => void mutate()} />
               <PlainLxcCreate onCreated={() => void mutate()}
                 onOpenTerminal={capabilities.terminal ? openLxcTerminal : undefined} />

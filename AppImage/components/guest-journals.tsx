@@ -17,16 +17,19 @@ function Journal({ guest }: { guest: Guest }) {
   const vm = guest.type === "qemu"
   const base = vm ? `/api/qemu/${guest.vmid}/journal` : `/api/lxc/${guest.vmid}/files`
   const [instance, setInstance] = useState<string>()
-  const [failed, setFailed] = useState(false)
+  const [failed, setFailed] = useState<"" | "error" | "empty">("")
   const [attempt, setAttempt] = useState(0)
   useEffect(() => {
     const controller = new AbortController()
-    const timer = window.setTimeout(() => { controller.abort(); setFailed(true) }, 12000)
+    const timer = window.setTimeout(() => { controller.abort(); setFailed("error") }, 12000)
     fetchApi<{ instance: string, files: { key: string }[] }>(base, { signal: controller.signal }).then(data => {
-      if (!data.instance || !data.files.some(file => file.key === "journal")) throw new Error()
-      if (!controller.signal.aborted) setInstance(data.instance)
+      if (controller.signal.aborted) return
+      if (!data.instance) throw new Error()
+      // A container may list files without having a journal.
+      if (!data.files.some(file => file.key === "journal")) { setFailed("empty"); return }
+      setInstance(data.instance)
     }).catch(() => {
-      if (!controller.signal.aborted) setFailed(true)
+      if (!controller.signal.aborted) setFailed("error")
     }).finally(() => window.clearTimeout(timer))
     return () => { controller.abort(); window.clearTimeout(timer) }
   }, [base, attempt])
@@ -35,9 +38,9 @@ function Journal({ guest }: { guest: Guest }) {
     <div className="flex items-center justify-between gap-2 bg-card p-2">
       <strong className="break-all text-sm">{label(guest)}</strong>
       <Button size="sm" variant="outline" disabled={!instance && !failed}
-        onClick={() => { setFailed(false); setInstance(undefined); setAttempt(n => n + 1) }}>{t("actions.refresh")}</Button>
+        onClick={() => { setFailed(""); setInstance(undefined); setAttempt(n => n + 1) }}>{t("actions.refresh")}</Button>
     </div>
-    {failed ? <p role="alert" className="p-3 text-destructive">{t(vm ? "vmLxc.files.vmError" : "vmLxc.files.error")}</p>
+    {failed ? <p role="alert" className="p-3 text-destructive">{t(failed === "empty" ? "vmLxc.files.empty" : vm ? "vmLxc.files.vmError" : "vmLxc.files.error")}</p>
       : !instance ? <p role="status">{t("app.loading")}</p>
       : <JournalPreview endpoint={`${base}?key=journal&instance=${encodeURIComponent(instance)}`}
           file={{ key: "journal", path: "journalctl" }} vmid={guest.vmid} vmJournal={vm} />}
@@ -48,7 +51,7 @@ export function GuestJournals({ guests }: { guests: Guest[] }) {
   const t = useT()
   const [open, setOpen] = useState(false)
   return <Dialog open={open} onOpenChange={setOpen}>
-    <DialogTrigger asChild><Button size="sm" variant="outline">{t("vmLxc.files.board")}</Button></DialogTrigger>
+    <DialogTrigger asChild><Button size="sm" variant="outline" className="w-full shrink-0 sm:w-auto">{t("vmLxc.files.board")}</Button></DialogTrigger>
     <DialogContent className="max-h-[92dvh] w-[96vw] max-w-6xl overflow-y-auto">
       <DialogHeader>
         <DialogTitle>{t("vmLxc.files.board")}</DialogTitle>
