@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { ChevronDown, ChevronUp, Download, FolderOpen, Pause, Play, RefreshCw, X } from "lucide-react"
 import { useT } from "@/lib/i18n/provider"
 import { fetchApi } from "../lib/api-config"
-import { copyChanges, copyMatches, keepTabs, replaceInCopy, previewPrefix, previewTone, searchPreview, stepMatch, type FileTabs } from "../lib/lxc-file-search"
+import { configLines, copyChanges, copyMatches, keepTabs, replaceInCopy, previewPrefix, previewTone, searchPreview, stepMatch, type FileTabs } from "../lib/lxc-file-search"
 import { OptionSelect } from "./option-select"
 import { Button } from "./ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "./ui/dialog"
@@ -178,6 +178,8 @@ function CopyEditor({ text, path, download, config }: {
   const [current, setCurrent] = useState(-1)
   const editor = useRef<HTMLTextAreaElement>(null)
   const replaced = useRef<[number, number] | undefined>(undefined)
+  const paint = useRef<HTMLPreElement>(null)
+  const lines = useMemo(() => copy === undefined ? undefined : configLines(copy), [copy])
   const numbers = useRef<HTMLPreElement>(null)
   const changes = useMemo(() => comparing && copy !== undefined ? copyChanges(text, copy) : undefined, [comparing, text, copy])
   const matches = useMemo(() => copyMatches(copy ?? "", find), [copy, find])
@@ -290,14 +292,29 @@ function CopyEditor({ text, path, download, config }: {
           <pre aria-hidden ref={numbers} className="overflow-hidden bg-muted px-2 py-2 text-right text-muted-foreground">
             {copy?.split("\n").map((_, i) => i + 1).join("\n")}
           </pre>
-          <textarea ref={editor} aria-label={t("vmLxc.files.editCopy")} className="min-w-0 flex-1 resize-none bg-background p-2"
-            disabled={saving} value={copy ?? ""} spellCheck={false} autoComplete="off" autoCapitalize="off" wrap="off" maxLength={65536}
-            onScroll={e => { if (numbers.current) numbers.current.scrollTop = e.currentTarget.scrollTop }}
-            onSelect={e => {
-              const { selectionStart, selectionEnd } = e.currentTarget
-              setCurrent(selectionEnd - selectionStart === find.length ? matches.indexOf(selectionStart) : -1)
-            }}
-            onChange={e => changeCopy(e.target.value)} />
+          <div className="relative min-w-0 flex-1 overflow-hidden bg-background">
+            <pre aria-hidden ref={paint} className="pointer-events-none absolute inset-0 whitespace-pre p-2 forced-colors:hidden">
+              {lines?.map(({ tone, prefix, rest }, i) => (
+                <span key={i}>
+                  <span className={tone === "comment" ? "text-muted-foreground" : tone === "section"
+                    ? "text-purple-700 dark:text-purple-300" : "text-blue-700 dark:text-blue-300"}>{prefix}</span>
+                  {rest}{i < lines.length - 1 ? "\n" : ""}
+                </span>
+              ))}
+            </pre>
+            <textarea ref={editor} aria-label={t("vmLxc.files.editCopy")} className={`relative block h-full w-full resize-none bg-transparent p-2 ${lines ? "text-transparent caret-foreground selection:bg-blue-600 selection:text-white forced-colors:text-foreground" : ""}`}
+              disabled={saving} value={copy ?? ""} spellCheck={false} autoComplete="off" autoCapitalize="off" wrap="off" maxLength={65536}
+              onScroll={e => {
+                const { scrollLeft, scrollTop } = e.currentTarget
+                if (numbers.current) numbers.current.scrollTop = scrollTop
+                if (paint.current) paint.current.style.transform = `translate(${-scrollLeft}px, ${-scrollTop}px)`
+              }}
+              onSelect={e => {
+                const { selectionStart, selectionEnd } = e.currentTarget
+                setCurrent(selectionEnd - selectionStart === find.length ? matches.indexOf(selectionStart) : -1)
+              }}
+              onChange={e => changeCopy(e.target.value)} />
+          </div>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" disabled={copy === text} onClick={() => setComparing(!comparing)}>
