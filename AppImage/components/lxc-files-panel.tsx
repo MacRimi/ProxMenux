@@ -225,6 +225,29 @@ function CopyEditor({ text, path, download, config, tabs }: {
   const at = matches[current]
   const selected = at === undefined || copy === undefined ? undefined : replaceInCopy(copy, find, replacement, at)
 
+  const [line, setLine] = useState("")
+  const lineCount = useMemo(() => copy?.split("\n").length ?? 0, [copy])
+  const validLine = /^[1-9][0-9]*$/.test(line) && Number(line) <= lineCount
+
+  function jump() {
+    const field = editor.current
+    if (!field || saving || !validLine) return
+    const index = Number(line) - 1
+    let start = 0
+    for (let i = 0; i < index; i++) start = field.value.indexOf("\n", start) + 1
+    replaced.current = undefined
+    setCurrent(-1)
+    // Keep the draft intact if the next keystroke inserts text.
+    field.focus()
+    field.setSelectionRange(start, start)
+    field.scrollLeft = 0
+    centerLine(field, index)
+  }
+
+  function centerLine(field: HTMLTextAreaElement, index: number) {
+    field.scrollTop = index * parseFloat(getComputedStyle(field).lineHeight) - field.clientHeight / 2
+  }
+
   function move(step: number, focus = true) {
     const field = editor.current
     if (!field || !matches.length) return
@@ -245,7 +268,7 @@ function CopyEditor({ text, path, download, config, tabs }: {
     document.body.append(measure)
     field.scrollLeft = measure.offsetWidth - field.clientWidth / 3
     measure.remove()
-    field.scrollTop = (prefix.split("\n").length - 1) * parseFloat(style.lineHeight) - field.clientHeight / 2
+    centerLine(field, prefix.split("\n").length - 1)
     setCurrent(index)
   }
 
@@ -270,6 +293,7 @@ function CopyEditor({ text, path, download, config, tabs }: {
       setCurrent(-1)
       replaced.current = undefined
       setFind("")
+      setLine("")
       setReplacement("")
     }}>
       {!config && <DialogTrigger asChild>
@@ -308,6 +332,18 @@ function CopyEditor({ text, path, download, config, tabs }: {
             {find && (!matches.length ? t("vmLxc.files.noMatches") : current >= 0 &&
               t("vmLxc.files.match", { current: current + 1, total: matches.length }))}
           </span>
+          <div className="flex items-center gap-1">
+            <Input className="w-24 bg-background" inputMode="numeric" autoComplete="off"
+              aria-label={t("vmLxc.files.goLine")} placeholder={`1–${lineCount}`} aria-invalid={!!line && !validLine}
+              disabled={saving} value={line} onChange={event => setLine(event.target.value)}
+              onKeyDown={event => {
+                if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+                  event.preventDefault()
+                  jump()
+                }
+              }} />
+            <Button variant="outline" disabled={saving || !validLine} onClick={jump}>{t("vmLxc.files.goLine")}</Button>
+          </div>
         </div>
         <div className={comparing ? "hidden" : "flex flex-wrap gap-2"}>
           <Input className="min-w-32 flex-1" value={replacement} onChange={e => setReplacement(e.target.value)}
@@ -335,7 +371,7 @@ function CopyEditor({ text, path, download, config, tabs }: {
         )}
         <div className={comparing ? "hidden" : "flex h-[42dvh] min-w-0 overflow-hidden rounded border font-mono text-sm leading-6"}>
           <pre aria-hidden ref={numbers} className="overflow-hidden bg-muted px-2 py-2 text-right text-muted-foreground">
-            {copy?.split("\n").map((_, i) => i + 1).join("\n")}
+            {Array.from({ length: lineCount }, (_, i) => i + 1).join("\n")}
           </pre>
           <textarea ref={editor} aria-label={t("vmLxc.files.editCopy")} className="min-w-0 flex-1 resize-none bg-background p-2"
             disabled={saving} value={copy ?? ""} spellCheck={false} autoComplete="off" autoCapitalize="off" wrap="off" maxLength={65536}

@@ -1667,6 +1667,7 @@
       "saved": "Guardado. La versión anterior está en {backup}.",
       "saveError": "No se ha podido confirmar el guardado. Comprueba el archivo y los backups en /root antes de reintentar.",
       "copyHint": "Puedes editar hasta las primeras 200 líneas sin filtros. El LXC no cambia. Descarga tu copia antes de salir.",
+      "goLine": "Ir a la línea",
       "exact": "Buscar texto exacto",
       "with": "Reemplazar por",
       "replaceOne": "Reemplazar selección",

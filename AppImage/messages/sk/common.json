@@ -1735,6 +1735,7 @@
       "saved": "Uložené. Predchádzajúca verzia je v {backup}.",
       "saveError": "Uloženie sa nepotvrdilo. Pred ďalším pokusom skontrolujte súbor a zálohy v /root.",
       "copyHint": "Upraviť môžete najviac prvých 200 riadkov bez filtrov. LXC zostane nezmenený. Pred odchodom si kópiu stiahnite.",
+      "goLine": "Prejsť na riadok",
       "exact": "Hľadať presný text",
       "with": "Nahradiť textom",
       "replaceOne": "Nahradiť výber",
