@@ -3238,6 +3238,12 @@
         "node_disconnect": "Contacto con nodo del clúster perdido",
         "node_reconnect": "Contacto con nodo del clúster restablecido",
         "system_startup": "Informe de inicio del sistema",
+        "ups_onbatt": "SAI funcionando con batería",
+        "ups_online": "SAI de nuevo con alimentación de red",
+        "ups_lowbatt": "Batería baja del SAI",
+        "ups_commbad": "Comunicación perdida con el SAI",
+        "ups_replbatt": "El SAI necesita un cambio de batería",
+        "ups_fsd": "Apagado forzado en curso por el SAI",
         "system_shutdown": "Sistema apagándose",
         "system_reboot": "Reinicio del sistema",
         "system_restore_completed": "Restauración del host completada",
@@ -9514,6 +9520,36 @@
           "body": "{summary}",
           "label": "Informe de inicio del sistema"
         },
+        "ups_onbatt": {
+          "title": "{hostname}: SAI funcionando con batería",
+          "body": "Dispositivo · {ups}{battery}",
+          "label": "SAI funcionando con batería"
+        },
+        "ups_online": {
+          "title": "{hostname}: SAI de nuevo con alimentación de red",
+          "body": "Dispositivo · {ups}{battery}",
+          "label": "SAI de nuevo con alimentación de red"
+        },
+        "ups_lowbatt": {
+          "title": "{hostname}: Batería baja del SAI",
+          "body": "Dispositivo · {ups}{battery}",
+          "label": "Batería baja del SAI"
+        },
+        "ups_commbad": {
+          "title": "{hostname}: Comunicación perdida con el SAI",
+          "body": "Dispositivo · {ups}{battery}",
+          "label": "Comunicación perdida con el SAI"
+        },
+        "ups_replbatt": {
+          "title": "{hostname}: El SAI necesita un cambio de batería",
+          "body": "Dispositivo · {ups}{battery}",
+          "label": "El SAI necesita un cambio de batería"
+        },
+        "ups_fsd": {
+          "title": "{hostname}: Apagado forzado en curso por el SAI",
+          "body": "Dispositivo · {ups}{battery}",
+          "label": "Apagado forzado en curso por el SAI"
+        },
         "system_shutdown": {
           "title": "{hostname}: Sistema apagándose",
           "body": "El nodo se está apagando.\n{reason}",
@@ -9970,6 +10006,10 @@
       },
       "temperature": {
         "sampleSpan": "Lecturas altas registradas a lo largo de {duration}."
+      },
+      "ups": {
+        "charge": "Carga de la batería: {percent}%",
+        "runtime": "Autonomía estimada: {minutes} min"
       },
       "backup": {
         "unconfirmedTitle": "{hostname}: Resultado del backup sin confirmar",

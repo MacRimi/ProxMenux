@@ -45,7 +45,7 @@ def extracted(path, name, cls=None, namespace=None):
 
 def render_fixture(language='en', overlays=None, missing=(), translations=None):
     catalogs = {lang: json.loads((MESSAGES / lang / 'common.json').read_text())['runtime']['notifications']
-                for lang in ('en', 'de', 'es', 'fr', 'it', 'pt', 'sk', 'sv')}
+                for lang in ('en', 'de', 'es', 'fr', 'it', 'pt', 'ru', 'sk', 'sv')}
     if language == 'synthetic':
         catalogs[language] = {'templates': {'temp_high': {
             'title': 'Synthetic {value}°C', 'body': 'Synthetic {threshold}°C\n{details}'}}}
@@ -84,6 +84,7 @@ def render_fixture(language='en', overlays=None, missing=(), translations=None):
     extracted('notification_templates.py', '_catalog_value', namespace=scope)
     extracted('notification_templates.py', 'runtime_message', namespace=scope)
     extracted('notification_templates.py', '_format_health_degraded', namespace=scope)
+    extracted('notification_templates.py', '_format_ups_event', namespace=scope)
     render = extracted('notification_templates.py', 'render_template', namespace=scope)
     return lambda kind, data: render(kind, data, language=language)
 
@@ -173,6 +174,95 @@ def polled_event(entry):
         else: sys.modules['health_persistence'] = old
     assert len(q.items) == 1
     return q.items[0]
+
+
+class UpsJournalTests(unittest.TestCase):
+    def test_second_outage_after_recovery_survives_duplicate_filter(self):
+        def event(kind, severity, data, source, entity, entity_id):
+            return types.SimpleNamespace(event_type=kind, fingerprint=f"lab:{entity}:{entity_id}:{kind}")
+
+        watcher = types.SimpleNamespace(_queue=types.SimpleNamespace(put=lambda e: sent.append(e.event_type)),
+                                        _recent_events={}, _dedup_window=30)
+        sent = []
+        scope = {"Dict": dict, "NotificationEvent": event, "UNTHROTTLED_EVENTS": set(),
+                 "time": types.SimpleNamespace(time=lambda: 100)}
+        emit = extracted("notification_events.py", "_emit_unlocked", "JournalWatcher", scope)
+        for kind in ("ups_onbatt", "ups_onbatt", "ups_online", "ups_online", "ups_onbatt"):
+            emit(watcher, kind, "WARNING", {}, "ups", "desk")
+        self.assertEqual(sent, ["ups_onbatt", "ups_online", "ups_onbatt"])
+
+    def test_upsc_only_uses_numeric_loopback_and_accepts_bounded_measurements(self):
+        from unittest.mock import Mock, call
+        run = Mock()
+        native = types.SimpleNamespace(bounded_run=run, ProbeError=RuntimeError)
+        sample = extracted("notification_events.py", "_ups_battery", "JournalWatcher",
+                           {"native": native, "re": re, "time": time, "Dict": dict})
+        for device in ("desk@remote", "desk@localhost:3494", "desk@[::1]", "-V", "desk@127.0.0.1.evil"):
+            self.assertEqual(sample(device), {})
+        run.assert_not_called()
+        for device in ("desk", "desk@localhost", "desk@127.0.0.1:3493"):
+            run.reset_mock()
+            run.side_effect = ["72\n", "850\n"]
+            self.assertEqual(sample(device), {"battery_charge": 72, "battery_runtime": 850})
+            deadline = run.call_args.args[1]
+            self.assertEqual(run.call_args_list, [
+                call(["/usr/bin/upsc", "desk@127.0.0.1:3493", field], deadline, output_bytes=1024)
+                for field in ("battery.charge", "battery.runtime")])
+        for pair in ([RuntimeError(), OSError()], ["101", "-1"], ["1\n2", "secret"], ["NaN", "12345678"]):
+            run.side_effect = pair
+            self.assertEqual(sample("desk"), {})
+        run.side_effect = ["0", RuntimeError()]
+        self.assertEqual(sample("desk"), {"battery_charge": 0})
+
+    def test_only_default_upsmon_events_from_the_monitor_unit(self):
+        from unittest.mock import Mock
+        watcher = Mock(_hostname="lab")
+        watcher._ups_battery.return_value = {"battery_charge": 75, "battery_runtime": 850}
+        scope = {"Dict": dict, "re": re, "hashlib": __import__("hashlib")}
+        process = extracted("notification_events.py", "_process_entry", "JournalWatcher", scope)
+        check = extracted("notification_events.py", "_check_ups", "JournalWatcher", scope)
+        watcher._check_ups = types.MethodType(check, watcher)
+        entry = {"_SYSTEMD_UNIT": "nut-monitor.service", "_COMM": "upsmon",
+                 "MESSAGE": "UPS desk@localhost on battery"}
+        for change in ({"_SYSTEMD_UNIT": "other.service", "UNIT": "nut-monitor.service"},
+                       {"_COMM": "logger", "SYSLOG_IDENTIFIER": "upsmon"},
+                       {"MESSAGE": "UPS desk@localhost on battery\nother"},
+                       {"MESSAGE": "UPS <private>@localhost on battery"},
+                       {"MESSAGE": "UPS desk@localhost battery is low now"},
+                       {"MESSAGE": "UPS desk:secret@localhost on battery"},
+                       {"MESSAGE": "UPS " + "x" * 999 + " on battery"}):
+            process(watcher, dict(entry, **change))
+        watcher._emit.assert_not_called()
+        payloads = {}
+        for message, event, severity in (
+            ("UPS desk@localhost on battery", "ups_onbatt", "WARNING"),
+            ("UPS desk@localhost on line power", "ups_online", "INFO"),
+            ("UPS desk@localhost battery is low", "ups_lowbatt", "CRITICAL"),
+            ("Communications with UPS desk@localhost lost", "ups_commbad", "WARNING"),
+            ("UPS desk@localhost battery needs to be replaced", "ups_replbatt", "WARNING"),
+            ("UPS desk@localhost: forced shutdown in progress", "ups_fsd", "CRITICAL"),
+        ):
+            process(watcher, dict(entry, MESSAGE=message))
+            args, kwargs = watcher._emit.call_args
+            battery = {} if event == "ups_commbad" else watcher._ups_battery.return_value
+            self.assertEqual(args, (event, severity, {"hostname": "lab", "ups_event": event, "ups": "desk", **battery}))
+            self.assertNotIn("localhost", str(kwargs))
+            payloads[event] = args[2]
+        self.assertEqual(watcher._emit.call_count, 6)
+        process(watcher, dict(entry, MESSAGE="UPS desk@other:3493 on battery"))
+        self.assertNotEqual(watcher._emit.call_args.kwargs["entity_id"],
+                            watcher._emit.call_args_list[0].kwargs["entity_id"])
+        for path in MESSAGES.glob("*/common.json"):
+            render = render_fixture(path.parent.name)
+            words = json.loads(path.read_text())["runtime"]["notifications"]["ups"]
+            battery = " · ".join(("", words["charge"].format(percent=75), words["runtime"].format(minutes=14)))
+            for event, data in payloads.items():
+                text = render(event, data)
+                self.assertIn("desk", text["body"])
+                self.assertEqual(text["body"].endswith("desk" + battery), event != "ups_commbad")
+                self.assertNotIn("battery.", text["body"])
+                self.assertIn("lab", text["title"])
+                self.assertNotIn("{", text["title"] + text["body"])
 
 
 class ActivePayloadTests(unittest.TestCase):

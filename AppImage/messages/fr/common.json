@@ -3085,6 +3085,12 @@
         "node_disconnect": "Contact avec un nœud perdu",
         "node_reconnect": "Contact avec un nœud rétabli",
         "system_startup": "Rapport de démarrage du système",
+        "ups_onbatt": "Onduleur sur batterie",
+        "ups_online": "Onduleur de retour sur secteur",
+        "ups_lowbatt": "Batterie de l’onduleur faible",
+        "ups_commbad": "Communication avec l’onduleur perdue",
+        "ups_replbatt": "Batterie de l’onduleur à remplacer",
+        "ups_fsd": "Arrêt forcé en cours signalé par l’onduleur",
         "system_shutdown": "Arrêt du système en cours",
         "system_reboot": "Redémarrage du système en cours",
         "system_restore_completed": "Restauration de l'hôte terminée",
@@ -9130,6 +9136,36 @@
           "body": "{summary}",
           "label": "Rapport de démarrage du système"
         },
+        "ups_onbatt": {
+          "title": "{hostname}: Onduleur sur batterie",
+          "body": "Appareil · {ups}{battery}",
+          "label": "Onduleur sur batterie"
+        },
+        "ups_online": {
+          "title": "{hostname}: Onduleur de retour sur secteur",
+          "body": "Appareil · {ups}{battery}",
+          "label": "Onduleur de retour sur secteur"
+        },
+        "ups_lowbatt": {
+          "title": "{hostname}: Batterie de l’onduleur faible",
+          "body": "Appareil · {ups}{battery}",
+          "label": "Batterie de l’onduleur faible"
+        },
+        "ups_commbad": {
+          "title": "{hostname}: Communication avec l’onduleur perdue",
+          "body": "Appareil · {ups}{battery}",
+          "label": "Communication avec l’onduleur perdue"
+        },
+        "ups_replbatt": {
+          "title": "{hostname}: Batterie de l’onduleur à remplacer",
+          "body": "Appareil · {ups}{battery}",
+          "label": "Batterie de l’onduleur à remplacer"
+        },
+        "ups_fsd": {
+          "title": "{hostname}: Arrêt forcé en cours signalé par l’onduleur",
+          "body": "Appareil · {ups}{battery}",
+          "label": "Arrêt forcé en cours signalé par l’onduleur"
+        },
         "system_shutdown": {
           "title": "{hostname} : arrêt du système en cours",
           "body": "Le nœud est en cours d'arrêt.\n{reason}",
@@ -9586,6 +9622,10 @@
       },
       "temperature": {
         "sampleSpan": "Les relevés élevés s'étendent sur {duration}."
+      },
+      "ups": {
+        "charge": "Charge de la batterie : {percent} %",
+        "runtime": "Autonomie estimée : {minutes} min"
       },
       "backup": {
         "unconfirmedTitle": "{hostname} : résultat de la sauvegarde non confirmé",

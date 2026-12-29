@@ -3085,6 +3085,12 @@
         "node_disconnect": "Contatto con un nodo perso",
         "node_reconnect": "Contatto con un nodo ripristinato",
         "system_startup": "Rapporto avvio sistema",
+        "ups_onbatt": "UPS alimentato a batteria",
+        "ups_online": "UPS di nuovo alimentato dalla rete",
+        "ups_lowbatt": "Batteria UPS scarica",
+        "ups_commbad": "Comunicazione con UPS persa",
+        "ups_replbatt": "Batteria UPS da sostituire",
+        "ups_fsd": "Spegnimento forzato segnalato da UPS",
         "system_shutdown": "Spegnimento sistema",
         "system_reboot": "Riavvio sistema",
         "system_restore_completed": "Ripristino host completato",
@@ -9130,6 +9136,36 @@
           "body": "{summary}",
           "label": "Report avvio sistema"
         },
+        "ups_onbatt": {
+          "title": "{hostname}: UPS alimentato a batteria",
+          "body": "Dispositivo · {ups}{battery}",
+          "label": "UPS alimentato a batteria"
+        },
+        "ups_online": {
+          "title": "{hostname}: UPS di nuovo alimentato dalla rete",
+          "body": "Dispositivo · {ups}{battery}",
+          "label": "UPS di nuovo alimentato dalla rete"
+        },
+        "ups_lowbatt": {
+          "title": "{hostname}: Batteria UPS scarica",
+          "body": "Dispositivo · {ups}{battery}",
+          "label": "Batteria UPS scarica"
+        },
+        "ups_commbad": {
+          "title": "{hostname}: Comunicazione con UPS persa",
+          "body": "Dispositivo · {ups}{battery}",
+          "label": "Comunicazione con UPS persa"
+        },
+        "ups_replbatt": {
+          "title": "{hostname}: Batteria UPS da sostituire",
+          "body": "Dispositivo · {ups}{battery}",
+          "label": "Batteria UPS da sostituire"
+        },
+        "ups_fsd": {
+          "title": "{hostname}: Spegnimento forzato segnalato da UPS",
+          "body": "Dispositivo · {ups}{battery}",
+          "label": "Spegnimento forzato segnalato da UPS"
+        },
         "system_shutdown": {
           "title": "{hostname}: sistema in spegnimento",
           "body": "Il nodo si sta spegnendo.\n{reason}",
@@ -9586,6 +9622,10 @@
       },
       "temperature": {
         "sampleSpan": "Intervallo dei campioni sopra soglia: {duration}."
+      },
+      "ups": {
+        "charge": "Carica della batteria: {percent}%",
+        "runtime": "Autonomia stimata: {minutes} min"
       },
       "backup": {
         "unconfirmedTitle": "{hostname}: esito backup non confermato",
