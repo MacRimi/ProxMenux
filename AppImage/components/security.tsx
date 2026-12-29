@@ -21,7 +21,7 @@ import { PveAccountsSettings } from "./pve-accounts-settings"
 import { UsersSettings } from "./users-settings"
 import { ScriptTerminalModal } from "./script-terminal-modal"
 import { SecureGatewaySetup } from "./secure-gateway-setup"
-import { useI18n } from "../lib/i18n/provider"
+import { getNestedCountKey, useI18n } from "../lib/i18n/provider"
 import { useAccess } from "../lib/access"
 import { EDIT_CONTENT_CLASS, EditControls, EditableArea } from "./edit-controls"
 import { AccessLog } from "./access-log"
@@ -1341,20 +1341,10 @@ export function Security({ hostType = "pve", focusFirewall = false }: { hostType
 
   const getActionableCount = (total: number, expected = 0) => Math.max(0, total - expected)
 
-  const getPluralForm = (count: number) => {
-    const value = Math.abs(count)
-    if (language === "sk") {
-      if (value === 1) return "one"
-      if (value >= 2 && value <= 4) return "few"
-      return "many"
-    }
-    return value === 1 ? "one" : "many"
-  }
-
   const lynisCountText = (
     key: "tests" | "warnings" | "suggestions" | "testsExecuted" | "actionableWarnings" | "actionableSuggestions",
     count: number,
-  ) => st(`lynis.counts.${key}.${getPluralForm(count)}`, { count })
+  ) => t(getNestedCountKey(language, `securityPage.lynis.counts.${key}`, count), { count })
 
   const generatePrintableReport = (report: LynisReport) => {
     // Escape user/server-controlled strings before they land in the printable

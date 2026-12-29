@@ -381,9 +381,9 @@ export function SystemOverview({ product = "pve", active = true }: { product?: "
     if (!dayMatch) return trimmed
 
     const days = Number(dayMatch[1])
-    const dayKey = days === 1 ? "dayOne" : days >= 2 && days <= 4 ? "dayFew" : "dayMany"
+    const dayKey = getCountFormKey(language, "overview.uptimeDuration.day", days)
 
-    return `${t(`overview.uptimeDuration.${dayKey}`, { count: days })}, ${dayMatch[2]}`
+    return `${t(dayKey, { count: days })}, ${dayMatch[2]}`
   }
 
   const formatBytes = (bytes: number) => {
