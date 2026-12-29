@@ -54,6 +54,55 @@ class Pattern(unittest.TestCase):
         self.assertTrue(self.matches(["[*]"], "plain"))
 
 
+class JournalFields(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        server = SCRIPTS / "flask_server.py"
+        routes = [node for node in ast.parse(server.read_text()).body
+                  if isinstance(node, ast.FunctionDef) and node.name in ("api_logs", "api_notifications")]
+        for route in routes:
+            route.decorator_list = []
+        cls.code = compile(ast.Module(body=routes, type_ignores=[]), str(server), "exec")
+
+    def read(self, route, entries, service=None):
+        args = SimpleNamespace(get=lambda key, default: service if key == "service" else default,
+                               getlist=lambda key: [])
+        scope = dict(request=SimpleNamespace(args=args), jsonify=lambda data: data, subprocess=subprocess,
+                     datetime=datetime, json=json, os=SimpleNamespace(path=SimpleNamespace(exists=lambda _: False)))
+        exec(self.code, scope)
+        journal = "\n".join(map(json.dumps, entries))
+        with patch.object(subprocess, "run", side_effect=[subprocess.CompletedProcess([], 0, journal),
+                                                          subprocess.CompletedProcess([], 0, "[]")]):
+            return scope[route]()
+
+    def test_journal_arrays_and_null_do_not_break_rows_or_the_next_notification(self):
+        normal = {"SYSLOG_IDENTIFIER": "pveproxy", "_SYSTEMD_UNIT": "pveproxy.service", "_PID": "42",
+                  "_HOSTNAME": "node", "MESSAGE": "email sent\nsecond line"}
+        for field in (["one", "two"], [65, 255], None):
+            with self.subTest(field=field):
+                entry = dict.fromkeys(normal, field)
+                records = [entry, normal]
+                rows = self.read("api_logs", records)["logs"]
+                self.assertEqual(set(rows[0]), {"service", "unit", "pid", "hostname", "message", "level",
+                                                "timestamp", "source"})
+                self.assertEqual([(r["service"], r["unit"], r["pid"], r["hostname"], r["message"]) for r in rows],
+                                 [("system", "", "", "", ""),
+                                  ("pveproxy", "pveproxy.service", "42", "node", normal["MESSAGE"])])
+                notes = self.read("api_notifications", records)["notifications"]
+                self.assertEqual(set(notes[0]), {"service", "message", "timestamp", "source", "type"})
+                self.assertEqual([(n["service"], n["message"], n["type"]) for n in notes],
+                                 [("proxmox", "", "info"), ("pveproxy", normal["MESSAGE"], "email")])
+        self.assertEqual(self.read("api_logs", [normal])["logs"], rows[1:])
+
+    def test_ambiguous_identifier_uses_the_unit_for_display_and_filtering(self):
+        entry = {"SYSLOG_IDENTIFIER": ["x", "y"], "_SYSTEMD_UNIT": "unit.service", "MESSAGE": "alert"}
+        for route, key in [("api_logs", "logs"), ("api_notifications", "notifications")]:
+            self.assertEqual(self.read(route, [entry])[key][0]["service"], "unit.service")
+        self.assertEqual(self.read("api_notifications", [entry])["notifications"][0]["type"], "alert")
+        self.assertEqual(len(self.read("api_logs", [entry], "unit.service")["logs"]), 1)
+        self.assertEqual(self.read("api_logs", [entry], "x")["logs"], [])
+
+
 class Reading(unittest.TestCase):
     def journal(self, count):
         """A journalctl that writes `count` JSON entries in its own order."""
