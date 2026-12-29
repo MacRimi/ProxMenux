@@ -143,6 +143,9 @@
           }
         },
         {
+          "p": "L’intestazione del terminale indica quale app attende una risposta e quando è richiesta la conferma finale. Se annulli prima di confermare, nella cronologia non viene registrato alcun tentativo di installazione."
+        },
+        {
           "p": "Con il motore OCI aggiornato puoi sospendere la coda dal terminale dopo l’app corrente. Dopo una pausa o interruzione, controlla cosa è stato installato, riprendi la verifica e avvia manualmente le app rimanenti. Inserisci di nuovo le impostazioni. La cronologia mostra gli ultimi 50 tentativi senza l’output del terminale. Attiva le notifiche nelle impostazioni."
         },
         {

@@ -143,6 +143,9 @@
           }
         },
         {
+          "p": "In der Kopfzeile des Terminals siehst du, welche App auf Eingaben wartet und wann du die Installation abschließend bestätigen kannst. Brichst du vor der Bestätigung ab, erscheint kein Installationsversuch im Verlauf."
+        },
+        {
           "p": "Mit aktueller OCI-Engine kannst du im Terminal nach der laufenden App pausieren. Prüfe nach einer Pause oder Unterbrechung die installierten Apps, setze die Prüfung fort und starte die übrigen Apps manuell. Gib die Einstellungen erneut ein. Der Verlauf zeigt die letzten 50 Versuche ohne Terminalausgabe. Benachrichtigungen kannst du in den Einstellungen aktivieren."
         },
         {

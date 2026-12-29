@@ -20,7 +20,7 @@ function executable(node, file, scope) {
   vm.runInNewContext(compile('exports.fn = '+node.getText(file)+';'),local);
   return local.exports.fn;
 }
-function fixture(handler, locale, optedIn=true) {
+function fixture(handler, locale, optedIn=true, params={}) {
   const writes=[], callbacks=[], state={closed:0};
   const t=translator(locale), terminal={write:s=>writes.push(s),writeln:s=>writes.push(s)};
   const shared={...completion, backgroundUpdate:undefined, isOpenRef:{current:true}, openGenerationRef:{current:1}, cancelledExitCode:optedIn?6:undefined,t,
@@ -30,7 +30,7 @@ function fixture(handler, locale, optedIn=true) {
     completionReceivedRef:{current:false},onCompleteRef:{current:code=>callbacks.push(code)},
     setIsComplete:v=>state.complete=v,ws:{readyState:1,close:()=>state.closed++},WebSocket:{OPEN:1},
     setIsWaitingNextInteraction:()=>{},waitingTimeoutRef:{current:null},clearTimeout:()=>{},
-    setCurrentInteraction:()=>{}};
+    setCurrentInteraction:()=>{},ArrayBuffer,paramsRef:{current:params},setQueuePrompt:v=>state.prompt=v};
   return {receive:executable(handler,source,scope),writes,callbacks,state,t,scope};
 }
 let scenarios=0;
@@ -62,6 +62,25 @@ for (const handler of handlers) for (const locale of ['en','sk']) for (const fra
     assert.ok(f.writes.join('').includes('\x1b[31m'));
     assert.ok(!f.writes.join('').includes(f.t('scriptTerminal.cancelled')));scenarios++;
   }
+}
+// Queue prompts are private binary status frames, never text from the PTY.
+for(const locale of Object.keys(catalogs)) {
+  const f=fixture(handlers[1],locale,true,{KIND:'oci-queue',ITEM:'unattended:third,custom:first,custom:second'});
+  const show=n=>f.receive({data:Uint8Array.of(n).buffer});
+  f.receive({data:'1'});
+  assert.equal(f.state.prompt,undefined);
+  show(1); assert.ok(f.state.prompt.includes('first'));
+  show(2); assert.ok(f.state.prompt.includes('second'));
+  show(3); assert.equal(f.state.prompt,f.t('catalog.later.waitingReview'));
+  show(0); assert.equal(f.state.prompt,null);
+  show(4); assert.equal(f.state.prompt,null);
+  assert.deepEqual(f.writes,['1']);
+  f.receive({data:JSON.stringify({type:'script_complete',exit_code:130})});
+  show(2); assert.equal(f.state.prompt,null);
+  const unattended=fixture(handlers[1],locale,true,{KIND:'oci-queue',ITEM:'unattended:third'});
+  unattended.receive({data:Uint8Array.of(1).buffer});
+  assert.equal(unattended.state.prompt,f.t('catalog.later.waitingReview'));
+  for(const key of ['waitingInput','waitingReview']) assert.ok(catalogs[locale].catalog.later[key]);
 }
 for(const locale of Object.keys(catalogs)) assert.ok(translator(locale)('scriptTerminal.cancelled')!=='scriptTerminal.cancelled');
 // The native CLI and the explicitly opted-in caller share the documented code6 contract.

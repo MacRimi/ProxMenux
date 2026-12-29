@@ -78,6 +78,7 @@ export function ScriptTerminalModal({
 
   const [connectionStatus, setConnectionStatus] = useState<"connecting" | "online" | "offline">("connecting")
   const [isComplete, setIsComplete] = useState(false)
+  const [queuePrompt, setQueuePrompt] = useState<string | null>(null)
   const [currentInteraction, setCurrentInteraction] = useState<WebInteraction | null>(null)
   const [interactionInput, setInteractionInput] = useState("")
   const checkConnectionInterval = useRef<NodeJS.Timeout | null>(null)
@@ -391,6 +392,7 @@ export function ScriptTerminalModal({
     const ticketedUrl = await getTicketedWsUrl(wsUrl)
     if (!isOpenRef.current || termRef.current !== term) return
     const ws = new WebSocket(ticketedUrl)
+    if (paramsRef.current.KIND === "oci-queue") ws.binaryType = "arraybuffer"
     wsRef.current = ws
 
     ws.onopen = () => {
@@ -410,6 +412,7 @@ export function ScriptTerminalModal({
       } : {
         script_path: scriptPath,
         params: paramsRef.current,
+        ...(paramsRef.current.KIND === "oci-queue" && { queue_prompts: true }),
         ...(backgroundUpdate ? { resume: backgroundUpdate.resume,
           vmid: backgroundUpdate.vmid, offset: outputOffsetRef.current } : {}),
       }
@@ -432,6 +435,17 @@ export function ScriptTerminalModal({
 
     ws.onmessage = (event) => {
       if (completionReceivedRef.current) return
+      // Only the queue uses binary frames. Zero clears the prompt, followed
+      // by the custom apps in order and one final review for the whole batch.
+      if (event.data instanceof ArrayBuffer && paramsRef.current.KIND === "oci-queue") {
+        const position = new Uint8Array(event.data)[0]
+        const custom = paramsRef.current.ITEM.split(",").filter(item => item.startsWith("custom:"))
+        if (event.data.byteLength === 1 && position <= custom.length + 1) {
+          setQueuePrompt(!position ? null : position > custom.length ? t("catalog.later.waitingReview")
+            : t("catalog.later.waitingInput", { app: custom[position - 1].slice(7) }))
+        }
+        return
+      }
       // Filter out pong responses from heartbeat - don't display in terminal
       if (event.data === '{"type": "pong"}' || event.data === '{"type":"pong"}') {
         return
@@ -649,6 +663,7 @@ export function ScriptTerminalModal({
       completionReceivedRef.current = false
       outputOffsetRef.current = 0
       setIsComplete(false)
+      setQueuePrompt(null)
       setInteractionInput("")
       setCurrentInteraction(null)
       setIsWaitingNextInteraction(false)
@@ -657,9 +672,9 @@ export function ScriptTerminalModal({
   }, [isOpen])
 
   useEffect(() => () => {
-    if (!backgroundUpdate) return // Transport mode is fixed for this instance.
-    // Conditional parents can unmount an open modal. Detach that viewer too;
-    // only the background job owns its process and completion result.
+    if (!backgroundUpdate && paramsRef.current.KIND !== "oci-queue") return // Transport mode is fixed for this instance.
+    // Conditional parents may unmount an open modal. Disconnect the queue
+    // before it can request another app, or detach a background viewer.
     isOpenRef.current = false
     openGenerationRef.current++
     for (const ref of [checkConnectionInterval, keepAliveIntervalRef]) {
@@ -772,6 +787,9 @@ export function ScriptTerminalModal({
   }
 
   const handleCloseModal = () => {
+    // The queue and its terminal unmount together. Use the same teardown
+    // for the Close button and for navigation away from the Catalog.
+    if (paramsRef.current.KIND === "oci-queue") return onClose()
     if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
       wsRef.current.close()
     }
@@ -859,9 +877,11 @@ export function ScriptTerminalModal({
           <DialogTitle className="sr-only">{title}</DialogTitle>
 
           <div className="flex items-center gap-2 p-4 border-b">
-            <div>
+            <div className="min-w-0">
               <h2 className="text-lg font-semibold">{title}</h2>
               {description && <p className="text-sm text-muted-foreground">{description}</p>}
+              {queuePrompt && connectionStatus === "online" && !isComplete &&
+                <p role="status" className="break-all text-sm font-medium">{queuePrompt}</p>}
               {headerAction}
             </div>
           </div>

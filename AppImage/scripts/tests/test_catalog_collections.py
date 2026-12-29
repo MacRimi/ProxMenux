@@ -732,6 +732,65 @@ class QueueHistoryTests(CollectionTestCase):
                             (pair.split(":") for pair in batch.split(","))])
         return log.queue_snapshot(owner, batch)
 
+    def test_prompts_stay_on_their_own_socket_and_out_of_history(self):
+        import catalog_queue_history as log
+        import queue
+        import socket
+
+        entries = self.queue("unattended:third,custom:first,custom:second")
+        for cancelled in (True, False):
+            prompts = queue.SimpleQueue()
+            env = {}
+            done = threading.Event()
+            with mock.patch.object(log, "_notify", side_effect=lambda event, app: event == "failed" and done.set()), \
+                    log.checkpoints(ALICE, entries, env, prompts=prompts) as fds:
+                self.assertEqual(env["PROXMENUX_QUEUE_PROMPTS"], "1")
+                with socket.socket(fileno=os.dup(fds[0])) as worker:
+                    worker.settimeout(3)
+                    for position in (1, 2, 3):
+                        worker.sendall(b"W")
+                        self.assertEqual(prompts.get(timeout=3), position)
+                        self.assertEqual(log.history(ALICE), [])
+                        self.assertEqual(log.history(BOB), [])
+                        if cancelled and position == 2:
+                            break
+                        worker.sendall(b"D")
+                        self.assertEqual(prompts.get(timeout=3), 0)
+                    else:
+                        worker.sendall(b"B")
+                        self.assertEqual(worker.recv(1), b"Y")
+                        worker.sendall(b"F")
+                        self.assertTrue(done.wait(3))
+            if cancelled:
+                self.assertEqual(prompts.get(timeout=3), 0)
+                self.assertEqual(log.history(ALICE), [])
+                self.assertEqual(log.queue_snapshot(ALICE, "unattended:third,custom:first,custom:second"), entries)
+        self.assertEqual([(r["app"], r["result"]) for r in log.history(ALICE)], [("first", "failed")])
+
+    def test_unfinished_prompt_cannot_start_an_install(self):
+        import catalog_queue_history as log
+        import queue
+        import socket
+
+        steps = self.queue("unattended:first")
+        for frames, approval, events in ((b"WB", b"", [1, 0]), (b"WDW", b"", [1, 0]),
+                                         (b"WD", b"", [1, 0]), (b"B", b"Y", [])):
+            with self.subTest(frames=frames):
+                prompts = queue.SimpleQueue()
+                server, worker = socket.socketpair()
+                watch = threading.Thread(target=log._watch, args=(server, ALICE, steps, None, mock.Mock(), prompts))
+                watch.start()
+                with worker:
+                    worker.settimeout(3)
+                    worker.sendall(frames)
+                    worker.shutdown(socket.SHUT_WR)
+                    self.assertEqual(worker.recv(1), approval)
+                watch.join(3)
+                self.assertFalse(watch.is_alive())
+                self.assertEqual([prompts.get_nowait() for _ in events], events)
+                self.assertTrue(prompts.empty())
+                self.assertEqual(len(log.history(ALICE)), int(bool(approval)))
+
     def test_replaced_entry_during_review_cannot_start(self):
         import catalog_queue_history as log
         import socket

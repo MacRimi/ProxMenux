@@ -143,6 +143,9 @@
           }
         },
         {
+          "p": "V hlavičke terminálu vidíte, ktorá aplikácia čaká na zadanie údajov a kedy je potrebné konečné potvrdenie. Ak inštaláciu pred potvrdením zrušíte, v histórii sa nezaznamená žiadny pokus o inštaláciu."
+        },
+        {
           "p": "S aktualizovaným nástrojom OCI môžete v termináli pozastaviť front po aktuálnej aplikácii. Po pauze alebo prerušení overte inštalácie, obnovte kontrolu a ručne spustite zvyšné aplikácie. Znova zadajte nastavenia. História zobrazuje posledných 50 pokusov bez výstupu terminálu. Upozornenia zapnete v nastaveniach."
         },
         {

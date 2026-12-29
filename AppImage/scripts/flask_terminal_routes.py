@@ -9,6 +9,7 @@ from flask_sock import Sock
 import subprocess
 import os
 import pty
+import queue
 import re
 import secrets
 import select
@@ -230,7 +231,8 @@ def _script_env(params, web_log_path, granted=None):
     the account, so a menu the script opens offers no more than they allow."""
     env = {k: v for k, v in os.environ.items()
            if k not in _UNSAFE_ENV_NAMES and not k.startswith('BASH_FUNC_')
-           and k not in ('PROXMENUX_MONITOR_PERMISSIONS', 'PROXMENUX_QUEUE_FD', 'PROXMENUX_QUEUE_EXIT_CODES')}
+           and k not in ('PROXMENUX_MONITOR_PERMISSIONS', 'PROXMENUX_QUEUE_FD',
+                         'PROXMENUX_QUEUE_EXIT_CODES', 'PROXMENUX_QUEUE_PROMPTS')}
     env.update(params)
     if granted is not None:
         env['PROXMENUX_MONITOR_PERMISSIONS'] = ' '.join(sorted(granted))
@@ -846,7 +848,8 @@ def script_websocket(ws, session_id):
     if queue_owner:
         env["ITEM"] = batch
     detached = threading.Event()
-    with checkpoints(queue_owner, entries, env, detached) as descriptors:
+    prompts = queue.SimpleQueue() if queue_owner and script_data.get("queue_prompts") is True else None
+    with checkpoints(queue_owner, entries, env, detached, prompts) as descriptors:
         script_process = subprocess.Popen(
             ['/bin/bash', script_path],
             stdin=slave_fd,
@@ -935,6 +938,10 @@ def script_websocket(ws, session_id):
     def read_script_output():
         while True:
             try:
+                # Binary positions are local to this socket. PTY text cannot
+                # impersonate a prompt, and the checkpoint thread never waits on the browser.
+                while prompts is not None and not prompts.empty():
+                    ws.send(bytes([prompts.get_nowait()]))
                 r, _, _ = select.select([master_fd], [], [], 0.01)
                 if master_fd in r:
                     try:

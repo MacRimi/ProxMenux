@@ -143,6 +143,9 @@
           }
         },
         {
+          "p": "La cabecera de la terminal indica qué aplicación espera tus respuestas y cuándo falta la confirmación final. Si cancelas antes de confirmar, no se registra ningún intento de instalación en el historial."
+        },
+        {
           "p": "Con el motor OCI actualizado puedes pausar desde la terminal al terminar la aplicación actual. Tras una pausa o interrupción, comprueba qué se instaló, reanuda para revisar e inicia manualmente las pendientes. Vuelve a introducir los ajustes. El historial muestra los últimos 50 intentos sin guardar la salida de la terminal. Puedes activar los avisos de la cola en Ajustes."
         },
         {
