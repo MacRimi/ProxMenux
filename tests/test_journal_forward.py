@@ -6,6 +6,8 @@ import json
 from pathlib import Path
 import sys
 import unittest
+import tempfile
+import sqlite3
 from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "AppImage/scripts"))
@@ -14,7 +16,7 @@ import guest_journal_forward as relay
 
 class ForwardTest(unittest.TestCase):
     def setUp(self):
-        self.args = Namespace(loki=None, syslog=True, ca=None, kind="lxc", vmid=321,
+        self.args = Namespace(retain_days=None, prune=False, loki=None, syslog=True, ca=None, kind="lxc", vmid=321,
                               service="demo", follow=False, send=False)
         self.output = self.enterContext(contextlib.redirect_stdout(io.StringIO()))
         self.source = self.enterContext(patch.object(relay.lxc_files, "preview"))
@@ -22,6 +24,48 @@ class ForwardTest(unittest.TestCase):
         self.listing = {"instance": "current", "files": [{"key": "journal"}]}
         self.data = {"journal": [{"priority": "4", "service": "demo"}, {"priority": "6", "service": "other"}],
                      "text": "synthetic\\nvalue\nunselected"}
+
+    def test_retention_and_offline_prune(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory())) / "logs"
+        self.enterContext(patch.object(relay, "ARCHIVE", root))
+        self.args.retain_days, self.args.syslog = 2, False
+        self.source.side_effect = [self.listing, self.data] * 2
+        relay.forward(self.args)
+        self.assertFalse(root.exists())
+        self.args.send = True
+        with patch.object(relay.time, "time", return_value=100):
+            relay.forward(self.args)
+        db = root / "lxc-321.sqlite"
+        self.assertEqual(db.stat().st_mode & 0o777, 0o600)
+        with contextlib.closing(sqlite3.connect(db)) as conn:
+            row = conn.execute("SELECT instance,expires,payload FROM batches").fetchone()
+            self.assertEqual(row[:2], ("current", 172900))
+            self.assertEqual(json.loads(row[2]), [["4", "synthetic\\nvalue"]])
+            self.args.prune, self.args.send = True, False
+            for stamp, count in [(172899, 1), (172900, 0), (172901, 0)]:
+                with patch.object(relay.time, "time", return_value=stamp):
+                    relay.forward(self.args)
+                self.assertEqual(conn.execute("SELECT count(*) FROM batches").fetchone()[0], count)
+        self.local.assert_not_called()
+        self.assertNotIn("synthetic", self.output.getvalue())
+
+    def test_budget_and_unsafe_paths(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory())) / "logs"
+        self.enterContext(patch.object(relay, "ARCHIVE", root))
+        with patch.object(relay, "MAX_BYTES", 15):
+            for key in ["old", "new"]:
+                relay.retain("lxc-321", key, [("4", key)], 1)
+            with self.assertRaises(ValueError):
+                relay.retain("lxc-321", "huge", [("4", "x" * 50)], 1)
+        db = root / "lxc-321.sqlite"
+        with contextlib.closing(sqlite3.connect(db)) as conn:
+            self.assertEqual(conn.execute("SELECT instance FROM batches").fetchall(), [("new",)])
+        (root / "qemu-321.sqlite").symlink_to(db)
+        with self.assertRaises(OSError):
+            relay.retain("qemu-321")
+        root.chmod(0o755)
+        with self.assertRaises(OSError):
+            relay.retain("lxc-321")
 
     def test_explicit_and_filtered(self):
         self.source.side_effect = [self.listing, self.data] * 2

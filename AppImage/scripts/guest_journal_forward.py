@@ -1,5 +1,9 @@
 """One explicitly selected local guest, one destination, foreground only."""
 import argparse
+from contextlib import closing
+from pathlib import Path
+import sqlite3
+import stat
 import http.client
 import json
 import os
@@ -70,8 +74,52 @@ def delta(before, after):
     raise ValueError("Journal window lost")
 
 
+ARCHIVE = Path("/var/lib/proxmenux-guest-journals")
+MAX_BYTES = 16 * 1024 * 1024
+
+
+def retain(guest, instance=None, rows=(), days=0):
+    """Prune on every poll, even when no new lines match the filter."""
+    db = ARCHIVE / (guest + ".sqlite")
+    if not rows and not os.path.lexists(db):
+        return
+    ARCHIVE.mkdir(mode=0o700, exist_ok=True)
+    info = ARCHIVE.lstat()
+    if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.geteuid() or info.st_mode & 0o077:
+        raise OSError
+    fd = os.open(db, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
+    try:
+        info = os.fstat(fd)
+        if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid()
+                or info.st_mode & 0o077 or info.st_nlink != 1):
+            raise OSError
+    finally:
+        os.close(fd)
+    now = int(time.time())
+    with closing(sqlite3.connect(db)) as conn, conn:
+        conn.execute("PRAGMA secure_delete=ON")
+        conn.execute("BEGIN IMMEDIATE")
+        conn.execute("""CREATE TABLE IF NOT EXISTS batches (
+            id INTEGER PRIMARY KEY, instance TEXT NOT NULL, collected INTEGER NOT NULL,
+            expires INTEGER NOT NULL, payload BLOB NOT NULL)""")
+        conn.execute("DELETE FROM batches WHERE expires <= ?", (now,))
+        if rows:
+            payload = json.dumps(rows, ensure_ascii=False).encode()
+            if len(payload) > MAX_BYTES:
+                raise ValueError
+            conn.execute("INSERT INTO batches(instance,collected,expires,payload) VALUES(?,?,?,?)",
+                         (instance, now, now + days * 86400, payload))
+            conn.execute("""DELETE FROM batches WHERE id IN (
+                SELECT id FROM (SELECT id, SUM(length(payload)) OVER (ORDER BY id DESC) AS bytes,
+                ROW_NUMBER() OVER (ORDER BY id DESC) AS n FROM batches)
+                WHERE bytes > ? OR n > 4096)""", (MAX_BYTES,))
+
+
 def forward(args):
     guest = f"{args.kind}-{args.vmid}"
+    if args.prune:
+        retain(guest)
+        return
     source = lxc_files if args.kind == "lxc" else vm_journal
     if args.ca and not args.loki:
         raise ValueError
@@ -87,7 +135,11 @@ def forward(args):
         if not args.send:
             print(f"{guest}: {len(rows)} matching lines. Nothing sent. Review the journal before using --send.")
             return
-        if rows:
+        if args.retain_days:
+            retain(guest, listing["instance"], rows, args.retain_days)
+            if rows:
+                print(f"{guest}: {len(rows)} lines stored", flush=True)
+        elif rows:
             if connection is not None:
                 push(connection, guest, rows)
             else:
@@ -104,6 +156,9 @@ def main():
     parser.add_argument("kind", choices=("lxc", "qemu"))
     parser.add_argument("vmid", type=int)
     target = parser.add_mutually_exclusive_group(required=True)
+    target.add_argument("--retain-days", type=int, choices=range(1, 31), metavar="1..30",
+                        help="store locally for up to this many days")
+    target.add_argument("--prune", action="store_true", help="delete expired local batches only")
     target.add_argument("--syslog", action="store_true", help="send to the host's local syslog socket")
     target.add_argument("--loki", metavar="ORIGIN", help="HTTPS origin, without credentials or path")
     parser.add_argument("--ca", help="trusted CA file for Loki HTTPS")
@@ -115,6 +170,8 @@ def main():
         parser.error("Expected a VMID from 100 to 999999999.")
     if os.geteuid() != 0:
         parser.error("Run as root on the Proxmox node.")
+    if args.prune and (args.follow or args.service or args.send or args.ca):
+        parser.error("Use --prune alone with the guest type and VMID.")
     if args.service == "" or (args.follow and not args.send):
         parser.error("Use a nonempty service name and include --send to follow.")
     try:
@@ -123,7 +180,9 @@ def main():
         return 130
     except lxc_files.Unavailable:
         sys.exit("Journal unavailable or guest changed. Verify its identity before retrying.")
-    except (OSError, http.client.HTTPException):
+    except (OSError, sqlite3.Error, http.client.HTTPException):
+        if args.prune or args.retain_days:
+            sys.exit("Local archive unavailable. Check ownership, permissions and free space.")
         sys.exit("Delivery not confirmed. Check the receiver, connection and TLS settings before retrying.")
     except ValueError:
         sys.exit("Invalid destination or lost journal window. Check the settings and review recent entries.")

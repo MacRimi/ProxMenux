@@ -14,3 +14,26 @@ python3 guest_journal_forward.py qemu 456 --service ssh.service --loki https://l
 - **Syslog** sends to the host's local socket using facility local0 and tag proxmenux-guest. Configure a remote destination in the host logger if needed. Keep this tag out of any return path.
 - **Loki** posts JSON to the [push endpoint](https://grafana.com/docs/loki/latest/reference/loki-http-api/#ingest-logs). Use an HTTPS origin with a trusted certificate or supply a CA file with `--ca`. Plain HTTP is restricted to literal loopback addresses. Credentials in URLs, redirects and custom paths are unsupported. Use a protected local collector for endpoints requiring authentication. The receiver gets the node name, guest type and VMID. The line retains its original timestamp when available.
 - **Limits** apply per guest. Use a running LXC with journalctl or a running Linux VM with guest execution enabled in the QEMU agent. The initial batch covers up to 200 recent entries within the preview size limit. Follow polls every ten seconds and compares overlapping lines in memory. Identical windows can hide repetitions. A lost window, read failure, guest change or delivery error stops the process. There is no durable queue. Restarting replays the current preview and can duplicate entries. Check the receiver before retrying. Press Ctrl+C to stop.
+
+## Optional local retention
+
+Use one collector per selected guest. Review the dry run without `--send` first.
+
+```sh
+python3 guest_journal_forward.py lxc 123 --retain-days 7 --send --follow
+python3 guest_journal_forward.py lxc 123 --prune
+```
+
+This stores sensitive, unencrypted logs in a root-only SQLite file under
+`/var/lib/proxmenux-guest-journals/lxc-123.sqlite`. Each row in `batches` has the
+live instance fingerprint, collection and expiry times in Unix seconds and a
+JSON payload of priority and line pairs. The VMID can be reused. Check the
+fingerprint before attributing older entries to the current guest.
+
+Choose 1 to 30 days from ingestion. Changing the setting affects new batches.
+Each poll prunes expired batches. The newest 4096 batches or 16 MiB of payload
+per guest are kept, whichever limit is reached first. SQLite metadata and
+temporary transaction files need extra space. Schedule the second command
+as root for each VMID to enforce expiry while collection is stopped, even
+after guest removal. It works offline. Without a poll or prune, expired
+entries remain on disk. Host snapshots and backups have separate retention.
