@@ -7617,7 +7617,7 @@
     "running": "Assessing…",
     "lastRun": "Last assessed on {when}",
     "stale": "{days} days ago",
-    "unverifiedChecks": "Não obtidas: {checks}. Cada uma diz na sua evidência o que não conseguiu ler.",
+    "unverifiedChecks": "Verificações incompletas ou sem confirmação · {checks}",
     "affectedCount": "{count} affected",
     "reviewOn": "Rever em: {when}",
     "reviewDue": "Revisão pendente — a decisão continua em vigor",
@@ -8053,6 +8053,14 @@
           "rationale": "Busca serviços que aguardam outra reinicialização automática após uma falha e já registram pelo menos três reinicializações automáticas. Uma única leitura não comprova um ciclo contínuo.",
           "summary": {
             "result": "LXC {selected} · Contêineres com novas tentativas {found} · Sem verificação {unread}",
+            "evaluationFailed": "A verificação não pôde ser avaliada"
+          }
+        },
+        "vm_ssh_failures": {
+          "title": "Mensagens de falha de autenticação SSH nas VMs",
+          "rationale": "Verifica até 200 das entradas mais recentes do diário identificadas como OpenSSH desde a última inicialização, considerando apenas as últimas 24 horas. A identificação não confirma a origem. Uma mensagem de falha por si só não comprova um ataque.",
+          "summary": {
+            "result": "VM {selected} · VMs com mensagens de falha {found} · VMID (mensagens/entradas verificadas) {counts} · VMs com resultado parcial ou sem verificação {unread}",
             "evaluationFailed": "A verificação não pôde ser avaliada"
           }
         },
@@ -8803,6 +8811,7 @@
       "title": "Verificações das VM",
       "description": "Apenas para esta avaliação, o agente QEMU lê /etc/os-release para verificar o suporte padrão do Debian e do Ubuntu e consulta o systemd sobre serviços com falha e reinícios automáticos repetidos nas VM Linux selecionadas. Se faltarem dados, a respetiva verificação fica por concluir. Verifica se o kernel encerrou processos por falta de memória desde a inicialização da VM. Procura o início do desligamento no arranque anterior registado pelo systemd. Pode faltar se o registo estiver incompleto. A marca confirma apenas o início do desligamento.",
       "tlsOpt": "Verificar o certificado TLS predefinido de 127.0.0.1:443 na VM {id}",
+      "sshFailuresOpt": "Contar as mensagens de falha de autenticação SSH no registro da VM {id} (Debian ou Ubuntu)",
       "select": "Selecione até {limit} VM",
       "empty": "Não há VM Linux em execução com o agente ativado neste nó.",
       "unavailable": "Não foi possível carregar a lista de VM."

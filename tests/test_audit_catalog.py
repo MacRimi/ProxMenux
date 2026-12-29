@@ -66,6 +66,7 @@ EXPECTED = {
     "guests.vm_release_support": "conformant",
     "guests.vm_lynis_report": "conformant",
     "guests.vm_failed_services": "conformant",
+    "guests.vm_ssh_failures": "unverified",
     "guests.vm_tls": "unverified",
     "guests.vm_previous_shutdown": "unverified",
     "guests.vm_oom_kills": "unverified",
@@ -256,6 +257,7 @@ class CatalogTests(unittest.TestCase):
     def test_every_check_has_a_real_fixture(self, read, services, release, inspect):
         self.ctx.vm_tls = {200}
         self.ctx.vm_lynis = {200}
+        self.ctx.vm_ssh_failures = {200}
         self.ctx.vm_targets = {200: "b" * 64}
         self.ctx.files["/usr/share/distro-info/debian.csv"] = "version,release,eol\n13,2025-08-09,2099-01-01\n"
         self.ctx.lxc_targets = {101: "a" * 64}
@@ -1023,6 +1025,74 @@ class VmReleaseTests(unittest.TestCase):
             "_SYSTEMD_UNIT=systemd-logind.service MESSAGE_ID=98268866d1d54a499c4e98921d93bc40",
             "_PID=1 UNIT=shutdown.target MESSAGE_ID=39f53479d3a045ac8e11786248231fbf"])
 
+    def test_vm_ssh_counts_share_the_release_read_and_only_query_opted_in_vms(self):
+        check = checks._vm_ssh_failures
+        self.assertIsNone(check(self.ctx))
+        self.run.assert_not_called()
+        self.ctx.vm_ssh_failures = {200}
+        cache = engine.AuditContext()
+        cache._cache["lxc:support-date"] = date(2026, 12, 1)
+        self.ctx._once = cache._once
+        self.run.side_effect = [json.dumps({"exited": 1, "exitcode": 0, "out-data": data})
+                                for data in ('ID=debian\nVERSION_ID="13"\nNAME=private\n', "2 4\n")]
+        self.assertEqual(audit_vm.release_support(self.ctx)["classification"], "conformant")
+        self.ctx.vm_targets[201] = "b" * 64
+        result = check(self.ctx)
+        self.assertEqual(result["summary_params"], {"selected": "200", "counts": "200 (2/4)", "found": 1, "unread": 0})
+        self.assertEqual(result["affected"], [{"type": "qemu", "vmid": 200, "guest_identity": self.row["identity"],
+                                               "reason_key": "lxcSshFailures", "classification": "observation"}])
+        self.assertNotIn("private", str(result) + str(cache._cache))
+        self.assertEqual(self.run.call_count, 2)
+        self.run.assert_called_with(
+            ["/usr/sbin/qm", "guest", "exec", "200", "--timeout", "2", "--", "/usr/bin/timeout",
+             "-k", "0.2", "1.5", *audit_lxc._SSH_FAILURES], 888, output_bytes=1024)
+
+    def test_vm_ssh_no_evidence_or_invalid_reply_never_passes(self):
+        self.ctx.vm_ssh_failures = {200}
+        self.ctx._once = engine.AuditContext()._once
+        self.run.return_value = json.dumps({"exited": 1, "exitcode": 0, "out-data": "ID=ubuntu\nVERSION_ID=22.04\n"})
+        audit_vm.release_support(self.ctx)
+        for data, reason in (("0 0\n", "lxcSshNoEntries"), ("0 201\n", "lxcSshLimited"),
+                             ("1 201\n", "lxcSshFailures")):
+            self.run.return_value = json.dumps({"exited": 1, "exitcode": 0, "out-data": data})
+            result = checks._vm_ssh_failures(self.ctx)
+            self.assertTrue(result["incomplete"])
+            self.assertEqual(result["affected"][0]["reason_key"], reason)
+        self.assertEqual(result["summary_params"]["counts"], "200 (1/200)")
+        for extra in ({"out-truncated": 1}, {"err-truncated": 1}, {"exitcode": 124}, {"err-data": "private"},
+                      {"out-data": "0 1\nprivate\n"}, {"out-data": "0 4"}, {"out-data": "6 5\n"}):
+            self.run.return_value = json.dumps({"exited": 1, "exitcode": 0, "out-data": "0 1\n", **extra})
+            result = checks._vm_ssh_failures(self.ctx)
+            self.assertEqual(result["classification"], "unverified")
+            self.assertEqual(result["affected"][0]["reason_key"], "lxcSshJournalUnknown")
+            self.assertNotIn("private", str(result))
+        self.run.return_value = json.dumps({"exited": 1, "exitcode": 0, "out-data": "0 200\n"})
+        self.assertEqual(checks._vm_ssh_failures(self.ctx)["classification"], "conformant")
+
+    def test_vm_ssh_rejects_unsupported_or_replaced_guest(self):
+        self.ctx.vm_ssh_failures = {200}
+        for release in ("ID=alpine\n", "ID=ubuntu\nID=debian\n", ""):
+            self.ctx._once = engine.AuditContext()._once
+            self.run.reset_mock()
+            self.run.return_value = json.dumps({"exited": 1, "exitcode": 0, "out-data": release})
+            self.assertEqual(checks._vm_ssh_failures(self.ctx)["classification"], "unverified")
+            self.run.assert_called_once()
+            self.assertEqual(self.run.call_args.args[0][-2:], list(audit_lxc._RELEASE))
+
+        def replaced(argv, *args, **kwargs):
+            if argv[-1] == audit_lxc._SSH_FAILURES[-1]:
+                self.stat.write_text("123 (kvm) S " + "0 " * 18 + "101")
+                return json.dumps({"exited": 1, "exitcode": 0, "out-data": "0 1\n"})
+            return json.dumps({"exited": 1, "exitcode": 0, "out-data": "ID=debian\nVERSION_ID=13\n"})
+
+        self.ctx._once = engine.AuditContext()._once
+        self.run.reset_mock()
+        self.run.side_effect = replaced
+        self.assertEqual(checks._vm_ssh_failures(self.ctx)["classification"], "unverified")
+        self.assertEqual(self.run.call_count, 2)
+        self.assertEqual(checks._vm_ssh_failures(self.ctx)["classification"], "unverified")
+        self.assertEqual(self.run.call_count, 2)
+
     def test_vm_tls_is_separately_selected_and_bounded(self):
         self.assertIsNone(checks._vm_tls(self.ctx))
         self.run.assert_not_called()
@@ -1202,7 +1272,7 @@ class VmReleaseTests(unittest.TestCase):
         for text in ("", "ID=arch\n", valid + "ID=ubuntu\n", valid + "VERSION_ID=13\n",
                      valid[:-1], "ID=debian\nVERSION_ID=$(id)\n", "ID=debian\nVERSION_ID=14\n"):
             self.assertEqual(self.check(text)["classification"], "unverified")
-        for extra in ({"out-truncated": 1}, {"exitcode": 1}, {"exitcode": False},
+        for extra in ({"out-truncated": 1}, {"err-truncated": 1}, {"exitcode": 1}, {"exitcode": False},
                       {"err-data": "bad"}, {"exited": 0}, {"signal": 9}):
             self.assertTrue(self.check(valid, **extra)["incomplete"])
         self.run.side_effect = audit_vm.native.ProbeError("deadline")

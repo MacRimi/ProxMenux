@@ -18,13 +18,14 @@ TCP = "guests.vm_wildcard_tcp"
 NFT = "guests.vm_nft_input"
 OOM = "guests.vm_oom_kills"
 TLS = "guests.vm_tls"
+SSH_FAILURES = "guests.vm_ssh_failures"
 SHUTDOWN = "guests.vm_previous_shutdown"
 EMPTY = "guests.vm_empty_passwords"
-CHECKS = frozenset((SUPPORT, FAILED, RESTART, LYNIS, TCP, NFT, OOM, TLS, SHUTDOWN, EMPTY))
+CHECKS = frozenset((SUPPORT, FAILED, RESTART, LYNIS, TCP, NFT, OOM, TLS, SSH_FAILURES, SHUTDOWN, EMPTY))
 
 
 def selection(items, profile, areas):
-    return audit_lxc.selection(items, profile, areas, options=("lynis_report", "tls"))
+    return audit_lxc.selection(items, profile, areas, options=("lynis_report", "tls", "ssh_failures"))
 
 
 def _target(node, vmid, config):
@@ -73,7 +74,7 @@ def _read(ctx, vmid, identity, command, output_bytes=16384):
         reply = json.loads(raw)
         if (not isinstance(reply, dict) or type(reply.get("exited")) is not int or reply["exited"] != 1
                 or type(reply.get("exitcode")) is not int or reply["exitcode"] != 0
-                or reply.get("out-truncated") or reply.get("signal") or reply.get("err-data")
+                or reply.get("out-truncated") or reply.get("err-truncated") or reply.get("signal") or reply.get("err-data")
                 or not _matches(ctx.node, vmid, identity)):
             return None
         text = reply.get("out-data")
@@ -119,6 +120,29 @@ def _release(ctx, vmid, identity):
         for system in ("debian", "ubuntu"):
             if ids in ([system], [f'"{system}"'], [f"'{system}'"]):
                 return system, audit_lxc._version(text)
+
+
+def _shared_release(ctx, vmid, identity):
+    # Share only the parsed OS identity, never guest-provided text.
+    if vmid in getattr(ctx, "vm_ssh_failures", ()):
+        return ctx._once(f"vm:{vmid}:{identity}:release", lambda: _release(ctx, vmid, identity))
+    return _release(ctx, vmid, identity)
+
+
+def ssh_failures(ctx):
+    selected = {i: identity for i, identity in getattr(ctx, "vm_targets", {}).items()
+                if i in getattr(ctx, "vm_ssh_failures", ())}
+    # Unlike LXC, we have no package inventory here. Only the two counts
+    # cross QGA. Keep journalctl bounded even if qm stops waiting for it.
+    command = ("/usr/bin/timeout", "-k", "0.2", "1.5", *audit_lxc._SSH_FAILURES)
+
+    def read(vmid, identity):
+        if not _shared_release(ctx, vmid, identity):
+            return None
+        data = _read(ctx, vmid, identity, command, output_bytes=1024)
+        return audit_lxc._ssh_counts(data) if data else None
+
+    return audit_lxc.ssh_failure_summary(selected, "qemu", read)
 
 
 def _service_states(ctx, vmid, identity):
@@ -192,7 +216,7 @@ def tls(ctx):
 
 def release_support(ctx):
     def reason(vmid, identity, row):
-        release = _release(ctx, vmid, identity)
+        release = _shared_release(ctx, vmid, identity)
         return audit_lxc._support(ctx, *release, row) if release else "lxcSupportUnknown"
     return _evaluate(ctx, reason, "lxcSupportUnknown")
 

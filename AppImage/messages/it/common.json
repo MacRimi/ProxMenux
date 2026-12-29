@@ -7617,7 +7617,7 @@
     "running": "Valutazione in corso…",
     "lastRun": "Ultima valutazione: {when}",
     "stale": "{days} giorni fa",
-    "unverifiedChecks": "Non effettuate: {checks}. Le evidenze di ciascuna indicano cosa non è stato possibile leggere.",
+    "unverifiedChecks": "Controlli incompleti o non verificati · {checks}",
     "affectedCount": "Elementi interessati: {count}",
     "reviewOn": "Da rivedere il: {when}",
     "reviewDue": "Da rivedere — la decisione resta valida",
@@ -8053,6 +8053,14 @@
           "rationale": "Cerca servizi che attendono un altro riavvio automatico dopo un errore e registrano già almeno tre riavvii automatici. Una sola lettura non dimostra un ciclo continuo.",
           "summary": {
             "result": "LXC {selected} · Container con nuovi tentativi {found} · Non verificati {unread}",
+            "evaluationFailed": "Non è stato possibile valutare il controllo"
+          }
+        },
+        "vm_ssh_failures": {
+          "title": "Messaggi di autenticazione SSH non riuscita nelle VM",
+          "rationale": "Esamina fino a 200 delle voci più recenti del registro con l’etichetta OpenSSH dall’ultimo avvio, limitandosi alle ultime 24 ore. L’etichetta non conferma l’origine. Un singolo messaggio di errore non dimostra che ci sia stato un attacco.",
+          "summary": {
+            "result": "VM {selected} · VM con messaggi di errore {found} · VMID (messaggi/voci esaminate) {counts} · VM con risultato parziale o non verificato {unread}",
             "evaluationFailed": "Non è stato possibile valutare il controllo"
           }
         },
@@ -8803,6 +8811,7 @@
       "title": "Controlli delle VM",
       "description": "Solo per questa valutazione, sulle VM Linux selezionate il guest agent di QEMU legge /etc/os-release per verificare il supporto standard di Debian e Ubuntu e interroga systemd sui servizi in errore e sui riavvii automatici ripetuti. Se mancano dati, il relativo controllo resta non verificato. Verifica se il kernel ha terminato processi per memoria insufficiente dall’avvio della VM. Cerca nel registro systemd del precedente avvio il segnale di arresto. Può mancare se il registro è incompleto. Conferma solo l’inizio dell’arresto.",
       "tlsOpt": "Verifica il certificato TLS predefinito di 127.0.0.1:443 nella VM {id}",
+      "sshFailuresOpt": "Conta i messaggi di autenticazione SSH non riuscita nel registro della VM {id} (Debian o Ubuntu)",
       "select": "Seleziona fino a {limit} VM",
       "empty": "Nessuna VM Linux in esecuzione con guest agent abilitato su questo nodo.",
       "unavailable": "Impossibile caricare l’elenco delle VM."

@@ -138,7 +138,7 @@ for (const locale of ['en', 'es', 'de', 'fr', 'it', 'pt', 'ru', 'sk', 'sv']) {
   assert(sshPanel.includes(esc(t('audit.checks.guests.lxc_ssh_root.summary.result', ssh.summary_params))));
   const failures = {...finding('guests.lxc_ssh_failures', 'unknown', 'INFO', true),
     summary_key: 'result', summary_params: {
-      selected: '101, 102, 103, 104, 105', found: 2, counts: '101 (2/53), 102 (0/12), 103 (1/200)', unread: 3},
+      selected: '101, 102, 103, 104, 105', found: 1, counts: '101 (2/53), 102 (0/12), 103 (0/200)', unread: 3},
     affected: [
       {type: 'lxc', vmid: 101, classification: 'observation', reason_key: 'lxcSshFailures'},
       {type: 'lxc', vmid: 103, classification: 'unverified', reason_key: 'lxcSshLimited'},
@@ -164,6 +164,47 @@ for (const locale of ['en', 'es', 'de', 'fr', 'it', 'pt', 'ru', 'sk', 'sv']) {
   assert(emptyJournal.includes(esc(t('audit.checks.guests.lxc_ssh_failures.summary.result', noEntries.summary_params))));
   assert(emptyJournal.includes(esc(t('audit.presentation.reasons.lxcSshNoEntries'))));
   assert(!emptyJournal.includes(esc(t('audit.presentation.reasons.lxcSshFailures'))));
+  // VM results use the same journal states, but the opt-in and summary identify the VM.
+  const vmCheck = 'guests.vm_ssh_failures';
+  const vmJournal = {...failures, check_id: vmCheck,
+    affected: failures.affected.map(row => ({...row, type: 'qemu'}))};
+  const journalPanel = render(locale, [vmJournal], 'partial', 'diagnostic').html;
+  assert(journalPanel.includes(esc(t('audit.unverifiedChecks', {checks: t('audit.checks.' + vmCheck + '.title')}))));
+  assert(t('audit.vm.sshFailuresOpt', {id: '101'}).includes('101'));
+  const journalSummary = t('audit.checks.' + vmCheck + '.summary.result', vmJournal.summary_params);
+  assert(journalSummary.includes(vmJournal.summary_params.counts) && !journalSummary.includes('{'));
+  assert(journalPanel.includes(esc(journalSummary)));
+  assert(journalPanel.includes(esc(t('audit.checks.' + vmCheck + '.rationale'))));
+  assert(!journalPanel.includes('audit.checks.' + vmCheck) && !journalPanel.includes('LXC 101'));
+  for (const row of vmJournal.affected) {
+    assert(journalPanel.includes('VM ' + row.vmid));
+    assert(journalPanel.includes(esc(t('audit.presentation.reasons.' + row.reason_key))));
+  }
+  const vmNoEntries = {...noEntries, check_id: vmCheck, affected: vmJournal.affected.filter(row => row.vmid === 104)};
+  const vmNoData = render(locale, [vmNoEntries], 'partial', 'diagnostic').html;
+  assert(vmNoData.includes(esc(t('audit.checks.' + vmCheck + '.summary.result', vmNoEntries.summary_params))));
+  assert(vmNoData.includes(esc(t('audit.presentation.reasons.lxcSshNoEntries'))));
+  assert(!vmNoData.includes(esc(t('audit.presentation.reasons.lxcSshFailures'))));
+  // The totals remain meaningful when only part of the selection could be read.
+  for (const [result, partial, missing] of [[failures, failurePanel, emptyJournal], [vmJournal, journalPanel, vmNoData]]) {
+    assert(!partial.includes(esc(t('audit.couldNotEvaluate'))));
+    assert(missing.includes(esc(t('audit.couldNotEvaluate'))));
+    const limited = {...result,
+      summary_params: {selected: '103', found: 0, counts: '103 (0/200)', unread: 1},
+      affected: result.affected.filter(row => row.vmid === 103)};
+    const sample = render(locale, [limited], 'partial', 'diagnostic').html;
+    assert(sample.includes('0/200') && sample.includes(esc(t('audit.presentation.reasons.lxcSshLimited'))));
+    assert(!sample.includes(esc(t('audit.couldNotEvaluate'))) && !sample.includes(esc(t('audit.noActionNeeded'))));
+    const observed = {...result, classification: 'observation', incomplete: false,
+      summary_params: {selected: '101', found: 1, counts: '101 (2/53)', unread: 0},
+      affected: [result.affected[0]]};
+    const detail = render(locale, [observed], 'complete', 'diagnostic').html;
+    assert(detail.includes(esc(t('audit.presentation.reasons.lxcSshFailures'))));
+    assert(!detail.includes(esc(t('audit.noActionNeeded'))));
+    const clean = {...observed, classification: 'conformant', affected: [],
+      summary_params: {selected: '101', found: 0, counts: '101 (0/53)', unread: 0}};
+    assert(render(locale, [clean], 'complete', 'diagnostic').html.includes(esc(t('audit.noActionNeeded'))));
+  }
   const tcp = {...finding('guests.lxc_wildcard_tcp', 'observation', 'INFO'),
     summary_key: 'result', summary_params: {selected: '101, 102', found: 1, unread: 0, none: '102'},
     affected: [{type: 'lxc', vmid: 101, classification: 'observation', reason_key: 'lxcTcpWildcard'}]};

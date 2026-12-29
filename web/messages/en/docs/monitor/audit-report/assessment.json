@@ -60,6 +60,9 @@
           "p": "In Full audit or Quick diagnosis, administrators can choose <strong>Assess with VM checks</strong> instead of LXC checks. Select up to eight running Linux VMs with the QEMU guest agent enabled. The selection applies to one run only. The VM checks also examine TCP listeners on all interfaces and nftables input chains."
         },
         {
+          "p": "To count SSH authentication failure messages, tick the separate box for each selected Debian or Ubuntu VM. It is off by default. The VM needs Perl, GNU timeout and journalctl. It checks up to 200 of the latest entries tagged as OpenSSH since boot, going back at most 24 hours. Only counts are sent to the Monitor. An empty or unreadable sample leaves the result unverified. If there are more than 200 entries, the result is partial and any failures found are still reported."
+        },
+        {
           "p": "The contents of each document are described in <reportsLink>Reports and comparisons</reportsLink>."
         }
       ]

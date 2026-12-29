@@ -689,6 +689,41 @@ esac
                 self.assertFalse(diff["resolved"])
                 self.assertEqual(len(diff["unverified"]), 1)
 
+    def test_vm_ssh_counts_are_single_run_and_only_comparable_for_the_same_opt_in(self):
+        audit = engine.audit_vm
+        selected = [c for c in engine.registered_checks() if c.check_id == "guests.vm_ssh_failures"]
+        self.assertEqual([(c.severity, c.budget) for c in selected], [("INFO", engine.audit_lxc.BUDGET)])
+
+        def run(opted_in, identity="a"):
+            return engine.run_assessment("full", vm_targets=[
+                {"vmid": i, "identity": identity * 64, "ssh_failures": i == opted_in} for i in (200, 201)])
+
+        with patch.object(engine, "registered_checks", return_value=selected), patch.object(
+                engine.AuditContext, "run", return_value=(0, "")), patch.object(
+                engine.AuditContext, "node", "fixture"), patch.object(Path, "read_text", return_value="{}"), patch.object(
+                engine.AuditContext, "monitor_snapshot", {}), patch.object(
+                engine.AuditContext, "policy", audit_policy.Policy()), patch.object(
+                audit, "_release", return_value=("ubuntu", "24.04")) as release, patch.object(
+                audit, "_read", side_effect=["1 201\n", "0 1\nprivate\n", "0 3\n", "0 3\n", "0 3\n", "0 3\n"]) as read:
+            self.assertEqual(store.get_findings(run(None)), [])
+            release.assert_not_called()
+            partial, malformed = run(200), run(200)
+            omitted = engine.run_assessment("full", vm_targets=[{"vmid": 200, "identity": "a" * 64}])
+            self.assertNotIn("vm_ssh_failures_targets", store.get_run(omitted)["metadata"])
+            self.assertEqual(store.get_findings(omitted), [])
+            clean, same, replaced, different = run(200), run(200), run(200, "b"), run(201)
+        self.assertEqual([call.args[1] for call in read.call_args_list], [200] * 5 + [201])
+        self.assertEqual(release.call_count, 6)
+        finding, = store.get_findings(partial)
+        self.assertEqual(finding["classification"], "unverified")
+        self.assertEqual(finding["affected"][0]["classification"], "observation")
+        self.assertEqual(finding["summary_params"]["counts"], "200 (1/200)")
+        self.assertNotIn("private", json.dumps(store.get_findings(malformed)) + json.dumps(store.get_run(malformed)))
+        self.assertEqual(store.get_findings(clean)[0]["classification"], "conformant")
+        self.assertEqual(len(engine.compare_runs(clean, same)["unchanged"]), 1)
+        for other in (malformed, replaced, different):
+            self.assertEqual(len(engine.compare_runs(clean, other)["unverified"]), 1)
+
     def test_vm_tls_comparison_requires_the_same_opted_in_instances(self):
         audit = engine.audit_vm
         selected = [c for c in engine.registered_checks() if c.check_id == audit.TLS]

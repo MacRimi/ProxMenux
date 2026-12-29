@@ -7617,7 +7617,7 @@
     "running": "Zugriff",
     "lastRun": "Letzte Bewerung: {when}",
     "stale": "vor {days} Tagen",
-    "unverifiedChecks": "Nicht erhoben: {checks}. Jede nennt in ihrer Evidenz, was sie nicht lesen konnte.",
+    "unverifiedChecks": "Unvollständige oder ungeprüfte Ergebnisse · {checks}",
     "affectedCount": "{count} betroffen",
     "reviewOn": "Überprüfen am: {when}",
     "reviewDue": "Zur Überprüfung fällig — die Entscheidung gilt weiter",
@@ -8053,6 +8053,14 @@
           "rationale": "Erfasst Dienste mit mindestens drei automatischen Neustarts, die nach einem Fehler auf den nächsten automatischen Neustart warten. Eine Momentaufnahme belegt keine Endlosschleife.",
           "summary": {
             "result": "LXC {selected} · Container mit erneuten Versuchen {found} · Ungeprüft {unread}",
+            "evaluationFailed": "Die Überprüfung konnte nicht ausgewertet werden"
+          }
+        },
+        "vm_ssh_failures": {
+          "title": "Meldungen über fehlgeschlagene SSH-Anmeldungen in VMs",
+          "rationale": "Prüft bis zu 200 der neuesten als OpenSSH gekennzeichneten Journaleinträge seit dem letzten Start, höchstens für die letzten 24 Stunden. Die Kennzeichnung bestätigt die Herkunft nicht. Eine Fehlermeldung allein belegt keinen Angriff.",
+          "summary": {
+            "result": "VM {selected} · VMs mit Fehlermeldungen {found} · VMID (Meldungen/geprüfte Einträge) {counts} · VMs mit unvollständigem oder ungeprüftem Ergebnis {unread}",
             "evaluationFailed": "Die Überprüfung konnte nicht ausgewertet werden"
           }
         },
@@ -8803,6 +8811,7 @@
       "title": "VM-Prüfungen",
       "description": "Nur für diese Auswertung liest der QEMU Guest Agent auf den ausgewählten Linux-VMs /etc/os-release zur Prüfung des regulären Supports für Debian und Ubuntu und fragt systemd nach fehlgeschlagenen Diensten und wiederholten automatischen Neustarts. Fehlen Daten für eine Prüfung, bleibt ihr Ergebnis ungeprüft. Prüft, ob der Kernel seit dem Start der VM Prozesse wegen Speichermangels beendet hat. Sucht im vorherigen protokollierten Start nach dem systemd-Eintrag zum Herunterfahren. Er kann bei unvollständigem Protokoll fehlen und bestätigt nur den Beginn des Vorgangs.",
       "tlsOpt": "Standard-TLS-Zertifikat auf 127.0.0.1:443 in der VM {id} prüfen",
+      "sshFailuresOpt": "Meldungen über fehlgeschlagene SSH-Anmeldungen im Journal der VM {id} zählen (Debian oder Ubuntu)",
       "select": "Bis zu {limit} VMs auswählen",
       "empty": "Auf diesem Knoten laufen keine Linux-VMs mit aktiviertem Gastagenten.",
       "unavailable": "Die VM-Liste konnte nicht geladen werden."

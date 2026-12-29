@@ -592,11 +592,18 @@ def _ssh_counts(data):
 
 
 def ssh_failures(ctx):
+    def read(vmid, identity):
+        results = ctx._once(f"lxc:{vmid}:packages", lambda: _findings(ctx, vmid, identity))
+        return results.get(SSH_FAILURES) if results is not None else None
+
+    return ssh_failure_summary(getattr(ctx, "lxc_targets", {}), "lxc", read)
+
+
+def ssh_failure_summary(targets, kind, read):
     selected, counts, affected = [], [], []
     unread = found = 0
-    for vmid, identity in sorted(getattr(ctx, "lxc_targets", {}).items()):
-        results = ctx._once(f"lxc:{vmid}:packages", lambda: _findings(ctx, vmid, identity))
-        state = results.get(SSH_FAILURES) if results is not None else None
+    for vmid, identity in sorted(targets.items()):
+        state = read(vmid, identity)
         if state == "absent":
             continue
         selected.append(str(vmid))
@@ -618,7 +625,7 @@ def ssh_failures(ctx):
             else:
                 continue
         unread += partial
-        affected.append({"type": "lxc", "vmid": vmid, "guest_identity": identity,
+        affected.append({"type": kind, "vmid": vmid, "guest_identity": identity,
                          "classification": level, "reason_key": reason})
     if not selected:
         return None

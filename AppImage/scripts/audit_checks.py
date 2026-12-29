@@ -120,6 +120,7 @@ class AuditContext:
         self.vm_targets: dict[int, str] = {}
         self.vm_lynis: set[int] = set()
         self.vm_tls: set[int] = set()
+        self.vm_ssh_failures: set[int] = set()
         self.lxc_tls: set[int] = set()
         self.lxc_activity: dict[str, Optional[dict]] = {}
         self._cache: dict[str, Any] = {}
@@ -550,6 +551,9 @@ class AuditContext:
             if self.vm_tls:
                 result["scope"] += ", optional default TLS expiry on loopback"
                 result["vm_tls_targets"] = {str(k): self.vm_targets[k] for k in self.vm_tls}
+            if self.vm_ssh_failures:
+                result["scope"] += ", optional counts of recent failure messages tagged as OpenSSH"
+                result["vm_ssh_failures_targets"] = {str(k): self.vm_targets[k] for k in self.vm_ssh_failures}
             if self.vm_lynis:
                 result["scope"] += ", optional existing VM Lynis report summaries"
                 result["vm_lynis_targets"] = {str(k): self.vm_targets[k] for k in self.vm_lynis}
@@ -618,6 +622,9 @@ def run_assessment(profile: str = "full",
         ctx.vm_targets = audit_vm.selection(vm_targets, profile, only_areas)
         ctx.vm_lynis = {item["vmid"] for item in vm_targets if item.get("lynis_report")}
         ctx.vm_tls = {item["vmid"] for item in vm_targets if item.get("tls")}
+        ctx.vm_ssh_failures = {item["vmid"] for item in vm_targets if item.get("ssh_failures")}
+        if not ctx.vm_ssh_failures:
+            checks = [c for c in checks if c.check_id != audit_vm.SSH_FAILURES]
         if not ctx.vm_tls:
             checks = [c for c in checks if c.check_id != audit_vm.TLS]
         if not ctx.vm_lynis:
@@ -852,6 +859,8 @@ def compare_runs(base_run: str, other_run: str) -> dict[str, list[dict]]:
                     key = "vm_lynis_targets"
                 if check_id == audit_vm.TLS:
                     key = "vm_tls_targets"
+                if check_id == audit_vm.SSH_FAILURES:
+                    key = "vm_ssh_failures_targets"
                 return (audit_store.get_run(run) or {}).get("metadata", {}).get(key)
             before, after = targets(base_run), targets(other_run)
             if not before or before != after:
