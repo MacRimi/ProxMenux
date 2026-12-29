@@ -18,6 +18,7 @@ export function PbsPreview({ vmid, path, text, onLoad }: {
   const t = useT()
   const pending = useRef<AbortController | null>(null)
   const [backups, setBackups] = useState<GuestBackup[]>()
+  const [partial, setPartial] = useState(false)
   const [from, setFrom] = useState("")
   const [pair, setPair] = useState<{ to: string, changes: ReturnType<typeof copyChanges> }>()
   const [status, setStatus] = useState<"busy" | "failed" | "same">()
@@ -56,9 +57,13 @@ export function PbsPreview({ vmid, path, text, onLoad }: {
         const result = await fetchApi<{ vmid?: number, incomplete?: boolean, backups: GuestBackup[] }>(
           `/api/vms/${vmid}/backups?fresh=1`, { signal })
         if (signal.aborted) return
-        if (result.incomplete || (result.vmid != null && result.vmid !== vmid)) throw new Error()
-        setBackups(result.backups.filter(b => b.type === "lxc" && b.verification !== "failed" && b.timestamp >= created &&
-          b.volid.startsWith(`${b.storage}:backup/ct/${vmid}/`)))
+        if (result.vmid != null && result.vmid !== vmid) throw new Error()
+        const rows = result.backups.filter(b => b.type === "lxc" && b.verification !== "failed" && b.timestamp >= created &&
+          b.volid.startsWith(`${b.storage}:backup/ct/${vmid}/`))
+        // Another storage may be unavailable. Each read checks its own backup again.
+        if (result.incomplete && !rows.length) throw new Error()
+        setPartial(!!result.incomplete)
+        setBackups(rows)
         setStatus(undefined)
       }
     } catch {
@@ -82,6 +87,7 @@ export function PbsPreview({ vmid, path, text, onLoad }: {
     {status === "failed" && <p role="alert">{t("vmLxc.files.pbsError")}</p>}
     {status === "same" && <p role="status">{t("vmLxc.files.pbsSame")}</p>}
     {backups && (backups.length ? <>
+      {partial && <p role="status" className="text-sm text-amber-500">{t("vmLxc.backups.partial")}</p>}
       {backups.length > 1 && <OptionSelect ariaLabel={t("vmLxc.backups.compareFrom")} value={from}
         className="max-w-full bg-background" disabled={status === "busy"}
         onChange={value => {
@@ -89,7 +95,7 @@ export function PbsPreview({ vmid, path, text, onLoad }: {
           setPair(undefined)
           setStatus(undefined)
         }}
-        options={[{ value: "", label: t("vmLxc.backups.compareCurrent") },
+        options={[{ value: "", label: t("vmLxc.files.pbsCurrent") },
           ...backups.map(({ volid }) => ({ value: volid, label: volid }))]} />}
       <p className="text-sm text-muted-foreground">{t(from ? "vmLxc.files.pbsPair" : "vmLxc.files.pbsHint")}</p>
       <div className="flex max-h-36 flex-wrap gap-1 overflow-y-auto">

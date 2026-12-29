@@ -2046,6 +2046,7 @@
       "saved": "Saved. The previous version is in {backup}.",
       "saveError": "Save not confirmed. Check the file and backups in /root before trying again.",
       "pbs": "Compare with PBS",
+      "pbsCurrent": "Open file",
       "pbsPair": "Select a second backup to compare this file without changing the draft.",
       "pbsEqual": "Both backups contain the same text.",
       "pbsHint": "Choose a snapshot to load this file as a draft. Review it before confirming Save. The LXC keeps running.",

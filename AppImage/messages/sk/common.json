@@ -1735,6 +1735,7 @@
       "saved": "Uložené. Predchádzajúca verzia je v {backup}.",
       "saveError": "Uloženie sa nepotvrdilo. Pred ďalším pokusom skontrolujte súbor a zálohy v /root.",
       "pbs": "Porovnať s PBS",
+      "pbsCurrent": "Otvorený súbor",
       "pbsPair": "Vyberte druhú zálohu na porovnanie súboru bez zmeny konceptu.",
       "pbsEqual": "Obe zálohy obsahujú rovnaký text.",
       "pbsHint": "Vyberte snímku, aby sa súbor načítal ako koncept. Pred potvrdením uloženia ho skontrolujte. LXC zostane spustený.",

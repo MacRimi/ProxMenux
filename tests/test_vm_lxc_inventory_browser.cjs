@@ -963,7 +963,7 @@ async function verifyFilePreview() {
   await waitFor(`Boolean(${button("app.conf")})`)
   await click(button("app.conf"))
   await waitFor(`${draft}?.value === "initial\\n"`)
-  backupInventory = { vmid: 100, backups: [
+  backupInventory = { vmid: 100, incomplete: true, backups: [
     ...["store", "same", "error", "old"].map(storage => ({ storage, type: "lxc",
       timestamp: storage === "old" ? 99 : 200, volid: storage + ":backup/ct/100/2026-01-02T03:04:05Z" })),
     { storage: "other", type: "lxc", timestamp: 200, volid: "other:backup/ct/101/2026-01-02T03:04:05Z" },
@@ -975,6 +975,7 @@ async function verifyFilePreview() {
   for (const storage of ["other", "failed", "old"]) {
     assert.equal(await evaluate(`Boolean(${copyButton(storage + " · 2026-01-02T03:04:05Z")})`), false)
   }
+  assert.equal(await evaluate(`${draft}.closest('[role=dialog]').innerText.includes('The backup list is incomplete')`), true)
   assert.equal(backupRequests.at(-1), "1")
   await click(copyButton("error · 2026-01-02T03:04:05Z"))
   await waitFor("document.body.innerText.includes('Could not read the backup')")
@@ -996,7 +997,7 @@ async function verifyFilePreview() {
   await waitFor(`${comparison}?.textContent.includes("-1 initial") && ${comparison}?.textContent.includes("+1 updated")`)
   assert.equal(await evaluate(`${draft}.value`), "initial\n")
   assert.equal(await evaluate(`${copyButton("Save")}.disabled`), true)
-  await selectFrom("Current settings")
+  await selectFrom("Open file")
   await waitFor(`!${comparison}`)
   await click(snapshot)
   await waitFor(`${comparison}?.textContent.includes("updated")`)

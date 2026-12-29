@@ -1514,6 +1514,7 @@
       "saved": "Gespeichert. Die vorherige Version liegt unter {backup}.",
       "saveError": "Speichern nicht bestätigt. Prüfen Sie die Datei und die Sicherungen in /root vor einem erneuten Versuch.",
       "pbs": "Mit PBS vergleichen",
+      "pbsCurrent": "Geöffnete Datei",
       "pbsPair": "Wählen Sie ein zweites Backup zum Dateivergleich, ohne den Entwurf zu ändern.",
       "pbsEqual": "Beide Backups enthalten denselben Text.",
       "pbsHint": "Wählen Sie einen Snapshot, um die Datei als Entwurf zu laden. Prüfen Sie diesen vor dem Speichern. Der LXC läuft weiter.",

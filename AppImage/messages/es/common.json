@@ -1667,6 +1667,7 @@
       "saved": "Guardado. La versión anterior está en {backup}.",
       "saveError": "No se ha podido confirmar el guardado. Comprueba el archivo y los backups en /root antes de reintentar.",
       "pbs": "Comparar con PBS",
+      "pbsCurrent": "Archivo abierto",
       "pbsPair": "Elige otro backup para comparar el archivo sin cambiar el borrador.",
       "pbsEqual": "Ambos backups contienen el mismo texto.",
       "pbsHint": "Elige una instantánea para cargar el archivo como borrador. Revísalo antes de confirmar Guardar. El LXC sigue en marcha.",

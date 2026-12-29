@@ -47,10 +47,11 @@ def export_directory(vmid, volume, path):
             if not isinstance(row, dict) or not isinstance(row.get("filepath"), str):
                 raise Unavailable
             entry = b64decode(row["filepath"], validate=True).decode("ascii")
-            prefix = "root.pxar.didx" + folder + "/"
-            if not entry.startswith(prefix) or not re.fullmatch(NAME, entry[len(prefix):]):
+            # Split archives are listed as root.mpxar.didx.
+            match = re.fullmatch(r"root\.m?pxar\.didx" + re.escape(folder) + "/(" + NAME + ")", entry)
+            if not match:
                 raise Unavailable
-            child = folder + "/" + entry[len(prefix):]
+            child = folder + "/" + match[1]
             if child in tree or len(tree) >= 32:
                 raise Unavailable
             if row.get("type") == "d" and depth < 3:

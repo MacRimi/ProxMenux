@@ -363,7 +363,8 @@ print JSON::PP::encode_json($rows);
 _PBS_FILE = _PBS_CLIENT + r"""
 (my $dir = $path) =~ s!/[^/]+$!!;
 my $rows = $client->file_restore_list($snap, $dir, 0, {timeout => 10});
-my @matches = grep { decode_base64($_->{filepath}) eq substr($path, 1) } @$rows;
+# Split archives are requested as root.pxar.didx and listed as root.mpxar.didx.
+my @matches = grep { decode_base64($_->{filepath}) =~ m!\Aroot\.m?pxar\.didx\Q$file\E\z! } @$rows;
 die unless @matches == 1 && $matches[0]->{type} eq 'f';
 my $size = $matches[0]->{size};
 die unless defined($size) && $size =~ /\A[0-9]+\z/ && $size <= 65536;

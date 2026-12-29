@@ -547,6 +547,38 @@ class ConfigTests(unittest.TestCase):
         self.assertNotIn("private draft", str(self.audit.call_args_list))
 
 
+class PbsFileTests(unittest.TestCase):
+    # Minimal stand-ins for the PVE modules. The listing comes from the test.
+    STUBS = r"""
+BEGIN { $INC{'PVE/Storage.pm'} = $INC{'PVE/PBSClient.pm'} = 1; }
+sub PVE::Storage::config { {} }
+sub PVE::Storage::storage_config { {type => 'pbs'} }
+sub PVE::Storage::parse_volname { (undef, 'snapshot') }
+sub PVE::PBSClient::new { bless {}, shift }
+sub PVE::PBSClient::file_restore_list {
+    die unless $_[2] eq '/root.pxar.didx/etc/example';
+    [map { {filepath => MIME::Base64::encode_base64($_, ''), type => 'f', size => 2} } split /,/, $ENV{ROWS}]
+}
+sub PVE::PBSClient::file_restore_extract { print STDERR "extract $_[3]" }
+"""
+
+    def read(self, *rows):
+        return subprocess.run(["perl", "-e", self.STUBS + files._PBS_FILE], text=True, capture_output=True, timeout=10,
+                              input=json.dumps(["store", "volume", "/etc/example/app.conf"]),
+                              env=dict(os.environ, ROWS=",".join(rows)))
+
+    def test_accepts_single_and_split_archives_only(self):
+        for archive in ("root.pxar.didx", "root.mpxar.didx"):
+            result = self.read(archive + "/etc/example/app.conf", archive + "/etc/example/appXconf")
+            self.assertEqual((result.returncode, result.stdout), (0, "2\n"), result.stderr)
+            self.assertEqual(result.stderr, "extract /root.pxar.didx/etc/example/app.conf")
+        for row in ("root.ppxar.didx/etc/example/app.conf", "other.pxar.didx/etc/example/app.conf",
+                    "root.mpxar.didx/etc/example/appXconf", "root.pxar.didx/etc/example/app.conf/x"):
+            result = self.read(row)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertNotIn("extract", result.stderr)
+
+
 class PbsExportTests(unittest.TestCase):
     def setUp(self):
         import lxc_pbs_export as export
@@ -563,9 +595,9 @@ class PbsExportTests(unittest.TestCase):
                                                      side_effect=lambda **kw: create(dir=self.temp)))
 
     @staticmethod
-    def row(name, kind="f"):
+    def row(name, kind="f", archive="root.pxar.didx"):
         from base64 import b64encode
-        path = ("root.pxar.didx/etc/example/" + name).encode()
+        path = (archive + "/etc/example/" + name).encode()
         return dict(filepath=b64encode(path).decode(), type=kind)
 
     def test_private_export_and_retry_do_not_overwrite(self):
@@ -581,8 +613,14 @@ class PbsExportTests(unittest.TestCase):
         self.assertEqual(path.read_text(), "changed")
         self.settings.assert_called_with(301, "lxc", "store", self.volume, for_restore=True)
 
+    def test_split_archives_are_listed_with_the_metadata_name(self):
+        split = "root.mpxar.didx"
+        self.read.side_effect = [[self.row("sub", "d", split)], [self.row("sub/app.conf", archive=split)], "value\n"]
+        self.assertEqual((self.export() / "sub/app.conf").read_text(), "value\n")
+
     def test_refuse_links_invalid_paths_duplicates_and_large_trees(self):
         for rows in ([], [self.row("../secret")], [self.row("nested/path")], [self.row("link", "l")],
+                     [self.row("a", archive="root.ppxar.didx")], [self.row("a", archive="other.pxar.didx")],
                      [self.row("dup")] * 2, [self.row(str(i)) for i in range(33)]):
             self.read.side_effect = [rows, "ok"]
             with self.assertRaises(files.Unavailable):
