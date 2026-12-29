@@ -55,7 +55,7 @@ import { guestImageOs, isOciGuest, type GuestTypeSource } from "../lib/guest-typ
 import { refreshCheckLxcUpdates, getLxcOsUpdateState, isLxcUpdateStale } from "../lib/lxc-update-observation"
 import DOMPurify from "dompurify"
 import { marked } from "marked"
-import { getCountFormKey, useI18n, useT } from "@/lib/i18n/provider"
+import { getCountFormKey, getNestedCountKey, useI18n, useT } from "@/lib/i18n/provider"
 
 // A schedule record predating the structured reason code still contains one
 // of these exact diagnostic messages. Recognise only those known historical
@@ -3183,8 +3183,7 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
   }
 
   const formatCoreCount = (count: number) => {
-    const key = count === 1 ? "one" : count >= 2 && count <= 4 ? "few" : "many"
-    return t(`vmLxc.coreCount.${key}`, { count })
+    return t(getNestedCountKey(language, "vmLxc.coreCount", count), { count })
   }
 
 

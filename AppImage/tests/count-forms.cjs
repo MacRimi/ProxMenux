@@ -6,17 +6,26 @@ const { read, compile, catalogs, translator } = require("../../tests/backup_i18n
 const system = read("components/system-overview.tsx")
 const storage = read("components/storage-overview.tsx")
 const guests = read("components/virtual-machines.tsx")
+const security = read("components/security.tsx")
+const uptime = system.match(/const formatSystemUptime = [\s\S]*?\n  }/)[0]
+const cores = guests.match(/const formatCoreCount = [\s\S]*?\n  }/)[0]
+const securityText = security.match(/const st = \(key: .*/)[0]
+const lynis = security.match(/const getActionableCount = [\s\S]*?(?=const generatePrintableReport)/)[0]
 const diskLabel = storage.match(/const diskCountLabel = (.*)/)[1]
 const disk = system.match(/\{storageData.disk_count\} \{(.*)\}/)[1]
 const running = source => source.match(/\{(t\(getCountFormKey\(.*\))\}/)[1]
 const render = new Function("provider", "language", "t", compile(`
-  const { getCountFormKey, getDiskCountKey } = provider
+  const { getCountFormKey, getDiskCountKey, getNestedCountKey } = provider
+  ${uptime}
+  ${cores}
+  ${securityText}
+  ${lynis}
   const diskCountLabel = ${diskLabel}
   function counts(count: number) {
     const storageData = { disk_count: count }, vmStats = { running: count }, running = count
     return [${disk}, diskCountLabel(count), ${running(system)}, ${running(guests)}]
   }
-`) + "\nreturn counts")
+`) + "\nreturn Object.assign(counts, { formatSystemUptime, formatCoreCount, lynisCountText })")
 
 const provider = compile(read("lib/i18n/provider.tsx"))
 function labels(language, messages = catalogs) {
@@ -46,6 +55,39 @@ check(ru, 22, "диска", "Запущено: 22")
 check(ru, 12, "дисков", "Запущено: 12")
 check(labels("de"), 2, "Laufwerke", "2 laufen")
 
+// Check every shipped translation directly so a fallback cannot hide a missing form.
+const groups = ["tests", "warnings", "suggestions", "testsExecuted", "actionableWarnings", "actionableSuggestions"]
+for (const [locale, messages] of Object.entries(catalogs)) {
+  const rules = new Intl.PluralRules(locale)
+  const { formatSystemUptime, formatCoreCount, lynisCountText } = labels(locale)
+  const days = messages.overview.uptimeDuration
+  const cores = messages.vmLxc.coreCount
+  const counts = messages.securityPage.lynis.counts
+  const dayKeys = { one: "dayOne", few: "dayFew", many: "dayMany" }
+  for (const [form, day] of Object.entries(dayKeys)) {
+    assert.match(days[day], /\{count\}/, `${locale} uptime ${day}`)
+    assert.match(cores[form], /\{count\}/, `${locale} cores ${form}`)
+    for (const key of groups) assert.match(counts[key][form], /\{count\}/, `${locale} Lynis ${key} ${form}`)
+  }
+  assert.equal(formatSystemUptime(" 03:05:00 "), "03:05:00")
+  assert.equal(formatSystemUptime(""), messages.app.unknown)
+  for (const n of [0, 1, 2, 3, 4, 5, 11, 12, 14, 21, 22, 24, 25, 101, 111, 112, 114, 121, 122]) {
+    const category = rules.select(n)
+    const form = category === "other" ? "many" : category
+    const text = value => value.replace("{count}", String(n))
+    const duration = `${n} ${n === 1 ? "day" : "days"}, 03:05:00`
+    assert.equal(formatSystemUptime(duration), `${text(days[dayKeys[form]])}, 03:05:00`, `${locale} uptime ${n}`)
+    assert.equal(formatCoreCount(n), text(cores[form]), `${locale} cores ${n}`)
+    for (const key of groups) assert.equal(lynisCountText(key, n), text(counts[key][form]), `${locale} Lynis ${key} ${n}`)
+  }
+}
+assert.equal(ru.formatSystemUptime("21 days, 03:05"), "21 день, 03:05")
+assert.equal(ru.formatCoreCount(22), "22 ядра")
+assert.equal(ru.lynisCountText("tests", 2), "2 проверки")
+assert.equal(ru.lynisCountText("suggestions", 5), "5 рекомендаций")
+assert.match(ru.lynisCountText("actionableWarnings", 12), /^12 предупреждений,/)
+assert.match(ru.lynisCountText("actionableSuggestions", 25), /^25 рекомендаций,/)
+
 // Missing optional forms keep the local plural and the unsuffixed running message.
 // An entirely missing translation uses English, with English plural rules.
 const partial = { diskPlural: "local plural", runningCount: "{count} local" }
@@ -56,5 +98,8 @@ check(local, 21, "local plural", "21 local")
 for (const locale of ["sk", "ru"]) {
   const missing = labels(locale, { ...catalogs, [locale]: {} })
   for (const n of [0, 1, 3, 21, 22]) assert.deepEqual(missing(n), en(n))
+  assert.equal(missing.formatSystemUptime("21 days, 03:05"), "21 days, 03:05")
+  assert.equal(missing.formatCoreCount(22), "22 cores")
+  assert.equal(missing.lynisCountText("tests", 21), en.lynisCountText("tests", 21))
 }
-console.log("PASS Monitor disk labels, running counts and missing-form fallbacks")
+console.log("PASS Monitor disks, running counts, uptime, cores, Lynis and missing-form fallbacks")
