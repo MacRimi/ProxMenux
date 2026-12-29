@@ -8,11 +8,12 @@ import { configLines, copyChanges, copyMatches, keepTabs, replaceInCopy, preview
 import { OptionSelect } from "./option-select"
 import { Button } from "./ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "./ui/dialog"
+import { PbsInstance, PbsPreview } from "./lxc-pbs-preview"
 import { Input } from "./ui/input"
 import { journalExport } from "../lib/lxc-file-search"
 
 type GuestFile = { key: string, path: string }
-type Listing = { instance: string, files: GuestFile[], configEditor?: boolean }
+type Listing = { instance: string, files: GuestFile[], configEditor?: boolean, created?: number }
 
 // Group only the fixed sources in the listing. Opening a directory never
 // asks the host or the guest for a path. journalctl stays at the root.
@@ -469,6 +470,11 @@ function CopyEditor({ text, path, download, config, tabs }: {
           <Button variant="outline" disabled={result == null || result === copy}
             onClick={() => { if (result != null) changeCopy(result) }}>{t("vmLxc.files.replace")}</Button>
         </div>
+        {config && !saving && !saveError && copy === text && !comparing &&
+          <PbsPreview vmid={config.vmid} path={path} text={text} onLoad={value => {
+            changeCopy(value)
+            setComparing(copyChanges(text, value) !== null)
+          }} />}
         {!comparing && result === null && <p role="alert">{t("vmLxc.files.replace")} · {t("vmLxc.files.tooLong")}</p>}
         {changes === null && <p role="alert">{t("vmLxc.files.compareLimit")}</p>}
         {changes && (
@@ -829,6 +835,7 @@ export function LxcFilesPanel({ vmid, vmJournal = false }: { vmid: number, vmJou
 
   const file = listing?.files.find(entry => entry.key === active)
   return (
+    <PbsInstance.Provider value={listing}>
     <div className="min-w-0 space-y-3">
       <div className="flex items-center justify-between gap-2">
         <p className="text-sm text-muted-foreground">{t(vmJournal ? "vmLxc.files.vmHint" : "vmLxc.files.hint")}</p>
@@ -870,6 +877,7 @@ export function LxcFilesPanel({ vmid, vmJournal = false }: { vmid: number, vmJou
           </div>
         </div>}
     </div>
+    </PbsInstance.Provider>
   )
 }
 

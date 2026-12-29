@@ -215,6 +215,14 @@ def preview(vmid, key=None, instance=None):
         listing = {"instance": current, "files": sources}
         if "config-editor" in present and _editable(vmid):
             listing["configEditor"] = True
+            # Hide snapshots predating this VMID's current owner. This is
+            # only a display filter. Every read checks archived PVE metadata.
+            import guest_backup_archives as archives
+            try:
+                meta, _ = archives._settings((_CONFIG / f"{vmid}.conf").read_text())
+                listing["created"] = int(meta["ctime"])
+            except (OSError, KeyError, ValueError, archives.BackupArchiveError):
+                pass
         return listing
     if key == "journal":
         return journal_preview(output, vmid)
@@ -377,6 +385,95 @@ print(json.dumps(handle(), ensure_ascii=True))
 """
 
 
+# Reuse PVE's native PBS namespace, fingerprint and encryption handling.
+# Only stream a regular file. Do not mount the archive or unpack it on the host.
+_PBS_CLIENT = r"""
+use strict;
+use warnings;
+use PVE::Storage;
+use PVE::PBSClient;
+use JSON::PP qw(decode_json);
+use MIME::Base64 qw(decode_base64);
+my ($store, $volume, $file) = @{decode_json(<STDIN>)};
+my $cfg = PVE::Storage::config();
+my $scfg = PVE::Storage::storage_config($cfg, $store);
+die unless $scfg->{type} eq 'pbs';
+my (undef, $snap) = PVE::Storage::parse_volname($cfg, $volume);
+my $client = PVE::PBSClient->new($scfg, $store);
+my $path = "/root.pxar.didx$file";
+"""
+
+_PBS_LIST = _PBS_CLIENT + r"""
+my $rows = $client->file_restore_list($snap, $path, 0, {timeout => 10});
+print JSON::PP::encode_json($rows);
+"""
+
+_PBS_FILE = _PBS_CLIENT + r"""
+(my $dir = $path) =~ s!/[^/]+$!!;
+my $rows = $client->file_restore_list($snap, $dir, 0, {timeout => 10});
+# Split archives are requested as root.pxar.didx and listed as root.mpxar.didx.
+my @matches = grep { decode_base64($_->{filepath}) =~ m!\Aroot\.m?pxar\.didx\Q$file\E\z! } @$rows;
+die unless @matches == 1 && $matches[0]->{type} eq 'f';
+my $size = $matches[0]->{size};
+die unless defined($size) && $size =~ /\A[0-9]+\z/ && $size <= 65536;
+# The client writes diagnostics on stdout and opens its output path separately.
+# Give it a duplicate of the bounded pipe and route diagnostics to stderr.
+print "$size\n";
+open my $out, '>&', \*STDOUT or die;
+open STDOUT, '>&', \*STDERR or die;
+$client->file_restore_extract('/proc/self/fd/' . fileno($out), $snap, $path, 0, 0);
+"""
+
+
+def _pbs_store(vmid, volume):
+    import guest_backup_archives as archives
+
+    store = volume.partition(":")[0]
+    if (not archives.STORAGE_RE.fullmatch(store) or not re.fullmatch(
+            rf"backup/ct/{vmid}/[0-9]{{4}}-[0-9]{{2}}-[0-9]{{2}}T[0-9]{{2}}:[0-9]{{2}}:[0-9]{{2}}Z",
+            volume.partition(":")[2])):
+        raise ValueError
+    return store
+
+
+def _pbs_read(store, volume, path, *, directory=False):
+    import os
+
+    script = _PBS_LIST if directory else _PBS_FILE
+    with os.fdopen(os.memfd_create("pbs-config"), "w+b") as source:
+        source.write(json.dumps([store, volume, path]).encode())
+        source.seek(0)
+        output = bounded_run(["/usr/bin/perl", "-e", script], time.monotonic() + 25,
+                             max_seconds=25, output_bytes=OUTPUT_BYTES + 1024, stdin=source)
+    if directory:
+        return json.loads(output)
+    size, sep, text = output.partition("\n")
+    length = len(text.encode())
+    if not sep or size != str(length) or length > OUTPUT_BYTES or _plain(text) != text:
+        raise Unavailable
+    return text
+
+
+def _pbs_preview(vmid, data):
+    import guest_backup_archives as archives
+
+    if set(data) != {"action", "instance", "path", "volid"} or not isinstance(data["volid"], str):
+        raise ValueError
+    volume = data["volid"]
+    store = _pbs_store(vmid, volume)
+    # The editor validates /etc paths, the live instance and file safety.
+    request = dict(action="read", instance=data["instance"], path=data["path"])
+    before = config_file(vmid, request)
+    try:
+        archives._checked_settings(vmid, "lxc", store, volume, for_restore=True)
+        text = _pbs_read(store, volume, data["path"])
+    except (OSError, ValueError, ProbeError, archives.BackupArchiveError):
+        raise Unavailable from None
+    if config_file(vmid, request) != before:
+        raise Unavailable
+    return {"text": text}
+
+
 def _editable(vmid):
     """Offer the editor only on regular unprivileged containers. Recheck on every request."""
     try:
@@ -395,6 +492,8 @@ def config_file(vmid, data):
     import os
     if not isinstance(data, dict) or not 100 <= vmid <= 999999999:
         raise ValueError
+    if data.get("action") == "pbs":
+        return _pbs_preview(vmid, data)
     action, path = data.get("action"), data.get("path")
     fields = {"instance", "action", "path"}
     if action == "save":

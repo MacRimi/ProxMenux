@@ -227,6 +227,15 @@ async function respond({ requestId, request }) {
       text: "job: <b>vm-literal</b>", journal: [{ service: "job", priority: "4" }],
     }), "application/json")
   }
+  if (url.origin === origin && url.pathname === "/api/lxc/100/config-files" &&
+      request.method === "POST" && JSON.parse(request.postData).action === "pbs") {
+    const data = JSON.parse(request.postData)
+    if (data.volid.startsWith("same:")) return reply(200, JSON.stringify({ text: "initial\n" }), "application/json")
+    if (data.volid.startsWith("error:")) return reply(409, '{"error":"private detail"}', "application/json")
+    assert.deepEqual(data, {action: "pbs", instance: "fixture", path: "/etc/example/app.conf",
+      volid: "store:backup/ct/100/2026-01-02T03:04:05Z"})
+    return reply(200, JSON.stringify({ text: "updated\n" }), "application/json")
+  }
   if (url.origin === origin && url.pathname === "/api/lxc/100/config-files") {
     assert.equal(request.method, "POST")
     const data = JSON.parse(request.postData)
@@ -272,7 +281,7 @@ async function respond({ requestId, request }) {
     assert.equal(request.method, "GET")
     const key = url.searchParams.get("key")
     fileReads.push(key)
-    if (!key) return reply(200, JSON.stringify({ instance: "fixture", configEditor: true, files: [
+    if (!key) return reply(200, JSON.stringify({ instance: "fixture", configEditor: true, created: 100, files: [
       { key: "os", path: "/usr/lib/os-release" }, { key: "syslog", path: "/var/log/syslog" },
       { key: "journal", path: "journalctl" },
     ] }), "application/json")
@@ -1115,6 +1124,53 @@ async function verifyFilePreview() {
   await waitFor(`Boolean(${button("app.conf")})`)
   await click(button("app.conf"))
   await waitFor(`${draft}?.value === "initial\\n"`)
+  backupInventory = { vmid: 100, incomplete: true, backups: [
+    ...["store", "same", "error", "old"].map(storage => ({ storage, type: "lxc",
+      timestamp: storage === "old" ? 99 : 200, volid: storage + ":backup/ct/100/2026-01-02T03:04:05Z" })),
+    { storage: "other", type: "lxc", timestamp: 200, volid: "other:backup/ct/101/2026-01-02T03:04:05Z" },
+    { storage: "failed", type: "lxc", timestamp: 200, volid: "failed:backup/ct/100/2026-01-02T03:04:05Z", verification: "failed" },
+  ] }
+  await click(copyButton("Compare with PBS"))
+  const snapshot = copyButton("store · 2026-01-02T03:04:05Z")
+  await waitFor(`Boolean(${snapshot})`)
+  for (const storage of ["other", "failed", "old"]) {
+    assert.equal(await evaluate(`Boolean(${copyButton(storage + " · 2026-01-02T03:04:05Z")})`), false)
+  }
+  assert.equal(await evaluate(`${draft}.closest('[role=dialog]').innerText.includes('The backup list is incomplete')`), true)
+  assert.equal(backupRequests.at(-1), "1")
+  await click(copyButton("error · 2026-01-02T03:04:05Z"))
+  await waitFor("document.body.innerText.includes('Could not read the backup')")
+  assert.equal(await evaluate("document.body.innerText.includes('private detail')"), false)
+  await click(copyButton("same · 2026-01-02T03:04:05Z"))
+  await waitFor("document.body.innerText.includes('The file matches the open version')")
+  assert.equal(await evaluate(`${copyButton("Save")}.disabled`), true)
+  const selectFrom = async choice => {
+    const field = `${draft}.closest('[role=dialog]').querySelector('[role=combobox]')`
+    await evaluate(`(${field}).dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))`)
+    const item = `[...document.querySelectorAll('[role=option]')].find(item => item.textContent.trim() === ${JSON.stringify(choice)})`
+    await waitFor(`Boolean(${item})`)
+    await click(item)
+    await waitFor(`${field}.getAttribute('data-state') === 'closed'`)
+  }
+  await selectFrom("same:backup/ct/100/2026-01-02T03:04:05Z")
+  await waitFor(`${copyButton("same · 2026-01-02T03:04:05Z")}.disabled`)
+  await click(snapshot)
+  await waitFor(`${comparison}?.textContent.includes("-1 initial") && ${comparison}?.textContent.includes("+1 updated")`)
+  assert.equal(await evaluate(`${draft}.value`), "initial\n")
+  assert.equal(await evaluate(`${copyButton("Save")}.disabled`), true)
+  await selectFrom("Open file")
+  await waitFor(`!${comparison}`)
+  await click(snapshot)
+  await waitFor(`${comparison}?.textContent.includes("updated")`)
+  assert.deepEqual(configRequests, ["list", "list", "read"])
+  await click(copyButton("Edit copy"))
+  assert.equal(await evaluate(`${draft}.value`), "updated\n")
+  assert.equal(await evaluate(`Boolean(${copyButton("Compare with PBS")})`), false)
+  backupInventory = undefined
+  await evaluate("window.confirm = () => false")
+  await click(copyButton("Save"))
+  assert.deepEqual(configRequests, ["list", "list", "read"])
+  await setDraftField("Edit copy", "initial\n")
   assert.equal(await evaluate(`${copyButton("Save")}.disabled`), true)
   const paint = `${draft}.previousElementSibling`
   const sample = "[demo]\n# <b>literal</b>\nport = 1234\n" + "line\n".repeat(60) + "x".repeat(300)
