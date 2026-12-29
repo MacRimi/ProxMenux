@@ -193,7 +193,9 @@ def install(source, installed, target, version):
             try:
                 _finish_channel_change(source, target, version, preferences, before)
             except (OSError, ValueError, RuntimeError) as error:
-                print(f'{error}. Retry from Settings > Change Release Channel in the console.', file=sys.stderr)
+                print(error, file=sys.stderr)
+                if target == 'stable':
+                    print('Retry from Settings > Change Release Channel in the console.', file=sys.stderr)
             # Even a failed installer may have already stopped the service.
             # Keep its original error if recovery fails as well.
             try:
