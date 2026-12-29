@@ -8647,6 +8647,7 @@
       "started": "Início estimado em {date}",
       "vzstart": "Tarefa de início do PVE",
       "vzreboot": "Tarefa de reinício do PVE",
+      "journalNoStop": "Falta a marca de paragem do journal no arranque anterior. Isto também pode acontecer após uma paragem forçada.",
       "nodeBoot": "Nó reiniciado",
       "note": "O contador OOM refere-se ao cgroup atual. As alterações comparam o mesmo VMID com a auditoria de referência. A coincidência com uma tarefa não comprova a causa do arranque."
     },

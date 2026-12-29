@@ -8647,6 +8647,7 @@
       "started": "Démarrage estimé le {date}",
       "vzstart": "Tâche de démarrage PVE",
       "vzreboot": "Tâche de redémarrage PVE",
+      "journalNoStop": "Aucune trace d’arrêt du journal à la fin de la session précédente. Un arrêt forcé peut aussi en être la cause.",
       "nodeBoot": "Hôte redémarré",
       "note": "Le compteur OOM concerne le cgroup actuel. La comparaison porte sur le même VMID dans l’audit de référence. La coïncidence avec une tâche ne prouve pas la cause du démarrage."
     },

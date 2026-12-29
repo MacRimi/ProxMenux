@@ -1089,6 +1089,9 @@ class LxcKernelTests(unittest.TestCase):
             if isinstance(self.services, Exception):
                 raise self.services
             return self.services
+        if args == list(activity._JOURNAL):
+            self.assertIn("--output-fields=MESSAGE_ID", args[-1])
+            return getattr(self, "journal", "")
         if args == list(audit_lxc._LYNIS):
             if isinstance(self.lynis, Exception):
                 raise self.lynis
@@ -1815,7 +1818,41 @@ class LxcKernelTests(unittest.TestCase):
             checks._lxc_partial_packages(self.ctx)
         self.assertNotIn("tls", self.ctx.lxc_activity["101"])
         self.assertEqual(self.ctx.lxc_activity["101"]["kills"], 0)
-        self.assertEqual(len([v for v in self.argv if "/usr/bin/env" in v]), 3)
+        self.assertEqual(len([v for v in self.argv if "/usr/bin/env" in v]), 4)
+        self.assertEqual(sum(cmd[-1] == activity._JOURNAL[-1] for cmd in self.argv), 1)
+        self.assertNotIn("journal_no_stop", self.ctx.lxc_activity["101"])
+
+    def test_activity_needs_contiguous_boot_records_to_note_a_missing_stop(self):
+        boot = "11111111-2222-3333-4444-555555555555"
+        rows = [{"__SEQNUM_ID": "a" * 32, "__SEQNUM": str(i + 100), "_BOOT_ID": "b" * 32}
+                for i in range(33)]
+        rows[-1].update(_BOOT_ID=boot.replace("-", ""), MESSAGE_ID=activity._JOURNAL_START)
+
+        def data(records):
+            return boot + "\n" + "".join(json.dumps(row) + "\n" for row in records)
+
+        def signal(text):
+            return activity._missing_stop(101, lambda *args: text, self.ctx._check_deadline)
+
+        self.journal = data(rows)
+        self.ctx.lxc_activity = {"101": None}
+        self.ctx.lxc_tls = set()
+        with patch.object(activity, "_instance", return_value=("instance", 456)), patch.object(
+                activity, "_start_info", return_value={}), patch.object(activity, "_kills", return_value=0):
+            checks._lxc_kernel_images(self.ctx)
+        self.assertIs(self.ctx.lxc_activity["101"]["journal_no_stop"], True)
+        self.assertNotIn(boot, json.dumps(self.ctx.lxc_activity))
+        for bad in (self.journal[:-1], data(rows[1:]), data(rows[:-1]), self.journal + "extra\n",
+                    self.journal.replace('{', '{"__SEQNUM":"1",', 1),
+                    self.journal.replace("__SEQNUM", "noSeqNum"),
+                    self.journal.replace(boot, "0" * 36), self.journal.replace("11111111-", "11111112-"),
+                    self.journal.replace(activity._JOURNAL_START, "c" * 32)):
+            self.assertFalse(signal(bad))
+        for change in ({"MESSAGE_ID": activity._JOURNAL_STOP}, {"__SEQNUM": "99"},
+                       {"__SEQNUM_ID": "c" * 32}, {"_BOOT_ID": "d" * 32}, {"MESSAGE_ID": ["unknown"]}):
+            self.assertFalse(signal(data([*rows[:20], {**rows[20], **change}, *rows[21:]])))
+        with patch.object(audit_lxc.native, "bounded_run", side_effect=activity.ProbeError("timeout")):
+            self.assertFalse(activity._missing_stop(101, audit_lxc._read, self.ctx._check_deadline))
 
     def test_activity_expiry_and_fixed_guest_command(self):
         deadline = self.ctx._check_deadline
@@ -1850,8 +1887,8 @@ class LxcKernelTests(unittest.TestCase):
         with patch.object(activity, "_instance", side_effect=[("one", 123), ("two", 456), None]), patch.object(
                 activity, "_start_info", return_value={}), patch.object(
                 activity, "_kills", return_value=None):
-            for _ in range(2):
-                self.assertIsNone(activity.sample(101, "", self.fail, False, self.ctx._check_deadline))
+            self.assertIsNone(activity.sample(101, "", audit_lxc._read, False, self.ctx._check_deadline))
+            self.assertIsNone(activity.sample(101, "", self.fail, False, self.ctx._check_deadline))
         with patch.object(activity.guest_exec, "status", return_value=(True, "123")), patch.object(
                 Path, "read_bytes", return_value=b"123 (a) b) S " + b"0 " * 18 + b"456 789"):
             self.assertEqual(activity._instance(101, self.ctx._check_deadline),
