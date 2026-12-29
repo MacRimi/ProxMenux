@@ -317,7 +317,7 @@ class StackMembers(unittest.TestCase):
     def check(self, members, own=None):
         own = own or {"update_available": False, "latest_digest": INSTALLED, "installed_digest": INSTALLED}
         metas = {121: {"role": "database"}, 122: {"role": "cache"}}
-        with patch.object(lxc_apps, "_oci_image_versions", side_effect=lambda vmid, known=None: members[vmid]), \
+        with patch.object(lxc_apps, "_oci_image_versions", side_effect=lambda vmid, known=None, stack=None: members[vmid]), \
                 patch.object(lxc_apps, "_oci_instance_meta", side_effect=lambda vmid: metas.get(vmid)):
             return lxc_apps._oci_with_members(120, self.PRIMARY, own, {})
 
