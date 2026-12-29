@@ -35,6 +35,10 @@ class RuntimeCatalogTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
+        # Rendering a template otherwise consults the installed Monitor's settings.
+        hostname = mock.patch.object(notification_templates, "_get_hostname", return_value="pve01")
+        hostname.start()
+        cls.addClassCleanup(hostname.stop)
         cls.catalogs = {}
         for language in cls.RUNTIME_LANGUAGES:
             path = APPIMAGE_DIR / "messages" / language / "common.json"
@@ -412,13 +416,16 @@ class RuntimeCatalogTests(unittest.TestCase):
 
         manager = notification_manager.NotificationManager()
         manager._config = {"notification_language": "sk"}
-        rows = [(1, "cpu_high", "resources", 0, "pve01: Vysoké využitie CPU", "body")]
+        # Digests use the node's local clock, independently of the notification language.
+        rows = [
+            (1, "cpu_high", "resources", datetime(2026, 1, 15, 23, 59).timestamp(), "pve01: Vysoké využitie CPU", "body"),
+            (2, "cpu_high", "resources", datetime(2026, 1, 16, 0, 3).timestamp(), "pve01: Vysoké využitie CPU", "body"),
+        ]
         digest = manager._compose_digest_body(rows)
         self.assertIn("udalostí INFO zoskupených podľa kategórie", digest)
-        self.assertIn("Zdroje", digest)
+        self.assertIn("Zdroje: 2\n  • 23:59  Vysoké využitie CPU\n  • 00:03  Vysoké využitie CPU", digest)
         rich_digest = manager._compose_digest_body(rows, use_icons=True)
-        self.assertIn("📊 Zdroje: 1", rich_digest)
-        self.assertIn("• 🔥 01:00  Vysoké využitie CPU", rich_digest)
+        self.assertIn("📊 Zdroje: 2\n  • 🔥 23:59  Vysoké využitie CPU\n  • 🔥 00:03  Vysoké využitie CPU", rich_digest)
         title, body, caption = manager._build_test_message(False, False, "groq / sk")
         self.assertEqual(title, "Test ProxMenux")
         self.assertIn("Vitajte", body)
