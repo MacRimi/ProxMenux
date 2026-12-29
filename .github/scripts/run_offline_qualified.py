@@ -81,6 +81,7 @@ PYTHON_FILES = (
     "AppImage/scripts/tests/test_lxc_files.py",
     "AppImage/scripts/tests/test_lxc_remove.py",
     "AppImage/scripts/tests/test_monitor_listen.py",
+    "AppImage/scripts/tests/test_http_server_gevent.py",
     "AppImage/scripts/tests/test_journal_context_no_shell.py",
     "AppImage/scripts/tests/test_notification_delivery_dedup.py",
     "AppImage/scripts/tests/test_notification_evidence.py",
