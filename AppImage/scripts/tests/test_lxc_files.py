@@ -150,6 +150,22 @@ class PreviewTests(unittest.TestCase):
         self.probe.return_value = json.dumps(dict(row, MESSAGE="No I/O errors"))
         self.assertEqual(self.client.get(url).json["journal"], [{"service": "kernel", "priority": "3"}])
 
+    def test_journal_marks_the_block_errors_of_older_kernels_and_ext4(self):
+        marked = [
+            "print_req_error: I/O error, dev sda, sector 2048",
+            "print_req_error: I/O error, dev sda, sector 2048 flags 80700",
+            "critical medium error, dev sda, sector 2048 op 0x0:(READ) flags 0x80700 phys_seg 1 prio class 0",
+            "Buffer I/O error on device sda1, logical block 5",
+        ]
+        plain = [
+            "critical target error, dev sda, sector 2048 op 0x3:(DISCARD) flags 0x800 phys_seg 1 prio class 0",
+            "print_req_error: I/O error, dev sda, sector 2048 flags",
+        ]
+        self.probe.return_value = "\n".join(json.dumps({"_TRANSPORT": "kernel", "PRIORITY": "3", "MESSAGE": message})
+                                            for message in marked + plain)
+        journal = self.client.get(URL + "?key=journal&instance=token").json["journal"]
+        self.assertEqual([item.get("ioError", False) for item in journal], [True] * len(marked) + [False] * len(plain))
+
     def test_journal_context_matches_only_local_guest_tasks_and_real_timestamps(self):
         self.index.write_bytes(task("vzstart") + task("qmstart") + task(vmid=3010)
                                + task(vmid="") + task("other") + task(start=1021, end=999)

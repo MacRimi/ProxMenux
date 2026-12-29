@@ -62,12 +62,12 @@ if [ -x /usr/bin/python3 ]; then echo config-editor; fi
 """
 JOURNAL = ["/usr/bin/journalctl", "--no-pager", "--quiet", "--output=json", "--lines=200",
             "--output-fields=MESSAGE,PRIORITY,_SYSTEMD_UNIT,UNIT,SYSLOG_IDENTIFIER,_TRANSPORT"]
-# Linux block request and buffer errors. Match the complete MESSAGE, never a
+# Linux block request and buffer errors, as kernels since 4.9 write them. Match the complete MESSAGE, never a
 # service label or a title such as "Disk I/O and errors".
 _BLOCK_IO_ERROR = re.compile(
-    r"(?:blk_update_request: )?I/O error, dev [A-Za-z0-9_.-]+, sector [0-9]+"
-    r"(?: op 0x[0-9a-f]+:\([A-Z_]+\) flags 0x[0-9a-f]+ phys_seg [0-9]+ prio class [0-9]+)?"
-    r"|Buffer I/O error on dev [A-Za-z0-9_.-]+, logical block [0-9]+"
+    r"(?:(?:blk_update_request|print_req_error): )?(?:I/O|critical medium) error, dev [A-Za-z0-9_.-]+, sector [0-9]+"
+    r"(?: flags [0-9a-f]+| op 0x[0-9a-f]+:\([A-Z_]+\) flags 0x[0-9a-f]+ phys_seg [0-9]+ prio class [0-9]+)?"
+    r"|Buffer I/O error on dev(?:ice)? [A-Za-z0-9_.-]+, logical block [0-9]+"
     r"(?:, (?:async page read|lost (?:sync|async) page write))?"
 )
 _READ = _CHECK + """
