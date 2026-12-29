@@ -78,8 +78,9 @@ def newest_lines(command, limit, timeout=120):
     return list(collections.deque(_journal_lines(command, timeout), maxlen=limit))
 
 
-def count_entries(command, timeout=30):
-    """Count complete journal records in one pass without retaining messages."""
+def count_entries(command, timeout=120):
+    """Count complete journal records in one pass without retaining messages.
+    A journal of several GB takes more than a minute; the rows do not wait."""
     total = errors = warnings = 0
     with closing(_journal_lines(command, timeout)) as lines:
         for line in lines:
