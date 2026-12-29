@@ -1730,6 +1730,7 @@
       "editCopy": "Upraviť kópiu",
       "browse": "Prehľadávať /etc",
       "configHint": "Len pre neprivilegované LXC s Pythonom 3. Celé súbory UTF-8 do 64 KiB (.conf, .cfg, .ini, .toml). Pri každom uložení sa vytvorí záloha v /root. Služby sa nereštartujú.",
+      "filterFolder": "Filtrovať názvy v tomto priečinku",
       "configError": "Cestu nemožno otvoriť. Skontrolujte kontajner, Python 3, typ súboru a oprávnenia.",
       "confirmSave": "Nahradiť {path} ako root v CT {vmid}?",
       "saved": "Uložené. Predchádzajúca verzia je v {backup}.",

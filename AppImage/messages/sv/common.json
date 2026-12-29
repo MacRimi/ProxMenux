@@ -1509,6 +1509,7 @@
       "editCopy": "Redigera kopia",
       "browse": "Bläddra i /etc",
       "configHint": "Endast för oprivilegierade LXC med Python 3. Hela UTF-8-filer upp till 64 KiB (.conf, .cfg, .ini, .toml). Varje gång du sparar skapas en säkerhetskopia i /root. Tjänsterna startas inte om.",
+      "filterFolder": "Filtrera namn i den här mappen",
       "configError": "Kan inte öppna sökvägen. Kontrollera containern, Python 3, filtypen och behörigheterna.",
       "confirmSave": "Ersätt {path} som root i CT {vmid}?",
       "saved": "Sparat. Den tidigare versionen finns i {backup}.",

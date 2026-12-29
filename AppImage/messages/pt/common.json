@@ -1509,6 +1509,7 @@
       "editCopy": "Editar cópia",
       "browse": "Explorar /etc",
       "configHint": "Apenas LXC sem privilégios com Python 3. Arquivos UTF-8 completos de até 64 KiB (.conf, .cfg, .ini, .toml). Cada alteração salva cria um backup em /root sem reiniciar os serviços.",
+      "filterFolder": "Filtrar nomes nesta pasta",
       "configError": "Não foi possível abrir o caminho. Verifique o contêiner, o Python 3, o tipo de arquivo e as permissões.",
       "confirmSave": "Substituir {path} como root no CT {vmid}?",
       "saved": "Alterações salvas. A versão anterior está em {backup}.",
