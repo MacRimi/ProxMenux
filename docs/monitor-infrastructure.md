@@ -1,6 +1,6 @@
 # Read-only infrastructure
 
-Open the node selector and choose **Infrastructure** as a signed-in PVE administrator. The local PVE cluster is read once per refresh. The time shown is when Monitor read the snapshot, not the timestamp of every PVE metric. Missing values appear as dashes. The OCI label comes from the LXC tag. Known templates are omitted and each source is limited to 2,000 guests.
+Open the node selector and choose **Infrastructure** as a signed-in PVE administrator. The entry appears on the nodes of a cluster, and on a standalone host once its `/etc/proxmenux/infrastructure.json` has a valid installation ID. The local PVE cluster is read once per refresh. The time shown is when Monitor read the snapshot, not the timestamp of every PVE metric. Missing values appear as dashes. The OCI label comes from the LXC tag. Known templates are omitted and each source is limited to 2,000 guests.
 
 ## Optional standalone Monitors
 
@@ -40,7 +40,7 @@ On A, add B:
 }
 ```
 
-The optional `ca` path points to a trusted CA certificate on A. Omit it for system trust. Use DNS names or IPv4, without a scheme, user, path or query. Use distinct peer names and installation IDs. A malformed peer list or more than 20 peers disables remote collection. These files contain secrets and must be protected in backups.
+The optional `ca` path points to a trusted CA certificate on A. For a certificate signed by B's own Proxmox VE, copy `/etc/pve/pve-root-ca.pem` from B. Omit it for system trust. Use DNS names or IPv4, without a scheme, user, path or query. Use distinct peer names and installation IDs. A malformed peer list or more than 20 peers disables remote collection. These files contain secrets and must be protected in backups.
 
 ## Choose a source
 
@@ -92,6 +92,9 @@ use a root-approved target without a token:
    its credential. Manual grants remain managed through the root file.
    Changes to a target's address, CA path or ID require unlinking and
    pairing again. Keep aliases and IDs unique across peers and targets.
+
+**Access activity** records each code created or used, pairing, revocation and
+unlinking, without the code or the token.
 
 The root-only `monitor-pairings.sqlite` next to the configuration holds
 outgoing credentials and hashes of incoming grants. Protect its backups.

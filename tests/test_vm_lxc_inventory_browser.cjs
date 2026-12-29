@@ -641,7 +641,7 @@ async function respond({ requestId, request }) {
     "/api/health": { status: "OK", health: { status: "OK", details: {} } },
     "/api/system": { hostname: "fixture", platform: "pve", cpu_cores: 8, memory_total: 32, memory_used: 5, memory_usage: 16, load_average: [0, 0, 0] },
     "/api/system-info": { hostname: "fixture", uptime: "1d", product: "pve" },
-    "/api/monitor-links": { infrastructure: !isAdmin && accessMode === "password", self: { name: "fixture", product: "pve" }, links: [] },
+    "/api/monitor-links": { infrastructure: accessMode === "password", self: { name: "fixture", product: "pve" }, links: [] },
     "/api/vms": guests,
     "/api/backups/storages": [],
     "/api/security/firewall/status": { success: true, pve_firewall_installed: true, pve_firewall_active: true,

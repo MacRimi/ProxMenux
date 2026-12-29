@@ -3,6 +3,7 @@
 import http.client
 import sqlite3
 
+import access_log
 from auth_manager import PLUGIN_PREFIX
 from flask import Blueprint, g, jsonify, request
 import monitor_links
@@ -50,9 +51,13 @@ def _limit(data, scope):
 @require_auth
 def list_links():
     links = monitor_links.cached_links(include_hidden=request.args.get("all") == "1")
-    _, scopes = _access()
+    admin, scopes = _access()
+    # A standalone host that shares nothing has no other infrastructure to show.
+    members = monitor_links.pve_mirror.read_members() if admin else None
+    cluster = len((members or {}).get("nodelist") or {}) > 1
+    show = bool(scopes) or cluster or admin and monitor_peers.configured()
     # Do not put an account-specific flag in the shared snapshot.
-    return jsonify(dict(links, infrastructure=True) if scopes else links)
+    return jsonify(dict(links, infrastructure=True) if show else links)
 
 
 @monitor_links_bp.route("/api/monitor-links/infrastructure")
@@ -100,9 +105,16 @@ def _pair_request(redeem):
         if not members or members.get("nodelist"):
             return jsonify(error="standalone_required"), 409
     try:
-        return jsonify(monitor_peers.redeem(payload) if redeem else monitor_peers.change(payload))
+        result = monitor_peers.redeem(payload) if redeem else monitor_peers.change(payload)
     except (OSError, ValueError, TypeError, RecursionError, sqlite3.Error, http.client.HTTPException):
         return jsonify(error="pairing_failed"), 409
+    # Never record the code or the token.
+    if redeem:
+        access_log.record("monitor.redeem")
+    else:
+        access_log.record("monitor." + payload["action"], g.identity["username"], payload["name"],
+                          {"scope": payload["scope"]} if payload["action"] == "issue" else None)
+    return jsonify(result)
 
 
 @monitor_links_bp.route("/api/monitor-links/pairing", methods=["POST"])

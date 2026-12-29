@@ -9971,7 +9971,7 @@
     "pending": "En attente",
     "revoke": "Révoquer",
     "confirmRevoke": "Révoquer l’accès en lecture de {name} ?",
-    "receive": "Pour consulter les données distantes, sélectionnez un Monitor lié de confiance et saisissez son code.",
+    "receive": "Pour consulter les données d’un autre Monitor, root doit d’abord l’autoriser dans /etc/proxmenux/infrastructure.json. Sélectionnez-le ensuite ici et saisissez son code.",
     "target": "Choisir un Monitor",
     "code": "Code d’association",
     "pair": "Associer",
@@ -10100,6 +10100,13 @@
       },
       "app_watch": {
         "adopted": "Enregistrements d'applications repris du conteneur"
+      },
+      "monitor": {
+        "issue": "Code d’association de Monitor créé",
+        "pair": "Monitor associé",
+        "revoke": "Accès du Monitor révoqué",
+        "unlink": "Monitor dissocié",
+        "redeem": "Code d’association de Monitor utilisé"
       }
     },
     "methods": {
@@ -10116,7 +10123,10 @@
     },
     "scopes": {
       "read_only": "lecture seule",
-      "full_admin": "accès complet"
+      "full_admin": "accès complet",
+      "metrics": "Métriques du nœud",
+      "inventory": "Inventaire des VM et LXC",
+      "both": "Les deux"
     },
     "permissions": {
       "admin": "administrer",

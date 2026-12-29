@@ -9971,7 +9971,7 @@
     "pending": "Ausstehend",
     "revoke": "Widerrufen",
     "confirmRevoke": "Lesezugriff für {name} widerrufen?",
-    "receive": "Um Daten abzurufen, wählen Sie einen vertrauenswürdigen verknüpften Monitor und geben Sie seinen Code ein.",
+    "receive": "Um Daten eines anderen Monitors abzurufen, muss root ihn zuerst in /etc/proxmenux/infrastructure.json freigeben. Wählen Sie ihn danach hier aus und geben Sie seinen Code ein.",
     "target": "Monitor auswählen",
     "code": "Kopplungscode",
     "pair": "Koppeln",
@@ -10100,6 +10100,13 @@
       },
       "app_watch": {
         "adopted": "App-Registrierungen aus dem Container übernommen"
+      },
+      "monitor": {
+        "issue": "Monitor-Kopplungscode erstellt",
+        "pair": "Monitor gekoppelt",
+        "revoke": "Monitor-Zugriff widerrufen",
+        "unlink": "Monitor getrennt",
+        "redeem": "Monitor-Kopplungscode verwendet"
       }
     },
     "methods": {
@@ -10116,7 +10123,10 @@
     },
     "scopes": {
       "read_only": "schreibgeschützt",
-      "full_admin": "Vollzugriff"
+      "full_admin": "Vollzugriff",
+      "metrics": "Knotenmetriken",
+      "inventory": "VM- und LXC-Inventar",
+      "both": "Beides"
     },
     "permissions": {
       "admin": "verwalten",

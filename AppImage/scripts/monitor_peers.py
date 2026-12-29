@@ -1,6 +1,6 @@
 """One-way, opt-in inventory grants. Independent of ordinary Monitor links."""
 
-from contextlib import closing, contextmanager
+from contextlib import closing, contextmanager, suppress
 import hashlib
 import secrets
 import sqlite3
@@ -42,6 +42,19 @@ def _config():
             os.close(fd)
     except (OSError, ValueError, RecursionError):
         return {}
+
+
+def configured():
+    """Whether root set up this host to share or read data of other hosts."""
+    return _valid(_config().get("id"))
+
+
+def _tls_context(peer):
+    context = ssl.create_default_context(cafile=peer.get("ca"))
+    # Python 3.13 rejects a CA without keyUsage, as older Proxmox VE releases
+    # created it. The chain, the host name and the dates are still verified.
+    context.verify_flags &= ~ssl.VERIFY_X509_STRICT
+    return context
 
 
 def _valid(value, pattern=_TOKEN):
@@ -113,7 +126,8 @@ def _links(data):
     if not _enabled(data):
         return []
     with _store(data) as db:
-        if db is None:
+        # The file exists before its first committed write creates the table.
+        if db is None or not db.execute("SELECT 1 FROM sqlite_master WHERE name='links'").fetchone():
             return []
         return db.execute("SELECT * FROM links WHERE owner=? AND (expires=0 OR expires>?)",
                           (data["id"], int(time.time()))).fetchall()
@@ -137,8 +151,7 @@ def pairing():
 
 
 def _exchange(target, code):
-    context = ssl.create_default_context(cafile=target.get("ca"))
-    conn = http.client.HTTPSConnection(target["host"], target["port"], timeout=3, context=context)
+    conn = http.client.HTTPSConnection(target["host"], target["port"], timeout=3, context=_tls_context(target))
     with closing(conn):
         conn.connect()
         timer = threading.Timer(4, _stop, (conn.sock,))
@@ -179,7 +192,8 @@ def change(payload):
         target = _targets(data).get(name)
         if not target:
             raise ValueError
-        values = ("out", "", "", 0, _binding(target))
+        # Reserve capacity and the unique name before spending the remote code.
+        values = ("out", "", "", int(time.time()) + 120, _binding(target))
     elif action in ("revoke", "unlink") and set(payload) == {"action", "name", "revision"} and _valid(payload["revision"]):
         with _store(data, True) as db:
             if db.execute("DELETE FROM links WHERE owner=? AND direction=? AND name=? AND revision=?",
@@ -188,20 +202,27 @@ def change(payload):
         return {}
     else:
         raise ValueError
+    revision = secrets.token_hex(32)
     with _store(data, True) as db:
         if db.execute("SELECT count(*) FROM links WHERE owner=? AND direction=?",
                       (data["id"], values[0])).fetchone()[0] >= 20:
             raise ValueError
         db.execute("INSERT INTO links VALUES(?,?,?,?,?,?,?,?)",
-                   (data["id"], values[0], name, secrets.token_hex(32), *values[1:]))
-        # Reserve capacity and the unique name before spending the remote
-        # code. An interrupted exchange expires unless the first read arrives.
-        if action == "pair":
+                   (data["id"], values[0], name, revision, *values[1:]))
+    if action == "pair":
+        # No transaction stays open during the exchange. On the other host an
+        # interrupted one expires unless the first read arrives.
+        try:
             token = _exchange(target, payload["code"])
-            if _config() != data:
-                raise ValueError
-            db.execute("UPDATE links SET secret=? WHERE owner=? AND direction='out' AND name=?",
-                       (token, data["id"], name))
+            with _store(data, True) as db:
+                if db.execute("UPDATE links SET secret=?, expires=0 WHERE owner=? AND revision=?",
+                              (token, data["id"], revision)).rowcount != 1:
+                    raise ValueError
+        except BaseException:
+            # Allow a retry at once. If this fails too, the reservation expires.
+            with suppress(OSError, sqlite3.Error, ValueError), _store(data, True) as db:
+                db.execute("DELETE FROM links WHERE owner=? AND revision=?", (data["id"], revision))
+            raise
     return result
 
 
@@ -359,12 +380,11 @@ def read(name, *, reader_id=None):
     peer = peers().get(name)
     if reader_id is not None and (not peer or peer["id"] != reader_id):
         return None
-    if not peer or not _SLOTS.acquire(blocking=False):
+    if not peer or not _SLOTS.acquire(timeout=2):
         return None
     try:
         # Direct, verified TLS only. No proxy, redirects, cookies or user session.
-        context = ssl.create_default_context(cafile=peer.get("ca"))
-        conn = http.client.HTTPSConnection(peer["host"], peer["port"], timeout=3, context=context)
+        conn = http.client.HTTPSConnection(peer["host"], peer["port"], timeout=3, context=_tls_context(peer))
         timer = None
         try:
             conn.connect()

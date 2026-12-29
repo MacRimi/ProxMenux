@@ -2,8 +2,12 @@
 import importlib.util
 import json
 from pathlib import Path
+import shutil
+import ssl
+import subprocess
 import sys
 import tempfile
+import threading
 import types
 import unittest
 from unittest import mock
@@ -48,6 +52,7 @@ class MonitorLinksI18nTests(unittest.TestCase):
         # Import isolation keeps the real JWT module and other suites untouched.
         with mock.patch.dict(sys.modules, {"jwt_middleware": middleware, "auth_manager": auth_provider}):
             spec.loader.exec_module(routes)
+        self.record = self.enterContext(mock.patch.object(routes.access_log, "record"))
         self.provider = auth_provider
         self.middleware = middleware
         app = Flask(__name__)
@@ -124,6 +129,123 @@ class MonitorLinksI18nTests(unittest.TestCase):
         self.assertEqual(post(dict(revoke, revision=current["revision"])).status_code, 200)
         self.assertIsNone(peers.grant(header))
         self.assertEqual(json.loads(peers.CONFIG.read_text()), config)
+        # Only completed changes are recorded, without the code or the token.
+        self.assertEqual([call.args for call in self.record.call_args_list if call.args[0] != "access.refused"], [
+            ("monitor.issue", "fixture", "east", {"scope": "metrics"}),
+            ("monitor.redeem",),
+            ("monitor.revoke", "fixture", "east", None),
+        ])
+
+    def test_entry_is_offered_only_when_there_is_infrastructure_to_show(self):
+        self.enterContext(mock.patch.object(peers, "_OWNER", peers.os.geteuid()))
+        members = self.enterContext(mock.patch.object(links.pve_mirror, "read_members"))
+        self.enterContext(mock.patch.object(links, "cached_links", return_value={"links": []}))
+        def offered(role="admin"):
+            return self.send("GET", role=role).json.get("infrastructure", False)
+        for value in (None, {"nodename": "a", "nodelist": None}, {"nodename": "a", "nodelist": {"a": {}}}):
+            members.return_value = value
+            self.assertFalse(offered())
+        members.return_value = {"nodename": "a", "nodelist": {"a": {}, "b": {}}}
+        self.assertTrue(offered())
+        self.assertFalse(offered("reader"))
+        members.return_value = {"nodename": "a", "nodelist": None}
+        for config, expected in (({"id": "wrong"}, False), ({"id": "1" * 64}, True)):
+            peers.CONFIG.write_text(json.dumps(config))
+            peers.CONFIG.chmod(0o600)
+            self.assertEqual(offered(), expected)
+        self.assertFalse(offered("reader"))
+
+    def test_first_failed_pairing_keeps_manual_access_and_allows_a_retry(self):
+        config = self.enable_pairing()
+        config["peers"] = {"manual": {"id": "5" * 64, "host": "manual.test", "port": 8008, "token": "6" * 64}}
+        config["grants"] = {"north": {"scope": "both", "token": "7" * 64}}
+        peers.CONFIG.write_text(json.dumps(config))
+        request = dict(action="pair", name="west", code="3" * 64)
+
+        def usable():
+            self.assertEqual(peers.pairing()["targets"], ["west"])
+            self.assertEqual(peers.pairing()["outgoing"], [])
+            self.assertEqual(list(peers.peers()), ["manual"])
+            self.assertEqual(peers.grant("Bearer " + "7" * 64), ("1" * 64, "both"))
+        for error in (OSError, ValueError, peers.http.client.HTTPException):
+            with mock.patch.object(peers, "_exchange", side_effect=error), self.assertRaises(error):
+                peers.change(request)
+            usable()
+        # An empty file, as an interrupted first write leaves it, is no table yet.
+        store = peers.CONFIG.with_name("monitor-pairings.sqlite")
+        store.write_bytes(b"")
+        usable()
+        with mock.patch.object(peers, "_exchange", return_value="4" * 64):
+            self.assertEqual(peers.change(request), {})
+        self.assertEqual(sorted(peers.peers()), ["manual", "west"])
+
+    def test_pairing_does_not_block_other_changes_during_the_exchange(self):
+        config = self.enable_pairing()
+        request = dict(action="pair", name="west", code="3" * 64)
+
+        def exchange(*args):
+            self.assertNotIn("west", peers.peers())
+            peers.change(dict(action="issue", name="east", scope="metrics"))
+            return "4" * 64
+        with mock.patch.object(peers, "_exchange", side_effect=exchange):
+            peers.change(request)
+        self.assertEqual(peers.peers()["west"]["token"], "4" * 64)
+        self.assertEqual(peers.pairing()["incoming"][0]["name"], "east")
+        peers.change(dict(peers.pairing()["outgoing"][0], action="unlink"))
+
+        def withdrawn(*args):
+            # Root removes the approval while the other host answers.
+            peers.CONFIG.write_text(json.dumps(dict(config, targets={})))
+            return "4" * 64
+        with mock.patch.object(peers, "_exchange", side_effect=withdrawn), self.assertRaises(ValueError):
+            peers.change(request)
+        self.assertEqual(peers.peers(), {})
+        peers.CONFIG.write_text(json.dumps(config))
+        self.assertEqual(peers.peers(), {})
+
+    @unittest.skipUnless(shutil.which("openssl"), "openssl is required for TLS fixture generation")
+    def test_private_ca_without_key_usage_is_accepted_and_names_are_still_checked(self):
+        folder = self.path.parent
+        def openssl(*args):
+            subprocess.run(["openssl", *args], cwd=folder, check=True, capture_output=True)
+        # The CA that older Proxmox VE releases created: basicConstraints only.
+        (folder / "ca.cnf").write_text("[req]\ndistinguished_name=dn\nx509_extensions=ca\nprompt=no\n[dn]\nCN=PVE\n"
+                                       "[ca]\nbasicConstraints=critical,CA:TRUE\nsubjectKeyIdentifier=hash\n"
+                                       "authorityKeyIdentifier=keyid:always\n")
+        (folder / "leaf.ext").write_text("basicConstraints=CA:FALSE\nextendedKeyUsage=serverAuth\nsubjectAltName=IP:127.0.0.1\n"
+                                         "authorityKeyIdentifier=keyid\n")
+        for ca in ("ca", "other"):
+            openssl("req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2", "-config", "ca.cnf",
+                    "-keyout", ca + ".key", "-out", ca + ".pem")
+        openssl("req", "-newkey", "rsa:2048", "-nodes", "-subj", "/CN=node", "-keyout", "leaf.key", "-out", "leaf.csr")
+        openssl("x509", "-req", "-in", "leaf.csr", "-CA", "ca.pem", "-CAkey", "ca.key", "-set_serial", "7",
+                "-days", "2", "-extfile", "leaf.ext", "-out", "leaf.pem")
+        server = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        server.load_cert_chain(folder / "leaf.pem", folder / "leaf.key")
+        listener = peers.socket.create_server(("127.0.0.1", 0))
+        self.addCleanup(listener.close)
+
+        def accept():
+            while True:
+                try:
+                    client = listener.accept()[0]
+                except OSError:
+                    return
+                try:
+                    server.wrap_socket(client, server_side=True).close()
+                except OSError:
+                    client.close()
+        threading.Thread(target=accept, daemon=True).start()
+
+        def connect(ca, name="127.0.0.1"):
+            context = peers._tls_context({"ca": str(folder / ca)})
+            with peers.socket.create_connection(listener.getsockname(), timeout=5) as raw, \
+                    context.wrap_socket(raw, server_hostname=name):
+                return True
+        self.assertTrue(connect("ca.pem"))
+        for ca, name in (("ca.pem", "west.test"), ("ca.pem", "127.0.0.2"), ("other.pem", "127.0.0.1")):
+            with self.assertRaises(ssl.SSLCertVerificationError):
+                connect(ca, name)
 
     def test_pairing_deadline_and_simultaneous_redeem(self):
         from concurrent.futures import ThreadPoolExecutor

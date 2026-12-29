@@ -9971,7 +9971,7 @@
     "pending": "In attesa",
     "revoke": "Revoca",
     "confirmRevoke": "Revocare l’accesso in lettura di {name}?",
-    "receive": "Per leggere i dati remoti scegli un Monitor collegato affidabile e inserisci il codice.",
+    "receive": "Per leggere i dati di un altro Monitor, root deve prima autorizzarlo in /etc/proxmenux/infrastructure.json. Poi sceglilo qui e inserisci il suo codice.",
     "target": "Scegli Monitor",
     "code": "Codice di abbinamento",
     "pair": "Abbina",
@@ -10100,6 +10100,13 @@
       },
       "app_watch": {
         "adopted": "Registrazioni delle app riprese dal container"
+      },
+      "monitor": {
+        "issue": "Codice di abbinamento del Monitor creato",
+        "pair": "Monitor abbinato",
+        "revoke": "Accesso del Monitor revocato",
+        "unlink": "Monitor scollegato",
+        "redeem": "Codice di abbinamento del Monitor usato"
       }
     },
     "methods": {
@@ -10116,7 +10123,10 @@
     },
     "scopes": {
       "read_only": "sola lettura",
-      "full_admin": "accesso completo"
+      "full_admin": "accesso completo",
+      "metrics": "Metriche del nodo",
+      "inventory": "Inventario di VM e LXC",
+      "both": "Entrambi"
     },
     "permissions": {
       "admin": "amministrare",

@@ -9971,7 +9971,7 @@
     "pending": "Väntar",
     "revoke": "Återkalla",
     "confirmRevoke": "Återkalla läsåtkomst för {name}?",
-    "receive": "Välj en betrodd länkad Monitor och ange dess kod för att läsa fjärrdata.",
+    "receive": "För att läsa data från en annan Monitor måste root först godkänna den i /etc/proxmenux/infrastructure.json. Välj den sedan här och ange dess kod.",
     "target": "Välj Monitor",
     "code": "Parkopplingskod",
     "pair": "Parkoppla",
@@ -10100,6 +10100,13 @@
       },
       "app_watch": {
         "adopted": "Appregistreringar hämtade från containern"
+      },
+      "monitor": {
+        "issue": "Parkopplingskod för Monitor skapad",
+        "pair": "Monitor parkopplad",
+        "revoke": "Monitor-åtkomst återkallad",
+        "unlink": "Monitor frånkopplad",
+        "redeem": "Parkopplingskod för Monitor använd"
       }
     },
     "methods": {
@@ -10116,7 +10123,10 @@
     },
     "scopes": {
       "read_only": "skrivskyddat",
-      "full_admin": "full åtkomst"
+      "full_admin": "full åtkomst",
+      "metrics": "Nodmätvärden",
+      "inventory": "Inventering av VM och LXC",
+      "both": "Båda"
     },
     "permissions": {
       "admin": "administrera",

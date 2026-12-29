@@ -9070,6 +9070,13 @@
       },
       "app_watch": {
         "adopted": "Registro de apps tomado del contenedor"
+      },
+      "monitor": {
+        "issue": "Código de vinculación de Monitor creado",
+        "pair": "Monitor vinculado",
+        "revoke": "Acceso de Monitor revocado",
+        "unlink": "Monitor desvinculado",
+        "redeem": "Código de vinculación de Monitor usado"
       }
     },
     "methods": {
@@ -9086,7 +9093,10 @@
     },
     "scopes": {
       "read_only": "solo lectura",
-      "full_admin": "acceso completo"
+      "full_admin": "acceso completo",
+      "metrics": "Métricas del nodo",
+      "inventory": "Inventario de las VM y los LXC",
+      "both": "Ambos"
     },
     "permissions": {
       "admin": "administrar",
@@ -10087,7 +10097,7 @@
     "pending": "Pendiente",
     "revoke": "Revocar",
     "confirmRevoke": "¿Revocar el acceso de lectura de {name}?",
-    "receive": "Para consultar datos remotos, elige un Monitor de confianza ya añadido e introduce su código.",
+    "receive": "Para consultar los datos de otro Monitor, root debe autorizarlo antes en /etc/proxmenux/infrastructure.json. Después, elígelo aquí e introduce su código.",
     "target": "Elegir Monitor",
     "code": "Código de vinculación",
     "pair": "Vincular",

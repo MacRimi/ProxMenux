@@ -136,7 +136,7 @@ export function MonitorSwitcher({ nodeName, compact = false }: { nodeName: strin
   // The backend keeps the list ready, so the menu opens already filled.
   const { data, error, isLoading } = useSWR<MonitorLinks>("/api/monitor-links", fetcher, { revalidateOnFocus: false, refreshInterval: 300000 })
 
-  const canInspect = (capabilities.admin || data?.infrastructure === true) && (mode === "password" || mode === "proxmox") && data?.self.product === "pve"
+  const canInspect = data?.infrastructure === true && (mode === "password" || mode === "proxmox") && data?.self.product === "pve"
   const [origin, setOrigin] = useState<(Origin & { fresh?: boolean }) | null>(null)
   const [offerOrigin, setOfferOrigin] = useState(false)
   const [selected, setSelected] = useState<string[]>([])
@@ -618,10 +618,16 @@ function InfrastructureDialog({ admin, onClose }: { admin: boolean; onClose: () 
         async function collect() {
           while (!controller.signal.aborted && pending.length) {
             const name = pending.shift()!
-            const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(6000)])
+            const request = new AbortController()
+            const stop = () => request.abort()
+            // Longer than the server allows itself to reach one Monitor.
+            const timer = window.setTimeout(stop, 12000)
+            controller.signal.addEventListener("abort", stop)
             const report = await fetchApi<Infrastructure>(
-              `/api/monitor-links/infrastructure/${encodeURIComponent(name)}`, { signal }
+              `/api/monitor-links/infrastructure/${encodeURIComponent(name)}`, { signal: request.signal }
             ).catch(() => null)
+            window.clearTimeout(timer)
+            controller.signal.removeEventListener("abort", stop)
             if (!controller.signal.aborted) setReports(old => new Map(old).set(name, report))
           }
         }

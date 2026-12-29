@@ -10122,7 +10122,7 @@
     "pending": "Čaká sa",
     "revoke": "Odvolať",
     "confirmRevoke": "Odvolať prístup na čítanie pre {name}?",
-    "receive": "Na čítanie vzdialených údajov vyberte dôveryhodný prepojený monitor a zadajte jeho kód.",
+    "receive": "Na čítanie údajov z iného monitora ho musí root najprv povoliť v /etc/proxmenux/infrastructure.json. Potom ho tu vyberte a zadajte jeho kód.",
     "target": "Vybrať monitor",
     "code": "Párovací kód",
     "pair": "Spárovať",
@@ -10251,6 +10251,13 @@
       },
       "app_watch": {
         "adopted": "Registrácie aplikácií prevzaté z kontajnera"
+      },
+      "monitor": {
+        "issue": "Párovací kód monitora vytvorený",
+        "pair": "Monitor spárovaný",
+        "revoke": "Prístup monitora odvolaný",
+        "unlink": "Monitor odpojený",
+        "redeem": "Párovací kód monitora použitý"
       }
     },
     "methods": {
@@ -10267,7 +10274,10 @@
     },
     "scopes": {
       "read_only": "len na čítanie",
-      "full_admin": "úplný prístup"
+      "full_admin": "úplný prístup",
+      "metrics": "Metriky uzla",
+      "inventory": "Inventár VM a LXC",
+      "both": "Oboje"
     },
     "permissions": {
       "admin": "spravovať",

@@ -9379,6 +9379,13 @@
       },
       "app_watch": {
         "adopted": "App registrations taken from the container"
+      },
+      "monitor": {
+        "issue": "Monitor pairing code created",
+        "pair": "Monitor paired",
+        "revoke": "Monitor access revoked",
+        "unlink": "Monitor unlinked",
+        "redeem": "Monitor pairing code used"
       }
     },
     "methods": {
@@ -9395,7 +9402,10 @@
     },
     "scopes": {
       "read_only": "read-only",
-      "full_admin": "full access"
+      "full_admin": "full access",
+      "metrics": "Node metrics",
+      "inventory": "VM and LXC inventory",
+      "both": "Both"
     },
     "permissions": {
       "admin": "administer",
@@ -10396,7 +10406,7 @@
     "pending": "Pending",
     "revoke": "Revoke",
     "confirmRevoke": "Revoke read access for {name}?",
-    "receive": "To read remote data, select a trusted linked Monitor and enter its code.",
+    "receive": "To read data from another Monitor, root must first approve it in /etc/proxmenux/infrastructure.json. Then select it here and enter its code.",
     "target": "Select Monitor",
     "code": "Pairing code",
     "pair": "Pair",
