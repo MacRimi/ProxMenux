@@ -43,6 +43,7 @@ class MonitorLinksI18nTests(unittest.TestCase):
         # Import isolation keeps the real JWT module and other suites untouched.
         with mock.patch.dict(sys.modules, {"jwt_middleware": middleware}):
             spec.loader.exec_module(routes)
+        self.middleware = middleware
         app = Flask(__name__)
         app.register_blueprint(routes.monitor_links_bp)
         self.client = app.test_client()
@@ -65,6 +66,77 @@ class MonitorLinksI18nTests(unittest.TestCase):
         links.refresh.assert_not_called()
         links._probe.assert_not_called()
         self.assertEqual(self.path.read_bytes(), before)
+
+    def test_infrastructure_only_reads_local_inventory_as_signed_in_admin(self):
+        path = "/infrastructure"
+        with mock.patch.object(links.pbs_manager, "is_pbs_host", return_value=False) as pbs, \
+                mock.patch.object(links, "infrastructure") as collect:
+            for role, status in [(None, 401), ("reader", 403)]:
+                self.assertEqual(self.send("GET", path, role=role).status_code, status)
+            with mock.patch.object(self.middleware, "access_mode", return_value="open"), \
+                    mock.patch.object(self.middleware, "profile_for", return_value="admin"):
+                self.assertEqual(self.send("GET", path).status_code, 403)
+            self.assertEqual(self.send("GET", path + "?url=other").status_code, 400)
+            self.assertEqual(self.send("GET", path, {"node": "other"}).status_code, 400)
+            pbs.return_value = True
+            self.assertEqual(self.send("GET", path).status_code, 404)
+            collect.assert_not_called()
+
+    def test_infrastructure_minimal_projection_and_missing_metrics(self):
+        nodes = [{"type": "node", "node": "one", "status": "online", "cpu": .25,
+                  "mem": 0, "maxmem": 8192, "ip": "private", "level": "secret"},
+                 {"type": "node", "node": "two", "status": "offline"}]
+        guests = [{"type": "lxc", "vmid": 100, "node": "one", "name": "a\nb",
+                   "status": "running", "tags": "private;OCI;app", "lock": "backup"},
+                  {"type": "qemu", "vmid": 101, "node": "two", "tags": "oci"},
+                  {"type": "lxc", "vmid": 102, "node": "one", "tags": "not-oci"},
+                  {"type": "qemu", "vmid": 103, "node": "two", "template": 1}]
+        with mock.patch.object(links.pbs_manager, "is_pbs_host", return_value=False), \
+                mock.patch.object(links.pve_mirror, "cluster_resources_node", return_value=nodes), \
+                mock.patch.object(links.pve_mirror, "cluster_resources_vm", return_value=guests), \
+                mock.patch.object(links, "_load") as saved, mock.patch.object(links.time, "time", return_value=123.4):
+            response = self.send("GET", "/infrastructure")
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.headers["Cache-Control"], "no-store")
+            self.assertEqual(response.json, {
+                "version": 1, "sampledAt": 123, "truncated": False,
+                "nodes": [{"name": "one", "status": "online", "cpu": .25, "mem": 0, "maxmem": 8192},
+                          {"name": "two", "status": "offline", "cpu": None, "mem": None, "maxmem": None}],
+                "guests": [
+                    {"type": "lxc", "vmid": 100, "node": "one", "name": "ab", "status": "running", "oci": True},
+                    {"type": "qemu", "vmid": 101, "node": "two", "name": "", "status": "unknown", "oci": False},
+                    {"type": "lxc", "vmid": 102, "node": "one", "name": "", "status": "unknown", "oci": False},
+                ]})
+            self.assertEqual(self.send("GET", "/infrastructure").json, response.json)
+            saved.assert_not_called()
+            links._probe.assert_not_called()
+            links.refresh.assert_not_called()
+
+    def test_infrastructure_keeps_empty_partial_and_unavailable_distinct(self):
+        with mock.patch.object(links.pbs_manager, "is_pbs_host", return_value=False), \
+                mock.patch.object(links.pve_mirror, "cluster_resources_node", return_value=None) as nodes, \
+                mock.patch.object(links.pve_mirror, "cluster_resources_vm", return_value=[]) as guests:
+            def read():
+                return self.send("GET", "/infrastructure")
+
+            partial = read()
+            self.assertIsNone(partial.json["nodes"])
+            self.assertEqual(partial.json["guests"], [])
+            guests.side_effect = OSError("private")
+            failed = read()
+            self.assertEqual(failed.status_code, 503)
+            self.assertEqual(failed.json, {"error": "infrastructure_unavailable"})
+            self.assertEqual(failed.headers["Cache-Control"], "no-store")
+            nodes.return_value = [{"type": "node", "node": "one"}]
+            self.assertIsNone(read().json["guests"])
+            guests.side_effect = None
+            guests.return_value = [{"type": "lxc", "node": "one", "vmid": n} for n in range(100, 2101)]
+            guests.return_value[0]["template"] = 1
+            self.assertFalse(read().json["truncated"])
+            guests.return_value[0]["template"] = 0
+            restored = read()
+            self.assertTrue(restored.json["truncated"])
+            self.assertEqual(len(restored.json["guests"]), 2000)
 
     def test_validation_errors_preserve_english_status_and_have_stable_codes_without_effects(self):
         cases = [

@@ -9802,6 +9802,13 @@
     "datastoreType": "Datenspeicher"
   },
   "monitorLinks": {
+    "infrastructure": "Infrastruktur",
+    "scope": "Lokaler PVE-Knoten und sein Cluster. OCI steht für ein Tag. Verknüpfte Einzelknoten sind nicht enthalten.",
+    "searchInventory": "Nach Knoten, Name, Typ oder ID suchen",
+    "readAt": "Abgerufen um {time}",
+    "incomplete": "Unvollständiges Inventar",
+    "noMatches": "Keine Treffer",
+    "onlineCount": "Online",
     "groups": {
       "cluster": "Cluster",
       "standalone": "Eigenständige Knoten",

@@ -86,6 +86,8 @@ let backupInventory
 const backupRequests = []
 let accessMode = "password"
 let isAdmin = true
+let infrastructureState = "initial"
+let infrastructureReads = 0
 let sessionId
 let id = 0
 let buffer = ""
@@ -499,6 +501,25 @@ async function respond({ requestId, request }) {
     if (section === "status" && !lxc && firewallSettingsEditor && isAdmin) data.can_configure = true
     return json(200, { vmid: guest.vmid, type: guest.type, node: guest.node, ...data })
   }
+  if (url.pathname === "/api/monitor-links/infrastructure") {
+    assert.equal(request.method, "GET")
+    assert.equal(accessMode, "password")
+    assert.equal(isAdmin, true)
+    infrastructureReads++
+    if (infrastructureState === "failed") return reply(503, "{}", "application/json")
+    return reply(200, JSON.stringify({
+      version: 1, sampledAt: Math.floor(Date.now() / 1000), truncated: false,
+      nodes: infrastructureState === "partial" ? null : [
+        { name: "node-a", status: "online", cpu: 0.15, mem: 2 ** 31, maxmem: 2 ** 33 },
+        { name: "node-b", status: "online", cpu: 0, mem: 0, maxmem: 2 ** 32 },
+        { name: "node-c", status: "offline", cpu: null, mem: null, maxmem: null },
+      ],
+      guests: [
+        { name: "demo-cloud", type: "lxc", vmid: 811, node: infrastructureState === "initial" ? "node-a" : "node-b", status: "running", oci: true },
+        { name: "demo-build", type: "qemu", vmid: 822, node: "node-b", status: "stopped", oci: false },
+      ],
+    }), "application/json")
+  }
   const guestId = /^\/api\/vms\/(\d+)$/.exec(url.pathname)?.[1]
   const guest = guests.find(item => String(item.vmid) === guestId)
   const data = {
@@ -511,6 +532,7 @@ async function respond({ requestId, request }) {
     "/api/health": { status: "OK", health: { status: "OK", details: {} } },
     "/api/system": { hostname: "fixture", platform: "pve", cpu_cores: 8, memory_total: 32, memory_used: 5, memory_usage: 16, load_average: [0, 0, 0] },
     "/api/system-info": { hostname: "fixture", uptime: "1d", product: "pve" },
+    "/api/monitor-links": { self: { name: "fixture", product: "pve" }, links: [] },
     "/api/vms": guests,
     "/api/backups/storages": [],
     "/api/security/firewall/status": { success: true, pve_firewall_installed: true, pve_firewall_active: true,
@@ -1438,6 +1460,63 @@ async function verifyGuestFirewall() {
   console.log("Guest detail: stable dialog, header, main tabs, content and footer across VM and LXC sections")
 }
 
+async function verifyInfrastructure(allowed) {
+  const trigger = `[...document.querySelectorAll('button[aria-haspopup="menu"]')].find(el => el.getClientRects().length && el.textContent.includes("Node:"))`
+  const item = `[...document.querySelectorAll('[role=menuitem]')].find(el => el.textContent.trim() === 'Infrastructure')`
+  const escape = () => send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 })
+  const before = infrastructureReads
+  await waitFor(`Boolean(${trigger})`)
+  await evaluate(`(${trigger}).dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))`)
+  await waitFor(`document.querySelector('[role=menu]')?.textContent.includes('No other nodes yet')`)
+  assert.equal(await evaluate(`Boolean(${item})`), allowed)
+  assert.equal(infrastructureReads, before)
+  if (!allowed) {
+    await escape()
+    await waitFor("!document.querySelector('[role=menu]')")
+    return
+  }
+
+  await click(item)
+  const dialog = "document.querySelector('[role=dialog]')"
+  const row = name => `[...${dialog}?.querySelectorAll('li') ?? []].find(el => el.querySelector('strong')?.textContent === ${JSON.stringify(name)})?.textContent`
+  const refresh = `[...${dialog}.querySelectorAll('button')].find(el => el.textContent.trim() === 'Refresh')`
+  const search = labelled("Search by node, name, type or ID")
+  await waitFor(`Boolean(${search})`)
+  assert.match(await evaluate(row("node-a")), /CPU 15%.*RAM 2 \/ 8 GiB/)
+  assert.match(await evaluate(row("node-c")), /offline.*CPU —.*RAM — \/ — GiB/i)
+  assert.match(await evaluate(row("demo-cloud")), /node-a.*OCI 811/)
+  assert.match(await evaluate(row("demo-build")), /VM 822/)
+  for (const term of ["OCI", "811", "ClOuD", "node-a"]) {
+    await evaluate(`(() => {
+      const field = ${search}
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(field, ${JSON.stringify(term)})
+      field.dispatchEvent(new Event('input', { bubbles: true }))
+    })()`)
+    await waitFor(`${row("demo-cloud")} && !${row("demo-build")}`)
+  }
+  infrastructureState = "migrated"
+  await click(refresh)
+  await waitFor(`${dialog}?.textContent.includes("No matches")`)
+  assert.equal(await evaluate(`(${search}).value`), "node-a")
+  await evaluate(`(${search}).focus(); (${search}).select()`)
+  await send("Input.insertText", { text: "811" })
+  await waitFor(`${row("demo-cloud")}?.includes("node-b")`)
+  infrastructureState = "partial"
+  await click(refresh)
+  await waitFor(`${dialog}?.textContent.includes("Incomplete inventory") && ${row("demo-cloud")}`)
+  assert.ok(!await evaluate(row("node-a")))
+  infrastructureState = "failed"
+  await click(refresh)
+  await waitFor(`${dialog}?.textContent.includes("Could not load the node list.")`)
+  assert.ok(!await evaluate(row("demo-cloud")))
+  infrastructureState = "initial"
+  await click(refresh)
+  await waitFor(`${row("demo-cloud")}?.includes("node-a")`)
+  await escape()
+  await waitFor(`!${dialog}`)
+  console.log("Infrastructure: node metrics, filters, migration, partial snapshot, failure and retry")
+}
+
 async function setFirewallAccessMode(mode) {
   accessMode = mode
   isAdmin = mode !== "read_only"
@@ -2083,6 +2162,7 @@ async function run() {
   ` })
   await send("Page.navigate", { url: origin + "/" })
   await openInventory()
+  await verifyInfrastructure(true)
   await verifyBackupComparison()
   await verifyFilePreview()
   await verifyVmJournal()
@@ -2094,6 +2174,7 @@ async function run() {
   await verifyGuestFirewallSettings()
   console.log("Guest firewall: full open-mode flow without an authorization header")
   await setFirewallAccessMode("read_only")
+  await verifyInfrastructure(false)
   await verifyReadOnlyGuestFirewall()
   await setFirewallAccessMode("password")
   await verifyHostFirewallForm()

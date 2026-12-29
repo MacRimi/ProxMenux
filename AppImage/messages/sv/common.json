@@ -9802,6 +9802,13 @@
     "datastoreType": "Datalager"
   },
   "monitorLinks": {
+    "infrastructure": "Infrastruktur",
+    "scope": "Lokal PVE-nod och dess kluster. OCI anger en tagg. Länkade fristående noder ingår inte.",
+    "searchInventory": "Sök efter nod, namn, typ eller ID",
+    "readAt": "Hämtat kl. {time}",
+    "incomplete": "Ofullständig inventering",
+    "noMatches": "Inga träffar",
+    "onlineCount": "Online",
     "groups": {
       "cluster": "Kluster",
       "standalone": "Fristående noder",

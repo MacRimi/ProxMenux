@@ -9802,6 +9802,13 @@
     "datastoreType": "Datastore"
   },
   "monitorLinks": {
+    "infrastructure": "Infrastructure",
+    "scope": "Nœud PVE local et son cluster. OCI désigne une étiquette. Les nœuds autonomes liés sont exclus.",
+    "searchInventory": "Rechercher par nœud, nom, type ou ID",
+    "readAt": "Consulté à {time}",
+    "incomplete": "Inventaire incomplet",
+    "noMatches": "Aucun résultat",
+    "onlineCount": "En ligne",
     "groups": {
       "cluster": "Cluster",
       "standalone": "Nœuds autonomes",

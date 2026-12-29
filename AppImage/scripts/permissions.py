@@ -86,6 +86,7 @@ _READ_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 
 # Readings that carry secrets or another action's output.
 _READING = {
+    "/api/monitor-links/infrastructure": "admin",
     "/api/auth/oidc/config": "admin",
     "/api/plugins": "admin",
     "/api/plugins/catalog": "admin",

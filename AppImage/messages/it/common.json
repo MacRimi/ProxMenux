@@ -9802,6 +9802,13 @@
     "datastoreType": "Datastore"
   },
   "monitorLinks": {
+    "infrastructure": "Infrastruttura",
+    "scope": "Nodo PVE locale e relativo cluster. OCI indica un tag. I nodi indipendenti collegati sono esclusi.",
+    "searchInventory": "Cerca per nodo, nome, tipo o ID",
+    "readAt": "Dati letti alle {time}",
+    "incomplete": "Inventario incompleto",
+    "noMatches": "Nessun risultato",
+    "onlineCount": "Online",
     "groups": {
       "cluster": "Cluster",
       "standalone": "Nodi autonomi",

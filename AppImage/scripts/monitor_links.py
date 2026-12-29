@@ -20,6 +20,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+import console_snapshot
 import pbs_manager
 import pve_mirror
 
@@ -241,6 +242,45 @@ def _resolve(entry, override):
         if _probe(url):
             return url, "online"
     return _host_url(host, MONITOR_PORT), "offline"
+
+
+def _section(read, **kwargs):
+    try:
+        rows = read(**kwargs)
+        if isinstance(rows, list):
+            # Exclude templates before applying the console's guest limit.
+            inventory = [row for row in rows if isinstance(row, dict) and not row.get("template")]
+            return console_snapshot.normalize_resources(inventory)
+    except (OSError, ValueError, TypeError, OverflowError):
+        pass
+    return None
+
+
+def infrastructure():
+    """Only pmxcfs resources. Saved links and probes never supply inventory."""
+    nodes = _section(pve_mirror.cluster_resources_node, preserve_unknown=True)
+    guests = _section(pve_mirror.cluster_resources_vm)
+    result = {"version": 1, "sampledAt": int(time.time()), "nodes": None,
+              "guests": None, "truncated": False}
+    if nodes and nodes["nodes"]:
+        result["nodes"] = [
+            {"name": row["name"], "status": row["status"] or "unknown",
+             "cpu": console_snapshot._fraction(row["cpu"]),
+             "mem": console_snapshot._number(row["mem"]),
+             "maxmem": console_snapshot._number(row["maxmem"]) or None}
+            for row in nodes["nodes"]
+        ]
+    if guests:
+        result["truncated"] = guests["truncated"]
+        result["guests"] = [
+            {"name": console_snapshot._text(row["name"], 128) or "",
+             "type": row["type"], "node": row["node"], "vmid": row["vmid"],
+             "status": console_snapshot._text(row["status"], 32) or "unknown",
+             "oci": row["type"] == "lxc" and any(
+                 tag.strip().lower() == "oci" for tag in row["tags"])}
+            for row in guests["guests"]
+        ]
+    return result
 
 
 def list_links(include_hidden=False):

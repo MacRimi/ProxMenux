@@ -1,6 +1,6 @@
 """Links between ProxMenux Monitors for the node selector in the header."""
 
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, g, jsonify, request
 import monitor_links
 from jwt_middleware import require_auth, require_admin_scope
 
@@ -24,6 +24,22 @@ def no_cache(response):
 @require_auth
 def list_links():
     return jsonify(monitor_links.cached_links(include_hidden=request.args.get("all") == "1"))
+
+
+@monitor_links_bp.route("/api/monitor-links/infrastructure")
+@require_admin_scope
+def infrastructure():
+    # Open mode has admin permissions but no signed-in account.
+    if not (getattr(g, "identity", None) or {}).get("username"):
+        return jsonify(error="admin_required"), 403
+    if monitor_links.pbs_manager.is_pbs_host():
+        return jsonify(error="pve_required"), 404
+    if request.args or request.content_length or request.headers.get("Transfer-Encoding"):
+        return jsonify(error="invalid_request"), 400
+    snapshot = monitor_links.infrastructure()
+    if snapshot["nodes"] is None and snapshot["guests"] is None:
+        return jsonify(error="infrastructure_unavailable"), 503
+    return jsonify(snapshot)
 
 
 @monitor_links_bp.route("/api/monitor-links", methods=["POST"])

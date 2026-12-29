@@ -9918,6 +9918,13 @@
     }
   },
   "monitorLinks": {
+    "infrastructure": "Infraestructura",
+    "scope": "Nodo PVE local y su clúster. OCI indica una etiqueta. Se excluyen los nodos independientes enlazados.",
+    "searchInventory": "Buscar por nodo, nombre, tipo o ID",
+    "readAt": "Consultado a las {time}",
+    "incomplete": "Inventario incompleto",
+    "noMatches": "Sin coincidencias",
+    "onlineCount": "En línea",
     "thisNode": "Este nodo",
     "checking": "Comprobando nodos…",
     "loadFailed": "No se pudo cargar la lista de nodos.",

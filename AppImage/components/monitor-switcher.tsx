@@ -127,11 +127,13 @@ function ProductIcon({ product, className }: { product: string; className?: stri
 export function MonitorSwitcher({ nodeName, compact = false }: { nodeName: string; compact?: boolean }) {
   const t = useT()
   // Everyone can jump to a known node; only administrators change the list.
-  const { capabilities } = useAccess()
+  const { capabilities, mode } = useAccess()
+  const [inventory, setInventory] = useState(false)
   const [manageOpen, setManageOpen] = useState(false)
   // The backend keeps the list ready, so the menu opens already filled.
   const { data, error, isLoading } = useSWR<MonitorLinks>("/api/monitor-links", fetcher, { revalidateOnFocus: false, refreshInterval: 300000 })
 
+  const canInspect = capabilities.admin && (mode === "password" || mode === "proxmox") && data?.self.product === "pve"
   const [origin, setOrigin] = useState<(Origin & { fresh?: boolean }) | null>(null)
   const [offerOrigin, setOfferOrigin] = useState(false)
   const [selected, setSelected] = useState<string[]>([])
@@ -214,6 +216,9 @@ export function MonitorSwitcher({ nodeName, compact = false }: { nodeName: strin
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-72">
+        {canInspect && <DropdownMenuItem onSelect={() => setInventory(true)}>
+          <Server className="h-4 w-4 mr-2" />{t("monitorLinks.infrastructure")}
+        </DropdownMenuItem>}
         <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">{t("monitorLinks.thisNode")}</DropdownMenuLabel>
         <DropdownMenuItem disabled className="gap-2 opacity-100">
           <span className="h-2 w-2 rounded-full bg-green-500" />
@@ -265,6 +270,7 @@ export function MonitorSwitcher({ nodeName, compact = false }: { nodeName: strin
         </>}
       </DropdownMenuContent>
     </DropdownMenu>
+    {canInspect && inventory && <InfrastructureDialog onClose={() => setInventory(false)} />}
     {manageOpen && <ManageLinksDialog open={manageOpen} onOpenChange={setManageOpen} />}
     {origin && <Dialog open={offerOrigin} onOpenChange={open => { if (!open) notNow() }}>
       <DialogContent className="grid-cols-1 max-w-md" onClick={event => event.stopPropagation()}>
@@ -412,6 +418,80 @@ function ManageLinksDialog({ open, onOpenChange }: { open: boolean; onOpenChange
           </div>
         })}
       </div>
+    </DialogContent>
+  </Dialog>
+}
+
+interface Infrastructure {
+  sampledAt: number
+  nodes: { name: string; status: string; cpu: number | null; mem: number | null; maxmem: number | null }[] | null
+  guests: { vmid: number; name: string; type: string; node: string; status: string; oci: boolean }[] | null
+  truncated: boolean
+}
+
+function InfrastructureDialog({ onClose }: { onClose: () => void }) {
+  const t = useT()
+  const [snapshot, setSnapshot] = useState<Infrastructure | null>(null)
+  const [failed, setFailed] = useState(false)
+  const [revision, setRevision] = useState(0)
+  const [query, setQuery] = useState("")
+  // Keep the response local to this dialog and discard late replies on close.
+  useEffect(() => {
+    const controller = new AbortController()
+    setSnapshot(null)
+    setFailed(false)
+    fetchApi<Infrastructure>("/api/monitor-links/infrastructure", { signal: controller.signal })
+      .then(result => { if (!controller.signal.aborted) setSnapshot(result) })
+      .catch(() => { if (!controller.signal.aborted) setFailed(true) })
+    return () => controller.abort()
+  }, [revision])
+
+  const nodes = snapshot?.nodes
+  const matching = snapshot?.guests?.filter(row =>
+    [row.node, row.name, row.vmid, row.type, row.type === "qemu" ? "VM" : "LXC", row.oci ? "OCI" : ""]
+      .some(value => String(value).toLowerCase().includes(query.trim().toLowerCase())))
+  const gib = (bytes: number | null) => bytes == null ? "—" : (bytes / 2 ** 30).toLocaleString(undefined, { maximumFractionDigits: 2 })
+  return <Dialog open onOpenChange={open => { if (!open) onClose() }}>
+    <DialogContent className="grid-cols-1 max-w-3xl max-h-[85vh] overflow-y-auto" onClick={event => event.stopPropagation()}>
+      <DialogHeader>
+        <DialogTitle>{t("monitorLinks.infrastructure")}</DialogTitle>
+        <DialogDescription>{t("monitorLinks.scope")}</DialogDescription>
+      </DialogHeader>
+      <div className="flex items-center justify-between flex-wrap gap-2 text-sm">
+        <span role="status">{failed ? t("monitorLinks.loadFailed") : !snapshot ? t("monitorLinks.checking")
+          : t("monitorLinks.readAt", { time: new Date(snapshot.sampledAt * 1000).toLocaleString() })}</span>
+        <Button size="sm" variant="outline" disabled={!snapshot && !failed} onClick={() => setRevision(n => n + 1)}>
+          {t("actions.refresh")}
+        </Button>
+      </div>
+      {snapshot && <>
+        {(!nodes || !snapshot.guests || snapshot.truncated) && <p role="alert">{t("monitorLinks.incomplete")}</p>}
+        {nodes && <>
+          <strong>{t("monitorLinks.onlineCount")} · {nodes.filter(n => n.status === "online").length}/{nodes.length}</strong>
+          <ul className="grid gap-2 sm:grid-cols-2">
+            {nodes.map(node => <li key={node.name} className="rounded-md border p-3 text-sm break-words">
+              <strong>{node.name}</strong> · {node.status === "online" ? t("scriptTerminal.online")
+                : node.status === "offline" ? t("scriptTerminal.offline") : t("common.unknown")}
+              <div className="tabular-nums">CPU {node.cpu == null ? "—" : Math.round(node.cpu * 100) + "%"}
+                {" · "}RAM {gib(node.mem)} / {gib(node.maxmem)} GiB</div>
+            </li>)}
+          </ul>
+        </>}
+        {matching && <>
+          <Input aria-label={t("monitorLinks.searchInventory")} placeholder={t("monitorLinks.searchInventory")}
+            value={query} onChange={event => setQuery(event.target.value)} />
+          <ul className="max-h-64 overflow-auto divide-y text-sm" tabIndex={0}>
+            {matching.map(row => <li key={row.vmid} className="grid grid-cols-2 sm:grid-cols-4 gap-2 py-2 break-words">
+              <span>{row.node}</span>
+              <span>{row.type === "qemu" ? "VM" : row.oci ? "LXC · OCI" : "LXC"} {row.vmid}</span>
+              <strong>{row.name}</strong>
+              <span>{row.status === "running" ? t("vmLxc.statusFilter.running")
+                : row.status === "stopped" ? t("vmLxc.statusFilter.stopped") : t("common.unknown")}</span>
+            </li>)}
+          </ul>
+          {!matching.length && <p>{t("monitorLinks.noMatches")}</p>}
+        </>}
+      </>}
     </DialogContent>
   </Dialog>
 }

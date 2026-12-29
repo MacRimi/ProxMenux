@@ -9802,6 +9802,13 @@
     "datastoreType": "Armazenamento de dados"
   },
   "monitorLinks": {
+    "infrastructure": "Infraestrutura",
+    "scope": "Nó PVE local e seu cluster. OCI indica uma etiqueta. Os nós independentes vinculados ficam de fora.",
+    "searchInventory": "Pesquisar por nó, nome, tipo ou ID",
+    "readAt": "Consulta às {time}",
+    "incomplete": "Inventário incompleto",
+    "noMatches": "Nenhum resultado",
+    "onlineCount": "Online",
     "groups": {
       "cluster": "Cluster",
       "standalone": "nós autônomos",
