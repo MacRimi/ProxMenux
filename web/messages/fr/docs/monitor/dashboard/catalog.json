@@ -143,6 +143,9 @@
           }
         },
         {
+          "p": "Avec le moteur OCI à jour, suspendez la file dans le terminal après l’application en cours. Après une pause ou une interruption, vérifiez les installations, reprenez la vérification et lancez les applications restantes manuellement. Saisissez de nouveau les paramètres. L’historique affiche les 50 dernières tentatives sans la sortie du terminal. Activez les notifications dans les paramètres."
+        },
+        {
           "p": "Sous À la une, la grille comporte 1, 2, 3 ou 4 colonnes selon la largeur disponible, et les vignettes passent sur des lignes supplémentaires si nécessaire. Elle liste les collections du compte ; <strong>Nouvelles des 30 derniers jours</strong> n’apparaît que si le catalogue indique <code>newDays &gt; 0</code>, et <strong>Nouvelle collection</strong> uniquement si la portée du compte autorise l’écriture."
         },
         {

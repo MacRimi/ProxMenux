@@ -143,6 +143,9 @@
           }
         },
         {
+          "p": "Med uppdaterad OCI-motor kan du pausa kön i terminalen efter den aktuella appen. Efter en paus eller ett avbrott kontrollerar du vad som installerats, återupptar granskningen och startar återstående appar manuellt. Ange inställningarna igen. Historiken visar de senaste 50 försöken utan terminalutdata. Aktivera aviseringar i inställningarna."
+        },
+        {
           "p": "Under Utvalda har rutnätet 1, 2, 3 eller 4 kolumner beroende på tillgänglig bredd, och rutorna fortsätter på nya rader vid behov. Det listar kontots samlingar; <strong>Nya de senaste 30 dagarna</strong> visas bara när katalogen anger <code>newDays &gt; 0</code>, och <strong>Ny samling</strong> bara när kontots omfång tillåter skrivning."
         },
         {

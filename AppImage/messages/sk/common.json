@@ -161,6 +161,15 @@
       "addUnattended": "Pridať do frontu bezobslužnej inštalácie",
       "customHelp": "Pred spustením prvej inštalácie nastavte všetky aplikácie v tejto sekcii.",
       "unattendedHelp": "Po potvrdení sa aplikácie nainštalujú s predvolenými nastaveniami bez ďalších otázok.",
+      "history": "História frontu",
+      "pause": "Pozastaviť po tejto aplikácii",
+      "paused": "Pozastavené. Pred spustením skontrolujte zostávajúce aplikácie.",
+      "resume": "Pokračovať v kontrole",
+      "running": "Prebieha",
+      "completed": "Dokončené",
+      "failure": "Zlyhalo",
+      "cancelled": "Zrušené",
+      "interrupted": "Prerušené",
       "installSection": "Nainštalovať túto sekciu",
       "installAll": "Nainštalovať všetko",
       "changed": "Front sa zmenil. Pred ďalším spustením ho skontrolujte.",
@@ -3251,6 +3260,9 @@
         "secure_gateway_update_available": "K dispozícii je aktualizácia Secure Gateway",
         "nvidia_driver_update_available": "Dostupná aktualizácia ovládača NVIDIA",
         "coral_driver_update_available": "Dostupná aktualizácia ovládača Coral TPU",
+        "oci_queue_started": "Front OCI bol spustený",
+        "oci_queue_completed": "Aplikácia OCI z frontu bola nainštalovaná",
+        "oci_queue_failed": "Inštalácia aplikácie OCI z frontu zlyhala",
         "oci_update_completed": "OCI aplikácia aktualizovaná",
         "oci_update_failed": "Aktualizácia OCI aplikácie zlyhala",
         "oci_recreate_completed": "OCI aplikácia znovu vytvorená",
@@ -8914,6 +8926,21 @@
           "title": "{hostname}: LXC {ct_name} ({vmid}) aktualizácia {result}",
           "body": "{details}",
           "label": "Aktualizácia LXC použitá"
+        },
+        "oci_queue_started": {
+          "title": "{hostname} · Front OCI bol spustený",
+          "body": "{app_name}",
+          "label": "Front OCI bol spustený"
+        },
+        "oci_queue_completed": {
+          "title": "{hostname} · Aplikácia OCI z frontu bola nainštalovaná",
+          "body": "{app_name}",
+          "label": "Aplikácia OCI z frontu bola nainštalovaná"
+        },
+        "oci_queue_failed": {
+          "title": "{hostname} · Inštalácia aplikácie OCI z frontu zlyhala",
+          "body": "{app_name}",
+          "label": "Inštalácia aplikácie OCI z frontu zlyhala"
         },
         "oci_update_completed": {
           "title": "{hostname}: {app_name} aktualizovaná",

@@ -15039,6 +15039,28 @@ def api_catalog_collections():
         return _catalog_collections_internal_error()
 
 
+@app.route('/api/catalog/collections/queue-history', methods=['GET', 'PUT'])
+@require_auth
+def api_catalog_queue_history():
+    from jwt_middleware import permission_error
+    import catalog_collections
+    import catalog_queue_history
+    for need, areas in [('view', ('menux',)), ('execute', ())]:
+        error = permission_error(need, areas)
+        if error is not None:
+            return error
+    try:
+        action = _catalog_collections_payload() if request.method == 'PUT' else None
+        rows = catalog_queue_history.history(_catalog_collections_owner(), action)
+        response = jsonify({'history': rows})
+        response.headers['Cache-Control'] = 'no-store'
+        return response
+    except catalog_collections.CollectionError as e:
+        return _catalog_collections_error(e)
+    except Exception:
+        return _catalog_collections_internal_error()
+
+
 @app.route('/api/catalog/collections/install-later', methods=['GET', 'PUT'])
 @require_auth
 def api_catalog_install_later():

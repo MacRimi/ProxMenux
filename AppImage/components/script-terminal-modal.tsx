@@ -35,6 +35,7 @@ interface ScriptTerminalModalProps {
   scriptPath: string
   title: string
   description: string
+  headerAction?: React.ReactNode
   scriptName?: string
   params?: Record<string, string>
   completedSuccessfullyMessage?: string
@@ -55,6 +56,7 @@ export function ScriptTerminalModal({
   onClose,
   scriptPath,
   title,
+  headerAction,
   description,
   params = { EXECUTION_MODE: "web" },
   completedSuccessfullyMessage,
@@ -120,6 +122,9 @@ export function ScriptTerminalModal({
   }, [onComplete])
 
   const attemptReconnect = useCallback(() => {
+    // A queue socket starts a new batch. Focus or network recovery must
+    // never replay the initial command.
+    if (paramsRef.current.KIND === "oci-queue") return
     if (!isOpenRef.current || isComplete || reconnectAttemptsRef.current >= 3) {
       return
     }
@@ -857,6 +862,7 @@ export function ScriptTerminalModal({
             <div>
               <h2 className="text-lg font-semibold">{title}</h2>
               {description && <p className="text-sm text-muted-foreground">{description}</p>}
+              {headerAction}
             </div>
           </div>
 

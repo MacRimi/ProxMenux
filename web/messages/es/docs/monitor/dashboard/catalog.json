@@ -143,6 +143,9 @@
           }
         },
         {
+          "p": "Con el motor OCI actualizado puedes pausar desde la terminal al terminar la aplicación actual. Tras una pausa o interrupción, comprueba qué se instaló, reanuda para revisar e inicia manualmente las pendientes. Vuelve a introducir los ajustes. El historial muestra los últimos 50 intentos sin guardar la salida de la terminal. Puedes activar los avisos de la cola en Ajustes."
+        },
+        {
           "p": "Bajo Destacadas, la cuadrícula tiene 1, 2, 3 o 4 columnas según el ancho disponible y los recuadros pasan a más filas cuando hace falta. Muestra las colecciones de la cuenta; <strong>Nuevas en los últimos 30 días</strong> solo aparece si el catálogo indica <code>newDays &gt; 0</code>, y <strong>Nueva colección</strong> solo si el ámbito de la cuenta permite escritura."
         },
         {

@@ -9,6 +9,15 @@
       "addUnattended": "В очередь автоматической установки",
       "customHelp": "Задайте параметры всех приложений этого раздела до начала первой установки.",
       "unattendedHelp": "После подтверждения приложения установятся с параметрами по умолчанию без дополнительных вопросов.",
+      "history": "История очереди",
+      "pause": "Пауза после этого приложения",
+      "paused": "Пауза. Перед запуском проверьте оставшиеся приложения.",
+      "resume": "Продолжить проверку",
+      "running": "Выполняется",
+      "completed": "Завершено",
+      "failure": "Ошибка",
+      "cancelled": "Отменено",
+      "interrupted": "Прервано",
       "installSection": "Установить этот раздел",
       "installAll": "Установить всё",
       "changed": "Очередь изменилась. Проверьте её перед повторным запуском.",
@@ -3255,6 +3264,9 @@
         "update_summary": "Обновления пакетов хоста",
         "pve_update": "Доступно обновление Proxmox VE",
         "update_complete": "Обновление хоста завершено",
+        "oci_queue_started": "Очередь OCI запущена",
+        "oci_queue_completed": "Приложение OCI из очереди установлено",
+        "oci_queue_failed": "Ошибка установки приложения OCI из очереди",
         "oci_update_completed": "Приложение OCI обновлено",
         "oci_update_failed": "Не удалось обновить приложение OCI",
         "oci_recreate_completed": "Приложение OCI создано заново",
@@ -8915,6 +8927,21 @@
           "title": "{hostname}: LXC {ct_name} ({vmid}) — обновление: {result}",
           "body": "{details}",
           "label": "Обновление LXC применено"
+        },
+        "oci_queue_started": {
+          "title": "{hostname} · Очередь OCI запущена",
+          "body": "{app_name}",
+          "label": "Очередь OCI запущена"
+        },
+        "oci_queue_completed": {
+          "title": "{hostname} · Приложение OCI из очереди установлено",
+          "body": "{app_name}",
+          "label": "Приложение OCI из очереди установлено"
+        },
+        "oci_queue_failed": {
+          "title": "{hostname} · Ошибка установки приложения OCI из очереди",
+          "body": "{app_name}",
+          "label": "Ошибка установки приложения OCI из очереди"
         },
         "oci_update_completed": {
           "title": "{hostname}: Обновление {app_name} выполнено",

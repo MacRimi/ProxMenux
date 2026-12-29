@@ -136,6 +136,9 @@
           }
         },
         {
+          "p": "With an updated OCI engine, pause in the terminal to stop after the current app. After a pause or interruption, check what was installed, resume for review and start the remaining apps manually. Enter settings again. The history shows the last 50 attempts without terminal output. Enable queue notifications in Settings."
+        },
+        {
           "p": "Under Featured, the grid has 1, 2, 3 or 4 columns depending on the available width, and tiles wrap onto further rows as needed. It lists the account's collections; <strong>New in the last 30 days</strong> appears only when the catalog reports <code>newDays &gt; 0</code>, and <strong>New collection</strong> only when the account's scope allows writing."
         },
         {

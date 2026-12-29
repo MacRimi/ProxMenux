@@ -39,6 +39,7 @@ ROUTE_HANDLERS = (
     "api_catalog_collections",
     "api_catalog_collections_create",
     "api_catalog_install_later",
+    "api_catalog_queue_history",
     "api_catalog_collections_rename",
     "api_catalog_collections_delete",
     "api_catalog_collections_item",
@@ -151,6 +152,57 @@ class CollectionRoutes(unittest.TestCase):
                 # Without a token, the real guard must answer before the handler.
                 sample = path.replace("<int:collection_id>", "1")
                 self.assertEqual(self.call(method, sample).status_code, 401)
+
+    def test_terminal_ticket_keeps_the_account_key_only_on_the_server(self):
+        import secrets
+        import threading
+        import time
+        from test_access_modes import functions
+        tickets = functions(SCRIPTS / "flask_terminal_routes.py", "_TERMINAL_TICKETS",
+                            "_TICKETS_LOCK", "_TICKET_TTL", "_TICKET_MAX_INFLIGHT",
+                            "_issue_terminal_ticket", "_take_terminal_ticket", "_ws_granted",
+                            "issue_terminal_ticket_route", g=g, request=request,
+                            threading=threading, time=time, secrets=secrets, jsonify=jsonify, os=os,
+                            permissions=auth_manager.permissions)
+        self.add_user("alice")
+        with self.client.application.test_request_context("/ticket", method="POST",
+                                                          json={"owner": "bob"}):
+            g.identity = {"permissions": {"execute"}, "username": "alice"}
+            payload = tickets["issue_terminal_ticket_route"]().json
+            self.assertNotIn("owner", payload)
+        with self.client.application.test_request_context("/ws?ticket=" + payload["ticket"]):
+            self.assertEqual(tickets["_ws_granted"](account=True), ({"execute"}, self.local_owner("alice")))
+            self.assertIsNone(tickets["_ws_granted"](account=True))
+
+    def test_history_pause_requires_current_owner_and_running_item(self):
+        import catalog_queue_history as log
+        alice, bob = self.add_user("alice"), self.add_user("bob")
+        path = "/api/catalog/collections/queue-history"
+        owner = self.local_owner("alice")
+        step = log._begin(owner, "custom", "test")
+        pause = {"id": step, "paused": True}
+        self.assertEqual(self.call("GET", path).status_code, 401)
+        self.assertEqual(self.call("GET", path, self.add_user("reader", "observer")).status_code, 403)
+        self.assertEqual(self.call("PUT", path, self.api_token("admin", "read_only"), json=pause).status_code, 403)
+        self.assertEqual(self.call("GET", path, bob).json["history"], [])
+        self.assertEqual(self.call("PUT", path, bob, json=pause).status_code, 409)
+        for invalid in [dict(pause, owner=owner), dict(pause, paused=1), dict(pause, id=True)]:
+            self.assertEqual(self.call("PUT", path, alice, json=invalid).status_code, 400)
+        for _ in range(2):
+            response = self.call("PUT", path, alice, json=pause)
+            self.assertEqual(response.headers["Cache-Control"], "no-store")
+            self.assertEqual(response.json["history"][0]["paused"], 1)
+        resume = dict(pause, paused=False)
+        self.assertEqual(self.call("PUT", path, alice, json=resume).status_code, 409)
+        with mock.patch.object(log, "_INSTANCE", "next-process"):
+            row = self.call("GET", path, alice).json["history"][0]
+            self.assertEqual(row["result"], "interrupted")
+            self.assertNotIn("owner", row)
+            self.assertNotIn("instance", row)
+            self.assertIsNone(log._begin(owner, "custom", "test"))
+            self.assertEqual(self.call("PUT", path, alice, json=resume).status_code, 200)
+            self.assertIsNotNone(log._begin(owner, "custom", "test"))
+            self.assertEqual(self.call("PUT", path, alice, json=pause).status_code, 409)
 
     def test_install_later_belongs_to_the_account_and_only_removes_confirmed_installs(self):
         alice = self.add_user("alice")

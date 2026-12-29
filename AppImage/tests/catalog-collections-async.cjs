@@ -433,10 +433,10 @@ function queueFixture(fetchApi) {
       stateIndex = refIndex = effectIndex = 0
       return scope.useInstallLater(enabled, reviewing, terminal)
     },
-    queue(queue, onRun) {
+    queue(queue, onRun, blocked = false) {
       stateIndex = refIndex = effectIndex = 0
       const items = ['a','b','c','d'].map(id => ({key: 'oci:' + id, id, kind: 'oci'}))
-      return scope.InstallerQueue({ queue, items, onRun })
+      return scope.InstallerQueue({ queue, items, onRun, blocked })
     },
     toggle(queue, sheet = false) {
       stateIndex = refIndex = effectIndex = 0
@@ -446,6 +446,27 @@ function queueFixture(fetchApi) {
     close: () => effects.forEach(effect => effect.cleanup?.()),
   }
 }
+
+test('paused and interrupted queues require manual review before any section starts', () => {
+  const f = queueFixture()
+  const entries = [{ mode: 'custom', id: 1, item_key: 'oci:a', status: 'needs_input' }]
+  const view = f.queue({ entries, request: assert.fail, busy: false, error: '' }, assert.fail, true)
+  for (const label of ['catalog.later.installAll', 'catalog.later.installSection']) {
+    const button = queueButtons(view, label)[0]
+    assert.equal(button.props.disabled, true)
+    button.props.onClick()
+  }
+  f.close()
+})
+
+test('queue history and results are translated in all catalog languages', () => {
+  for (const locale of ['de', 'en', 'es', 'fr', 'it', 'pt', 'ru', 'sk', 'sv']) {
+    const { catalog } = JSON.parse(fs.readFileSync(path.join(root, 'messages', locale, 'common.json'), 'utf8'))
+    for (const key of ['history', 'pause', 'paused', 'resume', 'running', 'completed', 'failure', 'cancelled', 'interrupted']) {
+      assert.ok(catalog.later[key]?.trim(), locale + ' lacks catalog.later.' + key)
+    }
+  }
+})
 
 test('install later rechecks the queue on terminal close and retries only after user input', async () => {
   const row = { id: 8, item_key: 'oci:a', mode: 'custom', status: 'needs_input' }

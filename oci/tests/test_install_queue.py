@@ -1,5 +1,7 @@
 """Plan before installing and recheck each recipe immediately before writing."""
 from pathlib import Path
+import os
+import socket
 import sys
 import unittest
 from contextlib import nullcontext
@@ -47,6 +49,34 @@ class InstallQueueTests(unittest.TestCase):
         self.assertTrue(batch)
         self.events.append(('run', template['id'], plan['vmid']))
         return {'vmid': plan['vmid']}
+
+    def test_monitor_checkpoint_stops_before_next_app_without_approval(self):
+        for response, outcome, expected in ((b"YN", True, b"BSB"), (b"Y", False, b"BF"),
+                                            (b"Y", queue.UserCancelled(), b"BC")):
+            with self.subTest(expected=expected):
+                monitor, worker = socket.socketpair()
+                with monitor, worker, patch.dict(os.environ, {"PROXMENUX_QUEUE_FD": str(worker.detach())}):
+                    monitor.settimeout(2)
+                    monitor.sendall(response)
+                    self.install.reset_mock()
+                    self.install.side_effect = [outcome]
+                    if outcome is False:
+                        self.assertEqual(queue.run(self.catalog, self.ui, "custom:cyberchef,custom:it-tools"), 1)
+                    else:
+                        with self.assertRaises(queue.UserCancelled):
+                            queue.run(self.catalog, self.ui, "custom:cyberchef,custom:it-tools")
+                    self.install.assert_called_once()
+                    with monitor.makefile("rb") as reader:
+                        self.assertEqual(reader.read(), expected)
+
+    def test_lost_monitor_does_not_launch_next_app(self):
+        monitor, worker = socket.socketpair()
+        with monitor, worker, patch.dict(os.environ, {"PROXMENUX_QUEUE_FD": str(worker.detach())}):
+            monitor.sendall(b"Y")
+            monitor.shutdown(socket.SHUT_WR)
+            with self.assertRaises(queue.UserCancelled):
+                queue.run(self.catalog, self.ui, "custom:cyberchef,custom:it-tools")
+            self.install.assert_called_once()
 
     def test_prepare_all_then_run_in_section_order(self):
         value = 'unattended:cyberchef,custom:it-tools,unattended:homepage,custom:stirling-pdf'

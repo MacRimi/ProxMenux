@@ -9,6 +9,15 @@
       "addUnattended": "Aggiungi alla coda automatica",
       "customHelp": "Configura tutte le app di questa sezione prima di avviare la prima installazione.",
       "unattendedHelp": "Dopo la conferma, queste app vengono installate con le impostazioni predefinite senza altre richieste.",
+      "history": "Cronologia della coda",
+      "pause": "Pausa dopo questa app",
+      "paused": "In pausa. Controlla le app rimanenti prima di ripartire.",
+      "resume": "Riprendi per verificare",
+      "running": "In corso",
+      "completed": "Completata",
+      "failure": "Non riuscita",
+      "cancelled": "Annullata",
+      "interrupted": "Interrotta",
       "installSection": "Installa questa sezione",
       "installAll": "Installa tutto",
       "changed": "La coda è cambiata. Controllala prima di riprovare.",
@@ -3098,6 +3107,9 @@
         "secure_gateway_update_available": "Aggiornamento Secure Gateway disponibile",
         "nvidia_driver_update_available": "Aggiornamento driver NVIDIA disponibile",
         "coral_driver_update_available": "Aggiornamento driver Coral TPU disponibile",
+        "oci_queue_started": "Coda OCI avviata",
+        "oci_queue_completed": "App OCI in coda installata",
+        "oci_queue_failed": "Installazione di un’app OCI in coda non riuscita",
         "oci_update_completed": "App OCI aggiornata",
         "oci_update_failed": "Aggiornamento app OCI non riuscito",
         "oci_recreate_completed": "App OCI ricreata",
@@ -8763,6 +8775,21 @@
           "title": "{hostname}: aggiornamento LXC {ct_name} ({vmid}): {result}",
           "body": "{details}",
           "label": "Aggiornamento LXC applicato"
+        },
+        "oci_queue_started": {
+          "title": "{hostname} · Coda OCI avviata",
+          "body": "{app_name}",
+          "label": "Coda OCI avviata"
+        },
+        "oci_queue_completed": {
+          "title": "{hostname} · App OCI in coda installata",
+          "body": "{app_name}",
+          "label": "App OCI in coda installata"
+        },
+        "oci_queue_failed": {
+          "title": "{hostname} · Installazione di un’app OCI in coda non riuscita",
+          "body": "{app_name}",
+          "label": "Installazione di un’app OCI in coda non riuscita"
         },
         "oci_update_completed": {
           "title": "{hostname}: aggiornamento di {app_name} completato",

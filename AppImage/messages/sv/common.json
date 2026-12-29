@@ -9,6 +9,15 @@
       "addUnattended": "Lägg i kön för obevakad installation",
       "customHelp": "Ställ in alla appar i det här avsnittet innan den första installationen startar.",
       "unattendedHelp": "När du har bekräftat installeras apparna med standardinställningarna utan fler frågor.",
+      "history": "Köhistorik",
+      "pause": "Pausa efter den här appen",
+      "paused": "Pausad. Granska återstående appar innan du startar igen.",
+      "resume": "Återuppta för granskning",
+      "running": "Körs",
+      "completed": "Klar",
+      "failure": "Misslyckades",
+      "cancelled": "Avbruten",
+      "interrupted": "Avbruten körning",
       "installSection": "Installera det här avsnittet",
       "installAll": "Installera alla",
       "changed": "Kön har ändrats. Kontrollera den innan du startar igen.",
@@ -3098,6 +3107,9 @@
         "secure_gateway_update_available": "Secure Gateway uppdatering tillgänglig",
         "nvidia_driver_update_available": "NVIDIA drivrutinsuppdatering tillgänglig",
         "coral_driver_update_available": "Coral TPU drivrutinsuppdatering tillgänglig",
+        "oci_queue_started": "OCI-kön startade",
+        "oci_queue_completed": "OCI-app i kön installerad",
+        "oci_queue_failed": "Installationen av en OCI-app i kön misslyckades",
         "oci_update_completed": "OCI-applikation uppdaterad",
         "oci_update_failed": "Uppdatering av OCI-applikation misslyckades",
         "oci_recreate_completed": "OCI-applikation återskapad",
@@ -8763,6 +8775,21 @@
           "title": "{hostname}: LXC {ct_name} ({vmid}) uppdatera {result}",
           "body": "{details}",
           "label": "LXC uppdatering tillämpad"
+        },
+        "oci_queue_started": {
+          "title": "{hostname} · OCI-kön startade",
+          "body": "{app_name}",
+          "label": "OCI-kön startade"
+        },
+        "oci_queue_completed": {
+          "title": "{hostname} · OCI-app i kön installerad",
+          "body": "{app_name}",
+          "label": "OCI-app i kön installerad"
+        },
+        "oci_queue_failed": {
+          "title": "{hostname} · Installationen av en OCI-app i kön misslyckades",
+          "body": "{app_name}",
+          "label": "Installationen av en OCI-app i kön misslyckades"
         },
         "oci_update_completed": {
           "title": "{hostname}: {app_name} uppdaterad",

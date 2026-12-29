@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import copy
+import os
+import socket
 import re
 import sys
 
@@ -139,11 +141,45 @@ def run(catalog, ui, raw):
                      question=translate("Install with this configuration?"), default=False):
         raise UserCancelled()
 
-    for index, (slug, template, plan) in enumerate(plans, 1):
-        print(f"[{index}/{len(plans)}] {slug}", flush=True)
-        with inventory.installing(template["id"]):
-            _check(inventory, template["id"])
-            checked_vmid(plan["vmid"])
-            if not cli._execute_template(ui, template, plan, slug, batch=True):
-                return 1
-    return 0
+    # Monitor owns the other end of this private socket. Do not copy answers,
+    # terminal output or exception text into the history. An older Monitor
+    # supplies no descriptor and runs the same batch without checkpoints.
+    fd = os.environ.pop("PROXMENUX_QUEUE_FD", None)
+    channel = socket.socket(fileno=int(fd)) if fd else None
+    try:
+        if channel is not None:
+            channel.set_inheritable(False)
+            channel.settimeout(15)
+        for index, (slug, template, plan) in enumerate(plans, 1):
+            if channel is not None:
+                # A pause or lost Monitor must stop before another install.
+                try:
+                    channel.sendall(b"B")
+                    if channel.recv(1) != b"Y":
+                        raise UserCancelled()
+                except OSError:
+                    raise UserCancelled() from None
+            print(f"[{index}/{len(plans)}] {slug}", flush=True)
+            result = b"F"
+            try:
+                with inventory.installing(template["id"]):
+                    _check(inventory, template["id"])
+                    checked_vmid(plan["vmid"])
+                    if not cli._execute_template(ui, template, plan, slug, batch=True):
+                        return 1
+                result = b"S"
+            except (UserCancelled, KeyboardInterrupt):
+                result = b"C"
+                raise
+            finally:
+                if channel is not None:
+                    try:
+                        channel.sendall(result)
+                    except OSError:
+                        # Keep the original outcome. No next item can start
+                        # without another positive acknowledgment.
+                        channel.close()
+        return 0
+    finally:
+        if channel is not None:
+            channel.close()

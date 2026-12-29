@@ -1,0 +1,163 @@
+"""Private, bounded Install later event log. Never read or save PTY output."""
+from contextlib import contextmanager
+import queue
+import secrets
+import socket
+import threading
+import time
+
+from catalog_collections import CollectionError, _connection, _now
+
+# Like terminal tickets, each live session belongs to one Monitor process.
+_INSTANCE = secrets.token_hex(16)
+
+
+@contextmanager
+def _history(*, write=False):
+    with _connection() as db:
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS catalog_queue_history (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                owner TEXT NOT NULL, instance TEXT NOT NULL,
+                app TEXT NOT NULL, mode TEXT NOT NULL,
+                started TEXT NOT NULL, finished TEXT, seconds INTEGER,
+                result TEXT NOT NULL, paused INTEGER NOT NULL DEFAULT 0
+            )
+        """)
+        db.execute("""CREATE INDEX IF NOT EXISTS catalog_queue_by_owner
+                      ON catalog_queue_history(owner, id)""")
+        if write:
+            db.execute("BEGIN IMMEDIATE")
+        yield db
+
+
+def _rows(db, owner):
+    rows = [dict(row) for row in db.execute("""
+        SELECT id, app, mode, started, finished, seconds, result, paused, instance
+        FROM catalog_queue_history WHERE owner = ? ORDER BY id DESC LIMIT 50
+    """, (owner,))]
+    for row in rows:
+        if row.pop("instance") != _INSTANCE and row["result"] == "running":
+            row.update(result="interrupted", paused=1)
+    return rows
+
+
+def history(owner, action=None):
+    """Pause only the observed running step. Resume only unlocks manual review."""
+    with _history(write=action is not None) as db:
+        rows = _rows(db, owner)
+        if action is None:
+            return rows
+        if set(action) != {"id", "paused"} or type(action["id"]) is not int or type(action["paused"]) is not bool:
+            raise CollectionError("invalid_body")
+        if not rows or rows[0]["id"] != action["id"]:
+            raise CollectionError("queue_changed", 409)
+        row = rows[0]
+        if bool(row["paused"]) == action["paused"]:
+            return rows
+        if (row["result"] == "running") != action["paused"]:
+            raise CollectionError("queue_changed", 409)
+        db.execute("UPDATE catalog_queue_history SET result=?, paused=? WHERE owner=? AND id=?",
+                   (row["result"], action["paused"], owner, row["id"]))
+        return _rows(db, owner)
+
+
+def _begin(owner, mode, app):
+    with _history(write=True) as db:
+        rows = _rows(db, owner)
+        if rows and (rows[0]["paused"] or rows[0]["result"] == "running"):
+            return None
+        new = db.execute("""
+            INSERT INTO catalog_queue_history(owner, instance, app, mode, started, result)
+            VALUES (?, ?, ?, ?, ?, 'running')
+        """, (owner, _INSTANCE, app, mode, _now()))
+        if len(rows) == 50:
+            db.execute("DELETE FROM catalog_queue_history WHERE owner=? AND id<=?", (owner, rows[-1]["id"]))
+        return new.lastrowid
+
+
+def _finish(owner, step, result, started):
+    with _history(write=True) as db:
+        paused = db.execute("SELECT paused FROM catalog_queue_history WHERE owner=? AND id=?",
+                            (owner, step)).fetchone()[0]
+        db.execute("""
+            UPDATE catalog_queue_history SET result=?, finished=?, seconds=?,
+                paused=CASE WHEN ? THEN 1 ELSE paused END
+            WHERE owner=? AND id=? AND instance=? AND result='running'
+        """, (result, _now(), int(time.monotonic() - started), result == "interrupted", owner, step, _INSTANCE))
+        return paused
+
+
+def _notify(event, app):
+    try:
+        from notification_manager import notification_manager
+        notification_manager.emit_event(
+            event_type="oci_queue_" + event, severity="WARNING" if event == "failed" else "INFO",
+            data={"app_name": app}, source="menux", entity="oci", entity_id=app)
+    except Exception:
+        # A delivery failure must never change an installation result.
+        pass
+
+
+def _watch_batch(channel, owner, entries, detached):
+    # Delivery may wait on an external service. Keep the order of at most
+    # 51 events without delaying the engine's next checkpoint.
+    events = queue.SimpleQueue()
+
+    def deliver():
+        while (event := events.get()) is not None:
+            _notify(*event)
+
+    threading.Thread(target=deliver, daemon=True).start()
+    try:
+        _watch(channel, owner, entries, detached, lambda event, app: events.put((event, app)))
+    finally:
+        events.put(None)
+
+
+def _watch(channel, owner, entries, detached=None, notify=_notify):
+    # The validated batch is already known here. One byte per transition,
+    # never terminal escape sequences, filenames, arguments or exception text.
+    with channel:
+        for index, (mode, app) in enumerate(entries):
+            if channel.recv(1) != b"B":
+                return
+            if detached and detached.is_set():
+                channel.sendall(b"N")
+                return
+            step = _begin(owner, mode, app)
+            if step is None:
+                channel.sendall(b"N")
+                return
+            started = time.monotonic()
+            result = "interrupted"
+            try:
+                if detached and detached.is_set():
+                    channel.sendall(b"N")
+                    return
+                channel.sendall(b"Y")
+                if index == 0:
+                    notify("started", app)
+                result = {b"S": "completed", b"F": "failed", b"C": "cancelled"}.get(
+                    channel.recv(1), "interrupted")
+            finally:
+                paused = _finish(owner, step, result, started)
+            if result in ("completed", "failed"):
+                notify(result, app)
+            if paused or result != "completed":
+                return
+
+
+@contextmanager
+def checkpoints(owner, batch, env, detached=None):
+    """Run only around Popen. The engine keeps its FD until the batch ends."""
+    if owner is None:
+        yield ()
+        return
+    entries = [pair.split(":") for pair in batch.split(",")]
+    entries.sort(key=lambda pair: pair[0] != "custom")
+    monitor, worker = socket.socketpair()
+    with worker:
+        env["PROXMENUX_QUEUE_FD"] = str(worker.fileno())
+        threading.Thread(target=_watch_batch, args=(monitor, owner, entries, detached), daemon=True).start()
+        yield (worker.fileno(),)

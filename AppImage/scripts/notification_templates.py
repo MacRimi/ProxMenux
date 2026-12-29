@@ -881,6 +881,27 @@ TEMPLATES = {
         'group': 'vm_ct',
         'default_enabled': True,
     },
+    'oci_queue_started': {
+        'title': '{hostname} · OCI queue started',
+        'body': '{app_name}',
+        'label': 'OCI queue started',
+        'group': 'vm_ct',
+        'default_enabled': False,
+    },
+    'oci_queue_completed': {
+        'title': '{hostname} · Queued OCI app installed',
+        'body': '{app_name}',
+        'label': 'Queued OCI app installed',
+        'group': 'vm_ct',
+        'default_enabled': False,
+    },
+    'oci_queue_failed': {
+        'title': '{hostname} · Queued OCI installation failed',
+        'body': '{app_name}',
+        'label': 'Queued OCI installation failed',
+        'group': 'vm_ct',
+        'default_enabled': False,
+    },
     'oci_update_completed': {
         'title': '{hostname}: {app_name} updated',
         'body': '{app_name} was updated to its new image and its data was kept.\nContainers: {containers}',

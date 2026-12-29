@@ -9,6 +9,15 @@
       "addUnattended": "Adicionar à fila automática",
       "customHelp": "Configura todas as aplicações desta secção antes de iniciares a primeira instalação.",
       "unattendedHelp": "Após a confirmação, estas aplicações usam as definições predefinidas sem pedir mais dados.",
+      "history": "Histórico da fila",
+      "pause": "Pausar após esta aplicação",
+      "paused": "Em pausa. Revê as aplicações pendentes antes de continuar.",
+      "resume": "Retomar para rever",
+      "running": "Em curso",
+      "completed": "Concluída",
+      "failure": "Falhou",
+      "cancelled": "Cancelada",
+      "interrupted": "Interrompida",
       "installSection": "Instalar esta secção",
       "installAll": "Instalar tudo",
       "changed": "A fila mudou. Revê-a antes de voltares a iniciar a instalação.",
@@ -3098,6 +3107,9 @@
         "secure_gateway_update_available": "Atualização do Secure Gateway disponível",
         "nvidia_driver_update_available": "Atualização de driver NVIDIA disponível",
         "coral_driver_update_available": "Atualização do driver Coral TPU disponível",
+        "oci_queue_started": "Fila OCI iniciada",
+        "oci_queue_completed": "Aplicação OCI da fila instalada",
+        "oci_queue_failed": "Falha ao instalar uma aplicação OCI da fila",
         "oci_update_completed": "Aplicação OCI atualizada",
         "oci_update_failed": "Falha na atualização da aplicação OCI",
         "oci_recreate_completed": "Aplicação OCI recriada",
@@ -8763,6 +8775,21 @@
           "title": "{hostname}: LXC {ct_name} ({vmid}) atualização {result}",
           "body": "{details}",
           "label": "Atualização LXC aplicada"
+        },
+        "oci_queue_started": {
+          "title": "{hostname} · Fila OCI iniciada",
+          "body": "{app_name}",
+          "label": "Fila OCI iniciada"
+        },
+        "oci_queue_completed": {
+          "title": "{hostname} · Aplicação OCI da fila instalada",
+          "body": "{app_name}",
+          "label": "Aplicação OCI da fila instalada"
+        },
+        "oci_queue_failed": {
+          "title": "{hostname} · Falha ao instalar uma aplicação OCI da fila",
+          "body": "{app_name}",
+          "label": "Falha ao instalar uma aplicação OCI da fila"
         },
         "oci_update_completed": {
           "title": "{hostname}: {app_name} atualizado",

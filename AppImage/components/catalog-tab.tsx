@@ -26,6 +26,7 @@ import { Label } from "./ui/label"
 import { cancelButtonClass } from "../lib/utils"
 import { Switch } from "./ui/switch"
 import { ScriptTerminalModal } from "./script-terminal-modal"
+import { QueueHistory, useQueueHistory } from "./catalog-queue-history"
 import { PlainLxcCreate } from "./plain-lxc-wizard"
 import { CloudVmCreate } from "./cloud-vm-wizard"
 import { CatalogPlugins } from "./catalog-plugins"
@@ -467,7 +468,8 @@ function QueueToggle({ queue, item, sheet = false }: {
   )
 }
 
-function InstallerQueue({ queue, items, onRun }: {
+function InstallerQueue({ queue, items, onRun, blocked }: {
+  blocked?: boolean
   queue: InstallQueue
   items: CatalogItem[]
   onRun: (item: CatalogItem, batch: string) => void
@@ -494,7 +496,7 @@ function InstallerQueue({ queue, items, onRun }: {
   async function start(mode?: QueueMode) {
     const expected = select(queue.entries, mode)
     if (!mode && expected.length !== queue.entries.length) return
-    if (!expected.length || busy || queue.error || !expected.every(ready)) return
+    if (!expected.length || blocked || busy || queue.error || !expected.every(ready)) return
     setChecking(true)
     setChanged(false)
     const current = await queue.request({ check: true })
@@ -549,14 +551,14 @@ function InstallerQueue({ queue, items, onRun }: {
               )
             })}
             <Button type="button" variant="outline" className="justify-self-start"
-              disabled={busy || !!queue.error || !rows.every(ready)} onClick={() => void start(mode)}>
+              disabled={blocked || busy || !!queue.error || !rows.every(ready)} onClick={() => void start(mode)}>
               {t("catalog.later.installSection")}
             </Button>
           </section>
         )
       })}
       {!!queue.entries.length && <Button type="button" className="justify-self-end"
-        disabled={busy || !!queue.error || !queue.entries.every(ready)} onClick={() => void start()}>
+        disabled={blocked || busy || !!queue.error || !queue.entries.every(ready)} onClick={() => void start()}>
         {t("catalog.later.installAll")}
       </Button>}
     </div>
@@ -1605,6 +1607,8 @@ export function CatalogTab() {
     view?.type === "later" && !query.trim(), run?.item.kind === "oci",
   )
 
+  const history = useQueueHistory(!!queue, view?.type === "later", !!run?.batch)
+
   // A menu option that is itself a menu opens at once, as in the console; the
   // LXC wizard opens the Monitor's own. Without the rights to run either,
   // its sheet still describes it.
@@ -2107,6 +2111,7 @@ export function CatalogTab() {
           <section aria-label={t("catalog.collections.title")} className="grid gap-3">
             <h2 className="m-0 text-lg font-semibold">{t("catalog.collections.title")}</h2>
             {queue && !picker && !open && <QueueError queue={queue} />}
+            {queue && !queue.entries.length && <QueueHistory state={history} />}
             <div className="grid gap-3 grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {newDays > 0 && (
                 <Tile className="h-full" icon="__new" label={t("catalog.newApps", { days: newDays })}
@@ -2191,7 +2196,11 @@ export function CatalogTab() {
           {view.type === "plugins" ? (
             <CatalogPlugins key={pluginsVersion} onCount={setPluginCount} />
           ) : view.type === "later" ? (
-            queue && <InstallerQueue queue={queue} items={items} onRun={(item, batch) => setRun({ item, advanced: false, batch })} />
+            queue && <>
+              <QueueHistory state={history} />
+              <InstallerQueue queue={queue} items={items} blocked={history.blocked}
+                onRun={(item, batch) => setRun({ item, advanced: false, batch })} />
+            </>
           ) : sectionView ? (
             <>
               {sectionView.own.length > 0 && grid(sectionView.own)}
@@ -2285,6 +2294,7 @@ export function CatalogTab() {
             : t("catalog.terminalOpen", { name: run.item.name })}
           description={t("catalog.terminalDescription")}
           params={run.batch ? { KIND: "oci-queue", ITEM: run.batch } : { KIND: run.item.kind, ITEM: run.item.id, ADVANCED: run.advanced ? "1" : "0" }}
+          headerAction={run.batch && <QueueHistory state={history} terminal />}
           cancelledExitCode={130}
         />
       )}

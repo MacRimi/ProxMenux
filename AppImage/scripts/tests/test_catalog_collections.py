@@ -723,6 +723,104 @@ class InstallQueueTests(CollectionTestCase):
             self.assertEqual(collections.install_queue(ALICE), before)
 
 
+class QueueHistoryTests(CollectionTestCase):
+    def test_worker_outcomes_and_pause_between_applications(self):
+        import catalog_queue_history as log
+        import socket
+        import types
+        manager = mock.Mock()
+        manager.emit_event.side_effect = RuntimeError("private delivery details")
+        with mock.patch.dict(sys.modules, {"notification_manager": types.SimpleNamespace(notification_manager=manager)}):
+            for outcome, result in [(b"F", "failed"), (b"C", "cancelled"), (b"S", "completed"),
+                                    (b"", "interrupted")]:
+                server, client = socket.socketpair()
+                worker = threading.Thread(target=log._watch, args=(server, ALICE, [
+                    ("custom", "example"), ("unattended", "next")]))
+                with client:
+                    client.settimeout(3)
+                    worker.start()
+                    client.sendall(b"B")
+                    self.assertEqual(client.recv(1), b"Y")
+                    active = log.history(ALICE)[0]
+                    self.assertEqual(active["result"], "running")
+                    self.assertIsNone(log._begin(ALICE, "custom", "another"))
+                    if outcome == b"S":
+                        log.history(ALICE, {"id": active["id"], "paused": True})
+                    client.sendall(outcome)
+                    client.shutdown(socket.SHUT_WR)
+                    worker.join(timeout=3)
+                    self.assertFalse(worker.is_alive())
+                row = log.history(ALICE)[0]
+                self.assertEqual(row["result"], result)
+                self.assertIsNotNone(row["seconds"])
+                self.assertEqual(bool(row["paused"]), outcome in (b"", b"S"))
+                if row["paused"]:
+                    self.assertIsNone(log._begin(ALICE, "unattended", "next"))
+                    log.history(ALICE, {"id": row["id"], "paused": False})
+            self.assertEqual(log.history(BOB), [])
+            self.assertNotIn("private", json.dumps(log.history(ALICE)))
+            self.assertEqual([call.kwargs["event_type"] for call in manager.emit_event.call_args_list],
+                             ["oci_queue_started", "oci_queue_failed", "oci_queue_started",
+                              "oci_queue_started", "oci_queue_completed", "oci_queue_started"])
+
+    def test_slow_notification_does_not_block_the_next_checkpoint(self):
+        import catalog_queue_history as log
+        import socket
+        entered, release, done = threading.Event(), threading.Event(), threading.Event()
+
+        def slow(event, app):
+            entered.set()
+            release.wait(timeout=5)
+            if app == "second" and event == "completed":
+                done.set()
+
+        with mock.patch.object(log, "_notify", side_effect=slow):
+            env = {}
+            with log.checkpoints(ALICE, "unattended:second,custom:first", env) as fds:
+                with socket.socket(fileno=os.dup(fds[0])) as worker:
+                    worker.settimeout(2)
+                    try:
+                        worker.sendall(b"B")
+                        self.assertEqual(worker.recv(1), b"Y")
+                        self.assertTrue(entered.wait(timeout=2))
+                        self.assertEqual(log.history(ALICE)[0]["app"], "first")
+                        worker.sendall(b"SB")
+                        self.assertEqual(worker.recv(1), b"Y")
+                        worker.sendall(b"S")
+                    finally:
+                        release.set()
+                    self.assertTrue(done.wait(timeout=2))
+
+    def test_disconnected_terminal_cannot_approve_another_app(self):
+        import catalog_queue_history as log
+        import socket
+        detached = threading.Event()
+        server, client = socket.socketpair()
+        with client:
+            client.settimeout(2)
+            steps = [("custom", "first"), ("custom", "second")]
+            watcher = threading.Thread(target=log._watch, args=(server, ALICE, steps, detached, mock.Mock()))
+            watcher.start()
+            client.sendall(b"B")
+            self.assertEqual(client.recv(1), b"Y")
+            detached.set()
+            client.sendall(b"SB")
+            self.assertEqual(client.recv(1), b"N")
+            watcher.join(timeout=2)
+            self.assertFalse(watcher.is_alive())
+            self.assertEqual([row["app"] for row in log.history(ALICE)], ["first"])
+
+    def test_log_is_bounded_per_account(self):
+        import catalog_queue_history as log
+        import time
+        log._begin(BOB, "custom", "other")
+        for i in range(51):
+            step = log._begin(ALICE, "custom", str(i))
+            log._finish(ALICE, step, "completed", time.monotonic())
+        self.assertEqual([r["app"] for r in log.history(ALICE)], [str(i) for i in range(50, 0, -1)])
+        self.assertEqual(len(log.history(BOB)), 1)
+
+
 class CollectionSchemaTests(unittest.TestCase):
     """The tables are part of the user state the health persistence starts,
     and catalog_collections creates them too, so either can be used first.
