@@ -10,6 +10,7 @@ import re
 import time
 
 import guest_exec
+import pve_task_context
 from native_app_discovery import ProbeError
 
 # No addresses, certificates, paths or shell fragments come from the request.
@@ -112,16 +113,11 @@ def _start_info(vmid, ticks):
     except (AttributeError, OSError, ValueError, OverflowError):
         return {}
     try:
-        # Never spawn pvesh, scan rotated logs or return task IDs and accounts.
-        with _TASK_INDEX.open("rb") as source:
-            offset = max(0, source.seek(0, os.SEEK_END) - 65536)
-            # One look-behind byte distinguishes a cut line from a full first line.
-            source.seek(max(0, offset - 1))
-            data = source.read(65537 if offset else 65536)
+        lines = pve_task_context.tail(_TASK_INDEX)
     except OSError:
         return result
     matches = set()
-    for line in (data.partition(b"\n")[2] if offset else data).splitlines(keepends=True):
+    for line in lines:
         match = _START_TASK.fullmatch(line)
         if match and match[3] == str(vmid).encode() and int(match[1], 16) <= started <= int(match[4], 16):
             matches.add(match[2].decode())
@@ -139,9 +135,8 @@ def _kills(vmid):
         return None
 
 
-def _certificate(vmid, read, deadline):
+def certificate_expiry(text):
     try:
-        text = read(vmid, _TLS, min(deadline, time.monotonic() + 1.5))
         match = re.fullmatch(r"notAfter=([A-Z][a-z]{2}) +([0-9]{1,2}) ([0-9]{2}):([0-9]{2}):([0-9]{2}) ([0-9]{4}) GMT\n?", text)
         if not match:
             return None
@@ -151,6 +146,13 @@ def _certificate(vmid, read, deadline):
         left = expires.timestamp() - time.time()
         return {"date": expires.date().isoformat(),
                 "state": "expired" if left <= 0 else "soon" if left <= 30 * 86400 else "later"}
+    except (OSError, ValueError, OverflowError):
+        return None
+
+
+def _certificate(vmid, read, deadline):
+    try:
+        return certificate_expiry(read(vmid, _TLS, min(deadline, time.monotonic() + 1.5)))
     except (OSError, ValueError, OverflowError, ProbeError):
         return None
 

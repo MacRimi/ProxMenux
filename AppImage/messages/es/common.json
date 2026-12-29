@@ -1667,6 +1667,8 @@
       "vmTitle": "Diario de la VM",
       "vmHint": "Selecciona journalctl para leer el diario de Linux mediante el agente QEMU. Los registros pueden contener datos sensibles.",
       "vmSelect": "Aún no se han leído registros de la VM.",
+      "nearbyTasks": "Tareas de PVE próximas en el tiempo",
+      "nearbyHint": "Hasta 16 tareas locales finalizadas recientemente con el mismo VMID. El símbolo # indica la línea visible más cercana del diario durante la tarea o hasta 5 minutos antes o después. La coincidencia temporal no demuestra la causa. Los relojes pueden diferir y los VMID se pueden reutilizar.",
       "vmError": "Diario no disponible. Comprueba que la VM esté en ejecución, que el agente QEMU permita guest-exec y que journalctl esté instalado. Actualiza para volver a intentarlo.",
       "hint": "Vista de solo lectura de algunos archivos y registros del sistema.",
       "select": "Elige un archivo para ver su contenido. Puedes plegar las carpetas.",
@@ -1681,6 +1683,8 @@
       "next": "Coincidencia siguiente",
       "editCopy": "Editar copia",
       "browse": "Explorar /etc",
+      "history": "Versiones anteriores",
+      "historyHint": "Elige uno de los últimos 10 backups vinculados a este archivo para compararlo. El archivo solo se sustituye al guardar. Se omiten los backups antiguos sin ruta.",
       "configHint": "Solo para LXC sin privilegios con Python 3. Edita archivos UTF-8 completos de hasta 64 KiB (.conf, .cfg, .ini, .toml). Cada vez que guardes se crea un backup en /root. Los servicios no se reinician.",
       "filterFolder": "Filtrar nombres en esta carpeta",
       "configError": "No se puede abrir esta ruta. Comprueba el contenedor, Python 3, el tipo de archivo y los permisos.",
@@ -1688,6 +1692,13 @@
       "saved": "Guardado. La versión anterior está en {backup}.",
       "saveError": "No se ha podido confirmar el guardado. Comprueba el archivo y los backups en /root antes de reintentar.",
       "copyHint": "Puedes editar hasta las primeras 200 líneas sin filtros. El LXC no cambia. Descarga tu copia antes de salir.",
+      "explorer": "Explorador de archivos LXC",
+      "choose": "Elige un LXC en ejecución",
+      "refreshGuests": "Actualizar contenedores",
+      "noContainers": "No hay LXC en ejecución.",
+      "pageHint": "Elige un contenedor para ver los archivos y registros disponibles. Cierra las pestañas del editor antes de cambiar de contenedor.",
+      "inventoryError": "No se pudo cargar la lista de contenedores.",
+      "goLine": "Ir a la línea",
       "exact": "Buscar texto exacto",
       "with": "Reemplazar por",
       "replaceOne": "Reemplazar selección",
@@ -1701,6 +1712,7 @@
       "download": "Descargar líneas visibles",
       "noLines": "No hay líneas que mostrar.",
       "first": "Hasta las primeras 200 líneas",
+      "confirmExport": "¿Descargar las entradas visibles del registro en JSON? Revisa si hay datos sensibles antes de compartir el archivo.",
       "journal": "Registro del sistema · hasta las últimas 200 entradas",
       "last": "Hasta las últimas 200 líneas"
     },
@@ -1755,6 +1767,11 @@
       "comparePairHint": "Consulta los cambios desde este backup hasta la configuración actual u otro backup. Solo se comparan algunas opciones de Proxmox. Se excluyen los archivos y el contenido de los discos.",
       "compareSame": "No hay diferencias en las opciones comparadas.",
       "compareChanged": "La selección ha cambiado o pertenece a otra máquina. Actualiza la lista y vuelve a intentarlo.",
+      "fileHistory": "Consultar fechas de /etc",
+      "fileHint": "Requiere un LXC Debian o Ubuntu sin privilegios, en ejecución y con Python 3. Muestra hasta 100 archivos .conf, .cfg, .ini y .toml de root modificados tras este backup en el montaje raíz. Solo compara fechas. No detecta archivos borrados ni cambios que conserven la fecha.",
+      "fileError": "No se pudo consultar /etc. Comprueba el backup, el tipo y el estado del LXC y la instalación de Python 3.",
+      "fileEmpty": "No se encontraron fechas posteriores entre los archivos revisados.",
+      "fileLimit": "Resultados parciales. Se alcanzó un límite o se omitieron algunas entradas.",
       "packageHistory": "Leer cambios de paquetes",
       "packageHint": "En un LXC Debian o Ubuntu en ejecución, consulta en dpkg.log hasta las últimas 200 operaciones de paquetes posteriores a este backup. El registro puede estar incompleto.",
       "packageError": "No se pudo leer el historial. Comprueba el tipo de LXC, la identidad del backup y la disponibilidad del registro.",
@@ -7508,6 +7525,11 @@
     }
   },
   "audit": {
+    "batch": {
+      "title": "Fail2ban en varios LXC",
+      "notice": "Consulta primero el estado. Solo se solicitará la instalación en los LXC que aparezcan en la confirmación.",
+      "readOnly": "Solo lectura. Los cambios requieren un LXC sin privilegios."
+    },
     "tools": {
       "title": "Herramientas de LXC",
       "notice": "Los administradores con sesión iniciada pueden consultar cada LXC de Debian o Ubuntu por separado. Solo las acciones confirmadas aplican cambios. Actualiza cada fila para ver los resultados actuales. Los cambios requieren un LXC sin privilegios con systemd.",
@@ -7701,6 +7723,11 @@
         "lxcLynisMissing": "No se encontró el informe de Lynis",
         "lxcLynisOld": "El informe de Lynis está desactualizado",
         "lxcLynisUnknown": "No se pudo verificar el informe de Lynis",
+        "vmMissingShutdown": "Arranque registrado sin marca de apagado",
+        "vmShutdownUnknown": "Arranque anterior no disponible",
+        "vmTlsExpired": "TLS caducado · {date}",
+        "vmTlsSoon": "TLS caduca en 30 días o menos · {date}",
+        "vmTlsUnknown": "Caducidad TLS desconocida",
         "lxcOomKilled": "Se ha terminado un proceso por falta de memoria",
         "lxcOomUnknown": "No se pudo leer el contador de procesos terminados por falta de memoria",
         "lxcStopped": "Contenedor apagado. Sin evaluar.",
@@ -8093,6 +8120,14 @@
             "evaluationFailed": "No se pudo evaluar la comprobación"
           }
         },
+        "vm_empty_passwords": {
+          "title": "Contraseñas vacías en las VM",
+          "rationale": "Cuenta las entradas que passwd marca como NP dentro de la VM. Excluye las contraseñas bloqueadas. No se muestran nombres de cuenta ni se intenta iniciar sesión.",
+          "summary": {
+            "result": "VM {selected} · Total con contraseñas vacías {found} · Sin coincidencias en las VM {none} · Sin verificar {unread}",
+            "evaluationFailed": "No se pudo evaluar la comprobación"
+          }
+        },
         "vm_wildcard_tcp": {
           "title": "Servicios TCP en todas las interfaces de las VM",
           "rationale": "Consulta los sockets TCP locales con ss. Escuchar en todas las interfaces no implica que se pueda acceder desde fuera. No se guardan direcciones ni puertos.",
@@ -8178,6 +8213,30 @@
           "rationale": "Se muestran el índice de seguridad, el número de avisos y la antigüedad del informe. Se aplica el mismo límite de antigüedad que en el host. Si no hay informes, la comprobación no se aplica.",
           "summary": {
             "result": "LXC {selected} · Índice/avisos/antigüedad en días por LXC {reports} · LXC con avisos vigentes {found} · Sin verificar {unread}",
+            "evaluationFailed": "No se pudo evaluar la comprobación"
+          }
+        },
+        "vm_previous_shutdown": {
+          "title": "Apagado anterior de las VM",
+          "rationale": "Busca el inicio del apagado en el arranque anterior registrado por systemd. Puede faltar si el registro está incompleto. La marca solo confirma que comenzó el apagado.",
+          "summary": {
+            "result": "VM {selected} · Por revisar {found} · Sin verificar {unread}",
+            "evaluationFailed": "No se pudo evaluar la comprobación"
+          }
+        },
+        "vm_tls": {
+          "title": "Caducidad de TLS en las VM",
+          "rationale": "Opcional para cada VM. Comprueba si el certificado predeterminado de 127.0.0.1:443 caduca en 30 días, sin validar la confianza ni los sitios con nombre.",
+          "summary": {
+            "result": "VM {selected} · Por revisar {found} · Sin verificar {unread}",
+            "evaluationFailed": "No se pudo evaluar la comprobación"
+          }
+        },
+        "vm_oom_kills": {
+          "title": "Procesos terminados por falta de memoria en las VM",
+          "rationale": "Comprueba si el kernel ha terminado procesos por falta de memoria desde el arranque de la VM. El agente de la VM lee el contador oom_kill de /proc/vmstat. Un valor positivo no indica cuándo ocurrió ni si sigue faltando memoria.",
+          "summary": {
+            "result": "VM {selected} · Con procesos terminados por falta de memoria {found} · Sin verificar {unread}",
             "evaluationFailed": "No se pudo evaluar la comprobación"
           }
         },
@@ -8887,7 +8946,8 @@
       "lynisOpt": "Leer el informe existente de Lynis en la VM {id} sin ejecutar Lynis",
       "run": "Evaluar con comprobaciones en VM",
       "title": "Comprobaciones de las VM",
-      "description": "Solo para esta evaluación, el agente de QEMU lee /etc/os-release para comprobar el soporte estándar de Debian y Ubuntu y consulta si hay servicios de systemd en estado de fallo o con reinicios automáticos repetidos en las VM Linux seleccionadas. Si faltan datos para una comprobación, queda sin verificar.",
+      "description": "Solo para esta evaluación, el agente de QEMU lee /etc/os-release para comprobar el soporte estándar de Debian y Ubuntu y consulta si hay servicios de systemd en estado de fallo o con reinicios automáticos repetidos en las VM Linux seleccionadas. Si faltan datos para una comprobación, queda sin verificar. Comprueba si el kernel ha terminado procesos por falta de memoria desde el arranque de la VM. Busca el inicio del apagado en el arranque anterior registrado por systemd. Puede faltar si el registro está incompleto. La marca solo confirma que comenzó el apagado.",
+      "tlsOpt": "Comprobar el certificado TLS predeterminado de 127.0.0.1:443 dentro de la VM {id}",
       "select": "Selecciona hasta {limit} VM",
       "empty": "En este nodo no hay VM Linux en ejecución con el agente de QEMU habilitado.",
       "unavailable": "No se pudo cargar la lista de VM."
@@ -10039,7 +10099,7 @@
     "knownBody": "{name} enlaza estos Monitores. Elige los que quieres añadir a este Monitor.",
     "addSelected": "Añadir seleccionados",
     "pbsWebInterface": "Interfaz web de PBS",
-    "changeAddress": "Cambiar dirección",
+    "changeAddress": "Editar nodo",
     "cancel": "Cancelar",
     "errors": {
       "addressRequired": "Introduce la dirección del Monitor.",

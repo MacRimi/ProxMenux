@@ -288,7 +288,7 @@ class AuditApiTests(unittest.TestCase):
         body = {"vm_targets": [target]}
         with patch.object(self.routes.threading, "Thread") as worker, patch.object(
                 self.routes.audit_checks, "run_assessment") as assess:
-            for bad in (None, [], [target, target], [dict(target, tls=False)],
+            for bad in (None, [], [target, target], [dict(target, tls=1)],
                         [dict(target, lynis_report=1)], [dict(target, lynis_report="yes")],
                         [dict(target, command="id")], [dict(target, path="/etc/passwd")]):
                 self.assertEqual(self.client.post("/api/audit/run", json={"vm_targets": bad}).status_code, 400)
@@ -301,7 +301,7 @@ class AuditApiTests(unittest.TestCase):
             self.assertIsNone(assess.call_args.kwargs["lxc_targets"])
 
     def test_vm_lynis_consent_is_separate_from_running_lynis_on_the_host(self):
-        target = {"vmid": 200, "identity": "a" * 64, "lynis_report": True}
+        target = {"vmid": 200, "identity": "a" * 64, "lynis_report": True, "tls": True}
         with patch.object(self.routes.threading, "Thread") as worker, patch.object(
                 self.routes.audit_checks, "run_assessment") as assess:
             self.assertEqual(self.client.post("/api/audit/run", json={"lxc_targets": [target]}).status_code, 400)

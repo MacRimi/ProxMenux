@@ -29,6 +29,7 @@ class ReleaseTest(unittest.TestCase):
         self.run = Mock(return_value=(True, {}))
         self.system = self.enterContext(patch.object(release.subprocess, 'run'))
         self.system.return_value.returncode = 0
+        self.responds = self.enterContext(patch.object(release, '_monitor_responds', return_value=True))
         self.data = dict(confirm=True, expected_channel='stable', channel='stable',
                          installed='1.3.0', expected_version='1.3.1')
 
@@ -84,11 +85,119 @@ class ReleaseTest(unittest.TestCase):
         def execute(argv, **kwargs):
             if argv[0] == 'wget':
                 Path(argv[-2]).write_text('exit 0')
-            return Mock(returncode=0)
+            return Mock(returncode=0, stdout="active")
         self.system.side_effect = execute
         with patch.object(release, '_monitor_id', return_value='unchanged'):
             with self.assertRaisesRegex(RuntimeError, 'did not restart'):
                 release.install('stable', '1.3.0', 'stable', '1.3.1')
+
+    def _installer(self, *, status, active, start_error=False):
+        def execute(argv, **kwargs):
+            if argv[0] == 'wget':
+                Path(argv[-2]).write_text('exit 0')
+            elif argv[-1] == '--update' and status:
+                raise subprocess.CalledProcessError(status, argv)
+            elif argv[:4] == ['systemctl', 'show', '-p', 'ActiveState']:
+                return Mock(stdout=active)
+            elif argv[:2] == ['systemctl', 'start'] and start_error:
+                raise subprocess.CalledProcessError(5, argv)
+            return Mock(returncode=0, stdout="active")
+        self.system.side_effect = execute
+        self.enterContext(patch.object(release, '_monitor_id', side_effect=['old', 'new']))
+
+    def test_nonzero_exit_recovers_stopped_monitor_and_keeps_failure(self):
+        self._installer(status=42, active='inactive')
+        with self.assertRaises(subprocess.CalledProcessError) as failed:
+            release.install('stable', '1.3.0', 'stable', '1.3.1')
+        self.assertEqual(failed.exception.returncode, 42)
+        self.assertEqual(self.system.call_args.args[0], ['systemctl', 'start', 'proxmenux-monitor.service'])
+
+    def test_recovery_error_does_not_replace_installer_error(self):
+        self._installer(status=42, active='failed', start_error=True)
+        with self.assertRaises(subprocess.CalledProcessError) as failed:
+            release.install('stable', '1.3.0', 'stable', '1.3.1')
+        self.assertEqual(failed.exception.returncode, 42)
+        self.assertEqual(self.system.call_args.args[0], ['systemctl', 'start', 'proxmenux-monitor.service'])
+
+    def test_failing_installer_leaves_active_service_alone(self):
+        self._installer(status=43, active='active')
+        with self.assertRaises(subprocess.CalledProcessError) as failed:
+            release.install('stable', '1.3.0', 'stable', '1.3.1')
+        self.assertEqual(failed.exception.returncode, 43)
+        self.assertFalse(any(c.args[0][:2] == ['systemctl', 'start'] for c in self.system.call_args_list))
+
+    def test_zero_exit_with_stopped_monitor_still_fails_after_recovery(self):
+        self._installer(status=0, active='inactive')
+        with self.assertRaisesRegex(RuntimeError, 'left Monitor stopped'):
+            release.install('stable', '1.3.0', 'stable', '1.3.1')
+        self.assertEqual(self.system.call_args.args[0], ['systemctl', 'start', 'proxmenux-monitor.service'])
+
+    def test_activating_monitor_not_ready_yet(self):
+        self._installer(status=0, active='activating')
+        self.responds.side_effect = [False, True]
+        with patch.object(release.time, 'sleep') as sleep:
+            release.install('stable', '1.3.0', 'stable', '1.3.0')
+        sleep.assert_called_once_with(1)
+        self.assertEqual(self.responds.call_count, 2)
+        self.assertFalse(any(c.args[0][:2] == ['systemctl', 'start'] for c in self.system.call_args_list))
+
+    def test_unknown_service_state_cannot_trigger_start(self):
+        self._installer(status=0, active='')
+        with self.assertRaisesRegex(RuntimeError, 'Cannot confirm'):
+            release.install('stable', '1.3.0', 'stable', '1.3.1')
+        self.assertFalse(any(c.args[0][:2] == ['systemctl', 'start'] for c in self.system.call_args_list))
+
+
+    def test_active_monitor_never_ready_is_not_success(self):
+        self._installer(status=0, active='active')
+        self.responds.return_value = False
+        with patch.object(release.time, 'monotonic', side_effect=[0, 31]):
+            with self.assertRaisesRegex(RuntimeError, 'did not answer'):
+                release.install('stable', '1.3.0', 'stable', '1.3.0')
+        self.assertFalse(any(c.args[0][:2] == ['systemctl', 'start'] for c in self.system.call_args_list))
+
+    def _leave_beta(self, *, active):
+        beta = self.root / 'beta_version.txt'
+        beta.write_text('1.3.1')
+        (self.root / 'monitor-releases.json').write_text('{}')
+        (self.root / 'install_proxmenux_beta.sh').write_text('exit 0')
+        config = self.root / 'config.json'
+        config.write_text(json.dumps({'beta_program': {'status': 'active'}, 'beta_version': '1.3.1',
+                                      'install_branch': 'develop', 'other': 123}))
+        self._installer(status=0, active=active)
+        execute = self.system.side_effect
+
+        def leave(argv, **kwargs):
+            if argv[-1] == '--update':
+                beta.unlink()
+            return execute(argv, **kwargs)
+        self.system.side_effect = leave
+        return config
+
+    def _assert_beta_removed(self, config):
+        self.assertEqual(json.loads(config.read_text()), {'other': 123})
+        self.assertFalse((self.root / 'monitor-releases.json').exists())
+        self.assertFalse((self.root / 'install_proxmenux_beta.sh').exists())
+
+    def test_leave_beta_finishes_before_waiting_for_a_slow_monitor(self):
+        config = self._leave_beta(active='active')
+        self.responds.return_value = False
+        with patch.object(release.time, 'monotonic', side_effect=[0, 31]):
+            with self.assertRaisesRegex(RuntimeError, 'did not answer'):
+                release.install('beta', '1.3.1', 'stable', '1.3.0')
+        self._assert_beta_removed(config)
+
+    def test_leave_beta_finishes_when_installer_left_monitor_stopped(self):
+        config = self._leave_beta(active='inactive')
+        with self.assertRaisesRegex(RuntimeError, 'left Monitor stopped'):
+            release.install('beta', '1.3.1', 'stable', '1.3.0')
+        self._assert_beta_removed(config)
+
+    def test_unreadable_configuration_does_not_prevent_recovery(self):
+        self._leave_beta(active='inactive').write_text('{')
+        with self.assertRaisesRegex(RuntimeError, 'left Monitor stopped'):
+            release.install('beta', '1.3.1', 'stable', '1.3.0')
+        self.assertEqual(self.system.call_args.args[0], ['systemctl', 'start', 'proxmenux-monitor.service'])
 
     def test_leave_beta_preserves_unrelated_configuration(self):
         beta = self.root / 'beta_version.txt'
@@ -104,7 +213,7 @@ class ReleaseTest(unittest.TestCase):
                 Path(argv[-2]).write_text('exit 0')
             elif argv[-1] == '--update':
                 beta.unlink()
-            return Mock(returncode=0)
+            return Mock(returncode=0, stdout="active")
 
         self.system.side_effect = execute
         with patch.object(release, '_monitor_id', side_effect=['old', 'new']):
@@ -112,6 +221,31 @@ class ReleaseTest(unittest.TestCase):
         self.assertEqual(json.loads(config.read_text()), {'other': 123})
         self.assertEqual(versions.preferences(), dict(channel='stable', notify_beta=False,
                                                       show_all_channels=False))
+
+
+class MonitorProbeTest(unittest.TestCase):
+    def test_loopback_only_ignores_redirects_and_non_monitor_replies(self):
+        with patch.object(release.http.client, 'HTTPConnection') as http, \
+                patch.object(release.http.client, 'HTTPSConnection') as https:
+            http.return_value.getresponse.return_value.status = 302
+            https.return_value.getresponse.side_effect = [
+                Mock(status=200, read=Mock(return_value=b'{"auth_enabled": "yes"}')),
+                Mock(status=200, read=Mock(return_value=b'{"auth_enabled": false}')),
+            ]
+            self.assertTrue(release._monitor_responds())
+            for client in (http, https):
+                self.assertEqual([c.args for c in client.call_args_list], [('127.0.0.1', 8008), ('::1', 8008)])
+                self.assertEqual(client.return_value.close.call_count, 2)
+                for call in client.return_value.request.call_args_list:
+                    self.assertEqual(call.args, ('GET', '/api/auth/status'))
+                    self.assertEqual(call.kwargs, {})
+
+    def test_invalid_or_unreachable_listener(self):
+        with patch.object(release.http.client, 'HTTPConnection') as http, \
+                patch.object(release.http.client, 'HTTPSConnection') as https:
+            http.return_value.request.side_effect = TimeoutError()
+            https.return_value.getresponse.return_value = Mock(status=200, read=Mock(return_value=b'bad'))
+            self.assertFalse(release._monitor_responds())
 
 
 if __name__ == '__main__':

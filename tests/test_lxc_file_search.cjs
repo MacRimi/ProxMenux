@@ -1,7 +1,17 @@
 // The qualified offline lane runs the same helpers as the read-only Files panel.
 const assert = require('node:assert/strict')
 const { loadTypeScript } = require('./ts-fixture.cjs')
-const { searchPreview, keepTabs } = loadTypeScript('lib/lxc-file-search.ts')
+const { journalExport, searchPreview, keepTabs } = loadTypeScript('lib/lxc-file-search.ts')
+
+const filtered = searchPreview('private\n<b>literal</b>\nsecret', 'literal', i => i === 1)
+const report = JSON.parse(journalExport('vm', 42, filtered.rows, [
+  { service: 'private' }, { service: 'example', priority: '0', token: 'secret' },
+]))
+assert.equal(report.guest, 'vm')
+assert.equal(report.vmid, 42)
+assert.equal(report.scope, 'visible-preview')
+assert.deepEqual(report.entries, [{ number: 2, line: '<b>literal</b>', service: 'example', priority: '0' }])
+assert.doesNotMatch(JSON.stringify(report), /private|secret/)
 
 // Keep preview numbering, including blank lines, when matches span several rows.
 const text = 'first\n\nSecond SECOND\nİ second'
@@ -110,3 +120,14 @@ assert.deepEqual(changes('β\n\nx', 'β\n<b>😀</b>\nx'), ['-2 ', '+2 <b>😀</
 assert.equal(copyChanges('\n'.repeat(999), '\n'.repeat(999)).length, 0)
 assert.equal(copyChanges('\n'.repeat(1000), 'a'), null)
 assert.equal(copyChanges('a', '\n'.repeat(65536)), null)
+
+const { configLines } = loadTypeScript('lib/lxc-file-search.ts')
+const draft = '[demo]\n  port = 42\n; test\n"emoji": "🍎"\n  # <b>\nplain\n'
+const colored = configLines(draft)
+assert.equal(colored.map(row => row.prefix + row.rest).join('\n'), draft)
+assert.equal(colored[0].tone, 'section')
+assert.equal(colored[1].prefix, '  port')
+assert.equal(colored[2].tone, 'comment')
+assert.equal(colored[3].prefix, '"emoji"')
+assert.equal(colored[5].prefix, '')
+assert.equal(configLines('\n'.repeat(1500)), undefined)

@@ -1,3 +1,16 @@
+// Use original preview positions even after filtering. Never serialize the
+// raw response, the search string or the guest identity token.
+export function journalExport(guest: "ct" | "vm", vmid: number,
+  visible: { number: number, line: string }[], journal: { service: string, priority: string }[]) {
+  return JSON.stringify({
+    format: "proxmenux-journal-v1", guest, vmid, exportedAt: new Date().toISOString(),
+    scope: "visible-preview",
+    entries: visible.map(({ number, line }) => ({
+      number, line, service: journal[number - 1]?.service ?? "", priority: journal[number - 1]?.priority ?? "",
+    })),
+  }, null, 2)
+}
+
 // Search only the preview already in the browser. Keep offsets in the original
 // line so Unicode case folding never shifts the highlighted text.
 export function searchPreview(text: string, query: string, include?: (index: number) => boolean) {
@@ -139,4 +152,17 @@ export function copyChanges(text: string, copy: string) {
     }
   }
   return changes
+}
+
+// Keep editing native for very tall files instead of rebuilding thousands of
+// spans per keystroke. Never interpret markup or rewrite the draft.
+export function configLines(text: string) {
+  const lines = text.split("\n")
+  if (lines.length > 1500) return
+  return lines.map(line => {
+    if (previewTone(line, false) === "muted") return { tone: "comment", prefix: line, rest: "" }
+    if (/^\s*\[.+\]\s*$/.test(line)) return { tone: "section", prefix: line, rest: "" }
+    const prefix = line.match(/^\s*(?:"[^"]+"|[\w.-]+)(?=\s*[:=])/)?.[0] ?? ""
+    return { tone: "key", prefix, rest: line.slice(prefix.length) }
+  })
 }

@@ -1514,6 +1514,8 @@
       "vmTitle": "Registo da VM",
       "vmHint": "Selecione journalctl para ler o registo do sistema Linux através do agente QEMU. Os registos podem conter dados sensíveis.",
       "vmSelect": "Ainda não foram lidos registos da VM.",
+      "nearbyTasks": "Tarefas do PVE próximas no tempo",
+      "nearbyHint": "Até 16 tarefas locais concluídas recentemente com o mesmo VMID. O símbolo # indica a linha visível do registo mais próxima durante a tarefa ou nos 5 minutos anteriores ou seguintes. A proximidade temporal não prova a causa. Os relógios podem divergir e os VMID podem ser reutilizados.",
       "vmError": "Registo indisponível. Verifique se a VM está em execução, se o agente QEMU permite guest-exec e se o journalctl está instalado. Atualize para tentar novamente.",
       "hint": "Visualização somente leitura de alguns arquivos e registros do sistema.",
       "select": "Selecione um arquivo para ver o conteúdo. Você pode recolher as pastas.",
@@ -1528,6 +1530,8 @@
       "next": "Próximo resultado",
       "editCopy": "Editar cópia",
       "browse": "Explorar /etc",
+      "history": "Versões anteriores",
+      "historyHint": "Escolha um dos últimos 10 backups vinculados ao arquivo para comparar. O arquivo só é substituído ao salvar. Backups antigos sem caminho não aparecem.",
       "configHint": "Apenas LXC sem privilégios com Python 3. Arquivos UTF-8 completos de até 64 KiB (.conf, .cfg, .ini, .toml). Cada alteração salva cria um backup em /root sem reiniciar os serviços.",
       "filterFolder": "Filtrar nomes nesta pasta",
       "configError": "Não foi possível abrir o caminho. Verifique o contêiner, o Python 3, o tipo de arquivo e as permissões.",
@@ -1535,6 +1539,13 @@
       "saved": "Alterações salvas. A versão anterior está em {backup}.",
       "saveError": "Não foi possível confirmar a gravação. Confira o arquivo e os backups em /root antes de tentar novamente.",
       "copyHint": "Você pode editar até as primeiras 200 linhas sem filtros. O LXC permanece inalterado. Baixe a cópia antes de sair.",
+      "explorer": "Explorador de arquivos LXC",
+      "choose": "Escolha um LXC em execução",
+      "refreshGuests": "Atualizar contêineres",
+      "noContainers": "Nenhum LXC em execução.",
+      "pageHint": "Escolha um contêiner para ver os arquivos e registros disponíveis. Feche as abas do editor antes de mudar de contêiner.",
+      "inventoryError": "Não foi possível carregar a lista de contêineres.",
+      "goLine": "Ir para a linha",
       "exact": "Buscar texto exato",
       "with": "Substituir por",
       "replaceOne": "Substituir seleção",
@@ -1548,6 +1559,7 @@
       "download": "Baixar linhas visíveis",
       "noLines": "Nenhuma linha para exibir.",
       "first": "No máximo as primeiras 200 linhas",
+      "confirmExport": "Baixar as entradas visíveis do registro em JSON? Verifique se há dados confidenciais antes de compartilhar o arquivo.",
       "journal": "Registro do sistema · até as últimas 200 entradas",
       "last": "No máximo as últimas 200 linhas"
     },
@@ -1602,6 +1614,11 @@
       "comparePairHint": "Compare este backup com as configurações atuais ou com outro backup. A comparação inclui apenas algumas configurações do Proxmox e exclui arquivos e o conteúdo dos discos.",
       "compareSame": "Nenhuma diferença nas opções comparadas.",
       "compareChanged": "A seleção foi alterada ou pertence a outra máquina. Atualize a lista e tente novamente.",
+      "fileHistory": "Verificar datas em /etc",
+      "fileHint": "Requer um LXC Debian ou Ubuntu sem privilégios, em execução e com Python 3. Mostra até 100 ficheiros .conf, .cfg, .ini e .toml de root no sistema de ficheiros raiz alterados após este backup. Só verifica datas. Não deteta ficheiros eliminados nem alterações que preservem a data.",
+      "fileError": "Não foi possível verificar /etc. Verifique o backup, o tipo e o estado do LXC e a presença do Python 3.",
+      "fileEmpty": "Não foram encontradas datas mais recentes entre os ficheiros verificados.",
+      "fileLimit": "Resultados parciais. Foi atingido um limite ou algumas entradas foram ignoradas.",
       "packageHistory": "Consultar alterações de pacotes",
       "packageHint": "Num LXC Debian ou Ubuntu em execução, consultar no dpkg.log até às últimas 200 operações de pacotes posteriores a este backup. O registo pode estar incompleto.",
       "packageError": "Histórico indisponível. Verifique o tipo de LXC, a identidade do backup e a disponibilidade do registo.",
@@ -7355,6 +7372,11 @@
     "customLinkBindingHelp": "Vincular este link a uma VM ou CT para adicionar seu ID + nome ao cartão e saltar para o hóspede com um clique."
   },
   "audit": {
+    "batch": {
+      "title": "Fail2ban em vários LXC",
+      "notice": "Verifique primeiro o estado. Só os LXC indicados na confirmação receberão o pedido de instalação.",
+      "readOnly": "Apenas leitura. As alterações exigem um LXC sem privilégios."
+    },
     "tools": {
       "title": "Ferramentas LXC",
       "notice": "Os administradores com sessão iniciada podem verificar cada LXC Debian ou Ubuntu separadamente. Só as ações confirmadas fazem alterações. Atualize cada linha para ver os resultados atuais. As alterações exigem um LXC sem privilégios com systemd.",
@@ -7548,6 +7570,11 @@
         "lxcLynisMissing": "Nenhum relatório do Lynis encontrado",
         "lxcLynisOld": "O relatório do Lynis está desatualizado",
         "lxcLynisUnknown": "Não foi possível verificar o relatório do Lynis",
+        "vmMissingShutdown": "Arranque registado sem marca de desligamento",
+        "vmShutdownUnknown": "Arranque anterior indisponível",
+        "vmTlsExpired": "TLS expirado · {date}",
+        "vmTlsSoon": "TLS expira em 30 dias ou menos · {date}",
+        "vmTlsUnknown": "Validade TLS desconhecida",
         "lxcOomKilled": "Um processo foi terminado por falta de memória",
         "lxcOomUnknown": "Não foi possível ler o contador de processos terminados por falta de memória",
         "lxcStopped": "Contêiner parado. Não avaliado.",
@@ -7935,6 +7962,14 @@
             "evaluationFailed": "A verificação não pôde ser avaliada"
           }
         },
+        "vm_empty_passwords": {
+          "title": "Palavras-passe em branco nas VMs",
+          "rationale": "Conta as entradas que o comando passwd assinala com NP na VM. Exclui as palavras-passe bloqueadas. Não mostra nomes de contas nem tenta iniciar sessão.",
+          "summary": {
+            "result": "VM {selected} · Total com palavras-passe em branco {found} · Sem resultados nas VM {none} · Por verificar {unread}",
+            "evaluationFailed": "A verificação não pôde ser avaliada"
+          }
+        },
         "vm_wildcard_tcp": {
           "title": "Serviços TCP à escuta em todas as interfaces das VM",
           "rationale": "Verifica os sockets TCP locais com ss. Estar à escuta em todas as interfaces não garante o acesso a partir do exterior. Os endereços e as portas não são guardados.",
@@ -8020,6 +8055,30 @@
           "rationale": "Mostra o índice de segurança, o número de avisos e a idade do relatório. O prazo de validade é o mesmo do host. Sem relatórios, a verificação não se aplica.",
           "summary": {
             "result": "LXC {selected} · Índice/avisos/idade em dias por LXC {reports} · LXC com avisos recentes {found} · Não verificados {unread}",
+            "evaluationFailed": "A verificação não pôde ser avaliada"
+          }
+        },
+        "vm_previous_shutdown": {
+          "title": "Desligamento anterior das VMs",
+          "rationale": "Procura o início do desligamento no arranque anterior registado pelo systemd. Pode faltar se o registo estiver incompleto. A marca confirma apenas o início do desligamento.",
+          "summary": {
+            "result": "VM {selected} · A verificar {found} · Sem verificação {unread}",
+            "evaluationFailed": "A verificação não pôde ser avaliada"
+          }
+        },
+        "vm_tls": {
+          "title": "Validade de TLS nas VMs",
+          "rationale": "Opcional por VM. Verifica se o certificado predefinido em 127.0.0.1:443 expira dentro de 30 dias, sem verificar a confiança nem os sites com nome.",
+          "summary": {
+            "result": "VM {selected} · A verificar {found} · Sem verificação {unread}",
+            "evaluationFailed": "A verificação não pôde ser avaliada"
+          }
+        },
+        "vm_oom_kills": {
+          "title": "Processos encerrados por falta de memória nas VMs",
+          "rationale": "Verifica se o kernel encerrou processos por falta de memória desde a inicialização da VM. O agente da VM lê o contador oom_kill em /proc/vmstat. Um valor positivo não indica quando o evento ocorreu ou se ainda falta memória.",
+          "summary": {
+            "result": "VM {selected} · Com processos terminados por falta de memória {found} · Sem verificação {unread}",
             "evaluationFailed": "A verificação não pôde ser avaliada"
           }
         },
@@ -8728,7 +8787,8 @@
       "lynisOpt": "Ler o relatório existente do Lynis na VM {id} sem executar o Lynis",
       "run": "Avaliar com verificações nas VM",
       "title": "Verificações das VM",
-      "description": "Apenas para esta avaliação, o agente QEMU lê /etc/os-release para verificar o suporte padrão do Debian e do Ubuntu e consulta o systemd sobre serviços com falha e reinícios automáticos repetidos nas VM Linux selecionadas. Se faltarem dados, a respetiva verificação fica por concluir.",
+      "description": "Apenas para esta avaliação, o agente QEMU lê /etc/os-release para verificar o suporte padrão do Debian e do Ubuntu e consulta o systemd sobre serviços com falha e reinícios automáticos repetidos nas VM Linux selecionadas. Se faltarem dados, a respetiva verificação fica por concluir. Verifica se o kernel encerrou processos por falta de memória desde a inicialização da VM. Procura o início do desligamento no arranque anterior registado pelo systemd. Pode faltar se o registo estiver incompleto. A marca confirma apenas o início do desligamento.",
+      "tlsOpt": "Verificar o certificado TLS predefinido de 127.0.0.1:443 na VM {id}",
       "select": "Selecione até {limit} VM",
       "empty": "Não há VM Linux em execução com o agente ativado neste nó.",
       "unavailable": "Não foi possível carregar a lista de VM."
@@ -9923,7 +9983,7 @@
     "knownBody": "{name} liga estes Monitores. Escolha os que quer adicionar a este Monitor.",
     "addSelected": "Adicionar selecionados",
     "pbsWebInterface": "Interface web do PBS",
-    "changeAddress": "Alterar endereço",
+    "changeAddress": "Editar nó",
     "cancel": "Cancelar",
     "errors": {
       "addressRequired": "Insira o endereço do Monitor.",

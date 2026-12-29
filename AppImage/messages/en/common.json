@@ -2046,6 +2046,8 @@
       "vmTitle": "VM journal",
       "vmHint": "Select journalctl to read the Linux system journal through the QEMU guest agent. Logs may contain sensitive data.",
       "vmSelect": "No VM logs have been read.",
+      "nearbyTasks": "Nearby PVE tasks",
+      "nearbyHint": "Up to 16 recently completed local tasks with the same VMID. # marks the nearest visible journal line during or within 5 minutes of a task. Timing alone does not establish a cause. Clocks may differ and VMIDs can be reused.",
       "vmError": "Journal unavailable. Check that the VM is running, the QEMU guest agent allows guest-exec and journalctl is installed. Refresh to try again.",
       "hint": "Read-only previews of selected system files and logs.",
       "select": "Select a file to preview it. You can collapse folders.",
@@ -2060,6 +2062,8 @@
       "next": "Next match",
       "editCopy": "Edit copy",
       "browse": "Browse /etc",
+      "history": "Previous versions",
+      "historyHint": "Select one of the last 10 backups linked to this file to compare it. Only Save replaces the file. Older backups without a path are not listed.",
       "configHint": "Unprivileged Linux containers with Python 3 only. Edit complete UTF-8 files up to 64 KiB (.conf, .cfg, .ini, .toml). Each save keeps a backup in /root. Services are not restarted.",
       "filterFolder": "Filter names in this folder",
       "configError": "Cannot open this path. Check the container, Python 3, file type and permissions.",
@@ -2067,6 +2071,13 @@
       "saved": "Saved. The previous version is in {backup}.",
       "saveError": "Save not confirmed. Check the file and backups in /root before trying again.",
       "copyHint": "Edit the first 200 lines at most, without filters. The LXC stays unchanged. Download your copy before leaving.",
+      "explorer": "LXC file explorer",
+      "choose": "Choose a running LXC",
+      "refreshGuests": "Refresh containers",
+      "noContainers": "No running LXCs.",
+      "pageHint": "Choose a container to view its supported files and logs. Close all editor tabs before switching containers.",
+      "inventoryError": "Could not load the container list.",
+      "goLine": "Go to line",
       "exact": "Find exact text",
       "with": "Replace with",
       "replaceOne": "Replace selection",
@@ -2080,6 +2091,7 @@
       "download": "Download visible lines",
       "noLines": "No lines to show.",
       "first": "First 200 lines at most",
+      "confirmExport": "Download the visible journal entries as JSON? Check for sensitive data before sharing the file.",
       "journal": "System journal · up to 200 latest entries",
       "last": "Last 200 lines at most"
     },
@@ -2202,6 +2214,11 @@
       "comparePairHint": "See what changed from this backup to the current settings or another backup. Only selected Proxmox settings are compared, excluding files and disk contents.",
       "compareSame": "No differences in the settings compared.",
       "compareChanged": "The selection changed or belongs to a different machine. Refresh the list and try again.",
+      "fileHistory": "Check /etc timestamps",
+      "fileHint": "Running unprivileged Debian or Ubuntu LXC with Python 3. Lists up to 100 root-owned .conf, .cfg, .ini and .toml files on the root mount modified after this backup. Checks timestamps only. Deleted files and preserved timestamps are not detected.",
+      "fileError": "Cannot check /etc. Verify the backup, LXC type, running state and Python 3.",
+      "fileEmpty": "No newer timestamps found among the files checked.",
+      "fileLimit": "Partial results. The scan reached a limit or skipped some entries.",
       "packageHistory": "Read package changes",
       "packageHint": "On a running Debian or Ubuntu LXC, read up to the last 200 package actions in dpkg.log after this backup. The log may be incomplete.",
       "packageError": "Cannot read package history. Check the LXC type, backup identity and log availability.",
@@ -7817,6 +7834,11 @@
     }
   },
   "audit": {
+    "batch": {
+      "title": "Fail2ban for multiple LXCs",
+      "notice": "Check status first. Only the containers listed at confirmation will be targeted.",
+      "readOnly": "Read only. Changes require an unprivileged LXC."
+    },
     "tools": {
       "title": "LXC tools",
       "notice": "Signed-in administrators can check each Debian or Ubuntu LXC separately. Only confirmed actions make changes. Refresh each row to see current results. Changes require an unprivileged LXC with systemd.",
@@ -8011,6 +8033,11 @@
         "lxcLynisMissing": "No Lynis report found",
         "lxcLynisOld": "The Lynis report is stale",
         "lxcLynisUnknown": "Could not verify the Lynis report",
+        "vmMissingShutdown": "Startup recorded without a shutdown marker",
+        "vmShutdownUnknown": "Previous boot unavailable",
+        "vmTlsExpired": "TLS expired · {date}",
+        "vmTlsSoon": "TLS expires within 30 days · {date}",
+        "vmTlsUnknown": "TLS expiry unknown",
         "lxcOomKilled": "A process was killed due to a lack of memory",
         "lxcOomUnknown": "Could not read the OOM kill counter",
         "lxcStopped": "Container stopped. Not assessed.",
@@ -8044,7 +8071,8 @@
       "lynisOpt": "Read the existing Lynis report on VM {id} without running Lynis",
       "run": "Assess with VM checks",
       "title": "VM checks",
-      "description": "For this assessment only, the QEMU guest agent reads /etc/os-release to check standard support for Debian and Ubuntu and queries systemd for failed services and repeated automatic restarts on the selected Linux VMs. Each check is marked unverified if its data is unavailable.",
+      "description": "For this assessment only, the QEMU guest agent reads /etc/os-release to check standard support for Debian and Ubuntu and queries systemd for failed services and repeated automatic restarts on the selected Linux VMs. Each check is marked unverified if its data is unavailable. Checks whether the kernel has killed any processes due to low memory since the VM booted. Checks the previous recorded boot for a systemd shutdown marker. Missing entries can also indicate incomplete logs. A marker only confirms that shutdown began.",
+      "tlsOpt": "Check the default TLS certificate on 127.0.0.1:443 inside VM {id}",
       "select": "Select up to {limit} VMs",
       "empty": "No running Linux VMs with the guest agent enabled on this node.",
       "unavailable": "Could not load the VM list."
@@ -8428,6 +8456,14 @@
             "evaluationFailed": "The check could not be evaluated"
           }
         },
+        "vm_empty_passwords": {
+          "title": "Empty passwords in VMs",
+          "rationale": "Counts accounts marked NP by passwd inside the VM. Locked passwords are excluded. No account names are reported and no sign-in is attempted.",
+          "summary": {
+            "result": "VM {selected} · VMs with empty passwords {found} · None detected on VM {none} · Unverified {unread}",
+            "evaluationFailed": "The check could not be evaluated"
+          }
+        },
         "vm_wildcard_tcp": {
           "title": "TCP listeners on all VM interfaces",
           "rationale": "Checks local TCP sockets with ss. A wildcard address does not establish external reachability. Addresses and ports are not stored.",
@@ -8513,6 +8549,30 @@
           "rationale": "Reports the hardening index, warning count and report age. Stale reports use the same age limit as the host. If no reports exist, this check does not apply.",
           "summary": {
             "result": "LXC {selected} · Index/warnings/age in days by LXC {reports} · LXC with current warnings {found} · Unverified {unread}",
+            "evaluationFailed": "The check could not be evaluated"
+          }
+        },
+        "vm_previous_shutdown": {
+          "title": "Previous VM shutdown",
+          "rationale": "Checks the previous recorded boot for a systemd shutdown marker. Missing entries can also indicate incomplete logs. A marker only confirms that shutdown began.",
+          "summary": {
+            "result": "VM {selected} · Review {found} · Unverified {unread}",
+            "evaluationFailed": "The check could not be evaluated"
+          }
+        },
+        "vm_tls": {
+          "title": "TLS expiry in VMs",
+          "rationale": "Optional per VM. Checks the default certificate on 127.0.0.1:443 for expiry within 30 days, without checking trust or named sites.",
+          "summary": {
+            "result": "VM {selected} · Review {found} · Unverified {unread}",
+            "evaluationFailed": "The check could not be evaluated"
+          }
+        },
+        "vm_oom_kills": {
+          "title": "Out-of-memory kills in VMs",
+          "rationale": "Checks whether the kernel has killed any processes due to low memory since the VM booted. The guest agent reads the oom_kill counter in /proc/vmstat. A positive value does not indicate when the event occurred or whether memory is still low.",
+          "summary": {
+            "result": "VM {selected} · With OOM kills {found} · Unverified {unread}",
             "evaluationFailed": "The check could not be evaluated"
           }
         },
@@ -10348,7 +10408,7 @@
     "knownBody": "{name} links these Monitors. Choose the ones to add to this Monitor.",
     "addSelected": "Add selected",
     "pbsWebInterface": "PBS web interface",
-    "changeAddress": "Change address",
+    "changeAddress": "Edit node",
     "cancel": "Cancel",
     "errors": {
       "addressRequired": "Enter the address of the Monitor.",

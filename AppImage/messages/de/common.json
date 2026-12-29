@@ -1514,6 +1514,8 @@
       "vmTitle": "VM-Journal",
       "vmHint": "Wählen Sie journalctl, um das Linux-Systemjournal über den QEMU-Gastagenten zu lesen. Die Protokolle können vertrauliche Daten enthalten.",
       "vmSelect": "Es wurden noch keine VM-Protokolle gelesen.",
+      "nearbyTasks": "Zeitlich nahe PVE-Aufgaben",
+      "nearbyHint": "Bis zu 16 kürzlich abgeschlossene lokale Aufgaben mit derselben VMID. # markiert die nächste sichtbare Journalzeile während der Aufgabe oder bis zu 5 Minuten davor oder danach. Zeitliche Nähe belegt keine Ursache. Uhren können abweichen und VMIDs erneut vergeben werden.",
       "vmError": "Journal nicht verfügbar. Prüfen Sie, ob die VM läuft, der QEMU-Gastagent guest-exec erlaubt und journalctl installiert ist. Aktualisieren Sie die Ansicht, um es erneut zu versuchen.",
       "hint": "Ausgewählte Systemdateien und Protokolle können nur gelesen werden.",
       "select": "Wählen Sie eine Datei für die Vorschau aus. Sie können Ordner einklappen.",
@@ -1528,6 +1530,8 @@
       "next": "Nächster Treffer",
       "editCopy": "Kopie bearbeiten",
       "browse": "/etc durchsuchen",
+      "history": "Frühere Versionen",
+      "historyHint": "Wählen Sie zum Vergleich eine der letzten 10 Sicherungen dieser Datei. Erst beim Speichern wird die Datei ersetzt. Ältere Sicherungen ohne Pfad werden ausgeblendet.",
       "configHint": "Nur für unprivilegierte LXC mit Python 3. Bearbeiten Sie vollständige UTF-8-Dateien bis 64 KiB (.conf, .cfg, .ini, .toml). Beim Speichern wird eine Sicherung in /root angelegt. Dienste werden nicht neu gestartet.",
       "filterFolder": "Namen in diesem Ordner filtern",
       "configError": "Pfad kann nicht geöffnet werden. Prüfen Sie Container, Python 3, Dateityp und Berechtigungen.",
@@ -1535,6 +1539,13 @@
       "saved": "Gespeichert. Die vorherige Version liegt unter {backup}.",
       "saveError": "Speichern nicht bestätigt. Prüfen Sie die Datei und die Sicherungen in /root vor einem erneuten Versuch.",
       "copyHint": "Sie können bis zu 200 Zeilen ab Dateianfang ohne Filter bearbeiten. Der LXC bleibt unverändert. Laden Sie die Kopie vor dem Schließen herunter.",
+      "explorer": "LXC-Dateibrowser",
+      "choose": "Laufenden LXC auswählen",
+      "refreshGuests": "Container aktualisieren",
+      "noContainers": "Keine laufenden LXC-Container.",
+      "pageHint": "Wählen Sie einen Container für die verfügbaren Dateien und Protokolle. Schließen Sie alle Editor-Tabs, bevor Sie den Container wechseln.",
+      "inventoryError": "Die Containerliste konnte nicht geladen werden.",
+      "goLine": "Gehe zu Zeile",
       "exact": "Exakten Text suchen",
       "with": "Ersetzen durch",
       "replaceOne": "Auswahl ersetzen",
@@ -1548,6 +1559,7 @@
       "download": "Sichtbare Zeilen herunterladen",
       "noLines": "Keine Zeilen zum Anzeigen.",
       "first": "Höchstens die ersten 200 Zeilen",
+      "confirmExport": "Sichtbare Journaleinträge als JSON herunterladen? Prüfen Sie die Datei vor der Weitergabe auf sensible Daten.",
       "journal": "Systemjournal · höchstens die letzten 200 Einträge",
       "last": "Höchstens die letzten 200 Zeilen"
     },
@@ -1602,6 +1614,11 @@
       "comparePairHint": "Vergleiche die gewählte Sicherung mit den aktuellen Einstellungen oder einer anderen Sicherung. Der Vergleich umfasst ausgewählte Proxmox-Einstellungen, aber keine Dateien oder Datenträgerinhalte.",
       "compareSame": "Keine Unterschiede bei den verglichenen Einstellungen.",
       "compareChanged": "Die Auswahl hat sich geändert oder gehört zu einer anderen Maschine. Aktualisiere die Liste und versuche es erneut.",
+      "fileHistory": "Zeitstempel in /etc prüfen",
+      "fileHint": "Erfordert einen laufenden, unprivilegierten Debian- oder Ubuntu-LXC mit Python 3. Zeigt bis zu 100 seit dem Backup geänderte .conf-, .cfg-, .ini- und .toml-Dateien von root auf dem Root-Dateisystem. Nur Zeitstempel werden geprüft. Gelöschte Dateien und Änderungen mit unverändertem Zeitstempel bleiben unerkannt.",
+      "fileError": "Prüfung von /etc fehlgeschlagen. Prüfe Backup, LXC-Typ, Betriebszustand und Python 3.",
+      "fileEmpty": "Keine neueren Zeitstempel unter den geprüften Dateien gefunden.",
+      "fileLimit": "Teilergebnis. Ein Limit wurde erreicht oder einige Einträge wurden übersprungen.",
       "packageHistory": "Paketänderungen anzeigen",
       "packageHint": "Bis zu 200 der letzten Paketaktionen seit diesem Backup aus dpkg.log im laufenden Debian- oder Ubuntu-LXC lesen. Das Protokoll kann unvollständig sein.",
       "packageError": "Paketverlauf nicht verfügbar. LXC-Typ, Zuordnung des Backups und Protokoll prüfen.",
@@ -7355,6 +7372,11 @@
     "customLinkBindingHelp": "Binden Sie diesen Link an eine VM oder CT, um die ID + den Namen der Karte hinzuzufügen und mit einem Klick zum Gast zu springen."
   },
   "audit": {
+    "batch": {
+      "title": "Fail2ban für mehrere LXC",
+      "notice": "Prüfe zuerst den Status. Nur die bei der Bestätigung aufgeführten LXC werden geändert.",
+      "readOnly": "Nur lesbar. Änderungen erfordern einen unprivilegierten LXC."
+    },
     "tools": {
       "title": "LXC-Werkzeuge",
       "notice": "Angemeldete Administratoren können jeden Debian- oder Ubuntu-LXC einzeln prüfen. Nur bestätigte Aktionen ändern etwas. Jede Zeile lässt sich aktualisieren. Änderungen erfordern einen unprivilegierten LXC mit systemd.",
@@ -7548,6 +7570,11 @@
         "lxcLynisMissing": "Kein Lynis-Bericht gefunden",
         "lxcLynisOld": "Der Lynis-Bericht ist veraltet",
         "lxcLynisUnknown": "Der Lynis-Bericht konnte nicht geprüft werden",
+        "vmMissingShutdown": "Start ohne Eintrag zum Herunterfahren",
+        "vmShutdownUnknown": "Vorheriger Start nicht verfügbar",
+        "vmTlsExpired": "TLS abgelaufen · {date}",
+        "vmTlsSoon": "TLS läuft in höchstens 30 Tagen ab · {date}",
+        "vmTlsUnknown": "TLS-Ablaufdatum unbekannt",
         "lxcOomKilled": "Ein Prozess wurde wegen Speichermangels beendet",
         "lxcOomUnknown": "Der OOM-Zähler konnte nicht gelesen werden",
         "lxcStopped": "Container gestoppt. Nicht geprüft.",
@@ -7935,6 +7962,14 @@
             "evaluationFailed": "Die Überprüfung konnte nicht ausgewertet werden"
           }
         },
+        "vm_empty_passwords": {
+          "title": "Leere Passwörter in VMs",
+          "rationale": "Zählt in der VM die von passwd mit NP markierten Konten. Gesperrte Passwörter bleiben unberücksichtigt. Es werden weder Kontonamen gemeldet noch Anmeldeversuche unternommen.",
+          "summary": {
+            "result": "VM {selected} · Anzahl mit leeren Passwörtern {found} · Keine Treffer bei VM {none} · Ungeprüft {unread}",
+            "evaluationFailed": "Die Überprüfung konnte nicht ausgewertet werden"
+          }
+        },
         "vm_wildcard_tcp": {
           "title": "TCP-Dienste an allen VM-Schnittstellen",
           "rationale": "Prüft lokale TCP-Sockets mit ss. Das Lauschen an allen Schnittstellen belegt keine Erreichbarkeit von außen. Adressen und Ports werden nicht gespeichert.",
@@ -8020,6 +8055,30 @@
           "rationale": "Zeigt Härtungsindex, Anzahl der Warnungen und Alter der Berichte. Es gilt dieselbe Altersgrenze wie auf dem Host. Ohne Berichte entfällt die Prüfung.",
           "summary": {
             "result": "LXC {selected} · Index/Warnungen/Alter in Tagen je LXC {reports} · LXC mit aktuellen Warnungen {found} · Ungeprüft {unread}",
+            "evaluationFailed": "Die Überprüfung konnte nicht ausgewertet werden"
+          }
+        },
+        "vm_previous_shutdown": {
+          "title": "Letztes Herunterfahren der VM",
+          "rationale": "Sucht im vorherigen protokollierten Start nach dem systemd-Eintrag zum Herunterfahren. Er kann bei unvollständigem Protokoll fehlen und bestätigt nur den Beginn des Vorgangs.",
+          "summary": {
+            "result": "VM {selected} · Zu prüfen {found} · Ungeprüft {unread}",
+            "evaluationFailed": "Die Überprüfung konnte nicht ausgewertet werden"
+          }
+        },
+        "vm_tls": {
+          "title": "TLS-Ablauf in VM",
+          "rationale": "Optional je VM. Prüft, ob das Standardzertifikat auf 127.0.0.1:443 innerhalb von 30 Tagen abläuft. Vertrauen und benannte Websites werden nicht geprüft.",
+          "summary": {
+            "result": "VM {selected} · Zu prüfen {found} · Ungeprüft {unread}",
+            "evaluationFailed": "Die Überprüfung konnte nicht ausgewertet werden"
+          }
+        },
+        "vm_oom_kills": {
+          "title": "Prozessabbrüche durch Speichermangel in VMs",
+          "rationale": "Prüft, ob der Kernel seit dem Start der VM Prozesse wegen Speichermangels beendet hat. Der Gastagent liest den Zähler oom_kill in /proc/vmstat. Ein positiver Wert zeigt weder den Zeitpunkt noch einen weiterhin bestehenden Speichermangel an.",
+          "summary": {
+            "result": "VM {selected} · Mit OOM-Abbrüchen {found} · Ungeprüft {unread}",
             "evaluationFailed": "Die Überprüfung konnte nicht ausgewertet werden"
           }
         },
@@ -8728,7 +8787,8 @@
       "lynisOpt": "Vorhandenen Lynis-Bericht der VM {id} lesen, ohne Lynis zu starten",
       "run": "Mit VM-Prüfung auswerten",
       "title": "VM-Prüfungen",
-      "description": "Nur für diese Auswertung liest der QEMU Guest Agent auf den ausgewählten Linux-VMs /etc/os-release zur Prüfung des regulären Supports für Debian und Ubuntu und fragt systemd nach fehlgeschlagenen Diensten und wiederholten automatischen Neustarts. Fehlen Daten für eine Prüfung, bleibt ihr Ergebnis ungeprüft.",
+      "description": "Nur für diese Auswertung liest der QEMU Guest Agent auf den ausgewählten Linux-VMs /etc/os-release zur Prüfung des regulären Supports für Debian und Ubuntu und fragt systemd nach fehlgeschlagenen Diensten und wiederholten automatischen Neustarts. Fehlen Daten für eine Prüfung, bleibt ihr Ergebnis ungeprüft. Prüft, ob der Kernel seit dem Start der VM Prozesse wegen Speichermangels beendet hat. Sucht im vorherigen protokollierten Start nach dem systemd-Eintrag zum Herunterfahren. Er kann bei unvollständigem Protokoll fehlen und bestätigt nur den Beginn des Vorgangs.",
+      "tlsOpt": "Standard-TLS-Zertifikat auf 127.0.0.1:443 in der VM {id} prüfen",
       "select": "Bis zu {limit} VMs auswählen",
       "empty": "Auf diesem Knoten laufen keine Linux-VMs mit aktiviertem Gastagenten.",
       "unavailable": "Die VM-Liste konnte nicht geladen werden."
@@ -9923,7 +9983,7 @@
     "knownBody": "{name} verknüpft diese Monitore. Wählen Sie aus, welche Sie diesem Monitor hinzufügen möchten.",
     "addSelected": "Auswahl hinzufügen",
     "pbsWebInterface": "PBS-Weboberfläche",
-    "changeAddress": "Adresse ändern",
+    "changeAddress": "Knoten bearbeiten",
     "cancel": "Abbrechen",
     "errors": {
       "addressRequired": "Geben Sie die Adresse des Monitors ein.",

@@ -85,6 +85,7 @@ let lxcCreateStatus = "not_submitted"
 let lxcDownloaded = false
 let backupInventory
 const backupRequests = []
+let filesPageInventory
 let accessMode = "password"
 let isAdmin = true
 let sessionId
@@ -118,6 +119,7 @@ let protectedLxc = true
 let pendingProtectedLxc = true
 const backupComparisons = []
 const packageReads = []
+let fileChecks = 0
 
 async function respond({ requestId, request }) {
   const url = new URL(request.url)
@@ -125,6 +127,11 @@ async function respond({ requestId, request }) {
     requestId, responseCode, body: Buffer.from(value).toString("base64"),
     responseHeaders: [{ name: "Content-Type", value: contentType }],
   })
+  if (filesPageInventory && url.origin === origin && url.pathname === "/api/vms") {
+    assert.equal(request.method, "GET")
+    if (filesPageInventory === "failed") return reply(503, '{"error":"private detail"}', "application/json")
+    return reply(200, JSON.stringify(filesPageInventory), "application/json")
+  }
   if (backupInventory && url.origin === origin && url.pathname === "/api/vms/100/backups") {
     assert.equal(request.method, "GET")
     backupRequests.push(url.searchParams.get("fresh"))
@@ -135,6 +142,14 @@ async function respond({ requestId, request }) {
       assert.ok(!Object.keys(request.headers).some(key => key.toLowerCase() === "authorization"))
     }
     if (accessMode === "read_only") assert.equal(request.method, "GET")
+  }
+  if (url.origin === origin && url.pathname === "/api/vms/100/backups/changed-files") {
+    assert.equal(request.method, "GET")
+    assert.deepEqual(Object.fromEntries(url.searchParams), { storage: "store", volid: "store:backup/recent" })
+    fileChecks++
+    if (fileChecks === 2) return reply(409, '{"error":"private detail"}', "application/json")
+    return reply(200, JSON.stringify({ timestamp: 1798329635, limited: fileChecks === 1,
+      files: fileChecks === 1 ? [{ path: "/etc/example.ini", modified: 1798329640 }] : [] }), "application/json")
   }
   if (url.origin === origin && url.pathname === "/api/vms/100/backups/packages") {
     assert.equal(request.method, "GET")
@@ -216,6 +231,17 @@ async function respond({ requestId, request }) {
     assert.equal(request.method, "POST")
     const data = JSON.parse(request.postData)
     assert.equal(data.instance, "fixture")
+    if (data.action === "history") {
+      return reply(200, JSON.stringify({ versions: [
+        { id: "abcdef", time: 1700000000000 }, { id: "same", time: 1700000001000 }, { id: "big", time: 1700000002000 },
+      ] }), "application/json")
+    }
+    if (data.action === "previous") {
+      if (data.version === "same") return reply(200, JSON.stringify({ text: "updated\n" }), "application/json")
+      if (data.version === "big") return reply(200, JSON.stringify({ text: "large\n".repeat(1001) }), "application/json")
+      assert.equal(data.version, "abcdef")
+      return reply(200, JSON.stringify({ text: "original backup", revision: "must-not-use" }), "application/json")
+    }
     configRequests.push(data.action)
     if (data.path === "/etc" && data.action === "list") {
       if (folderState === "unavailable") return reply(409, '{"error":"private detail"}', "application/json")
@@ -224,7 +250,15 @@ async function respond({ requestId, request }) {
       return reply(200, JSON.stringify({ entries }), "application/json")
     }
     if (data.path === "/etc/example" && data.action === "list") {
-      return reply(200, JSON.stringify({ entries: [{ name: "app.conf", directory: false }] }), "application/json")
+      return reply(200, JSON.stringify({ entries: [{ name: "app.conf", directory: false }, { name: "more.ini", directory: false }] }), "application/json")
+    }
+    if (data.path === "/etc/example/more.ini" && data.action === "read") {
+      return reply(200, JSON.stringify({ text: "second", revision: "another" }), "application/json")
+    }
+    if (data.path === "/etc/example/more.ini" && data.action === "save") {
+      assert.equal(data.revision, "another")
+      assert.equal(data.text, "second draft")
+      return reply(200, JSON.stringify({ text: data.text, revision: "saved", backup: "/root/pmx-second.bak" }), "application/json")
     }
     assert.equal(data.path, "/etc/example/app.conf")
     if (data.action === "read") return reply(200, JSON.stringify({ text: "initial\n", revision: "original" }), "application/json")
@@ -252,7 +286,8 @@ async function respond({ requestId, request }) {
       }), "application/json")
       return reply(200, JSON.stringify({
         text: "service: <b>literal</b> " + n + "\nservice: ERROR in info\nother: enabled: literal",
-        journal: [{ service: "service", priority: "0" }, { service: "service", priority: "6" },
+        pveTasks: [{ type: "vzdump", start: 1700000000, end: 1700000005 }],
+        journal: [{ service: "service", priority: "0" }, { service: "service", priority: "6", timestamp: 1700000180 },
           { service: "other", priority: "0" }],
       }), "application/json")
     }
@@ -506,7 +541,7 @@ async function respond({ requestId, request }) {
   const guestId = /^\/api\/vms\/(\d+)$/.exec(url.pathname)?.[1]
   const guest = guests.find(item => String(item.vmid) === guestId)
   const data = {
-    "/api/auth/status": { auth_configured: true, auth_enabled: ["password", "proxmox"].includes(accessMode),
+    "/api/auth/status": { product: "pve", auth_configured: true, auth_enabled: ["password", "proxmox"].includes(accessMode),
       authenticated: ["password", "proxmox"].includes(accessMode), access_mode: accessMode,
       capabilities: accessMode === "read_only"
         ? { admin: false, guests: false, terminal: false, backup: false, update: false, execute: false, view: true }
@@ -594,6 +629,28 @@ async function tap(selector) {
   })()`)
   await send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] })
   await send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+}
+
+async function verifyNodeSwitcherDismissal() {
+  const trigger = `[...document.querySelectorAll('button[aria-haspopup=menu]')].find(el => el.getClientRects().length && el.textContent.includes('Node:'))`
+  const manage = `[...document.querySelectorAll('[role=menuitem]')].find(el => el.textContent.trim() === 'Add or manage nodes…')`
+  const escape = () => send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 })
+  await waitFor(`Boolean(${trigger})`)
+  await evaluate(`(${trigger}).dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))`)
+  await waitFor(`Boolean(${manage})`)
+  // Make a quick Escape deterministic even on a slow runner. Let the menu
+  // finish its exit animation only after the dialog is dismissed.
+  await evaluate(`document.querySelector('[role=menu]').style.animationPlayState = 'paused'`)
+  await click(manage)
+  await waitFor("Boolean(document.getElementById('monitor-link-url'))")
+  await escape()
+  await waitFor("!document.querySelector('[role=dialog]')")
+  await evaluate(`document.querySelector('[role=menu]')?.getAnimations().forEach(animation => animation.finish())`)
+  await waitFor("!document.querySelector('[role=menu]')")
+  await tap(trigger)
+  await waitFor(`Boolean(${manage})`)
+  await escape()
+  await waitFor("!document.querySelector('[role=menu]')")
 }
 
 async function verifyPipelineReport() {
@@ -768,7 +825,16 @@ async function verifyBackupComparison() {
     await click(action)
     await waitFor(`${dialog}?.textContent.includes(${JSON.stringify(expected)})`)
     const read = `[...${dialog}.querySelectorAll('button')].find(el => el.textContent.trim() === 'Read package changes')`
+    const check = `[...${dialog}.querySelectorAll('button')].find(el => el.textContent.trim() === 'Check /etc timestamps')`
     if (name.startsWith("demo-container")) {
+      assert.equal(fileChecks, 0)
+      await click(check)
+      await waitFor(`${dialog}.textContent.includes("/etc/example.ini") && ${dialog}.textContent.includes("Partial results")`)
+      await click(check)
+      await waitFor(`${dialog}.textContent.includes("Cannot check /etc")`)
+      assert.equal(await evaluate(`${dialog}.textContent.includes("private detail") || ${dialog}.textContent.includes("example.ini")`), false)
+      await click(check)
+      await waitFor(`${dialog}.textContent.includes("No newer timestamps")`)
       assert.deepEqual(packageReads, [])
       await click(read)
       await waitFor(`${dialog}.textContent.includes("upgrade fixture:amd64")`)
@@ -777,14 +843,14 @@ async function verifyBackupComparison() {
       assert.equal(await evaluate(`${dialog}.textContent.includes("private detail") || ${dialog}.textContent.includes("fixture:amd64")`), false)
       await click(read)
       await waitFor(`${dialog}.textContent.includes("No package actions after this backup")`)
-    } else assert.equal(await evaluate(`Boolean(${read})`), false)
+    } else assert.equal(await evaluate(`Boolean(${read} || ${check})`), false)
     await choose(0, "00:00:15")
     await waitFor(`${dialog}.querySelector('[role=alert]')?.textContent.includes("Refresh the list")`)
     assert.equal(await evaluate(`${dialog}.textContent.includes("private detail") || ${dialog}.textContent.includes(${JSON.stringify(expected)})`), false)
     await choose(1, "00:00:35")
     await waitFor(`${dialog}.textContent.includes("cores") && ${dialog}.textContent.includes("onboot")`)
     assert.ok(await evaluate(`!${dialog}.querySelector('[role=alert]')`))
-    assert.equal(await evaluate(`Boolean(${read})`), false)
+    assert.equal(await evaluate(`Boolean(${read} || ${check})`), false)
     await escape()
     await waitFor(`!${dialog}`)
     await click(action)
@@ -796,6 +862,7 @@ async function verifyBackupComparison() {
     await escape()
     await waitFor(`!${firewallDialog}`)
   }
+  assert.equal(fileChecks, 3)
   assert.deepEqual(packageReads, ["recent", "recent", "recent"])
   console.log("LXC package history: explicit read, failure, retry and hidden for archive pairs and VMs")
   console.log("Backups: VM and LXC, current or protected target, same-minute snapshots, stale selection and Escape")
@@ -896,6 +963,23 @@ async function verifyFilePreview() {
   await waitFor(`${draft}.selectionStart === 903 && ${draft}.scrollTop > 0 && ${draft}.scrollLeft > 0`)
   await click(labelled("Next match"))
   await waitFor(`${draft}.selectionStart === 0 && ${draft}.scrollTop === 0 && ${draft}.scrollLeft === 0`)
+  const jump = copyButton("Go to line")
+  const line = labelled("Go to line")
+  const sampleLines = "é🌍\n" + "foo\n".repeat(150) + "\n"
+  await setDraftField("Edit copy", sampleLines)
+  for (const invalid of ["0", "-1", "1.5", "154", "123456"]) {
+    await setDraftField("Go to line", invalid)
+    assert.equal(await evaluate(`${jump}.disabled`), true)
+  }
+  await setDraftField("Go to line", "153")
+  await evaluate(`${line}.focus()`)
+  await send("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, text: "\r" })
+  await send("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 })
+  await waitFor(`document.activeElement === ${draft} && ${draft}.selectionStart === ${sampleLines.length} && ${draft}.scrollTop > 0`)
+  assert.equal(await evaluate(`${draft}.value`), sampleLines)
+  await setDraftField("Go to line", "2")
+  await click(jump)
+  await waitFor(`${draft}.selectionStart === 4 && ${draft}.selectionEnd === 4 && ${draft}.scrollTop === 0`)
   // Real key presses: repeated Enter keeps stepping and never types into the copy.
   await setDraftField("Edit copy", "aa AA aa")
   await evaluate(`${labelled("Find exact text")}.focus()`)
@@ -987,6 +1071,21 @@ async function verifyFilePreview() {
   await click(button("app.conf"))
   await waitFor(`${draft}?.value === "initial\\n"`)
   assert.equal(await evaluate(`${copyButton("Save")}.disabled`), true)
+  const paint = `${draft}.previousElementSibling`
+  const sample = "[demo]\n# <b>literal</b>\nport = 1234\n" + "line\n".repeat(60) + "x".repeat(300)
+  await setDraftField("Edit copy", sample)
+  await waitFor(`${paint}?.textContent === ${JSON.stringify(sample)}`)
+  assert.equal(await evaluate(`${paint}.querySelector("b")`), null)
+  assert.equal(await evaluate(`${paint}.children[2].firstChild.textContent`), "port")
+  await evaluate(`${draft}.scrollTo(100, 120)`)
+  await waitFor(`${paint}.style.transform === "translate(-100px, -120px)"`)
+  for (const prop of ["fontFamily", "fontSize", "lineHeight", "paddingLeft", "tabSize"]) {
+    assert.equal(await evaluate(`getComputedStyle(${paint}).${prop} === getComputedStyle(${draft}).${prop}`), true, prop)
+  }
+  await setDraftField("Edit copy", sample + "\n".repeat(1500))
+  await waitFor(`${paint}.textContent === ""`)
+  await setDraftField("Edit copy", sample)
+  await waitFor(`${paint}.textContent === ${JSON.stringify(sample)} && ${paint}.style.transform === "translate(" + (-${draft}.scrollLeft) + "px, " + (-${draft}.scrollTop) + "px)"`)
   await setDraftField("Edit copy", "updated\n")
   await evaluate("window.confirm = msg => { window.promptText = msg; return false }")
   await click(copyButton("Save"))
@@ -996,6 +1095,23 @@ async function verifyFilePreview() {
   await click(copyButton("Save"))
   await waitFor("document.body.innerText.includes('/root/pmx-demo.bak')")
   assert.equal(await evaluate(`${copyButton("Save")}.disabled`), true)
+  await click(copyButton("Previous versions"))
+  const prior = `[...document.querySelectorAll('button')].find(el => el.textContent.endsWith('· abcdef'))`
+  await waitFor(`Boolean(${prior})`)
+  await click(`[...document.querySelectorAll('button')].find(el => el.textContent.endsWith('· same'))`)
+  await waitFor(`!${copyButton("Previous versions")}.disabled`)
+  assert.equal(await evaluate(`${draft}.value === "updated\\n" && !${comparison}`), true)
+  await click(`[...document.querySelectorAll('button')].find(el => el.textContent.endsWith('· big'))`)
+  await waitFor(`${draft}.value === "large\\n".repeat(1001)`)
+  assert.equal(await evaluate(`Boolean(${draft}.offsetWidth)`), true, "Show the draft when the previous version exceeds the comparison limit")
+  await setDraftField("Edit copy", "updated\n")
+  await click(copyButton("Previous versions"))
+  await waitFor(`Boolean(${prior})`)
+  await click(prior)
+  await waitFor(`${comparison}?.textContent.includes("original backup")`)
+  assert.deepEqual(configRequests, ["list", "list", "read", "save"])
+  await click(copyButton("Edit copy"))
+  assert.equal(await evaluate(`${draft}.value`), "original backup")
   await setDraftField("Edit copy", "conflict")
   await click(copyButton("Save"))
   await waitFor("document.body.innerText.includes('Save not confirmed')")
@@ -1005,10 +1121,43 @@ async function verifyFilePreview() {
   await escapeCopy()
   await waitFor(`!${draft}`)
   await evaluate("delete window.confirm")
+  await click(button("app.conf"))
+  await waitFor(`Boolean(${draft})`)
+  await setDraftField("Go to line", "2")
+  await click(jump)
+  await waitFor(`${draft}.selectionStart === 8`)
+  assert.equal(await evaluate(`${copyButton("Save")}.disabled`), true)
+  await setDraftField("Edit copy", "first draft")
+  assert.equal(await evaluate(`${jump}.disabled`), true)
+  const pane = `${draft}.closest('[role=dialog]').querySelector('details')`
+  await waitFor(`${pane}.open && ${pane}.getBoundingClientRect().right <= ${draft}.getBoundingClientRect().left`)
+  await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 812, deviceScaleFactor: 1, mobile: false })
+  await waitFor(`!${pane}.open`)
+  assert.equal(await evaluate(`${draft}.value`), "first draft")
+  await click(`${pane}.querySelector('summary')`)
+  await click(copyButton("more.ini"))
+  await waitFor(`${draft}?.value === "second"`)
+  assert.equal(await evaluate(`${line}.value`), "")
+  await setDraftField("Edit copy", "second draft")
+  await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 960, deviceScaleFactor: 1, mobile: false })
+  await waitFor(`${pane}.open`)
+  await click(copyButton("app.conf"))
+  await waitFor(`${draft}?.value === "first draft"`)
+  await evaluate("window.confirm = () => false")
+  await escapeCopy()
+  assert.equal(await evaluate(`${draft}.value`), "first draft")
+  await evaluate("window.confirm = () => true")
+  await escapeCopy()
+  await waitFor(`${draft}?.value === "second draft"`)
+  await click(copyButton("Save"))
+  await waitFor("document.body.innerText.includes('/root/pmx-second.bak')")
+  await escapeCopy()
+  await waitFor(`!${draft}`)
+  await evaluate("delete window.confirm")
   await click(button(".."))
   await waitFor(`Boolean(${button("example/")})`)
   await click(button("Browse /etc"))
-  assert.deepEqual(configRequests, ["list", "list", "read", "save", "save", "list"])
+  assert.deepEqual(configRequests, ["list", "list", "read", "save", "save", "read", "read", "save", "list"])
   console.log("LXC config: browse and back, unchanged, cancel, save, backup, conflict and discard")
   assert.deepEqual(fileReads, [null, "os"])
   assert.equal(await evaluate(`${folder("/var")}.parentElement.open`), false)
@@ -1061,6 +1210,10 @@ async function verifyFilePreview() {
   assert.equal(await evaluate(`${journal}.querySelector("b")`), null)
   assert.equal(await evaluate(`Boolean(${button("Edit copy")})`), false)
   assert.equal(await evaluate(journal + '.querySelector(".whitespace-pre span")?.textContent'), "enabled")
+  const nearby = `[...document.querySelectorAll("summary")].find(el => el.textContent.includes("Nearby PVE tasks"))`
+  await waitFor(`Boolean(${nearby})`)
+  await click(nearby)
+  assert.match(await evaluate(`${nearby}.parentElement.textContent`), /#2 · vzdump · 2023-11-14 22:13:20 – 2023-11-14 22:13:25 UTC/)
   console.log("LXC files: literal JSON and YAML keys, search and safe rendering")
   const chooseJournalFilter = async (label, choice) => {
     await evaluate(`(${labelled(label)}).dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}))`)
@@ -1070,6 +1223,7 @@ async function verifyFilePreview() {
     await waitFor(`!${labelled(label)}.getAttribute('data-state').includes('open')`)
   }
   await chooseJournalFilter("Filter by level", "Emergency")
+  await waitFor(`!(${nearby})`)
   await waitFor(`${journal}.children.length === 2 && !${journal}.textContent.includes("ERROR")`)
   await chooseJournalFilter("Filter by service", "service")
   await waitFor(`${journal}.children.length === 1`)
@@ -1080,6 +1234,21 @@ async function verifyFilePreview() {
   await click(labelled("Download visible lines"))
   await waitFor('typeof window.previewText === "string"')
   assert.equal(await evaluate("window.previewText"), "service: <b>literal</b> 8")
+  await captureDownload()
+  await evaluate("window.confirm = msg => { window.promptText = msg; return false }")
+  await click(button("JSON"))
+  assert.match(await evaluate("window.promptText"), /sensitive data/)
+  assert.equal(await evaluate("typeof window.previewText"), "undefined")
+  await evaluate("window.confirm = () => true")
+  await click(button("JSON"))
+  await evaluate("delete window.confirm")
+  await waitFor('typeof window.previewText === "string"')
+  assert.equal(await evaluate("window.previewFile"), "ct-100-journal-preview.json")
+  const report = JSON.parse(await evaluate("window.previewText"))
+  assert.equal(report.entries.length, 1)
+  assert.equal(report.entries[0].line, "service: <b>literal</b> 8")
+  assert.equal(report.entries[0].priority, "0")
+  assert.equal(report.entries[0].service, "service")
   assert.equal(fileReads.length, 8)
   await click(button("Follow"))
   await waitFor(`${journal}?.textContent.includes("No lines to show.")`)
@@ -1092,6 +1261,82 @@ async function verifyFilePreview() {
   await send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 })
   await waitFor(`!${firewallDialog}`)
   console.log("LXC files: read-only syntax, severity, optional bounded follow, pause and identity change")
+}
+
+async function verifyFilesPage() {
+  const link = `document.querySelector('a[href="/?view=lxc-files"]')`
+  const picker = labelled("Choose a running LXC")
+  const button = name => `[...document.querySelectorAll("button")].find(el => el.textContent.trim() === ${JSON.stringify(name)})`
+  const draft = labelled("Edit copy")
+  const guarded = "(!window.dispatchEvent(new Event('beforeunload', { cancelable: true })))"
+  const escape = () => send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 })
+  const before = fileReads.length
+  const actions = configRequests.length
+  filesPageInventory = [...guests, { ...guests[0], vmid: 350, status: "stopped" }]
+  assert.equal(await evaluate(`${link}.textContent.trim()`), "LXC file explorer")
+  await click(link)
+  await waitFor(`Boolean(${picker}) && !${picker}.disabled`)
+  assert.equal(fileReads.length, before)
+  await evaluate(`(${picker}).dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true}))`)
+  const options = `[...document.querySelectorAll('[role=option]')]`
+  await waitFor(`${options}.length === 2`)
+  assert.deepEqual(await evaluate(`${options}.map(el => el.textContent.trim())`),
+    ["Choose a running LXC", "100 · demo-container-with-a-long-name"])
+  await click(`${options}[1]`)
+  await waitFor(`Boolean(${button("Browse /etc")})`)
+  assert.deepEqual(fileReads.slice(before), [null])
+  for (const item of ["Browse /etc", "example/", "app.conf"]) {
+    await waitFor(`Boolean(${button(item)})`)
+    await click(button(item))
+  }
+  await waitFor(`${draft}?.value === "initial\\n"`)
+  assert.equal(await evaluate(guarded), false)
+  await evaluate(`${draft}.focus()`)
+  await send("Input.insertText", { text: "private draft\n".repeat(80) + "x".repeat(300) })
+  const position = `[${draft}.selectionStart, ${draft}.selectionEnd, ${draft}.selectionDirection, ${draft}.scrollTop, ${draft}.scrollLeft]`
+  await evaluate(`${draft}.setSelectionRange(1140, 1150, "backward"); ${draft}.scrollTop = 1420; ${draft}.scrollLeft = 120`)
+  const remembered = await evaluate(position)
+  assert.deepEqual(remembered, [1140, 1150, "backward", 1420, 120])
+  await waitFor(guarded)
+  await click(button("more.ini"))
+  await waitFor(`${draft}?.value === "second"`)
+  assert.equal(await evaluate(guarded), true)
+  assert.deepEqual(await evaluate(position + ".slice(3)"), [0, 0])
+  await escape()
+  await waitFor(`${draft}?.value.includes("private draft")`)
+  assert.deepEqual(await evaluate(position), remembered)
+  const gutter = `${draft}.closest('[role=dialog]').querySelector('pre[aria-hidden=true]')`
+  await waitFor(`${gutter}.scrollTop === ${remembered[3]}`)
+  await click(button("Compare changes"))
+  await waitFor(`!${draft}.offsetWidth`)
+  await click(button("Edit copy"))
+  await waitFor(`Boolean(${draft}.offsetWidth)`)
+  assert.deepEqual(await evaluate(position), remembered)
+  await evaluate("window.confirm = () => false")
+  await escape()
+  assert.equal(await evaluate(guarded), true)
+  await evaluate("window.confirm = () => true")
+  await escape()
+  await waitFor(`!${draft} && !${guarded}`)
+  assert.deepEqual(configRequests.slice(actions), ["list", "list", "read", "read"])
+  filesPageInventory = "failed"
+  await click(button("Refresh containers"))
+  await waitFor("document.body.innerText.includes('Could not load the container list.')")
+  assert.equal(await evaluate("document.body.innerText.includes('private detail')"), false)
+  filesPageInventory = []
+  await click(button("Refresh containers"))
+  await waitFor("document.body.innerText.includes('No running LXCs.')")
+  assert.equal(await evaluate(`Boolean(${button("Browse /etc")})`), false)
+  filesPageInventory = undefined
+  isAdmin = false
+  await send("Page.reload")
+  await openInventory()
+  assert.equal(await evaluate(`Boolean(${link}) || Boolean(${picker})`), false)
+  assert.deepEqual(fileReads.slice(before), [null])
+  isAdmin = true
+  await send("Page.navigate", { url: origin + "/" })
+  await openInventory()
+  console.log("LXC file explorer: explicit running container, tab selection and scroll, inactive draft guard, discard, refresh and denied deep link")
 }
 
 async function verifyGuestFirewall() {
@@ -2116,9 +2361,11 @@ async function run() {
   await send("Page.navigate", { url: origin + "/" })
   await openInventory()
   await verifyBackupComparison()
+  await verifyNodeSwitcherDismissal()
   await verifyFilePreview()
   await verifyVmJournal()
   await verifyBackupInventory()
+  await verifyFilesPage()
   await verifyPlainLxcWizard()
   await verifyPipelineReport()
   await setFirewallAccessMode("open")

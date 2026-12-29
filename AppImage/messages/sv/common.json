@@ -1514,6 +1514,8 @@
       "vmTitle": "VM-logg",
       "vmHint": "Välj journalctl för att läsa systemloggen i Linux via QEMU:s gästagent. Loggarna kan innehålla känsliga uppgifter.",
       "vmSelect": "Inga loggar från VM:n har lästs ännu.",
+      "nearbyTasks": "Närliggande PVE-uppgifter",
+      "nearbyHint": "Upp till 16 nyligen avslutade lokala uppgifter med samma VMID. Tecknet # markerar den närmaste synliga journalraden under uppgiften eller inom 5 minuter före eller efter. Närhet i tid bevisar inget orsakssamband. Klockorna kan skilja sig och VMID kan återanvändas.",
       "vmError": "Loggen är inte tillgänglig. Kontrollera att VM:n körs, att QEMU:s gästagent tillåter guest-exec och att journalctl är installerat. Uppdatera för att försöka igen.",
       "hint": "Vissa systemfiler och loggar kan förhandsvisas i skrivskyddat läge.",
       "select": "Välj en fil för att förhandsvisa den. Du kan fälla ihop mapparna.",
@@ -1528,6 +1530,8 @@
       "next": "Nästa träff",
       "editCopy": "Redigera kopia",
       "browse": "Bläddra i /etc",
+      "history": "Tidigare versioner",
+      "historyHint": "Välj en av de 10 senaste säkerhetskopiorna för den här filen för att jämföra. Filen ersätts först när du sparar. Äldre kopior utan sökväg visas inte.",
       "configHint": "Endast för oprivilegierade LXC med Python 3. Hela UTF-8-filer upp till 64 KiB (.conf, .cfg, .ini, .toml). Varje gång du sparar skapas en säkerhetskopia i /root. Tjänsterna startas inte om.",
       "filterFolder": "Filtrera namn i den här mappen",
       "configError": "Kan inte öppna sökvägen. Kontrollera containern, Python 3, filtypen och behörigheterna.",
@@ -1535,6 +1539,13 @@
       "saved": "Sparat. Den tidigare versionen finns i {backup}.",
       "saveError": "Det gick inte att bekräfta att filen sparades. Kontrollera filen och säkerhetskopiorna i /root innan du försöker igen.",
       "copyHint": "Du kan redigera högst de första 200 raderna utan filter. LXC-behållaren ändras inte. Ladda ned kopian innan du lämnar sidan.",
+      "explorer": "Filutforskare för LXC",
+      "choose": "Välj en aktiv LXC",
+      "refreshGuests": "Uppdatera containrar",
+      "noContainers": "Inga aktiva LXC-containrar.",
+      "pageHint": "Välj en container för att se tillgängliga filer och loggar. Stäng alla redigeringsflikar innan du byter container.",
+      "inventoryError": "Det gick inte att läsa in listan över containrar.",
+      "goLine": "Gå till rad",
       "exact": "Sök exakt text",
       "with": "Ersätt med",
       "replaceOne": "Ersätt markering",
@@ -1548,6 +1559,7 @@
       "download": "Hämta synliga rader",
       "noLines": "Inga rader att visa.",
       "first": "Högst de första 200 raderna",
+      "confirmExport": "Hämta de synliga journalposterna som JSON? Kontrollera att filen inte innehåller känsliga uppgifter innan du delar den.",
       "journal": "Systemjournal · högst de 200 senaste posterna",
       "last": "Högst de sista 200 raderna"
     },
@@ -1602,6 +1614,11 @@
       "comparePairHint": "Jämför säkerhetskopian med aktuella inställningar eller en annan säkerhetskopia. Bara utvalda Proxmox-inställningar jämförs. Filer och diskinnehåll ingår inte.",
       "compareSame": "Inga skillnader i de jämförda inställningarna.",
       "compareChanged": "Urvalet har ändrats eller tillhör en annan maskin. Uppdatera listan och försök igen.",
+      "fileHistory": "Kontrollera tidsstämplar i /etc",
+      "fileHint": "Kräver en körande oprivilegierad LXC med Debian eller Ubuntu och Python 3. Visar upp till 100 filer med ändelserna .conf, .cfg, .ini och .toml som ägs av root på rotfilsystemet och ändrats efter säkerhetskopian. Endast tidsstämplar kontrolleras. Raderade filer och ändringar med bevarad tidsstämpel upptäcks inte.",
+      "fileError": "Det gick inte att kontrollera /etc. Kontrollera säkerhetskopian, typ och status för LXC samt Python 3.",
+      "fileEmpty": "Inga nyare tidsstämplar hittades bland de kontrollerade filerna.",
+      "fileLimit": "Ofullständigt resultat. En gräns nåddes eller så hoppades vissa poster över.",
       "packageHistory": "Visa paketändringar",
       "packageHint": "Läs upp till de 200 senaste paketåtgärderna sedan denna säkerhetskopia från dpkg.log på en aktiv LXC med Debian eller Ubuntu. Loggen kan vara ofullständig.",
       "packageError": "Historiken är inte tillgänglig. Kontrollera typen av LXC, säkerhetskopians identitet och att loggen går att läsa.",
@@ -7355,6 +7372,11 @@
     "customLinkBindingHelp": "Bind denna länk till en VM eller CT för att lägga till sitt ID +-namn till kortet och hoppa till gästen med ett klick."
   },
   "audit": {
+    "batch": {
+      "title": "Fail2ban i flera LXC",
+      "notice": "Kontrollera status först. Installationsbegäran skickas endast till de containrar som visas vid bekräftelsen.",
+      "readOnly": "Skrivskyddad. Ändringar kräver en oprivilegierad LXC."
+    },
     "tools": {
       "title": "LXC-verktyg",
       "notice": "Inloggade administratörer kan kontrollera varje LXC med Debian eller Ubuntu separat. Bara bekräftade åtgärder gör ändringar. Uppdatera varje rad för att se aktuella resultat. Ändringar kräver en oprivilegierad LXC med systemd.",
@@ -7548,6 +7570,11 @@
         "lxcLynisMissing": "Ingen Lynis-rapport hittades",
         "lxcLynisOld": "Lynis-rapporten är för gammal",
         "lxcLynisUnknown": "Det gick inte att verifiera Lynis-rapporten",
+        "vmMissingShutdown": "Start registrerad utan markering för avstängning",
+        "vmShutdownUnknown": "Föregående start är inte tillgänglig",
+        "vmTlsExpired": "TLS har gått ut · {date}",
+        "vmTlsSoon": "TLS går ut inom 30 dagar · {date}",
+        "vmTlsUnknown": "Okänt utgångsdatum för TLS",
         "lxcOomKilled": "En process avslutades på grund av minnesbrist",
         "lxcOomUnknown": "Det gick inte att läsa räknaren för processer som avslutats på grund av minnesbrist",
         "lxcStopped": "Containern är stoppad. Ingen kontroll gjordes.",
@@ -7935,6 +7962,14 @@
             "evaluationFailed": "Kontrollen kunde inte utvärderas"
           }
         },
+        "vm_empty_passwords": {
+          "title": "Tomma lösenord i VM",
+          "rationale": "Räknar konton som passwd markerar med NP i den virtuella maskinen. Låsta lösenord räknas inte. Inga kontonamn visas och inga inloggningsförsök görs.",
+          "summary": {
+            "result": "VM {selected} · Antal med tomma lösenord {found} · Inga träffar i VM {none} · Ej verifierade {unread}",
+            "evaluationFailed": "Kontrollen kunde inte utvärderas"
+          }
+        },
         "vm_wildcard_tcp": {
           "title": "TCP-tjänster på alla VM-gränssnitt",
           "rationale": "Kontrollerar lokala TCP-uttag med ss. Att en tjänst lyssnar på alla gränssnitt innebär inte att den kan nås utifrån. Adresser och portar sparas inte.",
@@ -8020,6 +8055,30 @@
           "rationale": "Visar härdningsindex, antal varningar och rapportens ålder. Samma åldersgräns gäller som på värden. Kontrollen gäller inte om rapporter saknas.",
           "summary": {
             "result": "LXC {selected} · Index/varningar/ålder i dagar per LXC {reports} · LXC med aktuella varningar {found} · Ej verifierade {unread}",
+            "evaluationFailed": "Kontrollen kunde inte utvärderas"
+          }
+        },
+        "vm_previous_shutdown": {
+          "title": "Föregående avstängning av virtuella maskiner",
+          "rationale": "Söker efter en markering för avstängning i systemd-loggen från föregående start. Den kan saknas om loggen är ofullständig. Den visar bara att avstängningen påbörjades.",
+          "summary": {
+            "result": "VM {selected} · Att granska {found} · Ej verifierade {unread}",
+            "evaluationFailed": "Kontrollen kunde inte utvärderas"
+          }
+        },
+        "vm_tls": {
+          "title": "TLS-giltighet i virtuella maskiner",
+          "rationale": "Valfritt per virtuell maskin. Kontrollerar om standardcertifikatet på 127.0.0.1:443 löper ut inom 30 dagar. Tillit och namngivna webbplatser kontrolleras inte.",
+          "summary": {
+            "result": "VM {selected} · Att granska {found} · Ej verifierade {unread}",
+            "evaluationFailed": "Kontrollen kunde inte utvärderas"
+          }
+        },
+        "vm_oom_kills": {
+          "title": "Processer avslutade på grund av minnesbrist i virtuella maskiner",
+          "rationale": "Kontrollerar om kärnan har avslutat processer på grund av minnesbrist sedan den virtuella maskinen startade. Gästagenten läser räknaren oom_kill i /proc/vmstat. Ett positivt värde visar inte när det hände eller om det fortfarande råder minnesbrist.",
+          "summary": {
+            "result": "VM {selected} · Med avslutade processer på grund av minnesbrist {found} · Ej verifierade {unread}",
             "evaluationFailed": "Kontrollen kunde inte utvärderas"
           }
         },
@@ -8728,7 +8787,8 @@
       "lynisOpt": "Läs den befintliga Lynis-rapporten på VM {id} utan att starta Lynis",
       "run": "Utvärdera med VM-kontroll",
       "title": "VM-kontroller",
-      "description": "Bara för den här granskningen läser QEMU:s gästagent /etc/os-release för att kontrollera ordinarie support för Debian och Ubuntu och frågar systemd om misslyckade tjänster och upprepade automatiska omstarter i valda Linux-VM:ar. Om uppgifter saknas för en kontroll markeras den som ej verifierad.",
+      "description": "Bara för den här granskningen läser QEMU:s gästagent /etc/os-release för att kontrollera ordinarie support för Debian och Ubuntu och frågar systemd om misslyckade tjänster och upprepade automatiska omstarter i valda Linux-VM:ar. Om uppgifter saknas för en kontroll markeras den som ej verifierad. Kontrollerar om kärnan har avslutat processer på grund av minnesbrist sedan den virtuella maskinen startade. Söker efter en markering för avstängning i systemd-loggen från föregående start. Den kan saknas om loggen är ofullständig. Den visar bara att avstängningen påbörjades.",
+      "tlsOpt": "Kontrollera standardcertifikatet för TLS på 127.0.0.1:443 i VM {id}",
       "select": "Välj upp till {limit} virtuella maskiner",
       "empty": "Inga Linux-maskiner med aktiverad gästagent körs på den här noden.",
       "unavailable": "Kunde inte läsa in listan över virtuella maskiner."
@@ -9923,7 +9983,7 @@
     "knownBody": "{name} länkar dessa monitorer. Välj vilka du vill lägga till på denna monitor.",
     "addSelected": "Lägg till valda",
     "pbsWebInterface": "PBS webbgränssnitt",
-    "changeAddress": "Ändra adress",
+    "changeAddress": "Redigera nod",
     "cancel": "Avbryt",
     "errors": {
       "addressRequired": "Ange adressen till Monitor.",

@@ -96,6 +96,19 @@ for (const locale of ['en', 'es', 'de', 'fr', 'it', 'pt', 'ru', 'sk', 'sv']) {
   const retryHtml = render(locale, [retryVm], 'complete', 'diagnostic').html;
   assert(retryHtml.includes('VM 200') && retryHtml.includes(esc(t('audit.presentation.reasons.lxcRestartAttempts'))));
   assert(retryHtml.includes(esc(t('audit.checks.guests.vm_restart_attempts.summary.result', retryVm.summary_params))));
+  const oomVm = {...vm, check_id: 'guests.vm_oom_kills',
+    affected: [{type: 'qemu', vmid: 200, classification: 'warning', reason_key: 'lxcOomKilled'}]};
+  const oomHtml = render(locale, [oomVm], 'complete', 'diagnostic').html;
+  assert(oomHtml.includes('VM 200') && oomHtml.includes(esc(t('audit.presentation.reasons.lxcOomKilled'))));
+  assert(oomHtml.includes(esc(t('audit.checks.guests.vm_oom_kills.summary.result', oomVm.summary_params))));
+  for (const [check, key] of [['vm_previous_shutdown', 'vmMissingShutdown'], ['vm_tls', 'vmTlsSoon']]) {
+    const row = {type: 'qemu', vmid: 200, classification: 'warning', reason_key: key};
+    if (check === 'vm_tls') row.tls_date = '2027-01-03';
+    const sample = {...vm, check_id: 'guests.' + check, affected: [row]};
+    const html = render(locale, [sample], 'complete', 'diagnostic').html;
+    assert(html.includes('VM 200') && html.includes(esc(t('audit.presentation.reasons.' + key, {date: row.tls_date}))));
+    assert(html.includes(esc(t('audit.checks.guests.' + check + '.summary.result', sample.summary_params))));
+  }
   const lxc = [
     ['lxc_kernel_images', 'lxcKernelImage', 'warning'],
     ['lxc_privileged_docker', 'lxcPrivilegedDocker', 'observation'],
@@ -163,6 +176,11 @@ for (const locale of ['en', 'es', 'de', 'fr', 'it', 'pt', 'ru', 'sk', 'sv']) {
   const emptyPanel = render(locale, [empty], 'complete', 'diagnostic').html;
   assert(emptyPanel.includes(esc(t('audit.presentation.reasons.lxcEmptyPassword'))));
   assert(emptyPanel.includes(esc(t('audit.checks.guests.lxc_empty_passwords.summary.result', empty.summary_params))));
+  const vmEmpty = {...empty, check_id: 'guests.vm_empty_passwords',
+    affected: [{...empty.affected[0], type: 'qemu'}]};
+  const vmEmptyPanel = render(locale, [vmEmpty], 'complete', 'diagnostic').html;
+  assert(vmEmptyPanel.includes('VM 101') && vmEmptyPanel.includes(esc(t('audit.presentation.reasons.lxcEmptyPassword'))));
+  assert(vmEmptyPanel.includes(esc(t('audit.checks.guests.vm_empty_passwords.summary.result', vmEmpty.summary_params))));
   const nft = {...finding('guests.lxc_nft_input', 'observation', 'INFO'),
     summary_key: 'result', summary_params: {selected: '101, 102', found: 1, unread: 0, present: '102'},
     affected: [{type: 'lxc', vmid: 101, classification: 'observation', reason_key: 'lxcNftEmpty'}]};

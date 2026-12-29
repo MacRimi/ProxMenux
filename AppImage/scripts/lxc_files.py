@@ -7,6 +7,7 @@ import re
 import time
 
 import guest_exec
+import pve_task_context
 from oci_instance_info import OciStateError, check_plain_lxc
 from native_app_discovery import OUTPUT_BYTES, ProbeError, bounded_run
 
@@ -78,9 +79,9 @@ def _plain(text):
     return re.sub(r"[\x00-\x08\x0b-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]", "�", text)
 
 
-def journal_preview(output):
+def journal_preview(output, vmid, *, vm=False):
     """Keep one visible line per record. Never expose raw journal metadata."""
-    lines, journal = [], []
+    lines, journal, timestamps = [], [], []
     try:
         for record in output.removesuffix("\n").split("\n") if output else ():
             if len(lines) >= 200:
@@ -98,19 +99,29 @@ def journal_preview(output):
                 priority = ""
             stamp = entry.get("__REALTIME_TIMESTAMP")
             prefix = ""
+            seconds = None
             if isinstance(stamp, str) and re.fullmatch("[0-9]{1,18}", stamp):
-                prefix = datetime.fromtimestamp(int(stamp) // 1000000, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ ")
+                seconds = int(stamp) // 1000000
+                prefix = datetime.fromtimestamp(seconds, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ ")
             # journalctl may return arrays or null for binary or oversized fields.
             message = entry.get("MESSAGE")
             body = _plain(message).replace("\n", r"\n") if isinstance(message, str) and message else "…"
             lines.append(prefix + (service + ": " if service else "") + body)
             journal.append({"service": service, "priority": priority})
+            timestamps.append(seconds)
         text = "\n".join(lines)
         if len(text.encode("utf-8")) > OUTPUT_BYTES:
             raise Unavailable
     except (ValueError, OSError, OverflowError, RecursionError):
         raise Unavailable from None
-    return {"text": text, "journal": journal}
+    result = {"text": text, "journal": journal}
+    tasks = pve_task_context.nearby(vmid, vm, timestamps)
+    if tasks:
+        result["pveTasks"] = tasks
+        for entry, seconds in zip(journal, timestamps):
+            if seconds is not None:
+                entry["timestamp"] = seconds
+    return result
 
 
 def _instance(vmid):
@@ -206,7 +217,7 @@ def preview(vmid, key=None, instance=None):
             listing["configEditor"] = True
         return listing
     if key == "journal":
-        return journal_preview(output)
+        return journal_preview(output, vmid)
     # dpkg output in apt/term.log ends lines with CRLF.
     return {"text": _plain(output.replace("\r\n", "\n")).rstrip("\n")}
 
@@ -261,12 +272,45 @@ def create(folder, name, body, original=None):
             os.fchmod(fd, stat.S_IMODE(original.st_mode))
         os.fsync(fd)
 
+def prefix():
+    # Earlier random names cannot be mapped back to a path safely.
+    return 'pmx-' + hashlib.sha256(path.encode()).hexdigest()[:32] + '-'
+
+def versions():
+    home = directory(root, 'root')
+    start = prefix()
+    rows = []
+    with os.scandir(home) as entries:
+        for index, entry in enumerate(entries):
+            check(index < 4096)
+            if not re.fullmatch(start + '[a-f0-9]{24}-[a-f0-9]{64}[.]bak', entry.name):
+                continue
+            s = entry.stat(follow_symlinks=False)
+            if stat.S_ISREG(s.st_mode) and s.st_uid == 0 and stat.S_IMODE(s.st_mode) == 0o600 and s.st_nlink == 1:
+                rows.append((s.st_mtime_ns, entry.name[len(start):-4]))
+    return dict(versions=[dict(id=key, time=stamp // 1000000)
+                          for stamp, key in sorted(rows, reverse=True)[:10]])
+
+def digest(salt, text):
+    return hashlib.sha256((prefix() + salt + text).encode()).hexdigest()
+
+def previous():
+    home = directory(root, 'root')
+    key = data['version']
+    entry = os.open(prefix() + key + '.bak', os.O_PATH | os.O_NOFOLLOW, dir_fd=home)
+    regular(entry)
+    check(stat.S_IMODE(os.fstat(entry).st_mode) == 0o600)
+    result = load(os.open("/proc/self/fd/%d" % entry, os.O_RDONLY | os.O_NONBLOCK))
+    check(digest(key[:24], result['text']) == key[25:])
+    return result
+
 def save(folder, name, fd, before):
     check(before['revision'] == data['revision'])
     if before['text'] == data['text']:
         return before
     home = directory(root, 'root')
-    backup = 'pmx-' + secrets.token_hex(12) + '.bak'
+    salt = secrets.token_hex(12)
+    backup = prefix() + salt + '-' + digest(salt, before['text']) + '.bak'
     create(home, backup, before['text'])
     os.fsync(home)
     tmp = '.pmx-' + secrets.token_hex(12)
@@ -317,6 +361,10 @@ def handle():
     fd = os.open("/proc/self/fd/%d" % entry, os.O_RDONLY | os.O_NONBLOCK)
     fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
     before = load(fd)
+    if action == 'history':
+        return versions()
+    if action == 'previous':
+        return previous()
     return before if action == 'read' else save(folder, name, fd, before)
 
 flags = os.O_NOFOLLOW | os.O_NONBLOCK | os.O_RDONLY
@@ -351,7 +399,11 @@ def config_file(vmid, data):
     fields = {"instance", "action", "path"}
     if action == "save":
         fields.update(("revision", "text"))
-    if (action not in ("list", "read", "save") or set(data) != fields
+    if action == "previous":
+        fields.add("version")
+        if not isinstance(data.get("version"), str) or not re.fullmatch("[a-f0-9]{24}-[a-f0-9]{64}", data["version"]):
+            raise ValueError
+    if (action not in ("list", "read", "save", "history", "previous") or set(data) != fields
             or not all(isinstance(v, str) for v in data.values())
             or not re.fullmatch(r"/etc(?:/[a-zA-Z0-9_][a-zA-Z0-9_.+-]{0,127}){0,12}", path)
             or action != "list" and not path.endswith((".conf", ".cfg", ".ini", ".toml"))):
@@ -395,6 +447,16 @@ def config_file(vmid, data):
                        and re.fullmatch("[a-zA-Z0-9_][a-zA-Z0-9_.+-]{0,127}", e["name"]) for e in entries):
                 raise Unavailable
             return {"entries": [{"name": e["name"], "directory": e["directory"]} for e in entries]}
+        if action == "history":
+            versions = result.get("versions")
+            if not isinstance(versions, list) or len(versions) > 10 or not all(
+                isinstance(row, dict) and isinstance(row.get("id"), str)
+                and re.fullmatch("[a-f0-9]{24}-[a-f0-9]{64}", row["id"])
+                and type(row.get("time")) is int and 0 <= row["time"] <= 8640000000000000
+                for row in versions
+            ):
+                raise Unavailable
+            return {"versions": [{"id": row["id"], "time": row["time"]} for row in versions]}
         text, rev = result.get("text"), result.get("revision")
         if (not isinstance(text, str) or not isinstance(rev, str) or _plain(text) != text
                 or len(text.encode()) > OUTPUT_BYTES or not re.fullmatch("[a-f0-9]{64}", rev)):
@@ -405,7 +467,7 @@ def config_file(vmid, data):
                 raise Unavailable
             backup = result.get("backup")
             if rev != data["revision"]:
-                if not isinstance(backup, str) or not re.fullmatch(r"/root/pmx-[0-9a-f]{24}\.bak", backup):
+                if not isinstance(backup, str) or not re.fullmatch(r"/root/pmx-[0-9a-f]{32}-[0-9a-f]{24}-[0-9a-f]{64}\.bak", backup):
                     raise Unavailable
                 response["backup"] = backup
         return response

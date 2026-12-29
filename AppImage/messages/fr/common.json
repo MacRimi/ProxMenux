@@ -1514,6 +1514,8 @@
       "vmTitle": "Journal de la VM",
       "vmHint": "Sélectionnez journalctl pour lire le journal système Linux via l’agent invité QEMU. Les journaux peuvent contenir des données sensibles.",
       "vmSelect": "Aucun journal de la VM n’a encore été lu.",
+      "nearbyTasks": "Tâches PVE proches dans le temps",
+      "nearbyHint": "Jusqu’à 16 tâches locales terminées récemment avec le même VMID. Le symbole # indique la ligne visible du journal la plus proche pendant la tâche ou dans les 5 minutes avant ou après. La proximité temporelle ne prouve pas la cause. Les horloges peuvent différer et les VMID peuvent être réutilisés.",
       "vmError": "Journal indisponible. Vérifiez que la VM est en marche, que l’agent invité QEMU autorise guest-exec et que journalctl est installé. Actualisez pour réessayer.",
       "hint": "Aperçu en lecture seule de certains fichiers et journaux système.",
       "select": "Sélectionnez un fichier pour le prévisualiser. Vous pouvez replier les dossiers.",
@@ -1528,6 +1530,8 @@
       "next": "Résultat suivant",
       "editCopy": "Modifier une copie",
       "browse": "Parcourir /etc",
+      "history": "Versions précédentes",
+      "historyHint": "Sélectionnez une des 10 dernières sauvegardes liées à ce fichier pour la comparer. Seul l’enregistrement remplace le fichier. Les anciennes sauvegardes sans chemin sont masquées.",
       "configHint": "LXC non privilégiés avec Python 3 uniquement. Fichiers UTF-8 complets de 64 Kio maximum (.conf, .cfg, .ini, .toml). Chaque enregistrement crée une sauvegarde dans /root sans redémarrer les services.",
       "filterFolder": "Filtrer les noms dans ce dossier",
       "configError": "Impossible d’ouvrir ce chemin. Vérifiez le conteneur, Python 3, le type de fichier et les droits.",
@@ -1535,6 +1539,13 @@
       "saved": "Enregistrement effectué. La version précédente se trouve dans {backup}.",
       "saveError": "Enregistrement non confirmé. Vérifiez le fichier et les sauvegardes dans /root avant de réessayer.",
       "copyHint": "Vous pouvez modifier les 200 premières lignes au maximum, sans filtre. Le LXC reste intact. Téléchargez votre copie avant de quitter.",
+      "explorer": "Explorateur de fichiers LXC",
+      "choose": "Choisir un LXC en cours d’exécution",
+      "refreshGuests": "Actualiser les conteneurs",
+      "noContainers": "Aucun LXC en cours d’exécution.",
+      "pageHint": "Choisissez un conteneur pour consulter ses fichiers et journaux disponibles. Fermez les onglets de l’éditeur avant de changer de conteneur.",
+      "inventoryError": "Impossible de charger la liste des conteneurs.",
+      "goLine": "Aller à la ligne",
       "exact": "Rechercher le texte exact",
       "with": "Remplacer par",
       "replaceOne": "Remplacer la sélection",
@@ -1548,6 +1559,7 @@
       "download": "Télécharger les lignes visibles",
       "noLines": "Aucune ligne à afficher.",
       "first": "Les 200 premières lignes au maximum",
+      "confirmExport": "Télécharger les entrées visibles du journal au format JSON ? Vérifiez que le fichier ne contient pas de données sensibles avant de le partager.",
       "journal": "Journal système · les 200 dernières entrées au maximum",
       "last": "Les 200 dernières lignes au maximum"
     },
@@ -1602,6 +1614,11 @@
       "comparePairHint": "Comparez cette sauvegarde aux paramètres actuels ou à une autre sauvegarde. La comparaison porte sur certains paramètres Proxmox et exclut les fichiers et le contenu des disques.",
       "compareSame": "Aucune différence entre les paramètres comparés.",
       "compareChanged": "La sélection a changé ou appartient à une autre machine. Actualisez la liste et réessayez.",
+      "fileHistory": "Vérifier les dates dans /etc",
+      "fileHint": "Nécessite un LXC Debian ou Ubuntu non privilégié en cours d’exécution avec Python 3. Affiche jusqu’à 100 fichiers .conf, .cfg, .ini et .toml de root modifiés après cette sauvegarde sur le montage racine. Seules les dates sont vérifiées. Les suppressions et les changements à date inchangée ne sont pas détectés.",
+      "fileError": "Impossible de vérifier /etc. Vérifiez la sauvegarde, le type et l’état du LXC et la présence de Python 3.",
+      "fileEmpty": "Aucune date plus récente parmi les fichiers vérifiés.",
+      "fileLimit": "Résultats partiels. Une limite a été atteinte ou certaines entrées ont été ignorées.",
       "packageHistory": "Consulter les changements de paquets",
       "packageHint": "Sur un LXC Debian ou Ubuntu en cours d’exécution, consulter dans dpkg.log jusqu’aux 200 dernières opérations sur les paquets postérieures à cette sauvegarde. Le journal peut être incomplet.",
       "packageError": "Historique indisponible. Vérifiez le type de LXC, l’identité de la sauvegarde et la disponibilité du journal.",
@@ -7355,6 +7372,11 @@
     "customLinkBindingHelp": "Liez ce lien à une VM ou un CT pour ajouter son ID et son nom à la carte et accéder à l'invité en un clic."
   },
   "audit": {
+    "batch": {
+      "title": "Fail2ban sur plusieurs LXC",
+      "notice": "Vérifiez d’abord l’état. Seuls les LXC affichés à la confirmation recevront une demande d’installation.",
+      "readOnly": "Lecture seule. Les modifications nécessitent un LXC non privilégié."
+    },
     "tools": {
       "title": "Outils LXC",
       "notice": "Les administrateurs connectés peuvent vérifier chaque LXC Debian ou Ubuntu séparément. Seules les actions confirmées apportent des modifications. Actualisez chaque ligne pour voir les résultats actuels. Les modifications nécessitent un LXC non privilégié avec systemd.",
@@ -7548,6 +7570,11 @@
         "lxcLynisMissing": "Aucun rapport Lynis trouvé",
         "lxcLynisOld": "Le rapport Lynis est obsolète",
         "lxcLynisUnknown": "Impossible de vérifier le rapport Lynis",
+        "vmMissingShutdown": "Démarrage enregistré sans trace d’arrêt",
+        "vmShutdownUnknown": "Démarrage précédent indisponible",
+        "vmTlsExpired": "TLS expiré · {date}",
+        "vmTlsSoon": "Expiration TLS dans 30 jours ou moins · {date}",
+        "vmTlsUnknown": "Expiration TLS inconnue",
         "lxcOomKilled": "Un processus a été arrêté par manque de mémoire",
         "lxcOomUnknown": "Impossible de lire le compteur des arrêts par manque de mémoire",
         "lxcStopped": "Conteneur arrêté. Non évalué.",
@@ -7935,6 +7962,14 @@
             "evaluationFailed": "La vérification n'a pas pu être évaluée"
           }
         },
+        "vm_empty_passwords": {
+          "title": "Mots de passe vides dans les VM",
+          "rationale": "Compte les entrées que passwd signale par NP dans la VM. Les mots de passe verrouillés sont exclus. Aucun nom de compte n’est affiché et aucune connexion n’est tentée.",
+          "summary": {
+            "result": "VM {selected} · Total avec mots de passe vides {found} · Aucun résultat pour les VM {none} · Non vérifiées {unread}",
+            "evaluationFailed": "La vérification n'a pas pu être évaluée"
+          }
+        },
         "vm_wildcard_tcp": {
           "title": "Services TCP à l’écoute sur toutes les interfaces des VM",
           "rationale": "Vérifie les sockets TCP locaux avec ss. Écouter sur toutes les interfaces ne garantit pas un accès de l’extérieur. Les adresses et les ports ne sont pas conservés.",
@@ -8020,6 +8055,30 @@
           "rationale": "Seuls l’indice de durcissement, le nombre d’avertissements et l’âge du rapport sont affichés. La limite d’âge est la même que pour l’hôte. Sans rapport, ce contrôle ne s’applique pas.",
           "summary": {
             "result": "LXC {selected} · Indice/avertissements/âge en jours par LXC {reports} · LXC avec avertissements récents {found} · Non vérifiés {unread}",
+            "evaluationFailed": "La vérification n'a pas pu être évaluée"
+          }
+        },
+        "vm_previous_shutdown": {
+          "title": "Arrêt précédent des VM",
+          "rationale": "Recherche le début de l’arrêt dans le journal systemd du démarrage précédent. Son absence peut aussi indiquer un journal incomplet. Seul le début de l’arrêt est attesté.",
+          "summary": {
+            "result": "VM {selected} · À vérifier {found} · Non vérifiées {unread}",
+            "evaluationFailed": "La vérification n'a pas pu être évaluée"
+          }
+        },
+        "vm_tls": {
+          "title": "Expiration TLS des VM",
+          "rationale": "Facultatif par VM. Vérifie si le certificat par défaut de 127.0.0.1:443 expire dans les 30 jours, sans vérifier la confiance ni les sites nommés.",
+          "summary": {
+            "result": "VM {selected} · À vérifier {found} · Non vérifiées {unread}",
+            "evaluationFailed": "La vérification n'a pas pu être évaluée"
+          }
+        },
+        "vm_oom_kills": {
+          "title": "Processus arrêtés par manque de mémoire dans les VM",
+          "rationale": "Vérifie si le noyau a arrêté des processus par manque de mémoire depuis le démarrage de la VM. L’agent invité lit le compteur oom_kill dans /proc/vmstat. Une valeur positive ne précise ni la date de l’événement ni si la mémoire manque encore.",
+          "summary": {
+            "result": "VM {selected} · Avec des arrêts par manque de mémoire {found} · Non vérifiées {unread}",
             "evaluationFailed": "La vérification n'a pas pu être évaluée"
           }
         },
@@ -8728,7 +8787,8 @@
       "lynisOpt": "Lire le rapport Lynis existant de la VM {id} sans lancer Lynis",
       "run": "Évaluer avec les contrôles des VM",
       "title": "Vérifications des VM",
-      "description": "Pour cette évaluation uniquement, l’agent invité QEMU lit /etc/os-release afin de vérifier le support standard de Debian et Ubuntu et interroge systemd sur les services en échec et les redémarrages automatiques répétés dans les VM Linux sélectionnées. Un contrôle sans données exploitables reste non vérifié.",
+      "description": "Pour cette évaluation uniquement, l’agent invité QEMU lit /etc/os-release afin de vérifier le support standard de Debian et Ubuntu et interroge systemd sur les services en échec et les redémarrages automatiques répétés dans les VM Linux sélectionnées. Un contrôle sans données exploitables reste non vérifié. Vérifie si le noyau a arrêté des processus par manque de mémoire depuis le démarrage de la VM. Recherche le début de l’arrêt dans le journal systemd du démarrage précédent. Son absence peut aussi indiquer un journal incomplet. Seul le début de l’arrêt est attesté.",
+      "tlsOpt": "Vérifier le certificat TLS par défaut de 127.0.0.1:443 dans la VM {id}",
       "select": "Sélectionnez jusqu’à {limit} VM",
       "empty": "Aucune VM Linux en cours d’exécution avec l’agent invité activé sur ce nœud.",
       "unavailable": "Impossible de charger la liste des VM."
@@ -9923,7 +9983,7 @@
     "knownBody": "{name} relie ces Monitors. Choisissez ceux à ajouter à ce Monitor.",
     "addSelected": "Ajouter la sélection",
     "pbsWebInterface": "Interface web de PBS",
-    "changeAddress": "Modifier l'adresse",
+    "changeAddress": "Modifier le nœud",
     "cancel": "Annuler",
     "errors": {
       "addressRequired": "Saisissez l'adresse du Monitor.",

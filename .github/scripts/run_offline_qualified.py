@@ -134,6 +134,7 @@ NODE_FILES = (
     "tests/test_audit_presentation.cjs",
     "tests/test_audit_safety_wording.cjs",
     "tests/test_audit_summary.cjs",
+    "tests/test_fail2ban_batch.cjs",
     "tests/test_backup_archives_empty.cjs",
     "tests/test_backup_destination_messages.cjs",
     "tests/test_borg_ssh_guidance.cjs",
