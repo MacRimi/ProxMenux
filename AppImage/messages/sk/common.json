@@ -1757,6 +1757,8 @@
       "next": "Nasledujúca zhoda",
       "editCopy": "Upraviť kópiu",
       "browse": "Prehľadávať /etc",
+      "browseLogs": "Prehľadávať /var/log",
+      "logHint": "Súbory .log sú iba na čítanie. Najviac 200 posledných riadkov z každého súboru, maximálne 64 KiB.",
       "history": "Predchádzajúce verzie",
       "historyHint": "Na porovnanie vyberte jednu z posledných 10 záloh tohto súboru. Súbor sa nahradí až pri uložení. Staršie zálohy bez cesty sa nezobrazujú.",
       "configHint": "Len pre neprivilegované LXC s Pythonom 3. Celé súbory UTF-8 do 64 KiB (.conf, .cfg, .ini, .toml). Pri každom uložení sa vytvorí záloha v /root. Služby sa nereštartujú.",

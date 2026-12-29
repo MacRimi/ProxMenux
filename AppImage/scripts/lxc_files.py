@@ -243,9 +243,9 @@ def preview(vmid, key=None, instance=None):
     return {"text": _plain(output.replace("\r\n", "\n")).rstrip("\n")}
 
 
-# This fixed helper runs inside the guest, including all path handling.
-# Pass the JSON only on stdin. The config must be complete, never a preview.
-_CONFIG_EDITOR = r"""
+# Both fixed helpers run inside the guest. Only the editor contains write
+# operations. Paths and contents are sent on stdin, never in the command.
+_FILE_BROWSER = r"""
 import fcntl, hashlib, json, os, re, secrets, stat, sys
 
 def check(ok):
@@ -260,11 +260,95 @@ def directory(parent, name):
     fd = os.open(name, os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=parent)
     s = os.fstat(fd)
     try:
-        check(s.st_uid == 0 and not s.st_mode & 0o022 and mount(fd) == root_mount)
+        check(mount(fd) == root_mount)
+        if editing:
+            check(s.st_uid == 0 and not s.st_mode & 0o022)
     except (OSError, ValueError):
         os.close(fd)
         raise
     return fd
+
+def locate():
+    folder = root
+    for part in (path if action == 'list' else os.path.dirname(path)).split('/')[1:]:
+        folder = directory(folder, part)
+    return folder
+
+def handle():
+    folder = locate()
+    if action == 'list':
+        rows = []
+        with os.scandir(folder) as entries:
+            for index, entry in enumerate(entries):
+                check(index < 2048)
+                name = entry.name
+                if not re.fullmatch('[a-zA-Z0-9_][a-zA-Z0-9_.+-]{0,127}', name):
+                    continue
+                is_dir = entry.is_dir(follow_symlinks=False)
+                if not is_dir and not name.endswith(suffixes):
+                    continue
+                try:
+                    if is_dir:
+                        os.close(directory(folder, name))
+                    else:
+                        fd = os.open(name, os.O_PATH | os.O_NOFOLLOW, dir_fd=folder)
+                        try:
+                            regular(fd)
+                        finally:
+                            os.close(fd)
+                    rows.append(dict(name=name, directory=is_dir))
+                except (OSError, ValueError):
+                    continue
+        return dict(entries=rows)
+    name = os.path.basename(path)
+    entry = os.open(name, os.O_PATH | os.O_NOFOLLOW, dir_fd=folder)
+    regular(entry)
+    fd = os.open("/proc/self/fd/%d" % entry, os.O_RDONLY | os.O_NONBLOCK)
+    return read_file(folder, name, fd)
+
+flags = os.O_NOFOLLOW | os.O_NONBLOCK | os.O_RDONLY
+data = json.load(sys.stdin)
+check(os.stat('/proc/self/ns/pid').st_ino == data['namespace'])
+path, action = data['path'], data['action']
+root = os.open('/', os.O_DIRECTORY)
+root_mount = mount(root)
+"""
+
+_LOG_READER = _FILE_BROWSER + r"""
+editing = False
+suffixes = ('.log',)
+check(action in ('list', 'read'))
+
+def regular(fd):
+    s = os.fstat(fd)
+    check(stat.S_ISREG(s.st_mode) and s.st_nlink == 1 and mount(fd) == root_mount)
+
+def read_file(folder, name, fd):
+    # A busy service may append while we read. Take a single bounded window
+    # ending at the observed size, discarding a partial first line.
+    s = os.fstat(fd)
+    offset = max(0, s.st_size - 65537)
+    body = os.pread(fd, s.st_size - offset, offset)
+    check(len(body) == s.st_size - offset)
+    if len(body) > 65536:
+        _, separator, body = body.partition(b'\n')
+        check(separator and body)
+    # Rotation may replace the whole directory or truncate the same inode.
+    fresh = os.open(name, os.O_PATH | os.O_NOFOLLOW, dir_fd=locate())
+    regular(fresh)
+    current = os.fstat(fresh)
+    check(os.path.samestat(s, current) and current.st_size >= s.st_size)
+    body = body.replace(b'\r\n', b'\n')
+    check(b'\0' not in body)
+    lines = (body[:-1] if body.endswith(b'\n') else body).split(b'\n')
+    return dict(text=b'\n'.join(lines[-200:]).decode('utf-8'))
+
+print(json.dumps(handle(), ensure_ascii=True))
+"""
+
+_CONFIG_EDITOR = _FILE_BROWSER + r"""
+editing = True
+suffixes = ('.conf', '.cfg', '.ini', '.toml')
 
 def regular(fd):
     s = os.fstat(fd)
@@ -348,38 +432,7 @@ def save(folder, name, fd, before):
             pass
     return dict(load(os.open(name, flags, dir_fd=folder)), backup='/root/' + backup)
 
-def handle():
-    folder = root
-    for part in (path if action == 'list' else os.path.dirname(path)).split('/')[1:]:
-        folder = directory(folder, part)
-    if action == 'list':
-        rows = []
-        with os.scandir(folder) as entries:
-            for index, entry in enumerate(entries):
-                check(index < 2048)
-                name = entry.name
-                if not re.fullmatch('[a-zA-Z0-9_][a-zA-Z0-9_.+-]{0,127}', name):
-                    continue
-                is_dir = entry.is_dir(follow_symlinks=False)
-                if not is_dir and not name.endswith(('.conf', '.cfg', '.ini', '.toml')):
-                    continue
-                try:
-                    if is_dir:
-                        os.close(directory(folder, name))
-                    else:
-                        fd = os.open(name, os.O_PATH | os.O_NOFOLLOW, dir_fd=folder)
-                        try:
-                            regular(fd)
-                        finally:
-                            os.close(fd)
-                    rows.append(dict(name=name, directory=is_dir))
-                except (OSError, ValueError):
-                    continue
-        return dict(entries=rows)
-    name = os.path.basename(path)
-    entry = os.open(name, os.O_PATH | os.O_NOFOLLOW, dir_fd=folder)
-    regular(entry)
-    fd = os.open("/proc/self/fd/%d" % entry, os.O_RDONLY | os.O_NONBLOCK)
+def read_file(folder, name, fd):
     fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
     before = load(fd)
     if action == 'history':
@@ -388,12 +441,6 @@ def handle():
         return previous()
     return before if action == 'read' else save(folder, name, fd, before)
 
-flags = os.O_NOFOLLOW | os.O_NONBLOCK | os.O_RDONLY
-data = json.load(sys.stdin)
-check(os.stat('/proc/self/ns/pid').st_ino == data['namespace'])
-path, action = data['path'], data['action']
-root = os.open('/', os.O_DIRECTORY)
-root_mount = mount(root)
 print(json.dumps(handle(), ensure_ascii=True))
 """
 
@@ -502,7 +549,6 @@ def _editable(vmid):
 
 def config_file(vmid, data):
     """Signed-in admins can edit plain UTF-8 configuration on an unprivileged CT."""
-    import os
     if not isinstance(data, dict) or not 100 <= vmid <= 999999999:
         raise ValueError
     if data.get("action") == "pbs":
@@ -524,6 +570,26 @@ def config_file(vmid, data):
                              or _plain(data["text"]) != data["text"]
                              or len(data["text"].encode()) > OUTPUT_BYTES):
         raise ValueError
+    return _guest_file(vmid, data, logs=False)
+
+
+def log_file(vmid, data):
+    """Browse service logs on demand. No drafts, backups or writes."""
+    if (not isinstance(data, dict) or not 100 <= vmid <= 999999999
+            or set(data) != {"instance", "action", "path"}
+            or not all(isinstance(v, str) for v in data.values())
+            or data["action"] not in ("list", "read")
+            or not re.fullmatch(r"/var/log(?:/[a-zA-Z0-9_][a-zA-Z0-9_.+-]{0,127}){0,12}", data["path"])
+            or data["action"] == "list" and data["path"].count("/") >= 14
+            or data["action"] == "read" and not data["path"].endswith(".log")):
+        raise ValueError
+    return _guest_file(vmid, data, logs=True)
+
+
+def _guest_file(vmid, data, *, logs):
+    import os
+    action = data["action"]
+    helper = _LOG_READER if logs else _CONFIG_EDITOR
     try:
         instance = data["instance"]
         if _instance(vmid) != instance:
@@ -537,12 +603,12 @@ def config_file(vmid, data):
         if _instance(vmid) != instance:
             raise Unavailable
         # A read-only anonymous input file avoids both argv exposure and pipe stalls.
-        with os.fdopen(os.memfd_create("config-editor"), "wb") as stream:
+        with os.fdopen(os.memfd_create("guest-file"), "wb") as stream:
             stream.write(json.dumps(dict(data, namespace=namespace)).encode())
             stream.flush()
             with open(f"/proc/self/fd/{stream.fileno()}", "rb") as source:
                 output = bounded_run([guest_exec.LXC_ATTACH, "-n", str(vmid), "--clear-env", "--",
-                                      "/usr/bin/python3", "-ISB", "-c", _CONFIG_EDITOR],
+                                      "/usr/bin/python3", "-ISB", "-c", helper],
                                      time.monotonic() + 5, max_seconds=5,
                                      output_bytes=450000, stdin=source)
         if _instance(vmid) != instance:
@@ -556,9 +622,21 @@ def config_file(vmid, data):
                 raise Unavailable
             if not all(isinstance(e, dict) and isinstance(e.get("directory"), bool)
                        and isinstance(e.get("name"), str)
+                       and (not logs or e["directory"] or e["name"].endswith(".log"))
                        and re.fullmatch("[a-zA-Z0-9_][a-zA-Z0-9_.+-]{0,127}", e["name"]) for e in entries):
                 raise Unavailable
+            if logs and data["path"].count("/") == 13:
+                entries = [e for e in entries if not e["directory"]]
             return {"entries": [{"name": e["name"], "directory": e["directory"]} for e in entries]}
+        if logs:
+            text = result.get("text")
+            if (not isinstance(text, str) or "\x00" in text or text.count("\n") >= 200
+                    or len(text.encode()) > OUTPUT_BYTES):
+                raise Unavailable
+            text = _plain(text)
+            if len(text.encode()) > OUTPUT_BYTES:
+                raise Unavailable
+            return {"text": text}
         if action == "history":
             versions = result.get("versions")
             if not isinstance(versions, list) or len(versions) > 10 or not all(

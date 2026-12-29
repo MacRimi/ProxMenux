@@ -521,8 +521,11 @@ Below is a complete list of all API endpoints with descriptions and example resp
 
 System files show their first 200 lines: `/usr/lib/os-release`, `/etc/hostname`, `/etc/hosts`, `/etc/resolv.conf`, `/etc/timezone`, `/etc/debian_version`, `/etc/alpine-release`, `/etc/locale.conf` and `/etc/shells`. Logs show their last 200 lines: `/var/log/syslog`, `/var/log/messages`, `/var/log/daemon.log`, `/var/log/kern.log`, `/var/log/apk.log`, `/var/log/pacman.log`, `/var/log/apt/term.log`, `/var/log/dpkg.log`, `/var/log/apt/history.log` and the last 200 journal entries. Only sources present in the container are listed. Previews over 64 KiB are rejected. Logs can contain sensitive data.
 
+**Service logs** — Send the current `instance` from the files endpoint, `action` (`list` or `read`) and `path` as JSON. Start at `/var/log` and choose a regular `.log` file from the list. The viewer reads up to 200 lines from the last 64 KiB of UTF-8 text. It skips symbolic links, hard links and separate mounts. It cannot edit or restore logs. If a log rotates during a read, reopen the directory and select the new file.
+
 | Endpoint | Method | Auth Required | Description |
 |----------|--------|---------------|-------------|
+| `/api/lxc/<vmid>/log-files` | POST | Signed-in admin | List or read service logs on a running, unprivileged, non-OCI LXC with Python 3 |
 | `/api/vms` | GET | Yes | List of all VMs and LXC containers |
 | `/api/vms/<vmid>` | GET | Yes | Detailed configuration for specific VM/LXC |
 | `/api/vms/<vmid>/metrics` | GET | Yes | Historical metrics (RRD) for specific VM/LXC |

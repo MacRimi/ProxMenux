@@ -1536,6 +1536,8 @@
       "next": "Nästa träff",
       "editCopy": "Redigera kopia",
       "browse": "Bläddra i /etc",
+      "browseLogs": "Bläddra i /var/log",
+      "logHint": "Skrivskyddad förhandsvisning av .log-filer. Upp till 200 rader från slutet av varje fil, högst 64 KiB.",
       "history": "Tidigare versioner",
       "historyHint": "Välj en av de 10 senaste säkerhetskopiorna för den här filen för att jämföra. Filen ersätts först när du sparar. Äldre kopior utan sökväg visas inte.",
       "configHint": "Endast för oprivilegierade LXC med Python 3. Hela UTF-8-filer upp till 64 KiB (.conf, .cfg, .ini, .toml). Varje gång du sparar skapas en säkerhetskopia i /root. Tjänsterna startas inte om.",

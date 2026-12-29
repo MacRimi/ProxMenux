@@ -385,6 +385,16 @@
         "use": "Réservé aux administrateurs connectés. Récupérez le jeton d’instance auprès de l’hôte, puis utilisez-le dans <code>?key=journal&instance=TOKEN</code> pour lire le journal de la VM Linux via l’agent invité QEMU."
       },
       {
+        "endpoint": "/api/lxc/<vmid>/files",
+        "method": "GET",
+        "use": "Réservé aux administrateurs connectés. Renvoie la liste des fichiers pris en charge dans un LXC local en cours d’exécution ainsi que la valeur de <code>instance</code>. Utilisez <code>?key=KEY&instance=TOKEN</code> pour afficher un aperçu d’un fichier de la liste. Actualisez la liste après un redémarrage."
+      },
+      {
+        "endpoint": "/api/lxc/<vmid>/log-files",
+        "method": "POST",
+        "use": "Accès en lecture seule pour les administrateurs connectés. Nécessite un LXC non privilégié en cours d’exécution, hors OCI, avec Python 3. Envoyez <code>instance</code>, <code>action</code> et <code>path</code> au format JSON. Commencez par <code>list</code> dans <code>/var/log</code>. Utilisez <code>read</code> sur un fichier ordinaire <code>.log</code> en UTF-8 pour lire jusqu’à 200 lignes dans les 64 derniers Kio. Les liens et les montages distincts sont exclus."
+      },
+      {
         "endpoint": "/api/vms/<vmid>/logs",
         "method": "GET",
         "use": "Journaux des tâches récentes de cet invité."

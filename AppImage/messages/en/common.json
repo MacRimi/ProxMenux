@@ -2068,6 +2068,8 @@
       "next": "Next match",
       "editCopy": "Edit copy",
       "browse": "Browse /etc",
+      "browseLogs": "Browse /var/log",
+      "logHint": "Read-only .log files. Up to 200 lines from the end of each file, limited to 64 KiB.",
       "history": "Previous versions",
       "historyHint": "Select one of the last 10 backups linked to this file to compare it. Only Save replaces the file. Older backups without a path are not listed.",
       "configHint": "Unprivileged Linux containers with Python 3 only. Edit complete UTF-8 files up to 64 KiB (.conf, .cfg, .ini, .toml). Each save keeps a backup in /root. Services are not restarted.",

@@ -133,6 +133,91 @@ function FolderPane({ children, count }: { children: React.ReactNode, count: num
   </details>
 }
 
+// Only list the requested directory. Keep paths out of URLs and the editor,
+// and forget the selection whenever the directory is closed or refreshed.
+function LogBrowser({ vmid, instance }: { vmid: number, instance: string }) {
+  const t = useT()
+  const endpoint = `/api/lxc/${vmid}/log-files`
+  const [request, setRequest] = useState<{ path: string }>()
+  const [listing, setListing] = useState<ConfigFolder[] | null>()
+  const [filter, setFilter] = useState("")
+  const [selected, setSelected] = useState("")
+  const folder = request?.path ?? ""
+  const parts = ["var/log", ...folder.split("/").slice(3)]
+  const entries = listing?.filter(entry => entry.name.toLowerCase().includes(filter.toLowerCase()))
+  const path = folder + "/" + selected
+
+  function navigate(next: string) {
+    setSelected("")
+    setListing(undefined)
+    if (next !== folder) setFilter("")
+    setRequest(next ? { path: next } : undefined)
+  }
+
+  useEffect(() => {
+    if (!request) return
+    const controller = new AbortController()
+    const { signal } = controller
+    const timeout = window.setTimeout(() => {
+      controller.abort()
+      setListing(null)
+    }, 12000)
+    const body = JSON.stringify({ action: "list", instance, path: request.path })
+    fetchApi<{ entries: ConfigFolder[] }>(endpoint, { signal, method: "POST", body }).then(({ entries }) => {
+      if (!signal.aborted) setListing(entries.sort((a, b) => Number(b.directory) - Number(a.directory) || a.name.localeCompare(b.name)))
+    }).catch(() => { if (!signal.aborted) setListing(null) }).finally(() => window.clearTimeout(timeout))
+    return () => {
+      window.clearTimeout(timeout)
+      controller.abort()
+    }
+  }, [endpoint, instance, request])
+
+  return <Dialog open={!!request} onOpenChange={open => navigate(open ? "/var/log" : "")}>
+    <DialogTrigger asChild>
+      <Button size="sm" variant="outline"><FolderOpen className="mr-2 h-4 w-4" />{t("vmLxc.files.browseLogs")}</Button>
+    </DialogTrigger>
+    <DialogContent className="max-h-[90dvh] max-w-[min(96vw,64rem)] grid-cols-1 overflow-y-auto p-4">
+      <DialogTitle className="pr-6">{t("vmLxc.files.browseLogs")}</DialogTitle>
+      <DialogDescription>{t("vmLxc.files.logHint")}</DialogDescription>
+      <div className="flex flex-wrap items-center gap-2">
+        {parts.map((part, i) => {
+          const ancestor = "/" + parts.slice(0, i + 1).join("/")
+          return ancestor === folder
+            ? <span key={ancestor} aria-current="location" className="break-all font-mono text-sm">/{part}</span>
+            : <Button key={ancestor} variant="link" size="sm" aria-label={ancestor}
+                className="h-auto max-w-full whitespace-normal break-all p-0 font-mono"
+                onClick={() => navigate(ancestor)}>/{part}</Button>
+        })}
+        <Button size="sm" variant="outline" aria-label={t("actions.refresh") + " " + folder}
+          disabled={listing === undefined} onClick={() => navigate(folder)}><RefreshCw className="h-4 w-4" /></Button>
+        <Input type="search" autoComplete="off" spellCheck={false} maxLength={128}
+          className="h-8 sm:ml-auto sm:w-64" value={filter} onChange={event => {
+            setFilter(event.target.value)
+            if (!selected.toLowerCase().includes(event.target.value.toLowerCase())) setSelected("")
+          }} aria-label={t("vmLxc.files.filterFolder")} placeholder={t("vmLxc.files.filterFolder")} />
+      </div>
+      {listing === null ? <p role="alert" className="text-sm text-destructive">{t("vmLxc.files.error")}</p>
+        : !entries ? <p role="status">{t("app.loading")}</p>
+        : !entries.length ? <p role="status">{t(listing?.length ? "vmLxc.files.noMatches" : "vmLxc.files.empty")}</p>
+        : <div className="grid gap-2 md:grid-cols-[14rem_minmax(0,1fr)]">
+          <div key={folder} className="max-h-40 overflow-auto rounded border bg-card p-1 md:max-h-96">
+            {entries.map(({ name, directory }) => <button key={name} aria-label={folder + "/" + name}
+              aria-pressed={directory ? undefined : selected === name}
+              onClick={() => directory ? navigate(folder + "/" + name) : setSelected(selected === name ? "" : name)}
+              className="block w-full break-all rounded px-2 py-2 text-left font-mono text-xs hover:bg-muted aria-pressed:bg-muted aria-pressed:text-primary">
+              {directory && <FolderOpen className="mr-2 inline h-4 w-4" />}{name}{directory && "/"}
+            </button>)}
+          </div>
+          {selected && <div className="min-w-0 overflow-hidden rounded border bg-card">
+            <p className="break-all px-3 pt-2 font-mono text-xs">{path}</p>
+            <Preview key={path} file={{ key: "log-" + selected.slice(0, -4), path }} vmid={vmid} vmJournal={false}
+              endpoint={endpoint} readBody={JSON.stringify({ action: "read", instance, path })} />
+          </div>}
+        </div>}
+    </DialogContent>
+  </Dialog>
+}
+
 function ConfigBrowser({ vmid, instance }: { vmid: number, instance: string }) {
   const t = useT()
   const [folder, setFolder] = useState("")
@@ -179,7 +264,7 @@ function ConfigBrowser({ vmid, instance }: { vmid: number, instance: string }) {
     }
   }
 
-  const toggle = (<>
+  const toggle = (<div className="flex flex-wrap items-center gap-2">
       <Button size="sm" variant="outline" disabled={busy} aria-expanded={!!folder}
         onClick={() => {
           if (!folder) return void load("/etc", true)
@@ -188,9 +273,10 @@ function ConfigBrowser({ vmid, instance }: { vmid: number, instance: string }) {
         }}>
         <FolderOpen className="mr-2 h-4 w-4" />{t("vmLxc.files.browse")}
       </Button>
+      <LogBrowser vmid={vmid} instance={instance} />
       {busy && <span role="status" className="ml-2 text-sm">{t("app.loading")}</span>}
       {failed && <p role="alert" className="text-sm text-destructive">{t("vmLxc.files.configError")}</p>}
-  </>)
+  </div>)
 
   const browser = <div className="rounded border bg-card p-3">
         <p className="text-xs text-muted-foreground">{t("vmLxc.files.configHint")}</p>
@@ -584,7 +670,9 @@ const levels = ["emergency", "alert", "critical", "error", "warning", "notice", 
 const journalTones = ["error", "error", "error", "error", "warning", "info", "info", "muted"] as const
 
 // Never retain file contents across tabs, refreshes or guest changes.
-function Preview({ endpoint, file, vmid, vmJournal }: { endpoint: string, file: GuestFile, vmid: number, vmJournal: boolean }) {
+function Preview({ endpoint, file, vmid, vmJournal, readBody }: {
+  endpoint: string, file: GuestFile, vmid: number, vmJournal: boolean, readBody?: string
+}) {
   const t = useT()
   const [snapshot, setSnapshot] = useState<Snapshot>()
   const [service, setService] = useState("")
@@ -641,18 +729,23 @@ function Preview({ endpoint, file, vmid, vmJournal }: { endpoint: string, file: 
       if (signal.aborted) return
       timeout = window.setTimeout(() => {
         controller.abort()
+        setSnapshot(undefined)
         setState("failed")
       }, 12000)
       try {
-        const result = await fetchApi<Snapshot>(endpoint, { signal })
+        const result = await fetchApi<Snapshot>(endpoint, readBody ? { signal, method: "POST", body: readBody } : { signal })
         if (signal.aborted) return
+        if (readBody && typeof result?.text !== "string") throw new Error()
         setSnapshot(result)
         // The API returns a bounded snapshot. Replace it, including on
         // rotation, and never overlap reads or append duplicate lines.
         if (following) timer = window.setTimeout(read, 5000)
         else setState("ready")
       } catch {
-        if (!signal.aborted) setState("failed")
+        if (!signal.aborted) {
+          setSnapshot(undefined)
+          setState("failed")
+        }
       } finally {
         window.clearTimeout(timeout)
       }
@@ -665,7 +758,7 @@ function Preview({ endpoint, file, vmid, vmJournal }: { endpoint: string, file: 
       window.clearTimeout(timeout)
       document.removeEventListener("visibilitychange", stopIfHidden)
     }
-  }, [endpoint, following, state])
+  }, [endpoint, readBody, following, state])
 
   if (state === "failed") return <p role="alert" className="p-4 text-sm text-destructive">{t(vmJournal ? "vmLxc.files.vmError" : "vmLxc.files.error")}</p>
   if (text === undefined) return <p role="status" className="p-4 text-sm">{t("app.loading")}</p>

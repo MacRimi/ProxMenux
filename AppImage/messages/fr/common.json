@@ -1536,6 +1536,8 @@
       "next": "Résultat suivant",
       "editCopy": "Modifier une copie",
       "browse": "Parcourir /etc",
+      "browseLogs": "Parcourir /var/log",
+      "logHint": "Fichiers .log en lecture seule. Jusqu’aux 200 dernières lignes de chaque fichier, dans la limite de 64 Kio.",
       "history": "Versions précédentes",
       "historyHint": "Sélectionnez une des 10 dernières sauvegardes liées à ce fichier pour la comparer. Seul l’enregistrement remplace le fichier. Les anciennes sauvegardes sans chemin sont masquées.",
       "configHint": "LXC non privilégiés avec Python 3 uniquement. Fichiers UTF-8 complets de 64 Kio maximum (.conf, .cfg, .ini, .toml). Chaque enregistrement crée une sauvegarde dans /root sans redémarrer les services.",
