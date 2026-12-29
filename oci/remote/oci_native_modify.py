@@ -128,8 +128,14 @@ def changes(record, candidate, config):
         if transaction.rootfs_volume_paths(record, candidate['template'], after):
             return None
         old_mounts = {m['container_path']: m for m in before.get('mounts', [])}
+        mounts = host_mounts.mount_table()
         for mount in after.get('mounts', []):
             original = old_mounts.get(mount['container_path'])
+            # A host directory added or changed here gets no recursive entry:
+            # if something is mounted inside it, only the installer shows it.
+            if (mount != original and mount['type'] == 'host-bind' and not mount.get('idmap')
+                    and host_mounts.has_submount(str(Path(mount['source']).resolve()), mounts)):
+                return None
             # Permission grants and installer-specific mount attributes need
             # their normal installer, including when only their source changes.
             if mount.get('grant_access'):

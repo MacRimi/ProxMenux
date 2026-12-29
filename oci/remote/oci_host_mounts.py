@@ -36,23 +36,28 @@ def _field(value):
     return re.sub(r'\\([0-7]{3})', lambda match: chr(int(match.group(1), 8)), value)
 
 
-def _mounted_at(resolved):
-    """Type and source of the filesystem a path is on: the mount with the
-    longest mount point above it, the last one when several share it."""
-    found = None
+def mount_table():
+    """Snapshot the host mounts once for a set of related directory checks."""
     try:
-        lines = MOUNTINFO.read_text().splitlines()
+        lines = MOUNTINFO.read_text(encoding='utf-8', errors='replace').splitlines()
     except OSError:
-        return None
+        return []
+    mounts = []
     for line in lines:
         before, _, after = line.partition(' - ')
         fields, origin = before.split(), after.split()
-        if len(fields) < 5 or len(origin) < 2:
-            continue
-        point = _field(fields[4])
-        if resolved == point or resolved.startswith(point.rstrip('/') + '/'):
-            if found is None or len(point) >= len(found[0]):
-                found = (point, origin[0], _field(origin[1]))
+        if len(fields) >= 5 and len(origin) >= 2:
+            mounts.append((_field(fields[4]), origin[0], _field(origin[1])))
+    return mounts
+
+
+def _mounted_at(resolved, mounts=None):
+    """Type and source of the filesystem a path is on: the mount with the
+    longest mount point above it, the last one when several share it."""
+    found = None
+    for mount in mount_table() if mounts is None else mounts:
+        if _inside(resolved, mount[0]) and (found is None or len(mount[0]) >= len(found[0])):
+            found = mount
     return found and found[1:]
 
 
@@ -235,6 +240,12 @@ def mounted_points(mountinfo=None):
     except OSError:
         return set()
     return {_field(fields[4]) for fields in (line.split() for line in lines) if len(fields) > 4}
+
+
+def has_submount(resolved, mounts):
+    """A plain bind includes the source itself but not a mount beneath it."""
+    prefix = resolved.rstrip('/') + '/'
+    return any(point.startswith(prefix) for point, _, _ in mounts)
 
 
 def unmounted_mountpoint(path, fstab=None, storage_config=None, mountinfo=None, node=None):

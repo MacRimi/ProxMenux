@@ -222,6 +222,17 @@ async function respond({ requestId, request }) {
     assert.equal(request.method, "POST")
     const data = JSON.parse(request.postData)
     assert.equal(data.instance, "fixture")
+    if (data.action === "history") {
+      return reply(200, JSON.stringify({ versions: [
+        { id: "abcdef", time: 1700000000000 }, { id: "same", time: 1700000001000 }, { id: "big", time: 1700000002000 },
+      ] }), "application/json")
+    }
+    if (data.action === "previous") {
+      if (data.version === "same") return reply(200, JSON.stringify({ text: "updated\n" }), "application/json")
+      if (data.version === "big") return reply(200, JSON.stringify({ text: "large\n".repeat(1001) }), "application/json")
+      assert.equal(data.version, "abcdef")
+      return reply(200, JSON.stringify({ text: "original backup", revision: "must-not-use" }), "application/json")
+    }
     configRequests.push(data.action)
     if (data.path === "/etc" && data.action === "list") {
       if (folderState === "unavailable") return reply(409, '{"error":"private detail"}', "application/json")
@@ -266,7 +277,8 @@ async function respond({ requestId, request }) {
       }), "application/json")
       return reply(200, JSON.stringify({
         text: "service: <b>literal</b> " + n + "\nservice: ERROR in info\nother: enabled: literal",
-        journal: [{ service: "service", priority: "0" }, { service: "service", priority: "6" },
+        pveTasks: [{ type: "vzdump", start: 1700000000, end: 1700000005 }],
+        journal: [{ service: "service", priority: "0" }, { service: "service", priority: "6", timestamp: 1700000180 },
           { service: "other", priority: "0" }],
       }), "application/json")
     }
@@ -608,6 +620,28 @@ async function tap(selector) {
   })()`)
   await send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] })
   await send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+}
+
+async function verifyNodeSwitcherDismissal() {
+  const trigger = `[...document.querySelectorAll('button[aria-haspopup=menu]')].find(el => el.getClientRects().length && el.textContent.includes('Node:'))`
+  const manage = `[...document.querySelectorAll('[role=menuitem]')].find(el => el.textContent.trim() === 'Add or manage nodes…')`
+  const escape = () => send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 })
+  await waitFor(`Boolean(${trigger})`)
+  await evaluate(`(${trigger}).dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))`)
+  await waitFor(`Boolean(${manage})`)
+  // Make a quick Escape deterministic even on a slow runner. Let the menu
+  // finish its exit animation only after the dialog is dismissed.
+  await evaluate(`document.querySelector('[role=menu]').style.animationPlayState = 'paused'`)
+  await click(manage)
+  await waitFor("Boolean(document.getElementById('monitor-link-url'))")
+  await escape()
+  await waitFor("!document.querySelector('[role=dialog]')")
+  await evaluate(`document.querySelector('[role=menu]')?.getAnimations().forEach(animation => animation.finish())`)
+  await waitFor("!document.querySelector('[role=menu]')")
+  await tap(trigger)
+  await waitFor(`Boolean(${manage})`)
+  await escape()
+  await waitFor("!document.querySelector('[role=menu]')")
 }
 
 async function verifyPipelineReport() {
@@ -1055,6 +1089,21 @@ async function verifyFilePreview() {
   await click(button("app.conf"))
   await waitFor(`${draft}?.value === "initial\\n"`)
   assert.equal(await evaluate(`${copyButton("Save")}.disabled`), true)
+  const paint = `${draft}.previousElementSibling`
+  const sample = "[demo]\n# <b>literal</b>\nport = 1234\n" + "line\n".repeat(60) + "x".repeat(300)
+  await setDraftField("Edit copy", sample)
+  await waitFor(`${paint}?.textContent === ${JSON.stringify(sample)}`)
+  assert.equal(await evaluate(`${paint}.querySelector("b")`), null)
+  assert.equal(await evaluate(`${paint}.children[2].firstChild.textContent`), "port")
+  await evaluate(`${draft}.scrollTo(100, 120)`)
+  await waitFor(`${paint}.style.transform === "translate(-100px, -120px)"`)
+  for (const prop of ["fontFamily", "fontSize", "lineHeight", "paddingLeft", "tabSize"]) {
+    assert.equal(await evaluate(`getComputedStyle(${paint}).${prop} === getComputedStyle(${draft}).${prop}`), true, prop)
+  }
+  await setDraftField("Edit copy", sample + "\n".repeat(1500))
+  await waitFor(`${paint}.textContent === ""`)
+  await setDraftField("Edit copy", sample)
+  await waitFor(`${paint}.textContent === ${JSON.stringify(sample)} && ${paint}.style.transform === "translate(" + (-${draft}.scrollLeft) + "px, " + (-${draft}.scrollTop) + "px)"`)
   await setDraftField("Edit copy", "updated\n")
   await evaluate("window.confirm = msg => { window.promptText = msg; return false }")
   await click(copyButton("Save"))
@@ -1064,6 +1113,23 @@ async function verifyFilePreview() {
   await click(copyButton("Save"))
   await waitFor("document.body.innerText.includes('/root/pmx-demo.bak')")
   assert.equal(await evaluate(`${copyButton("Save")}.disabled`), true)
+  await click(copyButton("Previous versions"))
+  const prior = `[...document.querySelectorAll('button')].find(el => el.textContent.endsWith('· abcdef'))`
+  await waitFor(`Boolean(${prior})`)
+  await click(`[...document.querySelectorAll('button')].find(el => el.textContent.endsWith('· same'))`)
+  await waitFor(`!${copyButton("Previous versions")}.disabled`)
+  assert.equal(await evaluate(`${draft}.value === "updated\\n" && !${comparison}`), true)
+  await click(`[...document.querySelectorAll('button')].find(el => el.textContent.endsWith('· big'))`)
+  await waitFor(`${draft}.value === "large\\n".repeat(1001)`)
+  assert.equal(await evaluate(`Boolean(${draft}.offsetWidth)`), true, "Show the draft when the previous version exceeds the comparison limit")
+  await setDraftField("Edit copy", "updated\n")
+  await click(copyButton("Previous versions"))
+  await waitFor(`Boolean(${prior})`)
+  await click(prior)
+  await waitFor(`${comparison}?.textContent.includes("original backup")`)
+  assert.deepEqual(configRequests, ["list", "list", "read", "save"])
+  await click(copyButton("Edit copy"))
+  assert.equal(await evaluate(`${draft}.value`), "original backup")
   await setDraftField("Edit copy", "conflict")
   await click(copyButton("Save"))
   await waitFor("document.body.innerText.includes('Save not confirmed')")
@@ -1162,6 +1228,10 @@ async function verifyFilePreview() {
   assert.equal(await evaluate(`${journal}.querySelector("b")`), null)
   assert.equal(await evaluate(`Boolean(${button("Edit copy")})`), false)
   assert.equal(await evaluate(journal + '.querySelector(".whitespace-pre span")?.textContent'), "enabled")
+  const nearby = `[...document.querySelectorAll("summary")].find(el => el.textContent.includes("Nearby PVE tasks"))`
+  await waitFor(`Boolean(${nearby})`)
+  await click(nearby)
+  assert.match(await evaluate(`${nearby}.parentElement.textContent`), /#2 · vzdump · 2023-11-14 22:13:20 – 2023-11-14 22:13:25 UTC/)
   console.log("LXC files: literal JSON and YAML keys, search and safe rendering")
   const chooseJournalFilter = async (label, choice) => {
     await evaluate(`(${labelled(label)}).dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}))`)
@@ -1171,6 +1241,7 @@ async function verifyFilePreview() {
     await waitFor(`!${labelled(label)}.getAttribute('data-state').includes('open')`)
   }
   await chooseJournalFilter("Filter by level", "Emergency")
+  await waitFor(`!(${nearby})`)
   await waitFor(`${journal}.children.length === 2 && !${journal}.textContent.includes("ERROR")`)
   await chooseJournalFilter("Filter by service", "service")
   await waitFor(`${journal}.children.length === 1`)
@@ -2293,6 +2364,7 @@ async function run() {
   await send("Page.navigate", { url: origin + "/" })
   await openInventory()
   await verifyBackupComparison()
+  await verifyNodeSwitcherDismissal()
   await verifyFilePreview()
   await verifyVmJournal()
   await verifyBoard()

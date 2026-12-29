@@ -1499,6 +1499,8 @@
       "board": "Registri di VM e LXC",
       "boardHint": "Seleziona fino a quattro LXC o VM Linux in esecuzione. Le VM richiedono il guest agent QEMU. Vengono letti solo i registri selezionati. Possono contenere dati sensibili.",
       "vmSelect": "Non è stato ancora letto alcun registro della VM.",
+      "nearbyTasks": "Attività PVE vicine nel tempo",
+      "nearbyHint": "Fino a 16 attività locali concluse di recente con lo stesso VMID. Il simbolo # indica la riga visibile del registro più vicina durante l’attività o nei 5 minuti precedenti o successivi. La vicinanza temporale non prova un nesso causale. Gli orologi possono differire e i VMID possono essere riutilizzati.",
       "vmError": "Registro non disponibile. Verifica che la VM sia in esecuzione, che l’agente guest QEMU consenta guest-exec e che journalctl sia installato. Aggiorna per riprovare.",
       "hint": "Anteprima in sola lettura di alcuni file di sistema e registri.",
       "select": "Seleziona un file per visualizzarne il contenuto. Puoi comprimere le cartelle.",
@@ -1513,6 +1515,8 @@
       "next": "Risultato successivo",
       "editCopy": "Modifica copia",
       "browse": "Esplora /etc",
+      "history": "Versioni precedenti",
+      "historyHint": "Scegli uno degli ultimi 10 backup associati al file per confrontarlo. Il file viene sostituito solo al salvataggio. I vecchi backup senza percorso non sono elencati.",
       "configHint": "Solo LXC non privilegiati con Python 3. File UTF-8 completi fino a 64 KiB (.conf, .cfg, .ini, .toml). Ogni salvataggio crea un backup in /root senza riavviare i servizi.",
       "filterFolder": "Filtra i nomi in questa cartella",
       "configError": "Impossibile aprire il percorso. Verifica il container, Python 3, il tipo di file e i permessi.",
@@ -7338,6 +7342,11 @@
     "customLinkBindingHelp": "Associa questo collegamento a una VM o a un CT per aggiungerne ID e nome alla scheda e accedere al guest con un clic."
   },
   "audit": {
+    "batch": {
+      "title": "Fail2ban su più LXC",
+      "notice": "Verifica prima lo stato. La richiesta di installazione sarà inviata solo agli LXC elencati alla conferma.",
+      "readOnly": "Sola lettura. Le modifiche richiedono un LXC non privilegiato."
+    },
     "tools": {
       "title": "Strumenti LXC",
       "notice": "Gli amministratori autenticati possono verificare ogni LXC Debian o Ubuntu separatamente. Solo le azioni confermate apportano modifiche. Aggiorna ogni riga per vedere i risultati attuali. Le modifiche richiedono un container LXC non privilegiato con systemd.",
@@ -9857,7 +9866,7 @@
     "knownBody": "{name} collega questi monitor. Scegli quelli da aggiungere a questo monitor.",
     "addSelected": "Aggiungi selezionati",
     "pbsWebInterface": "Interfaccia web di PBS",
-    "changeAddress": "Cambia indirizzo",
+    "changeAddress": "Modifica nodo",
     "cancel": "Annulla",
     "errors": {
       "addressRequired": "Inserisci l'indirizzo del Monitor.",

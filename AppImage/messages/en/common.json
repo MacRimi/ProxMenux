@@ -2031,6 +2031,8 @@
       "board": "Guest journals",
       "boardHint": "Select up to four running LXCs or Linux VMs with the QEMU guest agent. Only selected journals are read. Logs may contain secrets.",
       "vmSelect": "No VM logs have been read.",
+      "nearbyTasks": "Nearby PVE tasks",
+      "nearbyHint": "Up to 16 recently completed local tasks with the same VMID. # marks the nearest visible journal line during or within 5 minutes of a task. Timing alone does not establish a cause. Clocks may differ and VMIDs can be reused.",
       "vmError": "Journal unavailable. Check that the VM is running, the QEMU guest agent allows guest-exec and journalctl is installed. Refresh to try again.",
       "hint": "Read-only previews of selected system files and logs.",
       "select": "Select a file to preview it. You can collapse folders.",
@@ -2045,6 +2047,8 @@
       "next": "Next match",
       "editCopy": "Edit copy",
       "browse": "Browse /etc",
+      "history": "Previous versions",
+      "historyHint": "Select one of the last 10 backups linked to this file to compare it. Only Save replaces the file. Older backups without a path are not listed.",
       "configHint": "Unprivileged Linux containers with Python 3 only. Edit complete UTF-8 files up to 64 KiB (.conf, .cfg, .ini, .toml). Each save keeps a backup in /root. Services are not restarted.",
       "filterFolder": "Filter names in this folder",
       "configError": "Cannot open this path. Check the container, Python 3, file type and permissions.",
@@ -7800,6 +7804,11 @@
     }
   },
   "audit": {
+    "batch": {
+      "title": "Fail2ban for multiple LXCs",
+      "notice": "Check status first. Only the containers listed at confirmation will be targeted.",
+      "readOnly": "Read only. Changes require an unprivileged LXC."
+    },
     "tools": {
       "title": "LXC tools",
       "notice": "Signed-in administrators can check each Debian or Ubuntu LXC separately. Only confirmed actions make changes. Refresh each row to see current results. Changes require an unprivileged LXC with systemd.",
@@ -10282,7 +10291,7 @@
     "knownBody": "{name} links these Monitors. Choose the ones to add to this Monitor.",
     "addSelected": "Add selected",
     "pbsWebInterface": "PBS web interface",
-    "changeAddress": "Change address",
+    "changeAddress": "Edit node",
     "cancel": "Cancel",
     "errors": {
       "addressRequired": "Enter the address of the Monitor.",

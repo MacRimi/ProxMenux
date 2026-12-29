@@ -1720,6 +1720,8 @@
       "board": "Denníky VM a LXC",
       "boardHint": "Vyberte najviac štyri spustené LXC alebo VM so systémom Linux a agentom QEMU. Načítajú sa len vybrané denníky. Môžu obsahovať citlivé údaje.",
       "vmSelect": "Denník VM sa ešte nečítal.",
+      "nearbyTasks": "Časovo blízke úlohy PVE",
+      "nearbyHint": "Najviac 16 nedávno dokončených lokálnych úloh s rovnakým VMID. Znak # označuje najbližší viditeľný riadok denníka počas úlohy alebo do 5 minút pred ňou či po nej. Časová zhoda nedokazuje príčinu. Hodiny sa môžu líšiť a VMID sa môžu používať opakovane.",
       "vmError": "Denník nie je dostupný. Skontrolujte, či VM beží, či hosťovský agent QEMU povoľuje guest-exec a či je nainštalovaný journalctl. Obnovte zobrazenie a skúste to znova.",
       "hint": "Vybrané systémové súbory a denníky sú dostupné len na čítanie.",
       "select": "Výberom súboru zobrazíte jeho obsah. Priečinky môžete zbaliť.",
@@ -1734,6 +1736,8 @@
       "next": "Nasledujúca zhoda",
       "editCopy": "Upraviť kópiu",
       "browse": "Prehľadávať /etc",
+      "history": "Predchádzajúce verzie",
+      "historyHint": "Na porovnanie vyberte jednu z posledných 10 záloh tohto súboru. Súbor sa nahradí až pri uložení. Staršie zálohy bez cesty sa nezobrazujú.",
       "configHint": "Len pre neprivilegované LXC s Pythonom 3. Celé súbory UTF-8 do 64 KiB (.conf, .cfg, .ini, .toml). Pri každom uložení sa vytvorí záloha v /root. Služby sa nereštartujú.",
       "filterFolder": "Filtrovať názvy v tomto priečinku",
       "configError": "Cestu nemožno otvoriť. Skontrolujte kontajner, Python 3, typ súboru a oprávnenia.",
@@ -7489,6 +7493,11 @@
     }
   },
   "audit": {
+    "batch": {
+      "title": "Fail2ban vo viacerých LXC",
+      "notice": "Najprv skontrolujte stav. Žiadosť o inštaláciu sa odošle iba do kontajnerov uvedených pri potvrdení.",
+      "readOnly": "Iba na čítanie. Zmeny vyžadujú neprivilegovaný LXC."
+    },
     "tools": {
       "title": "Nástroje LXC",
       "notice": "Prihlásení správcovia môžu skontrolovať každý LXC s Debianom alebo Ubuntu samostatne. Zmeny vykonajú len potvrdené akcie. Aktuálne výsledky získate obnovením každého riadka. Zmeny vyžadujú neprivilegovaný LXC so systemd.",
@@ -10008,7 +10017,7 @@
     "knownBody": "Uzol {name} má prepojené tieto uzly. Vyberte tie, ktoré chcete pridať aj sem.",
     "addSelected": "Pridať vybrané",
     "pbsWebInterface": "Webové rozhranie PBS",
-    "changeAddress": "Zmeniť adresu",
+    "changeAddress": "Upraviť uzol",
     "cancel": "Zrušiť",
     "errors": {
       "addressRequired": "Zadajte adresu Monitora.",

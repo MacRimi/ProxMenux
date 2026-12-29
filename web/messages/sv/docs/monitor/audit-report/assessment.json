@@ -28,6 +28,9 @@
           "p": "Välj <strong>Utvärdera med LXC-kontroll</strong> i Fullständig granskning eller Snabbdiagnos för att hitta kärnavbilder, ofullständiga paketinstallationer, Docker Engine-paket i privilegierade containrar, misslyckade eller upprepat omstartade systemd-tjänster, processer som avslutats på grund av minnesbrist, TCP-lyssnare på alla gränssnitt, tomma lösenord, nftables-kedjor för inkommande trafik, den globala SSH-policyn för root, felmeddelanden i poster märkta med OpenSSH, Fail2ban och befintliga Lynis-rapporter. Bara administratörer kan välja upp till åtta Debian- eller Ubuntu-containrar per granskning. Stoppade eller otillgängliga containrar markeras som ej verifierade. Rapporten varnar när standardsupporten har upphört eller upphör inom 90 dagar. Om datumet är okänt, kontrollera paketet distro-info-data på värden. Fäll ut resultatet för Fail2ban för att jämföra tjänstens status, jails och aktiva blockeringar för varje vald container vid granskningen. Varje blockering räknas en gång per jail."
         },
         {
+          "p": "<strong>LXC-verktyg</strong> · Fail2ban i flera LXC — Välj containrar och klicka på <strong>Kontrollera status</strong>. Granska listan innan du bekräftar. En begäran i taget skickas. Kontrollera status igen för att verifiera varje installation."
+        },
+        {
           "p": "<strong>LXC-verktyg</strong> · Inloggade administratörer kan kontrollera varje LXC med Debian eller Ubuntu separat. Bara bekräftade åtgärder gör ändringar. Uppdatera varje rad för att se aktuella resultat. Ändringar kräver en oprivilegierad LXC med systemd. Installera och aktivera Fail2ban — Detta kan installera Fail2ban och nftables samt blockera anslutningar, även din egen. Behåll åtkomst till konsolen. Aktivera Lynis-timern / Inaktivera Lynis-timern — Ändringen av lynis.timer gäller direkt och vid uppstart. Schemat anges i containern. En pågående kontroll fortsätter även om timern inaktiveras."
         },
         {

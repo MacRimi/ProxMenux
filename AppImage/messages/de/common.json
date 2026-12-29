@@ -1499,6 +1499,8 @@
       "board": "Gastprotokolle",
       "boardHint": "Wählen Sie bis zu vier laufende LXC oder Linux-VMs mit QEMU-Gastagent aus. Nur ausgewählte Protokolle werden gelesen. Diese können sensible Daten enthalten.",
       "vmSelect": "Es wurden noch keine VM-Protokolle gelesen.",
+      "nearbyTasks": "Zeitlich nahe PVE-Aufgaben",
+      "nearbyHint": "Bis zu 16 kürzlich abgeschlossene lokale Aufgaben mit derselben VMID. # markiert die nächste sichtbare Journalzeile während der Aufgabe oder bis zu 5 Minuten davor oder danach. Zeitliche Nähe belegt keine Ursache. Uhren können abweichen und VMIDs erneut vergeben werden.",
       "vmError": "Journal nicht verfügbar. Prüfen Sie, ob die VM läuft, der QEMU-Gastagent guest-exec erlaubt und journalctl installiert ist. Aktualisieren Sie die Ansicht, um es erneut zu versuchen.",
       "hint": "Ausgewählte Systemdateien und Protokolle können nur gelesen werden.",
       "select": "Wählen Sie eine Datei für die Vorschau aus. Sie können Ordner einklappen.",
@@ -1513,6 +1515,8 @@
       "next": "Nächster Treffer",
       "editCopy": "Kopie bearbeiten",
       "browse": "/etc durchsuchen",
+      "history": "Frühere Versionen",
+      "historyHint": "Wählen Sie zum Vergleich eine der letzten 10 Sicherungen dieser Datei. Erst beim Speichern wird die Datei ersetzt. Ältere Sicherungen ohne Pfad werden ausgeblendet.",
       "configHint": "Nur für unprivilegierte LXC mit Python 3. Bearbeiten Sie vollständige UTF-8-Dateien bis 64 KiB (.conf, .cfg, .ini, .toml). Beim Speichern wird eine Sicherung in /root angelegt. Dienste werden nicht neu gestartet.",
       "filterFolder": "Namen in diesem Ordner filtern",
       "configError": "Pfad kann nicht geöffnet werden. Prüfen Sie Container, Python 3, Dateityp und Berechtigungen.",
@@ -7338,6 +7342,11 @@
     "customLinkBindingHelp": "Binden Sie diesen Link an eine VM oder CT, um die ID + den Namen der Karte hinzuzufügen und mit einem Klick zum Gast zu springen."
   },
   "audit": {
+    "batch": {
+      "title": "Fail2ban für mehrere LXC",
+      "notice": "Prüfe zuerst den Status. Nur die bei der Bestätigung aufgeführten LXC werden geändert.",
+      "readOnly": "Nur lesbar. Änderungen erfordern einen unprivilegierten LXC."
+    },
     "tools": {
       "title": "LXC-Werkzeuge",
       "notice": "Angemeldete Administratoren können jeden Debian- oder Ubuntu-LXC einzeln prüfen. Nur bestätigte Aktionen ändern etwas. Jede Zeile lässt sich aktualisieren. Änderungen erfordern einen unprivilegierten LXC mit systemd.",
@@ -9857,7 +9866,7 @@
     "knownBody": "{name} verknüpft diese Monitore. Wählen Sie aus, welche Sie diesem Monitor hinzufügen möchten.",
     "addSelected": "Auswahl hinzufügen",
     "pbsWebInterface": "PBS-Weboberfläche",
-    "changeAddress": "Adresse ändern",
+    "changeAddress": "Knoten bearbeiten",
     "cancel": "Abbrechen",
     "errors": {
       "addressRequired": "Geben Sie die Adresse des Monitors ein.",

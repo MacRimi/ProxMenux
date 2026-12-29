@@ -20,6 +20,7 @@ on:
       - 'AppImage/lib/guest-type.ts'
       - 'AppImage/components/vm-list-layout.module.css'
       - 'AppImage/components/option-select.tsx'
+      - 'AppImage/components/monitor-switcher.tsx'
       - 'AppImage/messages/en/common.json'
       - 'AppImage/messages/sk/common.json'
   workflow_dispatch:

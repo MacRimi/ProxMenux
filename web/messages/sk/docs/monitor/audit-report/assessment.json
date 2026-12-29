@@ -28,6 +28,9 @@
           "p": "V profile Úplný audit alebo Rýchla diagnostika vyberte možnosť <strong>Vyhodnotiť aj s kontrolou LXC</strong>. Kontrola vyhľadá obrazy jadra, nedokončené inštalácie balíkov, balíky Docker Engine v privilegovaných kontajneroch, zlyhané alebo opakovane reštartované služby systemd, procesy ukončené pre nedostatok pamäte, TCP sokety na všetkých rozhraniach, prázdne heslá, vstupné reťazce nftables, globálnu politiku SSH pre root, správy o zlyhaní v záznamoch označených ako OpenSSH, Fail2ban a existujúce správy Lynis. Iba správcovia môžu pre jedno hodnotenie vybrať najviac osem kontajnerov Debian alebo Ubuntu. Zastavené alebo nedostupné kontajnery sa označia ako neoverené. Správa upozorní na verzie, ktorých štandardná podpora sa skončila alebo sa skončí do 90 dní. Ak dátum chýba, skontrolujte balík distro-info-data na hostiteľovi. Rozbaľte výsledok kontroly Fail2ban a porovnajte stav služby, počet jailov a aktívnych blokovaní vo vybraných kontajneroch v čase kontroly. Každé blokovanie sa započítava raz za každý jail."
         },
         {
+          "p": "<strong>Nástroje LXC</strong> · Fail2ban vo viacerých LXC — Vyberte kontajnery a kliknite na <strong>Skontrolovať stav</strong>. Pred potvrdením skontrolujte zoznam. Žiadosti sa odosielajú postupne. Znova skontrolujte stav a overte každú inštaláciu."
+        },
+        {
           "p": "<strong>Nástroje LXC</strong> · Prihlásení správcovia môžu skontrolovať každý LXC s Debianom alebo Ubuntu samostatne. Zmeny vykonajú len potvrdené akcie. Aktuálne výsledky získate obnovením každého riadka. Zmeny vyžadujú neprivilegovaný LXC so systemd. Nainštalovať a povoliť Fail2ban — Táto akcia môže nainštalovať Fail2ban a nftables a zablokovať aj vaše pripojenie. Zachovajte si prístup ku konzole. Povoliť časovač Lynis / Zakázať časovač Lynis — Zmena lynis.timer platí ihneď aj pri štarte. Plán je nastavený v kontajneri. Vypnutím sa prebiehajúca kontrola nepreruší."
         },
         {

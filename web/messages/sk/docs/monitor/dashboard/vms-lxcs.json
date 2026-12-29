@@ -184,12 +184,12 @@
       {
         "section": "Úprava konfigurácie v LXC",
         "endpoint": "/api/lxc/<vmid>/config-files",
-        "source": "Prihlásení správcovia môžu prehľadávať /etc v bežiacich bežných neprivilegovaných LXC s Pythonom 3. Otvorte súbor používateľa root (.conf, .cfg, .ini alebo .toml, UTF-8, LF, do 64 KiB). Odkazy, samostatné pripojenia, rozšírené atribúty a súbory zapisovateľné inými používateľmi sú vylúčené. Porovnajte zmeny a potvrďte CT aj cestu. Uloženie nahradí celý súbor bez reštartovania služieb. Pri obnove skontrolujte originál v /root/pmx-*.bak v termináli kontajnera a skopírujte obsah späť do toho istého súboru. V prípade neistoty skontrolujte pred ďalším pokusom obe verzie."
+        "source": "Predchádzajúce verzie. Na porovnanie vyberte jednu z posledných 10 záloh tohto súboru. Súbor sa nahradí až pri uložení. Staršie zálohy bez cesty sa nezobrazujú. Prihlásení správcovia môžu prehľadávať /etc v bežiacich bežných neprivilegovaných LXC s Pythonom 3. Otvorte súbor používateľa root (.conf, .cfg, .ini alebo .toml, UTF-8, LF, do 64 KiB). Odkazy, samostatné pripojenia, rozšírené atribúty a súbory zapisovateľné inými používateľmi sú vylúčené. Porovnajte zmeny a potvrďte CT aj cestu. Uloženie nahradí celý súbor bez reštartovania služieb. Pri obnove skontrolujte originál v /root/pmx-*.bak v termináli kontajnera a skopírujte obsah späť do toho istého súboru. V prípade neistoty skontrolujte pred ďalším pokusom obe verzie."
       },
       {
         "section": "Denník VM",
         "endpoint": "/api/qemu/<vmid>/journal",
-        "source": "Prihlásení správcovia môžu vybrať <code>journalctl</code> na spustenej lokálnej VM s Linuxom (<code>l26</code>). Otvorením karty sa denník ešte nečíta. Hosťovský agent QEMU musí povoľovať <code>guest-exec</code>. Náhľad len na čítanie zobrazuje najviac 200 záznamov (64 KiB) s filtrami podľa služby a úrovne. Obnovovanie každých päť sekúnd sa zastaví pri pozastavení, skrytí alebo zatvorení náhľadu či pri chybe čítania. Záznamy môžu obsahovať citlivé údaje. Pred zdieľaním súbor skontrolujte."
+        "source": "Prihlásení správcovia môžu vybrať <code>journalctl</code> na spustenej lokálnej VM s Linuxom (<code>l26</code>). Otvorením karty sa denník ešte nečíta. Hosťovský agent QEMU musí povoľovať <code>guest-exec</code>. Náhľad len na čítanie zobrazuje najviac 200 záznamov (64 KiB) s filtrami podľa služby a úrovne. Obnovovanie každých päť sekúnd sa zastaví pri pozastavení, skrytí alebo zatvorení náhľadu či pri chybe čítania. Záznamy môžu obsahovať citlivé údaje. Pred zdieľaním súbor skontrolujte. Časovo blízke úlohy PVE (VM/LXC) · Najviac 16 nedávno dokončených lokálnych úloh s rovnakým VMID. Znak # označuje najbližší viditeľný riadok denníka počas úlohy alebo do 5 minút pred ňou či po nej. Časová zhoda nedokazuje príčinu. Hodiny sa môžu líšiť a VMID sa môžu používať opakovane."
       },
       {
         "section": "Záznam konzoly OCI (karta Logy)",
