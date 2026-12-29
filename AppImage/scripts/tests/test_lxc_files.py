@@ -118,13 +118,37 @@ class PreviewTests(unittest.TestCase):
         self.probe.assert_called_with([files.guest_exec.LXC_ATTACH, "-n", "301", "--clear-env", "--",
                                        "/usr/bin/journalctl", "--no-pager", "--quiet",
                                        "--output=json", "--lines=200",
-                                       "--output-fields=MESSAGE,PRIORITY,_SYSTEMD_UNIT,UNIT,SYSLOG_IDENTIFIER"],
+                                       "--output-fields=MESSAGE,PRIORITY,_SYSTEMD_UNIT,UNIT,SYSLOG_IDENTIFIER,_TRANSPORT"],
                                       13, output_bytes=192 * 1024)
         self.assertEqual(response.headers["Cache-Control"], "no-store")
         self.assertEqual(response.json, {
             "text": "1970-01-01T00:00:01Z job.service: <b>message</b>��\\nmore",
             "journal": [{"service": "job.service", "priority": "0"}],
         })
+
+    def test_journal_marks_only_complete_kernel_block_errors_in_the_selected_preview(self):
+        error = "I/O error, dev vda, sector 128 op 0x0:(READ) flags 0x0 phys_seg 1 prio class 0"
+        row = {"_TRANSPORT": "kernel", "PRIORITY": "3", "SYSLOG_IDENTIFIER": "kernel", "MESSAGE": error}
+        entries = [
+            row, dict(row, MESSAGE="blk_update_request: " + error),
+            dict(row, MESSAGE="Buffer I/O error on dev dm-0, logical block 16, lost async page write"),
+            dict(row, MESSAGE="Disk I/O and errors"), dict(row, MESSAGE="Disk I/O & Errors"),
+            dict(row, MESSAGE="SMART Health: PASSED"), dict(row, MESSAGE="I/O error count: 0"),
+            dict(row, MESSAGE="example: " + error), dict(row, MESSAGE=error + "\nnext line"),
+            dict(row, MESSAGE="I/O error, dev vda, sector unknown"),
+            dict(row, MESSAGE=[1, 2]), dict(row, MESSAGE=None),
+            dict(row, PRIORITY="6"), dict(row, PRIORITY=None), dict(row, _TRANSPORT="syslog"),
+            {"SYSLOG_IDENTIFIER": "kernel", "MESSAGE": error, "PRIORITY": "3"},
+        ]
+        self.probe.return_value = "\n".join(map(json.dumps, entries))
+        url = URL + "?key=journal&instance=token"
+        preview = self.client.get(url).json
+        self.probe.assert_called_once()
+        self.assertEqual(len(preview["journal"]), len(entries))
+        self.assertEqual([i for i, item in enumerate(preview["journal"]) if item.get("ioError")], [0, 1, 2])
+        self.assertNotIn("_TRANSPORT", json.dumps(preview))
+        self.probe.return_value = json.dumps(dict(row, MESSAGE="No I/O errors"))
+        self.assertEqual(self.client.get(url).json["journal"], [{"service": "kernel", "priority": "3"}])
 
     def test_journal_context_matches_only_local_guest_tasks_and_real_timestamps(self):
         self.index.write_bytes(task("vzstart") + task("qmstart") + task(vmid=3010)
@@ -364,6 +388,15 @@ class VMJournalTests(unittest.TestCase):
             self.index.write_bytes(task(kind))
             self.assertEqual([t["type"] for t in files.pve_task_context.nearby(301, True, [1000])], [kind])
 
+    def test_qga_marks_the_same_kernel_error_but_not_an_application_copy(self):
+        selected = self.selection()
+        entry = {"PRIORITY": "3", "MESSAGE": "Buffer I/O error on dev sda1, logical block 1, async page read"}
+        lines = "\n".join(json.dumps(dict(entry, _TRANSPORT=source)) for source in ("kernel", "stdout"))
+        self.probe.return_value = json.dumps({"exited": 1, "exitcode": 0, "out-data": lines})
+        self.assertEqual(self.client.get(selected).json["journal"],
+                         [{"service": "", "priority": "3", "ioError": True}, {"service": "", "priority": "3"}])
+        self.probe.assert_called_once()
+
     def test_qga_exec_is_fixed_bounded_and_only_returns_the_preview(self):
         selected = self.selection()
         self.probe.assert_not_called()
@@ -376,7 +409,7 @@ class VMJournalTests(unittest.TestCase):
         self.assertEqual(self.probe.call_args.args[0],
                          ["/usr/sbin/qm", "guest", "exec", "301", "--timeout", "4", "--",
                           "/usr/bin/journalctl", "--no-pager", "--quiet", "--output=json", "--lines=200",
-                          "--output-fields=MESSAGE,PRIORITY,_SYSTEMD_UNIT,UNIT,SYSLOG_IDENTIFIER"])
+                          "--output-fields=MESSAGE,PRIORITY,_SYSTEMD_UNIT,UNIT,SYSLOG_IDENTIFIER,_TRANSPORT"])
         self.assertEqual(self.probe.call_args.kwargs, {"max_seconds": 6, "output_bytes": 384 * 1024})
         self.probe.return_value = '{"exited": 1, "exitcode": 0}'
         self.assertEqual(self.client.get(selected).json, {"text": "", "journal": []})

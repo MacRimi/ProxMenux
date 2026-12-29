@@ -2048,6 +2048,8 @@
       "board": "Guest journals",
       "boardHint": "Select up to four running LXCs or Linux VMs with the QEMU guest agent. Only selected journals are read. Logs may contain secrets.",
       "vmSelect": "No VM logs have been read.",
+      "ioError": "Block I/O error",
+      "ioHint": "The marked lines report I/O errors on a block device. They do not prove that a physical disk has failed.",
       "nearbyTasks": "Nearby PVE tasks",
       "nearbyHint": "Up to 16 recently completed local tasks with the same VMID. # marks the nearest visible journal line during or within 5 minutes of a task. Timing alone does not establish a cause. Clocks may differ and VMIDs can be reused.",
       "vmError": "Journal unavailable. Check that the VM is running, the QEMU guest agent allows guest-exec and journalctl is installed. Refresh to try again.",

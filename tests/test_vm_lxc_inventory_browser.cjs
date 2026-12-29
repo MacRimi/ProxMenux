@@ -224,7 +224,8 @@ async function respond({ requestId, request }) {
     assert.deepEqual(Object.fromEntries(url.searchParams), { key: "journal", instance: "vm-session" })
     if (vmJournalReads.length > 2) return reply(409, '{"error":"private detail"}', "application/json")
     return reply(200, JSON.stringify({
-      text: "job: <b>vm-literal</b>", journal: [{ service: "job", priority: "4" }],
+      text: "job: <b>vm-literal</b>\nkernel: I/O error, dev vda, sector 128",
+      journal: [{ service: "job", priority: "4" }, { service: "kernel", priority: "3", ioError: true }],
     }), "application/json")
   }
   if (url.origin === origin && url.pathname === "/api/lxc/100/config-files" &&
@@ -294,10 +295,10 @@ async function respond({ requestId, request }) {
         text: "other: rotated", journal: [{ service: "other", priority: "0" }],
       }), "application/json")
       return reply(200, JSON.stringify({
-        text: "service: <b>literal</b> " + n + "\nservice: ERROR in info\nother: enabled: literal",
+        text: "service: <b>literal</b> " + n + "\nservice: ERROR in info\nother: enabled: literal\nkernel: Buffer I/O error on dev sda1, logical block 5",
         pveTasks: [{ type: "vzdump", start: 1700000000, end: 1700000005 }],
         journal: [{ service: "service", priority: "0" }, { service: "service", priority: "6", timestamp: 1700000180 },
-          { service: "other", priority: "0" }],
+          { service: "other", priority: "0" }, { service: "kernel", priority: "3", ioError: true }],
       }), "application/json")
     }
     assert.equal(key, "syslog")
@@ -906,12 +907,14 @@ async function verifyBoard() {
   assert.deepEqual([fileReads.length, vmJournalReads.length], before)
   await click(lxc)
   await waitFor('document.body.innerText.includes("service: <b>literal</b>")')
+  assert.equal(await evaluate('document.body.innerText.includes("Block I/O error")'), true)
   assert.equal(vmJournalReads.length, before[1])
   await click(vm)
   await waitFor('document.body.innerText.includes("Journal unavailable.")')
   assert.equal(await evaluate('document.body.innerText.includes("service: <b>literal</b>")'), true)
   await click(lxc)
   await waitFor('!document.body.innerText.includes("service: <b>literal</b>")')
+  assert.equal(await evaluate('document.body.innerText.includes("Block I/O error")'), false)
   await send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 })
   await waitFor(`!${firewallDialog}`)
   await click(board)
@@ -933,11 +936,13 @@ async function verifyVmJournal() {
   await click(button("journalctl"))
   const journal = labelled("journalctl")
   await waitFor(`${journal}?.textContent.includes("job: <b>vm-literal</b>")`)
+  assert.equal(await evaluate(`${journal}.children[1].textContent.includes("Block I/O error")`), true)
   assert.equal(await evaluate(`${journal}.querySelector("b")`), null)
   assert.equal(await evaluate(`Boolean(${button("Edit copy")})`), false)
   assert.deepEqual(vmJournalReads, [null, "journal"])
   await click(button("Follow"))
   await waitFor(firewallText("Journal unavailable."))
+  assert.equal(await evaluate(firewallText("Block I/O error")), false)
   assert.equal(await evaluate(firewallText("vm-literal")), false)
   assert.equal(await evaluate(firewallText("private detail")), false)
   assert.deepEqual(vmJournalReads, [null, "journal", "journal"])
@@ -1308,6 +1313,8 @@ async function verifyFilePreview() {
   await click(button("journalctl"))
   const journal = labelled("journalctl")
   await waitFor(`${journal}?.textContent.includes("service: <b>literal</b> 8")`)
+  assert.equal(await evaluate(`${journal}.children[3].textContent.includes("Block I/O error")`), true)
+  assert.equal(await evaluate(firewallText("The marked lines report I/O errors")), true)
   assert.equal(await evaluate(`${journal}.querySelector("b")`), null)
   assert.equal(await evaluate(`Boolean(${button("Edit copy")})`), false)
   assert.equal(await evaluate(journal + '.querySelector(".whitespace-pre span")?.textContent'), "enabled")
@@ -1326,6 +1333,8 @@ async function verifyFilePreview() {
   await chooseJournalFilter("Filter by level", "Emergency")
   await waitFor(`!(${nearby})`)
   await waitFor(`${journal}.children.length === 2 && !${journal}.textContent.includes("ERROR")`)
+  assert.equal(await evaluate(firewallText("Block I/O error")), false)
+  assert.equal(await evaluate(firewallText("The marked lines report I/O errors")), false)
   await chooseJournalFilter("Filter by service", "service")
   await waitFor(`${journal}.children.length === 1`)
   await filter("literal")
@@ -1358,7 +1367,9 @@ async function verifyFilePreview() {
   assert.deepEqual(fileReads.slice(7), ["journal", "journal", "journal"])
   await chooseJournalFilter("Filter by level", "All levels")
   await chooseJournalFilter("Filter by service", "All services")
-  await waitFor(`${journal}.children.length === 3`)
+  await waitFor(`${journal}.children.length === 4`)
+  assert.equal(await evaluate(`${journal}.textContent.includes("Block I/O error")`), true)
+  assert.equal(await evaluate(firewallText("The marked lines report I/O errors")), true)
   await send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 })
   await waitFor(`!${firewallDialog}`)
   console.log("LXC files: read-only syntax, severity, optional bounded follow, pause and identity change")
