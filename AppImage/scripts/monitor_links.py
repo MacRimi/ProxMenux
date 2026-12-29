@@ -268,7 +268,7 @@ def _section(read, **kwargs):
 def infrastructure():
     """Only pmxcfs resources. Saved links and probes never supply inventory."""
     nodes = _section(pve_mirror.cluster_resources_node, preserve_unknown=True)
-    guests = _section(pve_mirror.cluster_resources_vm)
+    guests = _section(pve_mirror.cluster_resources_vm, prefer_config_identity=True)
     result = {"version": 1, "sampledAt": int(time.time()), "nodes": None,
               "guests": None, "truncated": False}
     if nodes and nodes["nodes"]:
