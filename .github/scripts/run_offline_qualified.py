@@ -125,6 +125,7 @@ NODE_FILES = (
     "tests/lxc_updates/test_native_app_discovery_ui.cjs",
     "tests/lxc_updates/test_docker_delegated_ui.cjs",
     "tests/test_audit_diagnostic_document.cjs",
+    "tests/test_lxc_jails.cjs",
     "tests/test_audit_policy.cjs",
     "tests/test_audit_presentation.cjs",
     "tests/test_audit_safety_wording.cjs",

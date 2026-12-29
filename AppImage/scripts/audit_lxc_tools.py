@@ -61,7 +61,7 @@ def _state(read, unit):
     return "unknown"
 
 
-def _execute(read, action):
+def _execute(read, action, jails=None):
     job = _state(read, _JOB)
     fail2ban = _state(read, _F2B)
     timer = _state(read, _TIMER)
@@ -69,7 +69,7 @@ def _execute(read, action):
         bans = None
         if fail2ban in ("active", "partial"):
             try:
-                bans = audit_lxc.banned_addresses(read(("/usr/bin/fail2ban-client", "banned")))
+                bans = audit_lxc.banned_addresses(read(("/usr/bin/fail2ban-client", "banned")), jails)
             except native.ProbeError:
                 pass
         return {"job": job, "fail2ban": fail2ban, "timer": timer, "bans": bans}
@@ -127,10 +127,12 @@ def run(node, vmid, identity, action):
             release = read(audit_lxc._RELEASE)
             if re.findall(r"^ID=(.*)$", release, re.M) not in ([system], [f'"{system}"'], [f"'{system}'"]):
                 raise native.ProbeError("unsupported")
-            result = _execute(read, action)
+            jails = []
+            result = _execute(read, action, jails)
             check()
             if action == "inspect":
                 result["writable"] = writable
+                result["jails"] = jails if result["bans"] is not None else None
             return result
     except (OSError, ValueError, native.ProbeError):
         return {"result": "unknown"}
