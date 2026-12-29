@@ -14,6 +14,8 @@ import sys
 import tarfile
 import tempfile
 import threading
+from contextlib import contextmanager
+from contextvars import ContextVar
 from pathlib import Path
 from typing import Any
 
@@ -2161,6 +2163,21 @@ def _run_remote_rclone_mount(
     return _stream_process(command, archive_bytes)
 
 
+# Only an explicitly observed installation reports its shell status. Keep it
+# separate from the deployment and from the engine's application result.
+_observed_exits = ContextVar("installer_exits", default=None)
+
+
+@contextmanager
+def observe_installer_exits():
+    exits = []
+    token = _observed_exits.set(exits)
+    try:
+        yield exits
+    finally:
+        _observed_exits.reset(token)
+
+
 def _stream_process(command: list[str], standard_input: bytes | None = None) -> dict[str, Any] | None:
     """Relay the installer's output until it exits. Ctrl-C, a closed terminal
     or a stop request reach the installer, which rolls back what it created:
@@ -2195,6 +2212,9 @@ def _stream_process(command: list[str], standard_input: bytes | None = None) -> 
     try:
         result = _relay_process(process, standard_input)
         return_code = process.wait()
+        exits = _observed_exits.get()
+        if exits is not None:
+            exits.append(return_code)
     finally:
         for number, handler in previous.items():
             signal.signal(number, handler)

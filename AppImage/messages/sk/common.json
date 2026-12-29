@@ -168,6 +168,7 @@
       "startupHelp": "Tieto voľby platia pre všetky bezobslužné inštalácie vášho účtu na tomto uzle. Pred inštaláciou skontrolujte výsledné hodnoty v termináli.",
       "startupReload": "Nastavenia sa mohli zmeniť. Pred úpravou ich znova načítajte.",
       "unattendedHelp": "Po potvrdení sa použijú hodnoty z receptu a uložené voľby spustenia.",
+      "installerExit": "Návratový kód inštalátora {code}",
       "history": "História frontu",
       "pause": "Pozastaviť po tejto aplikácii",
       "paused": "Pozastavené. Pred spustením skontrolujte zostávajúce aplikácie.",

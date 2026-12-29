@@ -10,7 +10,7 @@ import sys
 from . import cli, host
 from .catalog import is_multi_container
 from .i18n import translate
-from .installer import ADVANCED_MODE, DEFAULT_MODE, InstallError, build_deployment, checked_vmid
+from .installer import ADVANCED_MODE, DEFAULT_MODE, InstallError, build_deployment, checked_vmid, observe_installer_exits
 from .stack import DefaultsUI
 from .ui import UserCancelled
 
@@ -181,6 +181,7 @@ def run(catalog, ui, raw):
     # terminal output or exception text into the history. An older Monitor
     # supplies no descriptor and runs the same batch without checkpoints.
     fd = os.environ.pop("PROXMENUX_QUEUE_FD", None)
+    report_exit = os.environ.pop("PROXMENUX_QUEUE_EXIT_CODES", None) == "1"
     channel = socket.socket(fileno=int(fd)) if fd else None
     try:
         if channel is not None:
@@ -196,13 +197,15 @@ def run(catalog, ui, raw):
                 except OSError:
                     raise UserCancelled() from None
             print(f"[{index}/{len(plans)}] {slug}", flush=True)
+            exits = []
             result = b"F"
             try:
                 with inventory.installing(template["id"]):
                     _check(inventory, template["id"])
                     checked_vmid(plan["vmid"])
-                    if not cli._execute_template(ui, template, plan, slug, batch=True):
-                        return 1
+                    with observe_installer_exits() as exits:
+                        if not cli._execute_template(ui, template, plan, slug, batch=True):
+                            return 1
                 result = b"S"
             except (UserCancelled, KeyboardInterrupt):
                 result = b"C"
@@ -210,6 +213,11 @@ def run(catalog, ui, raw):
             finally:
                 if channel is not None:
                     try:
+                        # Lowercase announces one unsigned exit byte. A signal,
+                        # no process or multiple subprocesses have no unique
+                        # shell exit code. Older Monitors get the original byte.
+                        if report_exit and len(exits) == 1 and 0 <= exits[0] <= 255:
+                            result = result.lower() + bytes(exits)
                         channel.sendall(result)
                     except OSError:
                         # Keep the original outcome. No next item can start

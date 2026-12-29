@@ -230,7 +230,7 @@ def _script_env(params, web_log_path, granted=None):
     the account, so a menu the script opens offers no more than they allow."""
     env = {k: v for k, v in os.environ.items()
            if k not in _UNSAFE_ENV_NAMES and not k.startswith('BASH_FUNC_')
-           and k not in ('PROXMENUX_MONITOR_PERMISSIONS', 'PROXMENUX_QUEUE_FD')}
+           and k not in ('PROXMENUX_MONITOR_PERMISSIONS', 'PROXMENUX_QUEUE_FD', 'PROXMENUX_QUEUE_EXIT_CODES')}
     env.update(params)
     if granted is not None:
         env['PROXMENUX_MONITOR_PERMISSIONS'] = ' '.join(sorted(granted))

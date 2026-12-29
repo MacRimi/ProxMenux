@@ -326,6 +326,7 @@
       "startupHelp": "Save these choices for every unattended app in your account on this node. Review the final values in the terminal before installing.",
       "startupReload": "Settings may have changed. Reload them before editing.",
       "unattendedHelp": "After confirmation, these apps use their recipe defaults and any saved startup settings.",
+      "installerExit": "Installer exit code {code}",
       "history": "Queue history",
       "pause": "Pause after this app",
       "paused": "Paused. Review the remaining apps before starting again.",

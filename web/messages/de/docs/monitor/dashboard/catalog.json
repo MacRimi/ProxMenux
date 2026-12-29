@@ -146,6 +146,9 @@
           "p": "Mit aktueller OCI-Engine kannst du im Terminal nach der laufenden App pausieren. Prüfe nach einer Pause oder Unterbrechung die installierten Apps, setze die Prüfung fort und starte die übrigen Apps manuell. Gib die Einstellungen erneut ein. Der Verlauf zeigt die letzten 50 Versuche ohne Terminalausgabe. Benachrichtigungen kannst du in den Einstellungen aktivieren."
         },
         {
+          "p": "Der Verlauf zeigt für jede App den Exitcode des Installationsprogramms an, sofern dieser vorliegt. Auch bei Code 0 ist die App möglicherweise noch nicht bereit. Prüfe das Installationsergebnis."
+        },
+        {
           "p": "Dein Konto kann speichern, ob unbeaufsichtigt installierte Apps mit Proxmox starten und ob der Watchdog sie nach einem Absturz neu startet. Wähle zum Löschen bei beiden Optionen die Vorgabe des Rezepts und speichere. Ältere OCI-Engines lehnen gespeicherte Einstellungen ab. Aktualisiere die Engine oder lösche die Einstellungen vor der Installation."
         },
         {

@@ -139,6 +139,9 @@
           "p": "With an updated OCI engine, pause in the terminal to stop after the current app. After a pause or interruption, check what was installed, resume for review and start the remaining apps manually. Enter settings again. The history shows the last 50 attempts without terminal output. Enable queue notifications in Settings."
         },
         {
+          "p": "When available, the history shows the installer’s exit code for each app. Even a zero code does not confirm the app is ready. Check the installation result."
+        },
+        {
           "p": "The account can remember whether unattended apps start when Proxmox boots and whether the watchdog restarts them after a crash. Choose the recipe default for both and save to clear your preferences. An older OCI engine rejects saved overrides. Update the engine or clear them before starting."
         },
         {

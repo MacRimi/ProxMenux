@@ -16,6 +16,7 @@
       "startupHelp": "Estas opções aplicam-se a todas as instalações automáticas da tua conta neste nó. Revê os valores finais no terminal antes de instalar.",
       "startupReload": "As definições podem ter mudado. Volta a carregá-las antes de editar.",
       "unattendedHelp": "Após a confirmação, são usados os valores da receita e as definições de arranque guardadas.",
+      "installerExit": "Código de saída do instalador {code}",
       "history": "Histórico da fila",
       "pause": "Pausar após esta aplicação",
       "paused": "Em pausa. Revê as aplicações pendentes antes de continuar.",

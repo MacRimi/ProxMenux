@@ -13,6 +13,7 @@ interface Attempt {
   started: string
   finished: string | null
   seconds: number | null
+  installer_exit?: number | null
   paused: number
 }
 
@@ -116,6 +117,7 @@ export function QueueHistory({ state, terminal = false }: {
                 <div className="text-xs tabular-nums text-muted-foreground">
                   {new Date(row.started).toLocaleString()}
                   {row.finished && <> → {new Date(row.finished).toLocaleString()} · {row.seconds} s</>}
+                  {row.installer_exit != null && <div>{t("catalog.later.installerExit", { code: row.installer_exit })}</div>}
                 </div>
               </li>
             ))}

@@ -146,6 +146,9 @@
           "p": "Med uppdaterad OCI-motor kan du pausa kön i terminalen efter den aktuella appen. Efter en paus eller ett avbrott kontrollerar du vad som installerats, återupptar granskningen och startar återstående appar manuellt. Ange inställningarna igen. Historiken visar de senaste 50 försöken utan terminalutdata. Aktivera aviseringar i inställningarna."
         },
         {
+          "p": "Historiken visar installationsprogrammets avslutningskod för varje app när den är tillgänglig. Kod 0 garanterar inte att appen är redo. Kontrollera installationsresultatet."
+        },
+        {
           "p": "Ditt konto kan komma ihåg om obevakat installerade appar ska starta med Proxmox och om watchdog ska starta om dem efter en krasch. För att rensa valen väljer du receptets standardvärde för båda och sparar. Äldre OCI-motorer avvisar sparade val. Uppdatera motorn eller rensa valen först."
         },
         {

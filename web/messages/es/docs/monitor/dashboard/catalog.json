@@ -146,6 +146,9 @@
           "p": "Con el motor OCI actualizado puedes pausar desde la terminal al terminar la aplicación actual. Tras una pausa o interrupción, comprueba qué se instaló, reanuda para revisar e inicia manualmente las pendientes. Vuelve a introducir los ajustes. El historial muestra los últimos 50 intentos sin guardar la salida de la terminal. Puedes activar los avisos de la cola en Ajustes."
         },
         {
+          "p": "Cuando está disponible, el historial muestra el código de salida del instalador de cada aplicación. Un cero no garantiza que la aplicación esté lista. Comprueba el resultado de la instalación."
+        },
+        {
           "p": "Tu cuenta puede recordar si las aplicaciones de la cola desatendida arrancan con Proxmox y si Watchdog las reinicia cuando fallan. Para borrar las preferencias, elige «Según la receta» en ambas opciones y guarda. Si el motor OCI es antiguo, rechazará los ajustes guardados. Actualiza el motor o borra las preferencias antes de instalar."
         },
         {

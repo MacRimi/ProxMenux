@@ -3,6 +3,7 @@ from contextlib import contextmanager
 import queue
 import secrets
 import socket
+import sqlite3
 import threading
 import time
 
@@ -26,6 +27,11 @@ def _history(*, write=False):
         """)
         db.execute("""CREATE INDEX IF NOT EXISTS catalog_queue_by_owner
                       ON catalog_queue_history(owner, id)""")
+        # Keep older history readable without rebuilding it. Removing an
+        # attempt also prunes its optional installer status (foreign_keys=ON).
+        db.execute("""CREATE TABLE IF NOT EXISTS catalog_queue_exits (
+            attempt INTEGER PRIMARY KEY REFERENCES catalog_queue_history(id) ON DELETE CASCADE,
+            installer_exit INTEGER NOT NULL CHECK(installer_exit BETWEEN 0 AND 255))""")
         if write:
             db.execute("BEGIN IMMEDIATE")
         yield db
@@ -33,8 +39,9 @@ def _history(*, write=False):
 
 def _rows(db, owner):
     rows = [dict(row) for row in db.execute("""
-        SELECT id, app, mode, started, finished, seconds, result, paused, instance
-        FROM catalog_queue_history WHERE owner = ? ORDER BY id DESC LIMIT 50
+        SELECT id, app, mode, started, finished, seconds, result, paused, instance, installer_exit
+        FROM catalog_queue_history LEFT JOIN catalog_queue_exits ON attempt=id
+        WHERE owner = ? ORDER BY id DESC LIMIT 50
     """, (owner,))]
     for row in rows:
         if row.pop("instance") != _INSTANCE and row["result"] == "running":
@@ -76,15 +83,23 @@ def _begin(owner, mode, app):
         return new.lastrowid
 
 
-def _finish(owner, step, result, started):
+def _finish(owner, step, result, started, installer_exit=None):
     with _history(write=True) as db:
         paused = db.execute("SELECT paused FROM catalog_queue_history WHERE owner=? AND id=?",
                             (owner, step)).fetchone()[0]
-        db.execute("""
+        changed = db.execute("""
             UPDATE catalog_queue_history SET result=?, finished=?, seconds=?,
                 paused=CASE WHEN ? THEN 1 ELSE paused END
             WHERE owner=? AND id=? AND instance=? AND result='running'
         """, (result, _now(), int(time.monotonic() - started), result == "interrupted", owner, step, _INSTANCE))
+        if changed.rowcount and installer_exit is not None:
+            try:
+                db.execute("INSERT INTO catalog_queue_exits VALUES (?, ?)", (step, installer_exit))
+            except sqlite3.Error:
+                # A rejected optional value must not roll back an outcome.
+                # If SQLite lost the transaction itself, stop the batch.
+                if not db.in_transaction:
+                    raise
         return paused
 
 
@@ -116,7 +131,7 @@ def _watch_batch(channel, owner, entries, detached):
 
 
 def _watch(channel, owner, entries, detached=None, notify=_notify):
-    # The validated batch is already known here. One byte per transition,
+    # The batch is already known. Accept only outcome and optional exit bytes,
     # never terminal escape sequences, filenames, arguments or exception text.
     with channel:
         for index, (mode, app) in enumerate(entries):
@@ -131,6 +146,7 @@ def _watch(channel, owner, entries, detached=None, notify=_notify):
                 return
             started = time.monotonic()
             result = "interrupted"
+            installer_exit = None
             try:
                 if detached and detached.is_set():
                     channel.sendall(b"N")
@@ -138,10 +154,18 @@ def _watch(channel, owner, entries, detached=None, notify=_notify):
                 channel.sendall(b"Y")
                 if index == 0:
                     notify("started", app)
-                result = {b"S": "completed", b"F": "failed", b"C": "cancelled"}.get(
-                    channel.recv(1), "interrupted")
+                outcome = channel.recv(1)
+                # Lowercase carries one more byte. An incomplete frame must
+                # never approve another app or turn into an exit code of zero.
+                if outcome in (b"s", b"f", b"c"):
+                    code = channel.recv(1)
+                    if not code:
+                        return
+                    installer_exit = code[0]
+                    outcome = outcome.upper()
+                result = {b"S": "completed", b"F": "failed", b"C": "cancelled"}.get(outcome, "interrupted")
             finally:
-                paused = _finish(owner, step, result, started)
+                paused = _finish(owner, step, result, started, installer_exit)
             if result in ("completed", "failed"):
                 notify(result, app)
             if paused or result != "completed":
@@ -159,6 +183,7 @@ def checkpoints(owner, batch, env, detached=None):
     monitor, worker = socket.socketpair()
     with worker:
         env["PROXMENUX_QUEUE_FD"] = str(worker.fileno())
+        env["PROXMENUX_QUEUE_EXIT_CODES"] = "1"
         threading.Thread(target=_watch_batch, args=(monitor, owner, entries, detached), daemon=True).start()
         yield (worker.fileno(),)
 

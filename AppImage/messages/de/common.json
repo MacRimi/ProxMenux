@@ -16,6 +16,7 @@
       "startupHelp": "Diese Optionen gelten für alle unbeaufsichtigten Installationen deines Kontos auf diesem Knoten. Prüfe die endgültigen Werte vor der Installation im Terminal.",
       "startupReload": "Die Einstellungen haben sich möglicherweise geändert. Lade sie vor der Bearbeitung neu.",
       "unattendedHelp": "Nach der Bestätigung gelten die Vorgaben des Rezepts und deine gespeicherten Startoptionen.",
+      "installerExit": "Exitcode des Installationsprogramms {code}",
       "history": "Warteschlangenverlauf",
       "pause": "Nach dieser App pausieren",
       "paused": "Pausiert. Prüfe vor dem Start die übrigen Apps.",

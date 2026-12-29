@@ -763,6 +763,61 @@ class QueueHistoryTests(CollectionTestCase):
                              ["oci_queue_started", "oci_queue_failed", "oci_queue_started",
                               "oci_queue_started", "oci_queue_completed", "oci_queue_started"])
 
+    def test_installer_exit_is_not_the_application_outcome(self):
+        import catalog_queue_history as log
+        import socket
+        import types
+        manager = types.SimpleNamespace(notification_manager=mock.Mock())
+        with mock.patch.dict(sys.modules, {"notification_manager": manager}):
+            env = {}
+            with log.checkpoints(ALICE, "unattended:third,custom:first,custom:second", env) as fds:
+                self.assertEqual(env["PROXMENUX_QUEUE_EXIT_CODES"], "1")
+                with socket.socket(fileno=os.dup(fds[0])) as worker:
+                    worker.settimeout(3)
+                    worker.sendall(b"B")
+                    self.assertEqual(worker.recv(1), b"Y")
+                    # An installer can exit successfully without confirming
+                    # the application is ready. Preserve the engine's failure.
+                    worker.sendall(b"s\x00B")
+                    self.assertEqual(worker.recv(1), b"Y")
+                    worker.sendall(b"f\x00")
+                    self.assertEqual(worker.recv(1), b"")
+            self.assertEqual([(r["app"], r["result"], r["installer_exit"]) for r in log.history(ALICE)],
+                             [("second", "failed", 0), ("first", "completed", 0)])
+            self.assertEqual(log.history(BOB), [])
+
+    def test_old_engine_and_truncated_exit_do_not_invent_a_code(self):
+        import catalog_queue_history as log
+        import socket
+        for frame, outcome, expected in ((b"S", "completed", None), (b"f\xff", "failed", 255),
+                                         (b"s", "interrupted", None)):
+            server, client = socket.socketpair()
+            watcher = threading.Thread(target=log._watch, args=(server, ALICE, [("custom", "demo")], None, mock.Mock()))
+            with client:
+                client.settimeout(3)
+                watcher.start()
+                client.sendall(b"B")
+                self.assertEqual(client.recv(1), b"Y")
+                client.sendall(frame)
+                client.shutdown(socket.SHUT_WR)
+                watcher.join(timeout=3)
+                self.assertFalse(watcher.is_alive())
+            row = log.history(ALICE)[0]
+            self.assertEqual((row["result"], row["installer_exit"]), (outcome, expected))
+            self.assertEqual(bool(row["paused"]), outcome == "interrupted")
+
+    def test_optional_exit_storage_failure_keeps_the_engine_outcome(self):
+        import catalog_queue_history as log
+        import time
+
+        step = log._begin(ALICE, "unattended", "app")
+        with log._history(write=True) as db:
+            db.execute("""CREATE TRIGGER reject_code BEFORE INSERT ON catalog_queue_exits
+                          BEGIN SELECT RAISE(ABORT, 'fixture'); END""")
+        log._finish(ALICE, step, "completed", time.monotonic(), 0)
+        row = log.history(ALICE)[0]
+        self.assertEqual((row["result"], row["installer_exit"]), ("completed", None))
+
     def test_slow_notification_does_not_block_the_next_checkpoint(self):
         import catalog_queue_history as log
         import socket
@@ -816,9 +871,11 @@ class QueueHistoryTests(CollectionTestCase):
         log._begin(BOB, "custom", "other")
         for i in range(51):
             step = log._begin(ALICE, "custom", str(i))
-            log._finish(ALICE, step, "completed", time.monotonic())
+            log._finish(ALICE, step, "completed", time.monotonic(), 0)
         self.assertEqual([r["app"] for r in log.history(ALICE)], [str(i) for i in range(50, 0, -1)])
         self.assertEqual(len(log.history(BOB)), 1)
+        with log._history() as db:
+            self.assertEqual(db.execute("SELECT count(*) FROM catalog_queue_exits").fetchone()[0], 50)
 
 
 class CollectionSchemaTests(unittest.TestCase):

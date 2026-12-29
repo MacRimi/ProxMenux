@@ -16,6 +16,7 @@
       "startupHelp": "Ces choix s’appliquent à toutes les installations sans intervention de votre compte sur ce nœud. Vérifiez les valeurs finales dans le terminal avant l’installation.",
       "startupReload": "Les réglages ont peut-être changé. Rechargez-les avant de les modifier.",
       "unattendedHelp": "Après confirmation, les réglages de démarrage enregistrés complètent les valeurs de la recette.",
+      "installerExit": "Code de sortie de l’installateur {code}",
       "history": "Historique de la file",
       "pause": "Suspendre après cette application",
       "paused": "En pause. Vérifiez les applications restantes avant de relancer.",

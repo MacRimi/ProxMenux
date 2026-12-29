@@ -69,6 +69,43 @@ class InstallQueueTests(unittest.TestCase):
                     with monitor.makefile("rb") as reader:
                         self.assertEqual(reader.read(), expected)
 
+    def test_real_installer_status_is_optional_and_independent_from_readiness(self):
+        from proxmenux_oci import installer
+
+        for code, enabled, expected in ((0, True, b"Bf\x00"), (43, True, b"Bf+"),
+                                        (-15, True, b"BF"), (0, False, b"BF")):
+            def execute(*args, **kwargs):
+                try:
+                    # No completion record, even on a clean exit.
+                    cmd = f"raise SystemExit({code})" if code >= 0 else "import os; os.kill(os.getpid(), 15)"
+                    return installer._stream_process([sys.executable, "-c", cmd])
+                except InstallError:
+                    return {}
+
+            with self.subTest(code=code, enabled=enabled):
+                monitor, worker = socket.socketpair()
+                env = {"PROXMENUX_QUEUE_FD": str(worker.detach())}
+                if enabled:
+                    env["PROXMENUX_QUEUE_EXIT_CODES"] = "1"
+                self.install.side_effect = execute
+                with monitor, worker, patch.dict(os.environ, env):
+                    monitor.settimeout(2)
+                    monitor.sendall(b"Y")
+                    self.assertEqual(queue.run(self.catalog, self.ui, "custom:it-tools"), 1)
+                    with monitor.makefile("rb") as reader:
+                        self.assertEqual(reader.read(), expected)
+
+    def test_error_before_installer_has_no_exit_code(self):
+        monitor, worker = socket.socketpair()
+        env = {"PROXMENUX_QUEUE_FD": str(worker.detach()), "PROXMENUX_QUEUE_EXIT_CODES": "1"}
+        with monitor, worker, patch.dict(os.environ, env):
+            monitor.sendall(b"Y")
+            self.install.side_effect = InstallError("private")
+            with self.assertRaises(InstallError):
+                queue.run(self.catalog, self.ui, "custom:it-tools")
+            with monitor.makefile("rb") as reader:
+                self.assertEqual(reader.read(), b"BF")
+
     def test_lost_monitor_does_not_launch_next_app(self):
         monitor, worker = socket.socketpair()
         with monitor, worker, patch.dict(os.environ, {"PROXMENUX_QUEUE_FD": str(worker.detach())}):

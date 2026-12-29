@@ -146,6 +146,9 @@
           "p": "Avec le moteur OCI à jour, suspendez la file dans le terminal après l’application en cours. Après une pause ou une interruption, vérifiez les installations, reprenez la vérification et lancez les applications restantes manuellement. Saisissez de nouveau les paramètres. L’historique affiche les 50 dernières tentatives sans la sortie du terminal. Activez les notifications dans les paramètres."
         },
         {
+          "p": "L’historique affiche le code de sortie de l’installateur pour chaque application, s’il est disponible. Un code nul ne garantit pas que l’application est prête. Vérifiez le résultat de l’installation."
+        },
+        {
           "p": "Votre compte peut mémoriser le démarrage des applications installées sans intervention avec Proxmox et leur redémarrage par le watchdog après un échec. Pour effacer ces préférences, choisissez la valeur de la recette pour les deux options et enregistrez. Les anciens moteurs OCI refusent les réglages enregistrés. Mettez le moteur à jour ou effacez ces réglages."
         },
         {
