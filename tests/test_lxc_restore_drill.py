@@ -1,6 +1,8 @@
 """Offline checks for the lab-only LXC restore drill. No PVE imports or guest access."""
+import json
 from pathlib import Path
 import subprocess
+import tempfile
 import unittest
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts/backup_restore/lxc_restore_drill.pl"
@@ -50,20 +52,68 @@ class RestoreDrill(unittest.TestCase):
             with self.subTest(key=key):
                 self.assertNotEqual(self.evaluate(code, SOURCE, COPY.replace(key, value)).returncode, 0)
 
-    def test_change_during_drill_prevents_cleanup(self):
-        # The same guard runs again inside the locked native PVE worker.
-        code = '''
-            no warnings "redefine";
-            local *RestoreDrill::read_config = sub { $ARGV[0] };
-            local *RestoreDrill::check_reservations = sub { };
-            local *PlainLxcRemoval::root_volume_exists = sub { die "must not reach volume checks" };
-            my $guard = RestoreDrill::restored_guard($ARGV[1], RestoreDrill::profile($ARGV[2]),
-                                                      222, "pmx-drill", "local");
-            RestoreDrill::assert_owned($guard);
+    def test_worker_rechecks_the_restored_guest_after_locking(self):
+        # The native worker runs after the parent has checked the target.
+        code = r'''
+            no warnings 'redefine';
+            our ($worker, $locked);
+            my ($module, $dir, $source, $op) = @ARGV;
+            require $module;
+            local $PlainLxcRemoval::CFS_ROOT = $dir;
+            local @RestoreDrill::ISA = ('PVE::RPCEnvironment');
+            local *RestoreDrill::check_reservations = sub {};
+            local *PlainLxcRemoval::root_volume_exists = sub { die unless $locked; 1 };
+            local *PVE::INotify::nodename = sub { 'lab' };
+            local *PVE::LXC::check_running = sub { 0 };
+            local *PVE::LXC::Config::config_file = sub { "$dir/222.conf" };
+            local *PVE::LXC::Config::lock_config = sub {
+                local $locked = 1;
+                if ($worker) {
+                    # The target changed while the worker was waiting for the lock.
+                    for my $file (qw(.version .vmlist 222.conf)) {
+                        rename("$dir/new$file", "$dir/$file") or die $! if -e "$dir/new$file";
+                    }
+                }
+                return $_[2]->();
+            };
+            local *PVE::RPCEnvironment::fork_worker = sub {
+                local $worker = 1;
+                $_[4]->('task');
+                return ('task', 0);
+            };
+            my $guard = RestoreDrill::pin_restored(RestoreDrill::profile($source), 222, 'pmx-drill', 'local');
+            my $rpc = bless {drill => {%$guard, action => $op}}, 'RestoreDrill';
+            $rpc->fork_worker($op, 222, 'root@pam', sub { die unless $locked; print 'called' });
         '''
-        result = self.evaluate(code, COPY + "memory: 384\n", COPY, SOURCE)
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("identity or configuration changed", result.stderr)
+        module = SCRIPT.parents[1] / "lxc" / "PlainLxcRemoval.pm"
+        for change in ("other", "generation", "restart", "file", "edit", "missing", "node", "type"):
+            with self.subTest(change=change), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                (root / "222.conf").write_text(COPY)
+                (root / ".version").write_text('{"starttime":1}')
+                target = {"node": "lab", "type": "lxc", "version": 4}
+                (root / ".vmlist").write_text(json.dumps({"version": 4, "ids": {"222": target}}))
+                if change == "generation":
+                    target["version"] = 5
+                if change == "node":
+                    target["node"] = "elsewhere"
+                if change == "type":
+                    target["type"] = "qemu"
+                if change == "restart":
+                    (root / "new.version").write_text('{"starttime":2}')
+                if change in ("file", "edit"):
+                    (root / "new222.conf").write_text(COPY + ("memory: 384\n" if change == "edit" else ""))
+                ids = {"333": dict(target, version=6)}
+                if change != "missing":
+                    ids["222"] = target
+                (root / "new.vmlist").write_text(json.dumps({"version": 6, "ids": ids}))
+                result = self.evaluate(code, str(module), tmp, SOURCE, "vzdestroy")
+                if change == "other":
+                    self.assertEqual((result.returncode, result.stdout), (0, "called"), result.stderr)
+                else:
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn("changed", result.stderr)
+                    self.assertEqual(result.stdout, "")
 
     def test_pbs_requires_exactly_one_protected_snapshot(self):
         code = '''

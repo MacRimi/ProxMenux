@@ -137,14 +137,29 @@ sub restored_guard {
     die "Cannot confirm ownership of CT $id, leaving it untouched\n"
         unless $guest->{hostname} eq $hostname && $guest->{owner} eq $id && $guest->{uid} ne $source->{uid}
         && $guest->{rootfs} =~ /^\Q$storage\E:/ && $guest->{onboot} eq '0';
-    return { id => $id, hash => sha256_hex($actual), volume => (split /,/, $guest->{rootfs})[0] };
+    return { id => $id, identity => { digest => sha256_hex($actual) },
+             volume => (split /,/, $guest->{rootfs})[0] };
 }
 
-sub read_config {
-    my ($id) = @_;
-    open(my $fh, '<:raw', "/etc/pve/lxc/$id.conf") or die "Local LXC config unavailable\n";
-    local $/;
-    return scalar <$fh>;
+# A later restore can reuse the same VMID, volume name and even the exact
+# configuration bytes. Pin this guest's generation, not the cluster-wide one.
+sub pin_restored {
+    my ($source, $id, $hostname, $storage) = @_;
+    return PVE::LXC::Config->lock_config($id, sub {
+        my $root = $PlainLxcRemoval::CFS_ROOT;
+        my $start = PlainLxcRemoval::read_json("$root/.version")->{starttime};
+        my $guest = PlainLxcRemoval::read_json("$root/.vmlist")->{ids}->{$id} // {};
+        open(my $fh, '<:raw', PVE::LXC::Config->config_file($id)) or die "Local LXC config unavailable\n";
+        my @file = stat($fh);
+        my $guard = restored_guard(PlainLxcRemoval::read_bytes($fh), $source, $id, $hostname, $storage);
+        $guard->{identity}->{generation} = [$start, $guest->{version}];
+        $guard->{identity}->{file} = [@file[0, 1, 9, 10]];
+        die "Cannot confirm identity of CT $id. Inspect manually.\n"
+            unless PlainLxcRemoval::valid_target($id, $guard->{identity}) && $start && $guest->{version};
+        assert_owned($guard);
+        die "Unexpected running CT $id. Inspect manually.\n" if PVE::LXC::check_running($id);
+        return $guard;
+    });
 }
 
 sub check_reservations {
@@ -162,10 +177,9 @@ sub check_reservations {
 sub assert_owned {
     my ($guard) = @_;
     my $id = $guard->{id};
-    my $raw = read_config($id);
     check_reservations($id);
-    die "Temporary LXC identity or configuration changed\n" unless sha256_hex($raw) eq $guard->{hash};
-    die "Unexpected firewall rules\n" if -s "/etc/pve/firewall/$guard->{id}.fw";
+    PlainLxcRemoval::check_identity($guard->{identity}, PVE::INotify::nodename(), $id);
+    die "Unexpected firewall rules\n" if -s "$PlainLxcRemoval::CFS_ROOT/firewall/$id.fw";
     die "Root volume changed\n" unless PlainLxcRemoval::root_volume_exists($guard->{id}, $guard->{volume});
 }
 
@@ -261,8 +275,7 @@ sub main {
     system('pct', 'restore', $id, $copy, '--unique', 1, '--unprivileged', 1, '--onboot', 0,
         '--start', 0, '--hostname', $hostname, '--cores', 1, '--memory', 256, '--swap', 0,
         '--rootfs', "$storage:$source->{size}") == 0 or die "Restore failed. Inspect CT $id manually.\n";
-    my $guard = restored_guard(read_config($id), $source, $id, $hostname, $storage);
-    die "Unexpected running CT $id. Inspect manually.\n" if PVE::LXC::check_running($id);
+    my $guard = pin_restored($source, $id, $hostname, $storage);
     my $ok = eval {
         if ($boot) {
             action($guard, 'vzstart');
