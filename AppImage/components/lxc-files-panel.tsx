@@ -62,6 +62,7 @@ function ConfigBrowser({ vmid, instance }: { vmid: number, instance: string }) {
   const [listing, setEntries] = useState<ConfigFolder[]>([])
   const query = filter.toLowerCase()
   const entries = listing.filter(entry => entry.name.toLowerCase().includes(query))
+  const noMatches = listing.length > 0 && !entries.length
   const parts = folder.split("/").slice(1)
   const [file, setFile] = useState<ConfigFile>()
   const [busy, setBusy] = useState(false)
@@ -120,8 +121,9 @@ function ConfigBrowser({ vmid, instance }: { vmid: number, instance: string }) {
             className="h-8 sm:ml-auto sm:w-64" value={filter} onChange={event => setFilter(event.target.value)}
             aria-label={t("vmLxc.files.filterFolder")} placeholder={t("vmLxc.files.filterFolder")} />
         </div>
-        <div key={folder} className="grid max-h-56 gap-1 overflow-auto sm:grid-cols-2 lg:grid-cols-3">
-          {!entries.length && <span role="status" className="text-sm">{t(listing.length ? "vmLxc.files.noMatches" : "vmLxc.files.empty")}</span>}
+        {noMatches && <span role="status" className="text-sm">{t("vmLxc.files.noMatches")}</span>}
+        <div key={folder} className={noMatches ? "hidden" : "grid max-h-56 gap-1 overflow-auto sm:grid-cols-2 lg:grid-cols-3"}>
+          {!entries.length && <span className="text-sm">{t("vmLxc.files.empty")}</span>}
           {entries.map(entry => <button key={entry.name} disabled={busy} onClick={() => load(folder + "/" + entry.name, entry.directory)}
             className="break-all rounded px-2 py-1 text-left font-mono text-xs hover:bg-muted">
             {entry.directory && <FolderOpen className="mr-2 inline h-4 w-4" />}{entry.name}{entry.directory && "/"}
