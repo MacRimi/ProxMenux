@@ -955,6 +955,21 @@ async function verifyFilePreview() {
   await click(button("app.conf"))
   await waitFor(`${draft}?.value === "initial\\n"`)
   assert.equal(await evaluate(`${copyButton("Save")}.disabled`), true)
+  const paint = `${draft}.previousElementSibling`
+  const sample = "[demo]\n# <b>literal</b>\nport = 1234\n" + "line\n".repeat(60) + "x".repeat(300)
+  await setDraftField("Edit copy", sample)
+  await waitFor(`${paint}?.textContent === ${JSON.stringify(sample)}`)
+  assert.equal(await evaluate(`${paint}.querySelector("b")`), null)
+  assert.equal(await evaluate(`${paint}.children[2].firstChild.textContent`), "port")
+  await evaluate(`${draft}.scrollTo(100, 120)`)
+  await waitFor(`${paint}.style.transform === "translate(-100px, -120px)"`)
+  for (const prop of ["fontFamily", "fontSize", "lineHeight", "paddingLeft", "tabSize"]) {
+    assert.equal(await evaluate(`getComputedStyle(${paint}).${prop} === getComputedStyle(${draft}).${prop}`), true, prop)
+  }
+  await setDraftField("Edit copy", sample + "\n".repeat(1500))
+  await waitFor(`${paint}.textContent === ""`)
+  await setDraftField("Edit copy", sample)
+  await waitFor(`${paint}.textContent === ${JSON.stringify(sample)} && ${paint}.style.transform === "translate(" + (-${draft}.scrollLeft) + "px, " + (-${draft}.scrollTop) + "px)"`)
   await setDraftField("Edit copy", "updated\n")
   await evaluate("window.confirm = msg => { window.promptText = msg; return false }")
   await click(copyButton("Save"))
