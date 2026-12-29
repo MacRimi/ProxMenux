@@ -229,6 +229,7 @@ cp "$SCRIPT_DIR/proxmox_storage_monitor.py" "$APP_DIR/usr/bin/" 2>/dev/null || e
 cp "$SCRIPT_DIR/pbs_manager.py" "$APP_DIR/usr/bin/"
 cp "$SCRIPT_DIR/flask_pbs_routes.py" "$APP_DIR/usr/bin/"
 cp "$SCRIPT_DIR/monitor_links.py" "$APP_DIR/usr/bin/"
+cp "$SCRIPT_DIR/monitor_peers.py" "$APP_DIR/usr/bin/"
 cp "$SCRIPT_DIR/pve_mirror.py" "$APP_DIR/usr/bin/"
 cp "$SCRIPT_DIR/lxc_files.py" "$APP_DIR/usr/bin/"
 cp "$SCRIPT_DIR/vm_journal.py" "$APP_DIR/usr/bin/"

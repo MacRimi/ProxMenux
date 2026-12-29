@@ -9803,7 +9803,8 @@
   },
   "monitorLinks": {
     "infrastructure": "Infraestrutura",
-    "scope": "Nó PVE local e seu cluster. OCI indica uma etiqueta. Os nós independentes vinculados ficam de fora.",
+    "scope": "Cluster PVE local e nós independentes autorizados explicitamente. OCI indica uma etiqueta.",
+    "reporting": "Monitores remotos que respondem",
     "searchInventory": "Pesquisar por nó, nome, tipo ou ID",
     "readAt": "Consulta às {time}",
     "incomplete": "Inventário incompleto",

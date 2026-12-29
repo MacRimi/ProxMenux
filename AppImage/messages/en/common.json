@@ -10228,7 +10228,8 @@
   },
   "monitorLinks": {
     "infrastructure": "Infrastructure",
-    "scope": "Local PVE node and its cluster. OCI indicates a tag. Linked standalone hosts are excluded.",
+    "scope": "Local PVE cluster and explicitly authorized standalone hosts. OCI indicates a tag.",
+    "reporting": "Remote Monitors reporting",
     "searchInventory": "Search by node, name, type or ID",
     "readAt": "Read at {time}",
     "incomplete": "Incomplete inventory",

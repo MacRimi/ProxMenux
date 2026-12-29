@@ -9954,7 +9954,8 @@
   },
   "monitorLinks": {
     "infrastructure": "Infraštruktúra",
-    "scope": "Lokálny uzol PVE a jeho klaster. OCI označuje štítok. Prepojené samostatné uzly nie sú zahrnuté.",
+    "scope": "Lokálny klaster PVE a výslovne povolené samostatné uzly. OCI označuje štítok.",
+    "reporting": "Vzdialené monitory, ktoré odpovedali",
     "searchInventory": "Hľadať podľa uzla, názvu, typu alebo ID",
     "readAt": "Načítané o {time}",
     "incomplete": "Neúplný inventár",

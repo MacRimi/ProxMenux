@@ -9803,7 +9803,8 @@
   },
   "monitorLinks": {
     "infrastructure": "Infrastruktur",
-    "scope": "Lokaler PVE-Knoten und sein Cluster. OCI steht für ein Tag. Verknüpfte Einzelknoten sind nicht enthalten.",
+    "scope": "Lokaler PVE-Cluster und ausdrücklich freigegebene Einzelknoten. OCI steht für ein Tag.",
+    "reporting": "Antwortende externe Monitore",
     "searchInventory": "Nach Knoten, Name, Typ oder ID suchen",
     "readAt": "Abgerufen um {time}",
     "incomplete": "Unvollständiges Inventar",

@@ -9803,7 +9803,8 @@
   },
   "monitorLinks": {
     "infrastructure": "Infrastruktur",
-    "scope": "Lokal PVE-nod och dess kluster. OCI anger en tagg. Länkade fristående noder ingår inte.",
+    "scope": "Lokalt PVE-kluster och uttryckligen godkända fristående noder. OCI anger en tagg.",
+    "reporting": "Fjärrmonitorer som svarar",
     "searchInventory": "Sök efter nod, namn, typ eller ID",
     "readAt": "Hämtat kl. {time}",
     "incomplete": "Ofullständig inventering",

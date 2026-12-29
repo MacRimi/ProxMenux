@@ -501,6 +501,17 @@ async function respond({ requestId, request }) {
     if (section === "status" && !lxc && firewallSettingsEditor && isAdmin) data.can_configure = true
     return json(200, { vmid: guest.vmid, type: guest.type, node: guest.node, ...data })
   }
+  if (url.pathname.startsWith("/api/monitor-links/infrastructure/")) {
+    assert.equal(request.method, "GET")
+    assert.equal(infrastructureState, "paired")
+    if (url.pathname.endsWith("/missing")) return reply(503, "{}", "application/json")
+    assert.ok(url.pathname.endsWith("/west"))
+    return reply(200, JSON.stringify({
+      version: 1, sampledAt: Math.floor(Date.now() / 1000), truncated: false,
+      nodes: [{ name: "node-b", status: "online", cpu: 0, mem: 0, maxmem: 2 ** 32 }],
+      guests: [{ name: "remote-cloud", type: "lxc", vmid: 811, node: "node-b", status: "running", oci: false }],
+    }), "application/json")
+  }
   if (url.pathname === "/api/monitor-links/infrastructure") {
     assert.equal(request.method, "GET")
     assert.equal(accessMode, "password")
@@ -509,6 +520,7 @@ async function respond({ requestId, request }) {
     if (infrastructureState === "failed") return reply(503, "{}", "application/json")
     return reply(200, JSON.stringify({
       version: 1, sampledAt: Math.floor(Date.now() / 1000), truncated: false,
+      peers: infrastructureState === "paired" ? ["west", "missing"] : [],
       nodes: infrastructureState === "partial" ? null : [
         { name: "node-a", status: "online", cpu: 0.15, mem: 2 ** 31, maxmem: 2 ** 33 },
         { name: "node-b", status: "online", cpu: 0, mem: 0, maxmem: 2 ** 32 },
@@ -1501,10 +1513,16 @@ async function verifyInfrastructure(allowed) {
   await evaluate(`(${search}).focus(); (${search}).select()`)
   await send("Input.insertText", { text: "811" })
   await waitFor(`${row("demo-cloud")}?.includes("node-b")`)
+  infrastructureState = "paired"
+  await click(refresh)
+  await waitFor(`${row("remote-cloud")}?.includes("west / node-b") && ${row("demo-cloud")}?.includes("node-b")`)
+  await waitFor(`${dialog}?.textContent.includes("missing · No response")`)
+  assert.ok(await evaluate(`${dialog}?.textContent.includes("Remote Monitors reporting · 1/2")`))
   infrastructureState = "partial"
   await click(refresh)
   await waitFor(`${dialog}?.textContent.includes("Incomplete inventory") && ${row("demo-cloud")}`)
   assert.ok(!await evaluate(row("node-a")))
+  assert.ok(!await evaluate(row("remote-cloud")))
   infrastructureState = "failed"
   await click(refresh)
   await waitFor(`${dialog}?.textContent.includes("Could not load the node list.")`)

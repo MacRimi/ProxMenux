@@ -423,6 +423,8 @@ function ManageLinksDialog({ open, onOpenChange }: { open: boolean; onOpenChange
 }
 
 interface Infrastructure {
+  peers?: string[]
+  scope?: "both" | "metrics" | "inventory"
   sampledAt: number
   nodes: { name: string; status: string; cpu: number | null; mem: number | null; maxmem: number | null }[] | null
   guests: { vmid: number; name: string; type: string; node: string; status: string; oci: boolean }[] | null
@@ -431,6 +433,7 @@ interface Infrastructure {
 
 function InfrastructureDialog({ onClose }: { onClose: () => void }) {
   const t = useT()
+  const [reports, setReports] = useState<Map<string, Infrastructure | null>>(new Map())
   const [snapshot, setSnapshot] = useState<Infrastructure | null>(null)
   const [failed, setFailed] = useState(false)
   const [revision, setRevision] = useState(0)
@@ -438,16 +441,37 @@ function InfrastructureDialog({ onClose }: { onClose: () => void }) {
   // Keep the response local to this dialog and discard late replies on close.
   useEffect(() => {
     const controller = new AbortController()
+    setReports(new Map())
     setSnapshot(null)
     setFailed(false)
     fetchApi<Infrastructure>("/api/monitor-links/infrastructure", { signal: controller.signal })
-      .then(result => { if (!controller.signal.aborted) setSnapshot(result) })
+      .then(result => {
+        if (controller.signal.aborted) return
+        setSnapshot(result)
+        const pending = [...(result.peers ?? [])]
+        async function collect() {
+          while (!controller.signal.aborted && pending.length) {
+            const name = pending.shift()!
+            const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(6000)])
+            const report = await fetchApi<Infrastructure>(
+              `/api/monitor-links/infrastructure/${encodeURIComponent(name)}`, { signal }
+            ).catch(() => null)
+            if (!controller.signal.aborted) setReports(old => new Map(old).set(name, report))
+          }
+        }
+        for (let i = 0; i < 3; i++) void collect()
+      })
       .catch(() => { if (!controller.signal.aborted) setFailed(true) })
     return () => controller.abort()
   }, [revision])
 
-  const nodes = snapshot?.nodes
-  const matching = snapshot?.guests?.filter(row =>
+  const sources = snapshot?.peers ?? []
+  const snapshots = snapshot ? [["", snapshot] as const, ...Array.from(reports.entries())] : []
+  const nodes = snapshots.flatMap(([source, data]) =>
+    (data?.nodes ?? []).map(row => ({ ...row, name: source ? source + " / " + row.name : row.name })))
+  const matching = snapshots.flatMap(([source, data]) =>
+    (data?.guests ?? []).map(row => ({ ...row, source, node: source ? source + " / " + row.node : row.node }))
+  ).filter(row =>
     [row.node, row.name, row.vmid, row.type, row.type === "qemu" ? "VM" : "LXC", row.oci ? "OCI" : ""]
       .some(value => String(value).toLowerCase().includes(query.trim().toLowerCase())))
   const gib = (bytes: number | null) => bytes == null ? "—" : (bytes / 2 ** 30).toLocaleString(undefined, { maximumFractionDigits: 2 })
@@ -465,8 +489,16 @@ function InfrastructureDialog({ onClose }: { onClose: () => void }) {
         </Button>
       </div>
       {snapshot && <>
-        {(!nodes || !snapshot.guests || snapshot.truncated) && <p role="alert">{t("monitorLinks.incomplete")}</p>}
-        {nodes && <>
+        {sources.length > 0 && <div className="text-sm break-words" aria-live="polite">
+          <strong>{t("monitorLinks.reporting")} · {Array.from(reports.values()).filter(Boolean).length}/{sources.length}</strong>
+          {sources.map(name => {
+            const peer = reports.get(name)
+            return <p key={name}>{name} · {peer ? t("monitorLinks.readAt", { time: new Date(peer.sampledAt * 1000).toLocaleString() })
+              : peer === null ? t("monitorLinks.noResponse") : t("monitorLinks.checking")}</p>
+          })}
+        </div>}
+        {snapshots.some(([, data]) => !data || (!data.nodes && data.scope !== "inventory") || (!data.guests && data.scope !== "metrics") || data.truncated) && <p role="alert">{t("monitorLinks.incomplete")}</p>}
+        {nodes.length > 0 && <>
           <strong>{t("monitorLinks.onlineCount")} · {nodes.filter(n => n.status === "online").length}/{nodes.length}</strong>
           <ul className="grid gap-2 sm:grid-cols-2">
             {nodes.map(node => <li key={node.name} className="rounded-md border p-3 text-sm break-words">
@@ -477,11 +509,11 @@ function InfrastructureDialog({ onClose }: { onClose: () => void }) {
             </li>)}
           </ul>
         </>}
-        {matching && <>
+        {snapshots.some(([, data]) => data?.guests) && <>
           <Input aria-label={t("monitorLinks.searchInventory")} placeholder={t("monitorLinks.searchInventory")}
             value={query} onChange={event => setQuery(event.target.value)} />
           <ul className="max-h-64 overflow-auto divide-y text-sm" tabIndex={0}>
-            {matching.map(row => <li key={row.vmid} className="grid grid-cols-2 sm:grid-cols-4 gap-2 py-2 break-words">
+            {matching.map(row => <li key={row.source + ":" + row.vmid} className="grid grid-cols-2 sm:grid-cols-4 gap-2 py-2 break-words">
               <span>{row.node}</span>
               <span>{row.type === "qemu" ? "VM" : row.oci ? "LXC · OCI" : "LXC"} {row.vmid}</span>
               <strong>{row.name}</strong>

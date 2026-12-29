@@ -13,6 +13,7 @@ from flask import Flask
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "AppImage/scripts"))
 import monitor_links as links
+import monitor_peers as peers
 
 
 class MonitorLinksI18nTests(unittest.TestCase):
@@ -20,6 +21,9 @@ class MonitorLinksI18nTests(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.path = Path(temporary.name) / "links.json"
+        self.patch_config = mock.patch.object(peers, "CONFIG", self.path.parent / "missing")
+        self.patch_config.start()
+        self.addCleanup(self.patch_config.stop)
         self.previous = {"manual": [{"id": "saved", "name": "Saved", "url": "https://saved.test", "product": "pve"}], "overrides": {}}
         self.path.write_text(json.dumps(self.previous))
         for patch in [mock.patch.object(links, "LINKS_FILE", self.path),
@@ -43,6 +47,7 @@ class MonitorLinksI18nTests(unittest.TestCase):
         # Import isolation keeps the real JWT module and other suites untouched.
         with mock.patch.dict(sys.modules, {"jwt_middleware": middleware}):
             spec.loader.exec_module(routes)
+        self.provider = auth_provider
         self.middleware = middleware
         app = Flask(__name__)
         app.register_blueprint(routes.monitor_links_bp)
@@ -66,6 +71,87 @@ class MonitorLinksI18nTests(unittest.TestCase):
         links.refresh.assert_not_called()
         links._probe.assert_not_called()
         self.assertEqual(self.path.read_bytes(), before)
+
+    def test_inventory_peers_are_explicit_and_never_come_from_saved_links(self):
+        path = "/infrastructure/west"
+        with mock.patch.object(links.pbs_manager, "is_pbs_host", return_value=False), \
+                mock.patch.object(peers, "read", return_value=None) as collect:
+            for role, status in [(None, 401), ("reader", 403)]:
+                self.assertEqual(self.send("GET", path, role=role).status_code, status)
+            with mock.patch.object(self.middleware, "access_mode", return_value="open"), \
+                    mock.patch.object(self.middleware, "profile_for", return_value="admin"):
+                self.assertEqual(self.send("GET", path).status_code, 403)
+            self.assertEqual(self.send("GET", path + "?url=host").status_code, 400)
+            collect.assert_not_called()
+            self.assertEqual(self.send("GET", path).status_code, 503)
+        self.assertIsNone(peers.read("saved"))
+
+    def test_export_requires_secure_machine_grant_and_never_forwards(self):
+        settings = {"id": "1" * 64, "grants": {"a": {"token": "2" * 64, "scope": "metrics"}}}
+        def fetch(token="2" * 64, origin="https://lab.test"):
+            return self.client.get("/api/monitor-links/export", base_url=origin,
+                                   headers={"Authorization": "Bearer " + token})
+
+        with mock.patch.object(peers, "_config", return_value=settings), \
+                mock.patch.object(links.pbs_manager, "is_pbs_host", return_value=False), \
+                mock.patch.object(links.pve_mirror, "read_members", return_value={"nodename": "a"}) as members, \
+                mock.patch.dict(sys.modules, {"auth_manager": self.provider}), \
+                mock.patch.object(links, "infrastructure") as collect, mock.patch.object(peers, "read") as read:
+            self.assertEqual(fetch(origin="http://lab.test").status_code, 403)
+            self.assertEqual(fetch("admin").status_code, 403)
+            self.assertEqual(fetch("3" * 64).status_code, 403)
+            with mock.patch.object(self.provider, "access_mode", return_value="open"):
+                self.assertEqual(fetch().status_code, 403)
+            with mock.patch.object(links.pve_mirror, "read_members", return_value={"nodelist": {"a": {}}}):
+                self.assertEqual(fetch().status_code, 409)
+            collect.assert_not_called()
+            collect.side_effect = lambda: dict(nodes=[{"name": "a"}], guests=[{"vmid": 100, "node": "a"}], truncated=True)
+            data = fetch().json
+            self.assertIsNone(data["guests"])
+            self.assertNotIn("token", data)
+            self.assertEqual(data["nodes"], [{"name": "a"}])
+            settings["grants"]["a"]["scope"] = "inventory"
+            self.assertIsNone(fetch().json["nodes"])
+            settings["grants"]["copy"] = dict(settings["grants"]["a"], scope="both")
+            self.assertEqual(fetch().status_code, 403)
+            del settings["grants"]["copy"]
+            with mock.patch.object(self.provider, "access_mode", side_effect=["password", "open"]):
+                self.assertEqual(fetch().status_code, 403)
+            with mock.patch.object(links, "infrastructure", return_value={"nodes": None, "guests": [{"node": "b"}]}):
+                self.assertEqual(fetch().status_code, 409)
+            members.side_effect = [{"nodename": "a"}, {"nodename": "b"}]
+            self.assertEqual(fetch().status_code, 403)
+            settings["grants"].clear()
+            self.assertEqual(fetch().status_code, 403)
+            read.assert_not_called()
+
+    def test_remote_summary_checks_identity_age_shape_and_revocation(self):
+        remote = dict(host="west.test", port=8008, id="2" * 64, token="3" * 64)
+        config = {"id": "1" * 64, "peers": {"west": remote}}
+        data = dict(id=remote["id"], sampledAt=100, version=1, scope="inventory", nodes=None, private="secret",
+                    guests=[dict(vmid=100, type="lxc", name="demo", node="west", password="secret")])
+        with mock.patch.object(peers, "_config", return_value=config), \
+                mock.patch.object(peers.time, "time", return_value=100), \
+                mock.patch.object(peers.http.client, "HTTPSConnection") as conn, \
+                mock.patch.object(peers.ssl, "create_default_context"):
+            response = conn.return_value.getresponse.return_value
+            response.status = 302
+            self.assertIsNone(peers.read("west"))
+            response.status = 200
+            for invalid in [dict(id="4" * 64), dict(sampledAt=500), dict(version=2), dict(scope="metrics"),
+                            dict(guests=data["guests"] * 2), dict(guests=[{}])]:
+                response.read.return_value = json.dumps(dict(data, **invalid)).encode()
+                self.assertIsNone(peers.read("west"))
+            response.read.return_value = json.dumps(data).encode()
+            result = peers.read("west")
+            self.assertEqual(result["guests"][0]["vmid"], 100)
+            self.assertNotIn("secret", json.dumps(result))
+            with mock.patch.object(peers, "_config", side_effect=[config, {}]):
+                self.assertIsNone(peers.read("west"))
+            conn.return_value.request.side_effect = TimeoutError
+            self.assertIsNone(peers.read("west"))
+            config["peers"]["duplicate"] = remote
+            self.assertEqual(peers.peers(), {})
 
     def test_infrastructure_only_reads_local_inventory_as_signed_in_admin(self):
         path = "/infrastructure"

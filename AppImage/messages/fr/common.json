@@ -9803,7 +9803,8 @@
   },
   "monitorLinks": {
     "infrastructure": "Infrastructure",
-    "scope": "Nœud PVE local et son cluster. OCI désigne une étiquette. Les nœuds autonomes liés sont exclus.",
+    "scope": "Cluster PVE local et nœuds autonomes explicitement autorisés. OCI désigne une étiquette.",
+    "reporting": "Moniteurs distants qui répondent",
     "searchInventory": "Rechercher par nœud, nom, type ou ID",
     "readAt": "Consulté à {time}",
     "incomplete": "Inventaire incomplet",
