@@ -114,6 +114,24 @@ function ConfigHistory({ vmid, path, onLoad }: {
 type ConfigFile = { path: string, text: string, revision: string }
 type ConfigFolder = { name: string, directory: boolean }
 
+function FolderPane({ children, count }: { children: React.ReactNode, count: number }) {
+  const t = useT()
+  const pane = useRef<HTMLDetailsElement>(null)
+  useEffect(() => {
+    const wide = window.matchMedia("(min-width: 1024px)")
+    function resize() {
+      if (pane.current) pane.current.open = wide.matches
+    }
+    resize()
+    wide.addEventListener("change", resize)
+    return () => wide.removeEventListener("change", resize)
+  }, [])
+  return <details ref={pane} className="mt-2 lg:[&_.grid]:grid-cols-1 lg:[&_.grid]:max-h-[48dvh]">
+    <summary className="cursor-pointer rounded p-1 text-sm hover:bg-muted">{t("vmLxc.files.browse")} ({count}/8)</summary>
+    {children}
+  </details>
+}
+
 function ConfigBrowser({ vmid, instance }: { vmid: number, instance: string }) {
   const t = useT()
   const [folder, setFolder] = useState("")
@@ -124,11 +142,20 @@ function ConfigBrowser({ vmid, instance }: { vmid: number, instance: string }) {
   const noMatches = listing.length > 0 && !entries.length
   const parts = folder.split("/").slice(1)
   const [file, setFile] = useState<ConfigFile>()
+  const [files, setFiles] = useState<ConfigFile[]>([])
+  const active = file?.path
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
   const endpoint = `/api/lxc/${vmid}/config-files`
 
   async function load(path: string, directory: boolean) {
+    if (busy) return
+    const existing = files.find(item => item.path === path)
+    if (!directory && existing) {
+      setFile(existing)
+      setFailed(false)
+      return
+    }
     setBusy(true)
     setFailed(false)
     try {
@@ -140,7 +167,9 @@ function ConfigBrowser({ vmid, instance }: { vmid: number, instance: string }) {
         setFolder(path)
       } else {
         const { text, revision } = await fetchApi<ConfigFile>(endpoint, { method: "POST", body })
-        setFile({ path, text, revision })
+        const opened = { path, text, revision }
+        setFiles(previous => [...previous, opened])
+        setFile(opened)
       }
     } catch {
       setFailed(true)
@@ -149,8 +178,7 @@ function ConfigBrowser({ vmid, instance }: { vmid: number, instance: string }) {
     }
   }
 
-  return (
-    <div className="space-y-2">
+  const toggle = (<>
       <Button size="sm" variant="outline" disabled={busy} aria-expanded={!!folder}
         onClick={() => {
           if (!folder) return void load("/etc", true)
@@ -161,7 +189,9 @@ function ConfigBrowser({ vmid, instance }: { vmid: number, instance: string }) {
       </Button>
       {busy && <span role="status" className="ml-2 text-sm">{t("app.loading")}</span>}
       {failed && <p role="alert" className="text-sm text-destructive">{t("vmLxc.files.configError")}</p>}
-      {folder && <div className="rounded border bg-card p-3">
+  </>)
+
+  const browser = <div className="rounded border bg-card p-3">
         <p className="text-xs text-muted-foreground">{t("vmLxc.files.configHint")}</p>
         <div className="my-2 flex flex-wrap items-center gap-2">
           {folder !== "/etc" && <Button size="sm" variant="outline" disabled={busy}
@@ -183,26 +213,55 @@ function ConfigBrowser({ vmid, instance }: { vmid: number, instance: string }) {
         {noMatches && <span role="status" className="text-sm">{t("vmLxc.files.noMatches")}</span>}
         <div key={folder} className={noMatches ? "hidden" : "grid max-h-56 gap-1 overflow-auto sm:grid-cols-2 lg:grid-cols-3"}>
           {!entries.length && <span className="text-sm">{t("vmLxc.files.empty")}</span>}
-          {entries.map(entry => <button key={entry.name} disabled={busy} onClick={() => load(folder + "/" + entry.name, entry.directory)}
+          {entries.map(entry => <button key={entry.name} disabled={busy ||
+              (!entry.directory && files.length >= 8 && !files.some(f => f.path === folder + "/" + entry.name))}
+            onClick={() => load(folder + "/" + entry.name, entry.directory)}
             className="break-all rounded px-2 py-1 text-left font-mono text-xs hover:bg-muted">
             {entry.directory && <FolderOpen className="mr-2 inline h-4 w-4" />}{entry.name}{entry.directory && "/"}
           </button>)}
         </div>
-      </div>}
-      {file && <CopyEditor text={file.text} path={file.path} config={{
-        vmid, close: () => setFile(undefined),
-        save: async text => {
-          const body = JSON.stringify({ action: "save", path: file.path, instance, revision: file.revision, text })
-          const result = await fetchApi<ConfigFile & { backup: string }>(endpoint, { method: "POST", body })
-          setFile({ path: file.path, text: result.text, revision: result.revision })
-          return result.backup
-        },
-      }} />}
+      </div>
+
+  return (
+    <div className="space-y-2">
+      {toggle}
+      {folder && !active && browser}
+      {files.map(file => <CopyEditor key={file.path} text={file.text} path={file.path}
+        tabs={{ active: active === file.path, busy, controls: <>
+          <div className="flex flex-wrap gap-1">
+            {files.map(tab => <Button key={tab.path} size="sm" variant="outline"
+              className="h-auto max-w-full whitespace-normal break-all aria-pressed:border-blue-500 aria-pressed:bg-blue-500/10"
+              disabled={busy} aria-pressed={tab.path === active} onClick={() => setFile(tab)}>
+              {tab.path}
+            </Button>)}
+          </div>
+          <FolderPane count={files.length}>
+            {busy && <span role="status">{t("app.loading")}</span>}
+            {browser}
+          </FolderPane>
+          {failed && <p role="alert">{t("vmLxc.files.configError")}</p>}
+        </> }}
+        config={{
+          vmid, close: () => {
+            const remaining = files.filter(item => item !== file)
+            setFiles(remaining)
+            setFile(remaining.at(-1))
+          },
+          save: async text => {
+            const body = JSON.stringify({ action: "save", path: file.path, instance, revision: file.revision, text })
+            const result = await fetchApi<ConfigFile & { backup: string }>(endpoint, { method: "POST", body })
+            const saved = { path: file.path, text: result.text, revision: result.revision }
+            setFiles(previous => previous.map(item => item === file ? saved : item))
+            setFile(current => current === file ? saved : current)
+            return result.backup
+          },
+        }} />)}
     </div>
   )
 }
 
-function CopyEditor({ text, path, download, config }: {
+function CopyEditor({ text, path, download, config, tabs }: {
+  tabs?: { active: boolean, busy: boolean, controls: React.ReactNode }
   text: string, path: string, download?: (copy: string) => void,
   config?: { vmid: number, close: () => void, save: (text: string) => Promise<string> }
 }) {
@@ -246,6 +305,29 @@ function CopyEditor({ text, path, download, config }: {
   const at = matches[current]
   const selected = at === undefined || copy === undefined ? undefined : replaceInCopy(copy, find, replacement, at)
 
+  const [line, setLine] = useState("")
+  const lineCount = useMemo(() => copy?.split("\n").length ?? 0, [copy])
+  const validLine = /^[1-9][0-9]*$/.test(line) && Number(line) <= lineCount
+
+  function jump() {
+    const field = editor.current
+    if (!field || saving || !validLine) return
+    const index = Number(line) - 1
+    let start = 0
+    for (let i = 0; i < index; i++) start = field.value.indexOf("\n", start) + 1
+    replaced.current = undefined
+    setCurrent(-1)
+    // Keep the draft intact if the next keystroke inserts text.
+    field.focus()
+    field.setSelectionRange(start, start)
+    field.scrollLeft = 0
+    centerLine(field, index)
+  }
+
+  function centerLine(field: HTMLTextAreaElement, index: number) {
+    field.scrollTop = index * parseFloat(getComputedStyle(field).lineHeight) - field.clientHeight / 2
+  }
+
   function move(step: number, focus = true) {
     const field = editor.current
     if (!field || !matches.length) return
@@ -266,7 +348,7 @@ function CopyEditor({ text, path, download, config }: {
     document.body.append(measure)
     field.scrollLeft = measure.offsetWidth - field.clientWidth / 3
     measure.remove()
-    field.scrollTop = (prefix.split("\n").length - 1) * parseFloat(style.lineHeight) - field.clientHeight / 2
+    centerLine(field, prefix.split("\n").length - 1)
     setCurrent(index)
   }
 
@@ -278,9 +360,42 @@ function CopyEditor({ text, path, download, config }: {
     setCurrent(-1)
   }
 
+  // The modal keeps the guest selector and refresh controls out of reach.
+  // Browser navigation must also account for inactive, unsaved tabs.
+  const dirty = copy !== undefined && copy !== text
+  useEffect(() => {
+    if (!dirty && !saving) return
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault()
+      event.returnValue = true
+    }
+    window.addEventListener("beforeunload", warn)
+    return () => window.removeEventListener("beforeunload", warn)
+  }, [dirty, saving])
+
+  // The dialog unmounts between tabs. Keep the selection and viewport with
+  // this draft so a selected match stays visible when the user comes back.
+  const position = useRef<Pick<HTMLTextAreaElement,
+    "selectionStart" | "selectionEnd" | "selectionDirection" | "scrollTop" | "scrollLeft">>()
+  const rememberPosition = useMemo(() => (pane: HTMLDivElement | null) => {
+    const field = editor.current
+    if (!field) return
+    if (!pane) {
+      const { selectionStart, selectionEnd, selectionDirection, scrollTop, scrollLeft } = field
+      position.current = { selectionStart, selectionEnd, selectionDirection, scrollTop, scrollLeft }
+    } else if (position.current) {
+      const { selectionStart, selectionEnd, selectionDirection, scrollTop, scrollLeft } = position.current
+      field.setSelectionRange(selectionStart, selectionEnd, selectionDirection)
+      field.scrollTo(scrollLeft, scrollTop)
+    }
+  }, [])
+
+  // Keep the draft and revision in this editor only. Unmount its dialog
+  // while another file is active, and discard the state when the tab closes.
+  if (tabs && !tabs.active) return null
   return (
     <Dialog open={copy !== undefined} onOpenChange={open => {
-      if (saving) return
+      if (saving || tabs?.busy) return
       if (!open && copy !== text && !window.confirm(t("vmLxc.files.discard"))) return
       setComparing(false)
       if (!open && config) return config.close()
@@ -288,12 +403,17 @@ function CopyEditor({ text, path, download, config }: {
       setCurrent(-1)
       replaced.current = undefined
       setFind("")
+      setLine("")
       setReplacement("")
     }}>
       {!config && <DialogTrigger asChild>
         <Button size="sm" variant="outline" className="h-8">{t("vmLxc.files.editCopy")}</Button>
       </DialogTrigger>}
-      <DialogContent className="max-h-[95dvh] w-[96vw] max-w-3xl overflow-auto">
+      <DialogContent className={tabs
+        ? "max-h-[95dvh] w-[96vw] max-w-7xl grid-cols-1 overflow-auto lg:grid-cols-[minmax(16rem,28%)_minmax(0,1fr)]"
+        : "max-h-[95dvh] w-[96vw] max-w-3xl overflow-auto"}>
+        {tabs && <fieldset className="min-w-0 pr-5 lg:border-r lg:pr-4" disabled={saving}>{tabs.controls}</fieldset>}
+        <div className="grid grid-cols-1 min-w-0 content-start gap-4">
         <DialogTitle className="break-all pr-6">{path}</DialogTitle>
         <DialogDescription role={rejected ? "alert" : undefined} className={rejected ? "text-destructive" : undefined}>
           {t(config ? "vmLxc.files.configHint" : "vmLxc.files.copyHint")}
@@ -327,6 +447,18 @@ function CopyEditor({ text, path, download, config }: {
             {find && (!matches.length ? t("vmLxc.files.noMatches") : current >= 0 &&
               t("vmLxc.files.match", { current: current + 1, total: matches.length }))}
           </span>
+          <div className="flex items-center gap-1">
+            <Input className="w-24 bg-background" inputMode="numeric" autoComplete="off"
+              aria-label={t("vmLxc.files.goLine")} placeholder={`1–${lineCount}`} aria-invalid={!!line && !validLine}
+              disabled={saving} value={line} onChange={event => setLine(event.target.value)}
+              onKeyDown={event => {
+                if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+                  event.preventDefault()
+                  jump()
+                }
+              }} />
+            <Button variant="outline" disabled={saving || !validLine} onClick={jump}>{t("vmLxc.files.goLine")}</Button>
+          </div>
         </div>
         <div className={comparing ? "hidden" : "flex flex-wrap gap-2"}>
           <Input className="min-w-32 flex-1" value={replacement} onChange={e => setReplacement(e.target.value)}
@@ -357,9 +489,10 @@ function CopyEditor({ text, path, download, config }: {
             </pre>
           </div>
         )}
-        <div className={comparing ? "hidden" : "flex h-[42dvh] min-w-0 overflow-hidden rounded border font-mono text-sm leading-6"}>
+        <div ref={tabs && !comparing ? rememberPosition : undefined}
+          className={comparing ? "hidden" : "flex h-[42dvh] min-w-0 overflow-hidden rounded border font-mono text-sm leading-6"}>
           <pre aria-hidden ref={numbers} className="overflow-hidden bg-muted px-2 py-2 text-right text-muted-foreground">
-            {copy?.split("\n").map((_, i) => i + 1).join("\n")}
+            {Array.from({ length: lineCount }, (_, i) => i + 1).join("\n")}
           </pre>
           <div className="relative min-w-0 flex-1 overflow-hidden bg-background">
             <pre aria-hidden ref={paint} className="pointer-events-none absolute inset-0 whitespace-pre p-2 forced-colors:hidden">
@@ -390,7 +523,8 @@ function CopyEditor({ text, path, download, config }: {
             {t(comparing ? "vmLxc.files.editCopy" : "vmLxc.files.compare")}
           </Button>
           {download && <Button onClick={() => { if (copy !== undefined) download(copy) }}>{t("vmLxc.files.saveCopy")}</Button>}
-          {config && <Button disabled={saving || saveError || copy === text} onClick={save}>{t("actions.save")}</Button>}
+          {config && <Button disabled={saving || tabs?.busy || saveError || copy === text} onClick={save}>{t("actions.save")}</Button>}
+        </div>
         </div>
       </DialogContent>
     </Dialog>
