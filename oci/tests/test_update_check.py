@@ -144,6 +144,17 @@ class UpdateCheckTests(unittest.TestCase):
         self.sidecar(110)
         self.assertEqual([r['vmid'] for r in self.status()['available']], [110])
 
+    def test_changed_member_tag_invalidates_the_result_even_with_the_same_digest(self):
+        self.record(110, stack={'members': [{'vmid': 110}, {'vmid': 111}]})
+        self.record(111, reference='example/db:2', stack_member={'primary_vmid': 110})
+        member = {'installed_digest': OLD, 'image_reference': 'example/db:latest'}
+        self.sidecar(members={'111': member})
+        self.assertEqual(self.status()['unknown'], 1)
+        self.assertFalse(self.status()['available'])
+        member['image_reference'] = 'example/db:2'
+        self.sidecar(members={'111': member})
+        self.assertEqual(len(self.status()['available']), 1)
+
     def test_block_is_live_even_for_an_already_cached_stack_update(self):
         stack = {'members': [{'vmid': 110}, {'vmid': 111}]}
         self.record(110, stack=stack, deployment={'updates_blocked': True})

@@ -6931,8 +6931,6 @@ def _oci_image_versions(vmid, known: Optional[dict] = None, with_latest: bool = 
     except Exception:
         pass
     current_digest = result.get("installed_registry_digest") or installed_digest
-    same_installed = (known.get("installed_digest") == installed_digest
-                      and known.get("image_reference") == reference)
 
     def saved(reuse):
         if (reuse and known.get("latest_digest")
@@ -6965,7 +6963,20 @@ def _oci_image_versions(vmid, known: Optional[dict] = None, with_latest: bool = 
     # names only the digest says nothing about the major version the tag
     # serves now, so such an image is always read in full.
     postgres = getattr(module, "postgres_major", None)
-    database = bool(callable(postgres) and meta.get("installed_image") and postgres(meta["installed_image"]))
+    major = postgres(meta["installed_image"]) if callable(postgres) and meta.get("installed_image") else None
+    database = bool(major)
+    # A tag can change without changing the installed digest. Only a
+    # tracked release or the engine's PostgreSQL major tag may differ.
+    previous = known.get("image_reference") or known.get("latest_reference")
+    target = known.get("latest_reference")
+    if previous and previous != reference:
+        known = {}
+    elif target and target != reference and not known.get("latest_tag"):
+        major_tag = getattr(module, "postgres_major_reference", None)
+        if not database or not callable(major_tag) or major_tag(reference, major) != target:
+            known = {}
+    same_installed = (known.get("installed_digest") == installed_digest
+                      and known.get("image_reference") == reference)
     try:
         # An image that follows its versions is updated to its next release,
         # asked again on every check, as the update itself does.
@@ -6977,8 +6988,8 @@ def _oci_image_versions(vmid, known: Optional[dict] = None, with_latest: bool = 
             # The tag of the major version of the data, once the reference
             # moved to another one, is kept for the installed image; the
             # reference itself is checked for a move on every new image.
-            same_check = (same_installed and bool(known.get("latest_reference")) and not known.get("latest_tag")
-                          and known.get("latest_reference") != reference)
+            same_check = (database and same_installed and not known.get("latest_tag")
+                          and known.get("latest_reference") not in (None, reference))
             track = known["latest_reference"] if same_check else reference
             reuse = (same_installed and known.get("latest_reference") == track and not known.get("latest_tag")
                      and (same_check or not database))
@@ -7013,11 +7024,14 @@ def _oci_image_versions(vmid, known: Optional[dict] = None, with_latest: bool = 
         # A registry that does not answer says nothing new about the image:
         # what the last check found for this same image still stands.
         if known.get("installed_digest") == installed_digest and known.get("latest_digest"):
+            # The stack verdict includes dependencies. Their checks decide
+            # again whether the stack as a whole has an update.
+            available = known.get("image_update_available", known.get("update_available"))
             result.update(latest_digest=known.get("latest_digest"), latest_version=known.get("latest_version"),
                           latest_layers=known.get("latest_layers"), latest_reference=known.get("latest_reference"),
                           latest_tag=known.get("latest_tag"),
                           latest_image_created=known.get("latest_image_created"),
-                          update_available=known.get("update_available"), registry_retry=True)
+                          update_available=available, registry_retry=True)
             return result
         return {**result, **failure}
     # The release an update moves to is named by its tag.
@@ -7036,6 +7050,18 @@ def _oci_record_digest(record) -> Optional[str]:
     return str(image.get("manifest_digest") or "").strip() or None
 
 
+def _oci_checked_image_changed(record, saved) -> bool:
+    """A tag can change independently of the installed image digest."""
+    digest = _oci_record_digest(record)
+    if saved.get("installed_digest") and digest and digest != saved["installed_digest"]:
+        return True
+    try:
+        reference = record["template"]["container_contract"]["image"]["reference"]
+    except (KeyError, TypeError):
+        return False
+    return bool(saved.get("image_reference") and reference != saved["image_reference"])
+
+
 def _oci_state_current(vmid, state, record=None) -> bool:
     """Whether a saved check still describes what is installed. It compared
     the main image and, in a stack, the image of every member: an update that
@@ -7044,16 +7070,14 @@ def _oci_state_current(vmid, state, record=None) -> bool:
     if not isinstance(state, dict) or not state.get("checked_at"):
         return True
     record = _read_oci_record(vmid) if record is None else record
-    current = _oci_record_digest(record)
-    if state.get("installed_digest") and current and current != state["installed_digest"]:
+    if _oci_checked_image_changed(record, state):
         return False
     members = state.get("members") if isinstance(state.get("members"), dict) else {}
     for member in _oci_stack_members(record):
         saved = members.get(str(member))
         if not isinstance(saved, dict) or not saved.get("installed_digest"):
             continue
-        now = _oci_record_digest(_read_oci_record(member))
-        if now and now != saved["installed_digest"]:
+        if _oci_checked_image_changed(_read_oci_record(member), saved):
             return False
     return True
 
@@ -7107,8 +7131,11 @@ def _oci_with_members(vmid, record, result: dict, known: dict) -> dict:
         # A member whose image could not be checked keeps the stack from
         # being called up to date; the error names that member.
         result.update(error=failed["error"], failed_member=failed["member"],
-                      registry_retry=bool(failed.get("registry_retry")),
                       update_available=None if failed.get("registry_retry") else False)
+    # A cached answer or a different member's update can hide a transient error.
+    # The main container owns the retry for every image of the stack.
+    if any(item.get("registry_retry") for item in checked.values()):
+        result["registry_retry"] = True
     return result
 
 

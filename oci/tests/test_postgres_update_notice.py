@@ -45,6 +45,7 @@ def versions(registry, known=None, installed_major=18):
                              resolve_candidate_metadata=registry.resolve_candidate_metadata,
                              same_major_reference=state.same_major_reference,
                              postgres_major=state.postgres_major,
+                             postgres_major_reference=state.postgres_major_reference,
                              same_image=lambda candidate, installed: candidate["manifest_digest"] == installed.get("manifest_digest"))
     meta = {"image_reference": "postgres:latest", "installed_digest": INSTALLED, "architecture": "amd64",
             "installed_image": image(INSTALLED, installed_major, f"{installed_major}.6")}
