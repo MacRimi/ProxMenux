@@ -138,14 +138,16 @@ def _console_config():
     return config if isinstance(config, dict) else None
 
 
-def _finish_channel_change(source, target, version, preferences, before):
-    if source == target or active_channel() != target or _read_version(target) != version:
+def _finish_channel_change(source, target, preferences, before):
+    # The settings follow the installed channel, whichever version it brought.
+    if source == target or active_channel() != target:
         return
     config = _console_config()
     if target == 'stable':
         # Match set_stable_release_config in the console.
         keys = ('beta_program', 'beta_version', 'install_branch')
-        if config is None or before is None or any(config.get(key) != before.get(key) for key in keys):
+        # The installer replaces a corrupt file with one without these keys.
+        if config is None or any(config.get(key) != (before or {}).get(key) for key in keys):
             raise RuntimeError('Release settings changed or unreadable during installation')
         if config:
             for key in keys:
@@ -191,7 +193,7 @@ def install(source, installed, target, version):
         except subprocess.CalledProcessError:
             # The installer can fail after replacing the version files.
             try:
-                _finish_channel_change(source, target, version, preferences, before)
+                _finish_channel_change(source, target, preferences, before)
             except (OSError, ValueError, RuntimeError) as error:
                 print(error, file=sys.stderr)
                 if target == 'stable':
@@ -206,7 +208,7 @@ def install(source, installed, target, version):
     # The installer can return zero after a Monitor installation warning.
     # Settings follow the installed channel even when the Monitor did not start.
     try:
-        _finish_channel_change(source, target, version, preferences, before)
+        _finish_channel_change(source, target, preferences, before)
     finally:
         _recover_if_stopped()
     if previous == _monitor_id():

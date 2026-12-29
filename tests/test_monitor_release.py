@@ -210,13 +210,19 @@ class ReleaseTest(unittest.TestCase):
         release.install('stable', '1.3.0', 'stable', '1.3.2')
         self._assert_beta_removed(config)
 
-    def test_a_different_stable_version_does_not_remove_beta_settings(self):
-        config = self._leave_beta(active='active')
-        before = config.read_bytes()
-        with self.assertRaisesRegex(RuntimeError, 'does not match'):
-            release.install('beta', '1.3.1', 'stable', '1.3.2')
-        self.assertEqual(config.read_bytes(), before)
-        self.assertTrue((self.root / 'monitor-releases.json').exists())
+    def test_a_different_stable_version_still_removes_beta_settings(self):
+        for status, error in ((0, RuntimeError), (42, subprocess.CalledProcessError)):
+            with self.subTest(status=status):
+                config = self._leave_beta(active='active', status=status)
+                with self.assertRaises(error):
+                    release.install('beta', '1.3.1', 'stable', '1.3.2')
+                self._assert_beta_removed(config)
+
+    def test_a_corrupt_configuration_replaced_by_the_installer_is_accepted(self):
+        config = self._leave_beta(active='active', after=lambda: config.write_text('{"other": 123}'))
+        config.write_text('{')
+        release.install('beta', '1.3.1', 'stable', '1.3.0')
+        self.assertEqual(json.loads(config.read_text()), {'other': 123})
 
     def test_preferences_already_saved_on_the_new_channel_survive(self):
         def save():
