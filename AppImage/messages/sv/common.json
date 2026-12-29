@@ -3085,6 +3085,12 @@
         "node_disconnect": "Kontakt med nod förlorad",
         "node_reconnect": "Kontakt med nod återställd",
         "system_startup": "Systemstartrapport",
+        "ups_onbatt": "UPS på batteridrift",
+        "ups_online": "UPS åter på nätdrift",
+        "ups_lowbatt": "Låg batterinivå i UPS",
+        "ups_commbad": "Förlorad kontakt med UPS",
+        "ups_replbatt": "UPS-batteriet behöver bytas",
+        "ups_fsd": "UPS rapporterar pågående tvångsavstängning",
         "system_shutdown": "Systemet stängs av",
         "system_reboot": "Systemet startar om",
         "system_restore_completed": "Värdåterställning slutförd",
@@ -9105,6 +9111,36 @@
           "body": "{summary}",
           "label": "Systemstartrapport"
         },
+        "ups_onbatt": {
+          "title": "{hostname}: UPS på batteridrift",
+          "body": "Enhet · {ups}{battery}",
+          "label": "UPS på batteridrift"
+        },
+        "ups_online": {
+          "title": "{hostname}: UPS åter på nätdrift",
+          "body": "Enhet · {ups}{battery}",
+          "label": "UPS åter på nätdrift"
+        },
+        "ups_lowbatt": {
+          "title": "{hostname}: Låg batterinivå i UPS",
+          "body": "Enhet · {ups}{battery}",
+          "label": "Låg batterinivå i UPS"
+        },
+        "ups_commbad": {
+          "title": "{hostname}: Förlorad kontakt med UPS",
+          "body": "Enhet · {ups}{battery}",
+          "label": "Förlorad kontakt med UPS"
+        },
+        "ups_replbatt": {
+          "title": "{hostname}: UPS-batteriet behöver bytas",
+          "body": "Enhet · {ups}{battery}",
+          "label": "UPS-batteriet behöver bytas"
+        },
+        "ups_fsd": {
+          "title": "{hostname}: UPS rapporterar pågående tvångsavstängning",
+          "body": "Enhet · {ups}{battery}",
+          "label": "UPS rapporterar pågående tvångsavstängning"
+        },
         "system_shutdown": {
           "title": "{hostname}: Systemet stängs av",
           "body": "Noden stängs av.\n{reason}",
@@ -9561,6 +9597,10 @@
       },
       "temperature": {
         "sampleSpan": "De höga mätvärdena sträcker sig över {duration}."
+      },
+      "ups": {
+        "charge": "Batteriladdning: {percent} %",
+        "runtime": "Beräknad drifttid: {minutes} min"
       },
       "backup": {
         "unconfirmedTitle": "{hostname}: säkerhetskopians resultat obekräftat",

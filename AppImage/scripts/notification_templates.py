@@ -631,6 +631,20 @@ def _format_system_startup(data: Dict[str, Any], language: str = 'en') -> Tuple[
     return title, '\n'.join(parts)
 
 
+def _format_ups_event(data: Dict[str, Any], language: str = 'en') -> Tuple[str, str]:
+    """Add the battery charge and the remaining minutes, when they were read."""
+    template = f"templates.{data['ups_event']}"
+    battery = ''
+    if 'battery_charge' in data:
+        battery += ' · ' + runtime_message('ups.charge', language, percent=data['battery_charge'])
+    if 'battery_runtime' in data:
+        battery += ' · ' + runtime_message('ups.runtime', language, minutes=data['battery_runtime'] // 60)
+    return (
+        runtime_message(f'{template}.title', language, hostname=data.get('hostname') or _get_hostname()),
+        runtime_message(f'{template}.body', language, ups=data.get('ups', ''), battery=battery),
+    )
+
+
 def _format_app_update_available(data: Dict[str, Any],
                                  language: str = 'en') -> Tuple[str, str]:
     """Render one app update or a scheduled multi-app summary."""
@@ -1391,6 +1405,54 @@ TEMPLATES = {
         'group': 'services',
         'default_enabled': True,
         'formatter': '_format_system_startup',
+    },
+    'ups_onbatt': {
+        'title': '{hostname}: UPS on battery',
+        'body': 'Device · {ups}{battery}',
+        'label': 'UPS on battery',
+        'group': 'services',
+        'default_enabled': True,
+        'formatter': '_format_ups_event',
+    },
+    'ups_online': {
+        'title': '{hostname}: UPS back on line power',
+        'body': 'Device · {ups}{battery}',
+        'label': 'UPS back on line power',
+        'group': 'services',
+        'default_enabled': True,
+        'formatter': '_format_ups_event',
+    },
+    'ups_lowbatt': {
+        'title': '{hostname}: UPS battery low',
+        'body': 'Device · {ups}{battery}',
+        'label': 'UPS battery low',
+        'group': 'services',
+        'default_enabled': True,
+        'formatter': '_format_ups_event',
+    },
+    'ups_commbad': {
+        'title': '{hostname}: UPS communication lost',
+        'body': 'Device · {ups}{battery}',
+        'label': 'UPS communication lost',
+        'group': 'services',
+        'default_enabled': True,
+        'formatter': '_format_ups_event',
+    },
+    'ups_replbatt': {
+        'title': '{hostname}: UPS battery replacement needed',
+        'body': 'Device · {ups}{battery}',
+        'label': 'UPS battery replacement needed',
+        'group': 'services',
+        'default_enabled': True,
+        'formatter': '_format_ups_event',
+    },
+    'ups_fsd': {
+        'title': '{hostname}: UPS forced shutdown in progress',
+        'body': 'Device · {ups}{battery}',
+        'label': 'UPS forced shutdown in progress',
+        'group': 'services',
+        'default_enabled': True,
+        'formatter': '_format_ups_event',
     },
     'system_shutdown': {
         'title': '{hostname}: System shutting down',

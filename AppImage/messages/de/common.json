@@ -3085,6 +3085,12 @@
         "node_disconnect": "Kontakt zu Knoten verloren",
         "node_reconnect": "Kontakt zu Knoten wiederhergestellt",
         "system_startup": "Systemstartbericht",
+        "ups_onbatt": "USV im Batteriebetrieb",
+        "ups_online": "USV wieder im Netzbetrieb",
+        "ups_lowbatt": "USV-Batteriestand niedrig",
+        "ups_commbad": "Verbindung zur USV verloren",
+        "ups_replbatt": "USV-Batterie muss ersetzt werden",
+        "ups_fsd": "USV meldet erzwungenes Herunterfahren",
         "system_shutdown": "System wird runtergefahren",
         "system_reboot": "Systemneustart",
         "system_restore_completed": "Host-Wiederherstellung abgeschlossen",
@@ -9105,6 +9111,36 @@
           "body": "{summary}",
           "label": "Systemstartbericht"
         },
+        "ups_onbatt": {
+          "title": "{hostname}: USV im Batteriebetrieb",
+          "body": "Gerät · {ups}{battery}",
+          "label": "USV im Batteriebetrieb"
+        },
+        "ups_online": {
+          "title": "{hostname}: USV wieder im Netzbetrieb",
+          "body": "Gerät · {ups}{battery}",
+          "label": "USV wieder im Netzbetrieb"
+        },
+        "ups_lowbatt": {
+          "title": "{hostname}: USV-Batteriestand niedrig",
+          "body": "Gerät · {ups}{battery}",
+          "label": "USV-Batteriestand niedrig"
+        },
+        "ups_commbad": {
+          "title": "{hostname}: Verbindung zur USV verloren",
+          "body": "Gerät · {ups}{battery}",
+          "label": "Verbindung zur USV verloren"
+        },
+        "ups_replbatt": {
+          "title": "{hostname}: USV-Batterie muss ersetzt werden",
+          "body": "Gerät · {ups}{battery}",
+          "label": "USV-Batterie muss ersetzt werden"
+        },
+        "ups_fsd": {
+          "title": "{hostname}: USV meldet erzwungenes Herunterfahren",
+          "body": "Gerät · {ups}{battery}",
+          "label": "USV meldet erzwungenes Herunterfahren"
+        },
         "system_shutdown": {
           "title": "{hostname}: System wird heruntergefahren",
           "body": "Der Knoten wird heruntergefahren.\n{reason}",
@@ -9561,6 +9597,10 @@
       },
       "temperature": {
         "sampleSpan": "Die hohen Messwerte erstrecken sich über {duration}."
+      },
+      "ups": {
+        "charge": "Batterieladung: {percent} %",
+        "runtime": "Geschätzte Restlaufzeit: {minutes} Min"
       },
       "backup": {
         "unconfirmedTitle": "{hostname}: Backup-Ergebnis nicht bestätigt",

@@ -3238,6 +3238,12 @@
         "node_disconnect": "Stratený kontakt s uzlom",
         "node_reconnect": "Kontakt s uzlom obnovený",
         "system_startup": "Súhrn po spustení systému",
+        "ups_onbatt": "UPS je napájaný z batérie",
+        "ups_online": "UPS je opäť napájaný zo siete",
+        "ups_lowbatt": "Slabá batéria UPS",
+        "ups_commbad": "Strata komunikácie s UPS",
+        "ups_replbatt": "Batériu UPS je potrebné vymeniť",
+        "ups_fsd": "UPS hlási prebiehajúce nútené vypnutie",
         "system_shutdown": "Systém sa vypína",
         "system_reboot": "Systém sa reštartuje",
         "system_restore_completed": "Obnova servera bola dokončená",
@@ -9256,6 +9262,36 @@
           "body": "{summary}",
           "label": "Súhrn po spustení systému"
         },
+        "ups_onbatt": {
+          "title": "{hostname}: UPS je napájaný z batérie",
+          "body": "Zariadenie · {ups}{battery}",
+          "label": "UPS je napájaný z batérie"
+        },
+        "ups_online": {
+          "title": "{hostname}: UPS je opäť napájaný zo siete",
+          "body": "Zariadenie · {ups}{battery}",
+          "label": "UPS je opäť napájaný zo siete"
+        },
+        "ups_lowbatt": {
+          "title": "{hostname}: Slabá batéria UPS",
+          "body": "Zariadenie · {ups}{battery}",
+          "label": "Slabá batéria UPS"
+        },
+        "ups_commbad": {
+          "title": "{hostname}: Strata komunikácie s UPS",
+          "body": "Zariadenie · {ups}{battery}",
+          "label": "Strata komunikácie s UPS"
+        },
+        "ups_replbatt": {
+          "title": "{hostname}: Batériu UPS je potrebné vymeniť",
+          "body": "Zariadenie · {ups}{battery}",
+          "label": "Batériu UPS je potrebné vymeniť"
+        },
+        "ups_fsd": {
+          "title": "{hostname}: UPS hlási prebiehajúce nútené vypnutie",
+          "body": "Zariadenie · {ups}{battery}",
+          "label": "UPS hlási prebiehajúce nútené vypnutie"
+        },
         "system_shutdown": {
           "title": "{hostname}: Systém sa vypína",
           "body": "Uzol sa vypína.\n{reason}",
@@ -9712,6 +9748,10 @@
       },
       "temperature": {
         "sampleSpan": "Vysoké vzorky pokrývajú interval {duration}."
+      },
+      "ups": {
+        "charge": "Nabitie batérie: {percent} %",
+        "runtime": "Odhadovaná výdrž: {minutes} min"
       },
       "backup": {
         "unconfirmedTitle": "{hostname}: Výsledok zálohovania nepotvrdený",
