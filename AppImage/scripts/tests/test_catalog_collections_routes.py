@@ -270,6 +270,38 @@ class CollectionRoutes(unittest.TestCase):
             self.assertEqual(put(add="oci:e").status_code, 409)
             self.assertEqual([row["status"] for row in put(check=True).json["entries"]], ["unavailable"] * 4)
 
+    def test_swap_only_current_neighbors_of_one_owner_and_mode(self):
+        alice, bob = self.add_user("alice"), self.add_user("bob")
+        path = "/api/catalog/collections/install-later"
+
+        def put(**payload):
+            return self.call("PUT", path, alice, json=payload)
+
+        def plan(keys):
+            return {"items": [{"key": k, "status": "needs_input",
+                               "queue_modes": ["custom", "unattended"]} for k in keys]}
+
+        with mock.patch("catalog_tab.oci_install_plan", side_effect=plan) as inspect:
+            put(add="oci:a")
+            put(add="oci:b", mode="unattended")
+            rows = put(add_many=["oci:c", "oci:d"]).json["entries"]
+            a, b, c, d = [row["id"] for row in rows]
+            inspect.reset_mock()
+            for pair in ([True, c], [c, c], [], "ac", [a], [a, b, c]):
+                self.assertEqual(put(swap=pair).status_code, 400)
+            for pair in ([a, b], [a, d], [c, a]):
+                self.assertEqual(put(swap=pair).status_code, 409)
+            self.assertEqual(self.call("PUT", path, bob, json={"swap": [a, c]}).status_code, 409)
+            self.assertEqual(put(swap=[a, c]).status_code, 200)
+            self.assertEqual(put(swap=[a, c]).status_code, 409)
+            inspect.assert_not_called()
+            self.assertEqual(put(check=True).json["entries"], [rows[i] for i in (2, 1, 0, 3)])
+            put(remove=c)
+            updated = put(add="oci:c").json["entries"]
+            self.assertEqual([r["id"] for r in updated[:-1]], [b, a, d])
+            self.assertGreater(updated[-1]["id"], d)
+            self.assertEqual(put(swap=[c, a]).status_code, 409)
+
     def test_install_later_rejects_stale_refresh_and_preserves_a_re_added_entry(self):
         alice = self.add_user("alice")
         path = "/api/catalog/collections/install-later"

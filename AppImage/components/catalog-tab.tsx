@@ -10,7 +10,7 @@
 // of the signed-in account (catalog_collections.py keeps them).
 
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react"
-import { ArrowLeft, BadgeCheck, Bookmark, Check, ChevronLeft, Container, Server, ChevronRight, ExternalLink, Loader2, Pencil, Plus, Search, Settings2, Trash2, X } from "lucide-react"
+import { ArrowDown, ArrowLeft, ArrowUp, BadgeCheck, Bookmark, Check, ChevronLeft, Container, Server, ChevronRight, ExternalLink, Loader2, Pencil, Plus, Search, Settings2, Trash2, X } from "lucide-react"
 import { fetchApi } from "../lib/api-config"
 import { useI18n, useT } from "../lib/i18n/provider"
 import { useAccess, type Capabilities } from "../lib/access"
@@ -297,7 +297,7 @@ interface QueueEntry {
   status?: "needs_input" | "unavailable" | "duplicate"
 }
 
-type QueueAction = { add_many: string[] } | { add: string; mode: QueueMode } | { remove: number } | { check: true }
+type QueueAction = { swap: [number, number] } | { add_many: string[] } | { add: string; mode: QueueMode } | { remove: number } | { check: true }
 
 function useInstallLater(enabled: boolean, reviewing: boolean, inTerminal: boolean) {
   const [entries, setEntries] = useState<QueueEntry[]>([])
@@ -321,16 +321,16 @@ function useInstallLater(enabled: boolean, reviewing: boolean, inTerminal: boole
       })
       if (pending.current !== operation) return null
       if (operation.signal.aborted || !Array.isArray(result.entries)) throw Error()
-      // Removal does not need a healthy inventory. Keep the last checked
+      // Removing or reordering does not need a healthy inventory. Keep the last checked
       // status for identical rows only. Starting always runs another check.
-      setEntries(previous => action && "remove" in action
+      setEntries(previous => action && ("remove" in action || "swap" in action)
         ? result.entries.map(row => previous.find(old => old.id === row.id && old.item_key === row.item_key && old.mode === row.mode) ?? row)
         : result.entries)
       return result.entries
     } catch (reason) {
       if (pending.current !== operation) return null
       const code = (reason as { body?: { error?: string } })?.body?.error
-      setError(code === "not_installable" ? "unavailable" : code === "too_many_items" ? "full" : "failed")
+      setError(code === "queue_changed" ? "changed" : code === "not_installable" ? "unavailable" : code === "too_many_items" ? "full" : "failed")
       // A mutation may have succeeded despite a lost response. Resync the
       // list without retrying the write or opening an installer.
       if (action && !operation.signal.aborted) {
@@ -385,7 +385,7 @@ function QueueError({ queue }: { queue: InstallQueue }) {
   if (!queue.error) return null
   return (
     <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-destructive">
-      {t(queue.error === "full" ? "catalog.later.full" : queue.error === "unavailable" ? "catalog.later.unavailable" : "catalog.later.failed")}
+      {t(queue.error === "changed" ? "catalog.later.changed" : queue.error === "full" ? "catalog.later.full" : queue.error === "unavailable" ? "catalog.later.unavailable" : "catalog.later.failed")}
       <Button type="button" size="sm" variant="outline" disabled={queue.busy}
         onClick={() => void queue.request({ check: true })}>{t("actions.retry")}</Button>
     </div>
@@ -638,6 +638,18 @@ function InstallerQueue({ queue, items, onRun }: {
                     {!ready(entry) && !busy && !queue.error &&
                       <p className="m-0 text-xs text-muted-foreground">{t("catalog.later.unavailable")}</p>}
                   </div>
+                  {rows.length > 1 && <div className="flex">
+                    <Button type="button" size="icon" variant="ghost" disabled={busy || index === 0}
+                      aria-label={`${t("pveAccounts.moveUp")} · ${item?.name ?? entry.item_key}`}
+                      onClick={() => void queue.request({ swap: [rows[index - 1].id, entry.id] })}>
+                      <ArrowUp className="h-4 w-4" />
+                    </Button>
+                    <Button type="button" size="icon" variant="ghost" disabled={busy || index === rows.length - 1}
+                      aria-label={`${t("pveAccounts.moveDown")} · ${item?.name ?? entry.item_key}`}
+                      onClick={() => void queue.request({ swap: [entry.id, rows[index + 1].id] })}>
+                      <ArrowDown className="h-4 w-4" />
+                    </Button>
+                  </div>}
                   <Button type="button" size="sm" variant="ghost" disabled={busy}
                     onClick={() => void queue.request({ remove: entry.id })}>{t("catalog.later.remove")}</Button>
                 </div>

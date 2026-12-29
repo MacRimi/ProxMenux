@@ -408,7 +408,7 @@ function queueFixture(fetchApi) {
   let stateIndex, refIndex, effectIndex
   const scope = {
     React: { createElement: (type, props, ...children) => ({ type, props: { ...props, children } }) },
-    Button: 'Button', QueueError: 'QueueError', ItemIcon: 'ItemIcon', Check: 'Check',
+    ArrowUp: 'ArrowUp', ArrowDown: 'ArrowDown', Button: 'Button', QueueError: 'QueueError', ItemIcon: 'ItemIcon', Check: 'Check',
     InstalledOciContext: {}, useContext: () => ({ status: new Set() }),
     useT: () => key => key, fetchApi, window, document: new EventTarget(), AbortController, URLSearchParams,
     useState(initial) {
@@ -534,6 +534,21 @@ function queueButtons(view, label) {
   visit(view)
   return buttons
 }
+
+test('moving an app sends only the ordered neighbors of its own mode', () => {
+  const entries = ['a', 'b', 'c'].map((slug, id) => ({
+    id: id + 1, item_key: 'oci:' + slug, mode: id % 2 ? 'custom' : 'unattended', status: 'needs_input',
+  }))
+  const f = queueFixture()
+  const calls = []
+  const view = f.queue({ entries, request: action => calls.push(JSON.stringify(action)) }, assert.fail)
+  const controls = queueButtons(view).filter(x => x.props['aria-label']?.startsWith('pveAccounts.move'))
+  assert.deepEqual(controls.map(x => x.props.disabled), [true, false, false, true])
+  controls[1].props.onClick()
+  controls[2].props.onClick()
+  assert.deepEqual(calls, ['{"swap":[1,3]}', '{"swap":[1,3]}'])
+  f.close()
+})
 
 test('install all and each section preserve order and reject stale batches', async () => {
   const entries = ['a', 'b', 'c', 'd'].map((slug, id) => ({

@@ -133,6 +133,12 @@ def create_tables(cursor):
         )
     ''')
     cursor.execute('''
+        CREATE TABLE IF NOT EXISTS catalog_install_order (
+            entry_id INTEGER PRIMARY KEY REFERENCES catalog_install_later(id) ON DELETE CASCADE,
+            position INTEGER NOT NULL
+        )
+    ''')
+    cursor.execute('''
         CREATE TABLE IF NOT EXISTS catalog_collection_items (
             collection_id INTEGER NOT NULL,
             item_key TEXT NOT NULL,
@@ -415,9 +421,32 @@ def set_item(owner, collection_id, item_key, present):
 
 
 def _queue_rows(conn, owner):
-    # The monotonic id preserves insertion order even within the same second.
-    return [dict(row) for row in conn.execute(
-        "SELECT id, item_key, mode FROM catalog_install_later WHERE owner = ? ORDER BY id", (owner,))]
+    # New entries follow all existing positions. Moving a row never changes
+    # its identity or the order of the other installation mode.
+    return [dict(row) for row in conn.execute("""
+        SELECT id, item_key, mode FROM catalog_install_later
+        LEFT JOIN catalog_install_order ON entry_id = id
+        WHERE owner = ? ORDER BY COALESCE(position, id)
+    """, (owner,))]
+
+
+def _swap_neighbors(owner, pair):
+    if (not isinstance(pair, list) or len(pair) != 2 or pair[0] == pair[1]
+            or any(type(i) is not int or not 1 <= i < 2**63 for i in pair)):
+        raise CollectionError("invalid_item")
+    with _connection() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        rows = conn.execute("""
+            SELECT id, mode, COALESCE(position, id) AS slot FROM catalog_install_later
+            LEFT JOIN catalog_install_order ON entry_id = id
+            WHERE owner = ? ORDER BY mode, slot
+        """, (owner,)).fetchall()
+        for first, second in zip(rows, rows[1:]):
+            if first["mode"] == second["mode"] and [first["id"], second["id"]] == pair:
+                conn.executemany("INSERT OR REPLACE INTO catalog_install_order VALUES (?, ?)",
+                                 [(pair[0], second["slot"]), (pair[1], first["slot"])])
+                return _queue_rows(conn, owner)
+        raise CollectionError("queue_changed", 409)
 
 
 def install_queue(owner):
@@ -429,6 +458,9 @@ def update_install_queue(owner, payload):
     """Review only this account's OCI selections on the local node. Never run
     a command or store wizard answers here. The terminal starts separately."""
     import catalog_tab
+
+    if set(payload) == {"swap"}:
+        return _swap_neighbors(owner, payload["swap"])
 
     if set(payload) == {"remove"}:
         entry_id = payload["remove"]
