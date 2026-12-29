@@ -287,6 +287,21 @@ class ActivePayloadTests(unittest.TestCase):
         self.assertEqual(db.emitted, [])
         self.assertEqual(db.resolved[0][0][0], 'cpu_temperature')
 
+    def test_a_hot_sample_breaks_temperature_recovery(self):
+        for values in ((78., 79., 85.), (78., 85., 79.)):
+            with self.subTest(values=values):
+                history = [{'time': t, 'value': v} for t, v in zip((99970, 99985, 100000), values)]
+                pending, db = temperature_case(history, active=True)
+                self.assertEqual(pending['status'], 'WARNING')
+                self.assertEqual((db.emitted, db.resolved), ([], []))
+
+        # Once the hot sample leaves the recovery window, 80°C counts as normal.
+        history = [{'time': t, 'value': v} for t, v in ((99969, 85.), (99984, 79.), (99999, 80.))]
+        recovered, db = temperature_case(history, active=True)
+        self.assertEqual(recovered['status'], 'OK')
+        self.assertEqual(len(db.resolved), 1)
+        self.assertEqual(db.emitted, [])
+
     def test_temperature_record_queue_and_english_render_use_measured_sensor(self):
         record = produced_temperature()
         self.assertIn('sensor', record['reason'].lower())

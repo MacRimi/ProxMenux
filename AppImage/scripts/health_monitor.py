@@ -1551,12 +1551,10 @@ class HealthMonitor:
                 # Check if temperature >80°C for more than 3 minutes (180 seconds)
                 high_temp_samples = [entry for entry in recent if entry['value'] > 80]
                 
-                # Check if temperature ≤80°C for last 30 seconds (recovery)
-                recovery_samples = [
-                    entry for entry in recent
-                    if entry['value'] <= 80 and current_time - entry['time'] <= 30
-                ]
-                
+                # Keep hot readings in the recovery window. Counting only
+                # cool ones could clear the alert even when the latest is hot.
+                recovery_samples = [entry for entry in recent if current_time - entry['time'] <= 30]
+
                 # The readings above 80°C must cover the 3 minutes, give or take
                 # the reading on its edge, with none below it in between: a
                 # few hot readings now and then are not a sustained high
@@ -1590,7 +1588,8 @@ class HealthMonitor:
                             'temperature_detail_kind': 'high_samples_span',
                         }
                     )
-                elif len(recovery_samples) >= vital_signs.samples_for(30, vital_signs.TEMPERATURE_INTERVAL):
+                elif (len(recovery_samples) >= vital_signs.samples_for(30, interval)
+                      and all(entry['value'] <= 80 for entry in recovery_samples)):
                     # Temperature has been ≤80°C for 30 seconds - clear the error
                     status = 'OK'
                     reason = None

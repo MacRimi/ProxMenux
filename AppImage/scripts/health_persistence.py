@@ -1450,7 +1450,8 @@ class HealthPersistence:
                           AND acknowledged = 0 AND last_seen < ?
                     ''', (now_iso, stale_logs_cutoff))
 
-                    # 2. CPU: Auto-resolve if CPU is normal (<75%)
+                    # 2. CPU: Auto-resolve if CPU is normal (<75%). The temperature
+                    # check closes its own warning, whatever the CPU usage.
                     if current_cpu < 75:
                         stale_cpu_cutoff = (now - timedelta(minutes=5)).isoformat()
                         cursor.execute('''
@@ -1458,6 +1459,7 @@ class HealthPersistence:
                             WHERE (category = 'cpu' OR category = 'temperature')
                               AND resolved_at IS NULL AND acknowledged = 0
                               AND last_seen < ?
+                              AND error_key != 'cpu_temperature'
                               AND (error_key LIKE 'cpu_%' OR reason LIKE '%CPU%')
                         ''', (now_iso, stale_cpu_cutoff))
 
