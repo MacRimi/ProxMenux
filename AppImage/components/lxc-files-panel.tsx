@@ -280,6 +280,19 @@ function CopyEditor({ text, path, download, config, tabs }: {
     setCurrent(-1)
   }
 
+  // The modal keeps the guest selector and refresh controls out of reach.
+  // Browser navigation must also account for inactive, unsaved tabs.
+  const dirty = copy !== undefined && copy !== text
+  useEffect(() => {
+    if (!dirty && !saving) return
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault()
+      event.returnValue = true
+    }
+    window.addEventListener("beforeunload", warn)
+    return () => window.removeEventListener("beforeunload", warn)
+  }, [dirty, saving])
+
   // Keep the draft and revision in this editor only. Unmount its dialog
   // while another file is active, and discard the state when the tab closes.
   if (tabs && !tabs.active) return null

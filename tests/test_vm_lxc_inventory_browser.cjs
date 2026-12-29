@@ -84,6 +84,7 @@ let lxcCreateStatus = "not_submitted"
 let lxcDownloaded = false
 let backupInventory
 const backupRequests = []
+let filesPageInventory
 let accessMode = "password"
 let isAdmin = true
 let sessionId
@@ -124,6 +125,11 @@ async function respond({ requestId, request }) {
     requestId, responseCode, body: Buffer.from(value).toString("base64"),
     responseHeaders: [{ name: "Content-Type", value: contentType }],
   })
+  if (filesPageInventory && url.origin === origin && url.pathname === "/api/vms") {
+    assert.equal(request.method, "GET")
+    if (filesPageInventory === "failed") return reply(503, '{"error":"private detail"}', "application/json")
+    return reply(200, JSON.stringify(filesPageInventory), "application/json")
+  }
   if (backupInventory && url.origin === origin && url.pathname === "/api/vms/100/backups") {
     assert.equal(request.method, "GET")
     backupRequests.push(url.searchParams.get("fresh"))
@@ -510,7 +516,7 @@ async function respond({ requestId, request }) {
   const guestId = /^\/api\/vms\/(\d+)$/.exec(url.pathname)?.[1]
   const guest = guests.find(item => String(item.vmid) === guestId)
   const data = {
-    "/api/auth/status": { auth_configured: true, auth_enabled: ["password", "proxmox"].includes(accessMode),
+    "/api/auth/status": { product: "pve", auth_configured: true, auth_enabled: ["password", "proxmox"].includes(accessMode),
       authenticated: ["password", "proxmox"].includes(accessMode), access_mode: accessMode,
       capabilities: accessMode === "read_only"
         ? { admin: false, guests: false, terminal: false, backup: false, update: false, execute: false, view: true }
@@ -1118,6 +1124,69 @@ async function verifyFilePreview() {
   await send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 })
   await waitFor(`!${firewallDialog}`)
   console.log("LXC files: read-only syntax, severity, optional bounded follow, pause and identity change")
+}
+
+async function verifyFilesPage() {
+  const link = `document.querySelector('a[href="/?view=lxc-files"]')`
+  const picker = labelled("Choose a running LXC")
+  const button = name => `[...document.querySelectorAll("button")].find(el => el.textContent.trim() === ${JSON.stringify(name)})`
+  const draft = labelled("Edit copy")
+  const guarded = "(!window.dispatchEvent(new Event('beforeunload', { cancelable: true })))"
+  const escape = () => send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 })
+  const before = fileReads.length
+  const actions = configRequests.length
+  filesPageInventory = [...guests, { ...guests[0], vmid: 350, status: "stopped" }]
+  assert.equal(await evaluate(`${link}.textContent.trim()`), "LXC file explorer")
+  await click(link)
+  await waitFor(`Boolean(${picker}) && !${picker}.disabled`)
+  assert.equal(fileReads.length, before)
+  await evaluate(`(${picker}).dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true}))`)
+  const options = `[...document.querySelectorAll('[role=option]')]`
+  await waitFor(`${options}.length === 2`)
+  assert.deepEqual(await evaluate(`${options}.map(el => el.textContent.trim())`),
+    ["Choose a running LXC", "100 · demo-container-with-a-long-name"])
+  await click(`${options}[1]`)
+  await waitFor(`Boolean(${button("Browse /etc")})`)
+  assert.deepEqual(fileReads.slice(before), [null])
+  for (const item of ["Browse /etc", "example/", "app.conf"]) {
+    await waitFor(`Boolean(${button(item)})`)
+    await click(button(item))
+  }
+  await waitFor(`${draft}?.value === "initial\\n"`)
+  assert.equal(await evaluate(guarded), false)
+  await evaluate(`${draft}.focus()`)
+  await send("Input.insertText", { text: "private draft" })
+  await waitFor(guarded)
+  await click(button("more.ini"))
+  await waitFor(`${draft}?.value === "second"`)
+  assert.equal(await evaluate(guarded), true)
+  await escape()
+  await waitFor(`${draft}?.value.includes("private draft")`)
+  await evaluate("window.confirm = () => false")
+  await escape()
+  assert.equal(await evaluate(guarded), true)
+  await evaluate("window.confirm = () => true")
+  await escape()
+  await waitFor(`!${draft} && !${guarded}`)
+  assert.deepEqual(configRequests.slice(actions), ["list", "list", "read", "read"])
+  filesPageInventory = "failed"
+  await click(button("Refresh containers"))
+  await waitFor("document.body.innerText.includes('Could not load the container list.')")
+  assert.equal(await evaluate("document.body.innerText.includes('private detail')"), false)
+  filesPageInventory = []
+  await click(button("Refresh containers"))
+  await waitFor("document.body.innerText.includes('No running LXCs.')")
+  assert.equal(await evaluate(`Boolean(${button("Browse /etc")})`), false)
+  filesPageInventory = undefined
+  isAdmin = false
+  await send("Page.reload")
+  await openInventory()
+  assert.equal(await evaluate(`Boolean(${link}) || Boolean(${picker})`), false)
+  assert.deepEqual(fileReads.slice(before), [null])
+  isAdmin = true
+  await send("Page.navigate", { url: origin + "/" })
+  await openInventory()
+  console.log("LXC file explorer: explicit running container, inactive draft guard, discard, refresh and denied deep link")
 }
 
 async function verifyGuestFirewall() {
@@ -2145,6 +2214,7 @@ async function run() {
   await verifyFilePreview()
   await verifyVmJournal()
   await verifyBackupInventory()
+  await verifyFilesPage()
   await verifyPlainLxcWizard()
   await verifyPipelineReport()
   await setFirewallAccessMode("open")
