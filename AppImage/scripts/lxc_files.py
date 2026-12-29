@@ -272,7 +272,7 @@ def versions():
     with os.scandir(home) as entries:
         for index, entry in enumerate(entries):
             check(index < 4096)
-            if not re.fullmatch(start + '[a-f0-9]{24}-[a-f0-9]{64}\.bak', entry.name):
+            if not re.fullmatch(start + '[a-f0-9]{24}-[a-f0-9]{64}[.]bak', entry.name):
                 continue
             s = entry.stat(follow_symlinks=False)
             if stat.S_ISREG(s.st_mode) and s.st_uid == 0 and stat.S_IMODE(s.st_mode) == 0o600 and s.st_nlink == 1:

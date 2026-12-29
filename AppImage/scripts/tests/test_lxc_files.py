@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import warnings
 from unittest.mock import patch
 
 from flask import Flask, g, jsonify, request
@@ -395,6 +396,11 @@ class ConfigTests(unittest.TestCase):
         self.identity.return_value = ("password", auth._identity("example", role), None)
         self.assertEqual(self.client.post(self.url, json=self.save).status_code, 403)
         self.instance.assert_not_called()
+
+    def test_guest_helper_compiles_without_warnings(self):
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            compile(files._CONFIG_EDITOR, "guest", "exec")
 
     def test_editor_visibility_requires_python_and_eligible_container(self):
         with patch.object(files, "bounded_run", return_value="config-editor\n") as probe:

@@ -1509,7 +1509,7 @@
       "editCopy": "Kopie bearbeiten",
       "browse": "/etc durchsuchen",
       "history": "Frühere Versionen",
-      "historyHint": "Wähle zum Vergleich eines der letzten 10 Backups dieser Datei. Erst beim Speichern wird die Datei ersetzt. Ältere Backups ohne Pfad werden ausgeblendet.",
+      "historyHint": "Wählen Sie zum Vergleich eine der letzten 10 Sicherungen dieser Datei. Erst beim Speichern wird die Datei ersetzt. Ältere Sicherungen ohne Pfad werden ausgeblendet.",
       "configHint": "Nur für unprivilegierte LXC mit Python 3. Bearbeiten Sie vollständige UTF-8-Dateien bis 64 KiB (.conf, .cfg, .ini, .toml). Beim Speichern wird eine Sicherung in /root angelegt. Dienste werden nicht neu gestartet.",
       "configError": "Pfad kann nicht geöffnet werden. Prüfen Sie Container, Python 3, Dateityp und Berechtigungen.",
       "confirmSave": "{path} als root im CT {vmid} ersetzen?",
