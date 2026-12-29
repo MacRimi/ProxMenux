@@ -42,6 +42,15 @@ On A, add B:
 
 The optional `ca` path points to a trusted CA certificate on A. Omit it for system trust. Use DNS names or IPv4, without a scheme, user, path or query. Use distinct peer names and installation IDs. A malformed peer list or more than 20 peers disables remote collection. These files contain secrets and must be protected in backups.
 
+## Choose a source
+
+With remote access configured, **All sources** combines the authorized inventories.
+Choose **Local PVE** to stop requesting remote summaries, or choose one remote
+Monitor to see only its rows and metrics. The search text stays in place. Switching
+sources rechecks access on the entry Monitor and cancels outstanding reads.
+If the selected source disappears, select another source explicitly. **Refresh**
+retries the same selection. Closing the dialog resets the selection.
+
 ## Check and revoke
 
 Refresh the dialog on A. Search by the peer name or VMID. The same VMID on two servers should appear twice, identified by source. An unreachable Monitor is distinct from a PVE node reporting offline. If the peer does not respond, check direct HTTPS, the CA and hostname, time, IDs, permissions and the grant on B. Remote summaries are never cached on the server. Each browser requests up to three peers at once.

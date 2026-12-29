@@ -88,6 +88,8 @@ let accessMode = "password"
 let isAdmin = true
 let infrastructureState = "initial"
 let infrastructureReads = 0
+const peerReads = []
+let holdWest
 const pairingWrites = []
 let finishIssue
 const issueResponse = new Promise(resolve => { finishIssue = resolve })
@@ -534,7 +536,12 @@ async function respond({ requestId, request }) {
   }
   if (url.pathname.startsWith("/api/monitor-links/infrastructure/")) {
     assert.equal(request.method, "GET")
+    if (!isAdmin) {
+      assert.ok(url.pathname.endsWith("/local"))
+      return reply(200, JSON.stringify({ version: 1, scope: "inventory", sampledAt: Math.floor(Date.now()/1000), nodes: null, guests: [], truncated: false }), "application/json")
+    }
     assert.equal(infrastructureState, "paired")
+    peerReads.push(url.pathname.split("/").pop())
     if (url.pathname.endsWith("/missing")) return reply(503, "{}", "application/json")
     if (url.pathname.endsWith("/empty")) return reply(200, JSON.stringify({
       version: 1, sampledAt: Math.floor(Date.now() / 1000), scope: "both", monitorUrl: "https://untrusted.test/?code=fixture",
@@ -545,6 +552,7 @@ async function respond({ requestId, request }) {
       nodes: null, guests: [], truncated: false,
     }), "application/json")
     assert.ok(url.pathname.endsWith("/west"))
+    if (holdWest) await holdWest
     return reply(200, JSON.stringify({
       version: 1, sampledAt: Math.floor(Date.now() / 1000) - 85, scope: "both", truncated: false, monitorUrl: "https://WEST.test:443/",
       nodes: [{ name: "node-b", status: "online", cpu: 0, mem: 0, maxmem: 2 ** 32 }],
@@ -555,7 +563,8 @@ async function respond({ requestId, request }) {
     assert.equal(request.method, "GET")
     assert.equal(accessMode, "password")
     infrastructureReads++
-    if (!isAdmin) return reply(200, JSON.stringify({ version: 1, scope: "inventory", sampledAt: Math.floor(Date.now()/1000), nodes: null, guests: [], truncated: false }), "application/json")
+    if (!isAdmin) return reply(200, JSON.stringify({ version: 1, scope: "none", peers: ["local"], sampledAt: Math.floor(Date.now()/1000),
+      nodes: null, guests: null, truncated: false }), "application/json")
     if (infrastructureState === "failed") return reply(503, "{}", "application/json")
     return reply(200, JSON.stringify({
       version: 1, sampledAt: Math.floor(Date.now() / 1000), truncated: false,
@@ -1532,15 +1541,23 @@ async function verifyInfrastructure(allowed) {
   const dialog = "document.querySelector('[role=dialog]')"
   const row = name => `[...${dialog}?.querySelectorAll('li') ?? []].find(el => el.querySelector('strong')?.textContent === ${JSON.stringify(name)})?.textContent`
   const refresh = `[...${dialog}.querySelectorAll('button')].find(el => el.textContent.trim() === 'Refresh')`
+  const source = labelled("Infrastructure source")
   const search = labelled("Search by node, name, type or ID")
   await waitFor(`Boolean(${search})`)
   if (!isAdmin) {
     await waitFor(`${dialog}.textContent.includes("No matches")`)
+    // This viewer can only read a remote Monitor whose alias is literally "local".
+    await evaluate(`${source}.dispatchEvent(new KeyboardEvent("keydown", {key:"Enter",bubbles:true}))`)
+    await waitFor("document.querySelectorAll('[role=option]').length === 2")
+    assert.deepEqual(await evaluate("[...document.querySelectorAll('[role=option]')].map(el => el.textContent)"), ["All sources", "local"])
+    await escape()
+    await waitFor("!document.querySelector('[role=option]')")
     assert.equal(await evaluate(`Boolean(${dialog}.querySelector("details,[role=checkbox],[type=password],[role=alert]"))`), false)
     await escape()
     await waitFor(`!${dialog}`)
     return
   }
+  assert.equal(await evaluate(`Boolean(${source})`), false)
   assert.match(await evaluate(row("node-a")), /CPU 15%.*RAM 2 \/ 8 GiB/)
   assert.match(await evaluate(row("node-c")), /offline.*CPU —.*RAM — \/ — GiB/i)
   assert.match(await evaluate(row("demo-cloud")), /node-a.*OCI 811/)
@@ -1573,8 +1590,46 @@ async function verifyInfrastructure(allowed) {
   assert.match(await evaluate(sourceLine("empty")), /Incomplete inventory/)
   assert.match(await evaluate(sourceLine("inventory")), /VM and LXC inventory/)
   assert.doesNotMatch(await evaluate(sourceLine("inventory")), /Incomplete inventory/)
+  // Same VMID on two hosts. A scope switch must not reuse a remote
+  // snapshot, contact unrelated peers, or lose the current inventory search.
+  const choose = async name => {
+    await waitFor(`Boolean(${source})`)
+    await evaluate(`${source}.dispatchEvent(new KeyboardEvent("keydown", {key:"Enter",bubbles:true}))`)
+    const option = `[...document.querySelectorAll('[role=option]')].find(el => el.textContent === ${JSON.stringify(name)})`
+    await waitFor(`Boolean(${option})`)
+    await click(option)
+    await waitFor("!document.querySelector('[role=option]')")
+  }
+  peerReads.length = 0
+  await choose("Local PVE")
+  await waitFor(`${row("demo-cloud")} && !${row("remote-cloud")}`)
+  assert.equal(await evaluate(`(${search}).value`), "811")
+  assert.deepEqual(peerReads, [])
+  await choose("west")
+  await waitFor(`${row("remote-cloud")} && !${row("demo-cloud")}`)
+  assert.deepEqual(peerReads, ["west"])
+  assert.ok(!await evaluate(row("node-b")))
+  assert.ok(await evaluate(row("west / node-b")))
+  let resume
+  holdWest = new Promise(resolve => { resume = resolve })
+  await click(refresh)
+  await waitFor(`${sourceLine("west")}?.includes("Checking")`)
+  for (let i = 0; i < 100 && peerReads.length < 2; i++) await new Promise(resolve => setTimeout(resolve, 20))
+  assert.equal(peerReads.length, 2)
+  await choose("Local PVE")
+  await waitFor(`Boolean(${row("demo-cloud")})`)
+  resume()
+  holdWest = undefined
+  assert.ok(!await evaluate(row("remote-cloud")))
+  await choose("west")
+  await waitFor(`Boolean(${row("remote-cloud")})`)
   infrastructureState = "partial"
   await click(refresh)
+  await waitFor(`${dialog}.textContent.includes("Source unavailable")`)
+  assert.ok(!await evaluate(row("demo-cloud")))
+  assert.ok(!await evaluate(row("remote-cloud")))
+  assert.deepEqual(peerReads, ["west", "west", "west"])
+  await choose("All sources")
   await waitFor(`${dialog}?.textContent.includes("Incomplete inventory") && ${row("demo-cloud")}`)
   assert.ok(!await evaluate(row("node-a")))
   assert.ok(!await evaluate(row("remote-cloud")))
@@ -1652,7 +1707,7 @@ async function verifyInfrastructure(allowed) {
   await evaluate("delete window.confirm")
   await escape()
   await waitFor(`!${dialog}`)
-  console.log("Infrastructure: node metrics, filters, migration, partial snapshot, failure and retry")
+  console.log("Infrastructure: node metrics, per-source requests, late responses, migration, partial snapshot, failure and retry")
 }
 
 async function setFirewallAccessMode(mode) {

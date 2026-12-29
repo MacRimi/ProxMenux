@@ -576,7 +576,10 @@ function InfrastructureDialog({ admin, onClose }: { admin: boolean; onClose: () 
   const [failed, setFailed] = useState(false)
   const [revision, setRevision] = useState(0)
   const [query, setQuery] = useState("")
-  // Keep the response local to this dialog and discard late replies on close.
+  // Peer aliases cannot contain @. A real Monitor called "local" is still selectable.
+  const [source, setSource] = useState("@all")
+  // Recheck local permissions before each selection. Do not retain protected
+  // responses across refreshes or reuse a peer that is no longer authorized.
   useEffect(() => {
     const controller = new AbortController()
     setReports(new Map())
@@ -586,7 +589,7 @@ function InfrastructureDialog({ admin, onClose }: { admin: boolean; onClose: () 
       .then(result => {
         if (controller.signal.aborted) return
         setSnapshot(result)
-        const pending = [...(result.peers ?? [])]
+        const pending = (result.peers ?? []).filter(name => source === "@all" || source === name)
         async function collect() {
           while (!controller.signal.aborted && pending.length) {
             const name = pending.shift()!
@@ -601,10 +604,17 @@ function InfrastructureDialog({ admin, onClose }: { admin: boolean; onClose: () 
       })
       .catch(() => { if (!controller.signal.aborted) setFailed(true) })
     return () => controller.abort()
-  }, [revision])
+  }, [revision, source])
 
-  const sources = snapshot?.peers ?? []
-  const snapshots = snapshot ? [["", snapshot] as const, ...Array.from(reports.entries())] : []
+  const peers = snapshot?.peers ?? []
+  const local = snapshot && snapshot.scope !== "none"
+  const sources = peers.filter(name => source === "@all" || source === name)
+  const unavailable = source !== "@all" && (source === "@local" ? !local : !sources.length)
+  const snapshots: [string, Infrastructure | null][] = []
+  if (local && (source === "@local" || source === "@all")) snapshots.push(["", snapshot])
+  for (const name of sources) {
+    if (reports.has(name)) snapshots.push([name, reports.get(name) ?? null])
+  }
   const nodes = snapshots.flatMap(([source, data]) =>
     (data?.nodes ?? []).map(row => ({ ...row, name: source ? source + " / " + row.name : row.name })))
   const matching = snapshots.flatMap(([source, data]) =>
@@ -629,6 +639,15 @@ function InfrastructureDialog({ admin, onClose }: { admin: boolean; onClose: () 
       {snapshot && <>
         {admin && snapshot.pairing && <Pairing state={snapshot.pairing} onLock={setLocked}
           onRefresh={() => { setLocked(false); setSnapshot(null); setRevision(n => n + 1) }} />}
+        {(peers.length > 0 || source !== "@all") && <OptionSelect
+          ariaLabel={t("monitorLinks.sourceLabel")} disabled={!!locked}
+          value={source} onChange={value => { setSnapshot(null); setSource(value) }}
+          options={[
+            { value: "@all", label: t("monitorLinks.allSources") },
+            ...(local ? [{ value: "@local", label: t("monitorLinks.localPve") }] : []),
+            ...peers.map(name => ({ value: name, label: name })),
+            ...(unavailable ? [{ value: source, label: t("monitorLinks.sourceUnavailable") }] : []),
+          ]} />}
         {sources.length > 0 && <div className="text-sm break-words" aria-live="polite">
           <strong>{t("monitorLinks.reporting")} · {Array.from(reports.values()).filter(peer => peer?.nodes || peer?.guests).length}/{sources.length}</strong>
           {sources.map(name => {
