@@ -293,6 +293,23 @@ function CopyEditor({ text, path, download, config, tabs }: {
     return () => window.removeEventListener("beforeunload", warn)
   }, [dirty, saving])
 
+  // The dialog unmounts between tabs. Keep the selection and viewport with
+  // this draft so a selected match stays visible when the user comes back.
+  const position = useRef<Pick<HTMLTextAreaElement,
+    "selectionStart" | "selectionEnd" | "selectionDirection" | "scrollTop" | "scrollLeft">>()
+  const rememberPosition = useMemo(() => (pane: HTMLDivElement | null) => {
+    const field = editor.current
+    if (!field) return
+    if (!pane) {
+      const { selectionStart, selectionEnd, selectionDirection, scrollTop, scrollLeft } = field
+      position.current = { selectionStart, selectionEnd, selectionDirection, scrollTop, scrollLeft }
+    } else if (position.current) {
+      const { selectionStart, selectionEnd, selectionDirection, scrollTop, scrollLeft } = position.current
+      field.setSelectionRange(selectionStart, selectionEnd, selectionDirection)
+      field.scrollTo(scrollLeft, scrollTop)
+    }
+  }, [])
+
   // Keep the draft and revision in this editor only. Unmount its dialog
   // while another file is active, and discard the state when the tab closes.
   if (tabs && !tabs.active) return null
@@ -382,7 +399,8 @@ function CopyEditor({ text, path, download, config, tabs }: {
             </pre>
           </div>
         )}
-        <div className={comparing ? "hidden" : "flex h-[42dvh] min-w-0 overflow-hidden rounded border font-mono text-sm leading-6"}>
+        <div ref={tabs && !comparing ? rememberPosition : undefined}
+          className={comparing ? "hidden" : "flex h-[42dvh] min-w-0 overflow-hidden rounded border font-mono text-sm leading-6"}>
           <pre aria-hidden ref={numbers} className="overflow-hidden bg-muted px-2 py-2 text-right text-muted-foreground">
             {Array.from({ length: lineCount }, (_, i) => i + 1).join("\n")}
           </pre>

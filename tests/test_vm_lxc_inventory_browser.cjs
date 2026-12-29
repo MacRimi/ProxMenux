@@ -1155,13 +1155,26 @@ async function verifyFilesPage() {
   await waitFor(`${draft}?.value === "initial\\n"`)
   assert.equal(await evaluate(guarded), false)
   await evaluate(`${draft}.focus()`)
-  await send("Input.insertText", { text: "private draft" })
+  await send("Input.insertText", { text: "private draft\n".repeat(80) + "x".repeat(300) })
+  const position = `[${draft}.selectionStart, ${draft}.selectionEnd, ${draft}.selectionDirection, ${draft}.scrollTop, ${draft}.scrollLeft]`
+  await evaluate(`${draft}.setSelectionRange(1140, 1150, "backward"); ${draft}.scrollTop = 1420; ${draft}.scrollLeft = 120`)
+  const remembered = await evaluate(position)
+  assert.deepEqual(remembered, [1140, 1150, "backward", 1420, 120])
   await waitFor(guarded)
   await click(button("more.ini"))
   await waitFor(`${draft}?.value === "second"`)
   assert.equal(await evaluate(guarded), true)
+  assert.deepEqual(await evaluate(position + ".slice(3)"), [0, 0])
   await escape()
   await waitFor(`${draft}?.value.includes("private draft")`)
+  assert.deepEqual(await evaluate(position), remembered)
+  const gutter = `${draft}.closest('[role=dialog]').querySelector('pre[aria-hidden=true]')`
+  await waitFor(`${gutter}.scrollTop === ${remembered[3]}`)
+  await click(button("Compare changes"))
+  await waitFor(`!${draft}.offsetWidth`)
+  await click(button("Edit copy"))
+  await waitFor(`Boolean(${draft}.offsetWidth)`)
+  assert.deepEqual(await evaluate(position), remembered)
   await evaluate("window.confirm = () => false")
   await escape()
   assert.equal(await evaluate(guarded), true)
@@ -1186,7 +1199,7 @@ async function verifyFilesPage() {
   isAdmin = true
   await send("Page.navigate", { url: origin + "/" })
   await openInventory()
-  console.log("LXC file explorer: explicit running container, inactive draft guard, discard, refresh and denied deep link")
+  console.log("LXC file explorer: explicit running container, tab selection and scroll, inactive draft guard, discard, refresh and denied deep link")
 }
 
 async function verifyGuestFirewall() {
