@@ -9802,6 +9802,8 @@
     "datastoreType": "Datalager"
   },
   "monitorLinks": {
+    "openMonitor": "Öppna Monitor",
+    "readers": "Låt även inloggade användare läsa de avsnitt som de har behörighet till",
     "pairing": "Parkoppla Monitorer",
     "share": "Dela data med alla administratörer i den andra Monitorn. Välj ett unikt namn för behörigheten.",
     "scopeLabel": "Delade data",

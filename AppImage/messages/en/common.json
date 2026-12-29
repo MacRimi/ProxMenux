@@ -10227,6 +10227,8 @@
     }
   },
   "monitorLinks": {
+    "openMonitor": "Open Monitor",
+    "readers": "Also allow signed-in viewers within their permitted areas",
     "pairing": "Pair Monitors",
     "share": "Share data with all administrators of the other Monitor. Choose a unique name for the grant.",
     "scopeLabel": "Shared data",

@@ -31,6 +31,7 @@ class MonitorLinksI18nTests(unittest.TestCase):
             patch.start()
             self.addCleanup(patch.stop)
         auth_provider = types.SimpleNamespace(
+            PLUGIN_PREFIX="plugin:",
             load_auth_config=lambda: {"enabled": True},
             access_mode=lambda config=None: "password",
             verify_token=lambda token: "fixture" if token in ("admin", "reader") else None,
@@ -45,7 +46,7 @@ class MonitorLinksI18nTests(unittest.TestCase):
         spec = importlib.util.spec_from_file_location("fixture_monitor_links_routes", ROOT / "AppImage/scripts/flask_monitor_links_routes.py")
         routes = importlib.util.module_from_spec(spec)
         # Import isolation keeps the real JWT module and other suites untouched.
-        with mock.patch.dict(sys.modules, {"jwt_middleware": middleware}):
+        with mock.patch.dict(sys.modules, {"jwt_middleware": middleware, "auth_manager": auth_provider}):
             spec.loader.exec_module(routes)
         self.provider = auth_provider
         self.middleware = middleware
@@ -201,6 +202,92 @@ class MonitorLinksI18nTests(unittest.TestCase):
             outgoing = peers.pairing()["outgoing"][0]
             peers.change(dict(outgoing, action="unlink"))
             self.assertEqual(peers.pairing()["outgoing"], [])
+
+    def test_signed_in_readers_require_explicit_scopes_and_never_see_pairing(self):
+        config = self.enable_pairing()
+        static = {"id": "2" * 64, "host": "west.test", "port": 8008, "token": "3" * 64}
+        config.update(peers={"west": static}, targets={})
+        self.enterContext(mock.patch.object(peers, "_config", return_value=config))
+        self.enterContext(mock.patch.object(links, "infrastructure",
+            side_effect=lambda: dict(nodes=[{"name": "a"}], guests=[{"vmid": 100}], truncated=True)))
+        cache = {"self": {}, "links": []}
+        self.enterContext(mock.patch.object(links, "cached_links", return_value=cache))
+        def get(suffix="/infrastructure"):
+            return self.client.get("/api/monitor-links" + suffix, base_url="https://lab.test",
+                                   headers={"Authorization": "Bearer reader"})
+        self.assertEqual(get().status_code, 403)
+        config["readerScopes"] = {"local": "both", static["id"]: "metrics"}
+        self.assertTrue(get("").json["infrastructure"])
+        self.assertNotIn("infrastructure", cache)
+        with mock.patch.object(self.middleware, "verify_token_full", return_value=("plugin:test", "read_only")):
+            self.assertEqual(get().status_code, 403)
+            self.assertNotIn("infrastructure", get("").json)
+        with mock.patch.object(peers, "reader_scopes", side_effect=[{"local": "both"}, {}]):
+            self.assertEqual(get().status_code, 403)
+        self.assertEqual(self.send("GET", "/infrastructure", role="reader").status_code, 403)
+        for profile, allowed in [("custom:guests:", "inventory"), ("custom:node:", "metrics"),
+                                 ("observer", "both"), ("custom:logs:", None)]:
+            with mock.patch.object(self.middleware, "profile_for", return_value=profile):
+                reply = get()
+                if not allowed:
+                    self.assertEqual(reply.status_code, 403)
+                    continue
+                self.assertEqual(reply.status_code, 200)
+                self.assertNotIn("pairing", reply.json)
+                self.assertEqual(reply.json["scope"], allowed)
+                self.assertEqual(bool(reply.json["nodes"]), allowed != "inventory")
+                self.assertEqual(bool(reply.json["guests"]), allowed != "metrics")
+                self.assertEqual(reply.json["truncated"], allowed != "metrics")
+                self.assertEqual(reply.json.get("peers", []), [] if allowed == "inventory" else ["west"])
+        with mock.patch.object(peers, "read") as read:
+            self.assertEqual(get("/infrastructure/other").status_code, 403)
+            read.assert_not_called()
+            read.return_value = dict(scope="both", guests=[{"name": "private"}], nodes=[{}], truncated=True)
+            result = get("/infrastructure/west")
+            self.assertEqual(result.status_code, 200)
+            self.assertNotIn("private", result.get_data(as_text=True))
+            self.assertFalse(result.json["truncated"])
+            read.assert_called_once_with("west", reader_id=static["id"])
+            read.return_value = dict(scope="inventory", guests=[], nodes=None)
+            self.assertEqual(get("/infrastructure/west").status_code, 403)
+            def revoke(*args, **kwargs):
+                config.pop("readerScopes")
+                return dict(scope="metrics", nodes=[{}])
+            read.side_effect = revoke
+            self.assertEqual(get("/infrastructure/west").status_code, 403)
+            self.assertNotIn("infrastructure", get("").json)
+
+    def test_sharing_requires_source_consent_for_each_grant(self):
+        config = self.enable_pairing()
+        for readers in (False, True):
+            payload = peers.change(dict(action="issue", name="hub", scope="metrics", readers=readers))
+            token = peers.redeem(dict(payload, destination=config["id"]))["token"]
+            header = "Bearer " + token
+            self.assertEqual(bool(peers.grant(header, reader=True)), readers)
+            self.assertEqual(peers.grant(header), (config["id"], "metrics"))
+            row = peers.pairing()["incoming"][0]
+            self.assertEqual(row["readers"], readers)
+            peers.change(dict(action="revoke", name="hub", revision=row["revision"]))
+            self.assertIsNone(peers.grant(header, reader=True))
+        with self.assertRaises(ValueError):
+            peers.change(dict(action="issue", name="hub", scope="metrics", readers="true"))
+
+    def test_monitor_origin_comes_only_from_local_configuration(self):
+        source = dict(id="2" * 64, host="west.test", port=8008, token="3" * 64)
+        config = {"id": "1" * 64, "peers": {"west": source}}
+        body = dict(version=1, sampledAt=int(peers.time.time()), id=source["id"], scope="inventory",
+                    nodes=None, guests=[], monitorUrl="https://remote.test/?token=private")
+        with mock.patch.object(peers, "_config", return_value=config), \
+                mock.patch.object(peers.http.client, "HTTPSConnection") as conn:
+            response = conn.return_value.getresponse.return_value
+            response.status = 200
+            response.read.return_value = json.dumps(body)
+            self.assertEqual(peers.read("west")["monitorUrl"], "https://west.test:8008/")
+            self.assertIsNone(peers.read("west", reader_id=source["id"]))
+            response.read.return_value = json.dumps(dict(body, audience="readers"))
+            self.assertIsNone(peers.read("west", reader_id="4" * 64))
+            self.assertEqual(peers.read("west", reader_id=source["id"])["guests"], [])
+            self.assertEqual(conn.return_value.request.call_args.args[1], "/api/monitor-links/export?audience=readers")
 
     def test_inventory_peers_are_explicit_and_never_come_from_saved_links(self):
         path = "/infrastructure/west"

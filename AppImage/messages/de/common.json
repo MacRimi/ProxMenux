@@ -9802,6 +9802,8 @@
     "datastoreType": "Datenspeicher"
   },
   "monitorLinks": {
+    "openMonitor": "Monitor öffnen",
+    "readers": "Angemeldeten Benutzern auch Lesezugriff auf ihre freigegebenen Bereiche erlauben",
     "pairing": "Monitore koppeln",
     "share": "Daten für alle Administratoren des anderen Monitors freigeben. Wählen Sie einen eindeutigen Namen für die Freigabe.",
     "scopeLabel": "Freigegebene Daten",

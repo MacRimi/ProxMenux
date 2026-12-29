@@ -9918,6 +9918,8 @@
     }
   },
   "monitorLinks": {
+    "openMonitor": "Abrir Monitor",
+    "readers": "Permitir también la consulta a usuarios autenticados dentro de sus áreas autorizadas",
     "pairing": "Vincular monitores",
     "share": "Comparte datos con todos los administradores del otro Monitor. Elige un nombre único para el permiso.",
     "scopeLabel": "Datos compartidos",

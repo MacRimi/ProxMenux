@@ -96,3 +96,40 @@ when at least one authorized section is available. An empty list of guests
 is a valid reading. A missing section within the grant or a truncated list
 is marked incomplete next to that source. Sections outside the grant are
 not expected.
+
+## Optional access for signed-in viewers
+
+Infrastructure is administrator-only by default. To allow other accounts on
+A to read specific sections over HTTPS, add this property to the existing
+root-owned configuration on A. Replace the placeholder with B's installation
+ID (64 lowercase hexadecimal characters). Never use a token or alias as the key.
+
+```json
+{
+  "readerScopes": {
+    "local": "metrics",
+    "<B installation ID>": "inventory"
+  }
+}
+```
+
+This example lets signed-in accounts with the **Node** area read A's node
+metrics. Those with the **VMs and LXCs** area can view B's inventory if B
+also authorizes them. `both` allows each section according to the account's
+areas. Omitting a key denies that source. This policy applies to **all**
+signed-in people with those areas, including observers. Anonymous modes and
+plugin tokens cannot use it. Pairing and revocation remain admin-only.
+
+On B, issue a new grant with the signed-in viewer option checked, or add
+`"readers": true` to the particular manual grant on B. Existing grants do
+not opt in. B still limits its export to the grant's scope. A filters it by
+local policy and the requesting account's areas before responding. An old
+Monitor without viewer support cannot grant viewer access. An operator
+with only one authorized section should see that section alone. Verify
+with a second account before deployment. Remove the entry on A or revoke
+the grant on B and refresh to check that access has ended.
+
+**Open Monitor** opens the HTTPS origin configured on A for a responding
+source, in a new tab without referrer, session transfer or pairing data.
+The browser must be able to resolve and reach that address. Loopback links
+are hidden. Sign in at the destination to perform any actions.

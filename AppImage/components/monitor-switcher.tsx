@@ -33,7 +33,7 @@ interface MonitorLink {
   hidden: boolean
   custom_url: boolean
 }
-interface MonitorLinks { self: { name: string; product: string }; links: MonitorLink[] }
+interface MonitorLinks { infrastructure?: boolean; self: { name: string; product: string }; links: MonitorLink[] }
 
 const GROUPS = ["cluster", "standalone", "pbs"] as const
 const fetcher = (url: string) => fetchApi<MonitorLinks>(url)
@@ -134,7 +134,7 @@ export function MonitorSwitcher({ nodeName, compact = false }: { nodeName: strin
   // The backend keeps the list ready, so the menu opens already filled.
   const { data, error, isLoading } = useSWR<MonitorLinks>("/api/monitor-links", fetcher, { revalidateOnFocus: false, refreshInterval: 300000 })
 
-  const canInspect = capabilities.admin && (mode === "password" || mode === "proxmox") && data?.self.product === "pve"
+  const canInspect = (capabilities.admin || data?.infrastructure === true) && (mode === "password" || mode === "proxmox") && data?.self.product === "pve"
   const [origin, setOrigin] = useState<(Origin & { fresh?: boolean }) | null>(null)
   const [offerOrigin, setOfferOrigin] = useState(false)
   const [selected, setSelected] = useState<string[]>([])
@@ -271,7 +271,7 @@ export function MonitorSwitcher({ nodeName, compact = false }: { nodeName: strin
         </>}
       </DropdownMenuContent>
     </DropdownMenu>
-    {canInspect && inventory && <InfrastructureDialog onClose={() => setInventory(false)} />}
+    {canInspect && inventory && <InfrastructureDialog key={String(capabilities.admin)} admin={capabilities.admin} onClose={() => setInventory(false)} />}
     {manageOpen && <ManageLinksDialog open={manageOpen} onOpenChange={setManageOpen} />}
     {origin && <Dialog open={offerOrigin} onOpenChange={open => { if (!open) notNow() }}>
       <DialogContent className="grid-cols-1 max-w-md" onClick={event => event.stopPropagation()}>
@@ -426,7 +426,7 @@ function ManageLinksDialog({ open, onOpenChange }: { open: boolean; onOpenChange
 interface PairingState {
   canIssue: boolean
   targets: string[]
-  incoming: { name: string; scope: string; pending: boolean; revision: string }[]
+  incoming: { name: string; scope: string; readers?: boolean; pending: boolean; revision: string }[]
   outgoing: { name: string; revision: string }[]
 }
 
@@ -438,6 +438,7 @@ function Pairing({ state, onRefresh, onLock }: {
   const [scope, setScope] = useState("metrics")
   const [target, setTarget] = useState("")
   const [code, setCode] = useState("")
+  const [readers, setReaders] = useState(false)
   const [issued, setIssued] = useState("")
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -445,10 +446,10 @@ function Pairing({ state, onRefresh, onLock }: {
     ["metrics", t("monitorLinks.metrics")], ["inventory", t("monitorLinks.inventory")], ["both", t("monitorLinks.both")],
   ])
 
-  async function submit(action: "issue" | "pair" | "revoke" | "unlink", fields: Record<string, string>) {
+  async function submit(action: "issue" | "pair" | "revoke" | "unlink", fields: Record<string, string | boolean>) {
     if (busy || issued) return
     if ((action === "revoke" || action === "unlink") &&
-        !window.confirm(t(action === "revoke" ? "monitorLinks.confirmRevoke" : "monitorLinks.confirmUnlink", { name: fields.name }))) return
+        !window.confirm(t(action === "revoke" ? "monitorLinks.confirmRevoke" : "monitorLinks.confirmUnlink", { name: String(fields.name) }))) return
     setBusy(true)
     onLock("busy")
     setFailed(false)
@@ -473,6 +474,7 @@ function Pairing({ state, onRefresh, onLock }: {
 
   if (issued) return <div className="space-y-2 rounded-md border p-3 text-sm">
     <strong>{name} · {scopes.get(scope)}</strong>
+    {readers && <p>{t("monitorLinks.readers")}</p>}
     <p>{t("monitorLinks.once")}</p>
     <code className="block select-all break-all rounded bg-muted p-2">{issued}</code>
     <Button size="sm" onClick={onRefresh}>{t("actions.close")}</Button>
@@ -483,6 +485,10 @@ function Pairing({ state, onRefresh, onLock }: {
     <fieldset className="mt-3 min-w-0 space-y-3" disabled={busy}>
       {state.canIssue && <>
         <p>{t("monitorLinks.share")}</p>
+        <Label className="flex items-center gap-2">
+          <Checkbox checked={readers} disabled={busy} onCheckedChange={value => setReaders(value === true)} />
+          {t("monitorLinks.readers")}
+        </Label>
         <div className="flex flex-wrap items-center gap-2">
           <Input className="min-w-32 flex-1" aria-label={t("monitorLinks.name")} placeholder={t("monitorLinks.name")}
             value={name} onChange={event => setName(event.target.value)} autoComplete="off" maxLength={63} />
@@ -490,12 +496,12 @@ function Pairing({ state, onRefresh, onLock }: {
             value={scope} onChange={setScope} disabled={busy}
             options={Array.from(scopes, ([value, label]) => ({ value, label }))} />
           <Button size="sm" disabled={!/^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$/.test(name) || state.incoming.some(row => row.name === name)}
-            onClick={() => submit("issue", { name, scope })}>{t("monitorLinks.issue")}</Button>
+            onClick={() => submit("issue", { name, scope, ...(readers ? { readers: true } : {}) })}>{t("monitorLinks.issue")}</Button>
         </div>
       </>}
-      {state.incoming.map(({ name, scope, revision, pending }) =>
+      {state.incoming.map(({ name, scope, revision, pending, readers }) =>
         <div key={name} className="flex flex-wrap items-center justify-between gap-2">
-          <span className="break-all">{name} · {scopes.get(scope) ?? t("common.unknown")}{pending && " · " + t("monitorLinks.pending")}</span>
+          <span className="break-all">{name} · {scopes.get(scope) ?? t("common.unknown")}{readers && " · " + t("monitorLinks.readers")}{pending && " · " + t("monitorLinks.pending")}</span>
           <Button size="sm" variant="outline" onClick={() => submit("revoke", { name, revision })}>{t("monitorLinks.revoke")}</Button>
         </div>)}
       <p className="border-t pt-3">{t("monitorLinks.receive")}</p>
@@ -521,9 +527,10 @@ function Pairing({ state, onRefresh, onLock }: {
 }
 
 interface Infrastructure {
+  monitorUrl?: string
   pairing?: PairingState
   peers?: string[]
-  scope?: "both" | "metrics" | "inventory"
+  scope?: "both" | "metrics" | "inventory" | "none"
   sampledAt: number
   nodes: { name: string; status: string; cpu: number | null; mem: number | null; maxmem: number | null }[] | null
   guests: { vmid: number; name: string; type: string; node: string; status: string; oci: boolean }[] | null
@@ -531,6 +538,7 @@ interface Infrastructure {
 }
 
 function incomplete(data: Infrastructure) {
+  if (data.scope === "none") return false
   return (!data.nodes && data.scope !== "inventory") || (!data.guests && data.scope !== "metrics") || data.truncated
 }
 
@@ -552,7 +560,15 @@ function SampleTime({ sampledAt }: { sampledAt: number }) {
   return <time dateTime={date.toISOString()}>{t("monitorLinks.readAt", { time: date.toLocaleString(language) })} ({age})</time>
 }
 
-function InfrastructureDialog({ onClose }: { onClose: () => void }) {
+function monitorDestination(value?: string) {
+  if (!value || !/^https:\/\/[a-zA-Z0-9._-]+(?::[0-9]+)?\/?$/.test(value)) return null
+  try {
+    const { origin } = new URL(value)
+    return isLoopback(origin) ? null : origin
+  } catch { return null }
+}
+
+function InfrastructureDialog({ admin, onClose }: { admin: boolean; onClose: () => void }) {
   const t = useT()
   const [locked, setLocked] = useState<"busy" | "issued" | false>(false)
   const [reports, setReports] = useState<Map<string, Infrastructure | null>>(new Map())
@@ -611,17 +627,20 @@ function InfrastructureDialog({ onClose }: { onClose: () => void }) {
         </Button>
       </div>
       {snapshot && <>
-        {snapshot.pairing && <Pairing state={snapshot.pairing} onLock={setLocked}
+        {admin && snapshot.pairing && <Pairing state={snapshot.pairing} onLock={setLocked}
           onRefresh={() => { setLocked(false); setSnapshot(null); setRevision(n => n + 1) }} />}
         {sources.length > 0 && <div className="text-sm break-words" aria-live="polite">
           <strong>{t("monitorLinks.reporting")} · {Array.from(reports.values()).filter(peer => peer?.nodes || peer?.guests).length}/{sources.length}</strong>
           {sources.map(name => {
             const peer = reports.get(name)
+            const destination = monitorDestination(peer?.monitorUrl)
             return <p key={name}>{name} · {peer ? <>
               <SampleTime sampledAt={peer.sampledAt} />
               {peer.scope === "inventory" && <> · {t("monitorLinks.inventory")}</>}
               {peer.scope === "metrics" && <> · {t("monitorLinks.metrics")}</>}
               {incomplete(peer) && <> · {t("monitorLinks.incomplete")}</>}
+              {destination && <> · <a href={destination} target="_blank" rel="noopener noreferrer"
+                className="underline underline-offset-2">{t("monitorLinks.openMonitor")} <ExternalLink className="inline h-3 w-3" /></a></>}
             </> : peer === null ? t("monitorLinks.noResponse") : t("monitorLinks.checking")}</p>
           })}
         </div>}

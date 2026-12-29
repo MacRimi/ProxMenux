@@ -3,6 +3,7 @@
 import http.client
 import sqlite3
 
+from auth_manager import PLUGIN_PREFIX
 from flask import Blueprint, g, jsonify, request
 import monitor_links
 import monitor_peers
@@ -24,27 +25,53 @@ def no_cache(response):
     return response
 
 
+def _access():
+    identity = getattr(g, "identity", None) or {}
+    if not identity.get("username") or identity["username"].startswith(PLUGIN_PREFIX):
+        return False, {}
+    rights = identity["permissions"]
+    if "admin" in rights:
+        return True, {}
+    return False, monitor_peers.reader_scopes(rights) if request.is_secure else {}
+
+
+def _limit(data, scope):
+    remote = data.get("scope", "both")
+    metrics = scope in ("both", "metrics") and remote in ("both", "metrics")
+    inventory = scope in ("both", "inventory") and remote in ("both", "inventory")
+    if not metrics:
+        data["nodes"] = None
+    if not inventory:
+        data.update(guests=None, truncated=False)
+    data["scope"] = "both" if metrics and inventory else "metrics" if metrics else "inventory" if inventory else "none"
+
+
 @monitor_links_bp.route("/api/monitor-links")
 @require_auth
 def list_links():
-    return jsonify(monitor_links.cached_links(include_hidden=request.args.get("all") == "1"))
+    links = monitor_links.cached_links(include_hidden=request.args.get("all") == "1")
+    _, scopes = _access()
+    # Do not put an account-specific flag in the shared snapshot.
+    return jsonify(dict(links, infrastructure=True) if scopes else links)
 
 
 @monitor_links_bp.route("/api/monitor-links/infrastructure")
-@require_admin_scope
+@require_auth
 def infrastructure():
-    # Open mode has admin permissions but no signed-in account.
-    if not (getattr(g, "identity", None) or {}).get("username"):
-        return jsonify(error="admin_required"), 403
+    admin, scopes = _access()
+    if not admin and not scopes:
+        return jsonify(error="forbidden"), 403
     if monitor_links.pbs_manager.is_pbs_host():
         return jsonify(error="pve_required"), 404
     if request.args or request.content_length or request.headers.get("Transfer-Encoding"):
         return jsonify(error="invalid_request"), 400
     snapshot = monitor_links.infrastructure()
-    sources = list(monitor_peers.peers())
+    if not admin:
+        _limit(snapshot, scopes.get("local"))
+    sources = [name for name, peer in monitor_peers.peers().items() if admin or peer["id"] in scopes]
     if sources:
         snapshot["peers"] = sources
-    if request.is_secure:
+    if admin and request.is_secure:
         try:
             pairing = monitor_peers.pairing()
             if pairing:
@@ -52,6 +79,8 @@ def infrastructure():
                 snapshot["pairing"] = dict(pairing, canIssue=bool(members and not members.get("nodelist")))
         except (OSError, sqlite3.Error, ValueError):
             pass
+    if not admin and _access()[1] != scopes:
+        return jsonify(error="forbidden"), 403
     if not sources and "pairing" not in snapshot and snapshot["nodes"] is None and snapshot["guests"] is None:
         return jsonify(error="infrastructure_unavailable"), 503
     return jsonify(snapshot)
@@ -91,15 +120,28 @@ def redeem_pairing():
 
 
 @monitor_links_bp.route("/api/monitor-links/infrastructure/<name>")
-@require_admin_scope
+@require_auth
 def peer_inventory(name):
-    if not (getattr(g, "identity", None) or {}).get("username"):
-        return jsonify(error="admin_required"), 403
+    admin, scopes = _access()
+    if not admin and not scopes:
+        return jsonify(error="forbidden"), 403
     if monitor_links.pbs_manager.is_pbs_host():
         return jsonify(error="pve_required"), 404
     if request.args or request.content_length or request.headers.get("Transfer-Encoding"):
         return jsonify(error="invalid_request"), 400
-    data = monitor_peers.read(name)
+    if admin:
+        data = monitor_peers.read(name)
+    else:
+        identity = monitor_peers.peers().get(name, {}).get("id")
+        if identity not in scopes:
+            return jsonify(error="forbidden"), 403
+        data = monitor_peers.read(name, reader_id=identity)
+        if data:
+            if _access()[1].get(identity) != scopes[identity]:
+                return jsonify(error="forbidden"), 403
+            _limit(data, scopes[identity])
+            if data["scope"] == "none":
+                return jsonify(error="forbidden"), 403
     if not data:
         return jsonify(error="infrastructure_unavailable"), 503
     return jsonify(data)
@@ -109,12 +151,13 @@ def peer_inventory(name):
 def export_local():
     """Dedicated machine grant. Never accepts a Monitor session or follows links."""
     from auth_manager import access_mode
-    if (not request.is_secure or request.args or request.content_length
+    reader = request.query_string == b"audience=readers"
+    if (not request.is_secure or (request.query_string and not reader) or request.content_length
             or request.headers.get("Transfer-Encoding") or monitor_links.pbs_manager.is_pbs_host()
             or access_mode() not in ("password", "proxmox")):
         return jsonify(error="forbidden"), 403
     header = request.headers.get("Authorization", "")
-    grant = monitor_peers.grant(header)
+    grant = monitor_peers.grant(header, reader=reader)
     if not grant:
         return jsonify(error="forbidden"), 403
     members = monitor_links.pve_mirror.read_members()
@@ -130,8 +173,10 @@ def export_local():
     elif scope == "inventory":
         data.update(nodes=None)
     if (monitor_links.pve_mirror.read_members() != members or access_mode() not in ("password", "proxmox")
-            or monitor_peers.grant(header, activate=True) != grant):
+            or monitor_peers.grant(header, activate=True, reader=reader) != grant):
         return jsonify(error="forbidden"), 403
+    if reader:
+        data["audience"] = "readers"
     return jsonify(dict(data, id=identity, scope=scope))
 
 

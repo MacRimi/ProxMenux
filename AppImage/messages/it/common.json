@@ -9802,6 +9802,8 @@
     "datastoreType": "Datastore"
   },
   "monitorLinks": {
+    "openMonitor": "Apri Monitor",
+    "readers": "Consenti anche agli utenti autenticati di consultare le sezioni autorizzate",
     "pairing": "Abbina Monitor",
     "share": "Condividi i dati con tutti gli amministratori dell’altro Monitor. Scegli un nome univoco per il permesso.",
     "scopeLabel": "Dati condivisi",

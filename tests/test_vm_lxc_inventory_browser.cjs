@@ -466,9 +466,9 @@ async function respond({ requestId, request }) {
     const data = JSON.parse(request.postData)
     pairingWrites.push(data.action)
     if (data.action === "issue") {
-      assert.deepEqual(data, { action: "issue", name: "east", scope: "inventory" })
+      assert.deepEqual(data, { action: "issue", name: "east", scope: "inventory", readers: true })
       await issueResponse
-      pairingFixture.incoming.push({ name: "east", scope: "inventory", revision: "new", pending: true })
+      pairingFixture.incoming.push({ name: "east", scope: "inventory", readers: data.readers, revision: "new", pending: true })
       return reply(200, JSON.stringify({ code: "a".repeat(64) }), "application/json")
     }
     if (data.action === "pair") {
@@ -537,16 +537,16 @@ async function respond({ requestId, request }) {
     assert.equal(infrastructureState, "paired")
     if (url.pathname.endsWith("/missing")) return reply(503, "{}", "application/json")
     if (url.pathname.endsWith("/empty")) return reply(200, JSON.stringify({
-      version: 1, sampledAt: Math.floor(Date.now() / 1000), scope: "both",
+      version: 1, sampledAt: Math.floor(Date.now() / 1000), scope: "both", monitorUrl: "https://untrusted.test/?code=fixture",
       nodes: null, guests: null, truncated: false,
     }), "application/json")
     if (url.pathname.endsWith("/inventory")) return reply(200, JSON.stringify({
-      version: 1, sampledAt: Math.floor(Date.now() / 1000), scope: "inventory",
+      version: 1, sampledAt: Math.floor(Date.now() / 1000), scope: "inventory", monitorUrl: "https://127.0.0.1:8008/",
       nodes: null, guests: [], truncated: false,
     }), "application/json")
     assert.ok(url.pathname.endsWith("/west"))
     return reply(200, JSON.stringify({
-      version: 1, sampledAt: Math.floor(Date.now() / 1000) - 85, scope: "both", truncated: false,
+      version: 1, sampledAt: Math.floor(Date.now() / 1000) - 85, scope: "both", truncated: false, monitorUrl: "https://WEST.test:443/",
       nodes: [{ name: "node-b", status: "online", cpu: 0, mem: 0, maxmem: 2 ** 32 }],
       guests: [{ name: "remote-cloud", type: "lxc", vmid: 811, node: "node-b", status: "running", oci: false }],
     }), "application/json")
@@ -554,8 +554,8 @@ async function respond({ requestId, request }) {
   if (url.pathname === "/api/monitor-links/infrastructure") {
     assert.equal(request.method, "GET")
     assert.equal(accessMode, "password")
-    assert.equal(isAdmin, true)
     infrastructureReads++
+    if (!isAdmin) return reply(200, JSON.stringify({ version: 1, scope: "inventory", sampledAt: Math.floor(Date.now()/1000), nodes: null, guests: [], truncated: false }), "application/json")
     if (infrastructureState === "failed") return reply(503, "{}", "application/json")
     return reply(200, JSON.stringify({
       version: 1, sampledAt: Math.floor(Date.now() / 1000), truncated: false,
@@ -584,7 +584,7 @@ async function respond({ requestId, request }) {
     "/api/health": { status: "OK", health: { status: "OK", details: {} } },
     "/api/system": { hostname: "fixture", platform: "pve", cpu_cores: 8, memory_total: 32, memory_used: 5, memory_usage: 16, load_average: [0, 0, 0] },
     "/api/system-info": { hostname: "fixture", uptime: "1d", product: "pve" },
-    "/api/monitor-links": { self: { name: "fixture", product: "pve" }, links: [] },
+    "/api/monitor-links": { infrastructure: !isAdmin && accessMode === "password", self: { name: "fixture", product: "pve" }, links: [] },
     "/api/vms": guests,
     "/api/backups/storages": [],
     "/api/security/firewall/status": { success: true, pve_firewall_installed: true, pve_firewall_active: true,
@@ -1534,6 +1534,13 @@ async function verifyInfrastructure(allowed) {
   const refresh = `[...${dialog}.querySelectorAll('button')].find(el => el.textContent.trim() === 'Refresh')`
   const search = labelled("Search by node, name, type or ID")
   await waitFor(`Boolean(${search})`)
+  if (!isAdmin) {
+    await waitFor(`${dialog}.textContent.includes("No matches")`)
+    assert.equal(await evaluate(`Boolean(${dialog}.querySelector("details,[role=checkbox],[type=password],[role=alert]"))`), false)
+    await escape()
+    await waitFor(`!${dialog}`)
+    return
+  }
   assert.match(await evaluate(row("node-a")), /CPU 15%.*RAM 2 \/ 8 GiB/)
   assert.match(await evaluate(row("node-c")), /offline.*CPU —.*RAM — \/ — GiB/i)
   assert.match(await evaluate(row("demo-cloud")), /node-a.*OCI 811/)
@@ -1560,6 +1567,8 @@ async function verifyInfrastructure(allowed) {
   await waitFor(`${dialog}?.textContent.includes("Remote Monitors reporting · 2/4")`)
   const sourceLine = alias => `[...${dialog}.querySelectorAll('p')].find(el => el.textContent.startsWith(${JSON.stringify(alias + " · ")}))?.textContent`
   await waitFor(`${sourceLine("empty")}?.includes("Incomplete inventory")`)
+  assert.deepEqual(await evaluate(`[...${dialog}.querySelectorAll('a')].map(a => [a.href, a.target, a.rel])`),
+    [["https://west.test/", "_blank", "noopener noreferrer"]])
   assert.match(await evaluate(sourceLine("west")), /1 minute ago/)
   assert.match(await evaluate(sourceLine("empty")), /Incomplete inventory/)
   assert.match(await evaluate(sourceLine("inventory")), /VM and LXC inventory/)
@@ -1598,6 +1607,9 @@ async function verifyInfrastructure(allowed) {
   await expand()
   await change("Name", "bad/name")
   assert.equal(await evaluate(`${action("Create code")}.disabled`), true)
+  const readers = `${details}.querySelector('[role=checkbox]')`
+  assert.equal(await evaluate(`${readers}.getAttribute('aria-checked')`), "false")
+  await click(readers)
   await change("Name", "east")
   await choosePairOption("Shared data", "VM and LXC inventory")
   const reads = infrastructureReads
@@ -1612,7 +1624,7 @@ async function verifyInfrastructure(allowed) {
   await click(`${dialog}.querySelector("code").parentElement.querySelector("button")`)
   await expand()
   assert.equal(await evaluate(`${dialog}.textContent.includes("a".repeat(64))`), false)
-  assert.equal(await evaluate(`${details}.textContent.includes("east · VM and LXC inventory · Pending")`), true)
+  assert.equal(await evaluate(`${details}.textContent.includes("east · VM and LXC inventory · Also allow signed-in viewers within their permitted areas · Pending")`), true)
   await choosePairOption("Select Monitor", "west")
   await change("Pairing code", "b".repeat(64))
   await click(action("Pair"))
@@ -2289,6 +2301,11 @@ async function run() {
   await send("Page.navigate", { url: origin + "/" })
   await openInventory()
   await verifyInfrastructure(true)
+  isAdmin = false
+  await send("Page.reload")
+  await openInventory()
+  await verifyInfrastructure(true)
+  await setFirewallAccessMode("password")
   await verifyBackupComparison()
   await verifyFilePreview()
   await verifyVmJournal()

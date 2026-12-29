@@ -9953,6 +9953,8 @@
     }
   },
   "monitorLinks": {
+    "openMonitor": "Otvoriť Monitor",
+    "readers": "Povoliť aj prihláseným používateľom prezeranie sekcií, ku ktorým majú prístup",
     "pairing": "Spárovať monitory",
     "share": "Zdieľajte údaje so všetkými správcami druhého monitora. Vyberte jedinečný názov oprávnenia.",
     "scopeLabel": "Zdieľané údaje",

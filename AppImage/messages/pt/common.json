@@ -9802,6 +9802,8 @@
     "datastoreType": "Armazenamento de dados"
   },
   "monitorLinks": {
+    "openMonitor": "Abrir Monitor",
+    "readers": "Permitir também a consulta por utilizadores autenticados nas áreas autorizadas",
     "pairing": "Associar Monitors",
     "share": "Partilhe dados com todos os administradores do outro Monitor. Escolha um nome único para a permissão.",
     "scopeLabel": "Dados partilhados",

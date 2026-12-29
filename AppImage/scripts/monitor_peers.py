@@ -128,7 +128,8 @@ def pairing():
     for row in _links(data):
         entry = dict(name=row["name"], revision=row["revision"])
         if row["direction"] == "in":
-            incoming.append(dict(entry, scope=row["scope"], pending=bool(row["expires"])))
+            incoming.append(dict(entry, scope=row["scope"].removeprefix("readers:"),
+                                 readers=row["scope"].startswith("readers:"), pending=bool(row["expires"])))
         else:
             outgoing.append(entry)
             targets.discard(row["name"])
@@ -167,7 +168,11 @@ def change(payload):
     action, name = payload.get("action"), payload["name"]
     scope = payload.get("scope")
     result = {}
-    if action == "issue" and set(payload) == {"action", "name", "scope"} and scope in ("metrics", "inventory", "both"):
+    if (action == "issue" and set(payload) - {"readers"} == {"action", "name", "scope"}
+            and type(payload.get("readers", False)) is bool and scope in ("metrics", "inventory", "both")):
+        # Older installations reject unknown scopes rather than broadening a grant.
+        if payload.get("readers"):
+            scope = "readers:" + scope
         result["code"] = secrets.token_hex(32)
         values = ("in", scope, _digest(result["code"]), int(time.time()) + 300, "")
     elif action == "pair" and set(payload) == {"action", "name", "code"} and _valid(payload["code"]):
@@ -218,7 +223,7 @@ def redeem(payload):
     return dict(id=data["id"], token=token)
 
 
-def grant(header, *, activate=False):
+def grant(header, *, activate=False, reader=False):
     token = header.removeprefix("Bearer ")
     if token == header or not _valid(token):
         return None
@@ -226,7 +231,7 @@ def grant(header, *, activate=False):
     grants = data.get("grants", {})
     if not _valid(data.get("id")) or not isinstance(grants, dict):
         return None
-    matches = [item.get("scope") for item in grants.values()
+    matches = [(item.get("scope"), item.get("readers") is True) for item in grants.values()
                if isinstance(item, dict) and _valid(item.get("token"))
                and hmac.compare_digest(token, item["token"])]
     try:
@@ -242,11 +247,13 @@ def grant(header, *, activate=False):
                                          AND revision=? AND secret=? AND (expires=0 OR expires>?)""",
                                       (data["id"], row["revision"], row["secret"], int(time.time()))).rowcount != 1:
                             return None
-            matches.append(row["scope"])
+            matches.append((row["scope"].removeprefix("readers:"), row["scope"].startswith("readers:")))
     except (OSError, sqlite3.Error, ValueError):
         return None
-    if len(matches) == 1 and matches[0] in ("metrics", "inventory", "both"):
-        return data["id"], matches[0]
+    if len(matches) == 1:
+        scope, shared = matches[0]
+        if scope in ("metrics", "inventory", "both") and (not reader or shared):
+            return data["id"], scope
     return None
 
 
@@ -332,8 +339,26 @@ def _stop(sock):
         pass
 
 
-def read(name):
+def reader_scopes(permissions):
+    """The host chooses sources by installation ID, never by a reusable alias."""
+    scopes = _config().get("readerScopes")
+    if not isinstance(scopes, dict):
+        return {}
+    allowed = {}
+    for key, scope in scopes.items():
+        if key != "local" and not _valid(key):
+            continue
+        metrics = "area.node" in permissions and scope in ("metrics", "both")
+        inventory = "area.guests" in permissions and scope in ("inventory", "both")
+        if metrics or inventory:
+            allowed[key] = "both" if metrics and inventory else "metrics" if metrics else "inventory"
+    return allowed
+
+
+def read(name, *, reader_id=None):
     peer = peers().get(name)
+    if reader_id is not None and (not peer or peer["id"] != reader_id):
+        return None
     if not peer or not _SLOTS.acquire(blocking=False):
         return None
     try:
@@ -346,7 +371,8 @@ def read(name):
             # Bound a response even if the peer trickles bytes below the socket timeout.
             timer = threading.Timer(4, _stop, (conn.sock,))
             timer.start()
-            conn.request("GET", _ROUTE, headers={"Authorization": "Bearer " + peer["token"]})
+            route = _ROUTE + ("?audience=readers" if reader_id else "")
+            conn.request("GET", route, headers={"Authorization": "Bearer " + peer["token"]})
             response = conn.getresponse()
             if response.status != 200:
                 return None
@@ -357,7 +383,13 @@ def read(name):
             conn.close()
         if len(raw) > _LIMIT or peers().get(name) != peer:
             return None
-        return _project(json.loads(raw), peer["id"])
+        body = json.loads(raw)
+        result = _project(body, peer["id"])
+        if result is None or (reader_id and body.get("audience") != "readers"):
+            return None
+        # The destination comes exclusively from local root configuration.
+        result["monitorUrl"] = f"https://{peer['host']}:{peer['port']}/"
+        return result
     except (OSError, ValueError, TypeError, RecursionError, OverflowError, http.client.HTTPException):
         return None
     finally:

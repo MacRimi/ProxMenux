@@ -86,8 +86,6 @@ _READ_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 
 # Readings that carry secrets or another action's output.
 _READING = {
-    "/api/monitor-links/infrastructure": "admin",
-    "/api/monitor-links/infrastructure/<name>": "admin",
     "/api/auth/oidc/config": "admin",
     "/api/plugins": "admin",
     "/api/plugins/catalog": "admin",
@@ -156,6 +154,7 @@ _AREA = {
     "/api/platform": BASE,
     "/api/system": BASE,
     "/api/monitor-links": BASE,
+    "/api/monitor-links/infrastructure": ("node", "guests"),
     # Each plugin tab is filtered by the area of its plugin.
     "/api/plugins/pages/": BASE,
     "/api/plugins/blocks/": BASE,
