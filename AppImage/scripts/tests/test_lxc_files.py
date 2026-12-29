@@ -395,9 +395,76 @@ class ConfigTests(unittest.TestCase):
         self.assertEqual(self.client.post(self.url, json=self.save).status_code, 403)
         self.instance.assert_not_called()
 
+    def test_pbs_preview_requires_explicit_same_ct_volume_and_admin(self):
+        volid = "test:backup/ct/301/2026-01-02T03:04:05Z"
+        body = dict(instance="token", path=self.save["path"], action="pbs", volid=volid)
+        for bad in ({"volid": volid.replace("301", "302")}, {"volid": volid.replace("ct", "vm")},
+                    {"volid": volid + "/other"}, {"path": "/etc/../private.ini"}, {"text": "unsafe"}):
+            self.assertEqual(self.client.post(self.url, json=dict(body, **bad)).status_code, 400)
+        for mode, name, profile in (("open", None, "admin"), ("password", "test", "observer"),
+                                    ("password", "test", "operator")):
+            self.identity.return_value = (mode, auth._identity(name, profile), None)
+            self.assertEqual(self.client.post(self.url, json=body).status_code, 403)
+        self.instance.assert_not_called()
+
+    @unittest.skipUnless(sys.platform == "linux", "Linux procfs and memfd")
+    def test_pbs_preview_rechecks_live_revision_and_never_saves(self):
+        import guest_backup_archives as archives
+
+        volid = "test:backup/ct/301/2026-01-02T03:04:05Z"
+        body = dict(instance="token", path=self.save["path"], action="pbs", volid=volid)
+        meta = "unprivileged: 1\nmeta: ctime=123\n"
+        (self.tmp / "lxc").mkdir()
+        (self.tmp / "lxc/301.conf").write_text(meta)
+        self.enterContext(patch.object(archives, "_LOCAL", self.tmp))
+        self.enterContext(patch.object(archives, "_node", return_value="node"))
+        record = {"vmid": 301, "subtype": "lxc", "volid": volid}
+        inventory = self.enterContext(patch.object(archives, "_inventory", return_value=[record]))
+        extract = self.enterContext(patch.object(archives, "_pvesh", return_value=meta))
+        received = []
+        output = "5\nold!\n"
+        revision = "a" * 64
+
+        def run(argv, deadline, *, stdin, **limits):
+            nonlocal revision
+            if argv[-1] == files._CONFIG_EDITOR:
+                self.assertEqual(json.load(stdin)["action"], "read")
+                return json.dumps({"text": "live", "revision": revision})
+            self.assertEqual(argv, ["/usr/bin/perl", "-e", files._PBS_FILE])
+            self.assertEqual(json.load(stdin), ["test", volid, body["path"]])
+            received.append(True)
+            if output == "change":
+                revision = "b" * 64
+                return "5\nold!\n"
+            return output
+
+        self.enterContext(patch.object(files, "bounded_run", side_effect=run))
+        for entries in ([], [record, record], [{**record, "verification": {"state": "failed"}}]):
+            inventory.return_value = entries
+            self.assertEqual(self.client.post(self.url, json=body).status_code, 409)
+        inventory.return_value = [record]
+        for value in (meta.replace("123", "124"), meta.replace("ctime", "uid=" + "a" * 20 + ",ctime")):
+            extract.return_value = value
+            self.assertEqual(self.client.post(self.url, json=body).status_code, 409)
+        (self.tmp / "lxc/301.conf").write_text(meta.replace("ctime", "uid=" + "b" * 20 + ",ctime"))
+        self.assertEqual(self.client.post(self.url, json=body).status_code, 409)
+        (self.tmp / "lxc/301.conf").write_text(meta)
+        self.assertFalse(received)
+        extract.return_value = meta
+        result = self.client.post(self.url, json=body)
+        self.assertEqual(result.json, {"text": "old!\n"})
+        self.assertEqual(result.headers["Cache-Control"], "no-store")
+        for output in ("2\nx", "2\nx\0", "1\n\u202e", "65537\n" + "x" * 65537, "private detail", "change"):
+            result = self.client.post(self.url, json=body)
+            self.assertEqual(result.status_code, 409)
+            self.assertNotIn("private", result.get_data(as_text=True))
+        self.audit.assert_not_called()
+
     def test_editor_visibility_requires_python_and_eligible_container(self):
         with patch.object(files, "bounded_run", return_value="config-editor\n") as probe:
             self.assertTrue(files.preview(301)["configEditor"])
+            self.conf.write_text("unprivileged: 1\nmeta: ctime=123\n")
+            self.assertEqual(files.preview(301)["created"], 123)
             self.conf.write_text("unprivileged: 0\n")
             self.assertNotIn("configEditor", files.preview(301))
             self.conf.write_text("unprivileged: 1\n")

@@ -159,7 +159,7 @@ def compare_guest_backup(vmid, kind, storage, volid, *, target_storage=None, tar
             "modified": sorted(k for k in before.keys() & after.keys() if before[k] != after[k])}
 
 
-def _checked_settings(vmid, kind, storage, volid, target_storage=None, target_volid=None):
+def _checked_settings(vmid, kind, storage, volid, target_storage=None, target_volid=None, *, for_restore=False):
     if not 100 <= vmid <= 999999999 or kind not in ("lxc", "qemu"):
         raise BackupArchiveError("Invalid guest")
     selected = [(storage, volid)]
@@ -185,6 +185,9 @@ def _checked_settings(vmid, kind, storage, volid, target_storage=None, target_vo
             if (len(matches) != 1 or str(matches[0].get("vmid")) != str(vmid)
                     or matches[0].get("subtype") != kind):
                 raise BackupArchiveError("Backup no longer matches the guest", 409)
+            verified = matches[0].get("verification")
+            if for_restore and isinstance(verified, dict) and str(verified.get("state")).lower() == "failed":
+                raise BackupArchiveError("Backup verification failed", 409)
         archived = [_pvesh(["get", f"/nodes/{node}/vzdump/extractconfig", "--volume", volume])
                     for _, volume in selected]
         if path.read_text(encoding="utf-8") != current:
@@ -197,6 +200,8 @@ def _checked_settings(vmid, kind, storage, volid, target_storage=None, target_vo
         raise BackupArchiveError("Cannot read backup or current guest configuration", 502) from None
     before_id, before = _settings(archived[0])
     current_id, after = _settings(current)
+    if for_restore and ("uid" in before_id) != ("uid" in current_id):
+        raise BackupArchiveError("Cannot establish guest identity", 409)
     _same_guest(before_id, current_id)
     if len(archived) == 2:
         after_id, after = _settings(archived[1])
