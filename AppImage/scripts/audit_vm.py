@@ -150,17 +150,21 @@ def oom_kills(ctx):
 
 
 def previous_shutdown(ctx):
-    # PID 1's last marker from the previous retained boot. With -o cat
-    # only the fixed message ID crosses the guest agent boundary.
+    # Last startup or shutdown marker of the previous retained boot. logind
+    # announces a shutdown; PID 1 reaching shutdown.target covers the ones that
+    # bypass it. Only the fixed message ID crosses the guest agent boundary.
     startup = "b07a249cd024414a82dd00cd181378ff"
     shutdown = "98268866d1d54a499c4e98921d93bc40"
+    reached = "39f53479d3a045ac8e11786248231fbf"
     command = ("/usr/bin/journalctl", "--boot=-1", "--lines=1", "--output=cat",
-               "--output-fields=MESSAGE_ID", "--no-pager", "_PID=1",
-               "MESSAGE_ID=" + startup, "MESSAGE_ID=" + shutdown)
+               "--output-fields=MESSAGE_ID", "--no-pager",
+               "_PID=1", "MESSAGE_ID=" + startup, "+",
+               "_SYSTEMD_UNIT=systemd-logind.service", "MESSAGE_ID=" + shutdown, "+",
+               "_PID=1", "UNIT=shutdown.target", "MESSAGE_ID=" + reached)
 
     def reason(vmid, identity, row):
         data = _read(ctx, vmid, identity, command)
-        if data == shutdown + "\n":
+        if data in (shutdown + "\n", reached + "\n"):
             return None
         return "vmMissingShutdown" if data == startup + "\n" else "vmShutdownUnknown"
 

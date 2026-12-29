@@ -970,6 +970,7 @@ class VmReleaseTests(unittest.TestCase):
         self.run.assert_not_called()
         for data, expected in (("b07a249cd024414a82dd00cd181378ff\n", "warning"),
                                ("98268866d1d54a499c4e98921d93bc40\n", "conformant"),
+                               ("39f53479d3a045ac8e11786248231fbf\n", "conformant"),
                                ("98268866d1d54a499c4e98921d93bc40\nprivate\n", "unverified"),
                                ("", "unverified")):
             self.run.return_value = json.dumps({"exited": 1, "exitcode": 0, "out-data": data})
@@ -978,8 +979,12 @@ class VmReleaseTests(unittest.TestCase):
             self.assertNotIn("private", str(result))
         command = self.run.call_args.args[0]
         self.assertIn("--boot=-1", command)
-        self.assertIn("_PID=1", command)
         self.assertIn("--output-fields=MESSAGE_ID", command)
+        # Each marker is matched together with the process that writes it.
+        self.assertEqual(" ".join(command[command.index("_PID=1"):]).split(" + "), [
+            "_PID=1 MESSAGE_ID=b07a249cd024414a82dd00cd181378ff",
+            "_SYSTEMD_UNIT=systemd-logind.service MESSAGE_ID=98268866d1d54a499c4e98921d93bc40",
+            "_PID=1 UNIT=shutdown.target MESSAGE_ID=39f53479d3a045ac8e11786248231fbf"])
 
     def test_vm_tls_is_separately_selected_and_bounded(self):
         self.assertIsNone(checks._vm_tls(self.ctx))
@@ -1003,6 +1008,22 @@ class VmReleaseTests(unittest.TestCase):
         self.assertTrue(checks._vm_tls(self.ctx)["incomplete"])
         self.assertTrue(checks._vm_previous_shutdown(self.ctx)["incomplete"])
         self.run.assert_not_called()
+
+    def test_vm_tls_decision_does_not_survive_expiry_or_a_new_date(self):
+        self.ctx.vm_tls = {200}
+
+        def scope(state, date):
+            self.run.return_value = json.dumps({"exited": 1, "exitcode": 0, "out-data": "data\n"})
+            with patch.object(audit_vm.audit_lxc_activity, "certificate_expiry",
+                              return_value={"state": state, "date": date}):
+                result = checks._vm_tls(self.ctx)
+            self.assertEqual(result["classification"], "warning")
+            return audit_store.finding_scope(dict(result, check_id=audit_vm.TLS))
+
+        soon = scope("soon", "2027-01-20")
+        self.assertEqual(soon, scope("soon", "2027-01-20"))
+        self.assertNotEqual(soon, scope("expired", "2027-01-20"))
+        self.assertNotEqual(soon, scope("soon", "2027-01-21"))
 
     def test_vm_oom_is_opt_in_and_bound_to_the_running_guest(self):
         check = checks._vm_oom_kills
