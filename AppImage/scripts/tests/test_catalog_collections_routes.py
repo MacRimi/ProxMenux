@@ -265,7 +265,10 @@ class CollectionRoutes(unittest.TestCase):
         alice, bob = self.add_user("alice"), self.add_user("bob")
         path = "/api/catalog/collections/queue-history"
         owner = self.local_owner("alice")
-        step = log._begin(owner, "custom", "test")
+        with collections._connection() as db:
+            db.execute("INSERT INTO catalog_install_later(owner, item_key) VALUES (?, 'oci:test')", (owner,))
+        entries = log.queue_snapshot(owner, "custom:test")
+        step = log._begin(owner, entries)
         pause = {"id": step, "paused": True}
         self.assertEqual(self.call("GET", path).status_code, 401)
         self.assertEqual(self.call("GET", path, self.add_user("reader", "observer")).status_code, 403)
@@ -285,9 +288,9 @@ class CollectionRoutes(unittest.TestCase):
             self.assertEqual(row["result"], "interrupted")
             self.assertNotIn("owner", row)
             self.assertNotIn("instance", row)
-            self.assertIsNone(log._begin(owner, "custom", "test"))
+            self.assertIsNone(log._begin(owner, entries))
             self.assertEqual(self.call("PUT", path, alice, json=resume).status_code, 200)
-            self.assertIsNotNone(log._begin(owner, "custom", "test"))
+            self.assertIsNotNone(log._begin(owner, entries))
             self.assertEqual(self.call("PUT", path, alice, json=pause).status_code, 409)
 
     def test_install_later_belongs_to_the_account_and_only_removes_confirmed_installs(self):

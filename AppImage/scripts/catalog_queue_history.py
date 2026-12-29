@@ -69,8 +69,34 @@ def history(owner, action=None):
         return _rows(db, owner)
 
 
-def _begin(owner, mode, app):
+def _selection(db, owner, pairs):
+    from catalog_collections import _queue_rows
+    selected = {(mode, "oci:" + app) for mode, app in pairs}
+    rows = [(row["mode"], row["item_key"][4:], row["id"]) for row in _queue_rows(db, owner)
+            if (row["mode"], row["item_key"]) in selected]
+    # The installer reviews the custom group first, preserving order within each mode.
+    rows.sort(key=lambda row: row[0] != "custom")
+    return rows
+
+
+def queue_snapshot(owner, batch):
+    """Bind the selected apps to this account's queue before opening the PTY."""
+    pairs = [tuple(pair.split(":")) for pair in batch.split(",")]
+    pairs.sort(key=lambda pair: pair[0] != "custom")
+    with _connection() as db:
+        entries = _selection(db, owner, pairs)
+    if [(mode, app) for mode, app, _ in entries] != pairs:
+        raise CollectionError("queue_changed", 409)
+    return entries
+
+
+def _begin(owner, remaining):
+    mode, app, _ = remaining[0]
     with _history(write=True) as db:
+        # Another session may edit the queue during review or an installation.
+        # Check only pending selections. Completed rows can already be pruned.
+        if _selection(db, owner, [(m, a) for m, a, _ in remaining]) != remaining:
+            raise CollectionError("queue_changed", 409)
         rows = _rows(db, owner)
         if rows and (rows[0]["paused"] or rows[0]["result"] == "running"):
             return None
@@ -134,13 +160,17 @@ def _watch(channel, owner, entries, detached=None, notify=_notify):
     # The batch is already known. Accept only outcome and optional exit bytes,
     # never terminal escape sequences, filenames, arguments or exception text.
     with channel:
-        for index, (mode, app) in enumerate(entries):
+        for index, (_, app, _) in enumerate(entries):
             if channel.recv(1) != b"B":
                 return
             if detached and detached.is_set():
                 channel.sendall(b"N")
                 return
-            step = _begin(owner, mode, app)
+            try:
+                step = _begin(owner, entries[index:])
+            except CollectionError:
+                channel.sendall(b"R")
+                return
             if step is None:
                 channel.sendall(b"N")
                 return
@@ -173,13 +203,11 @@ def _watch(channel, owner, entries, detached=None, notify=_notify):
 
 
 @contextmanager
-def checkpoints(owner, batch, env, detached=None):
+def checkpoints(owner, entries, env, detached=None):
     """Run only around Popen. The engine keeps its FD until the batch ends."""
     if owner is None:
         yield ()
         return
-    entries = [pair.split(":") for pair in batch.split(",")]
-    entries.sort(key=lambda pair: pair[0] != "custom")
     monitor, worker = socket.socketpair()
     with worker:
         env["PROXMENUX_QUEUE_FD"] = str(worker.fileno())

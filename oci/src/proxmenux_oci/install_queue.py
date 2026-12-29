@@ -192,7 +192,10 @@ def run(catalog, ui, raw):
                 # A pause or lost Monitor must stop before another install.
                 try:
                     channel.sendall(b"B")
-                    if channel.recv(1) != b"Y":
+                    approval = channel.recv(1)
+                    if approval == b"R":
+                        raise InstallError(f"{slug}: {translate('Invalid installation queue')}")
+                    if approval != b"Y":
                         raise UserCancelled()
                 except OSError:
                     raise UserCancelled() from None

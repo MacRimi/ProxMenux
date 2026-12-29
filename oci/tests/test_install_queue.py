@@ -69,6 +69,14 @@ class InstallQueueTests(unittest.TestCase):
                     with monitor.makefile("rb") as reader:
                         self.assertEqual(reader.read(), expected)
 
+    def test_changed_queue_stops_before_the_next_install(self):
+        monitor, worker = socket.socketpair()
+        with monitor, worker, patch.dict(os.environ, {"PROXMENUX_QUEUE_FD": str(worker.detach())}):
+            monitor.sendall(b"YR")
+            with self.assertRaisesRegex(InstallError, "it-tools"):
+                queue.run(self.catalog, self.ui, "custom:cyberchef,custom:it-tools")
+            self.install.assert_called_once()
+
     def test_real_installer_status_is_optional_and_independent_from_readiness(self):
         from proxmenux_oci import installer
 
