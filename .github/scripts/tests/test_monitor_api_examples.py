@@ -1,4 +1,4 @@
-"""The API table renders the translated 'use' column through next-intl."""
+"""Secure Gateway examples in the Monitor API and Security documentation."""
 import json
 from pathlib import Path
 import re
@@ -31,3 +31,17 @@ class GatewayExamples(unittest.TestCase):
         handlers = re.search(r't\.rich\(`[^`]+\.use`,\s*\{([^}]+)\}', source)
         self.assertIsNotNone(handlers)
         self.assertRegex(handlers[1], r"\bem\b")
+
+    def test_gateway_card_renders_the_tags_used_by_each_locale(self):
+        page = WEB / "app/[locale]/docs/monitor/dashboard/security/page.tsx"
+        source = page.read_text(encoding="utf-8")
+        handlers = re.search(r't\.rich\(\s*"gateway\.ociCardBody",\s*\{([^}]+)\}', source)
+        self.assertIsNotNone(handlers)
+        available = set(re.findall(r"(?:^|,)\s*(\w+)", handlers[1]))
+        catalogs = sorted((WEB / "messages").glob("*/docs/monitor/dashboard/security.json"))
+        self.assertTrue(catalogs, "Missing Security catalogs")
+        for path in catalogs:
+            with self.subTest(locale=path.parents[3].name):
+                message = json.loads(path.read_text(encoding="utf-8"))["gateway"]["ociCardBody"]
+                self.assertIn("<code>tailscale down</code>", message)
+                self.assertLessEqual(set(re.findall(r"<(\w+)>", message)), available)
