@@ -1,13 +1,16 @@
-"""Generated notification labels are not evidence of an incident."""
+"""Notifications rely on usable journal fields and actual incident evidence."""
+import json
 import sys
 import unittest
 from pathlib import Path
+from queue import Queue
 from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import ai_context_enrichment as enrichment
 import journal_search
+import notification_events
 import notification_manager
 from notification_templates import render_template
 
@@ -15,6 +18,62 @@ from notification_templates import render_template
 USAGE = 'Filesystem is 88.7% full (threshold 85%)\nSMART Health: PASSED'
 DIAGNOSIS = 'Disk I/O operation failed'
 ERROR = 'kernel: Buffer I/O error on dev sda'
+
+
+class LiveJournal(unittest.TestCase):
+    def test_unusable_fields_do_not_interrupt_the_next_notification(self):
+        entries = [
+            {'MESSAGE': 'before', 'PRIORITY': ['3', '7']},
+            {'MESSAGE': 'oversized', 'PRIORITY': None},
+            {'MESSAGE': 'invalid', 'PRIORITY': 'other'},
+            {'MESSAGE': ['Failed to start fake.service', 'another message']},
+            {'MESSAGE': 'Failed to start fake.service', 'UNIT': [1, 2, 255]},
+            {'MESSAGE': 'Failed to start fake.service', 'UNIT': ['one.service', 'two.service']},
+            {'MESSAGE': 'Failed to start fake.service', '_SYSTEMD_UNIT': ['one.service']},
+            {'MESSAGE': 'Failed to start sample.service', '_SYSTEMD_UNIT': 'init.scope',
+             'UNIT': 'sample.service', 'INVOCATION_ID': 'a' * 32, 'PRIORITY': '3'},
+        ]
+        queue = Queue()
+        watcher = notification_events.JournalWatcher(queue)
+        watcher._running = True
+        child = Mock(stdout=map(json.dumps, entries))
+        with patch.object(notification_events, 'Path') as cursor, \
+             patch.object(notification_events.subprocess, 'Popen', return_value=child) as run, \
+             patch.object(notification_events, '_hostname', return_value='node'), \
+             patch.object(notification_events, 'is_apt_active_on_host', return_value=False), \
+             patch.object(notification_events, '_service_output', return_value=[]) as context:
+            cursor.return_value.exists.return_value = False
+            watcher._run_journalctl()
+        run.assert_called_once()
+        child.wait.assert_called_once()
+        context.assert_called_once_with('sample.service', 'a' * 32)
+        self.assertEqual(queue.qsize(), 1)
+        event = queue.get_nowait()
+        self.assertEqual((event.event_type, event.entity_id), ('service_fail', 'sample'))
+
+    def test_unusable_identifier_does_not_override_kernel_transport(self):
+        watcher = notification_events.JournalWatcher(Queue())
+        with patch.object(watcher, '_emit') as emit, \
+             patch.object(notification_events, '_hostname', return_value='node'), \
+             patch.object(notification_events, 'is_apt_active_on_host', return_value=False):
+            entry = {'MESSAGE': 'Kernel panic - not syncing', 'SYSLOG_IDENTIFIER': None}
+            watcher._process_entry(entry)
+            watcher._process_entry(dict(entry, _TRANSPORT='syslog', SYSLOG_IDENTIFIER=['kernel', 'app']))
+            emit.assert_not_called()
+            watcher._process_entry(dict(entry, _TRANSPORT='kernel'))
+        emit.assert_called_once()
+        self.assertEqual(emit.call_args.args[0], 'system_problem')
+
+    def test_missing_unit_uses_sender_and_invalid_invocation_uses_normal_unit_lookup(self):
+        watcher = notification_events.JournalWatcher(Queue())
+        with patch.object(watcher, '_emit') as emit, \
+             patch.object(notification_events, '_hostname', return_value='node'), \
+             patch.object(notification_events, 'is_apt_active_on_host', return_value=False), \
+             patch.object(notification_events, '_service_output', return_value=[]) as context:
+            watcher._process_entry({'MESSAGE': 'Failed to start service', 'PRIORITY': ['7', '3'],
+                                    '_SYSTEMD_UNIT': 'worker.service', 'INVOCATION_ID': [1, 255]})
+        context.assert_called_once_with('worker.service', '')
+        emit.assert_called_once()
 
 
 class NotificationEvidence(unittest.TestCase):
