@@ -1077,8 +1077,8 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
   // Tab state for modal
   const [activeModalTab, setActiveModalTab] = useState<"status" | "mounts" | "backups" | "app" | "updates" | "firewall" | "logs" | "files">("status")
   const vmJournal = selectedVM?.type === "qemu"
-  const canPreviewFiles = capabilities.admin && !isPbs && (accessMode === "password" || accessMode === "proxmox")
-    && guestStillPresent && selectedVM?.status === "running"
+  const canBrowseFiles = capabilities.admin && !isPbs && (accessMode === "password" || accessMode === "proxmox")
+  const canPreviewFiles = canBrowseFiles && guestStillPresent && selectedVM?.status === "running"
     && (selectedVM.type === "lxc" || (vmJournal && vmDetails?.vmid === selectedVM.vmid && vmDetails.config?.ostype === "l26"
       && agentEnabled(vmDetails.config.agent)))
   const previewTitle = t(vmJournal ? "vmLxc.files.vmTitle" : "vmLxc.files.title")
@@ -3600,6 +3600,9 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
               <LxcCheckNow onFinished={() => void mutate()} />
             </div>
             {capabilities.admin && !isPbs && <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+              {canBrowseFiles && <Button asChild variant="outline">
+                <a href="/?view=lxc-files"><FolderOpen className="mr-2 h-4 w-4" />{t("vmLxc.files.explorer")}</a>
+              </Button>}
               <CloudVmCreate onCreated={() => void mutate()} />
               <PlainLxcCreate onCreated={() => void mutate()}
                 onOpenTerminal={capabilities.terminal ? openLxcTerminal : undefined} />
