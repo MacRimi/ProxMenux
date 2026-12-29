@@ -64,3 +64,32 @@ class RestoreDrill(unittest.TestCase):
         result = self.evaluate(code, COPY + "memory: 384\n", COPY, SOURCE)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("identity or configuration changed", result.stderr)
+
+    def test_pbs_requires_exactly_one_protected_snapshot(self):
+        code = '''
+            my $row = {volid => "fixture", protected => 1, format => "pbs-ct", size => 500};
+            $row->{verification} = {state => $ARGV[0]} if $ARGV[0];
+            my @list = ($row);
+            $row->{protected} = 0 if $ARGV[1] eq "unprotected";
+            $row->{size} = 1 if $ARGV[1] eq "incomplete";
+            $row->{size} = 6 * 1024**3 if $ARGV[1] eq "oversized";
+            $row->{format} = "pbs-vm" if $ARGV[1] eq "vm";
+            $row->{volid} = "other" if $ARGV[1] eq "different";
+            push @list, $row if $ARGV[1] eq "duplicate";
+            RestoreDrill::pbs_inventory("fixture", \\@list);
+        '''
+        for verification in ("", "ok"):
+            self.assertEqual(self.evaluate(code, verification, "").returncode, 0)
+        for verification, kind in [("failed", ""), ("unknown", "")] + [
+                ("ok", k) for k in ("unprotected", "incomplete", "oversized", "vm", "different", "duplicate")]:
+            with self.subTest(verification=verification, kind=kind):
+                self.assertIn("protected PBS", self.evaluate(code, verification, kind).stderr)
+
+    def test_pbs_requires_ct_snapshot_uid_and_no_local_options(self):
+        snapshot = "lab:backup/ct/111/2026-01-01T00:00:00Z"
+        uid = ["--guest-uid", "a" * 20]
+        for extra in ([snapshot], [snapshot.replace("ct", "vm"), *uid], [snapshot, *uid, "--archive", "/tmp/file"],
+                      [snapshot + "/extra", *uid], [snapshot, "--guest-uid", "invalid"]):
+            result = subprocess.run(["perl", str(SCRIPT), "--trusted-lab", "--storage", "lab",
+                                     "--vmid", "222", "--pbs", *extra], capture_output=True, text=True, timeout=5)
+            self.assertIn("Usage:", result.stderr)

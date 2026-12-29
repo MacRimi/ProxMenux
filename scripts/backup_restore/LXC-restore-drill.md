@@ -1,13 +1,13 @@
 # LXC restore drill for a standalone PVE lab
 
-This optional command tests a **trusted synthetic** local vzdump backup. It restores to a spare VMID, checks the new guest identity and root volume, then removes the temporary CT. With `--boot` it also starts the copy, checks its marker, loopback-only networking and systemd multi-user target, then stops it before removal. This is a guest boot check. It cannot certify application health or the completeness of production backups.
+This optional command tests a **trusted synthetic** local vzdump or protected PBS backup. It restores to a spare VMID, checks the new guest identity and root volume, then removes the temporary CT. With `--boot` it also starts the copy, checks its marker, loopback-only networking and systemd multi-user target, then stops it before removal. This is a guest boot check. It cannot certify application health or the completeness of production backups.
 
 Run it as root from a trusted checkout on a standalone lab host. Never supply an untrusted archive. An LXC shares the host kernel. A checksum and marker identify the file you chose but cannot make guest code safe to execute.
 
 ## Prepare a disposable source
 
 1. Use a minimal unprivileged Debian LXC with a PVE guest UID and one managed 1–4 GiB ZFS or LVM-thin root disk. No network interfaces, features, hooks, external mounts, devices, firewall rules, custom LXC settings, tags or notes. The tool rejects unknown settings. Tested on Proxmox VE 9.3.1.
-2. In that lab container only, run `printf 'pmx-lab\n' > /root/pmx-lab`. Create a local `.tar.zst` vzdump of at most 1 GiB. Keep the SHA-256 from the time of backup in a separate trusted location. The archive must be root-owned and only root may write to it. It must include an empty `./etc/vzdump/pct.fw`, as generated in this test with no firewall rules. A missing file also fails the preflight.
+2. In that lab container only, run `printf 'pmx-lab\n' > /root/pmx-lab`. For local archives, create a local `.tar.zst` vzdump of at most 1 GiB. Keep the SHA-256 from the time of backup in a separate trusted location. The archive must be root-owned and only root may write to it. It must include an empty `./etc/vzdump/pct.fw`, as generated in this test with no firewall rules. A missing file also fails the preflight.
 3. Reserve a free VMID used by no other service, job, ACL or operator. Verify free space for a private archive copy in `/var/tmp` and the restored disk on local ZFS or LVM-thin storage. Avoid scheduled backups and host maintenance during the drill.
 
 ## Run
@@ -25,6 +25,16 @@ journalctl -u "$unit" -f
 ```
 
 By default the CT remains stopped. To run the guest OS, append `--boot` to the command **only after reviewing the lab backup**. A submitted unit has only started the job. Look for the final restore and cleanup confirmation in the journal. Press Ctrl+C to leave the journal viewer.
+
+## Protected PBS snapshot
+
+Use the same lab profile and marker. Record the guest UID from the source CT’s `meta` setting at backup time. Create a PBS backup and enable protection on that snapshot. Select its exact volume ID with `pvesm list STORAGE --vmid SOURCE_ID`. Replace the local archive and checksum arguments in the transient service command with these arguments.
+
+```bash
+--pbs lab:backup/ct/9900/2026-01-01T00:00:00Z --guest-uid "<source guest UID>"
+```
+
+Only use trusted PBS storage. Keep the snapshot protected and the storage definition unchanged throughout the drill. PVE reads the snapshot directly using the configured credentials, namespace and encryption settings. The command checks the source VMID and UID, configuration and regular marker in `root.pxar` before restoring. It rejects missing or oversized inventory entries (over 5 GiB) and failed verification. A missing verification report is allowed. A restored firewall configuration with rules blocks startup and automatic cleanup. The tool never changes PBS protection or deletes the backup.
 
 ## Failure or interruption
 

@@ -30,6 +30,8 @@ our @ISA;
 my $usage = <<'HELP';
 Usage: lxc_restore_drill.pl --trusted-lab --archive FILE.tar.zst --sha256 HEX
        --vmid UNUSED_ID --storage LOCAL_ZFS_OR_LVMTHIN [--boot]
+Or replace --archive and --sha256 with --pbs STORE:backup/ct/ID/TIMESTAMP
+   --guest-uid SOURCE_UID (protected PBS snapshot, root.pxar).
 Only for your own synthetic, unprivileged Debian LXC with /root/pmx-lab
 containing "pmx-lab" and a newline. No NICs, extra mounts or devices.
 Creates and removes a temporary CT. --boot executes the restored OS.
@@ -76,6 +78,57 @@ sub snapshot {
     close $out or die "Cannot finish staging archive\n";
     die "Archive checksum mismatch\n" unless $hash->hexdigest eq $digest;
     return $copy;
+}
+
+sub local_source {
+    my ($archive, $checksum, $dir) = @_;
+    my $copy = snapshot($archive, $checksum, $dir);
+    my ($raw, $config) = PVE::Storage::extract_vzdump_config_tar($copy, qr!(\./etc/vzdump/(pct|vps)\.conf)$!);
+    die "Expected native LXC configuration\n" unless $config eq './etc/vzdump/pct.conf';
+    my $source = profile($raw);
+    for my $member ('./etc/vzdump/pct.fw', './root/pmx-lab') {
+        open(my $proof, '-|', 'tar', '-xOf', $copy, '--', $member) or die "Cannot read lab marker\n";
+        my $length = read($proof, my $value, 9);
+        die "Expected the lab marker and an empty pct.fw\n"
+            unless close($proof) && defined($length) && $value eq ($member =~ /pct[.]fw$/ ? '' : "pmx-lab\n");
+    }
+    return ($copy, $source);
+}
+
+sub pbs_inventory {
+    my ($volid, $volumes) = @_;
+    my @matches = grep { $_->{volid} eq $volid } @$volumes;
+    die "Expected one protected PBS container backup without failed verification\n"
+        unless @matches == 1 && $matches[0]->{protected} && $matches[0]->{format} eq 'pbs-ct'
+            && $matches[0]->{size} > 1 && $matches[0]->{size} <= 5 * 1024**3
+            && (!exists $matches[0]->{verification} || ($matches[0]->{verification}->{state} // '') eq 'ok');
+    return $matches[0];
+}
+
+sub pbs_source {
+    my ($volid, $uid, $dir) = @_;
+    require PVE::PBSClient;
+    require MIME::Base64;
+    my $cfg = PVE::Storage::config();
+    my ($store, $name) = PVE::Storage::parse_volume_id($volid);
+    my $scfg = PVE::Storage::storage_check_enabled($cfg, $store);
+    die "Expected PBS storage\n" unless $scfg->{type} eq 'pbs';
+    my (undef, $snap, $owner) = PVE::Storage::parse_volname($cfg, $volid);
+    pbs_inventory($volid, PVE::Storage::volume_list($cfg, $store, $owner, 'backup'));
+    my $source = profile(PVE::Storage::extract_vzdump_config($cfg, $volid));
+    die "PBS source VMID or UID mismatch\n" unless $source->{owner} eq $owner && $source->{uid} eq $uid;
+    my $client = PVE::PBSClient->new($scfg, $store);
+    my $rows = $client->file_restore_list($snap, '/root.pxar.didx/root', 0, {timeout => 10});
+    my $marker = 'root.pxar.didx/root/pmx-lab';
+    my @matches = grep { MIME::Base64::decode_base64($_->{filepath}) eq $marker } @$rows;
+    die "Expected a regular PBS lab marker\n"
+        unless @matches == 1 && $matches[0]->{type} eq 'f' && $matches[0]->{size} == 8;
+    # file_restore_extract unlinks its output path. Keep a private descriptor.
+    open(my $fh, '+>:raw', "$dir/marker") or die "Cannot stage marker\n";
+    $client->file_restore_extract("$dir/marker", $snap, "/$marker", 0, 0);
+    my $value;
+    die "Invalid PBS lab marker\n" unless read($fh, $value, 9) == 8 && $value eq "pmx-lab\n";
+    return ($volid, $source);
 }
 
 sub restored_guard {
@@ -167,14 +220,17 @@ sub probe {
 }
 
 sub main {
-    my ($archive, $checksum, $id, $storage, $trusted, $boot, $help);
+    my ($archive, $checksum, $id, $storage, $trusted, $boot, $help, $pbs, $uid);
     Getopt::Long::Configure(qw(no_auto_abbrev no_ignore_case));
-    GetOptions('archive=s' => \$archive, 'sha256=s' => \$checksum, 'storage=s' => \$storage,
+    GetOptions('pbs=s' => \$pbs, 'guest-uid=s' => \$uid, 'archive=s' => \$archive, 'sha256=s' => \$checksum, 'storage=s' => \$storage,
         'vmid=s' => \$id, 'trusted-lab' => \$trusted, 'boot' => \$boot, 'help' => \$help) or die $usage;
     if ($help) { print $usage; return; }
     die $usage unless $trusted && !@ARGV && ($id // '') =~ /\A[1-9][0-9]{2,8}\z/
         && ($storage // '') =~ /\A[A-Za-z][A-Za-z0-9_.-]{0,62}\z/
-        && ($checksum // '') =~ /\A[0-9a-f]{64}\z/ && ($archive // '') =~ m{\A/.*\.tar\.zst\z};
+        && (defined($pbs)
+            ? (!defined($archive) && !defined($checksum) && ($uid // '') =~ /\A[a-z2-7]{20}\z/
+               && $pbs =~ m{\A[A-Za-z][A-Za-z0-9_.-]{0,62}:backup/ct/[1-9]\d{2,8}/\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ\z})
+            : (!defined($uid) && ($checksum // '') =~ /\A[0-9a-f]{64}\z/ && ($archive // '') =~ m{\A/.*\.tar\.zst\z}));
     die "Run as root on a standalone PVE lab host\n" if $> || -e '/etc/pve/corosync.conf';
     $ENV{PATH} = '/usr/sbin:/usr/bin:/sbin:/bin';
     require PVE::API2::LXC;
@@ -193,17 +249,10 @@ sub main {
     my $disks = PVE::Storage::vdisk_list(PVE::Storage::config(), $storage, $id)->{$storage};
     die "Expected a spare VMID with no disks on target storage\n" unless ref($disks) eq 'ARRAY' && !@$disks;
     my $dir = tempdir('pmx-restore-XXXXXXXX', DIR => '/var/tmp', CLEANUP => 1);
-    my $copy = snapshot($archive, $checksum, $dir);
-    my ($raw, $config) = PVE::Storage::extract_vzdump_config_tar($copy, qr!(\./etc/vzdump/(pct|vps)\.conf)$!);
-    die "Expected native LXC configuration\n" unless $config eq './etc/vzdump/pct.conf';
-    my $source = profile($raw);
+    my ($copy, $source) = defined($pbs)
+        ? pbs_source($pbs, $uid, $dir)
+        : local_source($archive, $checksum, $dir);
     die "Never use the source VMID\n" if $source->{owner} eq $id;
-    for my $member ('./etc/vzdump/pct.fw', './root/pmx-lab') {
-        open(my $proof, '-|', 'tar', '-xOf', $copy, '--', $member) or die "Cannot read lab marker\n";
-        my $length = read($proof, my $value, 9);
-        die "Expected the lab marker and an empty pct.fw\n"
-            unless close($proof) && defined($length) && $value eq ($member =~ /pct[.]fw$/ ? '' : "pmx-lab\n");
-    }
     my $hostname = 'pmx-drill-' . substr(sha256_hex($dir), 0, 20);
     # Repeat the check immediately before creation. pct restore without
     # --force reserves a free VMID under the native configuration lock.
