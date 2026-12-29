@@ -8653,6 +8653,7 @@
       "started": "Beräknad starttid {date}",
       "vzstart": "Startuppgift i PVE",
       "vzreboot": "Omstartsuppgift i PVE",
+      "journalNoStop": "Journalen saknar en stoppmarkering för föregående uppstart. Det kan även bero på ett framtvingat stopp.",
       "nodeBoot": "Värden har startats om",
       "note": "OOM-räknaren gäller aktuell cgroup. Ändringar jämförs med samma VMID i referensgranskningen. Att en uppgift sammanfaller med starten visar inte orsaken."
     },

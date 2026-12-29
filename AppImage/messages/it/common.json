@@ -8653,6 +8653,7 @@
       "started": "Avvio stimato il {date}",
       "vzstart": "Attività di avvio PVE",
       "vzreboot": "Attività di riavvio PVE",
+      "journalNoStop": "Manca il marcatore di arresto del journal nella sessione precedente. Può succedere anche dopo un arresto forzato.",
       "nodeBoot": "Host riavviato",
       "note": "Il contatore OOM riguarda il cgroup attuale. Le modifiche sono riferite allo stesso VMID nella verifica di riferimento. La coincidenza con un’attività non dimostra la causa dell’avvio."
     },

@@ -9147,6 +9147,7 @@
       "started": "Estimated start {date}",
       "vzstart": "PVE start task",
       "vzreboot": "PVE reboot task",
+      "journalNoStop": "Previous boot without a journal stop marker. A forced stop can also cause this.",
       "nodeBoot": "Host restarted",
       "note": "OOM counts cover the current cgroup. Changes compare the same VMID to the baseline. Recent tasks can coincide with a start without explaining its cause."
     },

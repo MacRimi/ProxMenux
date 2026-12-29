@@ -8812,6 +8812,7 @@
       "started": "Inicio estimado el {date}",
       "vzstart": "Tarea de inicio de PVE",
       "vzreboot": "Tarea de reinicio de PVE",
+      "journalNoStop": "El arranque anterior terminó sin una marca de cierre del journal. También puede ocurrir al forzar el apagado.",
       "nodeBoot": "El nodo se ha reiniciado",
       "note": "El contador de memoria corresponde al cgroup actual. Los cambios se comparan con el mismo VMID de la auditoría de referencia. Que una tarea coincida con el inicio no demuestra la causa."
     },

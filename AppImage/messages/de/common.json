@@ -8653,6 +8653,7 @@
       "started": "Geschätzter Start {date}",
       "vzstart": "PVE-Startaufgabe",
       "vzreboot": "PVE-Neustartaufgabe",
+      "journalNoStop": "Beim vorherigen Start fehlt die Stoppmeldung des Journals. Das kann auch nach einem erzwungenen Stopp vorkommen.",
       "nodeBoot": "Host neu gestartet",
       "note": "Der OOM-Zähler gilt für die aktuelle cgroup. Verglichen wird dieselbe VMID mit der Referenzprüfung. Eine zeitliche Übereinstimmung mit einer Aufgabe belegt keine Ursache."
     },

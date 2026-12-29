@@ -8834,6 +8834,7 @@
       "started": "Odhadovaný čas spustenia {date}",
       "vzstart": "Úloha spustenia v PVE",
       "vzreboot": "Úloha reštartu v PVE",
+      "journalNoStop": "Pri predchádzajúcom štarte chýba záznam o zastavení denníka. Môže sa to stať aj po vynútenom zastavení.",
       "nodeBoot": "Uzol sa reštartoval",
       "note": "Počítadlo OOM sa vzťahuje na aktuálnu cgroup. Zmeny sa porovnávajú s rovnakým VMID v referenčnom audite. Časová zhoda s úlohou nedokazuje príčinu spustenia."
     },
