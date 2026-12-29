@@ -216,10 +216,13 @@ async function respond({ requestId, request }) {
     const data = JSON.parse(request.postData)
     assert.equal(data.instance, "fixture")
     if (data.action === "history") {
-      return reply(200, JSON.stringify({ versions: [{ id: "abcdef", time: 1700000000000 }, { id: "same", time: 1700000001000 }] }), "application/json")
+      return reply(200, JSON.stringify({ versions: [
+        { id: "abcdef", time: 1700000000000 }, { id: "same", time: 1700000001000 }, { id: "big", time: 1700000002000 },
+      ] }), "application/json")
     }
     if (data.action === "previous") {
       if (data.version === "same") return reply(200, JSON.stringify({ text: "updated\n" }), "application/json")
+      if (data.version === "big") return reply(200, JSON.stringify({ text: "large\n".repeat(1001) }), "application/json")
       assert.equal(data.version, "abcdef")
       return reply(200, JSON.stringify({ text: "original backup", revision: "must-not-use" }), "application/json")
     }
@@ -978,6 +981,12 @@ async function verifyFilePreview() {
   await click(`[...document.querySelectorAll('button')].find(el => el.textContent.endsWith('· same'))`)
   await waitFor(`!${copyButton("Previous versions")}.disabled`)
   assert.equal(await evaluate(`${draft}.value === "updated\\n" && !${comparison}`), true)
+  await click(`[...document.querySelectorAll('button')].find(el => el.textContent.endsWith('· big'))`)
+  await waitFor(`${draft}.value === "large\\n".repeat(1001)`)
+  assert.equal(await evaluate(`Boolean(${draft}.offsetWidth)`), true, "Show the draft when the previous version exceeds the comparison limit")
+  await setDraftField("Edit copy", "updated\n")
+  await click(copyButton("Previous versions"))
+  await waitFor(`Boolean(${prior})`)
   await click(prior)
   await waitFor(`${comparison}?.textContent.includes("original backup")`)
   assert.deepEqual(configRequests, ["list", "list", "read", "save"])

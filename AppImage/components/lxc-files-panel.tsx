@@ -280,7 +280,7 @@ function CopyEditor({ text, path, download, config }: {
         {config && !saving && !saveError && copy === text && !comparing &&
           <ConfigHistory vmid={config.vmid} path={path} onLoad={value => {
             changeCopy(value)
-            setComparing(value !== text)
+            setComparing(value !== text && copyChanges(text, value) !== null)
           }} />}
         {saveError && <p role="alert" className="text-sm text-destructive">{t("vmLxc.files.saveError")}</p>}
         <div className={comparing ? "hidden" : "flex flex-wrap gap-2"}>
