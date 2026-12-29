@@ -59,12 +59,19 @@ function ConfigBrowser({ vmid, instance }: { vmid: number, instance: string }) {
   const t = useT()
   const [folder, setFolder] = useState("")
   const [entries, setEntries] = useState<ConfigFolder[]>([])
-  const [file, setFile] = useState<ConfigFile>()
+  const [files, setFiles] = useState<ConfigFile[]>([])
+  const [active, setActive] = useState("")
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
   const endpoint = `/api/lxc/${vmid}/config-files`
 
   async function load(path: string, directory: boolean) {
+    if (busy) return
+    if (!directory && files.some(file => file.path === path)) {
+      setActive(path)
+      setFailed(false)
+      return
+    }
     setBusy(true)
     setFailed(false)
     try {
@@ -75,7 +82,8 @@ function ConfigBrowser({ vmid, instance }: { vmid: number, instance: string }) {
         setFolder(path)
       } else {
         const { text, revision } = await fetchApi<ConfigFile>(endpoint, { method: "POST", body })
-        setFile({ path, text, revision })
+        setFiles(previous => [...previous, { path, text, revision }])
+        setActive(path)
       }
     } catch {
       setFailed(true)
@@ -83,6 +91,24 @@ function ConfigBrowser({ vmid, instance }: { vmid: number, instance: string }) {
       setBusy(false)
     }
   }
+
+  const browser = <div className="rounded border bg-card p-3">
+        <p className="text-xs text-muted-foreground">{t("vmLxc.files.configHint")}</p>
+        <div className="my-2 flex items-center gap-2">
+          {folder !== "/etc" && <Button size="sm" variant="outline" disabled={busy}
+            onClick={() => load(folder.slice(0, folder.lastIndexOf("/")), true)}>..</Button>}
+          <span className="break-all font-mono text-sm">{folder}</span>
+        </div>
+        <div className="grid max-h-56 gap-1 overflow-auto sm:grid-cols-2 lg:grid-cols-3">
+          {!entries.length && <span className="text-sm">{t("vmLxc.files.empty")}</span>}
+          {entries.map(entry => <button key={entry.name} disabled={busy ||
+              (!entry.directory && files.length >= 8 && !files.some(f => f.path === folder + "/" + entry.name))}
+            onClick={() => load(folder + "/" + entry.name, entry.directory)}
+            className="break-all rounded px-2 py-1 text-left font-mono text-xs hover:bg-muted">
+            {entry.directory && <FolderOpen className="mr-2 inline h-4 w-4" />}{entry.name}{entry.directory && "/"}
+          </button>)}
+        </div>
+      </div>
 
   return (
     <div className="space-y-2">
@@ -96,35 +122,43 @@ function ConfigBrowser({ vmid, instance }: { vmid: number, instance: string }) {
       </Button>
       {busy && <span role="status" className="ml-2 text-sm">{t("app.loading")}</span>}
       {failed && <p role="alert" className="text-sm text-destructive">{t("vmLxc.files.configError")}</p>}
-      {folder && <div className="rounded border bg-card p-3">
-        <p className="text-xs text-muted-foreground">{t("vmLxc.files.configHint")}</p>
-        <div className="my-2 flex items-center gap-2">
-          {folder !== "/etc" && <Button size="sm" variant="outline" disabled={busy}
-            onClick={() => load(folder.slice(0, folder.lastIndexOf("/")), true)}>..</Button>}
-          <span className="break-all font-mono text-sm">{folder}</span>
-        </div>
-        <div className="grid max-h-56 gap-1 overflow-auto sm:grid-cols-2 lg:grid-cols-3">
-          {!entries.length && <span className="text-sm">{t("vmLxc.files.empty")}</span>}
-          {entries.map(entry => <button key={entry.name} disabled={busy} onClick={() => load(folder + "/" + entry.name, entry.directory)}
-            className="break-all rounded px-2 py-1 text-left font-mono text-xs hover:bg-muted">
-            {entry.directory && <FolderOpen className="mr-2 inline h-4 w-4" />}{entry.name}{entry.directory && "/"}
-          </button>)}
-        </div>
-      </div>}
-      {file && <CopyEditor text={file.text} path={file.path} config={{
-        vmid, close: () => setFile(undefined),
-        save: async text => {
-          const body = JSON.stringify({ action: "save", path: file.path, instance, revision: file.revision, text })
-          const result = await fetchApi<ConfigFile & { backup: string }>(endpoint, { method: "POST", body })
-          setFile({ path: file.path, text: result.text, revision: result.revision })
-          return result.backup
-        },
-      }} />}
+      {folder && !active && browser}
+      {files.map(file => <CopyEditor key={file.path} text={file.text} path={file.path}
+        tabs={{ active: active === file.path, busy, controls: <>
+          <div className="flex flex-wrap gap-1">
+            {files.map(tab => <Button key={tab.path} size="sm" variant="outline"
+              className="h-auto max-w-full whitespace-normal break-all aria-pressed:border-blue-500 aria-pressed:bg-blue-500/10"
+              disabled={busy} aria-pressed={tab.path === active} onClick={() => setActive(tab.path)}>
+              {tab.path}
+            </Button>)}
+          </div>
+          <details>
+            <summary className="cursor-pointer rounded p-1 text-sm hover:bg-muted">{t("vmLxc.files.browse")} ({files.length}/8)</summary>
+            {busy && <span role="status">{t("app.loading")}</span>}
+            {browser}
+          </details>
+          {failed && <p role="alert">{t("vmLxc.files.configError")}</p>}
+        </> }}
+        config={{
+          vmid, close: () => {
+            const remaining = files.filter(item => item !== file)
+            setFiles(remaining)
+            setActive(remaining.at(-1)?.path ?? "")
+          },
+          save: async text => {
+            const body = JSON.stringify({ action: "save", path: file.path, instance, revision: file.revision, text })
+            const result = await fetchApi<ConfigFile & { backup: string }>(endpoint, { method: "POST", body })
+            setFiles(previous => previous.map(item => item === file
+              ? { path: file.path, text: result.text, revision: result.revision } : item))
+            return result.backup
+          },
+        }} />)}
     </div>
   )
 }
 
-function CopyEditor({ text, path, download, config }: {
+function CopyEditor({ text, path, download, config, tabs }: {
+  tabs?: { active: boolean, busy: boolean, controls: React.ReactNode }
   text: string, path: string, download?: (copy: string) => void,
   config?: { vmid: number, close: () => void, save: (text: string) => Promise<string> }
 }) {
@@ -198,9 +232,12 @@ function CopyEditor({ text, path, download, config }: {
     setCurrent(-1)
   }
 
+  // Keep the draft and revision in this editor only. Unmount its dialog
+  // while another file is active, and discard the state when the tab closes.
+  if (tabs && !tabs.active) return null
   return (
     <Dialog open={copy !== undefined} onOpenChange={open => {
-      if (saving) return
+      if (saving || tabs?.busy) return
       if (!open && copy !== text && !window.confirm(t("vmLxc.files.discard"))) return
       setComparing(false)
       if (!open && config) return config.close()
@@ -215,6 +252,7 @@ function CopyEditor({ text, path, download, config }: {
       </DialogTrigger>}
       <DialogContent className="max-h-[95dvh] w-[96vw] max-w-3xl overflow-auto">
         <DialogTitle className="break-all pr-6">{path}</DialogTitle>
+        {tabs && <fieldset className="min-w-0" disabled={saving}>{tabs.controls}</fieldset>}
         <DialogDescription role={rejected ? "alert" : undefined} className={rejected ? "text-destructive" : undefined}>
           {t(config ? "vmLxc.files.configHint" : "vmLxc.files.copyHint")}
         </DialogDescription>
@@ -285,7 +323,7 @@ function CopyEditor({ text, path, download, config }: {
             {t(comparing ? "vmLxc.files.editCopy" : "vmLxc.files.compare")}
           </Button>
           {download && <Button onClick={() => { if (copy !== undefined) download(copy) }}>{t("vmLxc.files.saveCopy")}</Button>}
-          {config && <Button disabled={saving || saveError || copy === text} onClick={save}>{t("actions.save")}</Button>}
+          {config && <Button disabled={saving || tabs?.busy || saveError || copy === text} onClick={save}>{t("actions.save")}</Button>}
         </div>
       </DialogContent>
     </Dialog>
