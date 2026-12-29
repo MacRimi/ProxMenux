@@ -21,6 +21,8 @@ import { useAccess } from "../lib/access"
 interface MonitorLink {
   key: string
   name: string
+  // The automatic name of a detected node, whatever it is called in the list.
+  detected_name?: string | null
   product: "pve" | "pbs"
   group: "cluster" | "standalone" | "pbs"
   url: string | null
@@ -368,7 +370,8 @@ function ManageLinksDialog({ open, onOpenChange }: { open: boolean; onOpenChange
           const isEditing = editing === link.key
           const nameChanged = draft.name.trim() !== link.name
           const urlChanged = draft.url !== currentUrl
-          const canSave = !busy && draft.name.trim().length > 0 && (nameChanged || urlChanged) && (!link.manual || draft.url.trim().length > 0)
+          // An empty name gives a detected node its automatic name back.
+          const canSave = !busy && (nameChanged || urlChanged) && (!link.manual || (draft.name.trim().length > 0 && draft.url.trim().length > 0))
           // A read-only card is a panel; while it is edited its fields stand out.
           return <div key={link.key} className={`space-y-2 rounded-lg border border-border p-3 ${isEditing ? "" : "bg-card"} ${link.hidden ? "opacity-60" : ""}`}>
             <div className="flex items-center gap-2">
@@ -393,7 +396,7 @@ function ManageLinksDialog({ open, onOpenChange }: { open: boolean; onOpenChange
               : isEditing
               ? <div className="space-y-2">
                   <Input value={draft.name} disabled={busy} autoFocus aria-label={t("monitorLinks.name")}
-                    placeholder={t("monitorLinks.name")} maxLength={64}
+                    placeholder={link.detected_name || t("monitorLinks.name")} maxLength={64}
                     onChange={event => setDrafts({ ...drafts, [link.key]: { ...draft, name: event.target.value } })} />
                   <div className="grid grid-cols-2 gap-2 sm:flex">
                     <Input className="col-span-2 min-w-0 sm:flex-1" value={draft.url} disabled={busy} aria-label={t("monitorLinks.address")}

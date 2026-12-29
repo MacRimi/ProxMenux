@@ -260,7 +260,8 @@ def list_links(include_hidden=False):
     links = []
     for entry, (url, state) in zip(visible, resolved):
         override = data["overrides"].get(entry["key"], {})
-        links.append({"key": entry["key"], "name": override.get("name") or entry["name"], "product": entry["product"],
+        links.append({"key": entry["key"], "name": override.get("name") or entry["name"],
+                      "detected_name": None if entry.get("manual") else entry["name"], "product": entry["product"],
                       "group": entry["group"], "url": url, "status": state,
                       "native_url": entry.get("native_url"), "manual": bool(entry.get("manual")),
                       "local": bool(entry.get("local")),
