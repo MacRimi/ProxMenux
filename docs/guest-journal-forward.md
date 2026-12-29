@@ -1,0 +1,16 @@
+# Forward a guest journal from the Proxmox node
+
+Run this optional foreground tool as root from a trusted checkout on the owning PVE host. It uses the same fixed journal reader and instance checks as Monitor. Nothing is installed in the guest. The command does not change logging configuration, open a listener or create a background service.
+
+Check the VMID, receiver and matching service in Monitor first. Logs can contain secrets. A dry run prints only the number of matching lines. Omitting the service selects the whole preview.
+
+```sh
+cd AppImage/scripts
+python3 guest_journal_forward.py lxc 123 --service ssh.service --syslog
+python3 guest_journal_forward.py lxc 123 --service ssh.service --syslog --send
+python3 guest_journal_forward.py qemu 456 --service ssh.service --loki https://logs.example.org --send --follow
+```
+
+- **Syslog** sends to the host's local socket using facility local0 and tag proxmenux-guest. Configure a remote destination in the host logger if needed. Keep this tag out of any return path.
+- **Loki** posts JSON to the [push endpoint](https://grafana.com/docs/loki/latest/reference/loki-http-api/#ingest-logs). Use an HTTPS origin with a trusted certificate or supply a CA file with `--ca`. Plain HTTP is restricted to literal loopback addresses. Credentials in URLs, redirects and custom paths are unsupported. Use a protected local collector for endpoints requiring authentication. The receiver gets the node name, guest type and VMID. The line retains its original timestamp when available.
+- **Limits** apply per guest. Use a running LXC with journalctl or a running Linux VM with guest execution enabled in the QEMU agent. The initial batch covers up to 200 recent entries within the preview size limit. Follow polls every ten seconds and compares overlapping lines in memory. Identical windows can hide repetitions. A lost window, read failure, guest change or delivery error stops the process. There is no durable queue. Restarting replays the current preview and can duplicate entries. Check the receiver before retrying. Press Ctrl+C to stop.
