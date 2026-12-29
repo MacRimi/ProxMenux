@@ -25,7 +25,7 @@ const text = node => flatten(node).filter(value => typeof value === 'string' || 
 const byType = (node, type) => flatten(node).find(value => value && value.type === type)
 const byProp = (node, prop, wanted) => flatten(node).find(value => value && value.props && value.props[prop] === wanted)
 
-function fixture(locale = 'es') {
+function fixture(locale = 'es', fetchApi = async () => { throw new Error('no network in fixture') }) {
   const messages = JSON.parse(fs.readFileSync(path.join(root, `messages/${locale}/common.json`), 'utf8'))
   const t = (key, params = {}) => {
     const value = key.split('.').reduce((tree, part) => tree?.[part], messages)
@@ -68,7 +68,7 @@ function fixture(locale = 'es') {
       }
     }
     if (name === 'lucide-react') return new Proxy({}, { get: () => marker('Icon') })
-    if (name === '../lib/api-config') return { fetchApi: async () => { throw new Error('no network in fixture') } }
+    if (name === '../lib/api-config') return { fetchApi }
     if (name === '../lib/i18n/provider') return { useI18n: () => ({ language: locale }), useT: () => t }
     if (name === '../lib/access') return { useAccess: () => ({ capabilities: { admin: false, execute: false, self: false } }) }
     if (name === '../lib/category-color') {
@@ -250,4 +250,80 @@ assert.match(vmSource, /const renderOciVerified = \(vm: VMData\) => \{[\s\S]*?in
 assert.equal((vmSource.match(/\{renderOciVerified\(selectedVM\)\}/g) || []).length, 2,
   'desktop and mobile headers both show the verified mark')
 
-console.log('PASS: Catalog and installed OCI verified mark, hover, dialog, community details and report guard')
+// A catalog may change between rendering a cached card and opening its sheet.
+const test = require('node:test')
+const unverified = { ...labItem, tested: false, verification: null }
+const flush = () => new Promise(resolve => setImmediate(resolve))
+
+test('the sheet takes verification from the loaded recipe, including a withdrawal', async () => {
+  for (const [card, current] of [[labItem, unverified], [unverified, labItem]]) {
+    let recipe = current
+    const f = fixture('es', async () => ({ ...recipe, links: {}, screenshots: [], ports: [], notes: [] }))
+    const sheet = item => f.render('Sheet', { item, related: [] })
+    const marked = item => !!byProp(sheet(item), 'data-catalog-verified', true)
+    sheet(card)
+    await flush()
+    assert.equal(marked(card), current.tested)
+    // Keep the sheet open when the same ID changes again.
+    recipe = { ...card }
+    sheet(recipe)
+    await flush()
+    assert.equal(marked(recipe), card.tested)
+  }
+})
+
+test('warm catalog schedules bounded checks even if the worker has only just started', async () => {
+  const tree = ts.createSourceFile(filename, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
+  const tab = tree.statements.find(node => ts.isFunctionDeclaration(node) && node.name.text === 'CatalogTab')
+  const effect = tab.body.statements.find(node => ts.isExpressionStatement(node)
+    && node.getText(tree).includes('itemsCache.get(language)'))
+  const itemsCache = new Map([['es', { items: [labItem], sections: [], catalog: 'old' }]])
+  const timers = new Map(), calls = []
+  let cleanup, visible, resolveStale, current = labItem, items
+  const replies = [
+    { unchanged: true, refreshing: true, catalog: 'old' },
+    { unchanged: true, refreshing: true, catalog: 'old' },
+    new Promise(resolve => { resolveStale = resolve }),
+    { catalog: 'new', items: [unverified], refreshing: true },
+    { catalog: 'latest', items: [], refreshing: true },
+    { catalog: 'latest', unchanged: true, refreshing: true },
+  ]
+  vm.runInNewContext(compile(effect.getText(tree)), {
+    language: 'es', attempt: 0, itemsCache,
+    useEffect(fn) { cleanup = fn() },
+    fetchApi: async url => { calls.push(url); return replies.shift() },
+    setItems: value => { items = value },
+    setOpen: update => { current = update(current) },
+    setSections() {}, setNewDays() {}, setFailed() {}, followIconThemes() {},
+    document: { visibilityState: 'visible', addEventListener(_, fn) { visible = fn }, removeEventListener() {} },
+    setTimeout(fn, delay) {
+      const fire = () => { timers.delete(fire); return fn() }
+      timers.set(fire, delay)
+      return fire
+    },
+    clearTimeout(fn) { timers.delete(fn) },
+  })
+  await flush()
+  assert.deepEqual([...timers.values()], [45000, 120000])
+  const [first, second] = timers.keys()
+  visible()
+  await flush()
+  assert.deepEqual([...timers.keys()], [first, second], 'visibility changes must not postpone the checks')
+  visible()
+  await first()
+  assert.equal(items[0], unverified)
+  assert.equal(current, unverified)
+  assert.deepEqual([...timers.keys()], [second], 'the first follow-up cannot start an endless loop')
+  resolveStale({ catalog: 'intermediate', items: [labItem] })
+  await flush()
+  assert.equal(current, unverified, 'a late reply cannot reinstate old verification')
+  await second()
+  assert.equal(current, null, 'a removed recipe can no longer be launched from the open sheet')
+  assert.deepEqual(calls.map(url => url.split('known=')[1]), ['old', 'old', 'old', 'old', 'new'])
+  assert.equal(timers.size, 0, 'the second follow-up also stops')
+  visible()
+  await flush()
+  assert.equal(timers.size, 2, 'a later refresh still gets its own pair')
+  cleanup()
+  assert.equal(timers.size, 0)
+})
