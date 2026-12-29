@@ -419,7 +419,8 @@ function Preview({ endpoint, file, vmid, vmJournal }: { endpoint: string, file: 
             </Button>
           )}
           {journal && entries && (
-            <Button size="sm" variant="outline" className="h-8" onClick={exportJournal} disabled={!visible.length}>
+            <Button size="sm" variant="outline" className="h-8" onClick={exportJournal} disabled={!visible.length}
+              aria-label={`${t("vmLxc.files.download")} (JSON)`} title={`${t("vmLxc.files.download")} (JSON)`}>
               <Download className="mr-1 h-4 w-4" />JSON
             </Button>
           )}
