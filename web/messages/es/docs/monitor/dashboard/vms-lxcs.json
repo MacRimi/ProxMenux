@@ -207,7 +207,7 @@
       {
         "section": "Editar la configuración en el LXC",
         "endpoint": "/api/lxc/<vmid>/config-files",
-        "source": "Los administradores con sesión iniciada pueden explorar /etc en LXC convencionales sin privilegios, en ejecución y con Python 3. Abre un archivo .conf, .cfg, .ini o .toml de root (UTF-8, LF, hasta 64 KiB). Se excluyen enlaces, montajes independientes, atributos extendidos y archivos que puedan modificar otros usuarios. Compara los cambios y confirma el CT y la ruta. Al guardar se sustituye el archivo completo sin reiniciar servicios. Para recuperarlo, abre la terminal del contenedor y comprueba el original en /root/pmx-*.bak antes de copiar su contenido al mismo archivo. Si no se confirma el guardado, comprueba ambas versiones antes de reintentar."
+        "source": "Versiones anteriores. Elige uno de los últimos 10 backups vinculados a este archivo para compararlo. El archivo solo se sustituye al guardar. Se omiten los backups antiguos sin ruta. Los administradores con sesión iniciada pueden explorar /etc en LXC convencionales sin privilegios, en ejecución y con Python 3. Abre un archivo .conf, .cfg, .ini o .toml de root (UTF-8, LF, hasta 64 KiB). Se excluyen enlaces, montajes independientes, atributos extendidos y archivos que puedan modificar otros usuarios. Compara los cambios y confirma el CT y la ruta. Al guardar se sustituye el archivo completo sin reiniciar servicios. Para recuperarlo, abre la terminal del contenedor y comprueba el original en /root/pmx-*.bak antes de copiar su contenido al mismo archivo. Si no se confirma el guardado, comprueba ambas versiones antes de reintentar."
       },
       {
         "section": "Diario de la VM",

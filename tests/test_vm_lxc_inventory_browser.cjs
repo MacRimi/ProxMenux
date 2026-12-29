@@ -215,6 +215,14 @@ async function respond({ requestId, request }) {
     assert.equal(request.method, "POST")
     const data = JSON.parse(request.postData)
     assert.equal(data.instance, "fixture")
+    if (data.action === "history") {
+      return reply(200, JSON.stringify({ versions: [{ id: "abcdef", time: 1700000000000 }, { id: "same", time: 1700000001000 }] }), "application/json")
+    }
+    if (data.action === "previous") {
+      if (data.version === "same") return reply(200, JSON.stringify({ text: "updated\n" }), "application/json")
+      assert.equal(data.version, "abcdef")
+      return reply(200, JSON.stringify({ text: "original backup", revision: "must-not-use" }), "application/json")
+    }
     configRequests.push(data.action)
     if (data.path === "/etc" && data.action === "list") {
       return reply(200, JSON.stringify({ entries: [{ name: "example", directory: true }] }), "application/json")
@@ -964,6 +972,17 @@ async function verifyFilePreview() {
   await click(copyButton("Save"))
   await waitFor("document.body.innerText.includes('/root/pmx-demo.bak')")
   assert.equal(await evaluate(`${copyButton("Save")}.disabled`), true)
+  await click(copyButton("Previous versions"))
+  const prior = `[...document.querySelectorAll('button')].find(el => el.textContent.endsWith('· abcdef'))`
+  await waitFor(`Boolean(${prior})`)
+  await click(`[...document.querySelectorAll('button')].find(el => el.textContent.endsWith('· same'))`)
+  await waitFor(`!${copyButton("Previous versions")}.disabled`)
+  assert.equal(await evaluate(`${draft}.value === "updated\\n" && !${comparison}`), true)
+  await click(prior)
+  await waitFor(`${comparison}?.textContent.includes("original backup")`)
+  assert.deepEqual(configRequests, ["list", "list", "read", "save"])
+  await click(copyButton("Edit copy"))
+  assert.equal(await evaluate(`${draft}.value`), "original backup")
   await setDraftField("Edit copy", "conflict")
   await click(copyButton("Save"))
   await waitFor("document.body.innerText.includes('Save not confirmed')")

@@ -184,7 +184,7 @@
       {
         "section": "Konfiguration im LXC bearbeiten",
         "endpoint": "/api/lxc/<vmid>/config-files",
-        "source": "Angemeldete Administratoren können /etc in laufenden unprivilegierten Standard-LXC mit Python 3 durchsuchen. Öffnen Sie eine vorhandene Datei von root (.conf, .cfg, .ini oder .toml, UTF-8, LF, bis 64 KiB). Verknüpfungen, separate Einhängepunkte, erweiterte Attribute und für andere beschreibbare Dateien sind ausgeschlossen. Vergleichen Sie die Änderungen und bestätigen Sie CT und Pfad. Speichern ersetzt die gesamte Datei ohne Dienstneustart. Prüfen Sie zur Wiederherstellung im Container-Terminal das Original unter /root/pmx-*.bak und kopieren Sie den Inhalt in dieselbe Datei zurück. Prüfen Sie bei unklarem Ergebnis vor einem erneuten Versuch beide Versionen."
+        "source": "Frühere Versionen. Wähle zum Vergleich eines der letzten 10 Backups dieser Datei. Erst beim Speichern wird die Datei ersetzt. Ältere Backups ohne Pfad werden ausgeblendet. Angemeldete Administratoren können /etc in laufenden unprivilegierten Standard-LXC mit Python 3 durchsuchen. Öffnen Sie eine vorhandene Datei von root (.conf, .cfg, .ini oder .toml, UTF-8, LF, bis 64 KiB). Verknüpfungen, separate Einhängepunkte, erweiterte Attribute und für andere beschreibbare Dateien sind ausgeschlossen. Vergleichen Sie die Änderungen und bestätigen Sie CT und Pfad. Speichern ersetzt die gesamte Datei ohne Dienstneustart. Prüfen Sie zur Wiederherstellung im Container-Terminal das Original unter /root/pmx-*.bak und kopieren Sie den Inhalt in dieselbe Datei zurück. Prüfen Sie bei unklarem Ergebnis vor einem erneuten Versuch beide Versionen."
       },
       {
         "section": "VM-Journal",
