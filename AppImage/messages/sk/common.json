@@ -9999,7 +9999,7 @@
     "knownBody": "Uzol {name} má prepojené tieto uzly. Vyberte tie, ktoré chcete pridať aj sem.",
     "addSelected": "Pridať vybrané",
     "pbsWebInterface": "Webové rozhranie PBS",
-    "changeAddress": "Zmeniť adresu",
+    "changeAddress": "Upraviť uzol",
     "cancel": "Zrušiť",
     "errors": {
       "addressRequired": "Zadajte adresu Monitora.",

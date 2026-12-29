@@ -9848,7 +9848,7 @@
     "knownBody": "{name} relie ces Monitors. Choisissez ceux à ajouter à ce Monitor.",
     "addSelected": "Ajouter la sélection",
     "pbsWebInterface": "Interface web de PBS",
-    "changeAddress": "Modifier l'adresse",
+    "changeAddress": "Modifier le nœud",
     "cancel": "Annuler",
     "errors": {
       "addressRequired": "Saisissez l'adresse du Monitor.",
