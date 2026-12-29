@@ -9067,32 +9067,32 @@
         },
         "ups_onbatt": {
           "title": "{hostname}: Onduleur sur batterie",
-          "body": "Appareil · {ups}",
+          "body": "Appareil · {ups}{battery}",
           "label": "Onduleur sur batterie"
         },
         "ups_online": {
           "title": "{hostname}: Onduleur de retour sur secteur",
-          "body": "Appareil · {ups}",
+          "body": "Appareil · {ups}{battery}",
           "label": "Onduleur de retour sur secteur"
         },
         "ups_lowbatt": {
           "title": "{hostname}: Batterie de l’onduleur faible",
-          "body": "Appareil · {ups}",
+          "body": "Appareil · {ups}{battery}",
           "label": "Batterie de l’onduleur faible"
         },
         "ups_commbad": {
           "title": "{hostname}: Communication avec l’onduleur perdue",
-          "body": "Appareil · {ups}",
+          "body": "Appareil · {ups}{battery}",
           "label": "Communication avec l’onduleur perdue"
         },
         "ups_replbatt": {
           "title": "{hostname}: Batterie de l’onduleur à remplacer",
-          "body": "Appareil · {ups}",
+          "body": "Appareil · {ups}{battery}",
           "label": "Batterie de l’onduleur à remplacer"
         },
         "ups_fsd": {
           "title": "{hostname}: Arrêt forcé en cours signalé par l’onduleur",
-          "body": "Appareil · {ups}",
+          "body": "Appareil · {ups}{battery}",
           "label": "Arrêt forcé en cours signalé par l’onduleur"
         },
         "system_shutdown": {

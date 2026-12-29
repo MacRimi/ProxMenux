@@ -9451,32 +9451,32 @@
         },
         "ups_onbatt": {
           "title": "{hostname}: SAI funcionando con batería",
-          "body": "Dispositivo · {ups}",
+          "body": "Dispositivo · {ups}{battery}",
           "label": "SAI funcionando con batería"
         },
         "ups_online": {
           "title": "{hostname}: SAI de nuevo con alimentación de red",
-          "body": "Dispositivo · {ups}",
+          "body": "Dispositivo · {ups}{battery}",
           "label": "SAI de nuevo con alimentación de red"
         },
         "ups_lowbatt": {
           "title": "{hostname}: Batería baja del SAI",
-          "body": "Dispositivo · {ups}",
+          "body": "Dispositivo · {ups}{battery}",
           "label": "Batería baja del SAI"
         },
         "ups_commbad": {
           "title": "{hostname}: Comunicación perdida con el SAI",
-          "body": "Dispositivo · {ups}",
+          "body": "Dispositivo · {ups}{battery}",
           "label": "Comunicación perdida con el SAI"
         },
         "ups_replbatt": {
           "title": "{hostname}: El SAI necesita un cambio de batería",
-          "body": "Dispositivo · {ups}",
+          "body": "Dispositivo · {ups}{battery}",
           "label": "El SAI necesita un cambio de batería"
         },
         "ups_fsd": {
           "title": "{hostname}: Apagado forzado en curso por el SAI",
-          "body": "Dispositivo · {ups}",
+          "body": "Dispositivo · {ups}{battery}",
           "label": "Apagado forzado en curso por el SAI"
         },
         "system_shutdown": {

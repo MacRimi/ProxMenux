@@ -9219,32 +9219,32 @@
         },
         "ups_onbatt": {
           "title": "{hostname}: ИБП работает от батареи",
-          "body": "Устройство · {ups}",
+          "body": "Устройство · {ups}{battery}",
           "label": "ИБП работает от батареи"
         },
         "ups_online": {
           "title": "{hostname}: ИБП снова работает от сети",
-          "body": "Устройство · {ups}",
+          "body": "Устройство · {ups}{battery}",
           "label": "ИБП снова работает от сети"
         },
         "ups_lowbatt": {
           "title": "{hostname}: Низкий заряд батареи ИБП",
-          "body": "Устройство · {ups}",
+          "body": "Устройство · {ups}{battery}",
           "label": "Низкий заряд батареи ИБП"
         },
         "ups_commbad": {
           "title": "{hostname}: Потеряна связь с ИБП",
-          "body": "Устройство · {ups}",
+          "body": "Устройство · {ups}{battery}",
           "label": "Потеряна связь с ИБП"
         },
         "ups_replbatt": {
           "title": "{hostname}: Требуется замена батареи ИБП",
-          "body": "Устройство · {ups}",
+          "body": "Устройство · {ups}{battery}",
           "label": "Требуется замена батареи ИБП"
         },
         "ups_fsd": {
           "title": "{hostname}: ИБП сообщает о принудительном завершении работы",
-          "body": "Устройство · {ups}",
+          "body": "Устройство · {ups}{battery}",
           "label": "ИБП сообщает о принудительном завершении работы"
         },
         "system_shutdown": {

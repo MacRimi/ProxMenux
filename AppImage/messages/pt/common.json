@@ -9067,32 +9067,32 @@
         },
         "ups_onbatt": {
           "title": "{hostname}: UPS a funcionar com bateria",
-          "body": "Dispositivo · {ups}",
+          "body": "Dispositivo · {ups}{battery}",
           "label": "UPS a funcionar com bateria"
         },
         "ups_online": {
           "title": "{hostname}: UPS novamente alimentada pela rede",
-          "body": "Dispositivo · {ups}",
+          "body": "Dispositivo · {ups}{battery}",
           "label": "UPS novamente alimentada pela rede"
         },
         "ups_lowbatt": {
           "title": "{hostname}: Bateria da UPS fraca",
-          "body": "Dispositivo · {ups}",
+          "body": "Dispositivo · {ups}{battery}",
           "label": "Bateria da UPS fraca"
         },
         "ups_commbad": {
           "title": "{hostname}: Comunicação com a UPS perdida",
-          "body": "Dispositivo · {ups}",
+          "body": "Dispositivo · {ups}{battery}",
           "label": "Comunicação com a UPS perdida"
         },
         "ups_replbatt": {
           "title": "{hostname}: É necessário substituir a bateria da UPS",
-          "body": "Dispositivo · {ups}",
+          "body": "Dispositivo · {ups}{battery}",
           "label": "É necessário substituir a bateria da UPS"
         },
         "ups_fsd": {
           "title": "{hostname}: Encerramento forçado em curso indicado pela UPS",
-          "body": "Dispositivo · {ups}",
+          "body": "Dispositivo · {ups}{battery}",
           "label": "Encerramento forçado em curso indicado pela UPS"
         },
         "system_shutdown": {

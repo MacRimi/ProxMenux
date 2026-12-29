@@ -9067,32 +9067,32 @@
         },
         "ups_onbatt": {
           "title": "{hostname}: UPS alimentato a batteria",
-          "body": "Dispositivo · {ups}",
+          "body": "Dispositivo · {ups}{battery}",
           "label": "UPS alimentato a batteria"
         },
         "ups_online": {
           "title": "{hostname}: UPS di nuovo alimentato dalla rete",
-          "body": "Dispositivo · {ups}",
+          "body": "Dispositivo · {ups}{battery}",
           "label": "UPS di nuovo alimentato dalla rete"
         },
         "ups_lowbatt": {
           "title": "{hostname}: Batteria UPS scarica",
-          "body": "Dispositivo · {ups}",
+          "body": "Dispositivo · {ups}{battery}",
           "label": "Batteria UPS scarica"
         },
         "ups_commbad": {
           "title": "{hostname}: Comunicazione con UPS persa",
-          "body": "Dispositivo · {ups}",
+          "body": "Dispositivo · {ups}{battery}",
           "label": "Comunicazione con UPS persa"
         },
         "ups_replbatt": {
           "title": "{hostname}: Batteria UPS da sostituire",
-          "body": "Dispositivo · {ups}",
+          "body": "Dispositivo · {ups}{battery}",
           "label": "Batteria UPS da sostituire"
         },
         "ups_fsd": {
           "title": "{hostname}: Spegnimento forzato segnalato da UPS",
-          "body": "Dispositivo · {ups}",
+          "body": "Dispositivo · {ups}{battery}",
           "label": "Spegnimento forzato segnalato da UPS"
         },
         "system_shutdown": {

@@ -190,9 +190,33 @@ class UpsJournalTests(unittest.TestCase):
             emit(watcher, kind, "WARNING", {}, "ups", "desk")
         self.assertEqual(sent, ["ups_onbatt", "ups_online", "ups_onbatt"])
 
+    def test_upsc_only_uses_numeric_loopback_and_accepts_bounded_measurements(self):
+        from unittest.mock import Mock, call
+        run = Mock()
+        native = types.SimpleNamespace(bounded_run=run, ProbeError=RuntimeError)
+        sample = extracted("notification_events.py", "_ups_battery", "JournalWatcher",
+                           {"native": native, "re": re, "time": time})
+        for device in ("desk@remote", "desk@localhost:3494", "desk@[::1]", "-V", "desk@127.0.0.1.evil"):
+            self.assertEqual(sample(device), "")
+        run.assert_not_called()
+        for device in ("desk", "desk@localhost", "desk@127.0.0.1:3493"):
+            run.reset_mock()
+            run.side_effect = ["72\n", "850\n"]
+            self.assertEqual(sample(device), " · battery.charge 72% · battery.runtime 850 s")
+            deadline = run.call_args.args[1]
+            self.assertEqual(run.call_args_list, [
+                call(["/usr/bin/upsc", "desk@127.0.0.1:3493", field], deadline, output_bytes=1024)
+                for field in ("battery.charge", "battery.runtime")])
+        for pair in ([RuntimeError(), OSError()], ["101", "-1"], ["1\n2", "secret"], ["NaN", "12345678"]):
+            run.side_effect = pair
+            self.assertEqual(sample("desk"), "")
+        run.side_effect = ["0", RuntimeError()]
+        self.assertEqual(sample("desk"), " · battery.charge 0%")
+
     def test_only_default_upsmon_events_from_the_monitor_unit(self):
         from unittest.mock import Mock
         watcher = Mock(_hostname="lab")
+        watcher._ups_battery.return_value = " · battery.charge 75%"
         scope = {"Dict": dict, "re": re, "hashlib": __import__("hashlib")}
         process = extracted("notification_events.py", "_process_entry", "JournalWatcher", scope)
         check = extracted("notification_events.py", "_check_ups", "JournalWatcher", scope)
@@ -219,7 +243,8 @@ class UpsJournalTests(unittest.TestCase):
         ):
             process(watcher, dict(entry, MESSAGE=message))
             args, kwargs = watcher._emit.call_args
-            self.assertEqual(args, (event, severity, {"hostname": "lab", "ups": "desk"}))
+            battery = "" if event == "ups_commbad" else " · battery.charge 75%"
+            self.assertEqual(args, (event, severity, {"hostname": "lab", "ups": "desk", "battery": battery}))
             self.assertNotIn("localhost", str(kwargs))
             payloads[event] = args[2]
         self.assertEqual(watcher._emit.call_count, 6)
@@ -231,6 +256,7 @@ class UpsJournalTests(unittest.TestCase):
             for event, data in payloads.items():
                 text = render(event, data)
                 self.assertIn("desk", text["body"])
+                self.assertEqual("75%" in text["body"], event != "ups_commbad")
                 self.assertIn("lab", text["title"])
                 self.assertNotIn("{", text["title"] + text["body"])
 

@@ -9067,32 +9067,32 @@
         },
         "ups_onbatt": {
           "title": "{hostname}: UPS på batteridrift",
-          "body": "Enhet · {ups}",
+          "body": "Enhet · {ups}{battery}",
           "label": "UPS på batteridrift"
         },
         "ups_online": {
           "title": "{hostname}: UPS åter på nätdrift",
-          "body": "Enhet · {ups}",
+          "body": "Enhet · {ups}{battery}",
           "label": "UPS åter på nätdrift"
         },
         "ups_lowbatt": {
           "title": "{hostname}: Låg batterinivå i UPS",
-          "body": "Enhet · {ups}",
+          "body": "Enhet · {ups}{battery}",
           "label": "Låg batterinivå i UPS"
         },
         "ups_commbad": {
           "title": "{hostname}: Förlorad kontakt med UPS",
-          "body": "Enhet · {ups}",
+          "body": "Enhet · {ups}{battery}",
           "label": "Förlorad kontakt med UPS"
         },
         "ups_replbatt": {
           "title": "{hostname}: UPS-batteriet behöver bytas",
-          "body": "Enhet · {ups}",
+          "body": "Enhet · {ups}{battery}",
           "label": "UPS-batteriet behöver bytas"
         },
         "ups_fsd": {
           "title": "{hostname}: UPS rapporterar pågående tvångsavstängning",
-          "body": "Enhet · {ups}",
+          "body": "Enhet · {ups}{battery}",
           "label": "UPS rapporterar pågående tvångsavstängning"
         },
         "system_shutdown": {

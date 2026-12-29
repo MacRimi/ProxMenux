@@ -9067,32 +9067,32 @@
         },
         "ups_onbatt": {
           "title": "{hostname}: USV im Batteriebetrieb",
-          "body": "Gerät · {ups}",
+          "body": "Gerät · {ups}{battery}",
           "label": "USV im Batteriebetrieb"
         },
         "ups_online": {
           "title": "{hostname}: USV wieder im Netzbetrieb",
-          "body": "Gerät · {ups}",
+          "body": "Gerät · {ups}{battery}",
           "label": "USV wieder im Netzbetrieb"
         },
         "ups_lowbatt": {
           "title": "{hostname}: USV-Batteriestand niedrig",
-          "body": "Gerät · {ups}",
+          "body": "Gerät · {ups}{battery}",
           "label": "USV-Batteriestand niedrig"
         },
         "ups_commbad": {
           "title": "{hostname}: Verbindung zur USV verloren",
-          "body": "Gerät · {ups}",
+          "body": "Gerät · {ups}{battery}",
           "label": "Verbindung zur USV verloren"
         },
         "ups_replbatt": {
           "title": "{hostname}: USV-Batterie muss ersetzt werden",
-          "body": "Gerät · {ups}",
+          "body": "Gerät · {ups}{battery}",
           "label": "USV-Batterie muss ersetzt werden"
         },
         "ups_fsd": {
           "title": "{hostname}: USV meldet erzwungenes Herunterfahren",
-          "body": "Gerät · {ups}",
+          "body": "Gerät · {ups}{battery}",
           "label": "USV meldet erzwungenes Herunterfahren"
         },
         "system_shutdown": {

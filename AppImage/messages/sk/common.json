@@ -9218,32 +9218,32 @@
         },
         "ups_onbatt": {
           "title": "{hostname}: UPS je napájaný z batérie",
-          "body": "Zariadenie · {ups}",
+          "body": "Zariadenie · {ups}{battery}",
           "label": "UPS je napájaný z batérie"
         },
         "ups_online": {
           "title": "{hostname}: UPS je opäť napájaný zo siete",
-          "body": "Zariadenie · {ups}",
+          "body": "Zariadenie · {ups}{battery}",
           "label": "UPS je opäť napájaný zo siete"
         },
         "ups_lowbatt": {
           "title": "{hostname}: Slabá batéria UPS",
-          "body": "Zariadenie · {ups}",
+          "body": "Zariadenie · {ups}{battery}",
           "label": "Slabá batéria UPS"
         },
         "ups_commbad": {
           "title": "{hostname}: Strata komunikácie s UPS",
-          "body": "Zariadenie · {ups}",
+          "body": "Zariadenie · {ups}{battery}",
           "label": "Strata komunikácie s UPS"
         },
         "ups_replbatt": {
           "title": "{hostname}: Batériu UPS je potrebné vymeniť",
-          "body": "Zariadenie · {ups}",
+          "body": "Zariadenie · {ups}{battery}",
           "label": "Batériu UPS je potrebné vymeniť"
         },
         "ups_fsd": {
           "title": "{hostname}: UPS hlási prebiehajúce nútené vypnutie",
-          "body": "Zariadenie · {ups}",
+          "body": "Zariadenie · {ups}{battery}",
           "label": "UPS hlási prebiehajúce nútené vypnutie"
         },
         "system_shutdown": {

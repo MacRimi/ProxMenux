@@ -25,6 +25,7 @@ from queue import Queue
 from typing import Optional, Dict, Any, Tuple, Callable
 from pathlib import Path
 
+import native_app_discovery as native
 from proxmox_known_errors import analyze_oom_event, format_oom_diagnosis
 from hardware_monitor import SUPPLY_VOLTAGE_ERROR_KEY
 
@@ -2120,6 +2121,25 @@ class JournalWatcher:
                 return names
         return {}
 
+    @staticmethod
+    def _ups_battery(device: str) -> str:
+        # Never pass journal hostnames, ports or options to upsc. Only sample
+        # default-port local devices and share a short budget across both reads.
+        local = re.fullmatch(r'([A-Za-z0-9_][A-Za-z0-9_.-]{0,63})(?:@(?:localhost|127\.0\.0\.1)(?::3493)?)?', device)
+        if not local:
+            return ''
+        deadline = time.monotonic() + 0.35
+        details = []
+        for field, limit, unit in (('battery.charge', 100, '%'), ('battery.runtime', 9999999, ' s')):
+            try:
+                value = native.bounded_run(
+                    ['/usr/bin/upsc', local[1] + '@127.0.0.1:3493', field], deadline, output_bytes=1024)
+            except (OSError, native.ProbeError):
+                continue
+            if re.fullmatch(r'[0-9]{1,7}\n?', value) and int(value) <= limit:
+                details.append(f' · {field} {int(value)}{unit}')
+        return ''.join(details)
+
     def _check_ups(self, msg: str):
         """Recognize only the standard NUT upsmon notices, never custom commands."""
         if len(msg) > 400:
@@ -2139,7 +2159,8 @@ class JournalWatcher:
                 # Distinguish identically named devices on different NUT servers
                 # without forwarding the server address or raw journal record.
                 key = hashlib.sha256(match['device'].encode()).hexdigest()[:16]
-                self._emit(kind, severity, {'hostname': self._hostname, 'ups': match['name']},
+                battery = '' if kind == 'ups_commbad' else self._ups_battery(match['device'])
+                self._emit(kind, severity, {'hostname': self._hostname, 'ups': match['name'], 'battery': battery},
                            entity='ups', entity_id=key)
                 return
 
