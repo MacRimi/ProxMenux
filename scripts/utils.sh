@@ -336,50 +336,44 @@ proxmenux_header_title() {
 PROXMENUX_TITLE="$(proxmenux_header_title)"
 export PROXMENUX_TITLE
 
-# Keep dialog/whiptail backtitles in sync without editing every caller.
+# Only the branded backtitle changes. Keep widget titles and replies intact.
 _pmx_with_versioned_backtitle() {
-    local command_name="$1"
+    local tool="$1" i prefix=""
     shift
-    local -a args=()
-    local expect_title=0 arg
-    for arg in "$@"; do
-        if (( expect_title )); then
-            case "$arg" in
-                ProxMenux|ProxMenuX)
-                    arg="${PROXMENUX_TITLE:-ProxMenux}" ;;
-                ProxMenux*)
-                    arg="${PROXMENUX_TITLE:-ProxMenux}${arg#ProxMenux}" ;;
-                ProxMenuX*)
-                    arg="${PROXMENUX_TITLE:-ProxMenux}${arg#ProxMenuX}" ;;
-            esac
-            expect_title=0
-        elif [[ "$arg" == "--backtitle" ]]; then
-            expect_title=1
-        elif [[ "$arg" == --backtitle=ProxMenux* || "$arg" == --backtitle=ProxMenuX* ]]; then
-            if [[ "$arg" == --backtitle=ProxMenuX* ]]; then
-                arg="--backtitle=${PROXMENUX_TITLE:-ProxMenux}${arg#--backtitle=ProxMenuX}"
-            else
-                arg="--backtitle=${PROXMENUX_TITLE:-ProxMenux}${arg#--backtitle=ProxMenux}"
-            fi
+    local -a args=("$@")
+    for i in "${!args[@]}"; do
+        case "${args[i]}" in
+            --backtitle) (( i + 1 < ${#args[@]} )) || break; (( i += 1 )) ;;
+            --backtitle=*) prefix=--backtitle= ;;
+            --menu|--checklist|--radiolist|--yesno|--msgbox|--inputbox|--passwordbox|--gauge|--textbox|--infobox|--form) break ;;
+            *) continue ;;
+        esac
+        local label="${args[i]#"$prefix"}"
+        if [[ "${PROXMENUX_TITLE:-}" == "ProxMenux - "* && "$label " == "$PROXMENUX_TITLE "* ]]; then
+            break
         fi
-        args+=("$arg")
+        case "$label" in
+            ProxMenu[xX]|ProxMenu[xX]' '*)
+                args[i]="$prefix${PROXMENUX_TITLE:-ProxMenux}${label#ProxMenu[xX]}" ;;
+        esac
+        break
     done
-    command "$command_name" "${args[@]}"
+    command "$tool" "${args[@]}"
 }
 
-export -f _pmx_with_versioned_backtitle
-if ! declare -F dialog >/dev/null 2>&1; then
+# Do not hide a missing binary or override caller functions. Only export
+# the title. Unrelated programs launched by the menu retain their own tools.
+if type -P dialog >/dev/null && ! declare -F dialog >/dev/null; then
     dialog() { _pmx_with_versioned_backtitle dialog "$@"; }
-    export -f dialog
 fi
-if ! declare -F whiptail >/dev/null 2>&1; then
+if type -P whiptail >/dev/null && ! declare -F whiptail >/dev/null; then
     whiptail() { _pmx_with_versioned_backtitle whiptail "$@"; }
-    export -f whiptail
 fi
 
 show_proxmenux_logo() {
 local title
 title=$(proxmenux_header_title)
+PROXMENUX_TITLE="$title"
 clear
 
 if [[ -z "$SSH_TTY" && -z "$(who am i | awk '{print $NF}' | grep -E '([0-9]{1,3}\.){3}[0-9]{1,3}')" ]]; then

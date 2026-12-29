@@ -64,7 +64,7 @@ show_proxmenux_logo
         bindir.mkdir()
         for name in ('dialog', 'whiptail'):
             stub = bindir / name
-            stub.write_text('#!/bin/sh\nprintf "%s\\n" "$@"\n')
+            stub.write_text('#!/bin/sh\nprintf "%s\\n" "$@"\nexit "${STUB_CODE:-0}"\n')
             stub.chmod(0o755)
         env = {'PATH': f'{bindir}:{os.environ["PATH"]}', 'TERM': 'xterm'}
 
@@ -75,8 +75,8 @@ show_proxmenux_logo
             self.assertEqual(result.returncode, 0, result.stderr)
             return result.stdout.splitlines()
 
-        self.assertEqual(run('source ./utils.sh; printf "%s" "$PROXMENUX_TITLE"')[0],
-                         'ProxMenux - 1.3.1')
+        self.assertEqual(run('source ./utils.sh; printf "%s" "$PROXMENUX_TITLE"'),
+                         ['ProxMenux - 1.3.1'])
         lines = run('source ./utils.sh; dialog --backtitle "ProxMenux" --title Test --msgbox Body 8 40')
         self.assertEqual(lines[1], 'ProxMenux - 1.3.1')
         lines = run('source ./utils.sh; whiptail --backtitle "ProxMenux Configuration" --title Test --msgbox Body 8 40')
@@ -87,8 +87,27 @@ show_proxmenux_logo
         self.assertEqual(lines[0], '--backtitle=ProxMenux - 1.4.0 beta')
         lines = run('source ./utils.sh; whiptail --backtitle "ProxMenuX" --title Test --msgbox Body 8 40')
         self.assertEqual(lines[1], 'ProxMenux - 1.4.0 beta')
-        lines = run('source ./utils.sh; bash -c \'dialog --backtitle "ProxMenux" --title Test --msgbox Body 8 40\'')
+        lines = run('source ./utils.sh; bash -c \'source ./utils.sh; dialog --backtitle "ProxMenux" --title Test --msgbox Body 8 40\'')
         self.assertEqual(lines[1], 'ProxMenux - 1.4.0 beta')
+
+        self.assertEqual(run('source ./utils.sh; source ./utils.sh; '
+                             'dialog --backtitle "$PROXMENUX_TITLE" --title "ProxMenux"'),
+                         ['--backtitle', 'ProxMenux - 1.4.0 beta', '--title', 'ProxMenux'])
+        self.assertEqual(run('source ./utils.sh; dialog --backtitle "$PROXMENUX_TITLE Configuration"'),
+                         ['--backtitle', 'ProxMenux - 1.4.0 beta Configuration'])
+        self.assertEqual(run('source ./utils.sh; dialog --backtitle Other --msgbox "" 9 44'),
+                         ['--backtitle', 'Other', '--msgbox', '', '9', '44'])
+        self.assertEqual(run('source ./utils.sh; dialog --menu Pick 8 40 1 --backtitle ProxMenux'),
+                         ['--menu', 'Pick', '8', '40', '1', '--backtitle', 'ProxMenux'])
+        self.assertEqual(run("source ./utils.sh; bash -c 'echo \"$PROXMENUX_TITLE\"; type -t dialog'"),
+                         ['ProxMenux - 1.4.0 beta', 'file'])
+        self.assertEqual(run('dialog() { echo local; }; source ./utils.sh; dialog'), ['local'])
+        self.assertEqual(run('PATH=/nonexistent; source ./utils.sh; '
+                             'type -t dialog || echo missing; type -t whiptail || echo missing'),
+                         ['missing', 'missing'])
+        for tool, status in (('dialog', 255), ('whiptail', 1)):
+            self.assertEqual(run(f'source ./utils.sh; STUB_CODE={status} {tool} '
+                                 '--backtitle ProxMenux >/dev/null; echo $?'), [str(status)])
 
         root = Path(__file__).resolve().parents[1]
         oci_src = root / 'oci' / 'src'
@@ -106,6 +125,22 @@ show_proxmenux_logo
                                 env=dict(env, PROXMENUX_TITLE='ProxMenux - 1.4.0 beta',
                                          PYTHONPATH=str(oci_src)))
         self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_backup_window_title_rejects_terminal_controls(self):
+        library = UTILS.parent / 'backup_restore/lib_host_backup_common.sh'
+        command = """
+source "$1"
+HB_STATE_DIR=$PWD
+clear() { :; }
+dialog() { return 1; }
+hb_ask_pbs_encryption
+"""
+        for title, expected in (('ProxMenux - 1.4.0 beta', 'ProxMenux - 1.4.0 beta'),
+                                ('ProxMenux - 1.4\007\033]0;unexpected', 'ProxMenux')):
+            result = subprocess.run(['bash', '-c', command, 'bash', str(library)], cwd=self.root,
+                                    env={'PATH': os.environ['PATH'], 'PROXMENUX_TITLE': title},
+                                    check=True, capture_output=True, text=True, timeout=5)
+            self.assertEqual(result.stdout, f'\033]0;{expected}\007')
 
     def test_missing_invalid_or_empty_inputs_keep_brand_only(self):
         self.config.unlink()

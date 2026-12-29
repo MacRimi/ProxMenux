@@ -44,6 +44,10 @@ on:
       - 'AppImage/lib/**'
       - 'AppImage/messages/**'
       - 'lang/*.json'
+      - 'scripts/menus/plain_lxc_wizard.py'
+      - 'scripts/menus/search_menu.py'
+      - 'oci/src/proxmenux_oci/ui.py'
+      - 'oci/src/proxmenux_oci/console.py'
       - 'scripts/**/*.sh'
       - 'scripts/**/*.func'
   push:
@@ -90,6 +94,10 @@ on:
       - 'AppImage/lib/**'
       - 'AppImage/messages/**'
       - 'lang/*.json'
+      - 'scripts/menus/plain_lxc_wizard.py'
+      - 'scripts/menus/search_menu.py'
+      - 'oci/src/proxmenux_oci/ui.py'
+      - 'oci/src/proxmenux_oci/console.py'
       - 'scripts/**/*.sh'
       - 'scripts/**/*.func'
   workflow_dispatch:

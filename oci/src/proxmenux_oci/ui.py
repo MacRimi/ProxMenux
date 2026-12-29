@@ -257,7 +257,7 @@ class DialogUI:
     before the installation starts."""
 
     title: str = APP_TITLE
-    backtitle: str = os.environ.get("PROXMENUX_TITLE", "ProxMenux")
+    backtitle: str = os.environ.get("PROXMENUX_TITLE") or "ProxMenux"
     back_enabled: bool = False
     live_refresh = True
 
