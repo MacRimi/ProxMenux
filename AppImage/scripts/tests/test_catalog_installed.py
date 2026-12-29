@@ -1,4 +1,5 @@
 """Installation state changes independently of catalog and language caches."""
+import fcntl
 import json
 from pathlib import Path
 import subprocess
@@ -9,6 +10,175 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import catalog_tab as tab
+
+
+class CatalogDuringRefresh(unittest.TestCase):
+    def setUp(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.before, self.after = root / "one", root / "two"
+        self.news = tab._news
+        self.refresh = tab._refresh_catalog
+        for folder in (self.before, self.after):
+            folder.mkdir()
+            item = {"id": "demo", "title": folder.name, "template": "demo.json",
+                    "automatic_install_candidate": True, "architectures": ["amd64"]}
+            (folder / "index.json").write_text(json.dumps({"applications": [item]}))
+            image = {"reference": "example/demo:" + folder.name}
+            (folder / "demo.json").write_text(json.dumps({"container_contract": {"image": image}}))
+            tests = {"demo": {"status": "laboratory-validated"}} if folder == self.before else {}
+            (folder / "verification.json").write_text(json.dumps({"applications": tests}))
+        self.enterContext(mock.patch.multiple(tab, _product=lambda: "pve", _host_architecture=lambda: "amd64",
+                                              _options=lambda lang: [], _sections=lambda lang: [], _script_entries=dict,
+                                              _news=lambda: {"days": 0, "dates": {}}, _refresh_catalog=lambda: False))
+        self.enterContext(mock.patch.multiple(tab.lxc_apps, _OCI_ENGINE_DIR=str(root / "engine"),
+                                              _OCI_CATALOG_INDEX=str(self.before / "index.json")))
+        read = tab._read_json
+
+        def switch_after_index(path):
+            result = read(path)
+            if Path(path) == self.before / "index.json":
+                tab.lxc_apps._OCI_CATALOG_INDEX = str(self.after / "index.json")
+            return result
+        self.enterContext(mock.patch.object(tab, "_read_json", switch_after_index))
+
+    def test_an_old_list_cannot_be_cached_under_the_new_catalog_name(self):
+        first = tab.list_items()
+        self.assertEqual((first["catalog"], first["items"][0]["name"], first["items"][0]["tested"]),
+                         ("one", "one", True))
+        second = tab.list_items(known=first["catalog"])
+        self.assertEqual((second["catalog"], second["items"][0]["name"], second["items"][0]["tested"]),
+                         ("two", "two", False))
+        self.assertTrue(tab.list_items(known="two")["unchanged"])
+
+    def test_an_open_recipe_uses_the_same_catalog_for_its_name_image_and_tests(self):
+        first = tab.item_detail("oci", "demo")
+        self.assertEqual((first["name"], first["image"], first["tested"]), ("one", "example/demo:one", True))
+        second = tab.item_detail("oci", "demo")
+        self.assertEqual((second["name"], second["image"], second["tested"]), ("two", "example/demo:two", False))
+
+    def test_installed_service_uses_the_verification_of_the_index_just_read(self):
+        apps = tab.lxc_apps
+        index = apps._oci_catalog_applications
+
+        def switch():
+            items = index()
+            apps._OCI_CATALOG_INDEX = str(self.after / "index.json")
+            return items
+        with mock.patch.object(apps, "_oci_catalog_applications", switch):
+            args = {"installed_via": "oci_image"}, {"template": {"id": "demo"}}
+            self.assertEqual(apps._oci_app_verification(*args), {"laboratory": True})
+            self.assertIsNone(apps._oci_app_verification(*args))
+
+    def test_same_revision_throughout_the_installed_service_list(self):
+        apps = tab.lxc_apps
+        data = self.before.parent / "apps"
+        data.mkdir()
+        for vmid in (100, 101):
+            (data / f"{vmid}.json").write_text("{}")
+        record = {"template": {"id": "demo"}}
+        sidecar = {"apps": [{"id": "demo", "name": "Demo", "installed_via": "oci_image", "state": {}}]}
+        summary = apps._summarise_app
+
+        def switch(*args):
+            result = summary(*args)
+            apps._OCI_CATALOG_INDEX = str(self.after / "index.json")
+            return result
+        with mock.patch.multiple(apps, _APPS_DIR=str(data), load_sidecar=lambda vmid: sidecar,
+                                 _read_oci_record=lambda vmid: record, _summarise_app=switch):
+            for expected in (True, False):
+                states = [bool(entries[0].get("verification")) for entries in apps.get_active_apps().values()]
+                self.assertEqual(states, [expected, expected])
+
+    def test_a_failed_response_releases_the_catalog_for_pruning(self):
+        apps = tab.lxc_apps
+        cache = self.before.parent / "catalog-cache"
+        snapshot = cache / "snapshots" / ("a" * 40)
+        snapshot.mkdir(parents=True)
+        apps._OCI_CATALOG_INDEX = str(snapshot / "index.json")
+        lease = cache / "leases" / snapshot.name
+        lease.parent.mkdir()
+
+        def during_read(path):
+            with lease.open("a") as other, self.assertRaises(BlockingIOError):
+                fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            raise RuntimeError("aborted")
+        with mock.patch.object(tab, "_read_json", during_read), self.assertRaisesRegex(RuntimeError, "aborted"):
+            tab.item_detail("oci", "demo")
+        with lease.open("a") as other:
+            fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+    def test_another_tab_follows_the_same_background_refresh(self):
+        (Path(tab.lxc_apps._OCI_ENGINE_DIR) / "src").mkdir(parents=True)
+        with mock.patch.object(tab.subprocess, "Popen") as start, mock.patch.object(tab.threading, "Thread"), \
+                mock.patch.object(tab, "_refresh_process", None, create=True):
+            start.return_value.poll.return_value = None
+            self.assertTrue(self.refresh())
+            self.assertTrue(self.refresh())
+            start.return_value.poll.return_value = 0
+            self.assertFalse(self.refresh())
+            start.assert_called_once()
+
+    def test_worker_finishing_after_the_index_is_read_still_prompts_a_recheck(self):
+        def running():
+            return tab.lxc_apps._OCI_CATALOG_INDEX == str(self.before / "index.json")
+        with mock.patch.object(tab, "_refresh_catalog", running):
+            first = tab.list_items()
+            self.assertTrue(first["refreshing"])
+            second = tab.list_items(known=first["catalog"])
+            self.assertEqual(second["catalog"], "two")
+            self.assertFalse(second["refreshing"])
+        with mock.patch.object(tab, "_product", return_value="pbs"), \
+                mock.patch.object(tab, "_refresh_catalog") as refresh:
+            self.assertNotIn("refreshing", tab.list_items())
+            refresh.assert_not_called()
+
+    def test_installed_badge_keeps_the_recipe_while_the_catalog_is_pruned(self):
+        apps = tab.lxc_apps
+        cache = self.before.parent / "catalog-cache"
+        snapshot = cache / "snapshots" / ("b" * 40)
+        snapshot.parent.mkdir(parents=True)
+        self.before.rename(snapshot)
+        apps._OCI_CATALOG_INDEX = str(snapshot / "index.json")
+        (snapshot / "demo.json").write_text('{"id":"image-demo"}')
+        helper = Path(apps._OCI_ENGINE_DIR) / "remote" / "oci_catalog_installed.py"
+        helper.parent.mkdir(parents=True)
+        helper.write_text("print('[\"image-demo\"]')")
+        paths = tab._recipe_paths
+
+        def prune(root, item):
+            lease = cache / "leases" / snapshot.name
+            lease.parent.mkdir(exist_ok=True)
+            with lease.open("a") as other, self.assertRaises(BlockingIOError):
+                fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return paths(root, item)
+        with mock.patch.object(tab, "_recipe_paths", prune):
+            self.assertEqual(tab.installed_oci(), {"installed": ["demo"]})
+
+    def test_news_on_an_engine_without_local_only_never_attempts_a_sync(self):
+        package = Path(tab.lxc_apps._OCI_ENGINE_DIR) / "src/proxmenux_oci"
+        package.mkdir(parents=True)
+        (package / "__init__.py").touch()
+        (package / "catalog.py").write_text(
+            "class Catalog:\n"
+            "    def __init__(self, root, catalog_dir=None): self.catalog_dir = catalog_dir\n"
+            "    def load_index(self): raise AssertionError('may synchronize over the network')\n")
+        (package / "catalog_news.py").write_text(
+            "WINDOW_DAYS = 30\n"
+            "def dates(root, apps): return {item['id']: '2021-01-01' for item in apps}\n")
+        self.assertEqual(self.news(), {"days": 30, "dates": {"demo": "2021-01-01"}})
+
+    def test_news_never_records_the_next_catalog_as_already_seen(self):
+        engine = self.before.parent / "isolated" / "oci" / "engine"
+        engine.mkdir(parents=True)
+        (engine / "src").symlink_to(Path(__file__).resolve().parents[3] / "oci/src")
+        (engine / "catalog").symlink_to(self.after)
+        for folder, slug in ((self.before, "old"), (self.after, "new")):
+            item = {"id": slug, "automatic_install_candidate": True, "added": "2021-01-01"}
+            (folder / "index.json").write_text(json.dumps({"applications": [item]}))
+        with mock.patch.multiple(tab.lxc_apps, _OCI_ENGINE_DIR=str(engine), oci_catalog_dir=lambda: str(self.before)):
+            self.assertEqual(self.news()["dates"], {"old": "2021-01-01"})
+        seen = json.loads((engine.parent / "catalog-cache/main-first-seen.json").read_text())
+        self.assertEqual(seen["applications"], {"old": None})
 
 
 class InstalledRecipes(unittest.TestCase):

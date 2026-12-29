@@ -1,6 +1,9 @@
 {
   "catalog": {
     "later": {
+      "selectApps": "Seleziona app OCI per la coda",
+      "selectAll": "Seleziona tutte",
+      "noneEligible": "Non ci sono altre app compatibili con la coda personalizzata.",
       "title": "Installa più tardi",
       "help": "Se installi tutto, le installazioni personalizzate hanno la precedenza. In caso di annullamento o errore, le app in attesa restano in coda.",
       "custom": "Installazione personalizzata",
@@ -1526,6 +1529,7 @@
       "editCopy": "Modifica copia",
       "browse": "Esplora /etc",
       "configHint": "Solo LXC non privilegiati con Python 3. File UTF-8 completi fino a 64 KiB (.conf, .cfg, .ini, .toml). Ogni salvataggio crea un backup in /root senza riavviare i servizi.",
+      "filterFolder": "Filtra i nomi in questa cartella",
       "configError": "Impossibile aprire il percorso. Verifica il container, Python 3, il tipo di file e i permessi.",
       "confirmSave": "Sostituire {path} come root nel CT {vmid}?",
       "saved": "Salvato. La versione precedente si trova in {backup}.",
@@ -7354,6 +7358,12 @@
       "enable": "Attiva il timer di Lynis",
       "disable": "Disattiva il timer di Lynis",
       "schedule": "La modifica di lynis.timer vale subito e all’avvio. La pianificazione è definita nel container. Disattivare il timer non interrompe le analisi in corso.",
+      "scan": "Esegui Lynis ora",
+      "scanHint": "Avvia lynis.service una sola volta senza modificarne il timer. L’analisi può richiedere diversi minuti e sostituisce il report locale.",
+      "scanning": "Analisi in corso",
+      "idle": "In attesa",
+      "noService": "Servizio Lynis non disponibile",
+      "scanFailed": "Controlla journalctl -u lynis.service nel container LXC.",
       "active": "Attivo e abilitato",
       "inactive": "Inattivo e disabilitato",
       "partial": "Verifica le impostazioni di avvio",
@@ -8667,6 +8677,7 @@
       "started": "Avvio stimato il {date}",
       "vzstart": "Attività di avvio PVE",
       "vzreboot": "Attività di riavvio PVE",
+      "journalNoStop": "Manca il marcatore di arresto del journal nella sessione precedente. Può succedere anche dopo un arresto forzato.",
       "nodeBoot": "Host riavviato",
       "note": "Il contatore OOM riguarda il cgroup attuale. Le modifiche sono riferite allo stesso VMID nella verifica di riferimento. La coincidenza con un’attività non dimostra la causa dell’avvio."
     },

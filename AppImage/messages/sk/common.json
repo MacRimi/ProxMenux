@@ -153,6 +153,9 @@
   },
   "catalog": {
     "later": {
+      "selectApps": "Vybrať aplikácie OCI do frontu",
+      "selectAll": "Vybrať všetky",
+      "noneEligible": "Do frontu vlastnej inštalácie nemožno pridať ďalšie aplikácie.",
       "title": "Nainštalovať neskôr",
       "help": "Pri inštalácii všetkých aplikácií sa najskôr vykonajú vlastné inštalácie. Po zrušení alebo chybe zostanú čakajúce aplikácie vo fronte.",
       "custom": "Vlastná inštalácia",
@@ -1747,6 +1750,7 @@
       "editCopy": "Upraviť kópiu",
       "browse": "Prehľadávať /etc",
       "configHint": "Len pre neprivilegované LXC s Pythonom 3. Celé súbory UTF-8 do 64 KiB (.conf, .cfg, .ini, .toml). Pri každom uložení sa vytvorí záloha v /root. Služby sa nereštartujú.",
+      "filterFolder": "Filtrovať názvy v tomto priečinku",
       "configError": "Cestu nemožno otvoriť. Skontrolujte kontajner, Python 3, typ súboru a oprávnenia.",
       "confirmSave": "Nahradiť {path} ako root v CT {vmid}?",
       "saved": "Uložené. Predchádzajúca verzia je v {backup}.",
@@ -7505,6 +7509,12 @@
       "enable": "Povoliť časovač Lynis",
       "disable": "Zakázať časovač Lynis",
       "schedule": "Zmena lynis.timer platí ihneď aj pri štarte. Plán je nastavený v kontajneri. Vypnutím sa prebiehajúca kontrola nepreruší.",
+      "scan": "Spustiť Lynis teraz",
+      "scanHint": "Služba lynis.service sa spustí raz bez zmeny časovača. Kontrola môže trvať niekoľko minút a nahradí lokálnu správu.",
+      "scanning": "Prebieha kontrola",
+      "idle": "V nečinnosti",
+      "noService": "Služba Lynis nie je dostupná",
+      "scanFailed": "Skontrolujte výstup príkazu journalctl -u lynis.service v LXC.",
       "active": "Aktívny a povolený",
       "inactive": "Neaktívny a zakázaný",
       "partial": "Overte nastavenia spustenia",
@@ -8848,6 +8858,7 @@
       "started": "Odhadovaný čas spustenia {date}",
       "vzstart": "Úloha spustenia v PVE",
       "vzreboot": "Úloha reštartu v PVE",
+      "journalNoStop": "Pri predchádzajúcom štarte chýba záznam o zastavení denníka. Môže sa to stať aj po vynútenom zastavení.",
       "nodeBoot": "Uzol sa reštartoval",
       "note": "Počítadlo OOM sa vzťahuje na aktuálnu cgroup. Zmeny sa porovnávajú s rovnakým VMID v referenčnom audite. Časová zhoda s úlohou nedokazuje príčinu spustenia."
     },

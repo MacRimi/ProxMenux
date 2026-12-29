@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 from datetime import datetime, timezone
 from pathlib import Path
@@ -154,6 +155,49 @@ def _certificate(vmid, read, deadline):
         return None
 
 
+# Do not infer crashes from "last" (some LXC boots share the host boot
+# timestamp) or a missing PVE task. Look for adjacent journal records only.
+_JOURNAL = ("/bin/sh", "-ec", """
+/bin/cat /proc/sys/kernel/random/boot_id
+/usr/bin/journalctl --no-pager -q -b -1 -n 32 -o json --output-fields=MESSAGE_ID
+/usr/bin/journalctl --no-pager -q -b 0 -n +1 -o json --output-fields=MESSAGE_ID
+""")
+_JOURNAL_START = "f77379a8490b408bbe5f6940505a777b"
+_JOURNAL_STOP = "d93fb3c9c24d451a97cea615ce59c00b"
+
+
+def _missing_stop(vmid, read, deadline):
+    """Only note a missing marker where the journal sequence spans both boots."""
+    def unique(pairs):
+        row = dict(pairs)
+        if len(row) != len(pairs):
+            raise ValueError
+        return row
+
+    try:
+        text = read(vmid, _JOURNAL, min(deadline, time.monotonic() + 1.5))
+        # One boot ID, 32 previous entries, one current entry and a final newline.
+        lines = text.split("\n")
+        if len(lines) != 35 or lines[-1] or not re.fullmatch(
+                r"[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}", lines[0]):
+            return False
+        current = lines[0].replace("-", "")
+        rows = [json.loads(line, object_pairs_hook=unique) for line in lines[1:-1]]
+        previous, stream = rows[0]["_BOOT_ID"], rows[0]["__SEQNUM_ID"]
+        if previous == current or not all(re.fullmatch(r"[a-f0-9]{32}", key) for key in (previous, stream)):
+            return False
+        for i, row in enumerate(rows):
+            if (row["__SEQNUM_ID"] != stream or row["_BOOT_ID"] != (current if i == 32 else previous)
+                    or not re.fullmatch(r"[1-9][0-9]{0,19}", row["__SEQNUM"])
+                    or int(row["__SEQNUM"]) != int(rows[0]["__SEQNUM"]) + i
+                    or "MESSAGE_ID" in row and not re.fullmatch(r"[a-f0-9]{32}", row["MESSAGE_ID"])):
+                return False
+        return (rows[-1].get("MESSAGE_ID") == _JOURNAL_START and
+                all(row.get("MESSAGE_ID") != _JOURNAL_STOP for row in rows[:-1]))
+    except (OSError, ValueError, TypeError, KeyError, RecursionError, ProbeError):
+        return False
+
+
 def sample(vmid, config, read, tls, deadline):
     try:
         session = _instance(vmid, deadline)
@@ -164,6 +208,8 @@ def sample(vmid, config, read, tls, deadline):
                   **_start_info(vmid, ticks)}
         if tls:
             record["tls"] = _certificate(vmid, read, deadline)
+        if _missing_stop(vmid, read, deadline):
+            record["journal_no_stop"] = True
         return record if _instance(vmid, deadline) == session else None
     except (OSError, ValueError, IndexError):
         return None

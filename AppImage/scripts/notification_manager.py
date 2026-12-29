@@ -1543,7 +1543,7 @@ class NotificationManager:
         """The categories of a health degradation that this channel accepts.
 
         Returns False when none remain, None when all of them do, and the
-        title, body and severity rendered for the remaining ones otherwise.
+        rendered title, body, severity and their filtered data otherwise.
         """
         payload = data.get('health_degraded')
         categories = payload.get('categories') if isinstance(payload, dict) else None
@@ -1568,7 +1568,7 @@ class NotificationManager:
         narrowed.pop('title', None)
         rendered = render_template('health_degraded', narrowed,
                                    language=data.get('_notification_language') or self._notification_language())
-        return rendered['title'], rendered['body'], severity
+        return rendered['title'], rendered['body'], severity, narrowed
 
     def _dispatch_to_channels(self, title: str, body: str, severity: str,
                                event_type: str, data: Dict, source: str) -> bool:
@@ -1610,12 +1610,13 @@ class NotificationManager:
             title, body, severity = base_title, base_body, base_severity
             if not self._channel_allows(ch_name, event_type, data):
                 continue
+            context_data = data
             if event_type == 'health_degraded':
                 narrowed = self._health_degraded_for_channel(ch_name, data)
                 if narrowed is False:
                     continue
                 if narrowed:
-                    title, body, severity = narrowed
+                    title, body, severity, context_data = narrowed
             channel_buffer_title = buffer_title if title == base_title else title
 
             # ── Per-channel quiet hours ──
@@ -1705,7 +1706,7 @@ class NotificationManager:
                             title=ch_title,
                             body=ch_body,
                             event_type=event_type,
-                            data=data,
+                            data=context_data,
                             journal_context=raw_journal_context,
                             detail_level=detail_level
                         )

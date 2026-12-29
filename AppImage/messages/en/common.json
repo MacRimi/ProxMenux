@@ -311,6 +311,9 @@
   },
   "catalog": {
     "later": {
+      "selectApps": "Select OCI apps to queue",
+      "selectAll": "Select all",
+      "noneEligible": "No more apps can be added to the custom queue.",
       "title": "Install later",
       "help": "Install all runs custom installations first. Cancelled or failed apps stay in the queue.",
       "custom": "Custom installation",
@@ -2058,6 +2061,7 @@
       "editCopy": "Edit copy",
       "browse": "Browse /etc",
       "configHint": "Unprivileged Linux containers with Python 3 only. Edit complete UTF-8 files up to 64 KiB (.conf, .cfg, .ini, .toml). Each save keeps a backup in /root. Services are not restarted.",
+      "filterFolder": "Filter names in this folder",
       "configError": "Cannot open this path. Check the container, Python 3, file type and permissions.",
       "confirmSave": "Replace {path} as root in CT {vmid}?",
       "saved": "Saved. The previous version is in {backup}.",
@@ -7816,6 +7820,12 @@
       "enable": "Enable Lynis timer",
       "disable": "Disable Lynis timer",
       "schedule": "This changes the installed lynis.timer now and at boot. Its schedule is defined inside the container. Disabling it does not stop a running scan.",
+      "scan": "Run Lynis now",
+      "scanHint": "This starts the installed lynis.service once without changing its timer. The scan can take several minutes and replaces the local report.",
+      "scanning": "Scan in progress",
+      "idle": "Idle",
+      "noService": "Lynis service unavailable",
+      "scanFailed": "Check journalctl -u lynis.service inside the LXC.",
       "active": "Active and enabled",
       "inactive": "Inactive and disabled",
       "partial": "Check startup settings",
@@ -9161,6 +9171,7 @@
       "started": "Estimated start {date}",
       "vzstart": "PVE start task",
       "vzreboot": "PVE reboot task",
+      "journalNoStop": "Previous boot without a journal stop marker. A forced stop can also cause this.",
       "nodeBoot": "Host restarted",
       "note": "OOM counts cover the current cgroup. Changes compare the same VMID to the baseline. Recent tasks can coincide with a start without explaining its cause."
     },

@@ -1,6 +1,9 @@
 {
   "catalog": {
     "later": {
+      "selectApps": "Selecionar aplicações OCI para a fila",
+      "selectAll": "Selecionar todas",
+      "noneEligible": "Não há mais aplicações compatíveis com a fila personalizada.",
       "title": "Instalar mais tarde",
       "help": "Ao instalar tudo, as instalações personalizadas têm prioridade. Se cancelares ou ocorrer um erro, as aplicações pendentes ficam na fila.",
       "custom": "Instalação personalizada",
@@ -1526,6 +1529,7 @@
       "editCopy": "Editar cópia",
       "browse": "Explorar /etc",
       "configHint": "Apenas LXC sem privilégios com Python 3. Arquivos UTF-8 completos de até 64 KiB (.conf, .cfg, .ini, .toml). Cada alteração salva cria um backup em /root sem reiniciar os serviços.",
+      "filterFolder": "Filtrar nomes nesta pasta",
       "configError": "Não foi possível abrir o caminho. Verifique o contêiner, o Python 3, o tipo de arquivo e as permissões.",
       "confirmSave": "Substituir {path} como root no CT {vmid}?",
       "saved": "Alterações salvas. A versão anterior está em {backup}.",
@@ -7354,6 +7358,12 @@
       "enable": "Ativar o temporizador do Lynis",
       "disable": "Desativar o temporizador do Lynis",
       "schedule": "A alteração do lynis.timer aplica-se agora e no arranque. O horário é definido no contentor. Desativar o temporizador não interrompe uma análise em curso.",
+      "scan": "Executar o Lynis agora",
+      "scanHint": "Inicia o lynis.service uma vez sem alterar o temporizador. A análise pode demorar vários minutos e substitui o relatório local.",
+      "scanning": "Análise em curso",
+      "idle": "Em espera",
+      "noService": "Serviço do Lynis indisponível",
+      "scanFailed": "Consulte journalctl -u lynis.service no LXC.",
       "active": "Ativo e ativado",
       "inactive": "Inativo e desativado",
       "partial": "Verifique as definições de arranque",
@@ -8667,6 +8677,7 @@
       "started": "Início estimado em {date}",
       "vzstart": "Tarefa de início do PVE",
       "vzreboot": "Tarefa de reinício do PVE",
+      "journalNoStop": "Falta a marca de paragem do journal no arranque anterior. Isto também pode acontecer após uma paragem forçada.",
       "nodeBoot": "Nó reiniciado",
       "note": "O contador OOM refere-se ao cgroup atual. As alterações comparam o mesmo VMID com a auditoria de referência. A coincidência com uma tarefa não comprova a causa do arranque."
     },

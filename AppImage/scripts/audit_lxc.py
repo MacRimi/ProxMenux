@@ -485,15 +485,18 @@ def _jail_counts(text):
     return _parse_bans(text, None)
 
 
-def banned_addresses(text):
+def banned_addresses(text, jails=None):
     # For the administrator's live view only. Never include these in an audit.
-    addresses = set()
-    if _parse_bans(text, addresses) is None:
+    # Publish only a fully validated sample, never the prefix of a bad one.
+    rows = []
+    if _parse_bans(text, rows) is None:
         return None
-    return sorted(addresses)
+    if jails is not None:
+        jails.extend(rows)
+    return sorted({address for row in rows for address in row["bans"]})
 
 
-def _parse_bans(text, addresses):
+def _parse_bans(text, rows):
     # The client prints a list of single-entry dictionaries, not JSON.
     # Accept only that flat format. Never evaluate guest text, invoke a
     # command with a returned name, or keep names/addresses in the report.
@@ -508,8 +511,8 @@ def _parse_bans(text, addresses):
         if not match or match[1] in names:
             return None
         names.add(match[1])
+        seen = set()
         if match[2]:
-            seen = set()
             for address in match[2].split(", "):
                 if not re.fullmatch(r"'[0-9a-fA-F.:/]{1,49}'", address):
                     return None
@@ -520,9 +523,11 @@ def _parse_bans(text, addresses):
                 if network in seen:
                     return None
                 seen.add(network)
-                if addresses is not None:
-                    addresses.add(str(network.network_address if network.prefixlen == network.max_prefixlen else network))
                 bans += 1
+        if rows is not None:
+            addresses = sorted(str(net.network_address if net.prefixlen == net.max_prefixlen else net)
+                               for net in seen)
+            rows.append({"name": match[1], "bans": addresses})
     return (len(names), bans)
 
 

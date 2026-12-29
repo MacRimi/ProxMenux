@@ -1,6 +1,9 @@
 {
   "catalog": {
     "later": {
+      "selectApps": "Choisir les applications OCI à mettre en file",
+      "selectAll": "Tout sélectionner",
+      "noneEligible": "Aucune autre application compatible avec la file personnalisée.",
       "title": "Installer plus tard",
       "help": "L’installation complète commence par les installations personnalisées. En cas d’annulation ou d’échec, les applications en attente restent dans la file.",
       "custom": "Installation personnalisée",
@@ -1526,6 +1529,7 @@
       "editCopy": "Modifier une copie",
       "browse": "Parcourir /etc",
       "configHint": "LXC non privilégiés avec Python 3 uniquement. Fichiers UTF-8 complets de 64 Kio maximum (.conf, .cfg, .ini, .toml). Chaque enregistrement crée une sauvegarde dans /root sans redémarrer les services.",
+      "filterFolder": "Filtrer les noms dans ce dossier",
       "configError": "Impossible d’ouvrir ce chemin. Vérifiez le conteneur, Python 3, le type de fichier et les droits.",
       "confirmSave": "Remplacer {path} en tant que root dans le CT {vmid} ?",
       "saved": "Enregistrement effectué. La version précédente se trouve dans {backup}.",
@@ -7354,6 +7358,12 @@
       "enable": "Activer le minuteur Lynis",
       "disable": "Désactiver le minuteur Lynis",
       "schedule": "La modification de lynis.timer prend effet immédiatement et au démarrage. Le calendrier est défini dans le conteneur. Une analyse en cours continue après désactivation.",
+      "scan": "Exécuter Lynis maintenant",
+      "scanHint": "Le service lynis.service sera lancé une fois sans modifier sa planification. L’analyse peut prendre plusieurs minutes et remplace le rapport local.",
+      "scanning": "Analyse en cours",
+      "idle": "Au repos",
+      "noService": "Service Lynis indisponible",
+      "scanFailed": "Consultez journalctl -u lynis.service dans le LXC.",
       "active": "Actif et activé",
       "inactive": "Inactif et désactivé",
       "partial": "Vérifier le démarrage",
@@ -8667,6 +8677,7 @@
       "started": "Démarrage estimé le {date}",
       "vzstart": "Tâche de démarrage PVE",
       "vzreboot": "Tâche de redémarrage PVE",
+      "journalNoStop": "Aucune trace d’arrêt du journal à la fin de la session précédente. Un arrêt forcé peut aussi en être la cause.",
       "nodeBoot": "Hôte redémarré",
       "note": "Le compteur OOM concerne le cgroup actuel. La comparaison porte sur le même VMID dans l’audit de référence. La coïncidence avec une tâche ne prouve pas la cause du démarrage."
     },

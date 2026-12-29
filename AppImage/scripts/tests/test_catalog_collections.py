@@ -945,7 +945,7 @@ class CollectionSchemaTests(unittest.TestCase):
     The two initializers must produce the same columns, types, keys and
     indexes, not merely mention the same table names."""
 
-    TABLES = ("catalog_collections", "catalog_collection_items", "catalog_install_later")
+    TABLES = ("catalog_collections", "catalog_collection_items", "catalog_install_later", "catalog_install_order")
 
     @staticmethod
     def schema_of(db_path):

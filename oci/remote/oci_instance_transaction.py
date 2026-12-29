@@ -2615,11 +2615,14 @@ def healthcheck(vmid, template, check=None, modified=False):
     stopped, failed = health_failures(modified)
     if check.get('type') == 'running':
         stability = int(check.get('stability_seconds', 20))
-        started = time.monotonic()
-        while time.monotonic() - started < stability:
-            if run('pct', 'status', str(vmid)).strip() != b'status: running':
+        deadline = time.monotonic() + stability
+        while True:
+            if run('pct', 'status', str(vmid)).strip() != b'status: running' or init_ended(vmid):
                 raise ValueError(stopped + space_note([vmid]))
-            time.sleep(2)
+            left = deadline - time.monotonic()
+            if left <= 0:
+                break
+            time.sleep(min(2, left))
         log(f'container {vmid} kept running for {stability}s')
         return None
     http_check(check)

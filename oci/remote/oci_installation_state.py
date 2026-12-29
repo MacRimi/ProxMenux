@@ -956,13 +956,20 @@ def same_major_reference(reference, current, candidate):
     one: the data of one major version does not start on another. None when
     the tag names its version already or nothing changed."""
     old, new = postgres_major(current), postgres_major(candidate)
-    if not old or not new or old == new or '@' in reference or not re.fullmatch(r'[0-9]+', old):
+    if not new or old == new:
+        return None
+    return postgres_major_reference(reference, old)
+
+
+def postgres_major_reference(reference, major):
+    """The only tag that can stand in for a moving PostgreSQL tag of this variant."""
+    if not major or '@' in reference or not re.fullmatch(r'[0-9]+', major):
         return None
     name = reference.rsplit('/', 1)[-1]
     tag = name.split(':', 1)[1] if ':' in name else 'latest'
     if not re.fullmatch(r'[A-Za-z][A-Za-z0-9_.-]*', tag):
         return None
-    return f"{image_repository(reference)}:{old if tag == 'latest' else f'{old}-{tag}'}"
+    return f"{image_repository(reference)}:{major if tag == 'latest' else f'{major}-{tag}'}"
 
 
 def resolve_candidate_metadata(reference, architecture, known=None):

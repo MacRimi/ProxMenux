@@ -371,7 +371,12 @@ def post_install_settings():
                           re.M | re.S)
     except OSError:
         return []
-    return re.findall(r'^\s*"([^"|]+)\|([^"|]+)\|([A-Za-z0-9_]+)"', block.group(1), re.M) if block else []
+    settings = re.findall(r'^\s*"([^"|]+)\|([^"|]+)\|([A-Za-z0-9_]+)"', block.group(1), re.M) if block else []
+    # Match the customizable checklist before building search results and
+    # the Monitor's individual actions and grouped descriptions.
+    if ARM:
+        settings = [row for row in settings if row[2] not in ("AMDFIXES", "VFIO_IOMMU")]
+    return settings
 
 
 def automated_post_install_tokens():
@@ -596,7 +601,7 @@ def dialog(kind, title, text, rows=(), initial='', width=100, height=23):
     width = max(40, min(width, terminal.columns))
     height = max(8, min(height, terminal.lines - 2))
     # The heading of the results is lined up with spaces, which are kept.
-    args = ['dialog', '--clear', '--no-collapse', '--backtitle', 'ProxMenux', '--title', title]
+    args = ['dialog', '--clear', '--no-collapse', '--backtitle', os.environ.get('PROXMENUX_TITLE') or 'ProxMenux', '--title', title]
     if kind == 'menu':
         args += ['--menu', text, str(height), str(width), str(max(3, min(len(rows), height - 6)))]
         for tag, label in rows:
