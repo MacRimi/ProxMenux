@@ -133,6 +133,12 @@ def create_tables(cursor):
         )
     ''')
     cursor.execute('''
+        CREATE TABLE IF NOT EXISTS catalog_install_order (
+            entry_id INTEGER PRIMARY KEY REFERENCES catalog_install_later(id) ON DELETE CASCADE,
+            position INTEGER NOT NULL
+        )
+    ''')
+    cursor.execute('''
         CREATE TABLE IF NOT EXISTS catalog_collection_items (
             collection_id INTEGER NOT NULL,
             item_key TEXT NOT NULL,
@@ -415,9 +421,32 @@ def set_item(owner, collection_id, item_key, present):
 
 
 def _queue_rows(conn, owner):
-    # The monotonic id preserves insertion order even within the same second.
-    return [dict(row) for row in conn.execute(
-        "SELECT id, item_key, mode FROM catalog_install_later WHERE owner = ? ORDER BY id", (owner,))]
+    # New entries follow all existing positions. Moving a row never changes
+    # its identity or the order of the other installation mode.
+    return [dict(row) for row in conn.execute("""
+        SELECT id, item_key, mode FROM catalog_install_later
+        LEFT JOIN catalog_install_order ON entry_id = id
+        WHERE owner = ? ORDER BY COALESCE(position, id)
+    """, (owner,))]
+
+
+def _swap_neighbors(owner, pair):
+    if (not isinstance(pair, list) or len(pair) != 2 or pair[0] == pair[1]
+            or any(type(i) is not int or not 1 <= i < 2**63 for i in pair)):
+        raise CollectionError("invalid_item")
+    with _connection() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        rows = conn.execute("""
+            SELECT id, mode, COALESCE(position, id) AS slot FROM catalog_install_later
+            LEFT JOIN catalog_install_order ON entry_id = id
+            WHERE owner = ? ORDER BY mode, slot
+        """, (owner,)).fetchall()
+        for first, second in zip(rows, rows[1:]):
+            if first["mode"] == second["mode"] and [first["id"], second["id"]] == pair:
+                conn.executemany("INSERT OR REPLACE INTO catalog_install_order VALUES (?, ?)",
+                                 [(pair[0], second["slot"]), (pair[1], first["slot"])])
+                return _queue_rows(conn, owner)
+        raise CollectionError("queue_changed", 409)
 
 
 def install_queue(owner):
@@ -430,6 +459,9 @@ def update_install_queue(owner, payload):
     a command or store wizard answers here. The terminal starts separately."""
     import catalog_tab
 
+    if set(payload) == {"swap"}:
+        return _swap_neighbors(owner, payload["swap"])
+
     if set(payload) == {"remove"}:
         entry_id = payload["remove"]
         if type(entry_id) is not int or not 1 <= entry_id < 2**63:
@@ -440,8 +472,21 @@ def update_install_queue(owner, payload):
 
     before = install_queue(owner)
     keys = [row["item_key"] for row in before]
-    add = None
-    if set(payload) in ({"add"}, {"add", "mode"}):
+    additions = []
+    mode = "custom"
+    if set(payload) == {"add_many"}:
+        selection = payload["add_many"]
+        if not isinstance(selection, list) or not 1 <= len(selection) <= 50:
+            raise CollectionError("invalid_item")
+        selection = [_check_item_key(key) for key in selection]
+        if len(set(selection)) != len(selection) or not catalog_tab.valid_oci_selection(selection):
+            raise CollectionError("invalid_item")
+        # A concurrent addition in a different mode is not the selected plan.
+        if any(row["item_key"] in selection and row["mode"] != mode for row in before):
+            raise CollectionError("queue_changed", 409)
+        additions = [key for key in selection if key not in keys]
+        keys.extend(additions)
+    elif set(payload) in ({"add"}, {"add", "mode"}):
         mode = payload.get("mode", "custom")
         if mode not in ("custom", "unattended"):
             raise CollectionError("invalid_item")
@@ -449,7 +494,7 @@ def update_install_queue(owner, payload):
         if not catalog_tab.valid_oci_selection([key]):
             raise CollectionError("invalid_item")
         if key not in keys:
-            add = key
+            additions.append(key)
             keys.append(key)
     elif set(payload) != {"check"} or payload["check"] is not True:
         raise CollectionError("invalid_body")
@@ -475,7 +520,7 @@ def update_install_queue(owner, payload):
             states[item["key"]] = state
     except Exception:
         raise CollectionError("inventory_unavailable", 503) from None
-    if add and states[add] != "needs_input":
+    if any(states[key] != "needs_input" for key in additions):
         raise CollectionError("not_installable", 409)
 
     with _connection() as conn:
@@ -488,7 +533,7 @@ def update_install_queue(owner, payload):
             if item["status"] == "installed":
                 conn.execute("DELETE FROM catalog_install_later WHERE owner = ? AND id = ?",
                              (owner, row["id"]))
-        if add:
+        for key in additions:
             conn.execute("INSERT INTO catalog_install_later(owner, item_key, mode) VALUES (?, ?, ?)",
-                         (owner, add, mode))
+                         (owner, key, mode))
         return [dict(row, status=states[row["item_key"]]) for row in _queue_rows(conn, owner)]
