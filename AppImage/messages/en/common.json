@@ -2026,6 +2026,8 @@
       "vmTitle": "VM journal",
       "vmHint": "Select journalctl to read the Linux system journal through the QEMU guest agent. Logs may contain sensitive data.",
       "vmSelect": "No VM logs have been read.",
+      "nearbyTasks": "Nearby PVE tasks",
+      "nearbyHint": "Up to 16 recently completed local tasks with the same VMID. # marks the nearest visible journal line during or within 5 minutes of a task. Timing alone does not establish a cause. Clocks may differ and VMIDs can be reused.",
       "vmError": "Journal unavailable. Check that the VM is running, the QEMU guest agent allows guest-exec and journalctl is installed. Refresh to try again.",
       "hint": "Read-only previews of selected system files and logs.",
       "select": "Select a file to preview it. You can collapse folders.",

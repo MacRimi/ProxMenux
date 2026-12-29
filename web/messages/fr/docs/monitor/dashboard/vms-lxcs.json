@@ -189,7 +189,7 @@
       {
         "section": "Journal de la VM",
         "endpoint": "/api/qemu/<vmid>/journal",
-        "source": "Les administrateurs connectés peuvent sélectionner <code>journalctl</code> sur une VM Linux locale en marche (<code>l26</code>). Ouvrir l’onglet ne lit aucun journal. L’agent invité QEMU doit autoriser <code>guest-exec</code>. L’aperçu en lecture seule affiche jusqu’à 200 entrées (64 KiB) avec des filtres par service et par niveau. Le suivi actualise la vue toutes les cinq secondes et s’arrête en cas de pause, de masquage, de fermeture ou d’erreur de lecture. Les journaux peuvent contenir des données sensibles. Vérifiez le fichier avant de le partager."
+        "source": "Les administrateurs connectés peuvent sélectionner <code>journalctl</code> sur une VM Linux locale en marche (<code>l26</code>). Ouvrir l’onglet ne lit aucun journal. L’agent invité QEMU doit autoriser <code>guest-exec</code>. L’aperçu en lecture seule affiche jusqu’à 200 entrées (64 KiB) avec des filtres par service et par niveau. Le suivi actualise la vue toutes les cinq secondes et s’arrête en cas de pause, de masquage, de fermeture ou d’erreur de lecture. Les journaux peuvent contenir des données sensibles. Vérifiez le fichier avant de le partager. Tâches PVE proches dans le temps (VM/LXC) · Jusqu’à 16 tâches locales terminées récemment avec le même VMID. Le symbole # indique la ligne visible du journal la plus proche pendant la tâche ou dans les 5 minutes avant ou après. La proximité temporelle ne prouve pas la cause. Les horloges peuvent différer et les VMID peuvent être réutilisés."
       },
       {
         "section": "Journal de console OCI (onglet Logs)",

@@ -248,7 +248,8 @@ async function respond({ requestId, request }) {
       }), "application/json")
       return reply(200, JSON.stringify({
         text: "service: <b>literal</b> " + n + "\nservice: ERROR in info\nother: enabled: literal",
-        journal: [{ service: "service", priority: "0" }, { service: "service", priority: "6" },
+        pveTasks: [{ type: "vzdump", start: 1700000000, end: 1700000005 }],
+        journal: [{ service: "service", priority: "0" }, { service: "service", priority: "6", timestamp: 1700000180 },
           { service: "other", priority: "0" }],
       }), "application/json")
     }
@@ -1029,6 +1030,10 @@ async function verifyFilePreview() {
   assert.equal(await evaluate(`${journal}.querySelector("b")`), null)
   assert.equal(await evaluate(`Boolean(${button("Edit copy")})`), false)
   assert.equal(await evaluate(journal + '.querySelector(".whitespace-pre span")?.textContent'), "enabled")
+  const nearby = `[...document.querySelectorAll("summary")].find(el => el.textContent.includes("Nearby PVE tasks"))`
+  await waitFor(`Boolean(${nearby})`)
+  await click(nearby)
+  assert.match(await evaluate(`${nearby}.parentElement.textContent`), /#2 · vzdump · 2023-11-14 22:13:20 – 2023-11-14 22:13:25 UTC/)
   console.log("LXC files: literal JSON and YAML keys, search and safe rendering")
   const chooseJournalFilter = async (label, choice) => {
     await evaluate(`(${labelled(label)}).dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}))`)
@@ -1038,6 +1043,7 @@ async function verifyFilePreview() {
     await waitFor(`!${labelled(label)}.getAttribute('data-state').includes('open')`)
   }
   await chooseJournalFilter("Filter by level", "Emergency")
+  await waitFor(`!(${nearby})`)
   await waitFor(`${journal}.children.length === 2 && !${journal}.textContent.includes("ERROR")`)
   await chooseJournalFilter("Filter by service", "service")
   await waitFor(`${journal}.children.length === 1`)

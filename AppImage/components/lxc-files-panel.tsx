@@ -300,7 +300,46 @@ const tones = {
   plain: "",
 }
 
-type Snapshot = { text: string, journal?: { service: string, priority: string }[] }
+type Snapshot = {
+  text: string
+  journal?: { service: string, priority: string, timestamp?: number }[]
+  pveTasks?: { type: string, start: number, end: number }[]
+}
+
+// Use trusted field positions, never timestamps parsed from message text.
+// Filtering or a new follow snapshot can remove the last matching line.
+function TaskContext({ tasks, visible, entries }: {
+  tasks: NonNullable<Snapshot["pveTasks"]>
+  visible: { number: number }[]
+  entries: NonNullable<Snapshot["journal"]>
+}) {
+  const t = useT()
+  const utc = (seconds: number) => new Date(seconds * 1000).toISOString().slice(0, 19).replace("T", " ")
+  const nearby = tasks.flatMap(task => {
+    let line = 0
+    let distance = 301
+    for (const { number } of visible) {
+      const stamp = entries[number - 1]?.timestamp
+      if (stamp === undefined) continue
+      const gap = Math.max(task.start - stamp, stamp - task.end, 0)
+      if (gap < distance) {
+        line = number
+        distance = gap
+      }
+    }
+    return line ? [{ ...task, line }] : []
+  })
+  if (!nearby.length) return null
+  return <details className="mx-3 mb-2 rounded border p-2 text-xs">
+    <summary className="cursor-pointer font-medium">{t("vmLxc.files.nearbyTasks")} ({nearby.length})</summary>
+    <p className="my-1 text-muted-foreground">{t("vmLxc.files.nearbyHint")}</p>
+    <ul className="max-h-36 overflow-auto font-mono">
+      {nearby.map(({ type, start, end, line }, index) =>
+        <li key={index}>#{line} · {type} · {utc(start)} – {utc(end)} UTC</li>)}
+    </ul>
+  </details>
+}
+
 const levels = ["emergency", "alert", "critical", "error", "warning", "notice", "info", "debug"]
 const journalTones = ["error", "error", "error", "error", "warning", "info", "info", "muted"] as const
 
@@ -454,6 +493,9 @@ function Preview({ endpoint, file, vmid, vmJournal }: { endpoint: string, file: 
             <ChevronDown className="h-4 w-4" />
           </Button>
         </div>
+      )}
+      {journal && entries && snapshot?.pveTasks && (
+        <TaskContext tasks={snapshot.pveTasks} visible={visible} entries={entries} />
       )}
       <div ref={scroller} className="max-h-96 overflow-auto bg-muted/40 py-2" tabIndex={0} role="region" aria-label={file.path}>
         {!rows.length && <p className="p-2 text-sm text-muted-foreground">{t("vmLxc.files.noLines")}</p>}

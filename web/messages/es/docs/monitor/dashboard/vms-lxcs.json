@@ -212,7 +212,7 @@
       {
         "section": "Diario de la VM",
         "endpoint": "/api/qemu/<vmid>/journal",
-        "source": "Los administradores con sesión iniciada pueden seleccionar <code>journalctl</code> en una VM Linux local en ejecución (<code>l26</code>). Abrir la pestaña no lee los registros. El agente QEMU debe permitir <code>guest-exec</code>. La vista de solo lectura muestra hasta 200 entradas (64 KiB) y permite filtrar por servicio y nivel. El seguimiento actualiza la vista cada cinco segundos y se detiene al pausarlo, ocultar o cerrar la vista o si falla la lectura. Los registros pueden contener secretos. Revisa la descarga antes de compartirla."
+        "source": "Los administradores con sesión iniciada pueden seleccionar <code>journalctl</code> en una VM Linux local en ejecución (<code>l26</code>). Abrir la pestaña no lee los registros. El agente QEMU debe permitir <code>guest-exec</code>. La vista de solo lectura muestra hasta 200 entradas (64 KiB) y permite filtrar por servicio y nivel. El seguimiento actualiza la vista cada cinco segundos y se detiene al pausarlo, ocultar o cerrar la vista o si falla la lectura. Los registros pueden contener secretos. Revisa la descarga antes de compartirla. Tareas de PVE próximas en el tiempo (VM/LXC) · Hasta 16 tareas locales finalizadas recientemente con el mismo VMID. El símbolo # indica la línea visible más cercana del diario durante la tarea o hasta 5 minutos antes o después. La coincidencia temporal no demuestra la causa. Los relojes pueden diferir y los VMID se pueden reutilizar."
       },
       {
         "section": "Log de consola OCI (pestaña Logs)",

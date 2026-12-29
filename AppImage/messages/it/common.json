@@ -1494,6 +1494,8 @@
       "vmTitle": "Registro della VM",
       "vmHint": "Seleziona journalctl per leggere il registro di sistema Linux tramite l’agente guest QEMU. I registri possono contenere dati sensibili.",
       "vmSelect": "Non è stato ancora letto alcun registro della VM.",
+      "nearbyTasks": "Attività PVE vicine nel tempo",
+      "nearbyHint": "Fino a 16 attività locali concluse di recente con lo stesso VMID. Il simbolo # indica la riga visibile del registro più vicina durante l’attività o nei 5 minuti precedenti o successivi. La vicinanza temporale non prova un nesso causale. Gli orologi possono differire e i VMID possono essere riutilizzati.",
       "vmError": "Registro non disponibile. Verifica che la VM sia in esecuzione, che l’agente guest QEMU consenta guest-exec e che journalctl sia installato. Aggiorna per riprovare.",
       "hint": "Anteprima in sola lettura di alcuni file di sistema e registri.",
       "select": "Seleziona un file per visualizzarne il contenuto. Puoi comprimere le cartelle.",

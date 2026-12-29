@@ -212,7 +212,7 @@
       {
         "section": "VM journal",
         "endpoint": "/api/qemu/<vmid>/journal",
-        "source": "Signed-in administrators can select <code>journalctl</code> on a running local Linux VM (<code>l26</code>). Opening the tab alone does not read logs. The QEMU guest agent must allow <code>guest-exec</code>. The read-only preview shows up to 200 entries (64 KiB), with service and level filters. Follow refreshes every five seconds until paused, hidden or closed, or if a read fails. Logs may contain secrets. Review them before sharing a download."
+        "source": "Signed-in administrators can select <code>journalctl</code> on a running local Linux VM (<code>l26</code>). Opening the tab alone does not read logs. The QEMU guest agent must allow <code>guest-exec</code>. The read-only preview shows up to 200 entries (64 KiB), with service and level filters. Follow refreshes every five seconds until paused, hidden or closed, or if a read fails. Logs may contain secrets. Review them before sharing a download. Nearby PVE tasks (VM/LXC) · Up to 16 recently completed local tasks with the same VMID. # marks the nearest visible journal line during or within 5 minutes of a task. Timing alone does not establish a cause. Clocks may differ and VMIDs can be reused."
       },
       {
         "section": "OCI console log (Logs tab)",
