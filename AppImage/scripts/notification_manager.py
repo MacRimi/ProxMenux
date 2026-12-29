@@ -476,6 +476,7 @@ GROUP_RATE_LIMITS = {
     'vm_ct':     {'max_per_minute': 10, 'max_per_hour': 60},
     'backup':    {'max_per_minute': 5,  'max_per_hour': 30},
     'services':  {'max_per_minute': 5,  'max_per_hour': 30},
+    'ups':       {'max_per_minute': 10, 'max_per_hour': 30},
     'health':    {'max_per_minute': 3,  'max_per_hour': 20},
     # Bumped from 3/min-15/hour: startup reset re-fires every update
     # event (app_update x N + nvidia + secure_gateway + post_install
@@ -590,6 +591,9 @@ _DEFAULT_AGGREGATION = {'window': 60, 'min_count': 2, 'burst_type': 'burst_gener
 # (2 en total) — Eventos adicionales: Condición resuelta" burst on
 # top of the original recovery message. The signal value of a
 # recovery is per-event; collapsing them adds zero information.
+# Keep each UPS and transition distinct even when several share a host.
+_UPS_EVENTS = frozenset({'ups_onbatt', 'ups_online', 'ups_lowbatt',
+                         'ups_commbad', 'ups_replbatt', 'ups_fsd'})
 _AGGREGATION_EXEMPT_EVENTS = frozenset({
     'error_resolved',
     # Registered-app updates are grouped deliberately by their producer during
@@ -599,7 +603,7 @@ _AGGREGATION_EXEMPT_EVENTS = frozenset({
     'app_update_available',
     'docker_stack_update_available',
     'lxc_update_applied',
-}) | UNTHROTTLED_EVENTS
+}) | UNTHROTTLED_EVENTS | _UPS_EVENTS
 
 
 class BurstAggregator:
@@ -1470,7 +1474,10 @@ class NotificationManager:
         try:
             template = TEMPLATES.get(event.event_type, {})
             group = template.get('group', 'other')
-            if not unthrottled and not self._group_limiter.allow(group):
+            # A power outage must not consume the services budget needed
+            # for the node shutdown notice. Keep the same channel switches.
+            rate_group = 'ups' if event.event_type in _UPS_EVENTS else group
+            if not unthrottled and not self._group_limiter.allow(rate_group):
                 return
 
             severity = event.severity
@@ -1856,7 +1863,7 @@ class NotificationManager:
         'vm_start', 'vm_stop', 'vm_shutdown', 'vm_restart',
         'ct_start', 'ct_stop', 'ct_shutdown', 'ct_restart',
         'vm_fail', 'ct_fail',
-        'system_shutdown', 'system_reboot',
+        'system_shutdown', 'system_reboot', 'ups_online',
     })
     # A task completion can be observed twice through adjacent collectors.
     # Keep the daily digest useful by coalescing only byte-for-byte identical
@@ -2409,6 +2416,11 @@ class NotificationManager:
         if event.event_type in _STATE_EVENTS and cooldown_str is None:
             cooldown = 5
         
+        # JournalWatcher already suppresses duplicate NUT notices. Let a
+        # power transition through even if another just occurred.
+        if event.event_type in _UPS_EVENTS and cooldown_str is None:
+            cooldown = 0
+
         # System shutdown/reboot must be delivered immediately -- the node
         # is going down and there may be only seconds to send the message.
         _URGENT_EVENTS = {'system_shutdown', 'system_reboot'}

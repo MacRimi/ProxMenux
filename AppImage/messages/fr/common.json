@@ -3064,6 +3064,12 @@
         "node_disconnect": "Contact avec un nœud perdu",
         "node_reconnect": "Contact avec un nœud rétabli",
         "system_startup": "Rapport de démarrage du système",
+        "ups_onbatt": "Onduleur sur batterie",
+        "ups_online": "Onduleur de retour sur secteur",
+        "ups_lowbatt": "Batterie de l’onduleur faible",
+        "ups_commbad": "Communication avec l’onduleur perdue",
+        "ups_replbatt": "Batterie de l’onduleur à remplacer",
+        "ups_fsd": "Arrêt forcé en cours signalé par l’onduleur",
         "system_shutdown": "Arrêt du système en cours",
         "system_reboot": "Redémarrage du système en cours",
         "system_restore_completed": "Restauration de l'hôte terminée",
@@ -9058,6 +9064,36 @@
           "title": "{hostname} : {reason}",
           "body": "{summary}",
           "label": "Rapport de démarrage du système"
+        },
+        "ups_onbatt": {
+          "title": "{hostname}: Onduleur sur batterie",
+          "body": "Appareil · {ups}",
+          "label": "Onduleur sur batterie"
+        },
+        "ups_online": {
+          "title": "{hostname}: Onduleur de retour sur secteur",
+          "body": "Appareil · {ups}",
+          "label": "Onduleur de retour sur secteur"
+        },
+        "ups_lowbatt": {
+          "title": "{hostname}: Batterie de l’onduleur faible",
+          "body": "Appareil · {ups}",
+          "label": "Batterie de l’onduleur faible"
+        },
+        "ups_commbad": {
+          "title": "{hostname}: Communication avec l’onduleur perdue",
+          "body": "Appareil · {ups}",
+          "label": "Communication avec l’onduleur perdue"
+        },
+        "ups_replbatt": {
+          "title": "{hostname}: Batterie de l’onduleur à remplacer",
+          "body": "Appareil · {ups}",
+          "label": "Batterie de l’onduleur à remplacer"
+        },
+        "ups_fsd": {
+          "title": "{hostname}: Arrêt forcé en cours signalé par l’onduleur",
+          "body": "Appareil · {ups}",
+          "label": "Arrêt forcé en cours signalé par l’onduleur"
         },
         "system_shutdown": {
           "title": "{hostname} : arrêt du système en cours",

@@ -3545,6 +3545,12 @@
         "node_disconnect": "Node contact lost",
         "node_reconnect": "Node contact restored",
         "system_startup": "System startup report",
+        "ups_onbatt": "UPS on battery",
+        "ups_online": "UPS back on line power",
+        "ups_lowbatt": "UPS battery low",
+        "ups_commbad": "UPS communication lost",
+        "ups_replbatt": "UPS battery replacement needed",
+        "ups_fsd": "UPS forced shutdown in progress",
         "system_shutdown": "System shutting down",
         "system_reboot": "System rebooting",
         "system_restore_completed": "Host restore completed",
@@ -9751,6 +9757,36 @@
           "title": "{hostname}: {reason}",
           "body": "{summary}",
           "label": "System startup report"
+        },
+        "ups_onbatt": {
+          "title": "{hostname}: UPS on battery",
+          "body": "Device · {ups}",
+          "label": "UPS on battery"
+        },
+        "ups_online": {
+          "title": "{hostname}: UPS back on line power",
+          "body": "Device · {ups}",
+          "label": "UPS back on line power"
+        },
+        "ups_lowbatt": {
+          "title": "{hostname}: UPS battery low",
+          "body": "Device · {ups}",
+          "label": "UPS battery low"
+        },
+        "ups_commbad": {
+          "title": "{hostname}: UPS communication lost",
+          "body": "Device · {ups}",
+          "label": "UPS communication lost"
+        },
+        "ups_replbatt": {
+          "title": "{hostname}: UPS battery replacement needed",
+          "body": "Device · {ups}",
+          "label": "UPS battery replacement needed"
+        },
+        "ups_fsd": {
+          "title": "{hostname}: UPS forced shutdown in progress",
+          "body": "Device · {ups}",
+          "label": "UPS forced shutdown in progress"
         },
         "system_shutdown": {
           "title": "{hostname}: System shutting down",

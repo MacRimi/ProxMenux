@@ -3064,6 +3064,12 @@
         "node_disconnect": "Contatto con un nodo perso",
         "node_reconnect": "Contatto con un nodo ripristinato",
         "system_startup": "Rapporto avvio sistema",
+        "ups_onbatt": "UPS alimentato a batteria",
+        "ups_online": "UPS di nuovo alimentato dalla rete",
+        "ups_lowbatt": "Batteria UPS scarica",
+        "ups_commbad": "Comunicazione con UPS persa",
+        "ups_replbatt": "Batteria UPS da sostituire",
+        "ups_fsd": "Spegnimento forzato segnalato da UPS",
         "system_shutdown": "Spegnimento sistema",
         "system_reboot": "Riavvio sistema",
         "system_restore_completed": "Ripristino host completato",
@@ -9058,6 +9064,36 @@
           "title": "{hostname}: {reason}",
           "body": "{summary}",
           "label": "Report avvio sistema"
+        },
+        "ups_onbatt": {
+          "title": "{hostname}: UPS alimentato a batteria",
+          "body": "Dispositivo · {ups}",
+          "label": "UPS alimentato a batteria"
+        },
+        "ups_online": {
+          "title": "{hostname}: UPS di nuovo alimentato dalla rete",
+          "body": "Dispositivo · {ups}",
+          "label": "UPS di nuovo alimentato dalla rete"
+        },
+        "ups_lowbatt": {
+          "title": "{hostname}: Batteria UPS scarica",
+          "body": "Dispositivo · {ups}",
+          "label": "Batteria UPS scarica"
+        },
+        "ups_commbad": {
+          "title": "{hostname}: Comunicazione con UPS persa",
+          "body": "Dispositivo · {ups}",
+          "label": "Comunicazione con UPS persa"
+        },
+        "ups_replbatt": {
+          "title": "{hostname}: Batteria UPS da sostituire",
+          "body": "Dispositivo · {ups}",
+          "label": "Batteria UPS da sostituire"
+        },
+        "ups_fsd": {
+          "title": "{hostname}: Spegnimento forzato segnalato da UPS",
+          "body": "Dispositivo · {ups}",
+          "label": "Spegnimento forzato segnalato da UPS"
         },
         "system_shutdown": {
           "title": "{hostname}: sistema in spegnimento",

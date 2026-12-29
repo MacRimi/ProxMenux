@@ -824,6 +824,8 @@ class JournalWatcher:
         self._check_service_failure(msg, entry.get('UNIT') or unit, entry.get('INVOCATION_ID', ''))
         self._check_disk_io(msg, syslog_id, priority, entry)
         self._check_cluster_events(msg, syslog_id)
+        if unit == 'nut-monitor.service' and entry.get('_COMM') == 'upsmon':
+            self._check_ups(msg)
         self._check_system_shutdown(msg, syslog_id)
         self._check_permission_change(msg, syslog_id)
         self._check_firewall(msg, syslog_id)
@@ -2118,6 +2120,29 @@ class JournalWatcher:
                 return names
         return {}
 
+    def _check_ups(self, msg: str):
+        """Recognize only the standard NUT upsmon notices, never custom commands."""
+        if len(msg) > 400:
+            return
+        target = (r'(?P<device>(?P<name>[A-Za-z0-9_.-]{1,64})'
+                  r'(?:@(?:[A-Za-z0-9_.-]{1,253}|\[[0-9A-Fa-f:]+\])(?::[0-9]{1,5})?)?)')
+        for pattern, kind, severity in (
+            ('UPS %s on battery', 'ups_onbatt', 'WARNING'),
+            ('UPS %s on line power', 'ups_online', 'INFO'),
+            ('UPS %s battery is low', 'ups_lowbatt', 'CRITICAL'),
+            ('Communications with UPS %s lost', 'ups_commbad', 'WARNING'),
+            ('UPS %s battery needs to be replaced', 'ups_replbatt', 'WARNING'),
+            ('UPS %s: forced shutdown in progress', 'ups_fsd', 'CRITICAL'),
+        ):
+            match = re.fullmatch(pattern % target, msg)
+            if match:
+                # Distinguish identically named devices on different NUT servers
+                # without forwarding the server address or raw journal record.
+                key = hashlib.sha256(match['device'].encode()).hexdigest()[:16]
+                self._emit(kind, severity, {'hostname': self._hostname, 'ups': match['name']},
+                           entity='ups', entity_id=key)
+                return
+
     def _check_system_shutdown(self, msg: str, syslog_id: str):
         """Detect full-node shutdown or reboot.
         
@@ -2234,6 +2259,10 @@ class JournalWatcher:
         if now - last < self._dedup_window:
             return  # Skip duplicate within 30s window
 
+        # A second outage immediately after recovery is a new transition.
+        if event_type in ('ups_online', 'ups_onbatt'):
+            opposite = 'ups_online' if event_type == 'ups_onbatt' else 'ups_onbatt'
+            self._recent_events.pop(event.fingerprint.rsplit(':', 1)[0] + ':' + opposite, None)
         self._recent_events[event.fingerprint] = now
 
         # Cleanup old dedup entries periodically

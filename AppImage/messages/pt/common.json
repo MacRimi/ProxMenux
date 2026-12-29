@@ -3064,6 +3064,12 @@
         "node_disconnect": "Contato com nó perdido",
         "node_reconnect": "Contato com nó restabelecido",
         "system_startup": "Relatório de inicialização do sistema",
+        "ups_onbatt": "UPS a funcionar com bateria",
+        "ups_online": "UPS novamente alimentada pela rede",
+        "ups_lowbatt": "Bateria da UPS fraca",
+        "ups_commbad": "Comunicação com a UPS perdida",
+        "ups_replbatt": "É necessário substituir a bateria da UPS",
+        "ups_fsd": "Encerramento forçado em curso indicado pela UPS",
         "system_shutdown": "Sistema desligando",
         "system_reboot": "Reinicialização do sistema",
         "system_restore_completed": "Restauração do host concluída",
@@ -9058,6 +9064,36 @@
           "title": "{hostname}: {reason}",
           "body": "{summary}",
           "label": "Relatório de inicialização do sistema"
+        },
+        "ups_onbatt": {
+          "title": "{hostname}: UPS a funcionar com bateria",
+          "body": "Dispositivo · {ups}",
+          "label": "UPS a funcionar com bateria"
+        },
+        "ups_online": {
+          "title": "{hostname}: UPS novamente alimentada pela rede",
+          "body": "Dispositivo · {ups}",
+          "label": "UPS novamente alimentada pela rede"
+        },
+        "ups_lowbatt": {
+          "title": "{hostname}: Bateria da UPS fraca",
+          "body": "Dispositivo · {ups}",
+          "label": "Bateria da UPS fraca"
+        },
+        "ups_commbad": {
+          "title": "{hostname}: Comunicação com a UPS perdida",
+          "body": "Dispositivo · {ups}",
+          "label": "Comunicação com a UPS perdida"
+        },
+        "ups_replbatt": {
+          "title": "{hostname}: É necessário substituir a bateria da UPS",
+          "body": "Dispositivo · {ups}",
+          "label": "É necessário substituir a bateria da UPS"
+        },
+        "ups_fsd": {
+          "title": "{hostname}: Encerramento forçado em curso indicado pela UPS",
+          "body": "Dispositivo · {ups}",
+          "label": "Encerramento forçado em curso indicado pela UPS"
         },
         "system_shutdown": {
           "title": "{hostname}: Sistema desligando",
