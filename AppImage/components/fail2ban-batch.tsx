@@ -18,6 +18,12 @@ type Props = {
   onClose: () => void
 }
 
+// A renewed Proxmox VE ticket keeps its account, so compare that part only.
+const sessionKey = () => {
+  const token = getAuthToken()
+  return token?.startsWith("PVE:") ? token.split(":", 2).join(":") : token
+}
+
 // A batch is a sequence of ordinary admin requests. Each one still has its
 // own identity check, reservation, transient unit and activity log entry.
 export function Fail2banBatch({ inventory, limit, onResult, onClose }: Props) {
@@ -27,7 +33,7 @@ export function Fail2banBatch({ inventory, limit, onResult, onClose }: Props) {
   const [rows, setRows] = useState<Record<number, ToolResult>>({})
   const [confirm, setConfirm] = useState(false)
   const [current, setCurrent] = useState<number | null>(null)
-  const [session] = useState(getAuthToken)
+  const [session] = useState(sessionKey)
   const running = useRef(false)
   const mounted = useRef(false)
   useEffect(() => {
@@ -54,7 +60,7 @@ export function Fail2banBatch({ inventory, limit, onResult, onClose }: Props) {
         setCurrent(vmid)
         let row: ToolResult
         try {
-          if (!session || session !== getAuthToken()) throw new Error("Session changed")
+          if (!session || session !== sessionKey()) throw new Error("Session changed")
           row = await fetchApi<ToolResult>("/api/audit/lxc-tools", {
             method: "POST", body: JSON.stringify({ target: { vmid, identity }, action, confirm: action === "install" }),
           })

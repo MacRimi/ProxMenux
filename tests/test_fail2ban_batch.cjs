@@ -52,7 +52,8 @@ function fixture(inventory, limit, respond) {
   const check = i => all("input")[i]
   return { calls, results, button, check, all, select: i => check(i).onCheckedChange(!check(i).checked),
     escape: () => render().props.onOpenChange(false), closed: () => closed,
-    unmount: () => cleanup(), logout: () => { token = null } }
+    unmount: () => cleanup(), logout: () => { token = null },
+    setToken: value => { token = value } }
 }
 
 const inspect = "audit.tools.inspect", install = "audit.tools.install", cancel = "actions.cancel"
@@ -132,6 +133,24 @@ async function test() {
       assert.equal(test.results.at(-1)[1].result, "unknown")
     }
   }
+
+  // A renewed ticket is the same session; another account is not.
+  const renewed = fixture(inventory, 2, ({ action }) => action === "inspect" ? missing : { result: "submitted" })
+  renewed.setToken("PVE:root@pam:OLD::x")
+  renewed.select(0)
+  renewed.select(1)
+  await renewed.button(inspect).onClick()
+  assert.equal(renewed.calls.length, 2)
+  renewed.setToken("PVE:root@pam:NEW::x")
+  renewed.button(install).onClick()
+  await renewed.button(install).onClick()
+  assert.equal(renewed.calls.length, 4)
+  await renewed.button(inspect).onClick()
+  assert.equal(renewed.calls.length, 6)
+  renewed.setToken("PVE:other@pam:NEW::x")
+  await renewed.button(inspect).onClick()
+  assert.equal(renewed.calls.length, 6)
+  assert.equal(renewed.results.at(-1)[1].result, "unknown")
 }
 
 test().catch(error => { console.error(error); process.exitCode = 1 })
