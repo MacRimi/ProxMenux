@@ -3563,8 +3563,9 @@ def _test_oci_image(vmid):
     app = next((a for a in (sidecar or {}).get("apps") or []
                 if isinstance(a, dict) and a.get("installed_via") == "oci_image"), None)
     known = dict((app or {}).get("state") or {})
-    result = _oci_image_versions(vmid, known=known, with_latest=not secondary)
-    if result.get("busy") or _read_oci_record(vmid) != record:
+    stack = _oci_stack_check(record, known)
+    result = _oci_image_versions(vmid, known=known, with_latest=not secondary, stack=stack)
+    if result.get("busy") or _read_oci_record(vmid) != record or (stack and stack.changed()):
         error = "an OCI operation on this container is running"
         return None, error, None, error, None
 
@@ -4754,9 +4755,10 @@ def _check_oci_app(vmid, app_id, force=False, notify=True, max_age=None):
 
         # No global cache lock is held while waiting for registries. The same
         # native resolver, credentials and digest comparisons are retained.
+        stack = _oci_stack_check(before_record, state)
         result = _oci_image_versions(
-            vmid, known=state, with_latest=not _oci_secondary_member(before_record))
-        result = _oci_with_members(vmid, before_record, result, state)
+            vmid, known=state, with_latest=not _oci_secondary_member(before_record), stack=stack)
+        result = _oci_with_members(vmid, before_record, result, state, stack=stack)
         if result.get("busy"):
             _recheck_after_oci_operation(vmid, app_id)
             return _read_sidecar(vmid)
@@ -4766,7 +4768,7 @@ def _check_oci_app(vmid, app_id, force=False, notify=True, max_age=None):
             # schedules and registrations may have changed while we waited.
             sidecar = _read_sidecar(vmid)
             app = _find_app(sidecar, app_id) if sidecar else None
-            if app != before_app or _read_oci_record(vmid) != before_record:
+            if app != before_app or _read_oci_record(vmid) != before_record or (stack and stack.changed()):
                 return sidecar  # Never publish a result for a replaced/edited app.
             app["state"] = {
                 "installed_version": result.get("installed_version"),
@@ -6925,7 +6927,7 @@ def _retry_oci_registry(vmid, app_id: str) -> None:
     threading.Thread(target=wait_and_check, name=f"oci-registry-{vmid}", daemon=True).start()
 
 
-def _oci_image_versions(vmid, known: Optional[dict] = None, with_latest: bool = True) -> dict:
+def _oci_image_versions(vmid, known: Optional[dict] = None, with_latest: bool = True, stack=None) -> dict:
     """Installed and published version of a container ProxMenux installed.
 
     The installation record captures the image originally deployed, while
@@ -7026,6 +7028,12 @@ def _oci_image_versions(vmid, known: Optional[dict] = None, with_latest: bool = 
             return False
         return not (meta.get("installed_image") and module.same_image(found, meta["installed_image"]))
 
+    def next_release(after=None):
+        if stack and callable(getattr(module, "update_references", None)):
+            return stack.target(module, vmid, after) if tracked else None
+        return _oci_next_release(module, meta, after)
+
+    track = None
     # The data of a PostgreSQL image is of one major version. A lookup that
     # names only the digest says nothing about the major version the tag
     # serves now, so such an image is always read in full.
@@ -7047,7 +7055,7 @@ def _oci_image_versions(vmid, known: Optional[dict] = None, with_latest: bool = 
     try:
         # An image that follows its versions is updated to its next release,
         # asked again on every check, as the update itself does.
-        released = _oci_next_release(module, meta)
+        released = next_release()
         if released:
             track, same_check = released, False
             reuse = same_installed and known.get("latest_reference") == released and not database
@@ -7065,7 +7073,7 @@ def _oci_image_versions(vmid, known: Optional[dict] = None, with_latest: bool = 
             # A newer release that serves the installed image is no update:
             # the release after it is, as the updater decides.
             while latest.get("manifest_digest") and not newer(latest):
-                following = _oci_next_release(module, meta, after=track)
+                following = next_release(after=track)
                 if not following:
                     break
                 track = released = following
@@ -7086,7 +7094,10 @@ def _oci_image_versions(vmid, known: Optional[dict] = None, with_latest: bool = 
                 return {**result, "error": _OCI_POSTGRES_MAJOR, "update_available": False}
     except Exception as error:
         failure = _oci_registry_failure(module, error)
-        if not failure.get("registry_retry"):
+        # A stack's target depends on its siblings. A previous result for an
+        # unchanged image may still name the wrong branch after a restore.
+        if not failure.get("registry_retry") or (stack and tracked and (
+                not stack.same_images or (track and known.get("latest_reference") != track))):
             return {**result, **failure}
         # A registry that does not answer says nothing new about the image:
         # what the last check found for this same image still stands.
@@ -7165,7 +7176,54 @@ def _oci_stack_members(record) -> list:
     return found
 
 
-def _oci_with_members(vmid, record, result: dict, known: dict) -> dict:
+class _OciStackReleases:
+    """One native release decision and one registry tag list per repository, scoped to this check."""
+
+    def __init__(self, record, members, known):
+        self.members = {n: _read_oci_record(n) for n in members}
+        records = {record["vmid"]: record, **self.members}
+        self.templates = {n: (row or {}).get("template") for n, row in records.items()}
+        self.recipe = record["stack"].get("template") or {}
+        self.published = {}
+        self.releases = self.failure = None
+        saved = known.get("members") if isinstance(known.get("members"), dict) else {}
+        self.same_images = set(saved) == {str(n) for n in members}
+        for n, row in records.items():
+            previous = known if n == record["vmid"] else saved.get(str(n))
+            image = ((self.templates[n] or {}).get("container_contract") or {}).get("image") or {}
+            digest = _oci_record_digest(row)
+            if (not digest or not isinstance(previous, dict) or digest != previous.get("installed_digest")
+                    or image.get("reference") != previous.get("image_reference")):
+                self.same_images = False
+                break
+
+    def changed(self):
+        return any(_read_oci_record(n) != row for n, row in self.members.items())
+
+    def target(self, module, vmid, after):
+        # A newer tag may still serve the installed image. Reuse the list the
+        # engine already obtained, as NativeAdapter.following_release does.
+        if after:
+            return module.update_reference(self.templates[int(vmid)], self.published, after=after, recipe=self.recipe)
+        if self.failure:
+            raise self.failure
+        if self.releases is None:
+            try:
+                self.releases = module.update_references(self.templates, self.published, self.recipe)
+            except Exception as error:
+                self.failure = error
+                raise
+        return self.releases.get(int(vmid))
+
+
+def _oci_stack_check(record, known):
+    members = _oci_stack_members(record)
+    if members and isinstance(record.get("vmid"), int):
+        return _OciStackReleases(record, members, known)
+    return None
+
+
+def _oci_with_members(vmid, record, result: dict, known: dict, stack=None) -> dict:
     """The check of a stack, from its main container: the image of every
     member is checked as the main one is, and the stack has an update when
     any of them has one. The stack is updated as one application, so it is
@@ -7176,7 +7234,7 @@ def _oci_with_members(vmid, record, result: dict, known: dict) -> dict:
     saved = known.get("members") if isinstance(known.get("members"), dict) else {}
     checked, changed, failed = {}, [], None
     for member in members:
-        found = _oci_image_versions(member, known=saved.get(str(member)) or {})
+        found = _oci_image_versions(member, known=saved.get(str(member)) or {}, stack=stack)
         if found.get("busy"):
             return {"busy": True}
         if not found.get("installed_digest"):
