@@ -1,3 +1,4 @@
+from contextlib import contextmanager
 import json
 import os
 from pathlib import Path
@@ -290,8 +291,8 @@ class RepositoryTests(unittest.TestCase):
             # A newer official version, with a ProxMenux update, is.
             (official / "plugin.json").write_text(json.dumps(manifest(version="1.1.0")))
             self.assertEqual(plugin_repos.available_updates(), {"easyzfs": "1.1.0"})
-        self.assertEqual(sorted((i["repository"], i["orphan"]) for i in plugin_repos.catalog()),
-                         [("github-com-example-proxmenux-plugins", False), ("official", False)])
+            self.assertEqual(sorted((i["repository"], i["orphan"]) for i in plugin_repos.catalog()),
+                             [("github-com-example-proxmenux-plugins", False), ("official", False)])
         # Neither folder is an installed plugin.
         self.assertEqual([p["id"] for p in plugins.installed()], ["easyzfs"])
 
@@ -365,6 +366,7 @@ class RepositoryTests(unittest.TestCase):
             self.assertFalse(plugin_repos.hardware_matches({"label": "x", "dmi_vendor": ["Minisforum"]}))
             self.assertFalse(plugin_repos.hardware_matches({"label": "x", "usb": ["1234:5678"]}))
 
+    @contextmanager
     def fake_auth(self, mode):
         import types
         auth = types.SimpleNamespace(
@@ -375,15 +377,24 @@ class RepositoryTests(unittest.TestCase):
         auth.store_api_token_metadata = lambda token, name, scope, plugin: (
             auth.stored.append((name, scope, plugin)) or {"id": "tok1"})
         auth.revoke_api_token = lambda token_id: auth.revoked.append(token_id)
-        return auth
+        # patch.dict(sys.modules, ...) also discards imports made by grant().
+        # Some native dependencies of jwt can only be loaded once per process.
+        previous = sys.modules.get("auth_manager", mock.sentinel.missing)
+        sys.modules["auth_manager"] = auth
+        try:
+            yield auth
+        finally:
+            if previous is mock.sentinel.missing:
+                sys.modules.pop("auth_manager", None)
+            else:
+                sys.modules["auth_manager"] = previous
 
     def test_a_plugin_that_reads_the_monitor_api_gets_its_own_token(self):
         import plugin_access
         self.publish(manifest(id="proxdnx", name="ProxDnx", permissions=["host:service", "root", "monitor:api:read"]))
         plugin_repos.add_repository(URL)
         key = plugin_repos.repositories()[0]["key"]
-        auth = self.fake_auth("password")
-        with mock.patch.dict(sys.modules, {"auth_manager": auth}), \
+        with self.fake_auth("password") as auth, \
              mock.patch.object(plugin_access, "monitor_url", lambda: "http://127.0.0.1:8008"):
             plugin_repos.install(key, "proxdnx", "standalone", "proxdnx", username="Pedro")
             plugin_repos.install(key, "easyzfs", "standalone", "easyzfs", username="Pedro")
@@ -401,8 +412,9 @@ class RepositoryTests(unittest.TestCase):
             plugins.uninstall("proxdnx")
             plugins.finish_run("proxdnx", "uninstall", 0)
             self.assertEqual(auth.revoked, ["tok1"])
+        self.assertIsNotNone(sys.modules.get("jwt"), "The auth fixture must preserve the token library loaded by grant")
         # An open Monitor needs no token: only its address.
-        with mock.patch.dict(sys.modules, {"auth_manager": self.fake_auth("open")}), \
+        with self.fake_auth("open"), \
              mock.patch.object(plugin_access, "monitor_url", lambda: "https://127.0.0.1:8008"):
             plugin_repos.install(key, "proxdnx", "standalone", "proxdnx", username=None)
             entry = json.loads((self.root / "state.json").read_text())["proxdnx"]
@@ -415,15 +427,14 @@ class RepositoryTests(unittest.TestCase):
         plugin_repos.add_repository(URL)
         key = plugin_repos.repositories()[0]["key"]
         with mock.patch.object(plugin_access, "monitor_url", lambda: "http://127.0.0.1:8008"):
-            with mock.patch.dict(sys.modules, {"auth_manager": self.fake_auth("open")}):
+            with self.fake_auth("open"):
                 plugin_repos.install(key, "proxdnx", "standalone", "proxdnx", username=None)
                 plugins.finish_run("proxdnx", "install", 0)
             self.assertNotIn("monitor_token", json.loads((self.root / "state.json").read_text())["proxdnx"])
             # Accounts are turned on: the next update brings the plugin its token.
             self.publish(manifest(id="proxdnx", name="ProxDnx", permissions=perms, version="1.1.0"))
             plugin_repos.refresh()
-            auth = self.fake_auth("password")
-            with mock.patch.dict(sys.modules, {"auth_manager": auth}):
+            with self.fake_auth("password") as auth:
                 plugin_repos.update("proxdnx", username="Pedro")
                 entry = json.loads((self.root / "state.json").read_text())["proxdnx"]
                 self.assertEqual(entry["monitor_token_id"], "tok1")
