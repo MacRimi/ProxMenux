@@ -433,10 +433,10 @@ function queueFixture(fetchApi) {
       stateIndex = refIndex = effectIndex = 0
       return scope.useInstallLater(enabled, reviewing, terminal)
     },
-    queue(queue, onRun, blocked = false) {
+    queue(queue, onRun, blocked = false, attempts = []) {
       stateIndex = refIndex = effectIndex = 0
       const items = ['a','b','c','d'].map(id => ({key: 'oci:' + id, id, kind: 'oci'}))
-      return scope.InstallerQueue({ queue, items, onRun, blocked })
+      return scope.InstallerQueue({ queue, items, onRun, blocked, attempts })
     },
     toggle(queue, sheet = false) {
       stateIndex = refIndex = effectIndex = 0
@@ -516,6 +516,49 @@ test('a late read never overwrites a new review, even if the request ignores abo
   assert.deepEqual(ids(f.render(true).entries), [3])
   assert.equal(f.render(true).busy, false)
   f.close()
+})
+
+test('retry checks just the chosen app and never launches a neighbor or replacement', async () => {
+  const prior = { id: 1, item_key: 'oci:a', mode: 'custom', status: 'unavailable' }
+  const target = { id: 2, item_key: 'oci:b', mode: 'custom', status: 'needs_input' }
+  const next = { id: 3, item_key: 'oci:c', mode: 'custom', status: 'needs_input' }
+  const attempt = { app: 'b', mode: 'custom', result: 'failed' }
+  for (const [result, dismiss, expected] of [
+    [[prior, next], false, []], // inventory confirmed the target is already installed
+    [[prior, { ...target, id: 4 }, next], false, []],
+    [[{ ...target, item_key: 'oci:d' }], false, []],
+    [[{ ...target, mode: 'unattended' }], false, []],
+    [[{ ...target, status: 'unavailable' }], false, []],
+    [null, false, []], [[target], true, []],
+    [[prior, target, next], false, ['custom:b']],
+  ]) {
+    const f = queueFixture()
+    const starts = []
+    let checks = 0
+    const queue = { entries: [prior, target, next], busy: false, error: '', request(action) {
+      assert.equal(action.check, true)
+      checks++
+      return Promise.resolve(result)
+    } }
+    const render = (blocked, attempts) => f.queue(queue, (_, batch) => starts.push(batch), blocked, attempts)
+    const buttons = (blocked, attempts) => queueButtons(render(blocked, attempts), 'actions.retry')
+    assert.equal(buttons(false, [attempt]).length, 1, 'a failed app needs an individual retry action')
+    assert.equal(buttons(false, [{ ...attempt, app: 'a' }])[0].props.disabled, true)
+    assert.equal(buttons(false, [{ ...attempt, result: 'completed' }, attempt]).length, 0)
+    assert.equal(buttons(false, [{ ...attempt, mode: 'unattended' }]).length, 0)
+    assert.equal(buttons(true, [{ ...attempt, result: 'interrupted' }])[0].props.disabled, true)
+    assert.equal(buttons(false, [{ ...attempt, result: 'cancelled' }])[0].props.disabled, false)
+    const view = render(false, [attempt])
+    assert.equal(queueButtons(view, 'catalog.later.installSection')[0].props.disabled, true)
+    const retries = queueButtons(view, 'actions.retry')
+    assert.equal(retries.length, 1)
+    retries[0].props.onClick()
+    if (dismiss) f.close()
+    await flush()
+    assert.equal(checks, 1)
+    assert.deepEqual(starts, expected)
+    f.close()
+  }
 })
 
 test('starting requires the same checked entry and cannot reopen a dismissed queue', async () => {

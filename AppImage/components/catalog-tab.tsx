@@ -468,7 +468,8 @@ function QueueToggle({ queue, item, sheet = false }: {
   )
 }
 
-function InstallerQueue({ queue, items, onRun, blocked }: {
+function InstallerQueue({ queue, items, onRun, blocked, attempts = [] }: {
+  attempts?: ReturnType<typeof useQueueHistory>["rows"]
   blocked?: boolean
   queue: InstallQueue
   items: CatalogItem[]
@@ -491,10 +492,12 @@ function InstallerQueue({ queue, items, onRun, blocked }: {
     return row.status === "needs_input" && !!item && row.item_key === "oci:" + item.id
       && item.id.toLowerCase() !== "tailscale-gateway" && /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(item.id)
   }
-  const select = (rows: QueueEntry[], mode?: QueueMode) =>
-    modes.flatMap(group => mode && mode !== group ? [] : rows.filter(row => row.mode === group))
-  async function start(mode?: QueueMode) {
-    const expected = select(queue.entries, mode)
+  function select(rows: QueueEntry[], mode?: QueueMode, retryId?: number) {
+    if (retryId !== undefined) return rows.filter(row => row.mode === mode && row.id === retryId)
+    return modes.flatMap(group => mode && mode !== group ? [] : rows.filter(row => row.mode === group))
+  }
+  async function start(mode?: QueueMode, retryId?: number) {
+    const expected = select(queue.entries, mode, retryId)
     if (!mode && expected.length !== queue.entries.length) return
     if (!expected.length || blocked || busy || queue.error || !expected.every(ready)) return
     setChecking(true)
@@ -505,7 +508,7 @@ function InstallerQueue({ queue, items, onRun, blocked }: {
     if (!current) return
     // Recheck identity, order and mode. Never start a newly added entry or
     // silently shrink a batch the user selected in another tab.
-    const rows = select(current, mode)
+    const rows = select(current, mode, retryId)
     if ((!mode && current.length !== rows.length) || rows.length !== expected.length || rows.some((row, i) =>
       row.id !== expected[i].id || row.item_key !== expected[i].item_key || !ready(row)
       || row.mode !== expected[i].mode)) {
@@ -536,17 +539,25 @@ function InstallerQueue({ queue, items, onRun, blocked }: {
             <p className="m-0 text-sm text-muted-foreground">{t(`catalog.later.${mode}Help`)}</p>
             {rows.map((entry, index) => {
               const item = byKey.get(entry.item_key)
+              // History only suggests an action. Always launch from the current
+              // queue entry after a fresh inventory and identity check.
+              const last = attempts.find(attempt => "oci:" + attempt.app === entry.item_key)
+              const retry = last?.mode === mode && ["failed", "cancelled", "interrupted"].includes(last.result)
               return (
                 <div key={entry.id} className="flex flex-wrap items-center gap-3 border-t border-border pt-3">
                   <span className="text-sm tabular-nums text-muted-foreground">{index + 1}</span>
                   {item && <ItemIcon item={item} size="card" />}
-                  <div className="min-w-0 flex-1 break-words">
+                  <div className="min-w-28 flex-1 break-words">
                     <strong>{item?.name ?? entry.item_key}</strong>
                     {!ready(entry) && !busy && !queue.error &&
                       <p className="m-0 text-xs text-muted-foreground">{t("catalog.later.unavailable")}</p>}
                   </div>
                   <Button type="button" size="sm" variant="ghost" disabled={busy}
                     onClick={() => void queue.request({ remove: entry.id })}>{t("catalog.later.remove")}</Button>
+                  {retry && <Button type="button" size="sm" variant="outline"
+                    aria-label={`${t("actions.retry")} · ${item?.name ?? entry.item_key}`}
+                    disabled={!!blocked || busy || !!queue.error || !ready(entry)}
+                    onClick={() => void start(mode, entry.id)}>{t("actions.retry")}</Button>}
                 </div>
               )
             })}
@@ -2198,7 +2209,7 @@ export function CatalogTab() {
           ) : view.type === "later" ? (
             queue && <>
               <QueueHistory state={history} />
-              <InstallerQueue queue={queue} items={items} blocked={history.blocked}
+              <InstallerQueue queue={queue} items={items} blocked={history.blocked} attempts={history.rows}
                 onRun={(item, batch) => setRun({ item, advanced: false, batch })} />
             </>
           ) : sectionView ? (
