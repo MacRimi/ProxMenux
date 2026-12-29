@@ -120,23 +120,57 @@ def _recover_if_stopped():
         raise RuntimeError('Cannot confirm Monitor startup')
 
 
-def _finish_channel_change(target):
-    (ROOT / 'monitor-releases.json').unlink(missing_ok=True)
+def _preferences_id():
+    try:
+        info = (ROOT / 'monitor-releases.json').stat()
+    except OSError:
+        return None
+    return info.st_ino, info.st_mtime_ns
+
+
+def _console_config():
+    try:
+        config = json.loads((ROOT / 'config.json').read_text())
+    except FileNotFoundError:
+        return {}
+    except (OSError, ValueError):
+        return None
+    return config if isinstance(config, dict) else None
+
+
+def _finish_channel_change(source, target, preferences, before):
+    # The settings follow the installed channel, whichever version it brought.
+    if source == target or active_channel() != target:
+        return
+    config = _console_config()
     if target == 'stable':
         # Match set_stable_release_config in the console.
-        path = ROOT / 'config.json'
-        if path.exists():
-            config = json.loads(path.read_text())
-            for key in ('beta_program', 'beta_version', 'install_branch'):
+        keys = ('beta_program', 'beta_version', 'install_branch')
+        # The installer replaces a corrupt file with one without these keys.
+        if config is None or any(config.get(key) != (before or {}).get(key) for key in keys):
+            raise RuntimeError('Release settings changed or unreadable during installation')
+        if config:
+            for key in keys:
                 config.pop(key, None)
             flags = config.get('update_available', {})
-            flags.pop('beta', None)
-            flags.pop('beta_version', None)
+            if isinstance(flags, dict):
+                flags.pop('beta', None)
+                flags.pop('beta_version', None)
+                if not flags:
+                    config.pop('update_available', None)
             monitor = config.get('proxmenux_monitor', {})
-            if monitor.get('status') == 'beta_updated':
+            if isinstance(monitor, dict) and monitor.get('status') == 'beta_updated':
                 monitor['status'] = 'updated'
-            _write_json(path, config)
+            _write_json(ROOT / 'config.json', config)
         (ROOT / 'install_proxmenux_beta.sh').unlink(missing_ok=True)
+    else:
+        # The beta installer writes the marker before enabling the console.
+        beta = (config or {}).get('beta_program')
+        if not isinstance(beta, dict) or beta.get('status') != 'active':
+            raise RuntimeError('Beta was not enabled. Retry from Settings > Change Release Channel in the console.')
+    # The restarted Monitor may have saved preferences for the new channel.
+    if preferences is not None and _preferences_id() == preferences:
+        (ROOT / 'monitor-releases.json').unlink(missing_ok=True)
 
 
 def install(source, installed, target, version):
@@ -152,9 +186,18 @@ def install(source, installed, target, version):
         if source != active_channel() or installed != _read_version(source):
             raise RuntimeError('Installation changed while downloading')
         previous = _monitor_id()
+        preferences = _preferences_id() if source != target else None
+        before = _console_config() if source == 'beta' and target == 'stable' else None
         try:
             subprocess.run(['/bin/bash', str(script), '--update'], check=True)
         except subprocess.CalledProcessError:
+            # The installer can fail after replacing the version files.
+            try:
+                _finish_channel_change(source, target, preferences, before)
+            except (OSError, ValueError, RuntimeError) as error:
+                print(error, file=sys.stderr)
+                if target == 'stable':
+                    print('Retry from Settings > Change Release Channel in the console.', file=sys.stderr)
             # Even a failed installer may have already stopped the service.
             # Keep its original error if recovery fails as well.
             try:
@@ -165,8 +208,7 @@ def install(source, installed, target, version):
     # The installer can return zero after a Monitor installation warning.
     # Settings follow the installed channel even when the Monitor did not start.
     try:
-        if source != target and active_channel() == target:
-            _finish_channel_change(target)
+        _finish_channel_change(source, target, preferences, before)
     finally:
         _recover_if_stopped()
     if previous == _monitor_id():
