@@ -2238,7 +2238,9 @@ hb_ask_pbs_encryption() {
     export HB_PBS_ENC_PASS=""
 
     clear
-    printf '\033]0;ProxMenux\007'
+    local window_title="${PROXMENUX_TITLE:-ProxMenux}"
+    [[ "$window_title" =~ ^ProxMenux(\ -\ [[:alnum:]][[:alnum:].+_-]*(\ beta)?)?$ ]] || window_title="ProxMenux"
+    printf '\033]0;%s\007' "$window_title"
 
     if [[ -f "$key_file" && ! -s "$key_file" ]]; then
         rm -f "$key_file" 2>/dev/null
