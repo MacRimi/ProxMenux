@@ -71,8 +71,13 @@ def normalize_url(value):
     text = value.strip()
     if "://" not in text:
         text = "https://" + text
-    parsed = urllib.parse.urlsplit(text)
-    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+    try:
+        # urlsplit removes tabs and line breaks. Keep them visible as spaces
+        # so a pasted hostname cannot silently become a different address.
+        parsed = urllib.parse.urlsplit(re.sub(r"\s", " ", text))
+    except ValueError:
+        parsed = None
+    if parsed is None or parsed.scheme not in ("http", "https") or not parsed.hostname or " " in parsed.netloc:
         raise LinkError("The address must start with http:// or https:// and name a host.", code="monitor_link_invalid_address")
     if parsed.username or parsed.password:
         raise LinkError("The address must not contain a user or password.", code="monitor_link_address_credentials")
@@ -183,9 +188,13 @@ def _pbs_servers():
         found.setdefault(host, {"name": row["name"], "native_url": _host_url(host, port, "https")})
     try:
         for row in pbs_manager.public_servers():
-            host = urllib.parse.urlsplit(row.get("url", "")).hostname
-            if host:
-                found.setdefault(host, {"name": row.get("name") or host, "native_url": normalize_url(row["url"])})
+            try:
+                host = urllib.parse.urlsplit(row.get("url", "")).hostname
+                if host:
+                    found.setdefault(host, {"name": row.get("name") or host, "native_url": normalize_url(row["url"])})
+            except ValueError:
+                # A malformed saved address must not hide later PBS entries.
+                continue
     except Exception:
         pass
     servers, local = [], None

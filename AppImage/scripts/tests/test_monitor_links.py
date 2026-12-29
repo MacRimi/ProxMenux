@@ -53,9 +53,18 @@ class MonitorLinksTests(unittest.TestCase):
     def test_normalize_url_keeps_only_the_origin_and_rejects_credentials(self):
         self.assertEqual(links.normalize_url("192.168.0.49:8008/dashboard?x=1"), "https://192.168.0.49:8008")
         self.assertEqual(links.normalize_url("http://pve.lan"), "http://pve.lan")
+        self.assertEqual(links.normalize_url("  pve:8008/my dashboard?node=lab one  "), "https://pve:8008")
+        self.assertEqual(links.normalize_url("https://[2001:db8::1]:8008/lab one"), "https://[2001:db8::1]:8008")
         for bad in ("", "ftp://host", "https://user:pass@host", "https://host:99999", "javascript:alert(1)"):
             with self.subTest(bad=bad), self.assertRaises(links.LinkError):
                 links.normalize_url(bad)
+
+    def test_invalid_pbs_address_does_not_hide_the_next_server(self):
+        rows = [{"url": "https://bad host"}, {"name": "Office backup", "url": "https://office.lan:8007"}]
+        with mock.patch.object(links.pbs_manager, "public_servers", return_value=rows):
+            servers = {row["host"]: row for row in links._pbs_servers()}
+        self.assertNotIn("bad host", servers)
+        self.assertEqual(servers["office.lan"]["native_url"], "https://office.lan:8007")
 
     def test_discovers_other_cluster_nodes_and_pbs_without_the_local_node(self):
         probed = []
