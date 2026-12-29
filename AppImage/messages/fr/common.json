@@ -9958,6 +9958,38 @@
     "datastoreType": "Datastore"
   },
   "monitorLinks": {
+    "openMonitor": "Ouvrir Monitor",
+    "readers": "Autoriser aussi la consultation par les utilisateurs connectés dans les sections auxquelles ils ont accès",
+    "pairing": "Associer des Monitors",
+    "share": "Partagez les données avec tous les administrateurs de l’autre Monitor. Donnez un nom unique à cette autorisation.",
+    "scopeLabel": "Données partagées",
+    "metrics": "Métriques du nœud",
+    "inventory": "Inventaire des VM et LXC",
+    "both": "Les deux",
+    "issue": "Créer un code",
+    "once": "Affiché une seule fois. Envoyez le code en privé à l’autre administrateur. Il expire dans 5 minutes.",
+    "pending": "En attente",
+    "revoke": "Révoquer",
+    "confirmRevoke": "Révoquer l’accès en lecture de {name} ?",
+    "receive": "Pour consulter les données d’un autre Monitor, root doit d’abord l’autoriser dans /etc/proxmenux/infrastructure.json. Sélectionnez-le ensuite ici et saisissez son code.",
+    "target": "Choisir un Monitor",
+    "code": "Code d’association",
+    "pair": "Associer",
+    "unlink": "Dissocier",
+    "confirmUnlink": "Arrêter la consultation de {name} ? Révoquez séparément l’accès sur le Monitor distant.",
+    "pairFailed": "Modification non confirmée. Actualisez et vérifiez l’accès avant de réessayer.",
+    "infrastructure": "Infrastructure",
+    "scope": "Cluster PVE local et nœuds autonomes explicitement autorisés. OCI désigne une étiquette.",
+    "sourceLabel": "Source des données d’infrastructure",
+    "allSources": "Toutes les sources",
+    "localPve": "PVE local",
+    "sourceUnavailable": "Source indisponible",
+    "reporting": "Moniteurs distants qui répondent",
+    "searchInventory": "Rechercher par nœud, nom, type ou ID",
+    "readAt": "Consulté : {time}",
+    "incomplete": "Inventaire incomplet",
+    "noMatches": "Aucun résultat",
+    "onlineCount": "En ligne",
     "groups": {
       "cluster": "Cluster",
       "standalone": "Nœuds autonomes",
@@ -10068,6 +10100,13 @@
       },
       "app_watch": {
         "adopted": "Enregistrements d'applications repris du conteneur"
+      },
+      "monitor": {
+        "issue": "Code d’association de Monitor créé",
+        "pair": "Monitor associé",
+        "revoke": "Accès du Monitor révoqué",
+        "unlink": "Monitor dissocié",
+        "redeem": "Code d’association de Monitor utilisé"
       }
     },
     "methods": {
@@ -10084,7 +10123,10 @@
     },
     "scopes": {
       "read_only": "lecture seule",
-      "full_admin": "accès complet"
+      "full_admin": "accès complet",
+      "metrics": "Métriques du nœud",
+      "inventory": "Inventaire des VM et LXC",
+      "both": "Les deux"
     },
     "permissions": {
       "admin": "administrer",

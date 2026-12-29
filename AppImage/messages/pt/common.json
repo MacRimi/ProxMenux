@@ -9958,6 +9958,38 @@
     "datastoreType": "Armazenamento de dados"
   },
   "monitorLinks": {
+    "openMonitor": "Abrir Monitor",
+    "readers": "Permitir também a consulta por utilizadores autenticados nas áreas autorizadas",
+    "pairing": "Associar Monitors",
+    "share": "Partilhe dados com todos os administradores do outro Monitor. Escolha um nome único para a permissão.",
+    "scopeLabel": "Dados partilhados",
+    "metrics": "Métricas do nó",
+    "inventory": "Inventário de VM e LXC",
+    "both": "Ambos",
+    "issue": "Criar código",
+    "once": "Visível apenas uma vez. Envie o código em privado ao outro administrador. Expira em 5 minutos.",
+    "pending": "Pendente",
+    "revoke": "Revogar",
+    "confirmRevoke": "Revogar o acesso de leitura de {name}?",
+    "receive": "Para consultar dados de outro Monitor, o root tem primeiro de o autorizar em /etc/proxmenux/infrastructure.json. Depois, escolha-o aqui e introduza o código.",
+    "target": "Escolher Monitor",
+    "code": "Código de associação",
+    "pair": "Associar",
+    "unlink": "Desassociar",
+    "confirmUnlink": "Deixar de consultar {name}? Revogue o acesso em separado no Monitor remoto.",
+    "pairFailed": "Não foi possível confirmar a alteração. Atualize e verifique o acesso antes de tentar novamente.",
+    "infrastructure": "Infraestrutura",
+    "scope": "Cluster PVE local e nós independentes autorizados explicitamente. OCI indica uma etiqueta.",
+    "sourceLabel": "Origem dos dados de infraestrutura",
+    "allSources": "Todas as origens",
+    "localPve": "PVE local",
+    "sourceUnavailable": "Origem indisponível",
+    "reporting": "Monitores remotos que respondem",
+    "searchInventory": "Pesquisar por nó, nome, tipo ou ID",
+    "readAt": "Consultado: {time}",
+    "incomplete": "Inventário incompleto",
+    "noMatches": "Nenhum resultado",
+    "onlineCount": "Online",
     "groups": {
       "cluster": "Cluster",
       "standalone": "nós autônomos",
@@ -10068,6 +10100,13 @@
       },
       "app_watch": {
         "adopted": "Registros de apps retomados do contêiner"
+      },
+      "monitor": {
+        "issue": "Código de associação de Monitor criado",
+        "pair": "Monitor associado",
+        "revoke": "Acesso do Monitor revogado",
+        "unlink": "Monitor desassociado",
+        "redeem": "Código de associação de Monitor utilizado"
       }
     },
     "methods": {
@@ -10084,7 +10123,10 @@
     },
     "scopes": {
       "read_only": "somente leitura",
-      "full_admin": "acesso completo"
+      "full_admin": "acesso completo",
+      "metrics": "Métricas do nó",
+      "inventory": "Inventário de VM e LXC",
+      "both": "Ambos"
     },
     "permissions": {
       "admin": "administrar",

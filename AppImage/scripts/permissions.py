@@ -155,6 +155,7 @@ _AREA = {
     "/api/platform": BASE,
     "/api/system": BASE,
     "/api/monitor-links": BASE,
+    "/api/monitor-links/infrastructure": ("node", "guests"),
     # Each plugin tab is filtered by the area of its plugin.
     "/api/plugins/pages/": BASE,
     "/api/plugins/blocks/": BASE,

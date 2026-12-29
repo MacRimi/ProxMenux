@@ -9958,6 +9958,38 @@
     "datastoreType": "Datastore"
   },
   "monitorLinks": {
+    "openMonitor": "Apri Monitor",
+    "readers": "Consenti anche agli utenti autenticati di consultare le sezioni autorizzate",
+    "pairing": "Abbina Monitor",
+    "share": "Condividi i dati con tutti gli amministratori dell’altro Monitor. Scegli un nome univoco per il permesso.",
+    "scopeLabel": "Dati condivisi",
+    "metrics": "Metriche del nodo",
+    "inventory": "Inventario di VM e LXC",
+    "both": "Entrambi",
+    "issue": "Crea codice",
+    "once": "Mostrato una sola volta. Invia il codice in privato all’altro amministratore. Scade tra 5 minuti.",
+    "pending": "In attesa",
+    "revoke": "Revoca",
+    "confirmRevoke": "Revocare l’accesso in lettura di {name}?",
+    "receive": "Per leggere i dati di un altro Monitor, root deve prima autorizzarlo in /etc/proxmenux/infrastructure.json. Poi sceglilo qui e inserisci il suo codice.",
+    "target": "Scegli Monitor",
+    "code": "Codice di abbinamento",
+    "pair": "Abbina",
+    "unlink": "Scollega",
+    "confirmUnlink": "Interrompere la lettura da {name}? Revoca separatamente l’accesso sul Monitor remoto.",
+    "pairFailed": "Modifica non confermata. Aggiorna e verifica l’accesso prima di riprovare.",
+    "infrastructure": "Infrastruttura",
+    "scope": "Cluster PVE locale e nodi indipendenti autorizzati esplicitamente. OCI indica un tag.",
+    "sourceLabel": "Origine dei dati dell’infrastruttura",
+    "allSources": "Tutte le origini",
+    "localPve": "PVE locale",
+    "sourceUnavailable": "Origine non disponibile",
+    "reporting": "Monitor remoti che rispondono",
+    "searchInventory": "Cerca per nodo, nome, tipo o ID",
+    "readAt": "Dati letti: {time}",
+    "incomplete": "Inventario incompleto",
+    "noMatches": "Nessun risultato",
+    "onlineCount": "Online",
     "groups": {
       "cluster": "Cluster",
       "standalone": "Nodi autonomi",
@@ -10068,6 +10100,13 @@
       },
       "app_watch": {
         "adopted": "Registrazioni delle app riprese dal container"
+      },
+      "monitor": {
+        "issue": "Codice di abbinamento del Monitor creato",
+        "pair": "Monitor abbinato",
+        "revoke": "Accesso del Monitor revocato",
+        "unlink": "Monitor scollegato",
+        "redeem": "Codice di abbinamento del Monitor usato"
       }
     },
     "methods": {
@@ -10084,7 +10123,10 @@
     },
     "scopes": {
       "read_only": "sola lettura",
-      "full_admin": "accesso completo"
+      "full_admin": "accesso completo",
+      "metrics": "Metriche del nodo",
+      "inventory": "Inventario di VM e LXC",
+      "both": "Entrambi"
     },
     "permissions": {
       "admin": "amministrare",

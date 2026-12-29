@@ -10109,6 +10109,38 @@
     }
   },
   "monitorLinks": {
+    "openMonitor": "Otvoriť Monitor",
+    "readers": "Povoliť aj prihláseným používateľom prezeranie sekcií, ku ktorým majú prístup",
+    "pairing": "Spárovať monitory",
+    "share": "Zdieľajte údaje so všetkými správcami druhého monitora. Vyberte jedinečný názov oprávnenia.",
+    "scopeLabel": "Zdieľané údaje",
+    "metrics": "Metriky uzla",
+    "inventory": "Inventár VM a LXC",
+    "both": "Oboje",
+    "issue": "Vytvoriť kód",
+    "once": "Zobrazí sa iba raz. Pošlite kód súkromne druhému správcovi. Platí 5 minút.",
+    "pending": "Čaká sa",
+    "revoke": "Odvolať",
+    "confirmRevoke": "Odvolať prístup na čítanie pre {name}?",
+    "receive": "Na čítanie údajov z iného monitora ho musí root najprv povoliť v /etc/proxmenux/infrastructure.json. Potom ho tu vyberte a zadajte jeho kód.",
+    "target": "Vybrať monitor",
+    "code": "Párovací kód",
+    "pair": "Spárovať",
+    "unlink": "Odpojiť",
+    "confirmUnlink": "Prestať čítať údaje z {name}? Odvolajte prístup samostatne na vzdialenom monitore.",
+    "pairFailed": "Zmenu sa nepodarilo potvrdiť. Pred ďalším pokusom obnovte zobrazenie a overte prístup.",
+    "infrastructure": "Infraštruktúra",
+    "scope": "Lokálny klaster PVE a výslovne povolené samostatné uzly. OCI označuje štítok.",
+    "sourceLabel": "Zdroj údajov o infraštruktúre",
+    "allSources": "Všetky zdroje",
+    "localPve": "Lokálne PVE",
+    "sourceUnavailable": "Zdroj nie je dostupný",
+    "reporting": "Vzdialené monitory, ktoré odpovedali",
+    "searchInventory": "Hľadať podľa uzla, názvu, typu alebo ID",
+    "readAt": "Načítané: {time}",
+    "incomplete": "Neúplný inventár",
+    "noMatches": "Žiadne zhody",
+    "onlineCount": "Online",
     "groups": {
       "cluster": "Klaster",
       "standalone": "Samostatné uzly",
@@ -10219,6 +10251,13 @@
       },
       "app_watch": {
         "adopted": "Registrácie aplikácií prevzaté z kontajnera"
+      },
+      "monitor": {
+        "issue": "Párovací kód monitora vytvorený",
+        "pair": "Monitor spárovaný",
+        "revoke": "Prístup monitora odvolaný",
+        "unlink": "Monitor odpojený",
+        "redeem": "Párovací kód monitora použitý"
       }
     },
     "methods": {
@@ -10235,7 +10274,10 @@
     },
     "scopes": {
       "read_only": "len na čítanie",
-      "full_admin": "úplný prístup"
+      "full_admin": "úplný prístup",
+      "metrics": "Metriky uzla",
+      "inventory": "Inventár VM a LXC",
+      "both": "Oboje"
     },
     "permissions": {
       "admin": "spravovať",

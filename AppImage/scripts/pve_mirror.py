@@ -407,8 +407,14 @@ def _online_members(members):
             for name, entry in nodelist.items()}
 
 
-def cluster_resources_node():
-    """`pvesh get /cluster/resources --type node` without cgroup-mode."""
+def cluster_resources_node(*, preserve_unknown=False):
+    """Match pvesh without cgroup-mode, optionally keeping missing metrics null."""
+    def metric(values, index):
+        value = _field(values, index)
+        if preserve_unknown and value in (None, ''):
+            return None
+        return perl_number(value)
+
     if not available():
         return None
     members = read_members()
@@ -426,13 +432,13 @@ def cluster_resources_node():
                 values = rrd[key]
                 if online.get(node):
                     entry['uptime'] = perl_number(_field(values, 0))
-                    entry['cpu'] = perl_number(_field(values, 5))
-                    entry['mem'] = perl_number(_field(values, 8))
+                    entry['cpu'] = metric(values, 5)
+                    entry['mem'] = metric(values, 8)
                     entry['disk'] = perl_number(_field(values, 12))
                     entry['level'] = _field(values, 1)
                     entry['status'] = 'online'
                 entry['maxcpu'] = perl_number(_field(values, 4)) or 1
-                entry['maxmem'] = perl_number(_field(values, 7))
+                entry['maxmem'] = metric(values, 7)
                 entry['maxdisk'] = perl_number(_field(values, 11))
             if online.get(node) is False:
                 entry['status'] = 'offline'

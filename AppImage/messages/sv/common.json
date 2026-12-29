@@ -9958,6 +9958,38 @@
     "datastoreType": "Datalager"
   },
   "monitorLinks": {
+    "openMonitor": "Öppna Monitor",
+    "readers": "Låt även inloggade användare läsa de avsnitt som de har behörighet till",
+    "pairing": "Parkoppla Monitorer",
+    "share": "Dela data med alla administratörer i den andra Monitorn. Välj ett unikt namn för behörigheten.",
+    "scopeLabel": "Delade data",
+    "metrics": "Nodmätvärden",
+    "inventory": "Inventering av VM och LXC",
+    "both": "Båda",
+    "issue": "Skapa kod",
+    "once": "Visas bara en gång. Skicka koden privat till den andra administratören. Den gäller i 5 minuter.",
+    "pending": "Väntar",
+    "revoke": "Återkalla",
+    "confirmRevoke": "Återkalla läsåtkomst för {name}?",
+    "receive": "För att läsa data från en annan Monitor måste root först godkänna den i /etc/proxmenux/infrastructure.json. Välj den sedan här och ange dess kod.",
+    "target": "Välj Monitor",
+    "code": "Parkopplingskod",
+    "pair": "Parkoppla",
+    "unlink": "Koppla från",
+    "confirmUnlink": "Sluta läsa från {name}? Återkalla åtkomsten separat på fjärrmonitorn.",
+    "pairFailed": "Det gick inte att bekräfta ändringen. Uppdatera och kontrollera åtkomsten innan du försöker igen.",
+    "infrastructure": "Infrastruktur",
+    "scope": "Lokalt PVE-kluster och uttryckligen godkända fristående noder. OCI anger en tagg.",
+    "sourceLabel": "Datakälla för infrastruktur",
+    "allSources": "Alla källor",
+    "localPve": "Lokal PVE",
+    "sourceUnavailable": "Källan är inte tillgänglig",
+    "reporting": "Fjärrmonitorer som svarar",
+    "searchInventory": "Sök efter nod, namn, typ eller ID",
+    "readAt": "Hämtat: {time}",
+    "incomplete": "Ofullständig inventering",
+    "noMatches": "Inga träffar",
+    "onlineCount": "Online",
     "groups": {
       "cluster": "Kluster",
       "standalone": "Fristående noder",
@@ -10068,6 +10100,13 @@
       },
       "app_watch": {
         "adopted": "Appregistreringar hämtade från containern"
+      },
+      "monitor": {
+        "issue": "Parkopplingskod för Monitor skapad",
+        "pair": "Monitor parkopplad",
+        "revoke": "Monitor-åtkomst återkallad",
+        "unlink": "Monitor frånkopplad",
+        "redeem": "Parkopplingskod för Monitor använd"
       }
     },
     "methods": {
@@ -10084,7 +10123,10 @@
     },
     "scopes": {
       "read_only": "skrivskyddat",
-      "full_admin": "full åtkomst"
+      "full_admin": "full åtkomst",
+      "metrics": "Nodmätvärden",
+      "inventory": "Inventering av VM och LXC",
+      "both": "Båda"
     },
     "permissions": {
       "admin": "administrera",

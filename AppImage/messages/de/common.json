@@ -9958,6 +9958,38 @@
     "datastoreType": "Datenspeicher"
   },
   "monitorLinks": {
+    "openMonitor": "Monitor öffnen",
+    "readers": "Angemeldeten Benutzern auch Lesezugriff auf ihre freigegebenen Bereiche erlauben",
+    "pairing": "Monitore koppeln",
+    "share": "Daten für alle Administratoren des anderen Monitors freigeben. Wählen Sie einen eindeutigen Namen für die Freigabe.",
+    "scopeLabel": "Freigegebene Daten",
+    "metrics": "Knotenmetriken",
+    "inventory": "VM- und LXC-Inventar",
+    "both": "Beides",
+    "issue": "Code erstellen",
+    "once": "Nur einmal sichtbar. Übermitteln Sie den Code vertraulich an den anderen Administrator. Er läuft nach 5 Minuten ab.",
+    "pending": "Ausstehend",
+    "revoke": "Widerrufen",
+    "confirmRevoke": "Lesezugriff für {name} widerrufen?",
+    "receive": "Um Daten eines anderen Monitors abzurufen, muss root ihn zuerst in /etc/proxmenux/infrastructure.json freigeben. Wählen Sie ihn danach hier aus und geben Sie seinen Code ein.",
+    "target": "Monitor auswählen",
+    "code": "Kopplungscode",
+    "pair": "Koppeln",
+    "unlink": "Trennen",
+    "confirmUnlink": "Abruf von {name} beenden? Widerrufen Sie den Zugriff separat auf dem anderen Monitor.",
+    "pairFailed": "Änderung nicht bestätigt. Aktualisieren Sie die Ansicht und prüfen Sie den Zugriff vor einem neuen Versuch.",
+    "infrastructure": "Infrastruktur",
+    "scope": "Lokaler PVE-Cluster und ausdrücklich freigegebene Einzelknoten. OCI steht für ein Tag.",
+    "sourceLabel": "Datenquelle der Infrastruktur",
+    "allSources": "Alle Quellen",
+    "localPve": "Lokales PVE",
+    "sourceUnavailable": "Quelle nicht verfügbar",
+    "reporting": "Antwortende externe Monitore",
+    "searchInventory": "Nach Knoten, Name, Typ oder ID suchen",
+    "readAt": "Abgerufen: {time}",
+    "incomplete": "Unvollständiges Inventar",
+    "noMatches": "Keine Treffer",
+    "onlineCount": "Online",
     "groups": {
       "cluster": "Cluster",
       "standalone": "Eigenständige Knoten",
@@ -10068,6 +10100,13 @@
       },
       "app_watch": {
         "adopted": "App-Registrierungen aus dem Container übernommen"
+      },
+      "monitor": {
+        "issue": "Monitor-Kopplungscode erstellt",
+        "pair": "Monitor gekoppelt",
+        "revoke": "Monitor-Zugriff widerrufen",
+        "unlink": "Monitor getrennt",
+        "redeem": "Monitor-Kopplungscode verwendet"
       }
     },
     "methods": {
@@ -10084,7 +10123,10 @@
     },
     "scopes": {
       "read_only": "schreibgeschützt",
-      "full_admin": "Vollzugriff"
+      "full_admin": "Vollzugriff",
+      "metrics": "Knotenmetriken",
+      "inventory": "VM- und LXC-Inventar",
+      "both": "Beides"
     },
     "permissions": {
       "admin": "verwalten",

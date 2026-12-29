@@ -88,6 +88,14 @@ const backupRequests = []
 let filesPageInventory
 let accessMode = "password"
 let isAdmin = true
+let infrastructureState = "initial"
+let infrastructureReads = 0
+const peerReads = []
+let holdWest
+const pairingWrites = []
+let finishIssue
+const issueResponse = new Promise(resolve => { finishIssue = resolve })
+const pairingFixture = { canIssue: true, targets: ["west"], incoming: [], outgoing: [] }
 let sessionId
 let id = 0
 let buffer = ""
@@ -501,6 +509,33 @@ async function respond({ requestId, request }) {
     if (lxc && Object.hasOwn(payload.interfaces, "net0")) pendingFirewallFlag = payload.interfaces.net0
     return json({ saved: true, pending: Object.keys(payload.interfaces), interface: null })
   }
+  if (url.origin === origin && url.pathname === "/api/monitor-links/pairing") {
+    assert.equal(request.method, "POST")
+    assert.equal(accessMode, "password")
+    assert.equal(isAdmin, true)
+    const data = JSON.parse(request.postData)
+    pairingWrites.push(data.action)
+    if (data.action === "issue") {
+      assert.deepEqual(data, { action: "issue", name: "east", scope: "inventory", readers: true })
+      await issueResponse
+      pairingFixture.incoming.push({ name: "east", scope: "inventory", readers: data.readers, revision: "new", pending: true })
+      return reply(200, JSON.stringify({ code: "a".repeat(64) }), "application/json")
+    }
+    if (data.action === "pair") {
+      if (data.code === "b".repeat(64)) return reply(409, '{"error":"private error"}', "application/json")
+      assert.deepEqual(data, { action: "pair", name: "west", code: "c".repeat(64) })
+      pairingFixture.targets = []
+      pairingFixture.outgoing.push({ name: "west", revision: "old" })
+    } else if (data.action === "revoke") {
+      assert.deepEqual(data, { action: "revoke", name: "east", revision: "new" })
+      pairingFixture.incoming = []
+    } else {
+      assert.deepEqual(data, { action: "unlink", name: "west", revision: "old" })
+      pairingFixture.outgoing = []
+      pairingFixture.targets = ["west"]
+    }
+    return reply(200, "{}", "application/json")
+  }
   if (request.method !== "GET") {
     rejectedWrites.push([request.method, url.pathname])
     return reply(403, "", "text/plain")
@@ -547,6 +582,53 @@ async function respond({ requestId, request }) {
     if (section === "status" && !lxc && firewallSettingsEditor && isAdmin) data.can_configure = true
     return json(200, { vmid: guest.vmid, type: guest.type, node: guest.node, ...data })
   }
+  if (url.pathname.startsWith("/api/monitor-links/infrastructure/")) {
+    assert.equal(request.method, "GET")
+    if (!isAdmin) {
+      assert.ok(url.pathname.endsWith("/local"))
+      return reply(200, JSON.stringify({ version: 1, scope: "inventory", sampledAt: Math.floor(Date.now()/1000), nodes: null, guests: [], truncated: false }), "application/json")
+    }
+    assert.equal(infrastructureState, "paired")
+    peerReads.push(url.pathname.split("/").pop())
+    if (url.pathname.endsWith("/missing")) return reply(503, "{}", "application/json")
+    if (url.pathname.endsWith("/empty")) return reply(200, JSON.stringify({
+      version: 1, sampledAt: Math.floor(Date.now() / 1000), scope: "both", monitorUrl: "https://untrusted.test/?code=fixture",
+      nodes: null, guests: null, truncated: false,
+    }), "application/json")
+    if (url.pathname.endsWith("/inventory")) return reply(200, JSON.stringify({
+      version: 1, sampledAt: Math.floor(Date.now() / 1000), scope: "inventory", monitorUrl: "https://127.0.0.1:8008/",
+      nodes: null, guests: [], truncated: false,
+    }), "application/json")
+    assert.ok(url.pathname.endsWith("/west"))
+    if (holdWest) await holdWest
+    return reply(200, JSON.stringify({
+      version: 1, sampledAt: Math.floor(Date.now() / 1000) - 85, scope: "both", truncated: false, monitorUrl: "https://WEST.test:443/",
+      nodes: [{ name: "node-b", status: "online", cpu: 0, mem: 0, maxmem: 2 ** 32 }],
+      guests: [{ name: "remote-cloud", type: "lxc", vmid: 811, node: "node-b", status: "running", oci: false }],
+    }), "application/json")
+  }
+  if (url.pathname === "/api/monitor-links/infrastructure") {
+    assert.equal(request.method, "GET")
+    assert.equal(accessMode, "password")
+    infrastructureReads++
+    if (!isAdmin) return reply(200, JSON.stringify({ version: 1, scope: "none", peers: ["local"], sampledAt: Math.floor(Date.now()/1000),
+      nodes: null, guests: null, truncated: false }), "application/json")
+    if (infrastructureState === "failed") return reply(503, "{}", "application/json")
+    return reply(200, JSON.stringify({
+      version: 1, sampledAt: Math.floor(Date.now() / 1000), truncated: false,
+      pairing: infrastructureState === "initial" ? pairingFixture : undefined,
+      peers: infrastructureState === "paired" ? ["west", "missing", "empty", "inventory"] : [],
+      nodes: infrastructureState === "partial" ? null : [
+        { name: "node-a", status: "online", cpu: 0.15, mem: 2 ** 31, maxmem: 2 ** 33 },
+        { name: "node-b", status: "online", cpu: 0, mem: 0, maxmem: 2 ** 32 },
+        { name: "node-c", status: "offline", cpu: null, mem: null, maxmem: null },
+      ],
+      guests: [
+        { name: "demo-cloud", type: "lxc", vmid: 811, node: infrastructureState === "initial" ? "node-a" : "node-b", status: "running", oci: true },
+        { name: "demo-build", type: "qemu", vmid: 822, node: "node-b", status: "stopped", oci: false },
+      ],
+    }), "application/json")
+  }
   const guestId = /^\/api\/vms\/(\d+)$/.exec(url.pathname)?.[1]
   const guest = guests.find(item => String(item.vmid) === guestId)
   const data = {
@@ -559,6 +641,7 @@ async function respond({ requestId, request }) {
     "/api/health": { status: "OK", health: { status: "OK", details: {} } },
     "/api/system": { hostname: "fixture", platform: "pve", cpu_cores: 8, memory_total: 32, memory_used: 5, memory_usage: 16, load_average: [0, 0, 0] },
     "/api/system-info": { hostname: "fixture", uptime: "1d", product: "pve" },
+    "/api/monitor-links": { infrastructure: accessMode === "password", self: { name: "fixture", product: "pve" }, links: [] },
     "/api/vms": guests,
     "/api/backups/storages": [],
     "/api/security/firewall/status": { success: true, pve_firewall_installed: true, pve_firewall_active: true,
@@ -1811,6 +1894,195 @@ async function verifyGuestFirewall() {
   console.log("Guest detail: stable dialog, header, main tabs, content and footer across VM and LXC sections")
 }
 
+async function verifyInfrastructure(allowed) {
+  const trigger = `[...document.querySelectorAll('button[aria-haspopup="menu"]')].find(el => el.getClientRects().length && el.textContent.includes("Node:"))`
+  const item = `[...document.querySelectorAll('[role=menuitem]')].find(el => el.textContent.trim() === 'Infrastructure')`
+  const escape = () => send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 })
+  const before = infrastructureReads
+  await waitFor(`Boolean(${trigger})`)
+  await evaluate(`(${trigger}).dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))`)
+  await waitFor(`document.querySelector('[role=menu]')?.textContent.includes('No other nodes yet')`)
+  assert.equal(await evaluate(`Boolean(${item})`), allowed)
+  assert.equal(infrastructureReads, before)
+  if (!allowed) {
+    await escape()
+    await waitFor("!document.querySelector('[role=menu]')")
+    return
+  }
+
+  await click(item)
+  const dialog = "document.querySelector('[role=dialog]')"
+  const row = name => `[...${dialog}?.querySelectorAll('li') ?? []].find(el => el.querySelector('strong')?.textContent === ${JSON.stringify(name)})?.textContent`
+  const refresh = `[...${dialog}.querySelectorAll('button')].find(el => el.textContent.trim() === 'Refresh')`
+  const source = labelled("Infrastructure source")
+  const search = labelled("Search by node, name, type or ID")
+  await waitFor(`Boolean(${search})`)
+  if (!isAdmin) {
+    await waitFor(`${dialog}.textContent.includes("No matches")`)
+    // This viewer can only read a remote Monitor whose alias is literally "local".
+    await evaluate(`${source}.dispatchEvent(new KeyboardEvent("keydown", {key:"Enter",bubbles:true}))`)
+    await waitFor("document.querySelectorAll('[role=option]').length === 2")
+    assert.deepEqual(await evaluate("[...document.querySelectorAll('[role=option]')].map(el => el.textContent)"), ["All sources", "local"])
+    await escape()
+    await waitFor("!document.querySelector('[role=option]')")
+    assert.equal(await evaluate(`Boolean(${dialog}.querySelector("details,[role=checkbox],[type=password],[role=alert]"))`), false)
+    await escape()
+    await waitFor(`!${dialog}`)
+    return
+  }
+  assert.equal(await evaluate(`Boolean(${source})`), false)
+  assert.match(await evaluate(row("node-a")), /CPU 15%.*RAM 2 \/ 8 GiB/)
+  assert.match(await evaluate(row("node-c")), /offline.*CPU —.*RAM — \/ — GiB/i)
+  assert.match(await evaluate(row("demo-cloud")), /node-a.*OCI 811/)
+  assert.match(await evaluate(row("demo-build")), /VM 822/)
+  for (const term of ["OCI", "811", "ClOuD", "node-a"]) {
+    await evaluate(`(() => {
+      const field = ${search}
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(field, ${JSON.stringify(term)})
+      field.dispatchEvent(new Event('input', { bubbles: true }))
+    })()`)
+    await waitFor(`${row("demo-cloud")} && !${row("demo-build")}`)
+  }
+  infrastructureState = "migrated"
+  await click(refresh)
+  await waitFor(`${dialog}?.textContent.includes("No matches")`)
+  assert.equal(await evaluate(`(${search}).value`), "node-a")
+  await evaluate(`(${search}).focus(); (${search}).select()`)
+  await send("Input.insertText", { text: "811" })
+  await waitFor(`${row("demo-cloud")}?.includes("node-b")`)
+  infrastructureState = "paired"
+  await click(refresh)
+  await waitFor(`${row("remote-cloud")}?.includes("west / node-b") && ${row("demo-cloud")}?.includes("node-b")`)
+  await waitFor(`${dialog}?.textContent.includes("missing · No response")`)
+  await waitFor(`${dialog}?.textContent.includes("Remote Monitors reporting · 2/4")`)
+  const sourceLine = alias => `[...${dialog}.querySelectorAll('p')].find(el => el.textContent.startsWith(${JSON.stringify(alias + " · ")}))?.textContent`
+  await waitFor(`${sourceLine("empty")}?.includes("Incomplete inventory")`)
+  assert.deepEqual(await evaluate(`[...${dialog}.querySelectorAll('a')].map(a => [a.href, a.target, a.rel])`),
+    [["https://west.test/", "_blank", "noopener noreferrer"]])
+  assert.match(await evaluate(sourceLine("west")), /1 minute ago/)
+  assert.match(await evaluate(sourceLine("empty")), /Incomplete inventory/)
+  assert.match(await evaluate(sourceLine("inventory")), /VM and LXC inventory/)
+  assert.doesNotMatch(await evaluate(sourceLine("inventory")), /Incomplete inventory/)
+  // Same VMID on two hosts. A scope switch must not reuse a remote
+  // snapshot, contact unrelated peers, or lose the current inventory search.
+  const choose = async name => {
+    await waitFor(`Boolean(${source})`)
+    await evaluate(`${source}.dispatchEvent(new KeyboardEvent("keydown", {key:"Enter",bubbles:true}))`)
+    const option = `[...document.querySelectorAll('[role=option]')].find(el => el.textContent === ${JSON.stringify(name)})`
+    await waitFor(`Boolean(${option})`)
+    await click(option)
+    await waitFor("!document.querySelector('[role=option]')")
+  }
+  peerReads.length = 0
+  await choose("Local PVE")
+  await waitFor(`${row("demo-cloud")} && !${row("remote-cloud")}`)
+  assert.equal(await evaluate(`(${search}).value`), "811")
+  assert.deepEqual(peerReads, [])
+  await choose("west")
+  await waitFor(`${row("remote-cloud")} && !${row("demo-cloud")}`)
+  assert.deepEqual(peerReads, ["west"])
+  assert.ok(!await evaluate(row("node-b")))
+  assert.ok(await evaluate(row("west / node-b")))
+  let resume
+  holdWest = new Promise(resolve => { resume = resolve })
+  await click(refresh)
+  await waitFor(`${sourceLine("west")}?.includes("Checking")`)
+  for (let i = 0; i < 100 && peerReads.length < 2; i++) await new Promise(resolve => setTimeout(resolve, 20))
+  assert.equal(peerReads.length, 2)
+  await choose("Local PVE")
+  await waitFor(`Boolean(${row("demo-cloud")})`)
+  resume()
+  holdWest = undefined
+  assert.ok(!await evaluate(row("remote-cloud")))
+  await choose("west")
+  await waitFor(`Boolean(${row("remote-cloud")})`)
+  infrastructureState = "partial"
+  await click(refresh)
+  await waitFor(`${dialog}.textContent.includes("Source unavailable")`)
+  assert.ok(!await evaluate(row("demo-cloud")))
+  assert.ok(!await evaluate(row("remote-cloud")))
+  assert.deepEqual(peerReads, ["west", "west", "west"])
+  await choose("All sources")
+  await waitFor(`${dialog}?.textContent.includes("Incomplete inventory") && ${row("demo-cloud")}`)
+  assert.ok(!await evaluate(row("node-a")))
+  assert.ok(!await evaluate(row("remote-cloud")))
+  infrastructureState = "failed"
+  await click(refresh)
+  await waitFor(`${dialog}?.textContent.includes("Could not load the node list.")`)
+  assert.ok(!await evaluate(row("demo-cloud")))
+  infrastructureState = "initial"
+  await click(refresh)
+  await waitFor(`${row("demo-cloud")}?.includes("node-a")`)
+  const details = `${dialog}?.querySelector("details")`
+  const expand = async () => {
+    await waitFor(`Boolean(${details}?.querySelector("summary"))`)
+    await click(`${details}.querySelector("summary")`)
+    await waitFor(`${details}.open`)
+  }
+  const action = label => `[...${details}?.querySelectorAll('button') ?? []].find(el => el.textContent.trim() === ${JSON.stringify(label)})`
+  const change = (label, value) => evaluate(`(() => {
+    const field = ${details}.querySelector('[aria-label="' + ${JSON.stringify(label)} + '"]')
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), "value").set.call(field, ${JSON.stringify(value)})
+    field.dispatchEvent(new Event("input", { bubbles: true }))
+  })()`)
+  const choosePairOption = async (label, choice) => {
+    await evaluate(`(${labelled(label)}).dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}))`)
+    const item = `[...document.querySelectorAll('[role=option]')].find(item => item.textContent.trim() === ${JSON.stringify(choice)})`
+    await waitFor(`Boolean(${item})`)
+    await click(item)
+    await waitFor(`!${labelled(label)}.getAttribute('data-state').includes('open')`)
+  }
+  await expand()
+  await change("Name", "bad/name")
+  assert.equal(await evaluate(`${action("Create code")}.disabled`), true)
+  const readers = `${details}.querySelector('[role=checkbox]')`
+  assert.equal(await evaluate(`${readers}.getAttribute('aria-checked')`), "false")
+  await click(readers)
+  await change("Name", "east")
+  await choosePairOption("Shared data", "VM and LXC inventory")
+  const reads = infrastructureReads
+  await click(action("Create code"))
+  await waitFor(`${refresh}.disabled`)
+  await escape()
+  assert.equal(await evaluate(`Boolean(${dialog})`), true)
+  finishIssue()
+  await waitFor(`${dialog}.querySelector("code")?.textContent === "a".repeat(64)`)
+  assert.equal(infrastructureReads, reads)
+  assert.equal(await evaluate(`${refresh}.disabled`), true)
+  await click(`${dialog}.querySelector("code").parentElement.querySelector("button")`)
+  await expand()
+  assert.equal(await evaluate(`${dialog}.textContent.includes("a".repeat(64))`), false)
+  assert.equal(await evaluate(`${details}.textContent.includes("east · VM and LXC inventory · Also allow signed-in viewers within their permitted areas · Pending")`), true)
+  await choosePairOption("Select Monitor", "west")
+  await change("Pairing code", "b".repeat(64))
+  await click(action("Pair"))
+  await waitFor(`${details}.textContent.includes("Could not confirm the change")`)
+  assert.ok(!await evaluate(`${dialog}.textContent.includes("private error")`))
+  assert.equal(await evaluate(`${details}.querySelector("input[type=password]").value`), "")
+  await change("Pairing code", "c".repeat(64))
+  await click(action("Pair"))
+  await waitFor(`Boolean(${action("Unlink")})`)
+  await expand()
+  await evaluate("window.confirm = () => false")
+  await click(action("Unlink"))
+  await click(action("Revoke"))
+  assert.deepEqual(pairingWrites, ["issue", "pair", "pair"])
+  await evaluate("window.confirm = () => true")
+  await click(action("Unlink"))
+  await waitFor(`Boolean(${action("Pair")})`)
+  await expand()
+  pairingFixture.canIssue = false
+  await click(action("Revoke"))
+  await waitFor(`Boolean(${action("Pair")}) && !${action("Revoke")}`)
+  assert.deepEqual(pairingWrites, ["issue", "pair", "pair", "unlink", "revoke"])
+  assert.equal(await evaluate(`Boolean(${action("Create code")})`), false)
+  assert.equal(await evaluate(`["a","b","c"].some(c => JSON.stringify([localStorage,sessionStorage]).includes(c.repeat(64)))`), false)
+  await evaluate("delete window.confirm")
+  await escape()
+  await waitFor(`!${dialog}`)
+  console.log("Infrastructure: node metrics, per-source requests, late responses, migration, partial snapshot, failure and retry")
+}
+
 async function setFirewallAccessMode(mode) {
   accessMode = mode
   isAdmin = mode !== "read_only"
@@ -2451,6 +2723,12 @@ async function run() {
   ` })
   await send("Page.navigate", { url: origin + "/" })
   await openInventory()
+  await verifyInfrastructure(true)
+  isAdmin = false
+  await send("Page.reload")
+  await openInventory()
+  await verifyInfrastructure(true)
+  await setFirewallAccessMode("password")
   await verifyBackupComparison()
   await verifyNodeSwitcherDismissal()
   await verifyFilePreview()
@@ -2465,6 +2743,7 @@ async function run() {
   await verifyGuestFirewallSettings()
   console.log("Guest firewall: full open-mode flow without an authorization header")
   await setFirewallAccessMode("read_only")
+  await verifyInfrastructure(false)
   await verifyReadOnlyGuestFirewall()
   await setFirewallAccessMode("password")
   await verifyHostFirewallForm()
