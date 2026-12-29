@@ -7198,7 +7198,8 @@ def _oci_state_current(vmid, state, record=None) -> bool:
         saved = members.get(str(member))
         if not isinstance(saved, dict) or not saved.get("installed_digest"):
             continue
-        if _oci_checked_image_changed(_read_oci_record(member), saved):
+        current = _read_oci_record(member) or _oci_unmarked_record(member)
+        if _oci_checked_image_changed(current, saved):
             return False
     return True
 

@@ -379,6 +379,21 @@ class UpdateCheckTests(unittest.TestCase):
             self.assertTrue(lxc_apps.load_sidecar(110)['apps'][0]['state']['update_available'])
             self.assertEqual(lxc_apps.emit_all_pending_updates(), 1)
             recheck.assert_not_called()
+            # The disks still identify this member, but the last check may
+            # describe a different image or a tag it no longer follows.
+            for saved in ({'installed_digest': NEW},
+                          {'installed_digest': OLD, 'image_reference': 'example/app:previous'}):
+                with self.subTest(saved=saved):
+                    self.sidecar(members={'111': saved}, changed_members=[{'vmid': 111}])
+                    recheck.reset_mock()
+                    self.assertIsNone(lxc_apps.load_sidecar(110)['apps'][0]['state']['update_available'])
+                    self.assertEqual(lxc_apps.emit_all_pending_updates(), 0)
+                    recheck.assert_called()
+            self.sidecar(members={'111': {'installed_digest': OLD, 'image_reference': 'example/app:latest'}},
+                         changed_members=[{'vmid': 111}])
+            recheck.reset_mock()
+            self.assertEqual(lxc_apps.emit_all_pending_updates(), 1)
+            recheck.assert_not_called()
             for other in ('#my notes\n' + settings.format(999),
                           f'#proxmenux-instance={uuid.uuid4()}\n' + settings.format(111)):
                 conf.write_text(other)
