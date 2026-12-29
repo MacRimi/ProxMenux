@@ -274,6 +274,7 @@ def _file_key(path: str) -> str:
     return _recipe_key(path, (info.st_dev, info.st_ino, info.st_mtime_ns, info.st_size))
 
 
+@lxc_apps.oci_catalog_snapshot()
 def installed_oci() -> dict:
     """Only public ids for this catalog, fresh even on an unchanged catalog.
     Run the same reader as the wizard, also after a host engine upgrade."""
@@ -967,20 +968,24 @@ def _runs_here(entry: dict, product: str) -> bool:
 # showing the current catalog meanwhile. A newer catalog replaces it quietly.
 _REFRESH_EVERY = 6 * 3600
 _refresh_lock = threading.Lock()
+_refresh_process = None
 _REFRESH_CODE = ("import sys; from pathlib import Path; sys.path.insert(0, sys.argv[1] + '/src'); "
                  "from proxmenux_oci import catalog_refresh as c; "
                  "root = Path(sys.argv[1]); c.worker(root, c.channel_for(root))")
 
 
 def _refresh_catalog() -> bool:
-    """Start a catalog refresh in the background when the last one is old;
-    whether one was started."""
+    """Start a refresh when due. Every tab that arrives while it runs
+    needs to check for the result, even if another tab started it."""
+    global _refresh_process
     engine = lxc_apps._OCI_ENGINE_DIR
     if not os.path.isdir(os.path.join(engine, "src")):
         return False
     # The engine keeps its catalog cache beside it; the mark lives there too.
     stamp = os.path.join(os.path.dirname(engine), "catalog-cache", "monitor-refresh.stamp")
     with _refresh_lock:
+        if _refresh_process is not None and _refresh_process.poll() is None:
+            return True
         try:
             if time.time() - os.path.getmtime(stamp) < _REFRESH_EVERY:
                 return False
@@ -993,6 +998,7 @@ def _refresh_catalog() -> bool:
             process = subprocess.Popen([sys.executable, "-c", _REFRESH_CODE, engine],
                                        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                                        stderr=subprocess.DEVNULL, start_new_session=True)
+            _refresh_process = process
         except OSError:
             return False
     # Reaped when it ends, so no finished worker is left behind.
@@ -1003,8 +1009,23 @@ def _refresh_catalog() -> bool:
 # Which OCI applications are new is the engine's rule, the same the OCI menu
 # shows: the later of the day an application was added to the catalog and the
 # day this host first had it, for the days the engine says.
-_NEWS_CODE = ("import sys; sys.path.insert(0, sys.argv[1] + '/src'); "
-              "from proxmenux_oci import catalog_news; catalog_news.main([sys.argv[1]])")
+_NEWS_CODE = """import inspect, json, sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1] + '/src')
+from proxmenux_oci import catalog_news
+from proxmenux_oci.catalog import Catalog
+root, snapshot = Path(sys.argv[1]), Path(sys.argv[2])
+catalog = Catalog(root)
+if catalog.catalog_dir != snapshot:
+    catalog = Catalog(root, catalog_dir=snapshot)
+if 'local_only' in inspect.signature(catalog.load_index).parameters:
+    index = catalog.load_index(local_only=True)
+else:
+    # v1.3.0 may sync over the network when loading a missing local file.
+    index = json.loads((snapshot / 'index.json').read_text(encoding='utf-8'))
+dates = catalog_news.dates(root, index['applications'])
+print(json.dumps({'days': catalog_news.WINDOW_DAYS, 'dates': dates}))
+"""
 _news_cache: tuple | None = None
 
 
@@ -1019,7 +1040,7 @@ def _news() -> dict:
     if not os.path.isfile(os.path.join(engine, "src", "proxmenux_oci", "catalog_news.py")):
         return {"days": 0, "dates": {}}
     try:
-        result = subprocess.run([sys.executable, "-c", _NEWS_CODE, engine],
+        result = subprocess.run([sys.executable, "-c", _NEWS_CODE, engine, key[0]],
                                 capture_output=True, text=True, timeout=30)
         answer = json.loads(result.stdout) if result.returncode == 0 else {}
     except (OSError, subprocess.SubprocessError, ValueError):
@@ -1031,6 +1052,7 @@ def _news() -> dict:
     return answer
 
 
+@lxc_apps.oci_catalog_snapshot()
 def list_items(language: str = "en", known: str | None = None) -> dict:
     """Every item of the tab and the sections of its tools, with what the
     search, the cards and the tiles need. `catalog` names the OCI catalog in
@@ -1038,8 +1060,11 @@ def list_items(language: str = "en", known: str | None = None) -> dict:
     already shows the catalog `known` only learns that nothing changed."""
     language = _language(language)
     product = _product()
+    # A worker may finish while we read the previous index. Check it before
+    # taking the snapshot so the browser still follows up in that case.
+    refreshing = _refresh_catalog() if product == "pve" else False
     if known and product == "pve" and known == os.path.basename(lxc_apps.oci_catalog_dir()):
-        return {"catalog": known, "unchanged": True, "refreshing": _refresh_catalog()}
+        return {"catalog": known, "unchanged": True, "refreshing": refreshing}
     architecture = _host_architecture()
     scripts = [_script_item(e) for e in _script_entries().values() if _runs_here(e, product)]
     scripts = [i for i in scripts if _for_this_architecture(i["architectures"], architecture)]
@@ -1071,9 +1096,10 @@ def list_items(language: str = "en", known: str | None = None) -> dict:
     # OCI image. An installed script keeps the one Community Scripts gives it.
     items = [_as_same_app(item) for item in oci + scripts + options]
     return {"items": items, "sections": pmx + cs, "new_days": news["days"],
-            "catalog": os.path.basename(lxc_apps.oci_catalog_dir()), "refreshing": _refresh_catalog()}
+            "catalog": os.path.basename(lxc_apps.oci_catalog_dir()), "refreshing": refreshing}
 
 
+@lxc_apps.oci_catalog_snapshot()
 def item_detail(kind: str, item_id: str, language: str = "en") -> dict | None:
     if not _SAFE_ID.match(item_id or ""):
         return None

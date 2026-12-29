@@ -199,7 +199,8 @@ const canRun = (item: CatalogItem, capabilities: Capabilities) =>
   item.kind === "pmx" ? capabilities.admin : capabilities.execute
 const SETTINGS_KEY = "proxmenux-catalog-settings"
 
-const itemsCache = new Map<string, { items: CatalogItem[]; sections: Section[]; catalog?: string; newDays?: number }>()
+type CatalogList = { items: CatalogItem[]; sections: Section[]; catalog?: string; newDays?: number }
+const itemsCache = new Map<string, CatalogList>()
 
 // Installation state belongs to this node and session, not to the catalog
 // revision or language. Match recipe IDs, never the name shared across sources.
@@ -1122,9 +1123,11 @@ function Sheet({ item, saved, queue, canSaveCollections, onBookmark, onClose, on
       .then(d => { if (active) setDetail(d) })
       .catch(() => { if (active) setFailed(true) })
     return () => { active = false }
-  }, [item.kind, item.id, language, attempt])
+  }, [item, language, attempt])
 
   const d = detail
+  // The detail can already belong to a newer catalog than the card.
+  const record = d ?? item
   const r = d?.resources || {}
   const specs: [string, string][] = []
   if (r.cores) specs.push([String(r.cores), t("catalog.sheet.cores")])
@@ -1174,7 +1177,7 @@ function Sheet({ item, saved, queue, canSaveCollections, onBookmark, onClose, on
       {item.architectures.length > 0 && (
         <span className="rounded-full border border-indigo-500/30 bg-indigo-500/10 px-2.5 py-0.5 text-xs font-mono text-indigo-400">{item.architectures.join(" · ")}</span>
       )}
-      {item.kind === "oci" && <OciVerifiedMark name={item.name} tested={item.tested} verification={item.verification} size="header" />}
+      {item.kind === "oci" && <OciVerifiedMark name={record.name} tested={record.tested} verification={record.verification} size="header" />}
     </>
   )
 
@@ -1728,33 +1731,55 @@ export function CatalogTab() {
   const updateSettings = (next: Settings) => { setSettings(next); writeSettings(next) }
 
   useEffect(() => {
+    const show = (list: CatalogList) => {
+      setItems(list.items)
+      setSections(list.sections)
+      setNewDays(list.newDays || 0)
+      setFailed(false)
+      // Re-read an open recipe on replacement, including a cached language
+      // change. A removed recipe must not stay available to install.
+      setOpen(current => current?.kind === "oci" ? list.items.find(item => item.key === current.key) ?? null : current)
+    }
     const cached = itemsCache.get(language)
-    if (cached) { setItems(cached.items); setSections(cached.sections); setNewDays(cached.newDays || 0) } else { setItems(null) }
-    setFailed(false)
+    if (cached) show(cached)
+    else { setItems(null); setFailed(false) }
     let active = true
     const timers: ReturnType<typeof setTimeout>[] = []
-    const load = (quiet: boolean) => {
+    let requested = 0, applied = 0
+    const load = (quiet: boolean, followRefresh = true) => {
+      const request = ++requested
       // A quiet check names the catalog already shown, so an unchanged one
       // answers in a few bytes instead of the whole list.
       const known = quiet ? itemsCache.get(language)?.catalog : undefined
       const query = known ? `&known=${encodeURIComponent(known)}` : ""
       return fetchApi<{ items?: CatalogItem[]; sections?: Section[]; catalog?: string; new_days?: number; refreshing?: boolean; unchanged?: boolean }>(`/api/catalog/items?lang=${language}${query}`)
         .then(data => {
-          if (!active || data.unchanged) return
-          followIconThemes(data.catalog)
+          if (!active) return
+          // Even an unchanged reply can start a background refresh. Check
+          // twice, without letting either follow-up schedule another pair.
+          if (followRefresh && data.refreshing && !timers.length) {
+            timers.push(setTimeout(() => load(true, false), 45000))
+            timers.push(setTimeout(() => {
+              timers.length = 0
+              return load(true, false)
+            }, 120000))
+          }
+          // A visibility check can finish after a later refresh.
+          if (request < applied) return
           const previous = itemsCache.get(language)
-          // A quiet reload only replaces the cards when a newer catalog arrived.
-          if (quiet && previous?.catalog === data.catalog) return
+          if (data.unchanged) {
+            if (known && known === previous?.catalog) applied = request
+            return
+          }
+          applied = request
+          followIconThemes(data.catalog)
+          // PBS has no catalog revision. A quiet reply can be its first list.
+          if (quiet && previous && previous.catalog === data.catalog) return
           const loaded = { items: data.items || [], sections: data.sections || [], catalog: data.catalog, newDays: data.new_days || 0 }
           itemsCache.set(language, loaded)
-          setItems(loaded.items)
-          setSections(loaded.sections)
-          setNewDays(loaded.newDays)
-          // The catalog is being refreshed in the background: look again
-          // later, without telling the user anything.
-          if (!quiet && data.refreshing) timers.push(setTimeout(() => load(true), 45000), setTimeout(() => load(true), 120000))
+          show(loaded)
         })
-        .catch(() => { if (active && !quiet) setFailed(true) })
+        .catch(() => { if (active && !quiet && request > applied) setFailed(true) })
     }
     // Shown at once from memory, the list is still checked quietly: the
     // catalog may have been refreshed from the OCI menu since it was loaded.

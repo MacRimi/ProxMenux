@@ -28,6 +28,7 @@ from __future__ import annotations
 import datetime
 import copy
 import concurrent.futures
+import fcntl
 import glob
 import hashlib
 import ipaddress
@@ -45,6 +46,9 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
+from contextlib import ExitStack, contextmanager
+from contextvars import ContextVar
+from functools import wraps
 from pathlib import Path
 from typing import Any, Optional
 import guest_exec
@@ -5338,6 +5342,38 @@ def get_catalog_entry(slug: str, vmid=None) -> Optional[dict]:
     }
 
 
+_catalog_response = ContextVar("catalog_response", default=None)
+
+
+@contextmanager
+def oci_catalog_snapshot():
+    """One catalog per response, even across a refresh or multiple services."""
+    if _catalog_response.get() is not None:
+        yield
+        return
+    with ExitStack() as leases:
+        token = _catalog_response.set(({}, leases))
+        try:
+            yield
+        finally:
+            _catalog_response.reset(token)
+
+
+def _once_per_response(reader):
+    """Read lazily so PBS and non-OCI requests never have to open the catalog."""
+    @wraps(reader)
+    def read():
+        view = _catalog_response.get()
+        if view is None:
+            return reader()
+        values, _ = view
+        if reader not in values:
+            values[reader] = reader()
+        return values[reader]
+    return read
+
+
+@oci_catalog_snapshot()
 def get_active_apps() -> dict:
     """``{vmid_str: [summary, …]}``. Never triggers a re-check —
     reads persisted state only."""
@@ -5912,7 +5948,36 @@ _oci_catalog_cache: tuple[float, dict, dict, tuple] | None = None
 _oci_catalog_dir_cache: tuple[float, tuple[str, float], str] | None = None
 
 
+@_once_per_response
 def oci_catalog_dir() -> str:
+    """Hold the engine's read lease until this response is complete."""
+    view = _catalog_response.get()
+    if view is None:
+        return _active_catalog_dir()
+    _, leases = view
+    cache = Path(_OCI_ENGINE_DIR).parent / "catalog-cache"
+    for retry in (False, True):
+        directory = _active_catalog_dir(refresh=retry)
+        path = Path(directory)
+        if path.parent != cache / "snapshots" or not re.fullmatch(r"[a-f0-9]{40}(?:-[a-f0-9]{12})?", path.name):
+            return directory
+        try:
+            # Match catalog_refresh.pin_catalog without importing the engine.
+            # Only taking the lease needs the prune lock, not the whole listing.
+            with (cache / "snapshots.lock").open("a") as lock:
+                fcntl.flock(lock, fcntl.LOCK_SH)
+                if not path.is_dir():
+                    continue  # Pruned between lookup and lock acquisition.
+                (cache / "leases").mkdir(exist_ok=True)
+                lease = leases.enter_context((cache / "leases" / path.name).open("a"))
+                fcntl.flock(lease, fcntl.LOCK_SH)
+        except OSError:
+            pass  # Keep a read-only catalog usable.
+        return directory
+    return os.path.dirname(_OCI_CATALOG_INDEX)
+
+
+def _active_catalog_dir(*, refresh=False) -> str:
     """The catalog the OCI engine is using now.
 
     A catalog refresh keeps the new catalog in a snapshot of its own and
@@ -5933,7 +5998,7 @@ def oci_catalog_dir() -> str:
     except OSError:
         stamp = 0.0
     shipped_key = (shipped, stamp)
-    if (_oci_catalog_dir_cache and _oci_catalog_dir_cache[1] == shipped_key
+    if (not refresh and _oci_catalog_dir_cache and _oci_catalog_dir_cache[1] == shipped_key
             and now - _oci_catalog_dir_cache[0] < 60):
         return _oci_catalog_dir_cache[2]
     active = shipped
@@ -5977,6 +6042,7 @@ _oci_catalog_apps_cache: tuple[tuple, dict] | None = None
 _oci_catalog_apps_lock = threading.Lock()
 
 
+@_once_per_response
 def oci_catalog_verification_entries():
     """The real tests recorded in verification.json of the catalog in use,
     the same record the CLI applies to its index before showing Verified."""
@@ -6054,6 +6120,7 @@ def _oci_catalog_applications() -> dict:
     return apps
 
 
+@oci_catalog_snapshot()
 def _oci_app_verification(app: dict, record: dict | None) -> dict | None:
     """The tests of the catalog recipe an installed application was made from.
     The main container of a stack stands for the stack. A definition of the
