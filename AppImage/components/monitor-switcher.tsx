@@ -205,7 +205,8 @@ export function MonitorSwitcher({ nodeName, compact = false }: { nodeName: strin
   }
 
   return <div onClick={event => event.stopPropagation()}>
-    <DropdownMenu>
+    {/* Only the dialog should lock the page while the menu animates out. */}
+    <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
         <Button variant="outline" size="sm" className={`gap-2 border-border bg-transparent hover:bg-secondary ${compact ? "h-8 px-2.5 text-xs" : ""}`}>
           <Server className={compact ? "h-3.5 w-3.5" : "h-4 w-4"} />
