@@ -84,9 +84,11 @@ def _selection(catalog, raw):
             for name, value in zip(("onboot", "watchdog", "cores", "memory_mb"), match.groups()):
                 if value != "-":
                     profile[name] = value == "1" if name in ("onboot", "watchdog") else int(value)
-            if ("cores" in profile and profile["cores"] > min(8192, host.cpu_count() or 0)
-                    or "memory_mb" in profile and not 256 <= profile["memory_mb"] <= min(1048576, host.memory_total_mb() or 0)):
-                raise InstallError(f"{slug}: {translate('Use the advanced installation for this application.')}")
+            for name, label, low, high in (
+                    ("cores", "CPU cores", 1, min(8192, host.cpu_count() or 0)),
+                    ("memory_mb", "Memory in MB", 256, min(1048576, host.memory_total_mb() or 0))):
+                if name in profile and not low <= profile[name] <= high:
+                    raise InstallError(f"{slug}: {translate(label)}: {low}-{high}")
         selected[key] = (mode, slug, template, profile)
     return sorted(selected.values(), key=lambda row: row[0] != "custom")
 

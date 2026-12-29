@@ -149,7 +149,7 @@
           "p": "Der Verlauf zeigt für jede App den Exitcode des Installationsprogramms an, sofern dieser vorliegt. Auch bei Code 0 ist die App möglicherweise noch nicht bereit. Prüfe das Installationsergebnis."
         },
         {
-          "p": "Dein Konto kann speichern, ob unbeaufsichtigt installierte Apps mit Proxmox starten und ob der Watchdog sie nach einem Absturz neu startet. Wähle zum Löschen bei beiden Optionen die Vorgabe des Rezepts und speichere. Ältere OCI-Engines lehnen gespeicherte Einstellungen ab. Aktualisiere die Engine oder lösche die Einstellungen vor der Installation."
+          "p": "Dein Konto kann speichern, ob unbeaufsichtigt installierte Apps mit Proxmox starten und ob der Watchdog sie nach einem Absturz neu startet. Wähle zum Löschen bei beiden Optionen den Standardwert der App und speichere. Ältere OCI-Engines lehnen gespeicherte Einstellungen ab. Aktualisiere die Engine oder lösche die Einstellungen vor der Installation."
         },
         {
           "p": "Jede App in der Warteschlange für unbeaufsichtigte Installationen hat ein eigenes Profil. Seine Startoptionen haben Vorrang vor den Kontoeinstellungen. Um das Profil zu löschen, wähle für beide Optionen die Kontoeinstellungen, leere die Felder für CPU und RAM und speichere die Änderungen. Das Profil bleibt erhalten, wenn du die App aus der Warteschlange entfernst. Es enthält keine Zugangsdaten."

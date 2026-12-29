@@ -149,7 +149,7 @@
           "p": "Historiken visar installationsprogrammets avslutningskod för varje app när den är tillgänglig. Kod 0 garanterar inte att appen är redo. Kontrollera installationsresultatet."
         },
         {
-          "p": "Ditt konto kan komma ihåg om obevakat installerade appar ska starta med Proxmox och om watchdog ska starta om dem efter en krasch. För att rensa valen väljer du receptets standardvärde för båda och sparar. Äldre OCI-motorer avvisar sparade val. Uppdatera motorn eller rensa valen först."
+          "p": "Ditt konto kan komma ihåg om obevakat installerade appar ska starta med Proxmox och om watchdog ska starta om dem efter en krasch. För att rensa valen väljer du appens standardvärde för båda och sparar. Äldre OCI-motorer avvisar sparade val. Uppdatera motorn eller rensa valen först."
         },
         {
           "p": "Varje app i kön för obevakade installationer har en egen profil. Profilens startval går före kontots. Ta bort profilen genom att välja kontots inställningar för båda alternativen, tömma fälten för CPU och RAM och spara. Profilen finns kvar när du tar bort appen ur kön. Inga inloggningsuppgifter sparas i profilen."

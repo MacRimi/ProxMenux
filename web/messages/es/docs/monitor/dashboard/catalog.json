@@ -149,7 +149,7 @@
           "p": "Cuando está disponible, el historial muestra el código de salida del instalador de cada aplicación. Un cero no garantiza que la aplicación esté lista. Comprueba el resultado de la instalación."
         },
         {
-          "p": "Tu cuenta puede recordar si las aplicaciones de la cola desatendida arrancan con Proxmox y si Watchdog las reinicia cuando fallan. Para borrar las preferencias, elige «Según la receta» en ambas opciones y guarda. Si el motor OCI es antiguo, rechazará los ajustes guardados. Actualiza el motor o borra las preferencias antes de instalar."
+          "p": "Tu cuenta puede recordar si las aplicaciones de la cola desatendida arrancan con Proxmox y si la Vigilancia las reinicia cuando fallan. Para borrar las preferencias, elige «Valor predeterminado de la aplicación» en ambas opciones y guarda. Si el motor OCI es antiguo, rechazará los ajustes guardados. Actualiza el motor o borra las preferencias antes de instalar."
         },
         {
           "p": "Cada aplicación de la cola desatendida tiene su propio perfil. Sus opciones de arranque tienen prioridad sobre las de tu cuenta. Para borrar el perfil, elige los ajustes de la cuenta en ambas opciones, vacía los campos de CPU y RAM y guarda los cambios. El perfil se conserva al quitar la aplicación de la cola. No guarda credenciales."

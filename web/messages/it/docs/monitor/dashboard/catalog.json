@@ -149,7 +149,7 @@
           "p": "Se disponibile, la cronologia mostra il codice di uscita del programma di installazione per ogni app. Il codice 0 non garantisce che l’app sia pronta. Controlla l’esito dell’installazione."
         },
         {
-          "p": "Il tuo account può ricordare se le app installate automaticamente si avviano con Proxmox e se il watchdog le riavvia in caso di arresto anomalo. Per cancellare le preferenze, scegli il valore della ricetta per entrambe le opzioni e salva. I motori OCI meno recenti rifiutano le preferenze salvate. Aggiorna il motore o cancellale."
+          "p": "Il tuo account può ricordare se le app installate automaticamente si avviano con Proxmox e se il watchdog le riavvia in caso di arresto anomalo. Per cancellare le preferenze, scegli il valore predefinito dell’app per entrambe le opzioni e salva. I motori OCI meno recenti rifiutano le preferenze salvate. Aggiorna il motore o cancellale."
         },
         {
           "p": "Ogni app nella coda automatica ha un profilo. Le sue opzioni di avvio hanno la precedenza su quelle dell’account. Per eliminare il profilo, scegli le impostazioni dell’account per entrambe le opzioni, svuota i campi CPU e RAM e salva. Il profilo rimane disponibile quando rimuovi l’app dalla coda. Non contiene credenziali."

@@ -142,7 +142,7 @@
           "p": "When available, the history shows the installer’s exit code for each app. Even a zero code does not confirm the app is ready. Check the installation result."
         },
         {
-          "p": "The account can remember whether unattended apps start when Proxmox boots and whether the watchdog restarts them after a crash. Choose the recipe default for both and save to clear your preferences. An older OCI engine rejects saved overrides. Update the engine or clear them before starting."
+          "p": "The account can remember whether unattended apps start when Proxmox boots and whether the watchdog restarts them after a crash. Choose the application default for both and save to clear your preferences. An older OCI engine rejects saved overrides. Update the engine or clear them before starting."
         },
         {
           "p": "Each unattended app has its own profile. Its startup choices take priority over your account settings. To remove the profile, select the account settings for both switches, clear the CPU and RAM fields and save. The profile survives removal from the queue. No credentials are saved in it."

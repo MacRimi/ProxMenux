@@ -183,6 +183,10 @@ class InstallQueueTests(unittest.TestCase):
                           "unattended:it-tools:-:-:-:512:extra", "unattended:it-tools:"):
                 with self.subTest(entry=entry), self.assertRaises(InstallError):
                     queue.run(self.catalog, self.ui, "custom:cyberchef," + entry)
+            for values, limit in (("3:512", "CPU cores: 1-2"), ("-:4097", "Memory in MB: 256-4096")):
+                with self.subTest(limit=limit), self.assertRaises(InstallError) as rejected:
+                    queue.run(self.catalog, self.ui, "unattended:it-tools:-:-:" + values)
+                self.assertEqual(str(rejected.exception), "it-tools: " + limit)
         self.install.assert_not_called()
         self.ui.review.assert_not_called()
 

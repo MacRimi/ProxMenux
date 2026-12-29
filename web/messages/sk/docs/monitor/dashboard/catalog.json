@@ -149,7 +149,7 @@
           "p": "Ak je návratový kód inštalátora k dispozícii, zobrazí sa v histórii pri danej aplikácii. Ani kód 0 nezaručuje, že aplikácia je pripravená. Skontrolujte výsledok inštalácie."
         },
         {
-          "p": "Váš účet si môže zapamätať, či sa bezobslužne nainštalované aplikácie spustia s Proxmoxom a či ich watchdog po zlyhaní znova spustí. Ak chcete voľby vymazať, vyberte pri oboch hodnotu podľa receptu a uložte. Staršie nástroje OCI odmietnu uložené voľby. Aktualizujte nástroj alebo voľby vymažte."
+          "p": "Váš účet si môže zapamätať, či sa bezobslužne nainštalované aplikácie spustia s Proxmoxom a či ich watchdog po zlyhaní znova spustí. Ak chcete voľby vymazať, vyberte pri oboch predvolenú hodnotu aplikácie a uložte. Staršie nástroje OCI odmietnu uložené voľby. Aktualizujte nástroj alebo voľby vymažte."
         },
         {
           "p": "Každá aplikácia vo fronte na bezobslužnú inštaláciu má vlastný profil. Jeho nastavenia spustenia majú prednosť pred nastaveniami účtu. Ak chcete profil odstrániť, pre obe možnosti vyberte nastavenia účtu, vymažte hodnoty CPU a RAM a zmeny uložte. Profil sa zachová aj po odstránení aplikácie z frontu. Neobsahuje prihlasovacie údaje."
