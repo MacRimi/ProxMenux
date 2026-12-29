@@ -83,18 +83,22 @@ class JournalFields(unittest.TestCase):
                 entry = dict.fromkeys(normal, field)
                 records = [entry, normal]
                 rows = self.read("api_logs", records)["logs"]
+                self.assertEqual(set(rows[0]), {"service", "unit", "pid", "hostname", "message", "level",
+                                                "timestamp", "source"})
                 self.assertEqual([(r["service"], r["unit"], r["pid"], r["hostname"], r["message"]) for r in rows],
-                                 [("system", "", "", "", "…"),
+                                 [("system", "", "", "", ""),
                                   ("pveproxy", "pveproxy.service", "42", "node", normal["MESSAGE"])])
                 notes = self.read("api_notifications", records)["notifications"]
+                self.assertEqual(set(notes[0]), {"service", "message", "timestamp", "source", "type"})
                 self.assertEqual([(n["service"], n["message"], n["type"]) for n in notes],
-                                 [("proxmox", "…", "info"), ("pveproxy", normal["MESSAGE"], "email")])
+                                 [("proxmox", "", "info"), ("pveproxy", normal["MESSAGE"], "email")])
         self.assertEqual(self.read("api_logs", [normal])["logs"], rows[1:])
 
     def test_ambiguous_identifier_uses_the_unit_for_display_and_filtering(self):
         entry = {"SYSLOG_IDENTIFIER": ["x", "y"], "_SYSTEMD_UNIT": "unit.service", "MESSAGE": "alert"}
         for route, key in [("api_logs", "logs"), ("api_notifications", "notifications")]:
             self.assertEqual(self.read(route, [entry])[key][0]["service"], "unit.service")
+        self.assertEqual(self.read("api_notifications", [entry])["notifications"][0]["type"], "alert")
         self.assertEqual(len(self.read("api_logs", [entry], "unit.service")["logs"]), 1)
         self.assertEqual(self.read("api_logs", [entry], "x")["logs"], [])
 

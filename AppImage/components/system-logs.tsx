@@ -954,7 +954,7 @@ export function SystemLogs() {
                             </div>
                           </div>
                           <div className="text-sm text-foreground mb-1 line-clamp-2 break-words overflow-hidden">
-                            {log.message}
+                            {log.message || "…"}
                           </div>
                           <div className="text-xs text-muted-foreground break-words overflow-hidden sm:truncate">
                             {log.source}
@@ -1115,7 +1115,7 @@ export function SystemLogs() {
                             </div>
                           </div>
                           <div className="text-sm text-foreground mb-1 line-clamp-2 break-all overflow-hidden">
-                            {notification.message}
+                            {notification.message || "…"}
                           </div>
                           <div className="text-xs text-muted-foreground break-words overflow-hidden">
                             {t("systemLogs.fields.service")}: {notification.service} • {t("systemLogs.fields.source")}: {notification.source}
@@ -1194,7 +1194,7 @@ export function SystemLogs() {
                 <div className="text-sm font-medium text-muted-foreground mb-2">{t("systemLogs.fields.message")}</div>
                 <div className="p-4 rounded-lg bg-muted/50 border border-border overflow-hidden">
                   <pre className="text-sm text-foreground whitespace-pre-wrap break-all overflow-hidden">
-                    {selectedLog.message}
+                    {selectedLog.message || "…"}
                   </pre>
                 </div>
               </div>
@@ -1398,7 +1398,7 @@ export function SystemLogs() {
                 <div className="text-xs sm:text-sm font-medium text-muted-foreground mb-2">{t("systemLogs.fields.message")}</div>
                 <div className="p-3 sm:p-4 rounded-lg bg-muted/50 border border-border max-h-[180px] sm:max-h-[300px] overflow-y-auto">
                   <pre className="text-xs sm:text-sm text-foreground whitespace-pre-wrap break-all font-mono">
-                    {selectedNotification.message}
+                    {selectedNotification.message || "…"}
                   </pre>
                 </div>
               </div>
