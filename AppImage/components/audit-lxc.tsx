@@ -163,7 +163,7 @@ export function LxcTools({ onClose }: { onClose: () => void }) {
                 </Button>
               </div>
               {row && ("result" in row ? <p role="status">{label(row.result)}</p> : <>
-                <p>Fail2ban · {label(row.fail2ban)} · {label("bans")} {row.bans?.length ?? "—"}</p>
+                <Fail2banStatus {...row} />
                 <p>lynis.timer · {label(row.timer)}</p>
                 {row.lynis && <p>lynis.service · {label(row.lynis)}</p>}
                 {row.lynis === "failed" && <p role="alert">{label("scanFailed")}</p>}
@@ -188,4 +188,29 @@ export function LxcTools({ onClose }: { onClose: () => void }) {
       </>}
     </DialogContent>
   </Dialog>
+}
+
+// Only the live tools view receives jail names and addresses. Older Monitor
+// versions return the unique addresses without a breakdown.
+export function Fail2banStatus({ fail2ban, bans, jails }: {
+  fail2ban: string
+  bans: string[] | null
+  jails?: { name: string; bans: string[] }[] | null
+}) {
+  const t = useT()
+  const blocked = t("audit.tools.bans")
+  const protections = t("securityPage.fail2ban.jails")
+  return <>
+    <p>Fail2ban · {t(`audit.tools.${fail2ban}`)} · {blocked} {bans?.length ?? "—"}</p>
+    {jails && (jails.length === 0 ? <p>{protections} 0</p> :
+      <details>
+        <summary className="cursor-pointer">{protections} ({jails.length})</summary>
+        <ul className="max-h-48 space-y-1 overflow-y-auto break-all pl-3">
+          {jails.map(jail => <li key={jail.name}>
+            <strong>{jail.name}</strong> · {blocked} {jail.bans.length}
+            {!!jail.bans.length && <p className="text-muted-foreground">{jail.bans.join(", ")}</p>}
+          </li>)}
+        </ul>
+      </details>)}
+  </>
 }

@@ -227,6 +227,41 @@ class AuditApiTests(unittest.TestCase):
             self.assertIn("--no-block", read.call_args.args[0])
             self.assertIn("--property=TimeoutStartSec=15min", read.call_args.args[0])
 
+    def test_lxc_tools_live_bans_grouped_by_jail_from_one_sample(self):
+        tools = self.routes.audit_lxc_tools
+        sample = "[{'ssh': ['192.0.2.1/32']}, {'other': ['2001:db8::1', '192.0.2.1']}, {'empty': []}]\n"
+        self.assertEqual(tools.audit_lxc._jail_counts(sample), (3, 3))
+        with patch.object(tools.native, "_scan_reservation"), patch.object(tools.native, "_guard"), \
+                patch.object(tools.audit_lxc, "_verify", return_value=("debian", "unprivileged: 1")), \
+                patch.object(tools.guest_exec, "status", return_value=(True, "2")), \
+                patch.object(tools, "_state", return_value="active") as state, \
+                patch.object(tools.audit_lxc, "_read") as read:
+            def inspect(text):
+                read.reset_mock()
+                read.side_effect = ["ID=debian\n", text]
+                result = tools.run("node", 101, "a" * 64, "inspect")
+                self.assertEqual([call.args[1] for call in read.call_args_list],
+                                 [tools.audit_lxc._RELEASE, ("/usr/bin/fail2ban-client", "banned")])
+                return result
+
+            row = inspect(sample)
+            self.assertEqual(row["bans"], ["192.0.2.1", "2001:db8::1"])
+            self.assertEqual(row["jails"], [
+                {"name": "ssh", "bans": ["192.0.2.1"]},
+                {"name": "other", "bans": ["192.0.2.1", "2001:db8::1"]},
+                {"name": "empty", "bans": []}])
+            self.assertEqual(inspect("[]\n")["jails"], [])
+            for invalid in ("[{'a': ['192.0.2.1']}, {'b': ['bad']}]\n", "[{'a': []}, {'a': []}]\n",
+                            "[{'<bad>': []}]\n", sample.rstrip(), tools.native.ProbeError("timeout")):
+                row = inspect(invalid)
+                self.assertIsNone(row["jails"])
+                self.assertIsNone(row["bans"])
+            state.return_value = "inactive"
+            read.reset_mock()
+            read.side_effect = ["ID=debian\n"]
+            self.assertIsNone(tools.run("node", 101, "a" * 64, "inspect")["jails"])
+            self.assertEqual(read.call_count, 1)
+
     def test_lxc_tools_refuse_privileged_changed_busy_or_stopped_container(self):
         tools = self.routes.audit_lxc_tools
         with patch.object(tools.native, "_scan_reservation"), patch.object(tools.native, "_guard") as guard, \
