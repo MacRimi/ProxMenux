@@ -608,6 +608,28 @@ async function tap(selector) {
   await send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
 }
 
+async function verifyNodeSwitcherDismissal() {
+  const trigger = `[...document.querySelectorAll('button[aria-haspopup=menu]')].find(el => el.getClientRects().length && el.textContent.includes('Node:'))`
+  const manage = `[...document.querySelectorAll('[role=menuitem]')].find(el => el.textContent.trim() === 'Add or manage nodes…')`
+  const escape = () => send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 })
+  await waitFor(`Boolean(${trigger})`)
+  await evaluate(`(${trigger}).dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))`)
+  await waitFor(`Boolean(${manage})`)
+  // Make a quick Escape deterministic even on a slow runner. Let the menu
+  // finish its exit animation only after the dialog is dismissed.
+  await evaluate(`document.querySelector('[role=menu]').style.animationPlayState = 'paused'`)
+  await click(manage)
+  await waitFor("Boolean(document.getElementById('monitor-link-url'))")
+  await escape()
+  await waitFor("!document.querySelector('[role=dialog]')")
+  await evaluate(`document.querySelector('[role=menu]')?.getAnimations().forEach(animation => animation.finish())`)
+  await waitFor("!document.querySelector('[role=menu]')")
+  await tap(trigger)
+  await waitFor(`Boolean(${manage})`)
+  await escape()
+  await waitFor("!document.querySelector('[role=menu]')")
+}
+
 async function verifyPipelineReport() {
   const guest = { ...guests[0], vmid: 350, name: "pipeline-demo",
     update_check: { is_oci_lxc: true, available: false, count: 0 },
@@ -2165,6 +2187,7 @@ async function run() {
   await send("Page.navigate", { url: origin + "/" })
   await openInventory()
   await verifyBackupComparison()
+  await verifyNodeSwitcherDismissal()
   await verifyFilePreview()
   await verifyVmJournal()
   await verifyBackupInventory()
