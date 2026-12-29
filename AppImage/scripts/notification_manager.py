@@ -607,6 +607,8 @@ _AGGREGATION_EXEMPT_EVENTS = frozenset({
     'app_update_available',
     'docker_stack_update_available',
     'lxc_update_applied',
+    # The queue runs one app at a time and a retry is a new attempt.
+    'oci_queue_started', 'oci_queue_completed', 'oci_queue_failed',
 }) | UNTHROTTLED_EVENTS | _UPS_EVENTS
 
 
@@ -2401,12 +2403,13 @@ class NotificationManager:
             if cat_cd is not None and cooldown_str is None:
                 cooldown = cat_cd
 
-        # Backup/replication events: each execution is unique and should
-        # always be delivered. A 10s cooldown prevents exact duplicates
+        # Backup, replication and OCI queue events: each execution is unique
+        # and should always be delivered. A 10s cooldown prevents exact duplicates
         # (webhook + tasks) but allows repeated backup jobs to report.
         _ALWAYS_DELIVER = {'backup_complete', 'backup_fail', 'backup_start',
                            'host_backup_complete', 'host_backup_fail', 'host_backup_start',
-                           'replication_complete', 'replication_fail'}
+                           'replication_complete', 'replication_fail',
+                           'oci_queue_started', 'oci_queue_completed', 'oci_queue_failed'}
         if event.event_type in _ALWAYS_DELIVER and cooldown_str is None:
             cooldown = 10
         

@@ -11,7 +11,24 @@
       "addCustom": "Zur benutzerdefinierten Warteschlange hinzufügen",
       "addUnattended": "Zur unbeaufsichtigten Warteschlange hinzufügen",
       "customHelp": "Richte alle Apps dieses Abschnitts ein, bevor die erste Installation beginnt.",
-      "unattendedHelp": "Nach der Bestätigung werden diese Apps mit den Standardeinstellungen ohne weitere Eingaben installiert.",
+      "startup": "Startoptionen für unbeaufsichtigte Installationen",
+      "recipeDefault": "Standardwert der App",
+      "profile": "App-Profil",
+      "inherit": "Kontoeinstellungen verwenden",
+      "profileHelp": "Speichere diese Einstellungen für künftige unbeaufsichtigte Installationen dieser App auf diesem Knoten. Lass CPU und RAM leer, um die Standardwerte der App zu verwenden.",
+      "startupHelp": "Diese Optionen gelten für alle unbeaufsichtigten Installationen deines Kontos auf diesem Knoten. Prüfe die endgültigen Werte vor der Installation im Terminal.",
+      "startupReload": "Die Einstellungen haben sich möglicherweise geändert. Lade sie vor der Bearbeitung neu.",
+      "unattendedHelp": "Nach der Bestätigung gelten die Standardwerte der Apps und deine gespeicherten Startoptionen.",
+      "installerExit": "Exitcode des Installationsprogramms {code}",
+      "history": "Warteschlangenverlauf",
+      "pause": "Nach dieser App pausieren",
+      "paused": "Pausiert. Prüfe vor dem Start die übrigen Apps.",
+      "resume": "Zur Prüfung fortsetzen",
+      "running": "Läuft",
+      "completed": "Abgeschlossen",
+      "failure": "Fehlgeschlagen",
+      "cancelled": "Abgebrochen",
+      "interrupted": "Unterbrochen",
       "installSection": "Diesen Abschnitt installieren",
       "installAll": "Alle installieren",
       "changed": "Die Warteschlange hat sich geändert. Prüfe sie vor dem erneuten Start.",
@@ -3135,6 +3152,9 @@
         "secure_gateway_update_available": "Secure Gateway-Update verfügbar",
         "nvidia_driver_update_available": "NVIDIA-Treiberupdate verfügbar",
         "coral_driver_update_available": "Update des Coral TPU-Treibers verfügbar",
+        "oci_queue_started": "OCI-Warteschlange gestartet",
+        "oci_queue_completed": "OCI-App aus der Warteschlange installiert",
+        "oci_queue_failed": "Installation einer OCI-App aus der Warteschlange fehlgeschlagen",
         "oci_update_completed": "OCI-Anwendung aktualisiert",
         "oci_update_failed": "Aktualisierung der OCI-Anwendung fehlgeschlagen",
         "oci_recreate_completed": "OCI-Anwendung neu erstellt",
@@ -8850,6 +8870,21 @@
           "title": "{hostname}: LXC {ct_name} ({vmid}) Update {result}",
           "body": "{details}",
           "label": "LXC Update angewendet"
+        },
+        "oci_queue_started": {
+          "title": "{hostname} · OCI-Warteschlange gestartet",
+          "body": "{app_name}",
+          "label": "OCI-Warteschlange gestartet"
+        },
+        "oci_queue_completed": {
+          "title": "{hostname} · OCI-App aus der Warteschlange installiert",
+          "body": "{app_name}",
+          "label": "OCI-App aus der Warteschlange installiert"
+        },
+        "oci_queue_failed": {
+          "title": "{hostname} · Installation einer OCI-App aus der Warteschlange fehlgeschlagen",
+          "body": "{app_name}",
+          "label": "Installation einer OCI-App aus der Warteschlange fehlgeschlagen"
         },
         "oci_update_completed": {
           "title": "{hostname}: {app_name} aktualisiert",

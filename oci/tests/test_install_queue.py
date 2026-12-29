@@ -1,5 +1,7 @@
 """Plan before installing and recheck each recipe immediately before writing."""
 from pathlib import Path
+import os
+import socket
 import sys
 import unittest
 from contextlib import nullcontext
@@ -32,7 +34,7 @@ class InstallQueueTests(unittest.TestCase):
         self.executor = cli._execute_template
         self.install = self.replace(cli, '_execute_template', side_effect=self.execute)
         self.replace(cli, '_prepare_template', side_effect=lambda ui, t, mode: (t, self.plan(t)))
-        self.replace(queue, 'build_deployment', side_effect=lambda t, ui, mode: self.plan(t))
+        self.replace(queue, 'build_deployment', side_effect=lambda t, ui, mode, queue_resources: dict(self.plan(t), resources=queue_resources))
 
     def replace(self, module, name, **kwargs):
         replacement = patch.object(module, name, **kwargs)
@@ -47,6 +49,156 @@ class InstallQueueTests(unittest.TestCase):
         self.assertTrue(batch)
         self.events.append(('run', template['id'], plan['vmid']))
         return {'vmid': plan['vmid']}
+
+    def test_monitor_checkpoint_stops_before_next_app_without_approval(self):
+        for response, outcome, expected in ((b"YN", True, b"BSB"), (b"Y", False, b"BF"),
+                                            (b"Y", queue.UserCancelled(), b"BC")):
+            with self.subTest(expected=expected):
+                monitor, worker = socket.socketpair()
+                with monitor, worker, patch.dict(os.environ, {"PROXMENUX_QUEUE_FD": str(worker.detach())}):
+                    monitor.settimeout(2)
+                    monitor.sendall(response)
+                    self.install.reset_mock()
+                    self.install.side_effect = [outcome]
+                    if outcome is False:
+                        self.assertEqual(queue.run(self.catalog, self.ui, "custom:cyberchef,custom:it-tools"), 1)
+                    else:
+                        with self.assertRaises(queue.UserCancelled):
+                            queue.run(self.catalog, self.ui, "custom:cyberchef,custom:it-tools")
+                    self.install.assert_called_once()
+                    with monitor.makefile("rb") as reader:
+                        self.assertEqual(reader.read(), expected)
+
+    def test_changed_queue_stops_before_the_next_install(self):
+        monitor, worker = socket.socketpair()
+        with monitor, worker, patch.dict(os.environ, {"PROXMENUX_QUEUE_FD": str(worker.detach())}):
+            monitor.sendall(b"YR")
+            with self.assertRaisesRegex(InstallError, "it-tools"):
+                queue.run(self.catalog, self.ui, "custom:cyberchef,custom:it-tools")
+            self.install.assert_called_once()
+
+    def test_real_installer_status_is_optional_and_independent_from_readiness(self):
+        from proxmenux_oci import installer
+
+        for code, enabled, expected in ((0, True, b"Bf\x00"), (43, True, b"Bf+"),
+                                        (-15, True, b"BF"), (0, False, b"BF")):
+            def execute(*args, **kwargs):
+                try:
+                    # No completion record, even on a clean exit.
+                    cmd = f"raise SystemExit({code})" if code >= 0 else "import os; os.kill(os.getpid(), 15)"
+                    return installer._stream_process([sys.executable, "-c", cmd])
+                except InstallError:
+                    return {}
+
+            with self.subTest(code=code, enabled=enabled):
+                monitor, worker = socket.socketpair()
+                env = {"PROXMENUX_QUEUE_FD": str(worker.detach())}
+                if enabled:
+                    env["PROXMENUX_QUEUE_EXIT_CODES"] = "1"
+                self.install.side_effect = execute
+                with monitor, worker, patch.dict(os.environ, env):
+                    monitor.settimeout(2)
+                    monitor.sendall(b"Y")
+                    self.assertEqual(queue.run(self.catalog, self.ui, "custom:it-tools"), 1)
+                    with monitor.makefile("rb") as reader:
+                        self.assertEqual(reader.read(), expected)
+
+    def test_error_before_installer_has_no_exit_code(self):
+        monitor, worker = socket.socketpair()
+        env = {"PROXMENUX_QUEUE_FD": str(worker.detach()), "PROXMENUX_QUEUE_EXIT_CODES": "1"}
+        with monitor, worker, patch.dict(os.environ, env):
+            monitor.sendall(b"Y")
+            self.install.side_effect = InstallError("private")
+            with self.assertRaises(InstallError):
+                queue.run(self.catalog, self.ui, "custom:it-tools")
+            with monitor.makefile("rb") as reader:
+                self.assertEqual(reader.read(), b"BF")
+
+    def test_lost_monitor_does_not_launch_next_app(self):
+        monitor, worker = socket.socketpair()
+        with monitor, worker, patch.dict(os.environ, {"PROXMENUX_QUEUE_FD": str(worker.detach())}):
+            monitor.sendall(b"Y")
+            monitor.shutdown(socket.SHUT_WR)
+            with self.assertRaises(queue.UserCancelled):
+                queue.run(self.catalog, self.ui, "custom:cyberchef,custom:it-tools")
+            self.install.assert_called_once()
+
+    def test_saved_startup_is_reviewed_and_only_overrides_unattended(self):
+        def summary(template, plan):
+            return f"{plan.get('onboot')}/{plan.get('watchdog')}"
+
+        cli._deployment_summary_text.side_effect = summary
+        self.ui.review.return_value = False
+        with self.assertRaises(queue.UserCancelled):
+            queue.run(self.catalog, self.ui, "startup:01,unattended:it-tools,custom:cyberchef")
+        self.install.assert_not_called()
+        review = self.ui.review.call_args.args[0]
+        self.assertIn("it-tools\nFalse/True", review)
+        self.assertIn("cyberchef\nNone/None", review)
+        self.ui.review.return_value = True
+        with patch.object(cli, "watchdog_default", return_value=True):
+            for flags, boot, watchdog in (("1-", True, True), ("-0", None, False), ("00", False, False)):
+                self.assertEqual(queue.run(self.catalog, self.ui, "startup:" + flags + ",unattended:it-tools"), 0)
+                plan = self.install.call_args.args[2]
+                self.assertIs(plan.get("onboot"), boot)
+                self.assertIs(plan["watchdog"], watchdog)
+
+    def test_preferences_do_not_enable_other_answers_or_unsupported_apps(self):
+        for batch in ("startup:1,unattended:it-tools", "startup:xx,unattended:it-tools",
+                      "startup:11,custom:it-tools", "startup:11,unattended:oscam",
+                      "startup:11,unattended:immich", "startup:11,unattended:tailscale-gateway",
+                      "startup:11,startup:00,unattended:it-tools", "startup:11,password:secret"):
+            with self.subTest(batch=batch), self.assertRaises(InstallError):
+                queue.run(self.catalog, self.ui, batch)
+        with patch.object(queue, "build_deployment", return_value={"execution_mode": "one-shot"}):
+            with self.assertRaises(InstallError):
+                queue.run(self.catalog, self.ui, "startup:11,unattended:it-tools")
+        self.install.assert_not_called()
+        self.ui.review.assert_not_called()
+
+    def test_profile_only_follows_its_app_when_plans_are_reordered(self):
+        def summary(template, plan):
+            return str([plan.get(key) for key in ("onboot", "watchdog")] +
+                       [plan.get("resources", {}).get(key) for key in ("cores", "memory_mb")])
+
+        cli._deployment_summary_text.side_effect = summary
+        self.ui.review.return_value = False
+        with patch.object(queue.host, "cpu_count", return_value=8), \
+                patch.object(queue.host, "memory_total_mb", return_value=8192), \
+                self.assertRaises(queue.UserCancelled):
+            queue.run(self.catalog, self.ui, "startup:01,unattended:it-tools:1:-:2:768,custom:cyberchef,"
+                      "unattended:homepage")
+        review = self.ui.review.call_args.args[0]
+        self.assertIn("it-tools\n[True, True, 2, 768]", review)
+        self.assertIn("homepage\n[False, True,", review)
+        self.assertTrue(review.startswith("cyberchef"))
+        self.install.assert_not_called()
+
+    def test_invalid_or_unavailable_resources_reject_the_whole_batch(self):
+        with patch.object(queue.host, "cpu_count", return_value=2), \
+                patch.object(queue.host, "memory_total_mb", return_value=4096):
+            for entry in ("custom:it-tools:1:0:1:768", "unattended:it-tools:a:1:1:512",
+                          "unattended:it-tools:1:0:3:512", "unattended:it-tools:-:-:-:4097",
+                          "unattended:it-tools:1:1:0:256", "unattended:it-tools:-:-:1:255",
+                          "unattended:it-tools:-:-:-:512:extra", "unattended:it-tools:"):
+                with self.subTest(entry=entry), self.assertRaises(InstallError):
+                    queue.run(self.catalog, self.ui, "custom:cyberchef," + entry)
+            for values, limit in (("3:512", "CPU cores: 1-2"), ("-:4097", "Memory in MB: 256-4096")):
+                with self.subTest(limit=limit), self.assertRaises(InstallError) as rejected:
+                    queue.run(self.catalog, self.ui, "unattended:it-tools:-:-:" + values)
+                self.assertEqual(str(rejected.exception), "it-tools: " + limit)
+        self.install.assert_not_called()
+        self.ui.review.assert_not_called()
+
+    def test_do_not_silently_drop_resource_answers(self):
+        for plan in ({"resources": {"memory_mb": 512}},
+                     {"execution_mode": "one-shot", "resources": {"memory_mb": 768}}):
+            with patch.object(queue.host, "memory_total_mb", return_value=4096), \
+                    patch.object(queue, "build_deployment", return_value=plan), \
+                    self.assertRaises(InstallError):
+                queue.run(self.catalog, self.ui, "unattended:it-tools:-:-:-:768")
+        self.ui.review.assert_not_called()
+        self.install.assert_not_called()
 
     def test_prepare_all_then_run_in_section_order(self):
         value = 'unattended:cyberchef,custom:it-tools,unattended:homepage,custom:stirling-pdf'

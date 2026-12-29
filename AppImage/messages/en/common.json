@@ -321,7 +321,24 @@
       "addCustom": "Add to custom queue",
       "addUnattended": "Add to unattended queue",
       "customHelp": "Set up every custom app before the first installation starts.",
-      "unattendedHelp": "After confirmation, these apps use their defaults without asking for input.",
+      "startup": "Unattended startup settings",
+      "recipeDefault": "Application default",
+      "profile": "App profile",
+      "inherit": "Use account settings",
+      "profileHelp": "Save these choices for future unattended installations of this app on this node. Leave CPU and RAM blank to use the application defaults.",
+      "startupHelp": "Save these choices for every unattended app in your account on this node. Review the final values in the terminal before installing.",
+      "startupReload": "Settings may have changed. Reload them before editing.",
+      "unattendedHelp": "After confirmation, these apps use their defaults and any saved startup settings.",
+      "installerExit": "Installer exit code {code}",
+      "history": "Queue history",
+      "pause": "Pause after this app",
+      "paused": "Paused. Review the remaining apps before starting again.",
+      "resume": "Resume for review",
+      "running": "Running",
+      "completed": "Completed",
+      "failure": "Failed",
+      "cancelled": "Cancelled",
+      "interrupted": "Interrupted",
       "installSection": "Install this section",
       "installAll": "Install all",
       "changed": "The queue changed. Review it before starting again.",
@@ -3602,6 +3619,9 @@
         "update_summary": "Host package updates",
         "pve_update": "Proxmox VE update available",
         "update_complete": "Host update completed",
+        "oci_queue_started": "OCI queue started",
+        "oci_queue_completed": "Queued OCI app installed",
+        "oci_queue_failed": "Queued OCI installation failed",
         "oci_update_completed": "OCI application updated",
         "oci_update_failed": "OCI application update failed",
         "oci_recreate_completed": "OCI application recreated",
@@ -9543,6 +9563,21 @@
           "title": "{hostname}: LXC {ct_name} ({vmid}) update {result}",
           "body": "{details}",
           "label": "LXC update applied"
+        },
+        "oci_queue_started": {
+          "title": "{hostname} · OCI queue started",
+          "body": "{app_name}",
+          "label": "OCI queue started"
+        },
+        "oci_queue_completed": {
+          "title": "{hostname} · Queued OCI app installed",
+          "body": "{app_name}",
+          "label": "Queued OCI app installed"
+        },
+        "oci_queue_failed": {
+          "title": "{hostname} · Queued OCI installation failed",
+          "body": "{app_name}",
+          "label": "Queued OCI installation failed"
         },
         "oci_update_completed": {
           "title": "{hostname}: {app_name} updated",

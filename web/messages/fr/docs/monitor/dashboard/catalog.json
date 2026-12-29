@@ -143,6 +143,18 @@
           }
         },
         {
+          "p": "Avec le moteur OCI à jour, suspendez la file dans le terminal après l’application en cours. Après une pause ou une interruption, vérifiez les installations, reprenez la vérification et lancez les applications restantes manuellement. Saisissez de nouveau les paramètres. L’historique affiche les 50 dernières tentatives sans la sortie du terminal. Activez les notifications dans les paramètres."
+        },
+        {
+          "p": "L’historique affiche le code de sortie de l’installateur pour chaque application, s’il est disponible. Un code nul ne garantit pas que l’application est prête. Vérifiez le résultat de l’installation."
+        },
+        {
+          "p": "Votre compte peut mémoriser le démarrage des applications installées sans intervention avec Proxmox et leur redémarrage par le watchdog après un échec. Pour effacer ces préférences, choisissez la valeur par défaut de l’application pour les deux options et enregistrez. Les anciens moteurs OCI refusent les réglages enregistrés. Mettez le moteur à jour ou effacez ces réglages."
+        },
+        {
+          "p": "Chaque application de la file sans assistance a son propre profil. Ses options de démarrage priment sur celles du compte. Pour supprimer le profil, sélectionnez les réglages du compte pour les deux options, videz les champs CPU et RAM et enregistrez. Le profil reste disponible lorsque vous retirez l’application de la file. Il ne contient aucun identifiant de connexion."
+        },
+        {
           "p": "Sous À la une, la grille comporte 1, 2, 3 ou 4 colonnes selon la largeur disponible, et les vignettes passent sur des lignes supplémentaires si nécessaire. Elle liste les collections du compte ; <strong>Nouvelles des 30 derniers jours</strong> n’apparaît que si le catalogue indique <code>newDays &gt; 0</code>, et <strong>Nouvelle collection</strong> uniquement si la portée du compte autorise l’écriture."
         },
         {

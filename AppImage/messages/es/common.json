@@ -11,7 +11,24 @@
       "addCustom": "Añadir a la cola personalizada",
       "addUnattended": "Añadir a la cola desatendida",
       "customHelp": "Configura todas las aplicaciones de esta sección antes de iniciar la primera instalación.",
-      "unattendedHelp": "Tras confirmar, estas aplicaciones se instalan con los valores predeterminados sin pedir más datos.",
+      "startup": "Arranque de aplicaciones desatendidas",
+      "recipeDefault": "Valor predeterminado de la aplicación",
+      "profile": "Perfil de la aplicación",
+      "inherit": "Usar ajustes de la cuenta",
+      "profileHelp": "Guarda estos ajustes para futuras instalaciones desatendidas de esta aplicación en este nodo. Deja la CPU y la RAM en blanco para usar los valores predeterminados de la aplicación.",
+      "startupHelp": "Estas opciones se guardan para todas las instalaciones desatendidas de tu cuenta en este nodo. Revisa los valores finales en la terminal antes de instalar.",
+      "startupReload": "Los ajustes pueden haber cambiado. Vuelve a cargarlos antes de editar.",
+      "unattendedHelp": "Tras confirmar, se usan los valores predeterminados de cada aplicación y los ajustes de arranque que hayas guardado.",
+      "installerExit": "Código de salida del instalador {code}",
+      "history": "Historial de la cola",
+      "pause": "Pausar después de esta aplicación",
+      "paused": "Cola en pausa. Revisa las aplicaciones pendientes antes de continuar.",
+      "resume": "Reanudar para revisar",
+      "running": "En curso",
+      "completed": "Completada",
+      "failure": "Fallida",
+      "cancelled": "Cancelada",
+      "interrupted": "Interrumpida",
       "installSection": "Instalar esta sección",
       "installAll": "Instalar todo",
       "changed": "La cola ha cambiado. Revísala antes de volver a empezar.",
@@ -3274,6 +3291,9 @@
         "update_summary": "Actualizaciones de paquetes del host",
         "pve_update": "Actualización de Proxmox VE disponible",
         "update_complete": "Actualización del host completada",
+        "oci_queue_started": "Cola OCI iniciada",
+        "oci_queue_completed": "Aplicación OCI de la cola instalada",
+        "oci_queue_failed": "Error al instalar una aplicación OCI de la cola",
         "oci_update_completed": "Aplicación OCI actualizada",
         "oci_update_failed": "Actualización de aplicación OCI fallida",
         "oci_recreate_completed": "Aplicación OCI recreada",
@@ -9234,6 +9254,21 @@
           "title": "{hostname}: LXC {ct_name} ({vmid}) actualización {result}",
           "body": "{details}",
           "label": "Actualización LXC aplicada"
+        },
+        "oci_queue_started": {
+          "title": "{hostname} · Cola OCI iniciada",
+          "body": "{app_name}",
+          "label": "Cola OCI iniciada"
+        },
+        "oci_queue_completed": {
+          "title": "{hostname} · Aplicación OCI de la cola instalada",
+          "body": "{app_name}",
+          "label": "Aplicación OCI de la cola instalada"
+        },
+        "oci_queue_failed": {
+          "title": "{hostname} · Error al instalar una aplicación OCI de la cola",
+          "body": "{app_name}",
+          "label": "Error al instalar una aplicación OCI de la cola"
         },
         "oci_update_completed": {
           "title": "{hostname}: {app_name} actualizado",

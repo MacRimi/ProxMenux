@@ -27,6 +27,8 @@ import { Label } from "./ui/label"
 import { cancelButtonClass } from "../lib/utils"
 import { Switch } from "./ui/switch"
 import { ScriptTerminalModal } from "./script-terminal-modal"
+import { QueueStartup } from "./catalog-queue-startup"
+import { QueueHistory, useQueueHistory } from "./catalog-queue-history"
 import { PlainLxcCreate } from "./plain-lxc-wizard"
 import { CloudVmCreate } from "./cloud-vm-wizard"
 import { CatalogPlugins } from "./catalog-plugins"
@@ -563,7 +565,9 @@ function QueueToggle({ queue, item, sheet = false }: {
   )
 }
 
-function InstallerQueue({ queue, items, onRun }: {
+function InstallerQueue({ queue, items, onRun, blocked, attempts = [] }: {
+  attempts?: ReturnType<typeof useQueueHistory>["rows"]
+  blocked?: boolean
   queue: InstallQueue
   items: CatalogItem[]
   onRun: (item: CatalogItem, batch: string) => void
@@ -585,12 +589,14 @@ function InstallerQueue({ queue, items, onRun }: {
     return row.status === "needs_input" && !!item && row.item_key === "oci:" + item.id
       && item.id.toLowerCase() !== "tailscale-gateway" && /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(item.id)
   }
-  const select = (rows: QueueEntry[], mode?: QueueMode) =>
-    modes.flatMap(group => mode && mode !== group ? [] : rows.filter(row => row.mode === group))
-  async function start(mode?: QueueMode) {
-    const expected = select(queue.entries, mode)
+  function select(rows: QueueEntry[], mode?: QueueMode, retryId?: number) {
+    if (retryId !== undefined) return rows.filter(row => row.mode === mode && row.id === retryId)
+    return modes.flatMap(group => mode && mode !== group ? [] : rows.filter(row => row.mode === group))
+  }
+  async function start(mode?: QueueMode, retryId?: number) {
+    const expected = select(queue.entries, mode, retryId)
     if (!mode && expected.length !== queue.entries.length) return
-    if (!expected.length || busy || queue.error || !expected.every(ready)) return
+    if (!expected.length || blocked || busy || queue.error || !expected.every(ready)) return
     setChecking(true)
     setChanged(false)
     const current = await queue.request({ check: true })
@@ -599,7 +605,7 @@ function InstallerQueue({ queue, items, onRun }: {
     if (!current) return
     // Recheck identity, order and mode. Never start a newly added entry or
     // silently shrink a batch the user selected in another tab.
-    const rows = select(current, mode)
+    const rows = select(current, mode, retryId)
     if ((!mode && current.length !== rows.length) || rows.length !== expected.length || rows.some((row, i) =>
       row.id !== expected[i].id || row.item_key !== expected[i].item_key || !ready(row)
       || row.mode !== expected[i].mode)) {
@@ -628,13 +634,18 @@ function InstallerQueue({ queue, items, onRun }: {
           <section key={mode} className="grid gap-3 rounded-xl border border-border bg-card p-4">
             <h3 className="m-0 font-semibold">{t(`catalog.later.${mode}`)}</h3>
             <p className="m-0 text-sm text-muted-foreground">{t(`catalog.later.${mode}Help`)}</p>
+            {mode === "unattended" && <QueueStartup disabled={busy || !!blocked} />}
             {rows.map((entry, index) => {
               const item = byKey.get(entry.item_key)
+              // History only suggests an action. Always launch from the current
+              // queue entry after a fresh inventory and identity check.
+              const last = attempts.find(attempt => "oci:" + attempt.app === entry.item_key)
+              const retry = last?.mode === mode && ["failed", "cancelled", "interrupted"].includes(last.result)
               return (
                 <div key={entry.id} className="flex flex-wrap items-center gap-3 border-t border-border pt-3">
                   <span className="text-sm tabular-nums text-muted-foreground">{index + 1}</span>
                   {item && <ItemIcon item={item} size="card" />}
-                  <div className="min-w-0 flex-1 break-words">
+                  <div className="min-w-28 flex-1 break-words">
                     <strong>{item?.name ?? entry.item_key}</strong>
                     {!ready(entry) && !busy && !queue.error &&
                       <p className="m-0 text-xs text-muted-foreground">{t("catalog.later.unavailable")}</p>}
@@ -653,18 +664,24 @@ function InstallerQueue({ queue, items, onRun }: {
                   </div>}
                   <Button type="button" size="sm" variant="ghost" disabled={busy}
                     onClick={() => void queue.request({ remove: entry.id })}>{t("catalog.later.remove")}</Button>
+                  {mode === "unattended" && <QueueStartup disabled={busy || !!blocked || !!queue.error}
+                    entry={entry.id} name={item?.name ?? entry.item_key} />}
+                  {retry && <Button type="button" size="sm" variant="outline"
+                    aria-label={`${t("actions.retry")} · ${item?.name ?? entry.item_key}`}
+                    disabled={!!blocked || busy || !!queue.error || !ready(entry)}
+                    onClick={() => void start(mode, entry.id)}>{t("actions.retry")}</Button>}
                 </div>
               )
             })}
             <Button type="button" variant="outline" className="justify-self-start"
-              disabled={busy || !!queue.error || !rows.every(ready)} onClick={() => void start(mode)}>
+              disabled={blocked || busy || !!queue.error || !rows.every(ready)} onClick={() => void start(mode)}>
               {t("catalog.later.installSection")}
             </Button>
           </section>
         )
       })}
       {!!queue.entries.length && <Button type="button" className="justify-self-end"
-        disabled={busy || !!queue.error || !queue.entries.every(ready)} onClick={() => void start()}>
+        disabled={blocked || busy || !!queue.error || !queue.entries.every(ready)} onClick={() => void start()}>
         {t("catalog.later.installAll")}
       </Button>}
     </div>
@@ -1715,6 +1732,8 @@ export function CatalogTab() {
     view?.type === "later" && !query.trim(), run?.item.kind === "oci",
   )
 
+  const history = useQueueHistory(!!queue, view?.type === "later", !!run?.batch)
+
   // A menu option that is itself a menu opens at once, as in the console; the
   // LXC wizard opens the Monitor's own. Without the rights to run either,
   // its sheet still describes it.
@@ -2239,6 +2258,7 @@ export function CatalogTab() {
           <section aria-label={t("catalog.collections.title")} className="grid gap-3">
             <h2 className="m-0 text-lg font-semibold">{t("catalog.collections.title")}</h2>
             {queue && !picker && !open && <QueueError queue={queue} />}
+            {queue && !queue.entries.length && <QueueHistory state={history} />}
             <div className="grid gap-3 grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {newDays > 0 && (
                 <Tile className="h-full" icon="__new" label={t("catalog.newApps", { days: newDays })}
@@ -2326,7 +2346,11 @@ export function CatalogTab() {
           {view.type === "plugins" ? (
             <CatalogPlugins key={pluginsVersion} onCount={setPluginCount} />
           ) : view.type === "later" ? (
-            queue && <InstallerQueue queue={queue} items={items} onRun={(item, batch) => setRun({ item, advanced: false, batch })} />
+            queue && <>
+              <QueueHistory state={history} />
+              <InstallerQueue queue={queue} items={items} blocked={history.blocked} attempts={history.rows}
+                onRun={(item, batch) => setRun({ item, advanced: false, batch })} />
+            </>
           ) : sectionView ? (
             <>
               {sectionView.own.length > 0 && grid(sectionView.own)}
@@ -2420,6 +2444,7 @@ export function CatalogTab() {
             : t("catalog.terminalOpen", { name: run.item.name })}
           description={t("catalog.terminalDescription")}
           params={run.batch ? { KIND: "oci-queue", ITEM: run.batch } : { KIND: run.item.kind, ITEM: run.item.id, ADVANCED: run.advanced ? "1" : "0" }}
+          headerAction={run.batch && <QueueHistory state={history} terminal />}
           cancelledExitCode={130}
         />
       )}

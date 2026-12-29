@@ -11,7 +11,24 @@
       "addCustom": "Ajouter à la file personnalisée",
       "addUnattended": "Ajouter à la file sans intervention",
       "customHelp": "Configurez toutes les applications de cette section avant de lancer la première installation.",
-      "unattendedHelp": "Après confirmation, les applications utilisent les réglages par défaut sans autre intervention.",
+      "startup": "Démarrage des applications sans intervention",
+      "recipeDefault": "Valeur par défaut de l’application",
+      "profile": "Profil de l’application",
+      "inherit": "Utiliser les réglages du compte",
+      "profileHelp": "Enregistrez ces réglages pour les prochaines installations sans assistance de cette application sur ce nœud. Laissez les champs CPU et RAM vides pour utiliser les valeurs par défaut de l’application.",
+      "startupHelp": "Ces choix s’appliquent à toutes les installations sans intervention de votre compte sur ce nœud. Vérifiez les valeurs finales dans le terminal avant l’installation.",
+      "startupReload": "Les réglages ont peut-être changé. Rechargez-les avant de les modifier.",
+      "unattendedHelp": "Après confirmation, les réglages de démarrage enregistrés complètent les valeurs par défaut des applications.",
+      "installerExit": "Code de sortie de l’installateur {code}",
+      "history": "Historique de la file",
+      "pause": "Suspendre après cette application",
+      "paused": "En pause. Vérifiez les applications restantes avant de relancer.",
+      "resume": "Reprendre pour vérifier",
+      "running": "En cours",
+      "completed": "Terminée",
+      "failure": "Échec",
+      "cancelled": "Annulée",
+      "interrupted": "Interrompue",
       "installSection": "Installer cette section",
       "installAll": "Tout installer",
       "changed": "La file a changé. Vérifiez-la avant de relancer les installations.",
@@ -3135,6 +3152,9 @@
         "secure_gateway_update_available": "Mise à jour de Secure Gateway disponible",
         "nvidia_driver_update_available": "Mise à jour du pilote NVIDIA disponible",
         "coral_driver_update_available": "Mise à jour du pilote Coral TPU disponible",
+        "oci_queue_started": "File OCI démarrée",
+        "oci_queue_completed": "Application OCI de la file installée",
+        "oci_queue_failed": "Échec de l’installation d’une application OCI de la file",
         "oci_update_completed": "Application OCI mise à jour",
         "oci_update_failed": "Échec de la mise à jour de l'application OCI",
         "oci_recreate_completed": "Application OCI recréée",
@@ -8850,6 +8870,21 @@
           "title": "{hostname} : mise à jour du LXC {ct_name} ({vmid}) : {result}",
           "body": "{details}",
           "label": "Mise à jour LXC appliquée"
+        },
+        "oci_queue_started": {
+          "title": "{hostname} · File OCI démarrée",
+          "body": "{app_name}",
+          "label": "File OCI démarrée"
+        },
+        "oci_queue_completed": {
+          "title": "{hostname} · Application OCI de la file installée",
+          "body": "{app_name}",
+          "label": "Application OCI de la file installée"
+        },
+        "oci_queue_failed": {
+          "title": "{hostname} · Échec de l’installation d’une application OCI de la file",
+          "body": "{app_name}",
+          "label": "Échec de l’installation d’une application OCI de la file"
         },
         "oci_update_completed": {
           "title": "{hostname} : {app_name} mis à jour",
