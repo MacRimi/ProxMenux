@@ -1007,6 +1007,12 @@ class JournalWatcher:
         if syslog_id and syslog_id not in ('kernel', 'systemd', 'systemd-coredump', ''):
             return
 
+        # A forwarded copy can keep the kernel identifier. Check the transport
+        # before adding anything to the context or an in-progress OOM report.
+        is_kernel_source = entry is None or entry.get('_TRANSPORT') == 'kernel'
+        if not is_kernel_source and (not syslog_id or syslog_id == 'kernel'):
+            return
+
         now = time.time()
         journal_context = self._remember_kernel_context(msg, now)
         if self._oom_lines and now - self._oom_started_at > 15:
@@ -1072,12 +1078,6 @@ class JournalWatcher:
             if re.search(noise, msg, re.IGNORECASE):
                 return
 
-        # A JSON journal entry lets us prove that the diagnostic came from the
-        # kernel transport. Plain-mode input remains supported for older
-        # journalctl fallbacks, but a systemd/application entry containing the
-        # words "WARNING: CPU" cannot masquerade as a kernel event.
-        transport = str((entry or {}).get('_TRANSPORT', '') or '')
-        is_kernel_source = entry is None or syslog_id == 'kernel' or transport == 'kernel'
         diagnostic = self._kernel_diagnostic(msg) if is_kernel_source and not self._oom_lines else None
         if diagnostic:
             kind, process, component = diagnostic

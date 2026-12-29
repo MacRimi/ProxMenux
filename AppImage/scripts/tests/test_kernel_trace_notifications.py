@@ -3,6 +3,7 @@ import sys
 import unittest
 from pathlib import Path
 from queue import Empty, Queue
+from unittest.mock import patch
 
 
 SCRIPTS_DIR = Path(__file__).resolve().parents[1]
@@ -16,6 +17,9 @@ import notification_templates  # noqa: E402
 
 class KernelTraceNotificationTests(unittest.TestCase):
     def setUp(self):
+        hostname = patch.object(notification_events, "_hostname", return_value="lab")
+        hostname.start()
+        self.addCleanup(hostname.stop)
         self.queue = Queue()
         self.watcher = notification_events.JournalWatcher(self.queue)
 
@@ -61,6 +65,39 @@ class KernelTraceNotificationTests(unittest.TestCase):
         with self.assertRaises(Empty):
             self.queue.get_nowait()
 
+    def test_application_copies_do_not_start_an_oom_or_hide_the_next_kernel_warning(self):
+        warning = "WARNING: CPU: 0 PID: 99 Comm: example at example_fn+0x1/0x2"
+        for source in ("kernel", ""):
+            for transport in ("stdout", "syslog", "journal", ""):
+                with self.subTest(source=source, transport=transport):
+                    self._check("copied " + warning, syslog_id=source, transport=transport)
+                    self._check("copied kernel panic", syslog_id=source, transport=transport)
+                    self._check("copied task invoked oom-killer", syslog_id=source, transport=transport)
+                    self.assertTrue(self.queue.empty())
+                    self.assertEqual(self.watcher._oom_lines, [])
+        self._check(warning)
+        event = self.queue.get_nowait()
+        self.assertEqual(event.event_type, "kernel_warning")
+        self.assertNotIn("copied", event.data["_journal_context"])
+        self.assertTrue(self.queue.empty())
+
+    def test_a_real_kernel_oom_ignores_copied_lines_before_its_victim(self):
+        self._check("task invoked oom-killer", syslog_id="")
+        self._check("copied Out of memory: Killed process 101 (copy)", transport="stdout")
+        self.assertTrue(self.queue.empty())
+        self._check("Out of memory: Killed process 202 (actual)")
+        event = self.queue.get_nowait()
+        self.assertEqual(event.event_type, "system_problem")
+        self.assertEqual(event.entity_id, "oom_actual")
+        self.assertEqual(event.data["oom_analysis"]["victim_process"], "actual")
+        self.assertTrue(self.queue.empty())
+
+    def test_plain_fallback_and_systemd_notifications_still_work(self):
+        self.watcher._check_kernel_critical("INFO: task txg_sync:812 blocked for more than 120 seconds.", "", 6)
+        self.assertEqual(self.queue.get_nowait().event_type, "kernel_warning")
+        self._check("Out of memory", syslog_id="systemd", transport="journal")
+        self.assertEqual(self.queue.get_nowait().event_type, "system_problem")
+
     def test_blocked_task_is_identified(self):
         self._check("INFO: task txg_sync:812 blocked for more than 120 seconds.")
         event = self.queue.get_nowait()
@@ -71,7 +108,7 @@ class KernelTraceNotificationTests(unittest.TestCase):
     def test_event_is_visible_and_translated_in_every_monitor_locale(self):
         services = notification_templates.get_event_types_by_group()["services"]
         self.assertIn("kernel_warning", {item["type"] for item in services})
-        for locale in ("en", "es", "de", "fr", "it", "pt", "sk", "sv"):
+        for locale in ("en", "es", "de", "fr", "it", "pt", "ru", "sk", "sv"):
             messages = json.loads(
                 (APPIMAGE_DIR / "messages" / locale / "common.json").read_text(
                     encoding="utf-8"

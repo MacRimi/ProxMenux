@@ -84,6 +84,7 @@ PYTHON_FILES = (
     "AppImage/scripts/tests/test_journal_context_no_shell.py",
     "AppImage/scripts/tests/test_notification_delivery_dedup.py",
     "AppImage/scripts/tests/test_notification_evidence.py",
+    "AppImage/scripts/tests/test_kernel_trace_notifications.py",
     "AppImage/scripts/tests/test_ups_notification_budgets.py",
     "AppImage/scripts/tests/test_borg_destination_safety.py",
     "AppImage/scripts/tests/test_inspect_archive_safety.py",
