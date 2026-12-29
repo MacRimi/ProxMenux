@@ -982,18 +982,21 @@ async function verifyFilePreview() {
   await click(copyButton("same · 2026-01-02T03:04:05Z"))
   await waitFor("document.body.innerText.includes('The file matches the open version')")
   assert.equal(await evaluate(`${copyButton("Save")}.disabled`), true)
-  const selectFrom = index => evaluate(`(() => {
-    const field = ${draft}.closest('[role=dialog]').querySelector('select')
-    field.selectedIndex = ${index}
-    field.dispatchEvent(new Event('change', { bubbles: true }))
-  })()`)
-  await selectFrom(2)
+  const selectFrom = async choice => {
+    const field = `${draft}.closest('[role=dialog]').querySelector('[role=combobox]')`
+    await evaluate(`(${field}).dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))`)
+    const item = `[...document.querySelectorAll('[role=option]')].find(item => item.textContent.trim() === ${JSON.stringify(choice)})`
+    await waitFor(`Boolean(${item})`)
+    await click(item)
+    await waitFor(`${field}.getAttribute('data-state') === 'closed'`)
+  }
+  await selectFrom("same:backup/ct/100/2026-01-02T03:04:05Z")
   await waitFor(`${copyButton("same · 2026-01-02T03:04:05Z")}.disabled`)
   await click(snapshot)
   await waitFor(`${comparison}?.textContent.includes("-1 initial") && ${comparison}?.textContent.includes("+1 updated")`)
   assert.equal(await evaluate(`${draft}.value`), "initial\n")
   assert.equal(await evaluate(`${copyButton("Save")}.disabled`), true)
-  await selectFrom(0)
+  await selectFrom("Current settings")
   await waitFor(`!${comparison}`)
   await click(snapshot)
   await waitFor(`${comparison}?.textContent.includes("updated")`)

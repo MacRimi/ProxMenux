@@ -5,6 +5,7 @@ import { useT } from "@/lib/i18n/provider"
 import { fetchApi } from "../lib/api-config"
 import type { GuestBackup } from "../lib/guest-backup-archives"
 import { copyChanges } from "../lib/lxc-file-search"
+import { OptionSelect } from "./option-select"
 import { Button } from "./ui/button"
 
 export const PbsInstance = createContext<{ instance: string, created?: number } | undefined>(undefined)
@@ -81,18 +82,15 @@ export function PbsPreview({ vmid, path, text, onLoad }: {
     {status === "failed" && <p role="alert">{t("vmLxc.files.pbsError")}</p>}
     {status === "same" && <p role="status">{t("vmLxc.files.pbsSame")}</p>}
     {backups && (backups.length ? <>
-      {backups.length > 1 && <label className="block text-sm">
-        {t("vmLxc.backups.compareFrom")}
-        <select className="ml-1 max-w-full rounded border bg-card p-1" value={from} disabled={status === "busy"}
-          onChange={event => {
-            setFrom(event.target.value)
-            setPair(undefined)
-            setStatus(undefined)
-          }}>
-          <option value="">{t("vmLxc.backups.compareCurrent")}</option>
-          {backups.map(({ volid }) => <option key={volid} value={volid}>{volid}</option>)}
-        </select>
-      </label>}
+      {backups.length > 1 && <OptionSelect ariaLabel={t("vmLxc.backups.compareFrom")} value={from}
+        className="max-w-full bg-background" disabled={status === "busy"}
+        onChange={value => {
+          setFrom(value)
+          setPair(undefined)
+          setStatus(undefined)
+        }}
+        options={[{ value: "", label: t("vmLxc.backups.compareCurrent") },
+          ...backups.map(({ volid }) => ({ value: volid, label: volid }))]} />}
       <p className="text-sm text-muted-foreground">{t(from ? "vmLxc.files.pbsPair" : "vmLxc.files.pbsHint")}</p>
       <div className="flex max-h-36 flex-wrap gap-1 overflow-y-auto">
         {backups.map(({ storage, volid }) => <Button key={volid} size="sm" variant="outline"
