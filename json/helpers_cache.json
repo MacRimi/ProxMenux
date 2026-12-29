@@ -326,8 +326,8 @@
     "config_path": "",
     "repository": "",
     "version": "",
-    "last_update_commit": "https://github.com/community-scripts/ProxmoxVE/pull/19494",
-    "script_updated": "2026-12-19 00:00:00.000Z",
+    "last_update_commit": "https://github.com/community-scripts/ProxmoxVE/pull/19515",
+    "script_updated": "2026-12-29 00:00:00.000Z",
     "os": "debian",
     "resources": {
       "cpu": 0,
@@ -4342,7 +4342,7 @@
     ],
     "config_path": "",
     "repository": "https://github.com/teelur/budget-board",
-    "version": "v3.9.5",
+    "version": "v3.9.6",
     "last_update_commit": "https://github.com/community-scripts/ProxmoxVE/pull/19564",
     "script_updated": "2026-12-22 00:00:00.000Z",
     "os": "debian",
@@ -4490,7 +4490,7 @@
     ],
     "config_path": "",
     "repository": "https://github.com/bulwarkmail/webmail",
-    "version": "1.26.2",
+    "version": "1.26.3",
     "last_update_commit": "https://github.com/community-scripts/ProxmoxVE/pull/19496",
     "script_updated": "2026-12-20 00:00:00.000Z",
     "os": "debian",
@@ -6224,7 +6224,7 @@
     ],
     "config_path": "",
     "repository": "https://github.com/ClickHouse/ClickHouse",
-    "version": "v26.8.79.8-lts",
+    "version": "v26.3.87.14-lts",
     "last_update_commit": "https://github.com/community-scripts/ProxmoxVE/pull/17585",
     "script_updated": "2026-09-29 00:00:00.000Z",
     "default_credentials": {
@@ -6951,8 +6951,8 @@
     "config_path": "",
     "repository": "https://github.com/cooklang/cookcli",
     "version": "v0.44.0",
-    "last_update_commit": "https://github.com/community-scripts/ProxmoxVE/pull/19496",
-    "script_updated": "2026-12-20 00:00:00.000Z",
+    "last_update_commit": "https://github.com/community-scripts/ProxmoxVE/pull/19672",
+    "script_updated": "2026-12-29 00:00:00.000Z",
     "os": "debian",
     "resources": {
       "cpu": 1,
@@ -10132,7 +10132,7 @@
     ],
     "config_path": "",
     "repository": "https://github.com/tianma-if/edgeever",
-    "version": "v2.77.0",
+    "version": "v2.80.0",
     "last_update_commit": "https://github.com/community-scripts/ProxmoxVE/pull/19496",
     "script_updated": "2026-12-20 00:00:00.000Z",
     "default_credentials": {
@@ -10529,7 +10529,7 @@
     ],
     "config_path": "",
     "repository": "https://github.com/ente-io/ente",
-    "version": "ente-cli-v0.4.10",
+    "version": "photos-v1.3.73",
     "last_update_commit": "https://github.com/community-scripts/DevScripts/pull/2815",
     "script_updated": "2026-08-06 00:00:00.000Z",
     "os": "debian",
@@ -10818,7 +10818,7 @@
     ],
     "config_path": "",
     "repository": "https://github.com/ether/etherpad",
-    "version": "v3.4.0",
+    "version": "v3.5.0",
     "last_update_commit": "https://github.com/community-scripts/ProxmoxVE/pull/19496",
     "script_updated": "2026-12-20 00:00:00.000Z",
     "os": "debian",
@@ -10957,7 +10957,7 @@
     ],
     "config_path": "",
     "repository": "https://github.com/evolution-foundation/evolution-api",
-    "version": "2.3.8",
+    "version": "2.4.0",
     "last_update_commit": "https://github.com/community-scripts/DevScripts/commit/48f4f8e3a9b819de7cac07e81f56cdeb61b30407",
     "script_updated": "2026-11-13 00:00:00.000Z",
     "os": "debian",
@@ -11907,7 +11907,7 @@
     ],
     "config_path": "",
     "repository": "https://github.com/firefly-iii/firefly-iii",
-    "version": "v6.7.24",
+    "version": "v6.7.25",
     "last_update_commit": "https://github.com/community-scripts/ProxmoxVE/pull/19546",
     "script_updated": "2026-12-23 00:00:00.000Z",
     "os": "debian",
@@ -12568,7 +12568,7 @@
     ],
     "config_path": "",
     "repository": "https://github.com/fluxerapp/fluxer",
-    "version": "fluxer-release@2026.1223.200053",
+    "version": "fluxer-release@2026.1229.53243",
     "last_update_commit": "https://github.com/community-scripts/ProxmoxVE/pull/19496",
     "script_updated": "2026-12-20 00:00:00.000Z",
     "os": "debian",
@@ -16465,7 +16465,7 @@
     ],
     "config_path": "",
     "repository": "https://github.com/Homebrew/brew",
-    "version": "7.0.22",
+    "version": "7.0.23",
     "last_update_commit": "https://github.com/community-scripts/ProxmoxVE/pull/18424",
     "script_updated": "2026-11-03 00:00:00.000Z",
     "os": "debian",
@@ -16945,8 +16945,8 @@
     "config_path": "",
     "repository": "",
     "version": "",
-    "last_update_commit": "https://github.com/community-scripts/ProxmoxVE/pull/19494",
-    "script_updated": "2026-12-19 00:00:00.000Z",
+    "last_update_commit": "https://github.com/community-scripts/ProxmoxVE/pull/19521",
+    "script_updated": "2026-12-29 00:00:00.000Z",
     "os": "debian",
     "resources": {
       "cpu": 0,
@@ -17693,8 +17693,8 @@
     "config_path": "",
     "repository": "https://github.com/iv-org/invidious",
     "version": "v2.20261114.0",
-    "last_update_commit": "https://github.com/community-scripts/ProxmoxVE/pull/19496",
-    "script_updated": "2026-12-20 00:00:00.000Z",
+    "last_update_commit": "https://github.com/community-scripts/ProxmoxVE/pull/19663",
+    "script_updated": "2026-12-29 00:00:00.000Z",
     "os": "debian",
     "resources": {
       "cpu": 2,
@@ -18116,7 +18116,7 @@
     ],
     "config_path": "",
     "repository": "https://github.com/Jackett/Jackett",
-    "version": "v0.25.307",
+    "version": "v0.25.350",
     "last_update_commit": "https://github.com/community-scripts/ProxmoxVE/pull/19494",
     "script_updated": "2026-12-19 00:00:00.000Z",
     "os": "debian",
@@ -23650,7 +23650,7 @@
     ],
     "config_path": "",
     "repository": "https://github.com/inovector/mixpost",
-    "version": "3.0.1",
+    "version": "3.0.2",
     "last_update_commit": "4324fdd4ccf365eeaded703061e0707cd1de3954",
     "script_updated": "2026-12-26 00:00:00.000Z",
     "os": "debian",
@@ -24520,7 +24520,7 @@
     "os": "debian",
     "resources": {
       "cpu": 1,
-      "ram": 1024,
+      "ram": 2048,
       "hdd": 4,
       "os": "debian",
       "version": "13"
@@ -24794,7 +24794,7 @@
     ],
     "config_path": "",
     "repository": "https://github.com/netdata/netdata",
-    "version": "v2.13.1",
+    "version": "v2.13.2",
     "last_update_commit": "https://github.com/community-scripts/ProxmoxVE/pull/19494",
     "script_updated": "2026-12-19 00:00:00.000Z",
     "os": "debian",
@@ -29578,7 +29578,7 @@
     ],
     "config_path": "",
     "repository": "https://github.com/pglombardo/PasswordPusher",
-    "version": "v2.20.5",
+    "version": "v2.21.0",
     "last_update_commit": "https://github.com/community-scripts/ProxmoxVE/pull/19496",
     "script_updated": "2026-12-20 00:00:00.000Z",
     "os": "debian",
@@ -29668,7 +29668,7 @@
     ],
     "config_path": "",
     "repository": "https://github.com/Paymenter/Paymenter",
-    "version": "v1.6.1",
+    "version": "v1.6.2",
     "last_update_commit": "https://github.com/community-scripts/ProxmoxVE/pull/18572",
     "script_updated": "2026-11-09 00:00:00.000Z",
     "default_credentials": {
@@ -31048,7 +31048,7 @@
     ],
     "config_path": "",
     "repository": "https://github.com/home-assistant/core",
-    "version": "2026.12.3",
+    "version": "2026.12.4",
     "last_update_commit": "https://github.com/community-scripts/ProxmoxVE/pull/19494",
     "script_updated": "2026-12-19 00:00:00.000Z",
     "os": "debian",
@@ -32713,7 +32713,7 @@
   {
     "name": "PVE-UPS",
     "slug": "pve-ups",
-    "desc": "PVE-UPS is a web-based UPS shutdown appliance for Proxmox VE. It monitors UPS devices via SNMP (RFC 1628 or vendor MIB) or NUT and automatically shuts down Proxmox hosts during power outages, replacing vendor-locked solutions like APC PowerChute.",
+    "desc": "PVE-UPS is a web-based UPS shutdown appliance. It monitors UPS devices via SNMP, NUT  or apcupsd and automatically shuts down Proxmox VE- or Proxmox Backup-hosts during power outages, replacing vendor-locked solutions like APC PowerChute. Shutting down any SSH-target is supported as well, so not only suitable for Proxmox.\nWith focus on Proxmox VE cluster-specific shutdown-options are available as well.",
     "script": "ct/pve-ups.sh",
     "script_url": "https://raw.githubusercontent.com/community-scripts/ProxmoxVE/main/ct/pve-ups.sh",
     "script_url_mirror": "https://git.community-scripts.org/community-scripts/ProxmoxVE/raw/branch/main/ct/pve-ups.sh",
@@ -32728,7 +32728,7 @@
       "Monitoring & Analytics"
     ],
     "notes": [
-      "Requires a UPS with an SNMP network card (RFC 1628 or a vendor MIB such as APC PowerNet) or a reachable NUT server on TCP port 3493."
+      "Requires a UPS with an SNMP network card (RFC 1628 or a vendor MIB such as APC PowerNet) or a reachable NUT server on TCP port 3493. Existing apcupsd-installations are supported as well."
     ],
     "warnings": [
       "Set a password and configure your Proxmox API token (requires Sys.PowerMgmt privilege) through the first-access setup wizard at http://CT-IP:8080."
@@ -35987,7 +35987,7 @@
     ],
     "config_path": "",
     "repository": "https://github.com/SigNoz/signoz",
-    "version": "v0.157.2",
+    "version": "v0.158.0",
     "last_update_commit": "https://github.com/community-scripts/ProxmoxVE/pull/18572",
     "script_updated": "2026-11-09 00:00:00.000Z",
     "os": "debian",
@@ -41180,7 +41180,7 @@
     "os": "debian",
     "resources": {
       "cpu": 2,
-      "ram": 512,
+      "ram": 2048,
       "hdd": 8,
       "os": "Debian",
       "version": "13"
@@ -42210,6 +42210,54 @@
       "version": "13"
     },
     "method_config_path": "/opt/vane_data/config.json",
+    "logo_dark": ""
+  },
+  {
+    "name": "VaulTLS",
+    "slug": "vaultls",
+    "desc": "VaulTLS manages mTLS client and server certificates for a home lab from one web interface. It runs its own TLS and SSH certificate authorities, tracks expiry with mail reminders, publishes CRLs, and can act as an ACME CA for clients like Traefik or acme.sh.",
+    "script": "ct/vaultls.sh",
+    "script_url": "https://raw.githubusercontent.com/community-scripts/ProxmoxVE/main/ct/vaultls.sh",
+    "script_url_mirror": "https://git.community-scripts.org/community-scripts/ProxmoxVE/raw/branch/main/ct/vaultls.sh",
+    "type": "lxc",
+    "type_id": "nm9bra8mzye2scg",
+    "categories": [
+      "scriptcat00006"
+    ],
+    "category_names": [
+      "Authentication & Security"
+    ],
+    "notes": [
+      "Open https://<IP> and accept the self-signed certificate; the first visit creates the admin account and the root CA."
+    ],
+    "warnings": [
+      "Until that setup is done, anyone who reaches the page can claim the admin account."
+    ],
+    "port": 443,
+    "website": "https://github.com/7ritn/VaulTLS",
+    "documentation": "https://github.com/7ritn/VaulTLS#readme",
+    "logo": "https://cdn.jsdelivr.net/gh/selfhst/icons@main/webp/vaultls.webp",
+    "updateable": true,
+    "privileged": false,
+    "has_arm": false,
+    "is_dev": true,
+    "execute_in": [
+      "lxc"
+    ],
+    "config_path": "",
+    "repository": "https://github.com/7ritn/VaulTLS",
+    "version": "v1.5.0",
+    "last_update_commit": "a456a4d01092b08823706f132496bc0e39391938",
+    "script_updated": "2026-12-29 00:00:00.000Z",
+    "os": "debian",
+    "resources": {
+      "cpu": 2,
+      "ram": 3072,
+      "hdd": 6,
+      "os": "Debian",
+      "version": "13"
+    },
+    "method_config_path": "/opt/vaultls_data/.env",
     "logo_dark": ""
   },
   {
@@ -43784,7 +43832,7 @@
     ],
     "config_path": "",
     "repository": "https://github.com/windmill-labs/windmill",
-    "version": "v1.921.2",
+    "version": "v1.922.1",
     "last_update_commit": "https://github.com/community-scripts/ProxmoxVE/pull/19496",
     "script_updated": "2026-12-20 00:00:00.000Z",
     "default_credentials": {
@@ -44753,7 +44801,7 @@
     ],
     "config_path": "",
     "repository": "https://github.com/ulsklyc/yuvomi",
-    "version": "v2.103.0",
+    "version": "v2.104.0",
     "last_update_commit": "https://github.com/community-scripts/ProxmoxVE/pull/19496",
     "script_updated": "2026-12-20 00:00:00.000Z",
     "os": "debian",
