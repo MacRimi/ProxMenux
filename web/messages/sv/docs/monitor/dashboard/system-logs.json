@@ -1,21 +1,21 @@
 {
   "meta": {
     "title": "ProxMenux Monitor — Översikt: Systemloggar | ProxMenux-dokumentation",
-    "description": "fliken System Logs konsoliderar tre källor i en skärm: live journalctl med filter och nedladdning, Proxmox aktivitetshistorik (UPID) och meddelandelogg - allt sökbart, filtrerat genom svårighetsgrad / tidsintervall och nedladdningsbart som textpaket."
+    "description": "Filtrera systemloggen och Proxmox-händelser, exportera träffarna och granska säkerhetskopior och aviseringar."
   },
   "header": {
     "title": "Översikt: Systemloggar",
-    "description": "Tre underflikar i samma vy: systemjournalen (journalctl med filter), Proxmox uppgiftshistorik och aviseringsloggen. Alla tre kan sökas, filtreras och laddas ner som textpaket.",
+    "description": "Filtrera systemloggen och Proxmox-händelser, exportera träffarna och granska säkerhetskopior och aviseringar.",
     "section": "ProxMenux Monitor Dashboard"
   },
   "readOnly": {
     "title": "Read-only av design",
-    "body": "Den här fliken ändrar inga loggfiler. Filtren finns i URL:en eller gränssnittets tillstånd och nedladdningar skapas på servern. Översikten raderar aldrig loggposter. För loggunderhåll använder du <code>journalctl --vacuum-time=&lt;N&gt;</code> eller <code>logrotate</code> på värden."
+    "body": "Den här fliken ändrar inga loggfiler. Översikten raderar aldrig loggposter. För loggunderhåll använder du <code>journalctl --vacuum-time=&lt;N&gt;</code> eller <code>logrotate</code> på värden."
   },
   "topRow": {
     "heading": "Övre raden: fyra räknare",
     "items": [
-      "<strong>Totalt antal poster</strong> — antal loggposter i det aktiva filtrets tidsintervall.",
+      "<strong>Totalt antal poster</strong> — De tre första korten omfattar hela loggen för den valda perioden efter att undantagen har tillämpats. Varje meddelande räknas en gång, även om det tar flera rader. Ett streck (—) betyder att antalet saknas.",
       "<strong>Fel</strong> — antal poster med allvarlighetsgrad ≤ 3 (<code>err</code> / <code>crit</code> / <code>alert</code> / <code>emerg</code>).",
       "<strong>Varningar</strong> — antal poster med allvarlighetsgrad 4 (<code>warning</code>).",
       "<strong>Säkerhetskopieringar</strong>: antal säkerhetskopieringsarkiv på de konfigurerade lagringarna för säkerhetskopiering."
@@ -24,17 +24,18 @@
   "subtabs": {
     "heading": "Tre underflikar",
     "logsTitle": "Loggar",
-    "logsIntro": "Systemjournalen hämtas på servern med <code>journalctl</code>. Följande filter finns i verktygsfältet:",
+    "logsIntro": "Tabellen visar upp till 10 000 av de senaste loggposterna och upp till 50 Proxmox-händelser. Sökning och filtrering efter nivå och tjänst sker i webbläsaren utan att ändra antalen på korten.",
     "logsFilters": [
       "<strong>Level</strong>: Alla nivåer, Fel, Varning eller Info.",
       "<strong>Time range</strong>: 1 dag / 3 dagar / 1 vecka / 2 veckor / 1 månad, eller ett eget antal dagar (upp till 90).",
       "<strong>Fritextsökning</strong>: skiftlägesokänslig delsträng över meddelande, tjänst, PID, värdnamn och enhet, tillämpad i webbläsaren.",
-      "<strong>Service filter</strong>: begränsa till en tjänst (journalens <code>SYSLOG_IDENTIFIER</code>)."
+      "<strong>Filtrera efter tjänst</strong> — Tjänstens namn hämtas från <code>SYSLOG_IDENTIFIER</code> eller i andra hand från <code>_SYSTEMD_UNIT</code>. Om båda saknas används <code>system</code>.",
+      "<strong>Dölj poster som innehåller…</strong> — Ange text här eller i loggpostens detaljer för att dölja matchande meddelanden oavsett stora och små bokstäver. Webbläsaren sparar varje undantag tills du tar bort dess etikett."
     ],
-    "logsRowsAfter": "Varje rad visar tidsstämpel, svårighetsgrad, källenhet och meddelandet. Långa meddelanden kollapsar med en \"visa mer\" växel. Den är <strong>Ladda ner</strong> Åtgärder buntar det aktuella filtret i en enda <code>.txt</code> fil via <code>GET /api/logs/download</code> - användbar när du vill dela en bit av tidskrift med någon.",
+    "logsRowsAfter": "Med <strong>Exportera loggar</strong> skapar webbläsaren en TXT-fil med alla filtrerade rader, även de som ännu inte visas.",
     "logDetailsModalTitle": "Dialogrutan Loggdetaljer",
-    "logDetailsBody": "Ett klick på en rad öppnar dialogrutan <strong>Loggdetaljer</strong> med alla strukturerade fält som journald fångade för posten, samma vy som <code>journalctl --output=verbose</code> på värden.",
-    "logDetailsImageCaption": "Loggdetaljer — alla strukturerade journald-fält för posten, med hela det oförkortade meddelandet längst ner. Användbart för cron- och tjänsteloggar där den körda kommandoraden är viktig.",
+    "logDetailsBody": "Välj en loggpost för att se fälten som <code>/api/logs</code> returnerar. För Proxmox-uppgifter öppnas händelsedetaljerna i ett eget fönster.",
+    "logDetailsImageCaption": "Loggpost med hela meddelandet och ett fält för att dölja liknande poster.",
     "fieldsIntro": "Fält som visas:",
     "fields": [
       "<strong>Level</strong> - färgad svårighetsgrad (INFO / WARNING / ERROR / CRITICAL).",
@@ -61,14 +62,24 @@
     "headerSource": "Källa",
     "rows": [
       {
-        "subtab": "Loggar (livefilter)",
+        "subtab": "Systemlogg",
         "endpoint": "/api/logs",
-        "source": "Fliken hämtar <code>/api/logs?since_days=N</code>; filter för nivå, tjänst och text tillämpas i webbläsaren. API:et tar även emot <code>priority</code> och <code>service</code>, som fliken ännu inte använder."
+        "source": "De senaste posterna för den valda perioden efter att undantagen har tillämpats."
       },
       {
-        "subtab": "Ladda ner",
+        "subtab": "Antal loggposter",
+        "endpoint": "/api/logs/counts",
+        "source": "Hela perioden med samma undantag. Proxmox-händelser räknas inte med."
+      },
+      {
+        "subtab": "Proxmox-händelser",
+        "endpoint": "/api/events",
+        "source": "De senaste åtgärderna under den valda perioden."
+      },
+      {
+        "subtab": "Direkt nedladdning",
         "endpoint": "/api/logs/download",
-        "source": "Samma fråga, returnerad som oformaterad text för grep / less."
+        "source": "Separat nedladdning av loggen som ren text. Webbläsaren exporterar tabellen."
       },
       {
         "subtab": "Säkerhetskopieringar",
@@ -86,9 +97,9 @@
         "source": "<code>journalctl --grep</code> över Proxmox-enheter, <code>/etc/pve/notifications.cfg</code> och säkerhetskopieringsuppgifter från <code>pvesh get /cluster/tasks</code>."
       }
     ],
-    "apiIntro": "Både livefiltret och nedladdningarna kan också nås via API:",
-    "codeComment1": "# Fel och allvarligare händelser från den senaste timmen med ett sökord",
-    "codeComment2": "# Ladda ner hela journalen från de senaste 6 timmarna som oformaterad text",
+    "apiIntro": "Exempel på direkta API-anrop",
+    "codeComment1": "# Fel och allvarligare meddelanden från det senaste dygnet",
+    "codeComment2": "# Hämta de senaste sex timmarna av loggen som ren text",
     "codeComment3": "# Slå upp hela utdata för en viss uppgift med dess UPID"
   },
   "whereNext": {

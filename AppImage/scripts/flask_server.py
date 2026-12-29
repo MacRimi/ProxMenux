@@ -13033,62 +13033,20 @@ def api_node_metrics():
 @app.route('/api/logs/counts', methods=['GET'])
 @require_auth
 def api_logs_counts():
-    """Return exact total / errors / warnings / info counts for a
-    date range, without loading the actual log entries.
+    """Count the full range, independently of the 10,000-entry viewer limit."""
+    import log_exclusions
 
-    Used by the dashboard so the "Total Entries / Errors / Warnings"
-    cards reflect the REAL counts on the host even when /api/logs
-    only loads the first 10 000 entries (cap-for-performance).
-
-    Implementation: three `journalctl --quiet ... | wc -l` calls, one
-    per priority bucket. Each runs in well under a second even on a
-    busy host because there's no JSON output and no per-entry parsing.
-    """
+    days = log_exclusions.range_days(request.args.get('since_days', '1'))
+    # Short output wraps multiline messages. JSON emits one record per entry.
+    excluded = log_exclusions.grep_arguments(request.args.getlist('exclude'))
+    command = ['journalctl', '--quiet', '--no-pager', '--since', f'{days} days ago',
+               '--output=json', '--output-fields=PRIORITY'] + excluded
     try:
-        since_days = request.args.get('since_days', '1')
-        try:
-            days = max(1, min(int(since_days), 90))
-        except (TypeError, ValueError):
-            days = 1
-
-        import log_exclusions
-        excluded = log_exclusions.grep_arguments(request.args.getlist('exclude'))
-
-        def _count(extra_args):
-            cmd = ['journalctl', '--quiet', '--no-pager',
-                   '--since', f'{days} days ago'] + extra_args + excluded
-            try:
-                out = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
-                if out.returncode != 0:
-                    return 0
-                # `journalctl --quiet` emits one line per entry; the
-                # trailing newline produces an extra empty split, so
-                # filter it.
-                return sum(1 for ln in out.stdout.split('\n') if ln)
-            except (subprocess.TimeoutExpired, OSError):
-                return 0
-
-        total = _count([])
-        errors = _count(['-p', '0..3'])      # emerg..err
-        warnings = _count(['-p', '4..4'])    # warning only
-        info = max(0, total - errors - warnings)
-
-        return jsonify({
-            'since_days': days,
-            'total': total,
-            'errors': errors,
-            'warnings': warnings,
-            'info': info,
-        })
-    except Exception as e:
-        return jsonify({
-            'error': f'Unable to compute log counts: {str(e)}',
-            'since_days': 1,
-            'total': 0,
-            'errors': 0,
-            'warnings': 0,
-            'info': 0,
-        })
+        counts = log_exclusions.count_entries(command)
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return jsonify({'error': 'Unable to compute log counts', 'since_days': days,
+                        'total': 0, 'errors': 0, 'warnings': 0, 'info': 0})
+    return jsonify({'since_days': days, **counts})
 
 
 @app.route('/api/logs', methods=['GET'])
@@ -13105,6 +13063,8 @@ def api_logs():
     to show accurate Total/Errors/Warnings cards and a "Load more"
     button when the user reaches the bottom of the loaded slice.
     """
+    import log_exclusions
+
     MAX_ENTRIES = 10000
     try:
         limit = request.args.get('limit', '200')
@@ -13112,21 +13072,11 @@ def api_logs():
         service = request.args.get('service', None)
         since_days = request.args.get('since_days', None)
 
-        if since_days:
-            try:
-                days = int(since_days)
-                # Cap at 90 days to prevent excessive queries
-                days = min(days, 90)
-                # Both `--since` AND `-n MAX_ENTRIES`: the date range
-                # bounds the query, and -n caps how many of those are
-                # actually returned to the client. journalctl applies
-                # -n to the END of the matching range, so we get the
-                # most-recent entries within the window. Without -n a
-                # 438k-entry day produced a 50 MB JSON response.
-                cmd = ['journalctl', '--since', f'{days} days ago', '-n', str(MAX_ENTRIES),
-                       '--output', 'json', '--no-pager']
-            except ValueError:
-                cmd = ['journalctl', '-n', limit, '--output', 'json', '--no-pager']
+        if since_days is not None:
+            days = log_exclusions.range_days(since_days)
+            # Bound the range and return the most recent slice to the client.
+            cmd = ['journalctl', '--since', f'{days} days ago', '-n', str(MAX_ENTRIES),
+                   '--output', 'json', '--no-pager']
         else:
             # Cap the user-supplied limit too — a misbehaving client
             # could ask for limit=1000000 otherwise.
@@ -13145,11 +13095,10 @@ def api_logs():
         service_filter = service
 
         # Longer timeout for date-range queries which may return many entries
-        query_timeout = 120 if since_days else 30
+        query_timeout = 120 if since_days is not None else 30
 
         # Messages the viewer excludes are left out by journalctl, so the
         # entries returned are the newest of the ones shown (#781).
-        import log_exclusions
         excluded = log_exclusions.grep_arguments(request.args.getlist('exclude'))
         if excluded and '--since' in cmd:
             # journalctl gives nothing for --since with -n and --grep: the

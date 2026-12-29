@@ -1,21 +1,21 @@
 {
   "meta": {
     "title": "ProxMenux Monitor — Panel: Systémové záznamy | Dokumentácia ProxMenux",
-    "description": "Záložka System Logs konsoliduje tri zdroje do jednej obrazovky: živé journalctl s filtrami a downloadom, História úloh Proxmox (UPIDs) a oznamovací protokol, všetky vyhľadávateľné, filtrovateľné podľa závažnosti / časového rozsahu, a sťahovanie ako textové zväzky."
+    "description": "Filtrujte systémový denník a udalosti Proxmoxu, exportujte výsledky a prezrite si zálohy a oznámenia."
   },
   "header": {
     "title": "Panel: Systémové záznamy",
-    "description": "Tri podkarty na jednej obrazovke: systémový žurnál (journalctl s filtrami), história úloh Proxmox a záznam oznámení. Vo všetkých možno vyhľadávať, filtrovať a sťahovať údaje ako textové balíky.",
+    "description": "Filtrujte systémový denník a udalosti Proxmoxu, exportujte výsledky a prezrite si zálohy a oznámenia.",
     "section": "ProxMenux Monitor · Prehľad"
   },
   "readOnly": {
     "title": "Len na čítanie podľa návrhu",
-    "body": "Táto karta nemení súbory záznamov. Filtre sa uchovávajú v URL alebo stave rozhrania a súbory na stiahnutie pripravuje server. Panel nikdy neodstraňuje záznamy; na ich údržbu použite na hostiteľovi <code>journalctl --vacuum-time=&lt;N&gt;</code> alebo <code>logrotate</code>."
+    "body": "Táto karta nemení súbory záznamov. Panel nikdy neodstraňuje záznamy. Na ich údržbu použite na hostiteľovi <code>journalctl --vacuum-time=&lt;N&gt;</code> alebo <code>logrotate</code>."
   },
   "topRow": {
     "heading": "Horný riadok: štyri počítadlá",
     "items": [
-      "<strong>Celkový počet záznamov</strong> — počet položiek v časovom rozsahu aktívneho filtra.",
+      "<strong>Všetky záznamy</strong> — Prvé tri karty zahŕňajú celý denník za zvolené obdobie po uplatnení vylúčení. Každá správa sa počíta raz, aj keď má viac riadkov. Pomlčka (—) znamená, že počet nie je k dispozícii.",
       "<strong>Chyby</strong> — počet záznamov so závažnosťou ≤ 3 (<code>err</code> / <code>crit</code> / <code>alert</code> / <code>emerg</code>).",
       "<strong>Upozornenia</strong> — počet záznamov so závažnosťou 4 (<code>warning</code>).",
       "<strong>Zálohy</strong>: počet záložných archívov na nastavených úložiskách záloh."
@@ -24,17 +24,18 @@
   "subtabs": {
     "heading": "Tri podkarty",
     "logsTitle": "Logy",
-    "logsIntro": "Systémový žurnál, ktorý server načítava cez <code>journalctl</code>. Na paneli nástrojov sú tieto filtre:",
+    "logsIntro": "Tabuľka obsahuje najviac 10 000 najnovších záznamov denníka a najviac 50 udalostí Proxmoxu. Vyhľadávanie a filtre podľa úrovne a služby fungujú v prehliadači a nemenia počty na kartách.",
     "logsFilters": [
       "<strong>Úroveň</strong>: Všetky úrovne, Chyba, Upozornenie alebo Info.",
       "<strong>Časový rozsah</strong>: 1 deň / 3 dni / 1 týždeň / 2 týždne / 1 mesiac alebo vlastný počet dní (do 90).",
       "<strong>Voľné vyhľadávanie textu</strong>: podreťazec bez rozlišovania veľkosti písmen v správe, službe, PID, názve hostiteľa a jednotke, uplatnený v prehliadači.",
-      "<strong>Filter služby</strong>: obmedzí výsledky na jednu službu (<code>SYSLOG_IDENTIFIER</code> denníka)."
+      "<strong>Filtrovať podľa služby</strong> — Názov služby sa preberá z poľa <code>SYSLOG_IDENTIFIER</code> alebo, ak chýba, z poľa <code>_SYSTEMD_UNIT</code>. Ak chýbajú obe hodnoty, použije sa <code>system</code>.",
+      "<strong>Skryť záznamy, ktoré obsahujú…</strong> — Sem alebo do podrobností záznamu zadajte text, ktorý chcete skryť. Prehliadač skryje zodpovedajúce správy bez ohľadu na veľkosť písmen a výnimku si zapamätá, kým neodstránite jej štítok."
     ],
-    "logsRowsAfter": "Každý riadok zobrazuje časovú pečiatku, označenie závažnosti, zdrojovú jednotku a správu. Dlhé správy sa zbalia s prepínačom „zobraziť viac“. Akcia <strong>Stiahnuť</strong> vytvorí z aktuálneho filtra jeden súbor <code>.txt</code> cez <code>GET /api/logs/download</code>, vhodný na zdieľanie časti žurnálu s ďalšou osobou.",
+    "logsRowsAfter": "Po kliknutí na <strong>Exportovať záznamy</strong> prehliadač vytvorí súbor TXT so všetkými filtrovanými riadkami vrátane tých, ktoré ešte nie sú zobrazené.",
     "logDetailsModalTitle": "Okno Podrobnosti záznamu",
-    "logDetailsBody": "Kliknutie na riadok otvorí okno <strong>Podrobnosti záznamu</strong> so všetkými štruktúrovanými poľami, ktoré journald zachytil pre danú položku, rovnako ako príkaz <code>journalctl --output=verbose</code> na hostiteľovi.",
-    "logDetailsImageCaption": "Podrobnosti záznamu — všetky štruktúrované polia danej položky journald a dole úplná neskrátená správa. Užitočné pri záznamoch cron a služieb, kde záleží na vykonanom príkaze.",
+    "logDetailsBody": "Výberom záznamu denníka zobrazíte polia, ktoré vracia <code>/api/logs</code>. Pri úlohách Proxmoxu sa podrobnosti udalosti otvoria v samostatnom okne.",
+    "logDetailsImageCaption": "Záznam denníka s celou správou a poľom na skrytie podobných záznamov.",
     "fieldsIntro": "Zobrazené polia:",
     "fields": [
       "<strong>Úroveň</strong> — farebné označenie závažnosti (INFO / WARNING / ERROR / CRITICAL).",
@@ -61,14 +62,24 @@
     "headerSource": "Zdroj",
     "rows": [
       {
-        "subtab": "Záznamy (živý filter)",
+        "subtab": "Denník",
         "endpoint": "/api/logs",
-        "source": "Karta načíta <code>/api/logs?since_days=N</code>; filtre úrovne, služby a textu sa uplatňujú v prehliadači. API prijíma aj <code>priority</code> a <code>service</code>, ktoré karta zatiaľ nepoužíva."
+        "source": "Najnovšie záznamy za zvolené obdobie po uplatnení vylúčení."
       },
       {
-        "subtab": "Stiahnuť",
+        "subtab": "Počty záznamov",
+        "endpoint": "/api/logs/counts",
+        "source": "Celé obdobie s rovnakými vylúčeniami. Udalosti Proxmoxu sa nezapočítavajú."
+      },
+      {
+        "subtab": "Udalosti Proxmoxu",
+        "endpoint": "/api/events",
+        "source": "Najnovšie úlohy za zvolené obdobie."
+      },
+      {
+        "subtab": "Priame stiahnutie",
         "endpoint": "/api/logs/download",
-        "source": "Rovnaký dotaz, vrátený ako obyčajný text pre grep / less."
+        "source": "Samostatné stiahnutie denníka ako obyčajného textu. Tabuľku exportuje prehliadač."
       },
       {
         "subtab": "Zálohy",
@@ -86,9 +97,9 @@
         "source": "<code>journalctl --grep</code> nad jednotkami Proxmox, <code>/etc/pve/notifications.cfg</code> a úlohy zálohovania z <code>pvesh get /cluster/tasks</code>."
       }
     ],
-    "apiIntro": "Živý filter aj sťahovanie sú dostupné cez API:",
-    "codeComment1": "# Chyby a závažnejšie udalosti za poslednú hodinu s kľúčovým slovom",
-    "codeComment2": "# Stiahnuť celý žurnál za posledných 6 hodín ako obyčajný text",
+    "apiIntro": "Príklady priamych požiadaviek na API",
+    "codeComment1": "# Chyby a závažnejšie správy za posledný deň",
+    "codeComment2": "# Stiahnuť denník za posledných šesť hodín ako obyčajný text",
     "codeComment3": "# Vyhľadajte úplný výstup konkrétnej úlohy podľa UPID"
   },
   "whereNext": {
