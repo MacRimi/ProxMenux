@@ -394,11 +394,23 @@ class CollectionRoutes(unittest.TestCase):
                 self.assertEqual(response.status_code, 200)
             rows = response.json["entries"]
             self.assertEqual([x["mode"] for x in rows], ["unattended", "custom"] * 2)
+            # Another tab queued the app after this sheet showed both choices.
+            for key, chosen in (("oci:a", "custom"), ("oci:b", "unattended")):
+                with self.subTest(key=key):
+                    inspect.reset_mock()
+                    conflict = put(add=key, mode=chosen)
+                    self.assertEqual(conflict.status_code, 409)
+                    self.assertEqual(conflict.json["error"], "queue_changed")
+                    inspect.assert_not_called()
+            self.assertEqual(put(add="oci:a", mode="unattended").json["entries"], rows)
+            self.assertEqual(put(add="oci:b", mode="custom").json["entries"], rows)
             self.assertEqual(put(add="oci:a").json["entries"], rows)
             self.assertEqual(self.call("GET", path, alice).json["entries"],
                              [{k: row[k] for k in ("id", "item_key", "mode")} for row in rows])
             self.assertEqual(self.call("PUT", path, bob, json={"add": "oci:a"}).json["entries"][0]["mode"],
                              "custom")
+            other = self.call("PUT", path, bob, json={"add": "oci:c", "mode": "custom"})
+            self.assertEqual([x["mode"] for x in other.json["entries"]], ["custom", "custom"])
             supported.remove("unattended")
             self.assertEqual(put(add="oci:e", mode="unattended").status_code, 409)
             checked = put(check=True).json["entries"]
