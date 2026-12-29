@@ -22,6 +22,24 @@ def texts(values):
     return result[:MAX_EXCLUSIONS]
 
 
+def journal_fields(entry, default_service='system'):
+    """Text shared by the System Logs and Notifications views."""
+    # journalctl JSON represents repeated and binary fields as arrays and
+    # oversized fields as null. Never guess a service from a list of values.
+    def text(key, fallback=''):
+        value = entry.get(key, '')
+        return value if isinstance(value, str) else fallback
+
+    unit = text('_SYSTEMD_UNIT')
+    return {
+        'service': text('SYSLOG_IDENTIFIER') or unit or default_service,
+        'unit': unit,
+        'message': text('MESSAGE', '…'),
+        'pid': text('_PID'),
+        'hostname': text('_HOSTNAME'),
+    }
+
+
 def grep_arguments(values):
     """journalctl arguments that keep only the entries whose message contains
     none of the texts, ignoring case. Empty when there is nothing to exclude."""

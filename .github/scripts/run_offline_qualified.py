@@ -66,6 +66,7 @@ PYTHON_FILES = (
     "AppImage/scripts/tests/test_app_watch_copies.py",
     "AppImage/scripts/tests/test_catalog_architecture.py",
     "AppImage/scripts/tests/test_catalog_installed.py",
+    "AppImage/scripts/tests/test_log_exclusions.py",
     "AppImage/scripts/tests/test_catalog_same_app.py",
     "AppImage/scripts/tests/test_catalog_script_details.py",
     "AppImage/scripts/tests/test_catalog_verification.py",

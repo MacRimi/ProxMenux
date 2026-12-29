@@ -13180,22 +13180,15 @@ def api_logs():
                         priority_num = str(log_entry.get('PRIORITY', '6'))
                         level = priority_map.get(priority_num, 'info')
 
-                        syslog_id = log_entry.get('SYSLOG_IDENTIFIER', '')
-                        systemd_unit = log_entry.get('_SYSTEMD_UNIT', '')
-                        service_name = syslog_id or systemd_unit or 'system'
-
-                        if service_filter and service_name != service_filter:
+                        fields = log_exclusions.journal_fields(log_entry)
+                        if service_filter and fields['service'] != service_filter:
                             continue
 
                         logs.append({
                             'timestamp': timestamp,
                             'level': level,
-                            'service': service_name,
-                            'unit': systemd_unit,
-                            'message': log_entry.get('MESSAGE', ''),
                             'source': 'journal',
-                            'pid': log_entry.get('_PID', ''),
-                            'hostname': log_entry.get('_HOSTNAME', '')
+                            **fields,
                         })
                     except (json.JSONDecodeError, ValueError):
                         continue
@@ -13285,6 +13278,7 @@ def api_logs_download():
 @require_auth
 def api_notifications():
     """Get Proxmox notification history"""
+    import log_exclusions
     try:
         notifications = []
         
@@ -13312,7 +13306,8 @@ def api_notifications():
                             timestamp_us = int(log_entry.get('__REALTIME_TIMESTAMP', '0'))
                             timestamp = datetime.fromtimestamp(timestamp_us / 1000000).strftime('%Y-%m-%d %H:%M:%S')
                             
-                            message = log_entry.get('MESSAGE', '')
+                            fields = log_exclusions.journal_fields(log_entry, 'proxmox')
+                            message = fields['message']
                             
                             # Determine notification type from message
                             notif_type = 'info'
@@ -13328,7 +13323,7 @@ def api_notifications():
                             notifications.append({
                                 'timestamp': timestamp,
                                 'type': notif_type,
-                                'service': log_entry.get('SYSLOG_IDENTIFIER', log_entry.get('_SYSTEMD_UNIT', 'proxmox')),
+                                'service': fields['service'],
                                 'message': message,
                                 'source': 'journal'
                             })
