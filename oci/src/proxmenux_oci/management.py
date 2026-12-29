@@ -1437,7 +1437,11 @@ def _interrupted_operation(project, vmid, *, check_local=False):
                 if item.get('status') != 'installed':
                     return None
                 config = (instances.PVE / 'lxc' / f'{member}.conf').read_bytes()
-                if instances.native_identity(config) != item['installation_id']:
+                mark = instances.native_identity(config)
+                # Edited Notes lose the mark. The update puts it back on the
+                # container it manages when its configuration confirms it.
+                if mark != item['installation_id'] and not (
+                        mark is None and member == vmid and instances.lost_mark(item, config)):
                     return None
     except (FileNotFoundError, ValueError, KeyError, TypeError, AttributeError):
         return None

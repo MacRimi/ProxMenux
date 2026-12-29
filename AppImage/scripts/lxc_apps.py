@@ -6444,13 +6444,26 @@ def _oci_registration_ports(meta: dict, secondary: bool) -> list:
     return ports
 
 
+def _oci_unmarked_record(vmid) -> Optional[dict]:
+    """The record of a container whose Notes lost the mark, as after they were
+    edited, when its live configuration still confirms it."""
+    import oci_instance_info
+
+    record = oci_instance_info.valid_record(vmid, root=_OCI_INSTANCE_ROOT)
+    config = oci_instance_info._config(vmid)
+    if (record is None or config is None or oci_instance_info.installation_marker(config) is not None
+            or oci_instance_info._mark_verdict(record, config) != "confirmed"):
+        return None
+    return record
+
+
 def _oci_update_pending(record) -> bool:
     """A stack has one update. Read its live members, not the copies saved
     on the primary before a dependency started updating or recovering."""
     if not isinstance(record, dict) or record.get("status", "installed") != "installed" or _oci_record_busy(record):
         return True
     for member, installation in _oci_stack_installations(record).items():
-        current = _read_oci_record(member)
+        current = _read_oci_record(member) or _oci_unmarked_record(member)
         if (current is None or current.get("status", "installed") != "installed" or _oci_record_busy(current)
                 or (installation and installation != current.get("installation_id"))):
             return True
@@ -7073,7 +7086,8 @@ def _oci_state_current(vmid, state, record=None) -> bool:
         return False
     members = state.get("members") if isinstance(state.get("members"), dict) else {}
     live = {str(member) for member in _oci_stack_members(record)}
-    if (members and set(members) != live) or any(
+    # A member that could not be verified is missing from the saved check.
+    if not set(members) <= live or any(
             not isinstance(item, dict) or str(item.get("vmid")) not in live
             for item in state.get("changed_members") or []):
         return False  # The stack was restored with different VMIDs.

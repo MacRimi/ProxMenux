@@ -318,6 +318,18 @@ class UpdateCheckTests(unittest.TestCase):
                     self.assertEqual(run(), management.EXIT_NOT_MATCHED)
                     path.write_text(json.dumps({**record, 'pending_transaction': 'tx'}))
                     self.assertEqual(run(), management.EXIT_PENDING)
+                    # Notes edited in Proxmox lose the mark. The disks tell
+                    # whether it is still the container of the record.
+                    settings = 'arch: amd64\nrootfs: local-lvm:vm-{}-disk-0,size=8G\n'
+                    seen = f"description: proxmenux-instance={record['installation_id']}\n" + settings.format(vmid)
+                    path.write_text(json.dumps({**record, 'observed': {**record['observed'], 'config': seen}}))
+                    conf.write_text('#my notes\n' + settings.format(vmid))
+                    with patch.object(management, '_image_too_recent', return_value=True) as reached:
+                        # The update cannot put back the mark of another member.
+                        self.assertEqual(run(), management.EXIT_TOO_RECENT if vmid == 110 else management.EXIT_NOT_MATCHED)
+                    self.assertEqual(reached.called, vmid == 110)
+                    conf.write_text('#my notes\n' + settings.format(999))
+                    self.assertEqual(run(), management.EXIT_NOT_MATCHED)
                     conf.write_text(original)
                     for status in ('installing', 'assembling', 'failed'):
                         path.write_text(json.dumps({**record, 'status': status}))
@@ -349,6 +361,29 @@ class UpdateCheckTests(unittest.TestCase):
             self.sidecar(members={'112': {'installed_digest': OLD}}, changed_members=[{'vmid': 112}])
             self.assertEqual(len(self.status()['available']), 1)
             self.assertEqual(lxc_apps.emit_all_pending_updates(), 1)
+
+    def test_a_dependency_with_edited_notes_keeps_the_update_of_its_stack(self):
+        primary = self.record(110, stack={'members': [{'vmid': 110}, {'vmid': 111}]})
+        settings = 'arch: amd64\nrootfs: local-lvm:vm-{}-disk-0,size=8G\n'
+        member = self.record(111, stack_member={'primary_vmid': 110, 'stack_id': primary['installation_id']})
+        member['observed']['config'] = (f"description: proxmenux-instance={member['installation_id']}\n"
+                                        + settings.format(111))
+        (self.root / '111/oci-compose.json').write_text(json.dumps(member))
+        self.sidecar(members={}, changed_members=[])
+        self.local_monitor()
+        conf = self.configs / '111.conf'
+        with patch.object(lxc_apps, '_recheck_after_oci_operation') as recheck, \
+                patch.object(oci_instance_info, '_engine', return_value=check.instances), \
+                patch.object(lxc_apps, '_emit_app_update_event'):
+            conf.write_text('#my notes\n' + settings.format(111))
+            self.assertTrue(lxc_apps.load_sidecar(110)['apps'][0]['state']['update_available'])
+            self.assertEqual(lxc_apps.emit_all_pending_updates(), 1)
+            recheck.assert_not_called()
+            for other in ('#my notes\n' + settings.format(999),
+                          f'#proxmenux-instance={uuid.uuid4()}\n' + settings.format(111)):
+                conf.write_text(other)
+                self.assertIsNone(lxc_apps.load_sidecar(110)['apps'][0]['state']['update_available'])
+                self.assertEqual(lxc_apps.emit_all_pending_updates(), 0)
 
     def test_replaced_container_cannot_receive_a_late_answer_even_on_a_single_check(self):
         self.record(); self.sidecar()
