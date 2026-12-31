@@ -223,6 +223,10 @@ def start_at_boot(config):
     return parse_config(config.split(b'\n[', 1)[0]).get('onboot', '0')
 
 
+# From when a start with a longer limit says what it is waiting for.
+SLOW_START = 60
+
+
 class NotReady(ValueError):
     """A member that stopped or did not pass its service check."""
 
@@ -259,6 +263,15 @@ class NativeAdapter:
     def database_upgrade(self):
         """The upgrade of the database this operation makes, or None."""
         return (getattr(self, 'plan', None) or {}).get('database_upgrade')
+
+    def start_timeout(self, vmid):
+        """The longer limit an adapter gives to the start of a new version of
+        its application, or None. The stack a rollback restores was already
+        working: it keeps its own."""
+        if vmid != (getattr(self, 'plan', None) or {}).get('primary_vmid'):
+            return None
+        longer = adapters.declared(self.records[vmid], 'start_timeout')
+        return longer if longer and self.state()['phase'] == 'starting' else None
 
     def describe(self, vmid):
         name = self.services.get(vmid, {}).get('name')
@@ -1105,10 +1118,13 @@ class NativeAdapter:
         timeout = int(check.get('timeout_seconds', 120))
         if not 0 < timeout <= 3600:
             raise ValueError(translate('Invalid service check timeout'))
-        if (self.database_upgrade() and vmid == self.plan['primary_vmid']
-                and self.state()['phase'] == 'starting'):
-            timeout = max(timeout, database_upgrade.START_TIMEOUT)
-            msg_info(translate('Starting the application; it rebuilds the indexes of its database, which can take several minutes...'))
+        notice, longer = None, self.start_timeout(vmid)
+        if longer:
+            timeout = max(timeout, longer)
+            if self.database_upgrade():
+                msg_info(translate('Starting the application; it rebuilds the indexes of its database, which can take several minutes...'))
+            else:
+                notice = time.monotonic() + SLOW_START
         def stopped():
             return NotReady(f"{translate('A member stopped:')} {self.describe(vmid)}"
                             + member_tx.space_note(list(self.records), self.describe))
@@ -1122,6 +1138,9 @@ class NativeAdapter:
         while time.monotonic() < deadline:
             if not self.is_running(vmid) or (check['type'] == 'running' and member_tx.init_ended(vmid)):
                 raise stopped()
+            if notice and time.monotonic() >= notice:
+                notice = None
+                msg_info(f"{translate('The application does not answer yet; a new version can rebuild the indexes of its database first. Maximum wait, in minutes:')} {timeout // 60}")
             try:
                 if check['type'] == 'exec':
                     if time.monotonic() >= deadline:

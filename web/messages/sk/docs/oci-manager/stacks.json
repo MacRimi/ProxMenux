@@ -318,7 +318,7 @@
               },
               {
                 "title": "Aktualizovať a skontrolovať každý kontajner",
-                "body": "Pred kontrolou stavu služby v každom kontajneri sa znova použijú potrebné úpravy, sieť, pripojenia, citlivé údaje a zariadenia."
+                "body": "Pred kontrolou stavu služby v každom kontajneri sa znova použijú potrebné úpravy, sieť, pripojenia, citlivé údaje a zariadenia. Immich má na odpoveď až hodinu, pretože nová verzia môže najprv znovu vytvárať indexy svojej databázy."
               },
               {
                 "title": "Potvrdiť výsledok alebo všetko obnoviť",

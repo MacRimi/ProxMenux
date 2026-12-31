@@ -318,7 +318,7 @@
               },
               {
                 "title": "Aktualisieren und überprüfen Sie jedes Mitglied",
-                "body": "Anpassung, Netzwerk, Mounts, Geheimnisse und Geräte werden vor dem Gesundheitscheck jedes Mitglieds erneut angewendet."
+                "body": "Anpassung, Netzwerk, Mounts, Geheimnisse und Geräte werden vor dem Gesundheitscheck jedes Mitglieds erneut angewendet. Immich hat bis zu einer Stunde Zeit zu antworten, da eine neue Version zuerst die Indizes ihrer Datenbank neu aufbauen kann."
               },
               {
                 "title": "Alles veröffentlichen oder wiederherstellen",

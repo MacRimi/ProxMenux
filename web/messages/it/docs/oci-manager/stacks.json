@@ -318,7 +318,7 @@
               },
               {
                 "title": "Aggiornare e controllare ogni membro",
-                "body": "Adattamento, rete, montaggi, segreti e dispositivi vengono applicati nuovamente prima del controllo di integrità di ciascun membro."
+                "body": "Adattamento, rete, montaggi, segreti e dispositivi vengono applicati nuovamente prima del controllo di integrità di ciascun membro. Immich ha fino a un'ora per rispondere, perché una nuova versione può prima ricostruire gli indici del suo database."
               },
               {
                 "title": "Pubblica o recupera tutto",

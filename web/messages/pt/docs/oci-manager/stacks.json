@@ -318,7 +318,7 @@
               },
               {
                 "title": "Atualizar e verificar cada membro",
-                "body": "Adaptação, rede, montagens, segredos e dispositivos são novamente aplicados antes do exame de saúde de cada membro."
+                "body": "Adaptação, rede, montagens, segredos e dispositivos são novamente aplicados antes do exame de saúde de cada membro. O Immich tem até uma hora para responder, porque uma versão nova pode reconstruir primeiro os índices da sua base de dados."
               },
               {
                 "title": "Publicar ou recuperar tudo",

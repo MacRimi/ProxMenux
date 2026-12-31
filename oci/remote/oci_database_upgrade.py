@@ -33,8 +33,6 @@ from oci_ui import msg_error, msg_info, msg_ok, msg_progress, translate
 GIB = 1024 ** 3
 # The new cluster is written next to the previous one.
 ROOM_FACTOR, ROOM_MARGIN = 1.2, 2 * GIB
-# Starting the application on the new version rebuilds its search indexes.
-START_TIMEOUT = 3600
 UPGRADE_TIMEOUT = 6 * 3600
 READY_TIMEOUT = 600
 STOP_TIMEOUT = 300

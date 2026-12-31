@@ -318,7 +318,7 @@
               },
               {
                 "title": "Update and check each member",
-                "body": "Adaptation, network, mounts, secrets and devices are applied again before the health check of each member."
+                "body": "Adaptation, network, mounts, secrets and devices are applied again before the health check of each member. Immich has up to one hour to answer, because a new version can rebuild the indexes of its database first."
               },
               {
                 "title": "Publish or recover everything",

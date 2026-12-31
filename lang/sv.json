@@ -9365,6 +9365,7 @@
   "The application does not answer now; when it starts again, the container only has to keep running": "Programmet svarar inte nu; när det startar igen behöver containern bara fortsätta köra",
   "The application does not answer the stop request of Proxmox yet; stop it with Stop. Its next update while it runs starts it behind an init that passes on the request.": "Programmet svarar ännu inte på avstängningsbegäran från Proxmox; stoppa det med Stopp. Dess nästa uppdatering medan det körs startar det bakom en init som skickar vidare begäran.",
   "The application does not answer the stop request of Proxmox; stop it with Stop.": "Programmet svarar inte på avstängningsbegäran från Proxmox; stoppa det med Stopp.",
+  "The application does not answer yet; a new version can rebuild the indexes of its database first. Maximum wait, in minutes:": "Programmet svarar inte ännu; en ny version kan först bygga om indexen i sin databas. Längsta väntetid, i minuter:",
   "The application has been modified with the new options.": "Applikationen har ändrats med de nya alternativen.",
   "The application has been recreated with the new options.": "Applikationen har återskapats med de nya alternativen.",
   "The application has no built-in authentication; restrict access to a trusted network or add access control at your reverse proxy.": "Applikationen har ingen inbyggd autentisering; begränsa åtkomsten till ett betrott nätverk eller lägg till åtkomstkontroll i din omvända proxy.",

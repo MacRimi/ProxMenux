@@ -318,7 +318,7 @@
               },
               {
                 "title": "Mettre à jour et vérifier chaque membre",
-                "body": "Adaptation, réseau, montages, secrets et dispositifs sont appliqués à nouveau avant le contrôle de santé de chaque membre."
+                "body": "Adaptation, réseau, montages, secrets et dispositifs sont appliqués à nouveau avant le contrôle de santé de chaque membre. Immich dispose d'une heure au maximum pour répondre, car une nouvelle version peut d'abord reconstruire les index de sa base de données."
               },
               {
                 "title": "Publier ou récupérer tout",

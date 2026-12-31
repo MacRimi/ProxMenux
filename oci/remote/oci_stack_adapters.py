@@ -59,6 +59,9 @@ ADAPTERS = {
         # Values kept in step with a resource of the same container, by role:
         # the server sizes its workers with CPU_CORES.
         'derived': {'server': {'CPU_CORES': 'cores'}},
+        # A new version can rebuild the indexes of its database before it
+        # answers, for longer than any other start in a large library.
+        'start_timeout': 3600,
         # The move of its database to a newer PostgreSQL, a separate action:
         # the image that converts the data and the one that runs it, the
         # oldest release of the application that supports the new version and
@@ -135,14 +138,19 @@ def application_paths(script):
     return ADAPTERS.get(script, {}).get('application_paths')
 
 
-def declared_database_upgrade(primary):
-    """The database upgrade the adapter of an application declares, or None."""
+def declared(primary, key):
+    """What the adapter of an installed application declares, or None."""
     name = ((primary.get('native_stack_intent') or {}).get('adapter') or {}).get('name')
     if name is None:
         # A stack already rebuilt keeps its adapter in each member.
         for member in (primary.get('stack') or {}).get('members') or []:
             name = name or ((member.get('deployment') or {}).get('replay_profile') or {}).get('adapter')
-    return (ADAPTERS.get(name) or {}).get('database_upgrade')
+    return (ADAPTERS.get(name) or {}).get(key)
+
+
+def declared_database_upgrade(primary):
+    """The database upgrade the adapter of an application declares, or None."""
+    return declared(primary, 'database_upgrade')
 
 
 def member_role(record):

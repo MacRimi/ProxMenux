@@ -9366,6 +9366,7 @@
   "The application does not answer now; when it starts again, the container only has to keep running": "Aplikácia teraz neodpovedá; pri ďalšom spustení musí kontajner iba zostať spustený",
   "The application does not answer the stop request of Proxmox yet; stop it with Stop. Its next update while it runs starts it behind an init that passes on the request.": "Aplikácia zatiaľ nereaguje na požiadavku Proxmoxu na vypnutie; zastavte ju tlačidlom Zastaviť. Jej ďalšia aktualizácia počas behu ju spustí za init, ktorý jej požiadavku odovzdá.",
   "The application does not answer the stop request of Proxmox; stop it with Stop.": "Aplikácia nereaguje na požiadavku Proxmoxu na vypnutie; zastavte ju tlačidlom Zastaviť.",
+  "The application does not answer yet; a new version can rebuild the indexes of its database first. Maximum wait, in minutes:": "Aplikácia ešte neodpovedá; nová verzia môže najprv znovu vytvárať indexy svojej databázy. Maximálne čakanie v minútach:",
   "The application has been modified with the new options.": "Nastavenia aplikácie boli upravené.",
   "The application has been recreated with the new options.": "Aplikácia bola znovu vytvorená s novými možnosťami.",
   "The application has no built-in authentication; restrict access to a trusted network or add access control at your reverse proxy.": "Aplikácia nemá zabudované overovanie; obmedzte prístup na dôveryhodnú sieť alebo pridajte riadenie prístupu na reverznom proxy.",

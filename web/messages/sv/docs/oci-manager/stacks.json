@@ -318,7 +318,7 @@
               },
               {
                 "title": "Uppdatera och kontrollera varje medlem",
-                "body": "Anpassning, nätverk, fästen, hemligheter och enheter appliceras igen innan hälsokontrollen av varje medlem."
+                "body": "Anpassning, nätverk, fästen, hemligheter och enheter appliceras igen innan hälsokontrollen av varje medlem. Immich har upp till en timme på sig att svara, eftersom en ny version först kan bygga om indexen i sin databas."
               },
               {
                 "title": "Publicera eller återställa allt",
