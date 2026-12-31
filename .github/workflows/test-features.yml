@@ -38,6 +38,8 @@ on:
       - 'AppImage/scripts/storage_cleanup.py'
       - 'AppImage/scripts/guest_exec.py'
       - 'AppImage/scripts/permissions.py'
+      - 'AppImage/scripts/tests/test_storage_usage.py'
+      - 'AppImage/scripts/tests/test_storage_contents.py'
       - 'AppImage/scripts/tests/test_storage_cleanup.py'
       - 'AppImage/scripts/tests/test_zfs_pool_totals.py'
       - 'AppImage/scripts/tests/test_static_path_containment.py'
@@ -117,6 +119,8 @@ on:
       - 'AppImage/scripts/storage_cleanup.py'
       - 'AppImage/scripts/guest_exec.py'
       - 'AppImage/scripts/permissions.py'
+      - 'AppImage/scripts/tests/test_storage_usage.py'
+      - 'AppImage/scripts/tests/test_storage_contents.py'
       - 'AppImage/scripts/tests/test_storage_cleanup.py'
       - 'AppImage/scripts/tests/test_zfs_pool_totals.py'
       - 'AppImage/scripts/tests/test_static_path_containment.py'
@@ -358,6 +362,8 @@ jobs:
         run: python -I -B -m unittest discover -s AppImage/scripts/tests -p test_host_backup_node.py -v
       - name: Test on-demand storage analysis with synthetic mount tables
         run: python -I -B -m unittest discover -s AppImage/scripts/tests -p test_storage_usage.py -v
+      - name: Test storage contents, guest ownership and PBS capacity
+        run: python -I -B -m unittest discover -s AppImage/scripts/tests -p test_storage_contents.py -v
       - name: Test selective cleanup with synthetic filesystems and guests
         run: python -I -B -m unittest discover -s AppImage/scripts/tests -p test_storage_cleanup.py -v
       - name: Test combined ZFS pool space with synthetic zpool output
