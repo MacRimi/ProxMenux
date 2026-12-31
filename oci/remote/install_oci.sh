@@ -90,42 +90,14 @@ merge_json_defaults() {
     else $existing[0] | fill($defaults[0]) end'
 }
 
-gpu_vendor_name() {
-  case "$1" in
-    0x1002) printf 'AMD' ;;
-    0x8086) printf 'Intel' ;;
-    0x10de) printf 'NVIDIA' ;;
-    *) printf '%s' "$1" ;;
-  esac
-}
-
+# Update and Modify apply the same rule before they stop a container.
 validate_gpu_vendors() {
-  local device path node vendor
-  while IFS= read -r device; do
-    path=$(jq -er '.host_path' <<<"$device")
-    [[ $path =~ ^/dev/dri/renderD[0-9]+$ && -c $path ]] \
-      || die "$(translate "The selected render device does not exist:") $path"
-    node=${path##*/}
-    vendor=$(cat "/sys/class/drm/${node}/device/vendor" 2>/dev/null) \
-      || die "$(translate "Cannot identify the vendor of the device:") $path"
-    jq -e --arg vendor "$vendor" '.drm_vendor_ids | index($vendor) != null' <<<"$device" >/dev/null \
-      || die "$(translate "The GPU vendor does not match the selected GPU profile:") $path ($vendor)"
-    msg_ok "$(translate "GPU verified:") $path ($(gpu_vendor_name "$vendor"), GID $(stat -c '%g' "$path"))"
-  done < <(jq -c '.devices[]? | select(.drm_vendor_ids != null)' "$DEPLOYMENT_FILE")
-  # The GPU of a SoC has no PCI vendor: its kernel driver identifies it.
-  local driver
-  while IFS= read -r device; do
-    path=$(jq -er '.host_path' <<<"$device")
-    [[ $path =~ ^/dev/dri/renderD[0-9]+$ && -c $path ]] \
-      || die "$(translate "The selected render device does not exist:") $path"
-    node=${path##*/}
-    driver=$(readlink -e "/sys/class/drm/${node}/device/driver" 2>/dev/null) \
-      || die "$(translate "Cannot identify the driver of the device:") $path"
-    driver=${driver##*/}
-    jq -e --arg driver "$driver" '.drm_drivers | index($driver) != null' <<<"$device" >/dev/null \
-      || die "$(translate "The GPU driver does not match the selected GPU profile:") $path ($driver)"
-    msg_ok "$(translate "GPU verified:") $path ($driver, GID $(stat -c '%g' "$path"))"
-  done < <(jq -c '.devices[]? | select(.drm_drivers != null)' "$DEPLOYMENT_FILE")
+  local verified line
+  verified=$(python3 "${SCRIPT_DIR}/oci_gpu_devices.py" "$DEPLOYMENT_FILE" 2>>"${OCI_LOG:-/dev/stderr}") \
+    || die "$verified"
+  while IFS= read -r line; do
+    [[ -z $line ]] || msg_ok "$line"
+  done <<<"$verified"
 }
 
 show_gpu_inventory() {

@@ -666,8 +666,15 @@ def check_host_resources(plan):
                     f"{label}: {translate('the device does not exist on this host:')} {path}. "
                     f"{translate('Connect it, or remove it from the container in Proxmox (Resources), and run the recovery again.')}")
         lines = entry['config'].splitlines()
-        if any(carried.NVIDIA_HOOK.fullmatch(line.partition(': ')[2]) for line in lines
-               if line.startswith('lxc.hook.mount: ')) or any(path.startswith('/dev/nvidia') for path in devices):
+        has_nvidia = nvidia.present(entry['config'].encode())
+        # A privileged container carries one line per file of the driver of
+        # the host it was installed on; they are written again for this one.
+        hooked = any(carried.NVIDIA_HOOK.fullmatch(line.partition(': ')[2]) for line in lines
+                     if line.startswith('lxc.hook.mount: '))
+        saved = (entry['copy']['record']['observed'].get('gpu_devices') or {}).get(nvidia.KEY)
+        if has_nvidia and not hooked and isinstance(saved, dict):
+            entry['nvidia_static'] = saved
+        if has_nvidia and (nvidia.needs_card(deployment) or not entry.get('nvidia_static')):
             if run('nvidia-smi', '-L').returncode != 0 or run('which', 'nvidia-container-cli').returncode != 0:
                 plan['blockers'].append(
                     f"{label}: {translate('it uses an NVIDIA GPU and this host has no working NVIDIA driver and Container Toolkit. Install them and run the recovery again.')}")
@@ -680,14 +687,6 @@ def check_host_resources(plan):
                     plan['blockers'].append(f"{label}: {translate('unknown mount hook:')} {value}")
                 elif not Path(value).is_file() and nvidia_hook_source(entry, hook[1]) is None:
                     plan['blockers'].append(f"{label}: {translate('the NVIDIA hook of the container is not available:')} {value}")
-        # A privileged container carries one line per file of the driver of
-        # the host it was installed on; they are written again for this one.
-        nvidia_devices = any(path.startswith('/dev/nvidia') for path in devices)
-        hooked = any(carried.NVIDIA_HOOK.fullmatch(line.partition(': ')[2]) for line in lines
-                     if line.startswith('lxc.hook.mount: '))
-        saved = (entry['copy']['record']['observed'].get('gpu_devices') or {}).get(nvidia.KEY)
-        if nvidia_devices and not hooked and isinstance(saved, dict):
-            entry['nvidia_static'] = saved
         for line in lines:
             key, _, value = line.partition(': ')
             if key != 'lxc.include':

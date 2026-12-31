@@ -399,6 +399,7 @@ class RecognitionTests(unittest.TestCase):
               patch.object(recognition.instances, 'locked', return_value=contextlib.nullcontext()),
               patch.object(recognition, 'members', return_value=(primary, found)),
               patch.object(recognition.instances, 'require_updates_allowed'),
+              patch.object(recognition.instances, 'read', side_effect=lambda root, vmid: found['machine-learning']),
               patch.object(recognition.instances, 'await_watchdog_start'),
               patch.object(recognition.transaction, 'refuse_high_availability'),
               patch.object(recognition.oci_instance_reconcile, 'refuse_pending',

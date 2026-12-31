@@ -5,6 +5,7 @@ import os
 from pathlib import Path, PurePosixPath
 import platform
 import re
+import shlex
 import shutil
 import stat
 import subprocess
@@ -66,6 +67,37 @@ def gpus(root: Path = Path("/")) -> dict[str, Any]:
     found["soc"] = soc_gpus(root)
     found["arch"] = _ARCHITECTURES.get(platform.machine().lower())
     return found
+
+
+def drm_gpu_labels(nodes: list[str], root: Path = Path("/")) -> dict[str, str]:
+    """How each Intel or AMD render node reads in a list: the vendor, the model
+    when lspci knows it, and the PCI address, which tells two equal cards apart."""
+    vendors = {"0x8086": "Intel", "0x1002": "AMD"}
+    labels = {}
+    for path in nodes:
+        device = root / "sys/class/drm" / Path(path).name / "device"
+        vendor = vendors.get(_sysfs(device / "vendor").lower(), "")
+        address = device.resolve().name
+        if not _PCI_ADDRESS.fullmatch(address):
+            address = ""
+        labels[path] = " · ".join(part for part in (vendor, _pci_model(address), address) if part)
+    return labels
+
+
+def _pci_model(address: str) -> str:
+    """The model lspci gives a PCI device, the commercial name when it has one:
+    Navi 23 [Radeon RX 6600] is Radeon RX 6600."""
+    if not address:
+        return ""
+    try:
+        line = subprocess.run(["lspci", "-mm", "-s", address], capture_output=True, text=True, timeout=5,
+                              check=False).stdout
+        fields = shlex.split(line)
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return ""
+    model = fields[3] if len(fields) > 3 else ""
+    commercial = re.search(r"\[([^\]]+)\]\s*$", model)
+    return commercial[1] if commercial else model
 
 
 def drm_platform_device(node: Path) -> Path | None:

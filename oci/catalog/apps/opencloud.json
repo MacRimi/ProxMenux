@@ -512,11 +512,6 @@
           "bytes": 16,
           "prompt": true
         }
-      },
-      "host_bind_policies": {
-        "/mnt/opencloud-users": {
-          "create_if_missing": false
-        }
       }
     }
   },

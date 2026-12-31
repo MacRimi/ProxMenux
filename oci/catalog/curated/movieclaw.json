@@ -450,17 +450,6 @@
         "request_timeout_seconds": 5,
         "stability_seconds": 3,
         "verify_tls": false
-      },
-      "host_bind_policies": {
-        "/app/data": {
-          "create_if_missing": false
-        },
-        "/media": {
-          "create_if_missing": false
-        },
-        "/downloads": {
-          "create_if_missing": false
-        }
       }
     }
   },

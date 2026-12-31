@@ -1738,9 +1738,9 @@ def preflight(record, candidate, config, coordinated=None, in_place=False, basel
         raise ValueError(translate('Changing the rootfs or its storage requires a separate migration'))
     actual = mounts(config)
     gpu_devices.preserve_recorded_container_gids(record, candidate, config)
-    gpu_devices.check(config, deployment, *rendered_ids)
+    gpu_devices.check(config, deployment, *rendered_ids, rebuilt=False, recorded=record['observed'].get('config'))
     if baseline:
-        gpu_devices.verify_baseline(record['observed'].get('gpu_devices', {}), deployment)
+        gpu_devices.verify_baseline(record['observed'].get('gpu_devices', {}), deployment, config)
     recorded_files = {m['source']: bool(m.get('read_only')) for m in deployment.get('mounts', []) if is_file_bind(m, files)}
     if files != recorded_files:
         raise ValueError(translate('A container mount has a source, backup or permission different from the saved record'))
@@ -3837,7 +3837,7 @@ def complete_recovery(root, journal, state):
     if show:
         msg_info(translate('Checking the restored installation...'))
     host_mounts.verify_sources(host_mounts.original_sources(state))
-    gpu_devices.verify(state.get('original_gpu_devices', {}))
+    gpu_devices.verify(state.get('original_gpu_devices', {}), state['record'])
     config = owned(vmid, state['record']['installation_id'])
     record = restored_record(state, config)
     cleanup_restored_format_dirs(vmid, record['deployment'], record['installation_id'],
@@ -3851,7 +3851,8 @@ def complete_recovery(root, journal, state):
     usb_passthrough.write_rules(vmid, record['deployment'], record['installation_id'])
     restored_ids = runtime_settings.recovery_ids(state)
     check_runtime_mounts(config, record['deployment'], *restored_ids)
-    gpu_devices.check(config, record['deployment'], *restored_ids)
+    gpu_devices.check(config, record['deployment'], *restored_ids, rebuilt=False,
+                      recorded=record['observed'].get('config'))
     if show:
         msg_ok(translate('Restored installation checked'))
     started = True
@@ -3874,7 +3875,7 @@ def complete_recovery(root, journal, state):
             msg_warn(f"{translate('The previous installation was restored as it was, but the application does not respond:')} "
                      f"{error}")
         else:
-            gpu_devices.validate_runtime(vmid, record['deployment'])
+            gpu_devices.validate_runtime(vmid, record['deployment'], rebuilt=False)
             msg_ok(f"{translate('Application responding:')} {url}" if url
                    else translate('Container running steadily'))
     if not state['was_running']:
@@ -3886,7 +3887,7 @@ def complete_recovery(root, journal, state):
     host_mounts.verify_sources(host_mounts.original_sources(state))
     host_mounts.verify_observation(host_mounts.original_sources(state), restored['observed'])
     host_mounts.keep_recorded(record['observed'], restored['observed'])
-    gpu_devices.verify_observation(state.get('original_gpu_devices', {}), restored['observed'])
+    gpu_devices.verify_observation(state.get('original_gpu_devices', {}), restored['observed'], record)
     restored['recovered_transaction'] = state['id']
     instances.write(instances.location(root, vmid), restored)
     checkpoint(journal, state, 'rolled-back')
@@ -4182,7 +4183,7 @@ def recover(root, journal):
             or record['installation_id'] != state['record']['installation_id']):
         raise ValueError(translate('The record does not belong to this operation'))
     host_mounts.verify_sources(host_mounts.original_sources(state))
-    gpu_devices.verify(state.get('original_gpu_devices', {}))
+    gpu_devices.verify(state.get('original_gpu_devices', {}), state['record'])
     current_path = Path(f'/etc/pve/lxc/{vmid}.conf')
     resources = json.loads(run('pvesh', 'get', '/cluster/resources', '--type', 'vm', '--output-format', 'json'))
     if not isinstance(resources, list):

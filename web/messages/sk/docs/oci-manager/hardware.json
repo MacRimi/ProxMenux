@@ -328,6 +328,9 @@
         },
         {
           "p": "Sprístupniť len <code>/dev/nvidia0</code> nestačí. Komponenty užívateľského priestoru načítaného ovládača sú namontované len na čítanie a <code>nvidia-smi</code> potom beží vnútri LXC pre porovnanie GPU, UUID, PCI zbernice a verzie s inventárom hostiteľa."
+        },
+        {
+          "p": "Na hostiteľovi s viacerými kartami NVIDIA dostane aplikácia všetky. Ak chcete niektorú odobrať, odstráňte jej zariadenie <code>/dev/nvidiaN</code> z prostriedkov LXC v Proxmox VE a reštartujte kontajner. Aktualizácie, Upraviť aj zmeny ovládača túto voľbu zachovajú a kartu možno priradiť virtuálnemu počítaču."
         }
       ]
     },

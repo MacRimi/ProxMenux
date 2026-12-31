@@ -1056,7 +1056,7 @@ class NativeAdapter:
                     self.web_answers(vmid, check, deadline - time.monotonic())
                 elif check['type'] == 'tcp':
                     self.tcp_answers(vmid, check, deadline - time.monotonic())
-                member_tx.gpu_devices.validate_runtime(vmid, self.records[vmid]['deployment'])
+                member_tx.gpu_devices.validate_runtime(vmid, self.records[vmid]['deployment'], rebuilt=False)
                 deployment = self.records[vmid]['deployment']
                 if deployment.get('replay_profile') == {'adapter': 'install_immich_stack.sh', 'role': 'machine-learning'}:
                     acceleration = deployment.get('machine_learning', {}).get('acceleration', 'cpu')
@@ -1066,7 +1066,9 @@ class NativeAdapter:
                             'assert "MIGraphXExecutionProvider" in ort.get_available_providers()')
                         import oci_rocm_check
                         oci_rocm_check.check(vmid)
-                    if acceleration in ('openvino', 'cuda'):
+                    nvidia = member_tx.gpu_devices.nvidia
+                    if acceleration == 'openvino' or (
+                            acceleration == 'cuda' and not nvidia.without_cards(vmid, deployment)):
                         member_tx.run('pct', 'exec', str(vmid), '--', 'python', '-c',
                             'import sys,ctypes,onnxruntime as ort; p=sys.argv[1]; '
                             'assert ("OpenVINOExecutionProvider" if p=="openvino" else "CUDAExecutionProvider") '
@@ -1094,7 +1096,8 @@ class NativeAdapter:
                     raise ValueError(translate('A member configuration changed after the stack was checked'))
                 rendered_ids = member_tx.runtime_settings.rendered_ids(config)
                 member_tx.check_runtime_mounts(config, original['deployment'], *rendered_ids)
-                member_tx.gpu_devices.check(config, original['deployment'], *rendered_ids)
+                member_tx.gpu_devices.check(config, original['deployment'], *rendered_ids, rebuilt=False,
+                                             recorded=original['observed']['config'])
                 continue
             current = instances.read(self.root, vmid)
             journal = Path(current['pending_transaction'])
@@ -1164,7 +1167,8 @@ class NativeAdapter:
                     raise ValueError(translate('A member configuration changed after the stack was checked'))
                 rendered_ids = member_tx.runtime_settings.rendered_ids(config)
                 member_tx.check_runtime_mounts(config, original['deployment'], *rendered_ids)
-                member_tx.gpu_devices.check(config, original['deployment'], *rendered_ids)
+                member_tx.gpu_devices.check(config, original['deployment'], *rendered_ids, rebuilt=False,
+                                             recorded=original['observed']['config'])
                 if vmid in state.get('start_at_boot_held', []):
                     self.give_back_start_at_boot([vmid])
                     after = member_tx.owned(vmid, original['installation_id'])
