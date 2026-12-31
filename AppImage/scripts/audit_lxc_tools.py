@@ -82,7 +82,7 @@ def _execute(read, action, jails=None):
         read(_ACTIONS[action])
         return {"result": "submitted"}
     fail2ban = _state(read, _F2B)
-    timer = _state(read, _TIMER)
+    timer = _state(read, _TIMER) if action != "install" else None
     if action == "inspect":
         try:
             lynis = _state(read, _LYNIS)
@@ -178,7 +178,7 @@ def run_vm(node, vmid, identity, action):
             writing = argv in _ACTIONS.values() or argv[1:2] == ("reset-failed",)
             if writing and argv[0] == "/usr/bin/systemctl":
                 argv = (argv[0], "--quiet", *argv[1:])
-            text = audit_vm._agent(node, vmid, identity, argv, deadline, 65536, empty_ok=writing)
+            text = audit_vm._agent(node, vmid, identity, argv, deadline, 65536, empty_ok=writing, tool=True)
             if text is None:
                 raise native.ProbeError("unavailable")
             return text

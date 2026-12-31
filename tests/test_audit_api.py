@@ -203,15 +203,17 @@ class AuditApiTests(unittest.TestCase):
         for identities, responses, count, result in (
                 ([False], [], 0, "unknown"),
                 ([True] * 2, [reply("ID=other\n")], 1, "unknown"),
-                ([True] * 8 + [False], [release, absent, absent, absent], 4, "unknown"),
-                ([True] * 9 + [False], [release, absent, absent, absent, reply("")], 5, "unknown"),
-                ([True] * 11, [release, absent, absent, absent, '{"pid":5}'], 5, "unknown"),
-                ([True] * 11, [release, absent, absent, absent, reply("")], 5, "submitted")):
+                ([True] * 6 + [False], [release, absent, absent], 3, "unknown"),
+                ([True] * 7 + [False], [release, absent, absent, reply("")], 4, "unknown"),
+                ([True] * 9, [release, absent, absent, '{"pid":5}'], 4, "unknown"),
+                ([True] * 9, [release, absent, absent, reply("")], 4, "submitted")):
             with patch.object(vm, "_matches", side_effect=identities), patch.object(
                     vm.native, "bounded_run", side_effect=responses) as run:
                 self.assertEqual(tools.run_vm("local", 101, "a" * 64, "install"), {"result": result})
                 self.assertEqual(run.call_count, count)
-                if count == 5:
+                if count == 4:
+                    self.assertEqual(run.call_args.kwargs["max_seconds"], 6)
+                    self.assertEqual(len({call.args[1] for call in run.call_args_list}), 1)
                     self.assertEqual(tuple(run.call_args.args[0][7:]), tools._ACTIONS["install"])
 
     def test_active_fail2ban_requires_a_reply_without_restarting_it(self):

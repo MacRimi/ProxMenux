@@ -69,14 +69,16 @@ def _read(ctx, vmid, identity, command, output_bytes=16384):
     return _agent(ctx.node, vmid, identity, command, min(ctx._check_deadline, ctx._run_deadline), output_bytes)
 
 
-def _agent(node, vmid, identity, command, deadline, output_bytes, *, empty_ok=False):
+def _agent(node, vmid, identity, command, deadline, output_bytes, *, empty_ok=False, tool=False):
     """Fixed commands only. An explicit tool action can succeed with no stdout."""
     try:
         if not _matches(node, vmid, identity):
             return None
+        # Leave time for qm startup on busy hosts. Explicit tools still share
+        # one 15 s deadline and never retry writes. Audit probes keep their limits.
         raw = native.bounded_run(
-            ["/usr/sbin/qm", "guest", "exec", str(vmid), "--timeout", "2", "--", *command],
-            deadline, output_bytes=output_bytes)
+            ["/usr/sbin/qm", "guest", "exec", str(vmid), "--timeout", "4" if tool else "2", "--", *command],
+            deadline, output_bytes=output_bytes, **({"max_seconds": 6} if tool else {}))
         reply = json.loads(raw)
         if (not isinstance(reply, dict) or type(reply.get("exited")) is not int or reply["exited"] != 1
                 or type(reply.get("exitcode")) is not int or reply["exitcode"] != 0
