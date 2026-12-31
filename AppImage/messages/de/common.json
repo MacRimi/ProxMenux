@@ -8482,6 +8482,7 @@
       "sharedGroup": "{count} weitere Geräte in derselben Gruppe"
     },
     "profile": {
+      "guests": "VM- und LXC-Prüfung",
       "label": "Report",
       "full": "Full audit",
       "inventory": "Inventory",
@@ -8650,6 +8651,7 @@
       "structureSubtitle": "Wie {node} aufgebaut und konfiguriert ist",
       "postureTitle": "Posture",
       "posture": {
+        "guests": "Einstellungen der VMs und LXC-Container. Interne Prüfungen betreffen nur die für diesen Lauf ausgewählten Systeme.",
         "security": "Host Exposition und Zugang.",
         "backup": "Gästeschutz und ob es real ist.",
         "capacity": "Raum zum Wachsen und der Verschleiß an den Scheiben."

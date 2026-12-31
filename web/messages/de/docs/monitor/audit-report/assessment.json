@@ -25,7 +25,7 @@
           "p": "<strong>LXC-Werkzeuge</strong> · Fail2ban — Die Live-Ansicht zählt jede Adresse pro LXC nur einmal. Unter <strong>Schutzmaßnahmen</strong> siehst du die gesperrten Adressen jeder Jail. Dieselbe Adresse kann in mehreren Jails vorkommen. Namen und Adressen werden nicht im Bericht gespeichert. Die Übersicht zeigt für jede Adresse die sperrenden LXC an und führt LXC ohne Sperrdaten separat auf."
         },
         {
-          "p": "Wählen Sie unter Vollständiges Audit oder Schnelldiagnose die Option <strong>Mit LXC-Prüfung auswerten</strong>. Geprüft werden Kernel-Images, unvollständige Paketinstallationen, bei privilegierten Containern Docker-Engine-Pakete, fehlgeschlagene oder wiederholt neu startende systemd-Dienste, wegen Speichermangels beendete Prozesse, TCP-Listener auf allen Schnittstellen, leere Passwörter, nftables-Eingangsketten, die globale SSH-Richtlinie für root, Fehlermeldungen in als OpenSSH gekennzeichneten Einträgen, Fail2ban und vorhandene Lynis-Berichte. Nur Administratoren können pro Prüfung bis zu acht Debian- oder Ubuntu-Container auswählen. Gestoppte oder nicht erreichbare Container gelten als ungeprüft. Der Bericht weist darauf hin, wenn der Standardsupport abgelaufen ist oder in den nächsten 90 Tagen endet. Bei unbekanntem Datum prüfe das Paket distro-info-data auf dem Host. Klappe das Fail2ban-Ergebnis auf, um Dienststatus, Jails und aktive Sperren der ausgewählten Container zum Prüfzeitpunkt zu vergleichen. Jede Sperre zählt einmal pro Jail."
+          "p": "Wählen Sie unter Vollständiges Audit, Schnelldiagnose oder VM- und LXC-Prüfung die Option <strong>Mit LXC-Prüfung auswerten</strong>. Geprüft werden Kernel-Images, unvollständige Paketinstallationen, bei privilegierten Containern Docker-Engine-Pakete, fehlgeschlagene oder wiederholt neu startende systemd-Dienste, wegen Speichermangels beendete Prozesse, TCP-Listener auf allen Schnittstellen, leere Passwörter, nftables-Eingangsketten, die globale SSH-Richtlinie für root, Fehlermeldungen in als OpenSSH gekennzeichneten Einträgen, Fail2ban und vorhandene Lynis-Berichte. Nur Administratoren können pro Prüfung bis zu acht Debian- oder Ubuntu-Container auswählen. Gestoppte oder nicht erreichbare Container gelten als ungeprüft. Der Bericht weist darauf hin, wenn der Standardsupport abgelaufen ist oder in den nächsten 90 Tagen endet. Bei unbekanntem Datum prüfe das Paket distro-info-data auf dem Host. Klappe das Fail2ban-Ergebnis auf, um Dienststatus, Jails und aktive Sperren der ausgewählten Container zum Prüfzeitpunkt zu vergleichen. Jede Sperre zählt einmal pro Jail."
         },
         {
           "p": "<strong>LXC-Werkzeuge</strong> · Fail2ban für mehrere LXC — Wähle die Container aus und klicke auf <strong>Status prüfen</strong>. Prüfe die Liste vor der Bestätigung. Die Anfragen werden einzeln gesendet. Prüfe danach den Status erneut, um jede Installation zu überprüfen."
@@ -63,6 +63,10 @@
                 "Eine Beschreibung des Knotens, ohne Überprüfungen und ohne Klassifizierung."
               ],
               [
+                "VM- und LXC-Prüfung",
+                "Einstellungen der VMs und LXC-Container. Interne Prüfungen betreffen nur die für diesen Lauf ausgewählten Systeme."
+              ],
+              [
                 "Sicherheitsüberprüfung",
                 "Exposition, Zugriff, Privilegien, Zertifikate, Updates, Repositories und Lynis."
               ],
@@ -78,7 +82,7 @@
           }
         },
         {
-          "p": "Im vollständigen Audit oder in der Schnelldiagnose können Administratoren statt der LXC-Prüfungen <strong>Mit VM-Prüfung auswerten</strong> wählen. Die Auswahl von bis zu acht laufenden Linux-VMs mit aktiviertem QEMU-Gastagenten gilt nur für diesen Durchlauf. Die VM-Prüfungen erfassen auch TCP-Dienste an allen Schnittstellen und die nftables-Eingangsketten."
+          "p": "In den Profilen Vollständiges Audit, Schnelldiagnose und VM- und LXC-Prüfung können Administratoren statt der LXC-Prüfungen <strong>Mit VM-Prüfung auswerten</strong> wählen. Die Auswahl von bis zu acht laufenden Linux-VMs mit aktiviertem QEMU-Gastagenten gilt nur für diesen Durchlauf. Die VM-Prüfungen erfassen auch TCP-Dienste an allen Schnittstellen und die nftables-Eingangsketten."
         },
         {
           "p": "Aktiviere für jede ausgewählte Debian- oder Ubuntu-VM das separate Kontrollkästchen für die SSH-Anmeldung als root. Es ist standardmäßig deaktiviert. Die VM benötigt Perl, <code>GNU timeout</code> und <code>dpkg-query</code>. Sie übermittelt nur das Ergebnis. Schlägt <code>sshd -T</code> fehl, bleibt die Einstellung ungeprüft. Unter Ubuntu mit Socket-Aktivierung kann das passieren, bevor die erste SSH-Verbindung den Dienst startet."

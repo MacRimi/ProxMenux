@@ -61,6 +61,10 @@ for (const locale of ['en', 'es', 'de', 'fr', 'it', 'pt', 'sk', 'sv']) {
            status: 'partial', metadata: {} },
     inventory: { sections: { identity: { node: 'fixture' } }, unavailable: {} },
   };
+  const guests = doc.buildAuditDocument({ ...input, profile: "guests", findings: [] });
+  assert.ok(guests.includes(t("audit.profile.guests")));
+  assert.ok(guests.includes(t("audit.document.posture.guests")));
+  assert.ok(!guests.includes("audit.document.posture.guests"));
   const html = doc.buildAuditDocument(input);
 
   // What it must contain: the findings that ask for a decision.

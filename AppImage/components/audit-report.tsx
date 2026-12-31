@@ -569,7 +569,7 @@ export function AuditReport() {
 
           {capabilities.execute && (
             <div className="flex min-w-0 max-w-full flex-wrap gap-2 lg:max-w-[55%] [&>button]:h-auto [&>button]:max-w-full [&>button]:whitespace-normal">
-              {capabilities.admin && (profile === "full" || profile === "diagnostic") &&
+              {capabilities.admin && ["full", "diagnostic", "guests"].includes(profile) &&
                 <>
                   <Button variant="outline" disabled={running} onClick={() => setSelector("lxc")}>
                     {t("audit.lxc.run")}

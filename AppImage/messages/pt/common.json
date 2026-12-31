@@ -8482,6 +8482,7 @@
       "sharedGroup": "{count} mais dispositivo( s) no mesmo grupo"
     },
     "profile": {
+      "guests": "Auditoria de VM e LXC",
       "label": "Report",
       "full": "Full audit",
       "inventory": "Inventory",
@@ -8650,6 +8651,7 @@
       "structureSubtitle": "Como {node} está construído e configurado",
       "postureTitle": "Posture",
       "posture": {
+        "guests": "Configuração das VM e dos LXC. As verificações internas abrangem apenas as máquinas selecionadas para esta execução.",
         "security": "Exposição ao hospedeiro e acesso.",
         "backup": "Proteção de hóspedes e se é real.",
         "capacity": "Espaço para crescer e o desgaste nos discos."

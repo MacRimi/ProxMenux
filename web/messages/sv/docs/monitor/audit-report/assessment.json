@@ -25,7 +25,7 @@
           "p": "<strong>LXC-verktyg</strong> · Fail2ban — I livevyn räknas varje adress en gång per LXC. Öppna <strong>Skydd</strong> för att se vilka adresser varje skydd har blockerat. Samma adress kan finnas i flera listor. Namn och adresser sparas inte i rapporten. Översikten visar vilka LXC som blockerar varje adress. LXC utan uppgifter om blockeringar listas separat."
         },
         {
-          "p": "Välj <strong>Utvärdera med LXC-kontroll</strong> i Fullständig granskning eller Snabbdiagnos för att hitta kärnavbilder, ofullständiga paketinstallationer, Docker Engine-paket i privilegierade containrar, misslyckade eller upprepat omstartade systemd-tjänster, processer som avslutats på grund av minnesbrist, TCP-lyssnare på alla gränssnitt, tomma lösenord, nftables-kedjor för inkommande trafik, den globala SSH-policyn för root, felmeddelanden i poster märkta med OpenSSH, Fail2ban och befintliga Lynis-rapporter. Bara administratörer kan välja upp till åtta Debian- eller Ubuntu-containrar per granskning. Stoppade eller otillgängliga containrar markeras som ej verifierade. Rapporten varnar när standardsupporten har upphört eller upphör inom 90 dagar. Om datumet är okänt, kontrollera paketet distro-info-data på värden. Fäll ut resultatet för Fail2ban för att jämföra tjänstens status, jails och aktiva blockeringar för varje vald container vid granskningen. Varje blockering räknas en gång per jail."
+          "p": "Välj <strong>Utvärdera med LXC-kontroll</strong> i Fullständig granskning, Snabbdiagnos eller Granskning av VM och LXC för att hitta kärnavbilder, ofullständiga paketinstallationer, Docker Engine-paket i privilegierade containrar, misslyckade eller upprepat omstartade systemd-tjänster, processer som avslutats på grund av minnesbrist, TCP-lyssnare på alla gränssnitt, tomma lösenord, nftables-kedjor för inkommande trafik, den globala SSH-policyn för root, felmeddelanden i poster märkta med OpenSSH, Fail2ban och befintliga Lynis-rapporter. Bara administratörer kan välja upp till åtta Debian- eller Ubuntu-containrar per granskning. Stoppade eller otillgängliga containrar markeras som ej verifierade. Rapporten varnar när standardsupporten har upphört eller upphör inom 90 dagar. Om datumet är okänt, kontrollera paketet distro-info-data på värden. Fäll ut resultatet för Fail2ban för att jämföra tjänstens status, jails och aktiva blockeringar för varje vald container vid granskningen. Varje blockering räknas en gång per jail."
         },
         {
           "p": "<strong>LXC-verktyg</strong> · Fail2ban i flera LXC — Välj containrar och klicka på <strong>Kontrollera status</strong>. Granska listan innan du bekräftar. En begäran i taget skickas. Kontrollera status igen för att verifiera varje installation."
@@ -63,6 +63,10 @@
                 "En beskrivning av noden, utan kontroller och ingen klassificering."
               ],
               [
+                "Granskning av VM och LXC",
+                "Inställningar för VM och LXC. Interna kontroller gäller bara de maskiner som valts för den här körningen."
+              ],
+              [
                 "Säkerhetsgranskning",
                 "Exponering, åtkomst, privilegier, certifikat, uppdateringar, repositorier och Lynis."
               ],
@@ -78,7 +82,7 @@
           }
         },
         {
-          "p": "Vid fullständig granskning eller snabbdiagnos kan administratörer välja <strong>Utvärdera med VM-kontroll</strong> i stället för LXC-kontroller. Välj upp till åtta Linux-maskiner som körs med QEMU:s gästagent aktiverad. Valet gäller bara för den här granskningen. VM-kontrollerna omfattar även TCP-tjänster som lyssnar på alla gränssnitt och ingångskedjor i nftables."
+          "p": "I profilerna Fullständig granskning, Snabbdiagnos och Granskning av VM och LXC kan administratörer välja <strong>Utvärdera med VM-kontroll</strong> i stället för LXC-kontroller. Välj upp till åtta Linux-maskiner som körs med QEMU:s gästagent aktiverad. Valet gäller bara för den här granskningen. VM-kontrollerna omfattar även TCP-tjänster som lyssnar på alla gränssnitt och ingångskedjor i nftables."
         },
         {
           "p": "Markera den separata rutan för varje vald VM med Debian eller Ubuntu för att kontrollera den globala inställningen för SSH-inloggning som root. Rutan är avmarkerad som standard. VM:n behöver Perl, <code>GNU timeout</code> och <code>dpkg-query</code>. Bara resultatet skickas. Om <code>sshd -T</code> misslyckas förblir inställningen overifierad. På Ubuntu med socketaktivering kan detta hända innan den första SSH-anslutningen startar tjänsten."

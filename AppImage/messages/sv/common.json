@@ -8482,6 +8482,7 @@
       "sharedGroup": "{count} fler enheter (er) i samma grupp"
     },
     "profile": {
+      "guests": "Granskning av VM och LXC",
       "label": "Report",
       "full": "Full audit",
       "inventory": "Inventory",
@@ -8650,6 +8651,7 @@
       "structureSubtitle": "Hur {node} är byggd och konfigurerad",
       "postureTitle": "Posture",
       "posture": {
+        "guests": "Inställningar för VM och LXC. Interna kontroller gäller bara de maskiner som valts för den här körningen.",
         "security": "Värd exponering och åtkomst.",
         "backup": "Gästskydd och om det är verkligt.",
         "capacity": "Rum att växa och slitage på diskarna."

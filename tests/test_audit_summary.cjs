@@ -138,7 +138,7 @@ for (const locale of ['en', 'es', 'de', 'fr', 'it', 'pt', 'ru', 'sk', 'sv']) {
   assert(sshPanel.includes(esc(t('audit.checks.guests.lxc_ssh_root.summary.result', ssh.summary_params))));
   const vmRoot = {...ssh, check_id:'guests.vm_ssh_root', affected:[{...ssh.affected[0], type:'qemu'}]};
   assert(t('audit.vm.sshRootOpt', {id:'101'}).includes('101'));
-  for (const profile of ['full', 'diagnostic']) {
+  for (const profile of ['full', 'diagnostic', 'guests']) {
     const policy = render(locale, [vmRoot], 'complete', profile).html;
     assert(policy.includes(esc(t('audit.checks.guests.vm_ssh_root.summary.result', vmRoot.summary_params))));
     assert(policy.includes('PermitRootLogin'));
