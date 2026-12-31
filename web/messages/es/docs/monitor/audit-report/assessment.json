@@ -13,6 +13,9 @@
       "id": "read-only",
       "blocks": [
         {
+          "p": "<strong>Auditoría de VM y LXC</strong> · Configuración de las VM y los LXC. Solo se comprueba el interior de las máquinas que selecciones para esta ejecución."
+        },
+        {
           "calloutInfo": {
             "title": "Una evaluación inspecciona; no cambia la configuración",
             "body": "Lee la configuración y el estado del host. Escribe sus resultados, informes y logs, y las comprobaciones de arranque pueden montar un momento las particiones de sistema EFI. La configuración que evalúa no se modifica."

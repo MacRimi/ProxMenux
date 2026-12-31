@@ -639,6 +639,18 @@ class CatalogTests(unittest.TestCase):
                 result = self.result(checks._lynis_warnings)
                 self.assertNotIn('Stale', str(result.get('summary_key')))
 
+    def test_guests_profile_limits_checks_and_requires_one_run_selection(self):
+        selected = audit_profiles.selected_checks("guests", engine.registered_checks())
+        self.assertEqual({check.area for check in selected}, {"guests"})
+        self.assertTrue({"guests.privileged_containers", "guests.qemu_without_agent",
+                         engine.audit_lxc.CHECK, engine.audit_vm.SUPPORT} <= {c.check_id for c in selected})
+        self.assertEqual(audit_profiles.sections("guests"), ("identity", "guests"))
+        for guest in (engine.audit_lxc, engine.audit_vm):
+            item = {"vmid": 101, "identity": "a" * 64}
+            self.assertEqual(guest.selection([item], "guests", None), {101: "a" * 64})
+            with self.assertRaises(ValueError):
+                guest.selection([item], "guests", {"security"})
+
     def test_profiles_cover_their_declared_scope(self):
         all_checks = engine.registered_checks()
         for name, spec in audit_profiles.PROFILES.items():

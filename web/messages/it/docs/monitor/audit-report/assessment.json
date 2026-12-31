@@ -13,6 +13,9 @@
       "id": "read-only",
       "blocks": [
         {
+          "p": "<strong>Verifica di VM e LXC</strong> · Configurazione di VM e LXC. I controlli interni riguardano solo le macchine selezionate per questa verifica."
+        },
+        {
           "calloutInfo": {
             "title": "Una valutazione ispeziona senza modificare la configurazione",
             "body": "Legge la configurazione e lo stato dell'host. Scrive risultati, rapporti e log; i controlli di avvio possono montare brevemente le partizioni di sistema EFI. La configurazione valutata non viene modificata."

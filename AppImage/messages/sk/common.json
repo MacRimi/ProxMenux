@@ -8656,6 +8656,7 @@
       }
     },
     "profile": {
+      "guests": "Audit VM a LXC",
       "label": "Správa",
       "full": "Úplný audit",
       "inventory": "Inventár",
@@ -8826,6 +8827,7 @@
       "structureSubtitle": "Ako je {node} postavený a nakonfigurovaný",
       "postureTitle": "Prehľad stavu",
       "posture": {
+        "guests": "Nastavenia VM a LXC. Vnútorné kontroly sa vykonajú iba na strojoch vybraných pre tento audit.",
         "security": "Zabezpečenie servera a prístup k nemu.",
         "backup": "Ochrana hostí a to, či naozaj funguje.",
         "capacity": "Priestor na rast a opotrebenie diskov."

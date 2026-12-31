@@ -13,6 +13,9 @@
       "id": "read-only",
       "blocks": [
         {
+          "p": "<strong>VM and LXC audit</strong> · VM and LXC settings. Internal checks only cover machines selected for this run."
+        },
+        {
           "calloutInfo": {
             "title": "An assessment inspects; it does not change the configuration",
             "body": "It reads the configuration and state of the host. It writes its results, reports and logs, and the boot checks can mount EFI system partitions for a moment. The configuration it assesses is not modified."

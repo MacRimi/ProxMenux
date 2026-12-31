@@ -13,6 +13,9 @@
       "id": "read-only",
       "blocks": [
         {
+          "p": "<strong>VM- und LXC-Prüfung</strong> · Einstellungen der VMs und LXC-Container. Interne Prüfungen betreffen nur die für diesen Lauf ausgewählten Systeme."
+        },
+        {
           "calloutInfo": {
             "title": "Eine Bewertung prüft; sie ändert keine Konfiguration",
             "body": "Es liest die Konfiguration und den Zustand des Hosts. Es schreibt seine Ergebnisse, Berichte und Protokolle, und die Boot-Checks können EFI-Systempartitionen für einen Moment montieren. Die von ihm bewertete Konfiguration wird nicht geändert."

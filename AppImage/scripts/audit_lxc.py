@@ -92,7 +92,7 @@ def choices(ctx):
 
 def selection(items, profile, areas, *, options=("tls",)):
     """Validate the request before starting a worker. No 'all' or saved choices."""
-    if (profile not in ("full", "diagnostic") or (areas is not None and "guests" not in areas)
+    if (profile not in ("full", "diagnostic", "guests") or (areas is not None and "guests" not in areas)
             or not isinstance(items, list) or not 1 <= len(items) <= LIMIT):
         raise ValueError
     selected = {}

@@ -13,6 +13,9 @@
       "id": "read-only",
       "blocks": [
         {
+          "p": "<strong>Audit VM a LXC</strong> · Nastavenia VM a LXC. Vnútorné kontroly sa vykonajú iba na strojoch vybraných pre tento audit."
+        },
+        {
           "calloutInfo": {
             "title": "Hodnotenie kontroluje; nemení konfiguráciu",
             "body": "Číta konfiguráciu a stav hostiteľa. Napíše svoje výsledky, správy a protokoly a kontroly zavádzania môžu na chvíľu pripojiť systémové partície EFI. Konfigurácia, ktorú posudzuje, sa nemení."

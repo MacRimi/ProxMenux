@@ -8472,6 +8472,7 @@
       "sharedGroup": "{count} autre(s) périphérique(s) dans le même groupe"
     },
     "profile": {
+      "guests": "Audit des VM et des LXC",
       "label": "Rapport",
       "full": "Audit complet",
       "inventory": "Inventaire",
@@ -8640,6 +8641,7 @@
       "structureSubtitle": "Comment {node} est construit et configuré",
       "postureTitle": "Posture",
       "posture": {
+        "guests": "Configuration des VM et des LXC. Les contrôles internes concernent uniquement les machines sélectionnées pour cette analyse.",
         "security": "Exposition de l'hôte et accès.",
         "backup": "Protection des invités, et si elle est effective.",
         "capacity": "Marge de croissance et usure des disques."

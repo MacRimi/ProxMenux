@@ -143,9 +143,13 @@ A tour of the Monitor's main areas. See the [public documentation](https://proxm
 - **Responsive Design** — desktop, tablet and mobile layouts
 - **Release Notes** — automatic notification of new features on each Monitor upgrade
 
+### VM and LXC audit profile
+
+Select **VM and LXC audit** in **Audit & Report** to focus on guest settings. A normal run uses Proxmox metadata. To include internal readings, an administrator must select **Assess with LXC checks** or **Assess with VM checks** and choose the targets again for every run. Findings use the existing accepted-risk register.
+
 ### Read-only VM checks
 
-In **Audit & Report**, administrators can choose **Assess with VM checks** for one full or diagnostic assessment. Select up to eight running Linux VMs with the QEMU guest agent enabled. Opening the list reads only local configuration and process metadata. Cancelling leaves the guests untouched.
+In **Audit & Report**, administrators can choose **Assess with VM checks** for one full, diagnostic or VM and LXC assessment. Select up to eight running Linux VMs with the QEMU guest agent enabled. Opening the list reads only local configuration and process metadata. Cancelling leaves the guests untouched.
 
 Only the selected VMs receive a fixed `/bin/cat /etc/os-release` request through the agent. The Monitor checks Debian and Ubuntu against the host’s `distro-info-data` calendar and flags standard support ending within 90 days or already ended. Extended support is outside this check. A missing calendar, an unsupported distribution, an unavailable agent or a changed VM instance leaves the result unverified. If a VM restarted, select it again in a new assessment.
 

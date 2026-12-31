@@ -8970,6 +8970,7 @@
       }
     },
     "profile": {
+      "guests": "VM and LXC audit",
       "label": "Report",
       "full": "Full audit",
       "inventory": "Inventory",
@@ -9140,6 +9141,7 @@
       "structureSubtitle": "How {node} is built and configured",
       "postureTitle": "Posture",
       "posture": {
+        "guests": "VM and LXC settings. Internal checks only cover machines selected for this run.",
         "security": "Host exposure and access.",
         "backup": "Guest protection and whether it is real.",
         "capacity": "Room to grow and the wear on the disks."

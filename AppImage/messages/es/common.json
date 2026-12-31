@@ -8632,6 +8632,7 @@
       }
     },
     "profile": {
+      "guests": "Auditoría de VM y LXC",
       "label": "Informe",
       "full": "Auditoría completa",
       "inventory": "Inventario",
@@ -8801,6 +8802,7 @@
       "structureSubtitle": "Cómo está construido y configurado {node}",
       "postureTitle": "Postura",
       "posture": {
+        "guests": "Configuración de las VM y los LXC. Solo se comprueba el interior de las máquinas que selecciones para esta ejecución.",
         "security": "Exposición y acceso del host.",
         "backup": "Protección de las VM y los LXC, y si es real.",
         "capacity": "Margen de crecimiento y desgaste de los discos."

@@ -13,6 +13,9 @@
       "id": "read-only",
       "blocks": [
         {
+          "p": "<strong>Auditoria de VM e LXC</strong> · Configuração das VM e dos LXC. As verificações internas abrangem apenas as máquinas selecionadas para esta execução."
+        },
+        {
           "calloutInfo": {
             "title": "Uma avaliação inspeciona; não altera a configuração",
             "body": "Lê a configuração e o estado da máquina. Ele escreve seus resultados, relatórios e registros, e as verificações de inicialização podem montar partições do sistema EFI por um momento. A configuração que avalia não é modificada."

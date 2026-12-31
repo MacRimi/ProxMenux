@@ -13,6 +13,9 @@
       "id": "read-only",
       "blocks": [
         {
+          "p": "<strong>Granskning av VM och LXC</strong> · Inställningar för VM och LXC. Interna kontroller gäller bara de maskiner som valts för den här körningen."
+        },
+        {
           "calloutInfo": {
             "title": "En bedömning inspekterar; den ändrar inte konfigurationen",
             "body": "Den läser värdens konfiguration och tillstånd. Det skriver sina resultat, rapporter och loggar, och startkontrollerna kan montera EFI-systempartitioner för ett ögonblick. Konfigurationen den bedömer är inte modifierad."

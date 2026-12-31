@@ -51,6 +51,14 @@ PROFILES: dict[str, dict[str, Any]] = {
         "sections": ALL_SECTIONS,
     },
 
+    # PVE metadata by default. In-guest checks still require an explicit
+    # administrator selection on each assessment.
+    "guests": {
+        "areas": ("guests",),
+        "include": (),
+        "sections": ("identity", "guests"),
+    },
+
     # Exposure and access. Container privilege and the enterprise
     # repository sit in other areas but bear on the same question.
     "security": {

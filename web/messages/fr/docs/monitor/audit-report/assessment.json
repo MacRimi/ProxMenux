@@ -13,6 +13,9 @@
       "id": "read-only",
       "blocks": [
         {
+          "p": "<strong>Audit des VM et des LXC</strong> · Configuration des VM et des LXC. Les contrôles internes concernent uniquement les machines sélectionnées pour cette analyse."
+        },
+        {
           "calloutInfo": {
             "title": "Une évaluation inspecte; elle ne modifie pas la configuration",
             "body": "Il lit la configuration et l'état de l'hôte. Il écrit ses résultats, rapports et journaux, et les vérifications de démarrage peuvent monter des partitions système EFI pour un moment. La configuration qu'elle évalue n'est pas modifiée."

@@ -8472,6 +8472,7 @@
       "sharedGroup": "Altri dispositivi nello stesso gruppo: {count}"
     },
     "profile": {
+      "guests": "Verifica di VM e LXC",
       "label": "Report",
       "full": "Audit completo",
       "inventory": "Inventario",
@@ -8640,6 +8641,7 @@
       "structureSubtitle": "Com'è costruito e configurato {node}",
       "postureTitle": "Quadro generale",
       "posture": {
+        "guests": "Configurazione di VM e LXC. I controlli interni riguardano solo le macchine selezionate per questa verifica.",
         "security": "Esposizione e accesso all’host.",
         "backup": "Protezione dei guest e sua effettività.",
         "capacity": "Spazio di crescita e usura dei dischi."
