@@ -154,13 +154,52 @@ def matches_inspection(archive, inspection, architecture):
         return False
 
 
+def local_registry_complete(root):
+    """A missing record cannot protect its archive in a shared template cache.
+    Check current local LXC Notes, not snapshots or another node's registry.
+    """
+    try:
+        marks = {}
+        for path in (instances.PVE / 'local/lxc').iterdir():
+            if path.suffix == '.conf' and path.stem.isdecimal():
+                identity = instances.native_identity(path.read_bytes(), strict=True)
+                if identity:
+                    marks[int(path.stem)] = identity
+        records = {vmid: instances.read(root, vmid) for vmid in marks if instances.has_contract(root, vmid)}
+        known = {record['installation_id'] for vmid, record in records.items()
+                 if record['installation_id'] == marks[vmid]}
+        try:
+            skipped = json.loads((Path(root) / '.unrecoverable.json').read_text())
+        except FileNotFoundError:
+            skipped = {}
+        for vmid, identity in marks.items():
+            record = records.get(vmid)
+            if record is None:
+                # A clone carries the mark of its original, and a guest
+                # that cannot be recovered will never have a record.
+                if identity in known or skipped.get(str(vmid)) == identity:
+                    continue
+                return False
+            if record['installation_id'] != identity:
+                return False
+            # A failed installation that was kept may have no archive yet.
+            if record.get('status') == 'failed':
+                continue
+            archive = (record.get('observed') or {}).get('archive_path')
+            if not isinstance(archive, str) or not Path(archive).is_absolute():
+                return False
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+        return False
+    return True
+
+
 def unused_archives(root=instances.ROOT):
     """Archives no installed guest uses, except the newest one of each
     application and noted image reference that is no longer installed; empty
     while any operation is pending, a record cannot be read or the cluster
     cannot list its guests."""
     guests = instances.cluster_guests()
-    if guests is None:
+    if guests is None or not local_registry_complete(root):
         return []
     keep, folders, installed_images = set(), set(), set()
     for path in Path(root).glob('*/oci-compose.json'):
@@ -376,7 +415,7 @@ def archives_of(vmids, root=instances.ROOT):
     no other installed guest still uses; none while that cannot be told."""
     vmids = {int(vmid) for vmid in vmids}
     guests = instances.cluster_guests()
-    if guests is None:
+    if guests is None or not local_registry_complete(root):
         return {}
     used = set()
     for path in Path(root).glob('*/oci-compose.json'):

@@ -28,6 +28,9 @@ class KeptArchiveTests(unittest.TestCase):
         self.root, self.folder = base / "instances", base / "cache"
         self.root.mkdir()
         self.folder.mkdir()
+        pve = self.root.parent / "pve"
+        (pve / "local/lxc").mkdir(parents=True)
+        self.enterContext(patch.object(cache.instances, "PVE", pve))
         self.existing = set()
         patcher = patch.object(cache.instances, "guest_exists", side_effect=lambda vmid: vmid in self.existing)
         patcher.start()

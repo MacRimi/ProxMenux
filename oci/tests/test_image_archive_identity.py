@@ -40,6 +40,10 @@ class CacheFixture(unittest.TestCase):
         self.root, self.folder = base / "instances", base / "cache"
         self.root.mkdir()
         self.folder.mkdir()
+        pve = self.root.parent / "pve"
+        (pve / "local/lxc").mkdir(parents=True)
+        self.enterContext(patch.object(cache.instances, "PVE", pve))
+        self.enterContext(patch.object(cache, "remove_leftovers"))
         self.existing = set()
         for name, value in (("guest_exists", None), ("cluster_guests", {})):
             patcher = (patch.object(cache.instances, name, side_effect=lambda vmid: vmid in self.existing)
@@ -72,6 +76,68 @@ class CacheFixture(unittest.TestCase):
 
 
 class ArchiveReferenceTests(CacheFixture):
+    def test_partial_registry_blocks_automatic_and_explicit_deletion_until_repaired(self):
+        own = self.archive("image-demo_amd64_" + "1" * 16 + ".tar", "1")
+        missing = self.archive("proxmenux-update-amd64-" + "e" * 64 + ".tar", "2")
+        obsolete = self.archive("proxmenux-update-amd64-" + "a" * 64 + ".tar", "3")
+        self.record(101, "image-demo", own)
+        self.record(102, "image-other", missing)
+        path = self.root / "102" / "oci-compose.json"
+        saved = json.loads(path.read_text())
+        config = cache.instances.PVE / "local/lxc/102.conf"
+        marker = "#proxmenux-instance=" + saved["installation_id"]
+        config.write_text(marker + "\n")
+        path.unlink()
+        for bad in (None, "{", json.dumps(dict(saved, installation_id="00000000-0000-4000-8000-000000000000")),
+                    json.dumps(dict(saved, observed={}))):
+            if bad is not None:
+                path.write_text(bad)
+            self.assertEqual(cache.prune(self.root, lock=False), [])
+            self.assertEqual(cache.archives_of([101], self.root), {})
+            self.assertTrue(missing.is_file() and obsolete.is_file())
+        path.write_text(json.dumps(saved))
+        for notes in (marker[:24], marker + "\n" + marker):
+            config.write_text(notes)
+            self.assertEqual(self.unused(), [])
+            self.assertEqual(cache.archives_of([101], self.root), {})
+        config.write_text(marker)
+        self.assertEqual([p for p, _ in cache.prune(self.root, lock=False)], [obsolete])
+        self.assertTrue(missing.is_file())
+        self.assertEqual(cache.prune(self.root, lock=False), [])
+        self.assertEqual(list(cache.archives_of([101], self.root)), [own])
+
+    def test_clones_failed_and_unrecoverable_guests_do_not_block_cleanup(self):
+        used = self.archive("image-demo_amd64_" + "1" * 16 + ".tar", "1")
+        old = self.archive("proxmenux-update-amd64-" + "e" * 64 + ".tar", "2")
+        self.record(101, "image-demo", used)
+        configs = cache.instances.PVE / "local/lxc"
+        mark = "#proxmenux-instance=00000000-0000-4000-8000-%012d\n"
+        (configs / "101.conf").write_text(mark % 101)
+        self.assertEqual(self.unused(), [old.name])
+        (configs / "150.conf").write_text(mark % 101)
+        self.assertEqual(self.unused(), [old.name])
+        self.assertEqual(list(cache.archives_of([101], self.root)), [used])
+        (configs / "160.conf").write_text(mark % 160)
+        self.assertEqual(self.unused(), [])
+        (self.root / ".unrecoverable.json").write_text(json.dumps({"160": "00000000-0000-4000-8000-%012d" % 160}))
+        self.assertEqual(self.unused(), [old.name])
+        self.record(170, "image-failed", None)
+        path = self.root / "170" / "oci-compose.json"
+        path.write_text(json.dumps(dict(json.loads(path.read_text()), status="failed", observed=None)))
+        (configs / "170.conf").write_text(mark % 170)
+        self.assertEqual(self.unused(), [old.name])
+
+    def test_non_oci_guest_and_snapshot_notes_do_not_block_cleanup(self):
+        used = self.archive("image-demo_amd64_" + "1" * 16 + ".tar", "1")
+        old = self.archive("proxmenux-update-amd64-" + "e" * 64 + ".tar", "2")
+        self.record(101, "image-demo", used)
+        config = cache.instances.PVE / "local/lxc/102.conf"
+        config.write_text("hostname: plain\n[old]\n#proxmenux-instance=00000000-0000-4000-8000-000000000102\n")
+        self.assertEqual(self.unused(), [old.name])
+        config.unlink()
+        config.mkdir()
+        self.assertEqual(self.unused(), [])
+
     def test_references_have_one_spelling(self):
         for given, expected in (("postgres", "docker.io/library/postgres:latest"),
                                 ("postgres:16", "docker.io/library/postgres:16"),
