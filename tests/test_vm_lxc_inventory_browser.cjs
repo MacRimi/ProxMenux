@@ -1057,13 +1057,42 @@ async function verifyBoard() {
   console.log("Guest journals: explicit selection, stopped guest, isolated failure, deselect and close")
 }
 
+// Hold one listing across a retry or a close, even if its signal was aborted.
+async function stallFileList(path, expire = true) {
+  await evaluate(`(() => {
+    const fetch = window.fetch, timer = window.setTimeout
+    const held = window.heldList = {}
+    window.setTimeout = (fn, ms, ...args) =>
+      timer(fn, ${expire} && ms === ${path === "/api/vms" ? 30000 : 12000} ? 50 : ms, ...args)
+    window.fetch = (url, options) => {
+      if (!String(url).endsWith('${path}')) return fetch(url, options)
+      window.fetch = fetch
+      window.setTimeout = timer
+      held.signal = options.signal
+      return new Promise(resolve => {
+        held.finish = () => resolve(Response.json('${path}' === '/api/vms' ? [] : { instance: 'old', files: [] }))
+      })
+    }
+  })()`)
+}
+
+async function releaseFileList() {
+  assert.equal(await evaluate("window.heldList.signal?.aborted"), true)
+  await evaluate(`window.heldList.finish(); delete window.heldList
+    new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))`, { awaitPromise: true })
+}
+
 async function verifyVmJournal() {
   const button = label => `[...${firewallDialog}.querySelectorAll('button')].find(el=>el.textContent.trim()===${JSON.stringify(label)})`
   await click(labelled("View details for demo-running-vm"))
   await waitFor(`Boolean(${labelled("VM journal")})`)
   assert.deepEqual(vmJournalReads, [])
+  await stallFileList("/api/qemu/202/journal")
   await openGuestDetailTab("VM journal")
+  await waitFor(firewallText("Journal unavailable."))
+  await click(button("Refresh"))
   await waitFor(`Boolean(${button("journalctl")})`)
+  await releaseFileList()
   assert.equal(await evaluate(`Boolean(${button("Browse /var/log")})`), false)
   assert.deepEqual(vmJournalReads, [null])
   await click(button("journalctl"))
@@ -1081,8 +1110,12 @@ async function verifyVmJournal() {
   assert.equal(await evaluate(firewallText("SSH accepted")), false)
   assert.equal(await evaluate(firewallText("private detail")), false)
   assert.deepEqual(vmJournalReads, [null, "journal", "journal"])
+  await stallFileList("/api/qemu/202/journal", false)
+  await click(button("Refresh"))
+  await waitFor("Boolean(window.heldList.finish)")
   await send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 })
   await waitFor(`!${firewallDialog}`)
+  await releaseFileList()
   console.log("VM journal: opt-in, escaped read-only preview, stale data cleared on follow failure")
 }
 
@@ -1630,14 +1663,24 @@ async function verifyFilesPage() {
   assert.equal(await evaluate(`${link}.textContent.trim()`), "LXC file explorer")
   await click(link)
   await waitFor(`Boolean(${picker}) && !${picker}.disabled`)
+  await stallFileList("/api/vms")
+  await click(button("Refresh containers"))
+  await waitFor("document.body.innerText.includes('Could not load the container list.')")
+  await click(button("Refresh containers"))
+  await waitFor(`!${picker}.disabled`)
+  await releaseFileList()
   assert.equal(fileReads.length, before)
   await evaluate(`(${picker}).dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true}))`)
   const options = `[...document.querySelectorAll('[role=option]')]`
   await waitFor(`${options}.length === 2`)
   assert.deepEqual(await evaluate(`${options}.map(el => el.textContent.trim())`),
     ["Choose a running LXC", "100 · demo-container-with-a-long-name"])
+  await stallFileList("/api/lxc/100/files")
   await click(`${options}[1]`)
+  await waitFor("document.body.innerText.includes('Preview unavailable.')")
+  await click(button("Refresh"))
   await waitFor(`Boolean(${button("Browse /etc")})`)
+  await releaseFileList()
   assert.deepEqual(fileReads.slice(before), [null])
   await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true })
   logFailure = 403
