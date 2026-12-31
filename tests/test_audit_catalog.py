@@ -67,6 +67,7 @@ EXPECTED = {
     "guests.vm_lynis_report": "conformant",
     "guests.vm_failed_services": "conformant",
     "guests.vm_ssh_failures": "unverified",
+    "guests.vm_ssh_root": "unverified",
     "guests.vm_tls": "unverified",
     "guests.vm_previous_shutdown": "unverified",
     "guests.vm_oom_kills": "unverified",
@@ -258,6 +259,7 @@ class CatalogTests(unittest.TestCase):
         self.ctx.vm_tls = {200}
         self.ctx.vm_lynis = {200}
         self.ctx.vm_ssh_failures = {200}
+        self.ctx.vm_ssh_root = {200}
         self.ctx.vm_targets = {200: "b" * 64}
         self.ctx.files["/usr/share/distro-info/debian.csv"] = "version,release,eol\n13,2025-08-09,2099-01-01\n"
         self.ctx.lxc_targets = {101: "a" * 64}
@@ -1036,6 +1038,54 @@ class VmReleaseTests(unittest.TestCase):
             "_PID=1 MESSAGE_ID=b07a249cd024414a82dd00cd181378ff",
             "_SYSTEMD_UNIT=systemd-logind.service MESSAGE_ID=98268866d1d54a499c4e98921d93bc40",
             "_PID=1 UNIT=shutdown.target MESSAGE_ID=39f53479d3a045ac8e11786248231fbf"])
+
+    def test_vm_ssh_policy_shares_the_release_but_not_the_journal_opt_in(self):
+        self.ctx.vm_ssh_failures = {200}
+        self.assertIsNone(checks._vm_ssh_root(self.ctx))
+        self.run.assert_not_called()
+        self.ctx.vm_ssh_root = {200}
+        self.ctx.vm_targets[201] = "b" * 64
+        self.ctx._once = engine.AuditContext()._once
+        self.run.side_effect = [json.dumps({"exited": 1, "exitcode": 0, "out-data": data})
+                                for data in ('ID=ubuntu\nVERSION_ID="22.04"\n', "0 1\n", "enabled\n")]
+        self.assertEqual(checks._vm_ssh_failures(self.ctx)["classification"], "conformant")
+        result = checks._vm_ssh_root(self.ctx)
+        self.assertEqual(result["summary_params"]["selected"], "200")
+        self.assertEqual(result["affected"], [{"type": "qemu", "vmid": 200, "guest_identity": self.row["identity"],
+                                               "reason_key": "lxcSshRootYes", "classification": "observation"}])
+        self.assertEqual(self.run.call_count, 3)
+        self.run.assert_called_with(
+            ["/usr/sbin/qm", "guest", "exec", "200", "--timeout", "2", "--", "/usr/bin/timeout",
+             "-k", "0.2", "1.5", *audit_vm._SSH_ROOT], 888, output_bytes=1024)
+
+    def test_vm_ssh_policy_rejects_bad_or_stale_replies(self):
+        self.ctx.vm_ssh_root = {200}
+        def reply(data, **extra):
+            return json.dumps({"exited": 1, "exitcode": 0, "out-data": data, **extra})
+
+        self.ctx._once = engine.AuditContext()._once
+        self.run.return_value = reply("ID=fedora\n")
+        self.assertEqual(checks._vm_ssh_root(self.ctx)["classification"], "unverified")
+        self.assertEqual(self.run.call_count, 1)
+        self.ctx._once = engine.AuditContext()._once
+        self.run.side_effect = [reply("ID=debian\n"), reply("disabled\nprivate\n"),
+                                reply("disabled\n", exitcode=1), reply("absent\n", **{"err-truncated": 1}),
+                                reply("restricted\n", **{"out-truncated": 1}), reply("enabled\n", signal=9)]
+        for _ in range(5):
+            result = checks._vm_ssh_root(self.ctx)
+            self.assertEqual(result["classification"], "unverified")
+            self.assertEqual(result["affected"][0]["reason_key"], "lxcSshUnknown")
+            self.assertNotIn("private", str(result))
+
+        def replaced(*args, **kwargs):
+            self.config.write_text(self.text + "# changed\n")
+            return reply("disabled\n")
+
+        self.run.side_effect = replaced
+        self.assertEqual(checks._vm_ssh_root(self.ctx)["classification"], "unverified")
+        self.run.reset_mock()
+        self.assertEqual(checks._vm_ssh_root(self.ctx)["classification"], "unverified")
+        self.run.assert_not_called()
 
     def test_vm_ssh_counts_share_the_release_read_and_only_query_opted_in_vms(self):
         check = checks._vm_ssh_failures

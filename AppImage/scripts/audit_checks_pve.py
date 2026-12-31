@@ -508,6 +508,11 @@ def _vm_tls(ctx):
     return audit_vm.tls(ctx)
 
 
+@register(audit_vm.SSH_ROOT, AREA_GUESTS, "INFO", budget=audit_lxc.BUDGET)
+def _vm_ssh_root(ctx):
+    return audit_vm.ssh_root(ctx)
+
+
 @register(audit_vm.SSH_FAILURES, AREA_GUESTS, "INFO", budget=audit_lxc.BUDGET)
 def _vm_ssh_failures(ctx):
     return audit_vm.ssh_failures(ctx)

@@ -8072,6 +8072,14 @@
             "evaluationFailed": "Die Überprüfung konnte nicht ausgewertet werden"
           }
         },
+        "vm_ssh_root": {
+          "title": "SSH-Anmeldung als root auf VMs",
+          "rationale": "Liest bei installiertem OpenSSH-Server die globale Einstellung PermitRootLogin mit sshd -T. Ob die Anmeldung möglich ist, hängt auch von Match-Blöcken, Anmeldeverfahren und Dienststatus ab.",
+          "summary": {
+            "result": "VM {selected} · Ja (Anzahl) {found} · Eingeschränkt {restricted} · Nein {disabled} · Paket fehlt {absent} · Ungeprüft (Anzahl) {unread}",
+            "evaluationFailed": "Die Überprüfung konnte nicht ausgewertet werden"
+          }
+        },
         "vm_ssh_failures": {
           "title": "Meldungen über fehlgeschlagene SSH-Anmeldungen in VMs",
           "rationale": "Prüft bis zu 200 der neuesten als OpenSSH gekennzeichneten Journaleinträge seit dem letzten Start, höchstens für die letzten 24 Stunden. Die Kennzeichnung bestätigt die Herkunft nicht. Eine Fehlermeldung allein belegt keinen Angriff.",
@@ -8827,6 +8835,7 @@
       "title": "VM-Prüfungen",
       "description": "Nur für diese Auswertung liest der QEMU Guest Agent auf den ausgewählten Linux-VMs /etc/os-release zur Prüfung des regulären Supports für Debian und Ubuntu und fragt systemd nach fehlgeschlagenen Diensten und wiederholten automatischen Neustarts. Fehlen Daten für eine Prüfung, bleibt ihr Ergebnis ungeprüft. Prüft, ob der Kernel seit dem Start der VM Prozesse wegen Speichermangels beendet hat. Sucht im vorherigen protokollierten Start nach dem systemd-Eintrag zum Herunterfahren. Er kann bei unvollständigem Protokoll fehlen und bestätigt nur den Beginn des Vorgangs.",
       "tlsOpt": "Standard-TLS-Zertifikat auf 127.0.0.1:443 in der VM {id} prüfen",
+      "sshRootOpt": "Globale Einstellung für die SSH-Anmeldung als root auf VM {id} prüfen (Debian oder Ubuntu)",
       "sshFailuresOpt": "Meldungen über fehlgeschlagene SSH-Anmeldungen im Journal der VM {id} zählen (Debian oder Ubuntu)",
       "select": "Bis zu {limit} VMs auswählen",
       "empty": "Auf diesem Knoten laufen keine Linux-VMs mit aktiviertem Gastagenten.",

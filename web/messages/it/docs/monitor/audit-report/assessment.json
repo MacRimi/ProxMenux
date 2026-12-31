@@ -81,6 +81,9 @@
           "p": "In Audit completo o Diagnosi rapida, gli amministratori possono scegliere <strong>Valuta con i controlli sulle VM</strong> al posto dei controlli LXC. Si possono selezionare fino a otto VM Linux in esecuzione con guest agent QEMU abilitato. La selezione vale per una sola valutazione. I controlli delle VM esaminano anche i servizi TCP in ascolto su tutte le interfacce e le catene di ingresso di nftables."
         },
         {
+          "p": "Per verificare l’impostazione globale per l’accesso SSH come root, spunta la casella di ogni VM Debian o Ubuntu selezionata. La casella è deselezionata per impostazione predefinita. La VM richiede Perl, <code>GNU timeout</code> e <code>dpkg-query</code>. Invia solo il risultato. Se <code>sshd -T</code> non riesce, l’impostazione resta non verificata. Su Ubuntu con attivazione tramite socket può accadere prima che la prima connessione SSH avvii il servizio."
+        },
+        {
           "p": "Per contare i messaggi di autenticazione SSH non riuscita, spunta la casella corrispondente per ogni VM Debian o Ubuntu selezionata. La casella è deselezionata per impostazione predefinita. Nella VM servono Perl, GNU timeout e journalctl. La VM esamina fino a 200 delle voci più recenti con l’etichetta OpenSSH dall’ultimo avvio, limitandosi alle ultime 24 ore. Al Monitor vengono inviati solo i conteggi. Se le voci mancano o sono illeggibili, il risultato resta non verificato. Se ci sono più di 200 voci, il risultato è parziale e vengono segnalati gli errori rilevati."
         },
         {

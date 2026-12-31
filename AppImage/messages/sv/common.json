@@ -8072,6 +8072,14 @@
             "evaluationFailed": "Kontrollen kunde inte utvärderas"
           }
         },
+        "vm_ssh_root": {
+          "title": "SSH-inloggning som root på virtuella maskiner",
+          "rationale": "Läser det globala värdet för PermitRootLogin med sshd -T om OpenSSH-servern är installerad. Inloggning beror också på Match-block, autentiseringsmetoder och tjänstens status.",
+          "summary": {
+            "result": "VM {selected} · Ja (antal) {found} · Begränsad {restricted} · Nej {disabled} · Paket saknas {absent} · Ej verifierat (antal) {unread}",
+            "evaluationFailed": "Kontrollen kunde inte utvärderas"
+          }
+        },
         "vm_ssh_failures": {
           "title": "Meddelanden om misslyckade SSH-inloggningar i virtuella maskiner",
           "rationale": "Granskar upp till 200 av de senaste journalposterna märkta med OpenSSH sedan senaste start, högst 24 timmar bakåt. Märkningen bekräftar inte ursprunget. Ett enstaka felmeddelande är inget bevis för en attack.",
@@ -8827,6 +8835,7 @@
       "title": "VM-kontroller",
       "description": "Bara för den här granskningen läser QEMU:s gästagent /etc/os-release för att kontrollera ordinarie support för Debian och Ubuntu och frågar systemd om misslyckade tjänster och upprepade automatiska omstarter i valda Linux-VM:ar. Om uppgifter saknas för en kontroll markeras den som ej verifierad. Kontrollerar om kärnan har avslutat processer på grund av minnesbrist sedan den virtuella maskinen startade. Söker efter en markering för avstängning i systemd-loggen från föregående start. Den kan saknas om loggen är ofullständig. Den visar bara att avstängningen påbörjades.",
       "tlsOpt": "Kontrollera standardcertifikatet för TLS på 127.0.0.1:443 i VM {id}",
+      "sshRootOpt": "Kontrollera den globala inställningen för SSH-inloggning som root på VM {id} (Debian eller Ubuntu)",
       "sshFailuresOpt": "Räkna meddelanden om misslyckade SSH-inloggningar i journalen för VM {id} (Debian eller Ubuntu)",
       "select": "Välj upp till {limit} virtuella maskiner",
       "empty": "Inga Linux-maskiner med aktiverad gästagent körs på den här noden.",

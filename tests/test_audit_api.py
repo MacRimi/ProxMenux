@@ -291,6 +291,7 @@ class AuditApiTests(unittest.TestCase):
             for bad in (None, [], [target, target], [dict(target, tls=1)],
                         [dict(target, lynis_report=1)], [dict(target, lynis_report="yes")],
                         [dict(target, ssh_failures=1)], [dict(target, ssh_failures="true")],
+                        [dict(target, ssh_root=1)], [dict(target, ssh_root="true")],
                         [dict(target, command="id")], [dict(target, path="/etc/passwd")]):
                 self.assertEqual(self.client.post("/api/audit/run", json={"vm_targets": bad}).status_code, 400)
             for extra in ({"lxc_targets": [target]}, {"profile": "inventory"}, {"areas": ["backup"]}):
@@ -301,8 +302,8 @@ class AuditApiTests(unittest.TestCase):
             self.assertEqual(assess.call_args.kwargs["vm_targets"], [target])
             self.assertIsNone(assess.call_args.kwargs["lxc_targets"])
 
-    def test_vm_ssh_counts_require_explicit_admin_selection(self):
-        target = {"vmid": 200, "identity": "a" * 64, "ssh_failures": True}
+    def test_vm_ssh_checks_require_explicit_admin_selection(self):
+        target = {"vmid": 200, "identity": "a" * 64, "ssh_failures": True, "ssh_root": True}
         body = {"vm_targets": [target], "profile": "diagnostic", "areas": ["guests"]}
         with patch.object(self.routes.threading, "Thread") as worker, patch.object(
                 self.routes.audit_checks, "run_assessment") as assess:
