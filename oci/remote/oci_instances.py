@@ -805,12 +805,15 @@ def identity(config):
     return match.group(1) if match else None
 
 
-def native_identity(config):
+def native_identity(config, *, strict=False):
     """The Notes of a local PVE config are comments. Never borrow the mark
     of a snapshot or of a pending configuration."""
     current = re.split(rb'(?m)^\[', config, maxsplit=1)[0].decode()
     description = '\n'.join(line[1:] for line in current.splitlines() if line.startswith('#'))
-    return identity(json.dumps({'description': description}).encode())
+    found = identity(json.dumps({'description': description}).encode())
+    if strict and MARKER in description and (not found or description.count(MARKER) != 1):
+        raise ValueError('Ambiguous OCI instance marker')
+    return found
 
 
 def _option(options, name):
