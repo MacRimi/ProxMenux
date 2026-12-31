@@ -7,7 +7,7 @@ import sqlite3
 import threading
 import time
 
-from catalog_collections import CollectionError, _connection, _now
+from catalog_collections import CollectionError, _connection, _now, review_completed
 
 # Like terminal tickets, each live session belongs to one Monitor process.
 _INSTANCE = secrets.token_hex(16)
@@ -150,10 +150,15 @@ def _watch_batch(channel, owner, entries, detached, prompts):
             _notify(*event)
 
     threading.Thread(target=deliver, daemon=True).start()
+    completed = []
     try:
-        _watch(channel, owner, entries, detached, lambda event, app: events.put((event, app)), prompts)
+        _watch(channel, owner, entries, detached, lambda event, app: events.put((event, app)), prompts, completed)
     finally:
         events.put(None)
+        # The checkpoint socket is closed. Never wait for inventory between
+        # applications, or rely on the browser receiving the terminal exit.
+        if completed:
+            review_completed(owner, completed)
 
 
 def _confirmed(channel, entries, prompts):
@@ -176,7 +181,7 @@ def _confirmed(channel, entries, prompts):
     return channel.recv(1) == b"B"
 
 
-def _watch(channel, owner, entries, detached=None, notify=_notify, prompts=None):
+def _watch(channel, owner, entries, detached=None, notify=_notify, prompts=None, completed=None):
     # The batch is already known. Accept only fixed markers and optional exit bytes,
     # never terminal escape sequences, filenames, arguments or exception text.
     with channel:
@@ -218,6 +223,8 @@ def _watch(channel, owner, entries, detached=None, notify=_notify, prompts=None)
                 result = {b"S": "completed", b"F": "failed", b"C": "cancelled"}.get(outcome, "interrupted")
             finally:
                 paused = _finish(owner, step, result, started, installer_exit)
+            if completed is not None and result == "completed":
+                completed.append(entries[index])
             if result in ("completed", "failed"):
                 notify(result, app)
             if paused or result != "completed":
