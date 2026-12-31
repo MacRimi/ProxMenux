@@ -13,6 +13,7 @@ import json
 import os
 from pathlib import Path
 import re
+import signal
 import ssl
 import subprocess
 import sys
@@ -99,6 +100,14 @@ def report_error(text, tail=True):
             sys.stderr.write('      '+line+'\n')
     sys.stderr.write(f"    {translate('Full log:')} {LOG}\n")
     sys.stderr.flush()
+
+
+def begin_records():
+    """The application already runs and only its records are left: a Ctrl-C or
+    a closed terminal does not leave it without them."""
+    for number in (signal.SIGINT, signal.SIGHUP, signal.SIGTERM):
+        signal.signal(number, signal.SIG_IGN)
+    msg_info(translate('Saving the stack records...'))
 
 
 def persist_instances(deployment, services, primary_id=None):
@@ -1088,6 +1097,7 @@ def main():
     primary = None if independent else next(s for s in services if s['main'])
     prepare_public_environment(services)
     created = []
+    creating = None
     bridge_created = False
     lifecycle = None
     node = oci_instances.local_node()
@@ -1147,6 +1157,7 @@ def main():
                     raise RuntimeError(f"{translate('The VMID was taken during the installation:')} {s['vmid']}")
                 msg_info2(f"{translate('Service:')} {s['name']}")
                 with tempfile.TemporaryDirectory(dir=tmp) as service_tmp:
+                    creating = s['vmid']
                     results[s['name']] = create_service(s,Path(service_tmp))
                 created.append(s['vmid'])
                 if s['deployment']['mounts']:
@@ -1171,9 +1182,11 @@ def main():
             fcntl.flock(lock,fcntl.LOCK_UN)
             if independent:
                 result = finish_independent_suite(services,subnet)
+                begin_records()
                 report_halt_relay(services)
                 persist_instances(deployment, services)
                 refresh_notes(services)
+                msg_ok(translate('Stack records saved'))
                 result.update(completion_notes=list(deployment.get('completion_notes',[])), log=LOG)
                 print('PROXMENUX_RESULT='+base64.b64encode(json.dumps(result).encode()).decode(),flush=True)
                 return
@@ -1214,9 +1227,11 @@ def main():
                 wait_web(primary,url)
                 msg_ok(translate('LAN address applied to the application URLs'))
             result=results[primary['name']]
+            begin_records()
             report_halt_relay(services)
             persist_instances(deployment, services, primary_id)
             refresh_notes(services)
+            msg_ok(translate('Stack records saved'))
             # The credentials of the main service come from its own installation.
             result.update(vmid=primary_id,ip=lan,stack_vmids={s['name']:s['vmid'] for s in services},
                           urls=(lan_access_urls(services, subnet) if sum(bool(s['main'] or s.get('frontend')) for s in services) > 1
@@ -1235,6 +1250,9 @@ def main():
                     report_error(error.code)
             else:
                 report_error(str(error) or type(error).__name__)
+            # A service interrupted once its container was complete is kept as well.
+            if creating is not None and creating not in created and exists(creating):
+                created.append(creating)
             if created:
                 msg_warn(f"{translate('Installation incomplete. These containers and their data are kept:')} "
                          f"{', '.join('CT '+str(vmid) for vmid in created)}")

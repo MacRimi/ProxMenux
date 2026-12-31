@@ -34,7 +34,7 @@ def gpu_identity(inventory):
 
 
 def validate(config, previous, current, hook, expected_hook_sha256,
-             capabilities='compute,utility,video'):
+             capabilities='compute,utility,video', rebuilt=True):
     if gpu_identity(previous) != gpu_identity(current):
         raise ValueError(translate('The selected GPU changed'))
     if nv.mount_lines(config):
@@ -66,6 +66,6 @@ def validate(config, previous, current, hook, expected_hook_sha256,
     if found_hook != [allowed['lxc.hook.mount']] or (
             len(environments) != 2 or set(environments) != allowed['lxc.environment']):
         raise ValueError(translate('The NVIDIA hook or environment differs from the declared one'))
-    nv.check_devices(config, current)
+    nv.check_devices(config, current, rebuilt)
     return {'gpu_identity': gpu_identity(current), 'hook_sha256': expected_hook_sha256,
             'driver_capabilities': capabilities, 'inventory': current}

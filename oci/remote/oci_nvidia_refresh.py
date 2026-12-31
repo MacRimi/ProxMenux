@@ -50,7 +50,8 @@ def prepare(root, plan):
     # Native LXC cannot mount onto an alias in a usr-merged image.
     lines = []
     for line in plan['config'].decode().splitlines():
-        if line.startswith('lxc.mount.entry: ') and not usb_passthrough.own(line):
+        if (line.startswith('lxc.mount.entry: ') and not usb_passthrough.own(line)
+                and not nv.own_manifest(line)):
             fields = line.split(': ', 1)[1].split()
             fields[1] = str(files['/' + fields[1]].relative_to(root))
             line = 'lxc.mount.entry: ' + ' '.join(fields)
@@ -86,10 +87,14 @@ def rebuild(root, vmid, same_gpu=False):
     config = instances.command('pct', 'config', str(vmid))
     if not instances.same_config_except_notes(record, config):
         raise ValueError(translate('The container identity or configuration changed'))
-    plan = nv.refresh_plan(config, recorded_inventory(record), same_gpu=same_gpu)
+    plan = nv.refresh_plan(config, recorded_inventory(record), same_gpu=same_gpu,
+                           manifests=nv.manifest_lines(record['deployment']), deployment=record['deployment'])
     if not plan['changed']:
         return False
     if instances.command('pct', 'status', str(vmid)).strip() != b'status: stopped':
+        # What it runs with is of this host: the rest waits for a refresh.
+        if not plan['required']:
+            return False
         raise ValueError(translate('Stop the container before the NVIDIA refresh'))
     instances.command('pct', 'mount', str(vmid))
     try:
@@ -103,7 +108,7 @@ def rebuild(root, vmid, same_gpu=False):
         record['observed']['image'])
     host_mounts.keep_recorded(record['observed'], updated['observed'])
     nv.check_mounts(updated['observed']['config'].encode(), plan['inventory'])
-    nv.check_devices(updated['observed']['config'].encode(), plan['inventory'])
+    nv.check_devices(updated['observed']['config'].encode(), plan['attached'])
     instances.write(instances.location(root, vmid), updated)
     return True
 
@@ -120,7 +125,8 @@ def refresh(root, vmid, apply=False):
         if not instances.same_config_except_notes(record, config):
             raise ValueError(translate('The container identity or configuration changed'))
         previous = recorded_inventory(record)
-        plan = nv.refresh_plan(config, previous)
+        plan = nv.refresh_plan(config, previous, manifests=nv.manifest_lines(record['deployment']),
+                               deployment=record['deployment'])
         journal = instances.location(root, vmid).parent / 'nvidia-refresh.json'
         if journal.exists() or journal.is_symlink():
             raise ValueError(translate('A previous NVIDIA refresh is pending review'))
@@ -151,7 +157,7 @@ def refresh(root, vmid, apply=False):
                                   'inventory': plan['inventory']})
         instances.command('pct', 'start', str(vmid))
         try:
-            nv.validate_runtime(vmid, plan['inventory'])
+            nv.validate_runtime(vmid, plan['inventory'], record['deployment'])
         finally:
             instances.command('pct', 'shutdown', str(vmid), '--timeout', '30')
         updated = copy.deepcopy(record)
@@ -160,8 +166,9 @@ def refresh(root, vmid, apply=False):
             record['observed']['image'])
         host_mounts.keep_recorded(record['observed'], updated['observed'])
         nv.check_mounts(updated['observed']['config'].encode(), plan['inventory'])
-        nv.check_devices(updated['observed']['config'].encode(), plan['inventory'])
-        if (updated['observed'].get('gpu_devices') or {}).get(nv.KEY) != plan['inventory']:
+        nv.check_devices(updated['observed']['config'].encode(), plan['attached'])
+        if not nv.same_inventory((updated['observed'].get('gpu_devices') or {}).get(nv.KEY) or nv.NOTHING,
+                                 plan['inventory']):
             raise ValueError(translate('The observed inventory differs from the validated runtime'))
         nv.verify(plan['inventory'])
         instances.write(instances.location(root, vmid), updated)

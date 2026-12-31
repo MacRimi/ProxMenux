@@ -71,14 +71,15 @@ validate_immich_ml_profile() {
 }
 
 # Gives one container of the stack the NVIDIA GPU through the dynamic hook.
-# Arguments: VMID CAPABILITIES
+# Arguments: VMID CAPABILITIES [DEVICE]
 configure_immich_nvidia() {
   # Isolate the shared standalone installer's runtime context from the stack.
   (
     VMID=$1
     CONF="/etc/pve/lxc/${VMID}.conf"
     UNPRIVILEGED_FLAG=1
-    DEVICE='{"kind":"nvidia-runtime","runtime_mode":"dynamic"}'
+    DEVICE=${3:-}
+    [[ -n $DEVICE ]] || DEVICE='{"kind":"nvidia-runtime","runtime_mode":"dynamic"}'
     NVIDIA_GID_ENV=""
     DEVICE_INDEX=0
     while grep -q "^dev${DEVICE_INDEX}:" "$CONF"; do DEVICE_INDEX=$((DEVICE_INDEX + 1)); done

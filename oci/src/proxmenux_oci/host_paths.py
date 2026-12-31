@@ -112,13 +112,25 @@ def offer_access(ui, title: str, mount: dict[str, Any], uid: int, gid: int, shif
         mount["grant_access"] = True
 
 
+def warn_unreadable(ui, title: str, mount: dict[str, Any], uid: int, gid: int) -> None:
+    """An existing directory mounted read-only that the application cannot
+    read: nothing is changed or refused."""
+    if host.can_read(mount["source"], uid, gid):
+        return
+    ui.message(translate(
+        "{path} cannot be read by {app}, which runs as user {uid} and group {gid} on the host.\n\n"
+        "You can continue, but {app} will not see its files until that user has read access to the "
+        "directory and to what is inside it.").format(path=mount["source"], app=title, uid=uid, gid=gid))
+
+
 def offer_host_access(ui, template: dict[str, Any], deployment: dict[str, Any], profile: dict[str, Any],
                       mounts: list[dict[str, Any]] | None = None, config: str | None = None) -> None:
     """The write check and ACL offer for the existing, writable host
     directories of a container, with the identity the installer gives the
     application (see oci_mount_idmap.application_ids). The user of the image
     is known only once it is imported: the installer checks again with it and
-    warns about a directory the application cannot write to. Only the
+    warns about a directory the application cannot write to. A directory
+    mounted read-only that the application cannot read is only told. Only the
     installer of a standalone container applies `grant_access`; the members
     of a stack are not offered it, and their installer and Modify warn."""
     if _from_recipe(ui):
@@ -132,8 +144,11 @@ def offer_host_access(ui, template: dict[str, Any], deployment: dict[str, Any], 
     title = source_text(template.get("catalog_ui", {}).get("title")) or template.get("id", "").removeprefix("image-")
     for mount in deployment.get("mounts", []) if mounts is None else mounts:
         source = str(mount.get("source") or "")
-        if (mount.get("type") != "host-bind" or mount.get("read_only") or mount.get("idmap")
+        if (mount.get("type") != "host-bind" or mount.get("idmap")
                 or "grant_access" in mount or system_path(source)
                 or system_path(str(mount.get("container_path") or "")) or not os.path.isdir(source)):
             continue
-        offer_access(ui, title, mount, uid + shift, gid + shift, shift)
+        if mount.get("read_only"):
+            warn_unreadable(ui, title, mount, uid + shift, gid + shift)
+        else:
+            offer_access(ui, title, mount, uid + shift, gid + shift, shift)

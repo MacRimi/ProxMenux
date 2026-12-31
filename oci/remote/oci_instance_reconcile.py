@@ -119,6 +119,62 @@ def _device(key, value):
     return device
 
 
+def nvidia_lines(settings):
+    """The devN lines of a configuration that pass an NVIDIA node."""
+    result = {}
+    for key, value in settings.items():
+        if re.fullmatch(r'dev[0-9]+', key):
+            try:
+                path = gpu_devices.device_fields(value).get('path') or ''
+            except ValueError:
+                continue
+            if path.startswith('/dev/nvidia'):
+                result[key] = value
+    return result
+
+
+def adopt_nvidia(deployment, before, now):
+    """Take into the NVIDIA runtime of `deployment` the cards taken out of the
+    container or given back in Proxmox, in any slot and with any permissions:
+    a new container gets those of the host. `before` and `now` are the
+    nvidia_lines of the two configurations. Returns the lines for the review."""
+    if before == now:
+        return []
+    nvidia = accelerators.nvidia
+    old, new = ({gpu_devices.device_fields(value)['path']: key for key, value in lines.items()}
+                for lines in (before, now))
+    inventory = nvidia.host_inventory(any(map(nvidia.CARD.fullmatch, new)))['devices']
+    unknown = sorted(key for path, key in new.items() if path not in (inventory or old))
+    if unknown:
+        raise ValueError(f"{translate('These manual changes cannot be adopted safely:')} {', '.join(unknown)}")
+    cards = {path for path in inventory if nvidia.CARD.fullmatch(path)}
+    left = cards & new.keys()
+    device = next(item for item in deployment['devices'] if item.get('kind') == 'nvidia-runtime')
+    removed = nvidia.removed_cards(deployment)
+    # A card the host no longer has was not a choice: a container left without
+    # any after losing one keeps its earlier choices, and a new container gets
+    # what the host has (see nvidia.chosen). A host without any gives none.
+    every = removed == nvidia.EVERY_CARD or not inventory or bool(cards & old.keys())
+    removed = (cards if removed == nvidia.EVERY_CARD else {*removed, *(cards & old.keys())}) - left
+    # A node the host got later is given by the next update.
+    missing = sorted((old.keys() & inventory.keys()) - cards - new.keys() if left else () if removed else cards)
+    if missing:
+        raise ValueError(translate('The NVIDIA runtime of this application needs {path}. Add it to the container '
+                                   'in Proxmox.').format(path=', '.join(missing)))
+    device.pop('removed_cards', None)
+    if removed or not inventory:
+        device['removed_cards'] = sorted(removed) if left or not every else nvidia.EVERY_CARD
+    details = [f"{key}: {path} ({translate('removed from the container in Proxmox')})"
+               for path, key in sorted(old.items()) if path not in new]
+    for path, key in sorted(new.items()):
+        if before.get(key) != now[key]:
+            details.append(f'{key}: {path}' + (
+                '' if path not in inventory
+                or nvidia.host_permissions(gpu_devices.device_fields(now[key]), inventory[path])
+                else f" ({translate('the next update gives it the permissions it has on the host')})"))
+    return details
+
+
 # A plain lxc.environment line the user wrote is a variable like the others
 # (see accelerators.plain_environment); the NVIDIA ones are the engine's.
 ENVIRONMENT_KEYS = ('env', 'lxc.environment.runtime', 'lxc.environment')
@@ -352,6 +408,14 @@ def propose(record, config, member=False):
     # was checked above, so a presentation-only change needs no adoption.
     if 'description' in changed:
         changed.remove('description')
+    # The NVIDIA nodes of an application with that runtime are one device.
+    nvidia_before, nvidia_now = nvidia_lines(before), nvidia_lines(current)
+    nvidia_changed = nvidia_before != nvidia_now and accelerators.nvidia.enabled(record['deployment'])
+    if nvidia_changed:
+        nvidia_keys = [key for key in changed if key in nvidia_before or key in nvidia_now]
+        before = {key: value for key, value in before.items() if key not in nvidia_before}
+        current = {key: value for key, value in current.items() if key not in nvidia_now}
+        changed = [key for key in changed if before.get(key) != current.get(key)]
     environment = None
     if environment_changed(record, config, changed):
         changed = [key for key in changed if key not in ENVIRONMENT_KEYS]
@@ -381,12 +445,16 @@ def propose(record, config, member=False):
     if unsupported:
         raise ValueError(f"{translate('These manual changes cannot be adopted safely:')} {', '.join(unsupported)}")
     if not member and not (new_keys or storage or detached or unused or custom_changed or environment is not None
-                           or {'net0', 'hostname', 'entrypoint'} & set(changed)):
+                           or nvidia_changed or {'net0', 'hostname', 'entrypoint'} & set(changed)):
         return None
     candidate = copy.deepcopy(record)
     deployment = candidate['deployment']
     owned = [key for key in changed if MOUNT_OR_DEVICE.fullmatch(key)]
+    if nvidia_changed:
+        owned += nvidia_keys
     details = adopt_settings(record, config, deployment, owned=owned)
+    if nvidia_changed:
+        details += adopt_nvidia(deployment, nvidia_before, nvidia_now)
     replaced = False
     for key in storage:
         mount = (_storage_change(key, current[key], deployment, record['vmid'], is_unprivileged(current))
@@ -443,6 +511,7 @@ def propose(record, config, member=False):
     candidate['observed']['gpu_devices'] = accelerators.capture(config)
     candidate['observed']['host_bind_sources'] = host_mounts.capture_sources(config)
     host_mounts.keep_recorded(record['observed'], candidate['observed'])
+    accelerators.keep_recorded(record['observed'], candidate['observed'])
     if any(key.startswith('mp') for key in detached):
         # Against the record: the preflight compares the candidate with itself.
         transaction.required_paths_kept(record, candidate)

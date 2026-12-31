@@ -90,7 +90,10 @@ def immich_record(record):
     capabilities = ('compute,utility' if role == 'machine-learning' and acceleration == 'cuda'
                     else 'compute,video,utility' if role == 'server' and video == 'nvenc' else None)
     cuda = capabilities is not None
-    devices = [{'kind': 'nvidia-runtime', 'runtime_mode': 'dynamic'}] if cuda else []
+    import oci_accelerators
+    removed = oci_accelerators.nvidia.removed_cards(record['deployment'])
+    devices = [{'kind': 'nvidia-runtime', 'runtime_mode': 'dynamic',
+                **({'removed_cards': removed} if removed else {})}] if cuda else []
     for item in projection['native_devices']:
         fields = oci_gpu_devices.device_fields(item['value'])
         path = fields.get('path')
@@ -114,10 +117,10 @@ def immich_record(record):
     if untranslated(projection) and not cuda:
         raise ValueError(translate('Immich runtime without a validated translation'))
     if cuda:
-        import oci_accelerators
         candidate = {'devices': devices, 'environment': [
             {'name': 'NVIDIA_DRIVER_CAPABILITIES', 'value': capabilities}]}
-        oci_accelerators.check(record['observed']['config'].encode(), candidate)
+        config = record['observed']['config'].encode()
+        oci_accelerators.check(config, candidate, rebuilt=False, recorded=config)
     translated = {'compose_entrypoint': startup, 'command': []}
     for native, target in (('lxc.init.cwd', 'working_directory'), ('lxc.signal.halt', 'halt_signal')):
         if native in runtime:

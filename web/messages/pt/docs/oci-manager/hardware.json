@@ -328,6 +328,9 @@
         },
         {
           "p": "Passar apenas <code>/dev/nvidia0</code> não é suficiente. Os componentes de espaço de usuário do driver carregado são montados somente de leitura, e <code>nvidia-smi</code> então é executado dentro do LXC para comparar GPU, UUID, PCI bus e versão com o inventário host."
+        },
+        {
+          "p": "Num host com várias placas NVIDIA, uma aplicação recebe todas. Para retirar uma, remova o seu dispositivo <code>/dev/nvidiaN</code> dos recursos do LXC no Proxmox VE e reinicie o contêiner. As atualizações, Modificar e as mudanças de driver mantêm essa escolha, e a placa pode ser atribuída a uma VM."
         }
       ]
     },

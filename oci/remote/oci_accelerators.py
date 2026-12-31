@@ -65,7 +65,7 @@ def with_plain_environment(config, deployment):
     return b'\n'.join(lines)
 
 
-def check_dynamic(config, value, deployment):
+def check_dynamic(config, value, deployment, rebuilt=True):
     import oci_console
     hooks = [line.split(': ', 1)[1] for line in config.decode().splitlines()
              if line.startswith('lxc.hook.mount: ') and not oci_console.is_dhcp_hook(line)]
@@ -76,21 +76,31 @@ def check_dynamic(config, value, deployment):
         raise ValueError(translate('The NVIDIA hook path does not belong to the installer'))
     capabilities = next((e['value'] for e in reversed(deployment.get('environment', []))
                          if e['name'] == 'NVIDIA_DRIVER_CAPABILITIES'), 'compute,utility,video')
-    return dynamic.validate(config, value, value, hooks[0], match[1], capabilities)
+    return dynamic.validate(config, value, value, hooks[0], match[1], capabilities, rebuilt)
 
 
-def runtime_inventory(observed_gpu):
-    # Older observations may lack the runtime inventory; the live host fills it.
-    value = (observed_gpu or {}).get(nvidia.KEY)
-    return value if value is not None else nvidia.snapshot()
+def without_nvidia(expected):
+    return {p: v for p, v in expected.items() if p != nvidia.KEY}
 
 
-def verify_baseline(expected, deployment):
-    if not dynamic_mode(deployment):
-        verify(expected)
+def verify_baseline(expected, deployment, config=None):
+    drm.verify_baseline(without_nvidia(expected))
+    verify_nvidia_baseline(expected, deployment, config)
+
+
+def verify_nvidia_baseline(expected, deployment, config=None):
+    """Only what the container has counts: a card added to the host joins its
+    cards, and one it does not have may have left."""
+    recorded = expected.get(nvidia.KEY)
+    # Older observations may lack the runtime inventory.
+    if recorded is None:
         return
-    drm.verify({p: v for p, v in expected.items() if p != nvidia.KEY})
-    if dynamic.gpu_identity(runtime_inventory(expected)) != dynamic.gpu_identity(nvidia.snapshot()):
+    current = nvidia.host_inventory(nvidia.needs_card(deployment))
+    if not current['gpus']:
+        return
+    if not dynamic_mode(deployment):
+        nvidia.verify_files(config, recorded, current)
+    if not nvidia.same_cards(config, recorded, current, deployment):
         raise ValueError(translate('The selected GPU changed'))
 
 
@@ -117,29 +127,53 @@ def preserve_recorded_container_gids(record, candidate, config):
 def planned(deployment):
     result = drm.planned(drm_plan(deployment))
     if nvidia.enabled(deployment):
-        value = nvidia.snapshot()
+        value = nvidia.host_inventory(nvidia.needs_card(deployment))
         if set(result) & set(value['devices']):
             raise ValueError(translate('Duplicated NVIDIA devices'))
-        result[nvidia.KEY] = value
+        if value['gpus']:
+            result[nvidia.KEY] = value
     return result
 
 
-def verify(expected):
-    drm.verify({p: v for p, v in expected.items() if p != nvidia.KEY})
-    if nvidia.KEY in expected:
+def verify(expected, record=None):
+    """The devices of an operation did not change. A recovery gives `record`
+    back, and needs of NVIDIA only what its container has."""
+    drm.verify(without_nvidia(expected))
+    if record:
+        config = record['observed'].get('config')
+        verify_nvidia_baseline(expected, record['deployment'], config.encode() if config else None)
+    elif nvidia.KEY in expected:
         nvidia.verify(expected[nvidia.KEY])
 
 
-def check(config, deployment, *ids_configs):
+def check(config, deployment, *ids_configs, rebuilt=True, recorded=None):
+    """The accelerators of a container are those of its deployment. One that was
+    not rebuilt may lack the NVIDIA cards added to the host since, and the other
+    nodes its `recorded` configuration lacks. The cards the user took out of it
+    in Proxmox are not among them."""
     config = runtime_settings.filter_config(config, deployment, *ids_configs)
     expected = planned(deployment)
-    value = expected.get(nvidia.KEY)
-    if value:
-        nvidia.check_devices(config, value)
-        if dynamic_mode(deployment):
-            check_dynamic(config, value, deployment)
+    if nvidia.enabled(deployment):
+        value = expected.get(nvidia.KEY)
+        recorded = recorded.encode() if isinstance(recorded, str) else recorded
+        if value:
+            value = (nvidia.chosen(deployment, value) if rebuilt
+                     else nvidia.without_added_cards(config, value, deployment, recorded))
+            nvidia.check_devices(config, value, rebuilt)
+            # One made on a host without a GPU has no runtime until it is rebuilt.
+            if rebuilt or nvidia.installed(config) or nvidia.mount_lines(config):
+                if dynamic_mode(deployment):
+                    check_dynamic(config, value, deployment, rebuilt)
+                else:
+                    nvidia.check_mounts(config, value)
+        elif rebuilt:
+            if nvidia.installed(config) or nvidia.mount_lines(config):
+                raise ValueError(translate('LXC entries outside the selected acceleration profile'))
+            value = nvidia.NOTHING
         else:
-            nvidia.check_mounts(config, value)
+            # What is left of a runtime without cards is not given to the next one.
+            value = {'devices': [path for path in drm.actual_devices(config) if str(path).startswith('/dev/nvidia')
+                                 and not nvidia.CARD.fullmatch(path)]}
         filtered = []
         for line in config.splitlines(keepends=True):
             if re.match(rb'dev[0-9]+: ', line):
@@ -158,26 +192,41 @@ def check(config, deployment, *ids_configs):
 
 def capture(config):
     result = drm.capture(config)
-    if any(isinstance(p, str) and p.startswith('/dev/nvidia') for p in drm.actual_devices(config)):
-        result[nvidia.KEY] = nvidia.snapshot()
+    if nvidia.present(config):
+        value = nvidia.host_inventory(any(nvidia.CARD.fullmatch(str(path)) for path in drm.actual_devices(config)))
+        if value['gpus']:
+            result[nvidia.KEY] = value
     return result
 
 
-def verify_observation(expected, observed):
-    if observed.get('gpu_devices', {}) != expected:
+def keep_recorded(previous, observed):
+    """A host left without a GPU does not say which driver files a container
+    with static mounts still has: its previous observation does."""
+    recorded = (previous.get('gpu_devices') or {}).get(nvidia.KEY)
+    if recorded and nvidia.KEY not in (observed.get('gpu_devices') or {}) and nvidia.mount_lines(
+            observed['config'].encode()):
+        observed['gpu_devices'] = {**(observed.get('gpu_devices') or {}), nvidia.KEY: recorded}
+
+
+def verify_observation(expected, observed, record=None):
+    found = observed.get('gpu_devices', {})
+    cards = [value.get(nvidia.KEY) or nvidia.NOTHING for value in (found, expected)]
+    if without_nvidia(found) != without_nvidia(expected) or not (record or nvidia.same_inventory(*cards)):
         raise ValueError(translate('The acceleration evidence differs from the verified inventory'))
-    verify(expected)
+    verify(expected, record)
 
 
-def validate_runtime(vmid, deployment):
+def validate_runtime(vmid, deployment, rebuilt=True):
     if nvidia.enabled(deployment):
-        value = nvidia.snapshot()
+        value = nvidia.host_inventory(nvidia.needs_card(deployment))
+        if not value['gpus'] or not rebuilt and not nvidia.installed(
+                nvidia.command('pct', 'config', str(vmid)).encode()):
+            return
         if dynamic_mode(deployment):
-            rows = nvidia.command('pct', 'exec', str(vmid), '--', 'nvidia-smi', nvidia.QUERY, '--format=csv,noheader')
-            if sorted(line.strip() for line in rows.splitlines() if line.strip()) != value['gpus']:
+            if not nvidia.sees_its_cards(vmid, value, deployment, rebuilt):
                 raise ValueError(translate('NVML does not match the current host driver'))
         else:
-            nvidia.validate_runtime(vmid, value)
+            nvidia.validate_runtime(vmid, value, deployment, rebuilt)
 
 
 def check_recovery_entries(config, state):
@@ -188,7 +237,9 @@ def check_recovery_entries(config, state):
     entries = nvidia.mount_lines(config)
     if not entries:
         return
-    values = [state.get(key, {}).get(nvidia.KEY) for key in ('original_gpu_devices', 'desired_gpu_devices')]
+    observed = (state.get('record') or {}).get('observed') or {}
+    values = [(value or {}).get(nvidia.KEY) for value in (
+        state.get('original_gpu_devices'), state.get('desired_gpu_devices'), observed.get('gpu_devices'))]
     for value in values:
         if value:
             try:

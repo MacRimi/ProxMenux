@@ -328,6 +328,9 @@
         },
         {
           "p": "Passing only <code>/dev/nvidia0</code> is not enough. The user-space components of the loaded driver are mounted read-only, and <code>nvidia-smi</code> then runs inside the LXC to compare GPU, UUID, PCI bus and version with the host inventory."
+        },
+        {
+          "p": "On a host with several NVIDIA cards, an application receives all of them. To take one out, remove its <code>/dev/nvidiaN</code> device from the resources of the LXC in Proxmox VE and restart the container. Updates, Modify and driver changes keep that choice, and the card can be assigned to a VM."
         }
       ]
     },

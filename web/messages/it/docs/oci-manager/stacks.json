@@ -318,7 +318,7 @@
               },
               {
                 "title": "Aggiornare e controllare ogni membro",
-                "body": "Adattamento, rete, montaggi, segreti e dispositivi vengono applicati nuovamente prima del controllo di integrità di ciascun membro."
+                "body": "Adattamento, rete, montaggi, segreti e dispositivi vengono applicati nuovamente prima del controllo di integrità di ciascun membro. Immich ha fino a un'ora per rispondere, perché una nuova versione può prima ricostruire gli indici del suo database."
               },
               {
                 "title": "Pubblica o recupera tutto",
@@ -387,6 +387,29 @@
         },
         {
           "p": "Prima di un aggiornamento, ProxMenux segnala tutti i volumi dello stack con almeno il 90% dello spazio occupato. Se un container non si avvia, il messaggio di errore indica i volumi dello stack con almeno il 95% dello spazio occupato. Un database che cresce durante l’avvio, ad esempio per una migrazione o una ricostruzione degli indici, si arresta se il volume si riempie."
+        }
+      ]
+    },
+    {
+      "id": "database-upgrade",
+      "title": "Passare il database di Immich a un PostgreSQL più recente",
+      "blocks": [
+        {
+          "p": "I dati di una versione principale di PostgreSQL non si avviano con un'altra, quindi un aggiornamento non la cambia mai. Le nuove installazioni di Immich usano PostgreSQL 19. Un'installazione con PostgreSQL 14 continua a funzionare e ad aggiornarsi, e passa alla 19 con un'azione propria: <strong>Aggiorna il database da PostgreSQL 14 a 19</strong>, nel menu dello stack o nella scheda Updates del container principale in <monitorLink>ProxMenux Monitor</monitorLink>. Chiede sempre conferma, e un aggiornamento pianificato non lo fa mai."
+        },
+        {
+          "list": {
+            "items": [
+              "Con Immich in esecuzione si verifica che sia la versione 4.0.1 o successiva, che il volume del database sia incluso nei backup e che abbia spazio per una seconda copia dei dati: 1,2 volte la loro dimensione più 2 GB.",
+              "Lo stack si ferma e viene eseguito il backup di ogni container, come in un aggiornamento. Il menu chiede dove conservare quel backup.",
+              "Un container temporaneo senza rete, creato con l'immagine di aggiornamento pubblicata da Immich, converte i dati nel loro stesso volume. Le righe di ogni tabella vengono confrontate con le precedenti.",
+              "Il container del database viene ricostruito con l'immagine di PostgreSQL 19 e Immich si avvia. Il primo avvio ricostruisce gli indici di ricerca, con un massimo di un'ora per rispondere.",
+              "Se un passaggio non riesce, tutti i container vengono ripristinati dal loro backup, con PostgreSQL 14."
+            ]
+          }
+        },
+        {
+          "p": "Il database precedente resta nel volume, in <code>pgdata/14.bak</code>, finché non si sceglie <strong>Elimina la copia precedente del database</strong> nel menu. Tornare a PostgreSQL 14 dopo la fine dell'aggiornamento richiede il backup di tutti i container, che non contiene ciò che è stato aggiunto da allora."
         }
       ]
     },

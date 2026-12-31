@@ -123,6 +123,34 @@ class InstanceInfo(unittest.TestCase):
         self.assertFalse(result["incomplete"])
         self.assertFalse(result["check_again"])
 
+    def immich(self, major, role="database"):
+        """Immich in 119 with its database in 120, as an update leaves it."""
+        members = {119: "server", 120: role}
+        for vmid, name in members.items():
+            folder = self.root / str(vmid)
+            folder.mkdir(parents=True, exist_ok=True)
+            (folder / "oci-compose.json").write_text(json.dumps({
+                "schema_version": 1, "vmid": vmid, "installation_id": APP, "status": "installed",
+                **({"stack": {"members": [{"vmid": member, "deployment": {"replay_profile": {
+                    "adapter": "install_immich_stack.sh"}}} for member in members]}} if vmid == 119 else
+                   {"stack_member": {"primary_vmid": 119, "stack_id": APP}}),
+                "deployment": {"replay_profile": {"adapter": "install_immich_stack.sh", "role": name}},
+                "observed": {"image": {"defaults": {"Env": [f"PG_MAJOR={major}"]}}}}))
+
+    def test_a_newer_version_of_the_database_is_offered_in_the_main_container(self):
+        self.immich(14)
+        self.assertEqual(oci_instance_info.info(119)["database_upgrade"], {"from": "14", "to": "19"})
+        self.assertNotIn("database_upgrade", oci_instance_info.info(120))
+        self.immich(19)
+        self.assertNotIn("database_upgrade", oci_instance_info.info(119))
+        self.immich(14, role="valkey")
+        self.assertNotIn("database_upgrade", oci_instance_info.info(119))
+
+    def test_an_engine_without_the_upgrade_offers_nothing(self):
+        self.immich(14)
+        with patch.dict(sys.modules, {"oci_stack_adapters": object()}):
+            self.assertNotIn("database_upgrade", oci_instance_info.info(119))
+
     def test_a_kept_installation_is_shown_and_can_be_checked_again(self):
         self.record("failed", resume=True)
         result = oci_instance_info.info(119)

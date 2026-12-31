@@ -2038,6 +2038,8 @@
       "scheduleHelp": "Viene aggiornata solo l'immagine, e solo quando il suo registro ne pubblica una nuova.",
       "releaseDelayHelp": "Una nuova immagine viene installata solo quando è trascorso almeno questo tempo da quando ProxMenux l'ha rilevata per la prima volta.",
       "snapshotsNote": "Snapshot di questo container in Proxmox: {names}. Aggiorna e Modifica sostituiscono il container: elencano questi snapshot e li rimuovono solo con il tuo consenso, dopo il backup dell'operazione. Gli aggiornamenti pianificati saltano questa applicazione.",
+      "databaseUpgradeNote": "Il database di questa applicazione usa PostgreSQL {from} e può passare a PostgreSQL {to}. Gli aggiornamenti non lo fanno: è un’azione separata, con un backup di tutti i suoi container.",
+      "upgradeDatabase": "Aggiorna il database",
       "incompleteNote": "L'installazione di questa applicazione non è stata completata; il suo container è stato conservato. Può essere rimosso.",
       "incompleteCheckNote": "L'installazione si è interrotta perché l'applicazione non ha risposto in tempo. Il container è stato conservato. Scegli «Verifica di nuovo»: l'installazione si completa quando l'applicazione risponde.",
       "registrationNote": "L'applicazione è installata e i suoi container sono conservati, ma l'installazione è terminata prima di salvarne i dati di registrazione. Completa la registrazione per gestirla e aggiornarla; nessun container viene modificato.",

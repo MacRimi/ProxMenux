@@ -297,6 +297,49 @@ class InstallationTests(unittest.TestCase):
                 ui, plan = self.build({self.HOST_PATH: [directory]})
             self.assertNotIn("grant_access", self.source(plan))
 
+    def test_a_read_only_directory_the_application_cannot_read_is_only_told(self, *_):
+        template = self.catalog.compose("hwencoderx")
+        prompt = "Host path for /input"
+        for readable in (False, True):
+            with tempfile.TemporaryDirectory() as directory:
+                ui = ScriptedUI({prompt: [directory]})
+                messages = []
+                ui.message = lambda text, *args, **kw: messages.append(text)
+                with patch("proxmenux_oci.host.host_bind_users", return_value=[]), \
+                        patch("proxmenux_oci.host.unmounted_mountpoint", return_value=None), \
+                        patch("proxmenux_oci.host.gpus", return_value={"intel": [], "amd": [], "nvidia": False}), \
+                        patch("proxmenux_oci.host.can_read", return_value=readable) as check:
+                    plan = build_deployment(template, ui, DEFAULT_MODE)
+                check.assert_called_once_with(directory, 110001, 110001)
+                told = [text for text in messages if "cannot be read by HWEncoderX" in text]
+                self.assertEqual(len(told), 0 if readable else 1)
+                mount = next(m for m in plan["mounts"] if m["container_path"] == "/input")
+                self.assertEqual((mount["source"], mount["read_only"]), (directory, True))
+                self.assertNotIn("grant_access", mount)
+
+    def test_reading_a_directory_needs_to_list_and_enter_it(self, *_):
+        with tempfile.TemporaryDirectory() as directory, patch("subprocess.run") as run:
+            run.return_value.stdout = ""
+            for mode, expected in ((0o755, True), (0o750, False), (0o754, False), (0o751, False)):
+                os.chmod(directory, mode)
+                self.assertIs(host.can_read(directory, 110001, 110001), expected, oct(mode))
+            run.return_value.stdout = "user:110001:r-x\n"
+            self.assertTrue(host.can_read(directory, 110001, 110001))
+            self.assertFalse(host.can_write(directory, 110001, 110001))
+
+    def test_a_directory_the_wizard_proposes_is_created(self, *_):
+        for app in ("hwencoderx", "subsyncarr", "movieclaw", "opencloud", "privatebin"):
+            for folder in ("apps", "curated"):
+                recipe = json.loads((ROOT / "catalog" / folder / f"{app}.json").read_text())
+                self.assertNotIn("host_bind_policies", recipe["proxmox"]["installer_profile"], app)
+        ui = ScriptedUI({})
+        with patch("proxmenux_oci.host.host_bind_users", return_value=[]), \
+                patch("proxmenux_oci.host.unmounted_mountpoint", return_value=None), \
+                patch("proxmenux_oci.host.gpus", return_value={"intel": [], "amd": [], "nvidia": False}):
+            plan = build_deployment(self.catalog.compose("hwencoderx"), ui, DEFAULT_MODE)
+        mount = next(m for m in plan["mounts"] if m["container_path"] == "/input")
+        self.assertEqual((mount["type"], mount["create_if_missing"]), ("host-bind", True))
+
     def test_data_already_there_is_not_paired_with_new_secrets_silently(self, *_):
         with tempfile.TemporaryDirectory() as directory:
             Path(directory, "Duplicati-server.sqlite").write_text("x")

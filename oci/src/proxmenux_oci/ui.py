@@ -194,7 +194,9 @@ class TerminalUI:
         return None
 
     def checklist(self, text, options, defaults, title: str | None = None, ok_label=None, size=None):
-        return [tag for tag, label in options if self.confirm(label, tag in defaults)]
+        readable = isinstance(options, ReadableTags)
+        return [tag for tag, label in options
+                if self.confirm(f"{tag} · {label}" if readable else label, tag in defaults)]
 
     def detail_menu(self, text: str, options: list[tuple[str, str]], default: str | None = None,
                     title: str | None = None) -> str | None:
@@ -423,7 +425,9 @@ class DialogUI:
     def checklist(self, text, options, defaults, title: str | None = None, ok_label=None, size=None):
         terminal = shutil.get_terminal_size((100, 30))
         height = min(max(len(options) + 9, 14), terminal.lines - 2)
-        width, rows = MENU_WIDTH, max(4, min(len(options), height - 8))
+        width = max(MENU_WIDTH, min(max((len(tag) + len(label) for tag, label in options), default=0) + 16,
+                                    terminal.columns - 4, 110))
+        rows = max(4, min(len(options), height - 8))
         if size:
             height, width, rows = size
         widget = ['--ok-label', ok_label] if ok_label else []

@@ -889,6 +889,7 @@ def build_parser() -> argparse.ArgumentParser:
     manage_parser = subparsers.add_parser("manage", help=translate("Update, modify, recreate or remove one installed OCI instance"))
     manage_parser.add_argument("vmid", type=int)
     manage_parser.add_argument("--action", choices=("update", "modify", "recreate", "remove", "check",
+                                                   "upgrade-database",
                                                    "block-updates", "unblock-updates"), required=True)
     manage_parser.add_argument("--keep-backup", metavar="STORAGE",
                                help=translate("Keep the backup taken before the update in this Proxmox storage"))

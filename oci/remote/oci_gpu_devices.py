@@ -1,10 +1,12 @@
 """Native Intel/AMD device preservation. NVIDIA library mounts need a separate profile."""
 from __future__ import annotations
 
+import json
 import os
 from pathlib import Path
 import re
 import stat
+import sys
 
 from lxc_hardware import parse_config, device_snapshot, drm_platform_device, soc_gpu_driver
 # The device classes are lxc_hardware's, so this engine and its snapshots agree.
@@ -13,6 +15,7 @@ from lxc_hardware import SOUND_NODE
 from oci_ui import translate
 import oci_usb_passthrough as usb_passthrough
 
+GPU_NODE = re.compile(r'/dev/dri/(renderD|card)[0-9]+')
 SOUND_DIRECTORY = '/dev/snd'
 SOUND_PATH = re.compile('/dev/' + SOUND_NODE)
 SOUND_LINK = re.compile(r'/dev/snd/by-(?:path|id)/[^/]+')
@@ -91,8 +94,94 @@ def sound_nodes(devices):
     return result
 
 
+def gpu_kind(path):
+    """'renderD' or 'card' for the numbered node of a GPU."""
+    match = GPU_NODE.fullmatch(path)
+    return match and match[1]
+
+
+def fits(device, value):
+    """Whether a GPU is one a device asks for, by its vendor or its driver."""
+    return all(device.get(wanted) is None or value.get(name) in device[wanted]
+               for wanted, name in (('drm_vendor_ids', 'vendor'), ('drm_drivers', 'driver')))
+
+
+def all_requested(nodes):
+    """Whether the GPUs of these (device, snapshot) nodes are the ones the
+    devices ask for, in any order: the kernel can number the same GPUs in
+    another one."""
+    given = {}
+
+    def give(wanted, tried):
+        device = nodes[wanted][0]
+        for index, (_, value) in enumerate(nodes):
+            if index in tried or not fits(device, value):
+                continue
+            tried.add(index)
+            if index not in given or give(given[index], tried):
+                given[index] = wanted
+                return True
+        return False
+    return all(give(wanted, set()) for wanted in range(len(nodes)))
+
+
+def other_gpu(nodes):
+    """The first (device, snapshot) whose GPU is not the one asked for, when
+    the GPUs of these nodes are not the requested ones; None when they are.
+    The checks of a container and the installer both decide with it."""
+    kinds = {}
+    for device, value in nodes:
+        path = device.get('host_path')
+        kinds.setdefault(gpu_kind(path) or path, []).append((device, value))
+    return next((node for group in kinds.values() if not all_requested(group)
+                 for node in group if not fits(*node)), None)
+
+
+def gpu_identity(path):
+    """The PCI vendor of a GPU node, or the kernel driver of the GPU of a SoC,
+    also of a GPU without a profile."""
+    node = Path('/sys/class/drm') / Path(path).name
+    device = drm_platform_device(node)
+    if device is not None:
+        return {'driver': soc_gpu_driver(device)}
+    return {'vendor': (node / 'device/vendor').read_text().strip()}
+
+
+def verified_gpus(deployment):
+    """The nodes of the GPUs a deployment asks for by vendor or driver, each
+    with its identity: what the installer checks before it creates anything."""
+    nodes = []
+    for device in deployment.get('devices') or []:
+        path = device.get('host_path')
+        path = path if isinstance(path, str) else ''
+        requested = device.get('drm_vendor_ids') is not None or device.get('drm_drivers') is not None
+        if not requested and not gpu_kind(path):
+            continue
+        if requested and not (gpu_kind(path) and Path(path).is_char_device()):
+            raise ValueError(f"{translate('The selected render device does not exist:')} {path}")
+        try:
+            value = gpu_identity(path)
+        except OSError:
+            if requested:
+                raise ValueError(f"{translate('Cannot identify the vendor of the device:')} {path}"
+                                 if device.get('drm_drivers') is None else
+                                 f"{translate('Cannot identify the driver of the device:')} {path}") from None
+            value = {}
+        nodes.append((device, value))
+    refused = other_gpu(nodes)
+    if refused:
+        device, value = refused
+        raise ValueError((translate('The GPU vendor does not match the selected GPU profile:')
+                          if device.get('drm_drivers') is None else
+                          translate('The GPU driver does not match the selected GPU profile:'))
+                         + f" {device['host_path']} ({value.get('vendor') or value.get('driver') or ''})")
+    return [(device['host_path'], value.get('vendor') or value['driver']) for device, value in nodes
+            if device.get('drm_vendor_ids') is not None or device.get('drm_drivers') is not None]
+
+
 def planned(deployment):
     result = {}
+    nodes = []
     for device in sound_nodes(deployment.get('devices', [])):
         # A USB device passed by its identity has no node of its own here.
         if usb_passthrough.recorded(device):
@@ -110,12 +199,7 @@ def planned(deployment):
         if device.get('container_path') != path or path in result:
             raise ValueError(translate('The device must keep its native path without duplicates'))
         value = snapshot(path)
-        vendors = device.get('drm_vendor_ids')
-        if vendors and value.get('vendor') not in vendors:
-            raise ValueError(translate('The GPU vendor differs from the requested profile'))
-        drivers = device.get('drm_drivers')
-        if drivers and value.get('driver') not in drivers:
-            raise ValueError(translate('The GPU driver differs from the requested profile'))
+        nodes.append((device, value))
         mode = device.get('mode', '0660')
         if mode != 'preserve-host' and (not isinstance(mode, str) or not re.fullmatch(r'0?[0-7]{3}', mode)):
             raise ValueError(translate('Invalid device mode'))
@@ -124,6 +208,11 @@ def planned(deployment):
         if 'container_gid' in device:
             container_gid(device, value)
         result[path] = value
+    refused = other_gpu(nodes)
+    if refused:
+        raise ValueError(translate('The GPU vendor differs from the requested profile')
+                         if refused[0].get('drm_drivers') is None
+                         else translate('The GPU driver differs from the requested profile'))
     return result
 
 
@@ -190,6 +279,21 @@ def verify(expected):
     for path, value in expected.items():
         if snapshot(path) != value:
             raise ValueError(translate('The GPU identity or permissions changed; the container is not modified'))
+
+
+def verify_baseline(expected):
+    """The devices recorded are the ones of the host. The kernel can number the
+    same GPUs in another order: the container still has all of them."""
+    nodes = {path: value for path, value in expected.items() if gpu_kind(path)}
+    verify({path: value for path, value in expected.items() if path not in nodes})
+    current = {path: snapshot(path) for path in nodes}
+
+    def gpus(values):
+        return sorted((gpu_kind(path), sorted((key, str(item)) for key, item in value.items()
+                                              if key not in ('path', 'major', 'minor')))
+                      for path, value in values.items())
+    if gpus(nodes) != gpus(current):
+        raise ValueError(translate('The GPU identity or permissions changed; the container is not modified'))
 
 
 def device_fields(value):
@@ -267,3 +371,15 @@ def capture(config):
                 continue
         result[path] = snapshot(path)
     return result
+
+
+if __name__ == '__main__':
+    # Called by install_oci.sh: a line for each GPU of a deployment file, or
+    # why the installation stops.
+    try:
+        for gpu, identity in verified_gpus(json.loads(Path(sys.argv[1]).read_text())):
+            name = {'0x1002': 'AMD', '0x8086': 'Intel', '0x10de': 'NVIDIA'}.get(identity, identity)
+            print(f"{translate('GPU verified:')} {gpu} ({name}, GID {Path(gpu).stat().st_gid})")
+    except (OSError, ValueError) as error:
+        print(error)
+        sys.exit(1)

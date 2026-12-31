@@ -38,7 +38,8 @@
     "repository": "https://github.com/MacRimi/HWEncoderX",
     "tips": [
       "The web interface starts without a GPU. Video processing requires a compatible GPU.",
-      "Mount your originals at /input (read-only). Give user 10001 read access to /input and write access to /output. Allow space for temporary files and converted videos."
+      "Mount your originals at /input (read-only). In the default unprivileged container, user 10001 is user 110001 on the host: it needs read access to /input, and write access to /output if you choose a host folder.",
+      "Recompressing a 4K HDR movie can need free space in /output of about 3.5 times the size of the original."
     ],
     "mini_changelog": [],
     "display_version": null,
@@ -352,11 +353,6 @@
       "required_host_path_prompts": [
         "/input"
       ],
-      "host_bind_policies": {
-        "/input": {
-          "create_if_missing": false
-        }
-      },
       "generated_sensitive_environment": {
         "HWENCODERX_ADMIN_PASSWORD": {
           "strategy": "token-hex",

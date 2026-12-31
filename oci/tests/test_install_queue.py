@@ -137,6 +137,30 @@ class InstallQueueTests(unittest.TestCase):
                     with monitor.makefile("rb") as reader:
                         self.assertEqual(reader.read(), expected)
 
+    def test_ctrl_c_while_an_installation_finishes_keeps_it_and_stops_the_queue(self):
+        from proxmenux_oci import installer
+        # The installer saves its records in spite of the signal and ends well.
+        finishing = ("import os, signal; signal.signal(signal.SIGINT, signal.SIG_IGN);"
+                     "os.kill(os.getppid(), signal.SIGINT); print('PROXMENUX_RESULT=e30=')")
+
+        def execute(ui, template, plan, slug, batch):
+            self.execute(ui, template, plan, slug, batch)
+            installer._stream_process([sys.executable, "-c", finishing])
+            return {"vmid": plan["vmid"]}
+
+        self.install.side_effect = execute
+        monitor, worker = socket.socketpair()
+        with monitor, worker, patch.dict(os.environ, {"PROXMENUX_QUEUE_FD": str(worker.detach())}):
+            monitor.settimeout(2)
+            monitor.sendall(b"Y")
+            with self.assertRaises(KeyboardInterrupt):
+                queue.run(self.catalog, self.ui, "custom:cyberchef,custom:it-tools")
+            with monitor.makefile("rb") as reader:
+                self.assertEqual(reader.read(), b"BS")
+        self.install.assert_called_once()
+        # Nothing is left to stop after the last one.
+        self.assertEqual(queue.run(self.catalog, self.ui, "custom:it-tools"), 0)
+
     def test_error_before_installer_has_no_exit_code(self):
         monitor, worker = socket.socketpair()
         env = {"PROXMENUX_QUEUE_FD": str(worker.detach()), "PROXMENUX_QUEUE_EXIT_CODES": "1"}

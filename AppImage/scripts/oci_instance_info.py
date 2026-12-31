@@ -339,6 +339,18 @@ def _registration_interrupted(vmid: int) -> bool:
         return False
 
 
+def _database_upgrade(primary: dict, records: list) -> dict | None:
+    """The newer major version the database of the application can move to,
+    an action of its own that no update does."""
+    try:
+        _engine()
+        import oci_stack_adapters
+        versions = oci_stack_adapters.offered_database_upgrade(primary, records)
+    except Exception:
+        return None  # Also with an older OCI engine.
+    return {"from": versions[0], "to": versions[1]} if versions else None
+
+
 def _host_dirs(record: dict) -> bool:
     mounts = (record.get("deployment") or {}).get("mounts") or []
     return any(isinstance(m, dict) and m.get("type") == "host-bind" for m in mounts)
@@ -523,6 +535,10 @@ def info(vmid: int, *, with_pipeline: bool = False) -> dict:
     )
     if not result["stack"] and unmanaged_network(record, _config(vmid)):
         result["unmanaged_network"] = True
+    if members and primary_id == vmid and not result["pending"] and not result["incomplete"]:
+        upgrade = _database_upgrade(primary, records)
+        if upgrade:
+            result["database_upgrade"] = upgrade
     if with_pipeline and not result["stack"] and not result["pending"] and not result["incomplete"]:
         report = _pipeline_status(vmid, record)
         if report:
