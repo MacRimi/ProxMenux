@@ -936,6 +936,24 @@ function Preview({ endpoint, file, vmid, vmJournal, readBody }: {
   )
 }
 
+// The picker and the guest panel both disable Refresh while loading. Release it
+// on timeout, but ignore a late response after a retry, guest change or close.
+export function readFileInventory<T>(path: string, timeoutMs: number, loaded: (value: T) => void, failed: () => void) {
+  const controller = new AbortController()
+  const { signal } = controller
+  const timer = window.setTimeout(() => {
+    controller.abort()
+    failed()
+  }, timeoutMs)
+  fetchApi<T>(path, { signal }).then(value => {
+    if (!signal.aborted) loaded(value)
+  }).catch(() => { if (!signal.aborted) failed() }).finally(() => window.clearTimeout(timer))
+  return () => {
+    window.clearTimeout(timer)
+    controller.abort()
+  }
+}
+
 export function LxcFilesPanel({ vmid, vmJournal = false }: { vmid: number, vmJournal?: boolean }) {
   const t = useT()
   const [listing, setListing] = useState<Listing>()
@@ -947,9 +965,7 @@ export function LxcFilesPanel({ vmid, vmJournal = false }: { vmid: number, vmJou
   const base = vmJournal ? `/api/qemu/${vmid}/journal` : `/api/lxc/${vmid}/files`
 
   useEffect(() => {
-    const controller = new AbortController()
-    fetchApi<Listing>(base, { signal: controller.signal }).then(result => {
-      if (controller.signal.aborted) return
+    return readFileInventory<Listing>(base, FILE_REQUEST_TIMEOUT, result => {
       if (lastInstance.current !== result.instance) {
         setTabs({ opened: [], active: "" })
       } else {
@@ -958,10 +974,7 @@ export function LxcFilesPanel({ vmid, vmJournal = false }: { vmid: number, vmJou
       }
       lastInstance.current = result.instance
       setListing(result)
-    }).catch(() => {
-      if (!controller.signal.aborted) setFailed(true)
-    })
-    return () => controller.abort()
+    }, () => setFailed(true))
   }, [base, revision])
 
   useEffect(() => {
