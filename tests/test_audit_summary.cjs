@@ -236,6 +236,17 @@ for (const locale of ['en', 'es', 'de', 'fr', 'it', 'pt', 'ru', 'sk', 'sv']) {
   const vmEmptyPanel = render(locale, [vmEmpty], 'complete', 'diagnostic').html;
   assert(vmEmptyPanel.includes('VM 101') && vmEmptyPanel.includes(esc(t('audit.presentation.reasons.lxcEmptyPassword'))));
   assert(vmEmptyPanel.includes(esc(t('audit.checks.guests.vm_empty_passwords.summary.result', vmEmpty.summary_params))));
+  assert(t('audit.lxc.accessOpt', {id:'101'}).includes('101'));
+  for (const [prefix, template] of [['vm', vmEmpty], ['lxc', empty]]) {
+    for (const [suffix, reason_key] of [['root_keys', 'rootKeys'], ['sudo_tags', 'sudoTag']]) {
+      const check_id = 'guests.' + prefix + '_' + suffix;
+      const item = {...template, check_id, affected: [{...template.affected[0], reason_key}]};
+      const panel = render(locale, [item], 'complete', 'diagnostic').html;
+      assert(panel.includes(esc(t('audit.presentation.reasons.' + reason_key))));
+      assert(panel.includes(esc(t('audit.checks.' + check_id + '.summary.result', item.summary_params))));
+      assert(!panel.includes('audit.presentation.reasons.' + reason_key));
+    }
+  }
   const nft = {...finding('guests.lxc_nft_input', 'observation', 'INFO'),
     summary_key: 'result', summary_params: {selected: '101, 102', found: 1, unread: 0, present: '102'},
     affected: [{type: 'lxc', vmid: 101, classification: 'observation', reason_key: 'lxcNftEmpty'}]};

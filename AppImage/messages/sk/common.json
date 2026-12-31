@@ -7744,6 +7744,10 @@
         "lxcSshJournalUnknown": "Záznamy denníka označené ako OpenSSH sa nepodarilo prečítať alebo overiť",
         "lxcTcpWildcard": "Služba TCP počúva na všetkých rozhraniach IPv4 alebo IPv6",
         "lxcTcpWildcardUnknown": "Nepodarilo sa overiť počúvajúce služby TCP",
+        "rootKeys": "Súbor authorized_keys používateľa root obsahuje záznamy",
+        "rootKeysUnknown": "Súbor authorized_keys používateľa root sa nepodarilo skontrolovať",
+        "sudoTag": "Našla sa značka NOPASSWD",
+        "sudoTagUnknown": "Značky v sudoers sa nepodarilo skontrolovať",
         "lxcEmptyPassword": "Aspoň jeden účet nemá nastavené heslo",
         "lxcEmptyPasswordUnknown": "Nepodarilo sa overiť stav lokálnych hesiel",
         "lxcNftUnknown": "Balík nftables alebo jeho pravidlá sa nepodarilo overiť",
@@ -7812,6 +7816,7 @@
       "title": "Kontroly LXC",
       "description": "Len pri tomto hodnotení sa vo vybraných kontajneroch Debian a Ubuntu skontrolujú obrazy jadra, nedokončené inštalácie balíkov a v privilegovaných kontajneroch aj balíky Docker Engine. Kontrola iba číta údaje. Zastavené kontajnery zostanú zastavené. Kontrolujú sa aj zlyhané služby, opakované automatické reštarty a procesy ukončené pre nedostatok pamäte. Kontroluje sa aj štandardná podpora operačného systému.",
       "wildcardTcp": "Overí sa, či služby TCP počúvajú na všetkých rozhraniach.",
+      "accessOpt": "Skontrolovať authorized_keys používateľa root a značky NOPASSWD v sudoers na {id}",
       "emptyPasswords": "Vyhľadajú sa lokálne účty s prázdnym heslom.",
       "lynisReport": "Prečítať existujúce správy bez spustenia Lynis.",
       "nftInput": "Overia sa aj vstupné reťazce nftables.",
@@ -8152,6 +8157,22 @@
             "evaluationFailed": "Kontrolu sa nepodarilo vyhodnotiť"
           }
         },
+        "lxc_root_keys": {
+          "title": "LXC · Súbor kľúčov SSH používateľa root",
+          "rationale": "V súbore /root/.ssh/authorized_keys vyhľadá neprázdne riadky, ktoré nie sú komentármi. Neoveruje kľúče ani prístupové práva.",
+          "summary": {
+            "result": "LXC {selected} · Zhody {found} · Bez zhody {none} · Neoverené {unread}",
+            "evaluationFailed": "Kontrolu sa nepodarilo vyhodnotiť"
+          }
+        },
+        "lxc_sudo_tags": {
+          "title": "LXC · Značky v sudoers",
+          "rationale": "Hľadá NOPASSWD: v /etc/sudoers a v bežných doplnkových súboroch. Samotná značka neurčuje skutočné oprávnenia.",
+          "summary": {
+            "result": "LXC {selected} · Zhody {found} · Bez zhody {none} · Neoverené {unread}",
+            "evaluationFailed": "Kontrolu sa nepodarilo vyhodnotiť"
+          }
+        },
         "lxc_empty_passwords": {
           "title": "Prázdne heslá v LXC",
           "rationale": "Spočíta účty, ktoré príkaz passwd v kontajneri označí ako NP. Zamknuté heslá sa nezapočítajú. Názvy účtov sa nezobrazujú a prihlásenie sa neskúša.",
@@ -8181,6 +8202,22 @@
           "rationale": "Kontroluje, či je vo vybraných privilegovaných kontajneroch nainštalovaný balík docker.io alebo docker-ce. Kontrola nezisťuje, či je Docker spustený.",
           "summary": {
             "result": "LXC {selected} · Privilegované s balíkmi Docker {found} · Neoverené {unread}",
+            "evaluationFailed": "Kontrolu sa nepodarilo vyhodnotiť"
+          }
+        },
+        "vm_root_keys": {
+          "title": "VM · Súbor kľúčov SSH používateľa root",
+          "rationale": "V súbore /root/.ssh/authorized_keys vyhľadá neprázdne riadky, ktoré nie sú komentármi. Neoveruje kľúče ani prístupové práva.",
+          "summary": {
+            "result": "VM {selected} · Zhody {found} · Bez zhody {none} · Neoverené {unread}",
+            "evaluationFailed": "Kontrolu sa nepodarilo vyhodnotiť"
+          }
+        },
+        "vm_sudo_tags": {
+          "title": "VM · Značky v sudoers",
+          "rationale": "Hľadá NOPASSWD: v /etc/sudoers a v bežných doplnkových súboroch. Samotná značka neurčuje skutočné oprávnenia.",
+          "summary": {
+            "result": "VM {selected} · Zhody {found} · Bez zhody {none} · Neoverené {unread}",
             "evaluationFailed": "Kontrolu sa nepodarilo vyhodnotiť"
           }
         },

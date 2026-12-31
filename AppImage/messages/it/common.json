@@ -7592,6 +7592,10 @@
         "lxcSshJournalUnknown": "Impossibile leggere o verificare le voci del registro contrassegnate come OpenSSH",
         "lxcTcpWildcard": "Un servizio TCP è in ascolto su tutte le interfacce IPv4 o IPv6",
         "lxcTcpWildcardUnknown": "Impossibile verificare i servizi TCP in ascolto",
+        "rootKeys": "Il file authorized_keys di root contiene voci",
+        "rootKeysUnknown": "Impossibile controllare authorized_keys di root",
+        "sudoTag": "Rilevato un tag NOPASSWD",
+        "sudoTagUnknown": "Impossibile controllare i tag di sudoers",
         "lxcEmptyPassword": "Almeno un account non ha una password impostata",
         "lxcEmptyPasswordUnknown": "Impossibile verificare lo stato delle password locali",
         "lxcNftUnknown": "Impossibile verificare il pacchetto nftables o le sue regole",
@@ -7969,6 +7973,22 @@
             "evaluationFailed": "Non è stato possibile valutare il controllo"
           }
         },
+        "lxc_root_keys": {
+          "title": "LXC · File delle chiavi SSH di root",
+          "rationale": "Cerca in /root/.ssh/authorized_keys le righe non vuote che non sono commenti. Non verifica le chiavi né i diritti di accesso.",
+          "summary": {
+            "result": "LXC {selected} · Corrispondenze {found} · Nessuna corrispondenza {none} · Non verificati {unread}",
+            "evaluationFailed": "Non è stato possibile valutare il controllo"
+          }
+        },
+        "lxc_sudo_tags": {
+          "title": "LXC · Tag di sudoers",
+          "rationale": "Cerca NOPASSWD: in /etc/sudoers e nei file integrativi standard. Il tag da solo non determina i privilegi effettivi.",
+          "summary": {
+            "result": "LXC {selected} · Corrispondenze {found} · Nessuna corrispondenza {none} · Non verificati {unread}",
+            "evaluationFailed": "Non è stato possibile valutare il controllo"
+          }
+        },
         "lxc_empty_passwords": {
           "title": "Password vuote nei container LXC",
           "rationale": "Conta gli account contrassegnati con NP da passwd nel container. Esclude le password bloccate. Non mostra i nomi degli account e non tenta alcun accesso.",
@@ -7998,6 +8018,22 @@
           "rationale": "Verifica se il pacchetto docker.io o docker-ce è installato nei container privilegiati selezionati. La verifica non indica se Docker è in esecuzione.",
           "summary": {
             "result": "LXC {selected} · Privilegiati con pacchetti Docker {found} · Non verificati {unread}",
+            "evaluationFailed": "Non è stato possibile valutare il controllo"
+          }
+        },
+        "vm_root_keys": {
+          "title": "VM · File delle chiavi SSH di root",
+          "rationale": "Cerca in /root/.ssh/authorized_keys le righe non vuote che non sono commenti. Non verifica le chiavi né i diritti di accesso.",
+          "summary": {
+            "result": "VM {selected} · Corrispondenze {found} · Nessuna corrispondenza {none} · Non verificati {unread}",
+            "evaluationFailed": "Non è stato possibile valutare il controllo"
+          }
+        },
+        "vm_sudo_tags": {
+          "title": "VM · Tag di sudoers",
+          "rationale": "Cerca NOPASSWD: in /etc/sudoers e nei file integrativi standard. Il tag da solo non determina i privilegi effettivi.",
+          "summary": {
+            "result": "VM {selected} · Corrispondenze {found} · Nessuna corrispondenza {none} · Non verificati {unread}",
             "evaluationFailed": "Non è stato possibile valutare il controllo"
           }
         },
@@ -8855,6 +8891,7 @@
       "title": "Controlli LXC",
       "description": "Solo per questa valutazione, il controllo cerca immagini del kernel e pacchetti installati solo in parte nei container Debian e Ubuntu selezionati. Nei container privilegiati cerca anche i pacchetti di Docker Engine. Il controllo è in sola lettura. I container arrestati restano fermi. Verifica anche i servizi in errore, i riavvii automatici ripetuti e i processi terminati per memoria insufficiente. Viene verificato anche il supporto standard del sistema operativo.",
       "wildcardTcp": "Verifica se ci sono servizi TCP in ascolto su tutte le interfacce.",
+      "accessOpt": "Controlla authorized_keys di root e i tag NOPASSWD di sudoers su {id}",
       "emptyPasswords": "Verifica se ci sono account locali con password vuota.",
       "lynisReport": "Leggi i rapporti esistenti senza eseguire Lynis.",
       "nftInput": "Controlla anche le catene di ingresso di nftables.",

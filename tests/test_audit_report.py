@@ -647,6 +647,61 @@ esac
         self.assertNotIn("PRIVATE", json.dumps(store.get_findings(failed)))
         self.assertNotIn("PRIVATE", json.dumps(store.get_run(failed)))
 
+    def test_optional_access_files_never_export_names_or_lines(self):
+        import subprocess
+        *command, script = engine.audit_lxc._ACCESS
+        script = script.replace("'/root", "'fixture/root").replace("'/etc", "'fixture/etc")
+        with tempfile.TemporaryDirectory() as root:
+            keys = Path(root) / "fixture/root/.ssh/authorized_keys"
+            drop = Path(root) / "fixture/etc/sudoers.d"
+            keys.parent.mkdir(parents=True)
+            drop.mkdir(parents=True)
+            def run():
+                result = subprocess.run([*command, script], cwd=root, capture_output=True, text=True, timeout=4)
+                self.assertEqual((result.returncode, result.stderr), (0, ""))
+                return result.stdout
+            self.assertEqual(run(), "0\n0\n")
+            keys.write_text("   # private\n\n")
+            (drop / "ignored.bak").write_text("private NOPASSWD: ALL\n")
+            (drop.parent / "sudoers").write_text("# NOPASSWD: ALL\n")
+            self.assertEqual(run(), "0\n0\n")
+            keys.write_text("ssh-ed25519 private\n")
+            rule = drop / "demo"
+            rule.write_text("private ALL=(ALL) NOPASSWD: ALL\n")
+            self.assertEqual(run(), "1\n1\n")
+            keys.unlink()
+            keys.symlink_to(rule)
+            self.assertEqual(run(), "?\n1\n")
+            rule.write_bytes(b"\0")
+            self.assertEqual(run(), "?\n?\n")
+            rule.write_bytes(b"0" * 524289)
+            self.assertEqual(run(), "?\n?\n")
+            rule.unlink()
+            for index in range(256):
+                (drop / f"{index}.bak").touch()
+            self.assertEqual(run(), "?\n?\n")
+
+    def test_access_file_selection_and_compare_are_bound_to_this_run(self):
+        selected = [c for c in engine.registered_checks()
+                    if c.check_id in ("guests.vm_root_keys", "guests.vm_sudo_tags")]
+        self.assertEqual(len(selected), 2)
+        def run(opted_in, identity="a"):
+            return engine.run_assessment("diagnostic", vm_targets=[
+                {"vmid": i, "identity": identity * 64, "access": i == opted_in} for i in (200, 201)])
+        with patch.object(engine, "registered_checks", return_value=selected), patch.object(
+                engine.AuditContext, "run", return_value=(0, "")), patch.object(
+                engine.AuditContext, "node", "fixture"), patch.object(Path, "read_text", return_value="{}"), patch.object(
+                engine.AuditContext, "monitor_snapshot", {}), patch.object(
+                engine.AuditContext, "policy", audit_policy.Policy()), patch.object(
+                engine.audit_vm, "_read", return_value="0\n1\n") as read:
+            self.assertEqual(store.get_findings(run(None)), [])
+            read.assert_not_called()
+            observed, different, replaced = run(200), run(201), run(200, "b")
+        self.assertEqual([call.args[1] for call in read.call_args_list], [200, 201, 200])
+        self.assertEqual({f["classification"] for f in store.get_findings(observed)}, {"conformant", "observation"})
+        for other in (different, replaced):
+            self.assertEqual(len(engine.compare_runs(observed, other)["unverified"]), 2)
+
     def test_guest_lynis_summary_does_not_export_warning_text(self):
         import subprocess
         *command, script = engine.audit_lxc._LYNIS
@@ -866,7 +921,7 @@ esac
                              {audit.CHECK, audit.PARTIAL})
             self.assertFalse(engine.compare_runs(warning, different)["resolved"])
             self.assertEqual({f["check_id"] for f in engine.compare_runs(warning, different)["unverified"]},
-                             audit.CHECKS)
+                             audit.CHECKS - {audit.SUDO, audit.KEYS})
             self.assertEqual({f["check_id"] for f in engine.compare_runs(warning, fixed)["resolved"]},
                              {audit.CHECK, audit.PARTIAL})
 

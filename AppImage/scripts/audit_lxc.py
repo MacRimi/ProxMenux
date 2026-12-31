@@ -52,6 +52,9 @@ _SERVICES = ("/usr/bin/systemctl", "show", "--no-pager",
              "--property=ActiveState,SubState,Result,NRestarts", "*.service")
 OOM = "guests.lxc_oom_kills"
 CHECKS |= {OOM}
+KEYS = "guests.lxc_root_keys"
+SUDO = "guests.lxc_sudo_tags"
+CHECKS |= {KEYS, SUDO}
 _CGROUP = Path("/sys/fs/cgroup/lxc")
 LIMIT = 8
 # Whichever selected check runs first pays the shared inventory of every target.
@@ -90,7 +93,7 @@ def choices(ctx):
             if 100 <= vmid <= 999999999 and (target := _target(ctx.node, vmid, text))]
 
 
-def selection(items, profile, areas, *, options=("tls",)):
+def selection(items, profile, areas, *, options=("tls", "access")):
     """Validate the request before starting a worker. No 'all' or saved choices."""
     if (profile not in ("full", "diagnostic") or (areas is not None and "guests" not in areas)
             or not isinstance(items, list) or not 1 <= len(items) <= LIMIT):
@@ -284,6 +287,9 @@ def _probes(ctx, vmid, identity, found, deadline):
                                (EMPTY, _EMPTY, _password_count), (NFT, _NFT, _nft_input)):
         if found.get(check) == "installed":
             found[check] = _probe(ctx, vmid, identity, argv, parse, deadline)
+    if vmid in getattr(ctx, "access_targets", ()):
+        found[KEYS], found[SUDO] = _probe(ctx, vmid, identity, _ACCESS, access_states, deadline,
+                                         ("unknown", "unknown"))
     if found.get(FAILED) == "installed":
         found[FAILED] = found[RESTART] = _probe(ctx, vmid, identity, _SERVICES, _service_states,
                                                 deadline, "lxcServiceUnknown")
@@ -734,6 +740,82 @@ def ssh_root(ctx):
 
 def nft_input(ctx):
     return _policy(ctx, NFT, ("present",), "lxcNftEmpty", "lxcNftUnknown")
+
+
+# Only two status codes leave the guest. Do not follow includes or
+# resolve effective login rights. Limit both file count and total input.
+_ACCESS = ("/usr/bin/perl", "-T", "-e", r"""
+use strict;
+use Fcntl qw(O_RDONLY O_NOFOLLOW O_NONBLOCK);
+alarm 2;
+my $remaining = 524288;
+sub content {
+    my ($path) = @_;
+    my @pre = lstat $path;
+    return '' if !@pre && $!{ENOENT};
+    die unless @pre && -f _ && $pre[7] <= $remaining;
+    sysopen(my $fh, $path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK) or die;
+    my $n = sysread($fh, my $data, $pre[7]+1);
+    my @now = stat $fh;
+    die unless defined $n && $n == $pre[7] && @now &&
+        "@pre[0,1,7,9,10]" eq "@now[0,1,7,9,10]" && $data !~ /\0/;
+    $remaining -= $n;
+    return $data;
+}
+my $keys = eval {
+    die if -l '/root' || -l '/root/.ssh';
+    content('/root/.ssh/authorized_keys') =~ /^[ \t]*[^#\s]/m ? 1 : 0;
+};
+my $sudo = eval {
+    die if -l '/etc' || -l '/etc/sudoers.d';
+    my @files = ('/etc/sudoers');
+    my @dir = lstat '/etc/sudoers.d';
+    die if !@dir && !$!{ENOENT};
+    if (@dir) {
+        opendir(my $dir, '/etc/sudoers.d') or die;
+        my $entries = 0;
+        while (defined(my $name = readdir $dir)) {
+            die if ++$entries > 256;
+            next if $name =~ /\.|~\z/;
+            die if @files > 64;
+            push @files, '/etc/sudoers.d/' . $name;
+        }
+    }
+    my $matched = 0;
+    for my $file (@files) {
+        my $data = content($file);
+        $matched = 1 if $data =~ /^[^#\n]*\bNOPASSWD[ \t]*:/m;
+    }
+    $matched;
+};
+print (($keys // '?'), "\n", ($sudo // '?'), "\n");
+""")
+
+
+def access_states(text):
+    if not re.fullmatch(r"[01?]\n[01?]\n", text or ""):
+        return "unknown", "unknown"
+    return tuple(text.splitlines())
+
+
+def access_summary(ctx, *, vm_read=None, sudo=False):
+    if not getattr(ctx, "access_targets", None):
+        return None
+    targets = ctx.vm_targets if vm_read else ctx.lxc_targets
+    opted = {k: v for k, v in targets.items() if k in ctx.access_targets}
+
+    def read(vmid, identity):
+        if vm_read:
+            values = ctx._once(f"vm:{vmid}:{identity}:access", lambda: access_states(
+                vm_read(ctx, vmid, identity, _ACCESS, output_bytes=1024)))
+            value = values[int(sudo)] if values else "unknown"
+        else:
+            result = ctx._once(f"lxc:{vmid}:packages", lambda: _findings(ctx, vmid, identity))
+            value = (result or {}).get(SUDO if sudo else KEYS)
+        return observed if value == "1" else "none" if value == "0" else value
+
+    observed, unknown = ("sudoTag", "sudoTagUnknown") if sudo else ("rootKeys", "rootKeysUnknown")
+    return policy_summary(opted, "qemu" if vm_read else "lxc", read, ("none",), observed, unknown)
 
 
 def _policy(ctx, check, normal, observation, unknown):

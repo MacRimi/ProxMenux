@@ -7592,6 +7592,10 @@
         "lxcSshJournalUnknown": "Als OpenSSH gekennzeichnete Journaleinträge konnten nicht gelesen oder geprüft werden",
         "lxcTcpWildcard": "Ein TCP-Dienst lauscht an allen IPv4- oder IPv6-Schnittstellen",
         "lxcTcpWildcardUnknown": "Lauschende TCP-Dienste konnten nicht geprüft werden",
+        "rootKeys": "authorized_keys von root enthält Einträge",
+        "rootKeysUnknown": "authorized_keys von root konnte nicht geprüft werden",
+        "sudoTag": "NOPASSWD-Tag gefunden",
+        "sudoTagUnknown": "Sudoers-Tags konnten nicht geprüft werden",
         "lxcEmptyPassword": "Mindestens ein Konto hat kein Passwort",
         "lxcEmptyPasswordUnknown": "Der lokale Passwortstatus konnte nicht geprüft werden",
         "lxcNftUnknown": "nftables-Paket oder Regeln konnten nicht geprüft werden",
@@ -7969,6 +7973,22 @@
             "evaluationFailed": "Die Überprüfung konnte nicht ausgewertet werden"
           }
         },
+        "lxc_root_keys": {
+          "title": "LXC · SSH-Schlüsseldatei von root",
+          "rationale": "Sucht in /root/.ssh/authorized_keys nach Zeilen, die weder leer noch Kommentare sind. Schlüssel und Zugriffsrechte werden nicht geprüft.",
+          "summary": {
+            "result": "LXC {selected} · Treffer {found} · Ohne Treffer {none} · Ungeprüft {unread}",
+            "evaluationFailed": "Die Überprüfung konnte nicht ausgewertet werden"
+          }
+        },
+        "lxc_sudo_tags": {
+          "title": "LXC · Sudoers-Tags",
+          "rationale": "Sucht nach NOPASSWD: in /etc/sudoers und den üblichen Zusatzdateien. Das Tag allein belegt keine wirksamen Rechte.",
+          "summary": {
+            "result": "LXC {selected} · Treffer {found} · Ohne Treffer {none} · Ungeprüft {unread}",
+            "evaluationFailed": "Die Überprüfung konnte nicht ausgewertet werden"
+          }
+        },
         "lxc_empty_passwords": {
           "title": "Leere Passwörter in LXC",
           "rationale": "Zählt im Container die von passwd mit NP markierten Konten. Gesperrte Passwörter bleiben unberücksichtigt. Es werden weder Kontonamen gemeldet noch Anmeldeversuche unternommen.",
@@ -7998,6 +8018,22 @@
           "rationale": "Prüft, ob docker.io oder docker-ce in den ausgewählten privilegierten Containern installiert ist. Ob Docker läuft, wird nicht geprüft.",
           "summary": {
             "result": "LXC {selected} · Privilegiert mit Docker-Paketen {found} · Ungeprüft {unread}",
+            "evaluationFailed": "Die Überprüfung konnte nicht ausgewertet werden"
+          }
+        },
+        "vm_root_keys": {
+          "title": "VM · SSH-Schlüsseldatei von root",
+          "rationale": "Sucht in /root/.ssh/authorized_keys nach Zeilen, die weder leer noch Kommentare sind. Schlüssel und Zugriffsrechte werden nicht geprüft.",
+          "summary": {
+            "result": "VM {selected} · Treffer {found} · Ohne Treffer {none} · Ungeprüft {unread}",
+            "evaluationFailed": "Die Überprüfung konnte nicht ausgewertet werden"
+          }
+        },
+        "vm_sudo_tags": {
+          "title": "VM · Sudoers-Tags",
+          "rationale": "Sucht nach NOPASSWD: in /etc/sudoers und den üblichen Zusatzdateien. Das Tag allein belegt keine wirksamen Rechte.",
+          "summary": {
+            "result": "VM {selected} · Treffer {found} · Ohne Treffer {none} · Ungeprüft {unread}",
             "evaluationFailed": "Die Überprüfung konnte nicht ausgewertet werden"
           }
         },
@@ -8855,6 +8891,7 @@
       "title": "LXC-Prüfungen",
       "description": "Nur für diese Auswertung werden die ausgewählten Debian- und Ubuntu-Container auf Kernel-Images, unvollständig installierte Pakete und bei privilegierten Containern auf Docker-Engine-Pakete geprüft. Die Prüfung liest nur Daten. Gestoppte Container bleiben gestoppt. Die Prüfung erfasst auch fehlgeschlagene Dienste, wiederholte automatische Neustarts und wegen Speichermangels beendete Prozesse. Auch der Standardsupport für das Betriebssystem wird geprüft.",
       "wildcardTcp": "Prüft, ob TCP-Dienste an allen Schnittstellen lauschen.",
+      "accessOpt": "authorized_keys von root und NOPASSWD-Tags in sudoers auf {id} prüfen",
       "emptyPasswords": "Prüft lokale Konten auf leere Passwörter.",
       "lynisReport": "Vorhandene Berichte lesen, ohne Lynis auszuführen.",
       "nftInput": "Prüft auch die Eingangsketten von nftables.",

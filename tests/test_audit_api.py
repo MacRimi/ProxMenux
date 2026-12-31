@@ -302,6 +302,22 @@ class AuditApiTests(unittest.TestCase):
             self.assertEqual(assess.call_args.kwargs["vm_targets"], [target])
             self.assertIsNone(assess.call_args.kwargs["lxc_targets"])
 
+    def test_optional_access_files_only_accept_explicit_admin_booleans(self):
+        target = {"vmid": 200, "identity": "a" * 64, "access": True}
+        for key in ("vm_targets", "lxc_targets"):
+            with patch.object(self.routes.threading, "Thread") as worker, patch.object(
+                    self.routes.audit_checks, "run_assessment") as assess:
+                body = {key: [target]}
+                with patch.object(self.routes.jwt_middleware, "has_full_access", return_value=False):
+                    self.assertEqual(self.client.post("/api/audit/run", json=body).status_code, 403)
+                for invalid in ("yes", 1, None, {"path": "/test"}):
+                    reply = self.client.post("/api/audit/run", json={key: [dict(target, access=invalid)]})
+                    self.assertEqual(reply.status_code, 400)
+                worker.assert_not_called()
+                self.assertEqual(self.client.post("/api/audit/run", json=body).status_code, 200)
+                worker.call_args.kwargs["target"]()
+                self.assertEqual(assess.call_args.kwargs[key], [target])
+
     def test_vm_ssh_checks_require_explicit_admin_selection(self):
         target = {"vmid": 200, "identity": "a" * 64, "ssh_failures": True, "ssh_root": True}
         body = {"vm_targets": [target], "profile": "diagnostic", "areas": ["guests"]}

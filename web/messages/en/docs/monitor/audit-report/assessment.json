@@ -35,6 +35,9 @@
         },
         {
           "p": "<strong>Run Lynis now</strong> · This starts the installed lynis.service once without changing its timer. The scan can take several minutes and replaces the local report. Refresh the LXC status. Once the scan finishes, run a new assessment with that LXC selected to read its report."
+        },
+        {
+          "p": "For each selected Linux VM or LXC, you can separately check root’s authorized_keys and NOPASSWD tags in local sudoers files. This requires Perl inside the guest. Only the presence of entries is reported. No keys, names or rules are returned and no access is attempted. Only <code>/root/.ssh/authorized_keys</code> is checked for non-comment, non-blank lines. This cannot establish who can sign in or use sudo."
         }
       ]
     },

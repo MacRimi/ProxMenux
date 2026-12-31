@@ -35,6 +35,9 @@
         },
         {
           "p": "<strong>Esegui Lynis ora</strong> · Avvia lynis.service una sola volta senza modificarne il timer. L’analisi può richiedere diversi minuti e sostituisce il report locale. Aggiorna lo stato del container LXC. Al termine dell’analisi, seleziona il container in una nuova valutazione per leggere il report."
+        },
+        {
+          "p": "Per ogni VM Linux o LXC selezionato puoi anche controllare il file authorized_keys di root e i tag NOPASSWD nei file sudoers locali. Serve Perl nel sistema interessato. Il rapporto indica solo se sono presenti voci. Non vengono trasmessi chiavi, nomi o regole e non viene tentato alcun accesso. Per SSH si cercano solo le righe non vuote che non sono commenti in <code>/root/.ssh/authorized_keys</code>. Questo non stabilisce chi può accedere o usare sudo."
         }
       ]
     },

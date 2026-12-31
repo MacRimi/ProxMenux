@@ -7592,6 +7592,10 @@
         "lxcSshJournalUnknown": "Impossible de lire ou de vérifier les entrées du journal identifiées comme OpenSSH",
         "lxcTcpWildcard": "Un service TCP écoute sur toutes les interfaces IPv4 ou IPv6",
         "lxcTcpWildcardUnknown": "Impossible de vérifier les services TCP en écoute",
+        "rootKeys": "Le fichier authorized_keys de root contient des entrées",
+        "rootKeysUnknown": "Impossible de vérifier le fichier authorized_keys de root",
+        "sudoTag": "Balise NOPASSWD détectée",
+        "sudoTagUnknown": "Impossible de vérifier les balises de sudoers",
         "lxcEmptyPassword": "Au moins un compte n’a pas de mot de passe",
         "lxcEmptyPasswordUnknown": "Impossible de vérifier l’état des mots de passe locaux",
         "lxcNftUnknown": "Impossible de vérifier le paquet nftables ou ses règles",
@@ -7969,6 +7973,22 @@
             "evaluationFailed": "La vérification n'a pas pu être évaluée"
           }
         },
+        "lxc_root_keys": {
+          "title": "LXC · Fichier de clés SSH de root",
+          "rationale": "Recherche les lignes non vides hors commentaires dans /root/.ssh/authorized_keys. Les clés et les droits de connexion ne sont pas vérifiés.",
+          "summary": {
+            "result": "LXC {selected} · Détections {found} · Aucune détection {none} · Non vérifiés {unread}",
+            "evaluationFailed": "La vérification n'a pas pu être évaluée"
+          }
+        },
+        "lxc_sudo_tags": {
+          "title": "LXC · Balises de sudoers",
+          "rationale": "Recherche NOPASSWD: dans /etc/sudoers et ses fichiers complémentaires habituels. La balise seule ne détermine pas les droits effectifs.",
+          "summary": {
+            "result": "LXC {selected} · Détections {found} · Aucune détection {none} · Non vérifiés {unread}",
+            "evaluationFailed": "La vérification n'a pas pu être évaluée"
+          }
+        },
         "lxc_empty_passwords": {
           "title": "Mots de passe vides dans les LXC",
           "rationale": "Compte les entrées que passwd signale par NP dans le conteneur. Les mots de passe verrouillés sont exclus. Aucun nom de compte n’est affiché et aucune connexion n’est tentée.",
@@ -7998,6 +8018,22 @@
           "rationale": "Vérifie si le paquet docker.io ou docker-ce est installé dans les conteneurs privilégiés sélectionnés. Ce contrôle ne vérifie pas si Docker est en cours d’exécution.",
           "summary": {
             "result": "LXC {selected} · Privilégiés avec des paquets Docker {found} · Non vérifiés {unread}",
+            "evaluationFailed": "La vérification n'a pas pu être évaluée"
+          }
+        },
+        "vm_root_keys": {
+          "title": "VM · Fichier de clés SSH de root",
+          "rationale": "Recherche les lignes non vides hors commentaires dans /root/.ssh/authorized_keys. Les clés et les droits de connexion ne sont pas vérifiés.",
+          "summary": {
+            "result": "VM {selected} · Détections {found} · Aucune détection {none} · Non vérifiés {unread}",
+            "evaluationFailed": "La vérification n'a pas pu être évaluée"
+          }
+        },
+        "vm_sudo_tags": {
+          "title": "VM · Balises de sudoers",
+          "rationale": "Recherche NOPASSWD: dans /etc/sudoers et ses fichiers complémentaires habituels. La balise seule ne détermine pas les droits effectifs.",
+          "summary": {
+            "result": "VM {selected} · Détections {found} · Aucune détection {none} · Non vérifiés {unread}",
             "evaluationFailed": "La vérification n'a pas pu être évaluée"
           }
         },
@@ -8855,6 +8891,7 @@
       "title": "Vérifications des LXC",
       "description": "Pour cette évaluation uniquement, la vérification recherche les images du noyau, les installations de paquets incomplètes et, dans les conteneurs privilégiés, les paquets Docker Engine. Elle se limite à la lecture des conteneurs Debian et Ubuntu sélectionnés. Les conteneurs arrêtés le restent. La vérification porte aussi sur les services en échec, les redémarrages automatiques répétés et les processus arrêtés par manque de mémoire. Le support standard du système est également vérifié.",
       "wildcardTcp": "Recherche les services TCP à l’écoute sur toutes les interfaces.",
+      "accessOpt": "Vérifier le fichier authorized_keys de root et les balises NOPASSWD de sudoers sur {id}",
       "emptyPasswords": "Recherche les comptes locaux sans mot de passe.",
       "lynisReport": "Lire les rapports existants sans lancer Lynis.",
       "nftInput": "Vérifie aussi les chaînes d’entrée nftables.",

@@ -8056,6 +8056,10 @@
         "lxcSshJournalUnknown": "Could not read or verify journal entries tagged as OpenSSH",
         "lxcTcpWildcard": "A TCP socket listens on all interfaces for IPv4 or IPv6",
         "lxcTcpWildcardUnknown": "Could not verify TCP listeners",
+        "rootKeys": "Root’s authorized_keys contains entries",
+        "rootKeysUnknown": "Could not check root’s authorized_keys",
+        "sudoTag": "Found a NOPASSWD tag",
+        "sudoTagUnknown": "Could not check sudoers tags",
         "lxcEmptyPassword": "At least one account has no password set",
         "lxcEmptyPasswordUnknown": "Could not verify local password status",
         "lxcNftUnknown": "Could not verify the nftables package or its rules",
@@ -8124,6 +8128,7 @@
       "title": "LXC checks",
       "description": "For this assessment only, check the selected Debian and Ubuntu containers for kernel images, incomplete package installations and Docker Engine packages in privileged containers. Checks are read-only. Stopped containers stay stopped. Also check for failed services, repeated automatic restarts and processes killed under memory pressure. Also check standard OS support.",
       "wildcardTcp": "Check for TCP listeners on all interfaces.",
+      "accessOpt": "Check root’s authorized_keys and sudoers NOPASSWD tags on {id}",
       "emptyPasswords": "Check for local accounts with empty passwords.",
       "lynisReport": "Read existing Lynis reports without running Lynis.",
       "nftInput": "Also check nftables input chains.",
@@ -8466,6 +8471,22 @@
             "evaluationFailed": "The check could not be evaluated"
           }
         },
+        "lxc_root_keys": {
+          "title": "LXC · Root SSH key file",
+          "rationale": "Lines other than comments or blanks in /root/.ssh/authorized_keys. This does not verify keys or login rights.",
+          "summary": {
+            "result": "LXC {selected} · Matches {found} · No match {none} · Unverified {unread}",
+            "evaluationFailed": "The check could not be evaluated"
+          }
+        },
+        "lxc_sudo_tags": {
+          "title": "LXC · Sudoers tags",
+          "rationale": "Looks for NOPASSWD: in /etc/sudoers and standard drop-ins. The tag alone does not establish effective privileges.",
+          "summary": {
+            "result": "LXC {selected} · Matches {found} · No match {none} · Unverified {unread}",
+            "evaluationFailed": "The check could not be evaluated"
+          }
+        },
         "lxc_empty_passwords": {
           "title": "Empty passwords in LXC",
           "rationale": "Counts accounts marked NP by passwd inside the container. Locked passwords are excluded. No account names are reported and no sign-in is attempted.",
@@ -8495,6 +8516,22 @@
           "rationale": "Checks whether docker.io or docker-ce is installed in the selected containers configured as privileged. This check does not determine whether Docker is running.",
           "summary": {
             "result": "LXC {selected} · Privileged with Docker packages {found} · Unverified {unread}",
+            "evaluationFailed": "The check could not be evaluated"
+          }
+        },
+        "vm_root_keys": {
+          "title": "VM · Root SSH key file",
+          "rationale": "Lines other than comments or blanks in /root/.ssh/authorized_keys. This does not verify keys or login rights.",
+          "summary": {
+            "result": "VM {selected} · Matches {found} · No match {none} · Unverified {unread}",
+            "evaluationFailed": "The check could not be evaluated"
+          }
+        },
+        "vm_sudo_tags": {
+          "title": "VM · Sudoers tags",
+          "rationale": "Looks for NOPASSWD: in /etc/sudoers and standard drop-ins. The tag alone does not establish effective privileges.",
+          "summary": {
+            "result": "VM {selected} · Matches {found} · No match {none} · Unverified {unread}",
             "evaluationFailed": "The check could not be evaluated"
           }
         },
