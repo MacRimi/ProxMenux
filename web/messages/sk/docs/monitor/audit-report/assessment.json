@@ -81,6 +81,9 @@
           "p": "Pri úplnom audite alebo rýchlej diagnostike môže správca vybrať <strong>Vyhodnotiť aj s kontrolou VM</strong> namiesto kontrol LXC. Možno vybrať najviac osem spustených VM s Linuxom a povoleným hosťovským agentom QEMU. Výber platí len pre toto hodnotenie. Kontroly VM zahŕňajú aj služby TCP počúvajúce na všetkých rozhraniach a vstupné reťazce nftables."
         },
         {
+          "p": "Ak chcete spočítať správy o zlyhaní overenia cez SSH, začiarknite príslušné políčko pri každej vybranej VM so systémom Debian alebo Ubuntu. Predvolene nie je začiarknuté. VM potrebuje Perl, GNU timeout a journalctl. Skontroluje najviac 200 najnovších záznamov označených ako OpenSSH od spustenia VM za posledných 24 hodín. Do Monitora sa odosielajú iba počty. Ak záznamy chýbajú alebo sa nedajú prečítať, výsledok zostane neoverený. Pri viac ako 200 záznamoch je výsledok čiastočný a zistené zlyhania sa zobrazia v správe."
+        },
+        {
           "p": "Obsah každého dokumentu je popísaný v <reportsLink>Správy a porovnania</reportsLink>."
         }
       ]

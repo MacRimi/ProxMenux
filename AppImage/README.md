@@ -153,6 +153,10 @@ A separate fixed `systemctl show` request checks for failed system services on e
 
 For each selected VM, a separate unchecked option reads an existing `/var/log/lynis-report.dat` for this assessment. The same fixed Perl reader as in LXC returns only the report timestamp, hardening index and warning count. The VM needs Perl, and missing Perl or an unreadable report leaves the result unverified. If all selected reports are absent, this check is omitted. Neither this option nor the separate host scan starts Lynis in a VM.
 
+On Debian and Ubuntu VMs, tick **Count SSH authentication failure messages** separately for each VM you want to check. The option starts unchecked on every assessment. A fixed reader inside the VM uses Perl, GNU `timeout` and `journalctl` to count failure messages in up to 200 of the latest entries tagged as OpenSSH during the current boot, going back at most 24 hours. Only counts return to the Monitor. The journal text, usernames and addresses stay in the VM.
+
+An empty or unreadable sample leaves the result unverified. A further entry marks the sample as partial. Any failure messages found in that sample are reported as an observation. A partial sample with no matches remains unverified. The tags cannot establish the source of a message or prove an attack.
+
 ## Technology Stack
 
 - **Frontend**: Next.js 15, React 19, TypeScript

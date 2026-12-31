@@ -8103,6 +8103,7 @@
       "title": "VM checks",
       "description": "For this assessment only, the QEMU guest agent reads /etc/os-release to check standard support for Debian and Ubuntu and queries systemd for failed services and repeated automatic restarts on the selected Linux VMs. Each check is marked unverified if its data is unavailable. Checks whether the kernel has killed any processes due to low memory since the VM booted. Checks the previous recorded boot for a systemd shutdown marker. Missing entries can also indicate incomplete logs. A marker only confirms that shutdown began.",
       "tlsOpt": "Check the default TLS certificate on 127.0.0.1:443 inside VM {id}",
+      "sshFailuresOpt": "Count SSH authentication failure messages in the journal of VM {id} (Debian or Ubuntu)",
       "select": "Select up to {limit} VMs",
       "empty": "No running Linux VMs with the guest agent enabled on this node.",
       "unavailable": "Could not load the VM list."
@@ -8123,7 +8124,7 @@
       "unavailable": "Could not load the container list."
     },
     "readOnlyNotice": "The assessment inspects host settings and health. It can write reports and logs; boot status checks can temporarily mount EFI system partitions.",
-    "unverifiedChecks": "Not taken: {checks}. Each says in its own evidence what it could not read.",
+    "unverifiedChecks": "Incomplete or unverified checks · {checks}",
     "noFindings": "No findings match the current filter.",
     "affectedCount": "{count} affected",
     "acceptedNotice": "{count} accepted risk(s) recorded on this host.",
@@ -8563,6 +8564,14 @@
           "rationale": "Looks for services awaiting another automatic restart after a failure with at least three automatic restarts recorded. This snapshot cannot prove a continuous loop.",
           "summary": {
             "result": "LXC {selected} · Containers retrying {found} · Unverified {unread}",
+            "evaluationFailed": "The check could not be evaluated"
+          }
+        },
+        "vm_ssh_failures": {
+          "title": "SSH authentication failure messages in VMs",
+          "rationale": "Checks up to 200 of the latest journal entries tagged as OpenSSH from the current boot, going back at most 24 hours. Tags do not verify the source. A failure message alone does not establish an attack.",
+          "summary": {
+            "result": "VM {selected} · VMs with failure messages {found} · VMID (messages/entries checked) {counts} · VMs with partial or unverified results {unread}",
             "evaluationFailed": "The check could not be evaluated"
           }
         },

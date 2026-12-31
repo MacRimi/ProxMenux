@@ -7633,7 +7633,7 @@
     "running": "Évaluation en cours…",
     "lastRun": "Dernière évaluation le {when}",
     "stale": "il y a {days} jours",
-    "unverifiedChecks": "Non effectuées : {checks}. Chacune indique dans ses preuves ce qu'elle n'a pas pu lire.",
+    "unverifiedChecks": "Contrôles incomplets ou non vérifiés · {checks}",
     "affectedCount": "{count} concerné(s)",
     "reviewOn": "À revoir le : {when}",
     "reviewDue": "À revoir — la décision reste en vigueur",
@@ -8069,6 +8069,14 @@
           "rationale": "Recherche les services qui attendent un nouveau redémarrage automatique après un échec et en comptent déjà au moins trois. Un seul relevé ne prouve pas une boucle continue.",
           "summary": {
             "result": "LXC {selected} · Conteneurs avec de nouvelles tentatives {found} · Non vérifiés {unread}",
+            "evaluationFailed": "La vérification n'a pas pu être évaluée"
+          }
+        },
+        "vm_ssh_failures": {
+          "title": "Messages d’échec d’authentification SSH dans les VM",
+          "rationale": "Le contrôle porte sur les 200 dernières entrées du journal portant l’étiquette OpenSSH depuis le démarrage, dans la limite des dernières 24 heures. Cette étiquette ne garantit pas l’origine du message. Un message d’échec ne suffit pas à prouver une attaque.",
+          "summary": {
+            "result": "VM {selected} · VM avec messages d’échec {found} · VMID (messages/entrées examinées) {counts} · VM avec résultat partiel ou non vérifié {unread}",
             "evaluationFailed": "La vérification n'a pas pu être évaluée"
           }
         },
@@ -8819,6 +8827,7 @@
       "title": "Vérifications des VM",
       "description": "Pour cette évaluation uniquement, l’agent invité QEMU lit /etc/os-release afin de vérifier le support standard de Debian et Ubuntu et interroge systemd sur les services en échec et les redémarrages automatiques répétés dans les VM Linux sélectionnées. Un contrôle sans données exploitables reste non vérifié. Vérifie si le noyau a arrêté des processus par manque de mémoire depuis le démarrage de la VM. Recherche le début de l’arrêt dans le journal systemd du démarrage précédent. Son absence peut aussi indiquer un journal incomplet. Seul le début de l’arrêt est attesté.",
       "tlsOpt": "Vérifier le certificat TLS par défaut de 127.0.0.1:443 dans la VM {id}",
+      "sshFailuresOpt": "Compter les messages d’échec d’authentification SSH dans le journal de la VM {id} (Debian ou Ubuntu)",
       "select": "Sélectionnez jusqu’à {limit} VM",
       "empty": "Aucune VM Linux en cours d’exécution avec l’agent invité activé sur ce nœud.",
       "unavailable": "Impossible de charger la liste des VM."

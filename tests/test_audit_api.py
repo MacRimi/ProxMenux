@@ -290,6 +290,7 @@ class AuditApiTests(unittest.TestCase):
                 self.routes.audit_checks, "run_assessment") as assess:
             for bad in (None, [], [target, target], [dict(target, tls=1)],
                         [dict(target, lynis_report=1)], [dict(target, lynis_report="yes")],
+                        [dict(target, ssh_failures=1)], [dict(target, ssh_failures="true")],
                         [dict(target, command="id")], [dict(target, path="/etc/passwd")]):
                 self.assertEqual(self.client.post("/api/audit/run", json={"vm_targets": bad}).status_code, 400)
             for extra in ({"lxc_targets": [target]}, {"profile": "inventory"}, {"areas": ["backup"]}):
@@ -299,6 +300,19 @@ class AuditApiTests(unittest.TestCase):
             worker.call_args.kwargs["target"]()
             self.assertEqual(assess.call_args.kwargs["vm_targets"], [target])
             self.assertIsNone(assess.call_args.kwargs["lxc_targets"])
+
+    def test_vm_ssh_counts_require_explicit_admin_selection(self):
+        target = {"vmid": 200, "identity": "a" * 64, "ssh_failures": True}
+        body = {"vm_targets": [target], "profile": "diagnostic", "areas": ["guests"]}
+        with patch.object(self.routes.threading, "Thread") as worker, patch.object(
+                self.routes.audit_checks, "run_assessment") as assess:
+            with patch.object(self.routes.jwt_middleware, "has_full_access", return_value=False):
+                self.assertEqual(self.client.post("/api/audit/run", json=body).status_code, 403)
+            self.assertEqual(self.client.post("/api/audit/run", json={"lxc_targets": [target]}).status_code, 400)
+            worker.assert_not_called()
+            self.assertEqual(self.client.post("/api/audit/run", json=body).status_code, 200)
+            worker.call_args.kwargs["target"]()
+            self.assertEqual(assess.call_args.kwargs["vm_targets"], [target])
 
     def test_vm_lynis_consent_is_separate_from_running_lynis_on_the_host(self):
         target = {"vmid": 200, "identity": "a" * 64, "lynis_report": True, "tls": True}
