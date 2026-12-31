@@ -22,7 +22,7 @@ SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 import guest_exec  # noqa: E402
 import vm_os_cache  # noqa: E402
-from guest_backup_archives import BUILTIN_BACKUP_TYPES  # noqa: E402
+from guest_backup_archives import BUILTIN_BACKUP_TYPES, backup_guest  # noqa: E402
 import lxc_mount_points  # noqa: E402
 
 
@@ -323,14 +323,14 @@ class SharedStorageStatusTests(unittest.TestCase):
 def backup_functions(run):
     names = ("_backup_entry", "_scan_backup_storages", "_guest_backups_payload", "_BackupScan",
              "_vm_cache_get", "_vm_cache_put", "_vm_cache_invalidate", "get_cached_pvesh_storage_list",
-             "_vm_modal_prewarmer_pass", "api_vm_backups", "api_vms_modal_cache_all",
+             "_vm_modal_prewarmer_pass", "api_backups", "api_vm_backups", "api_vms_modal_cache_all",
              "_begin_backup_read", "_finish_backup_read")
     nodes = [node for node in ast.parse((SCRIPTS / "flask_server.py").read_text(encoding="utf-8")).body
              if isinstance(node, (ast.FunctionDef, ast.ClassDef)) and node.name in names]
     namespace = {"subprocess": SimpleNamespace(run=run, TimeoutExpired=subprocess.TimeoutExpired), "json": json,
                  "datetime": datetime, "format_bytes": lambda size: f"{size} B",
-                 "BUILTIN_BACKUP_TYPES": BUILTIN_BACKUP_TYPES,
-                 "get_proxmox_node_name": lambda: "pve",
+                 "BUILTIN_BACKUP_TYPES": BUILTIN_BACKUP_TYPES, "backup_guest": backup_guest,
+                 "get_proxmox_node_name": lambda: "pve", "is_pbs_host": lambda: False,
                  "pve_mirror": SimpleNamespace(storage_list=lambda: [
                      {"storage": "local", "content": "iso,backup"},
                      {"storage": "pbs", "type": "pbs", "content": ""},
@@ -469,8 +469,9 @@ class BackupInventoryTests(unittest.TestCase):
     """Exercise the route and bulk cache without importing Monitor or querying the host."""
     def setUp(self):
         self.calls = []
-        self.local = {"content": "backup", "vmid": 100, "ctime": 1, "volid": "local:backup/vzdump-qemu-100-a.vma.zst"}
-        self.pbs = {"content": "backup", "vmid": "100", "ctime": 2, "volid": "pbs:backup/vm/100/b", "subtype": "qemu"}
+        self.commands = []
+        self.local = {"content": "backup", "vmid": 100, "ctime": 1, "size": 12, "volid": "local:backup/vzdump-qemu-100-a.vma.zst"}
+        self.pbs = {"content": "backup", "vmid": "100", "ctime": 2, "size": 15, "volid": "pbs:backup/vm/100/b", "subtype": "qemu"}
         self.answers = {"local": [self.local], "pbs": [self.pbs]}
         self.functions = backup_functions(self.run_command)
         self.client = self.functions["app"].test_client()
@@ -478,6 +479,7 @@ class BackupInventoryTests(unittest.TestCase):
     def run_command(self, command, **kwargs):
         storage = "inventory" if command[2] == "/storage" else command[2].split("/")[4]
         self.calls.append(storage)
+        self.commands.append(command)
         result = self.answers[storage]
         if isinstance(result, Exception):
             raise result
@@ -492,6 +494,128 @@ class BackupInventoryTests(unittest.TestCase):
 
     def bulk(self):
         return self.client.get("/api/vms/modal-cache-all").get_json()["guests"]
+
+    def guest_archives(self):
+        response = self.client.get("/api/backups?scope=guests")
+        self.assertEqual(response.status_code, 200)
+        return response.get_json()
+
+    def test_ambiguous_backup_scopes_do_not_fall_back_to_the_unfiltered_list(self):
+        for scope in ("", "all", "guests&scope=guests", "private&scope=guests"):
+            with self.subTest(scope=scope):
+                response = self.client.get("/api/backups?scope=" + scope)
+                self.assertEqual(response.status_code, 400)
+                self.assertNotIn("private", response.get_data(as_text=True))
+        self.assertEqual(self.calls, [])
+
+    def test_a_backup_server_has_no_guests_and_is_not_an_incomplete_list(self):
+        self.functions["is_pbs_host"] = lambda: True
+        self.assertEqual(self.guest_archives(), {"scope": "guests", "backups": [], "total": 0})
+        self.assertEqual(self.calls, [])
+
+    def test_guest_inventory_across_storages_in_one_pass_without_host_files_or_private_metadata(self):
+        self.functions["pve_mirror"].storage_list = lambda: [
+            {"storage": "local", "type": "dir", "content": "backup,iso"},
+            {"storage": "pbs", "type": "pbs"},
+            {"storage": "shared", "type": "cephfs", "content": "backup"},
+            {"storage": "images", "type": "dir", "content": "images"},
+            {"storage": "elsewhere", "type": "pbs", "nodes": "pve2"}]
+        # VMID 100 has been used for both types. The global history must retain
+        # both, even if the corresponding guest no longer exists on this node.
+        local = dict(self.local, size=17, notes="private", protected=1, path="/private/file")
+        vm = dict(self.pbs, vmid=100, size=23, verification={"state": "ok", "upid": "private"})
+        ct = dict(vm, vmid="100", volid="pbs:backup/ct/100/c", subtype="", ctime=4)
+        other = dict(local, vmid=102, volid="shared:backup/vzdump-lxc-102-d.tar.zst", ctime=3)
+        self.answers = {
+            "local": [local, {"content": "backup", "vmid": 100, "volid": "local:backup/host-pve-100-a.tar.zst"}],
+            "pbs": [ct, vm, {"content": "backup", "volid": "pbs:backup/host/private/2026-12-27T00:00:25Z"}],
+            "shared": [other],
+        }
+        result = self.guest_archives()
+        self.assertCountEqual(self.calls, ["local", "pbs", "shared"])
+        self.assertTrue(all(c[3:5] == ["--content", "backup"] and "--vmid" not in c for c in self.commands))
+        rows = [{"vmid": str(item["vmid"]), "type": kind, "storage": item["volid"].split(":")[0],
+                 "volid": item["volid"], "timestamp": item["ctime"], "size": item["size"],
+                 "size_human": f"{item['size']} B",
+                 "created": datetime.fromtimestamp(item["ctime"]).strftime("%Y-%m-%d %H:%M:%S")}
+                for item, kind in ((ct, "lxc"), (other, "lxc"), (vm, "qemu"), (local, "qemu"))]
+        self.assertEqual(result, {"scope": "guests", "backups": rows, "total": 4})
+        self.assertEqual(self.functions["_vm_backups_cache"], {})
+
+    def test_guest_inventory_empty_partial_unavailable_and_retry(self):
+        empty = {"scope": "guests", "backups": [], "total": 0}
+        self.answers = {"local": [], "pbs": []}
+        self.assertEqual(self.guest_archives(), empty)
+        self.answers = {"local": [self.local], "pbs": subprocess.TimeoutExpired("private", 15)}
+        partial = self.guest_archives()
+        self.assertTrue(partial.get("incomplete"))
+        self.assertEqual(partial["total"], 1)
+        self.assertEqual([entry["volid"] for entry in partial["backups"]], [self.local["volid"]])
+        self.assertNotIn("private", json.dumps(partial))
+        self.answers["local"] = completed("not JSON")
+        self.assertEqual(self.guest_archives(), dict(empty, incomplete=True))
+        self.answers = {"local": [], "pbs": [self.pbs]}
+        recovered = self.guest_archives()
+        self.assertNotIn("incomplete", recovered)
+        self.assertEqual([row["vmid"] for row in recovered["backups"]], ["100"])
+
+    def test_guest_inventory_does_not_turn_stale_storage_or_unknown_size_into_verified_zeros(self):
+        self.functions["pve_mirror"].storage_list = lambda: None
+        self.functions["_pvesh_cache"].update(storage_list=[{"storage": "pbs", "type": "pbs"}], storage_list_time=0)
+        self.answers["inventory"] = completed("private", 1)
+        self.assertEqual(self.guest_archives(), {"scope": "guests", "backups": [], "total": 0, "incomplete": True})
+        self.assertEqual(self.calls, ["inventory"])
+        self.answers["inventory"] = [{"storage": "pbs", "type": "pbs"}]
+        missing = dict(self.pbs)
+        del missing["size"]
+        for item in (dict(self.pbs, size=None), missing):
+            with self.subTest(present="size" in item):
+                self.answers["pbs"] = [item]
+                result = self.guest_archives()
+                self.assertTrue(result.get("incomplete"))
+                self.assertEqual([row["size"] for row in result["backups"]], [0])
+        self.answers["pbs"] = [dict(self.pbs, size=0)]
+        self.assertNotIn("incomplete", self.guest_archives())
+
+    def test_guest_inventory_rejects_mismatched_volume_owner_storage_and_type(self):
+        self.answers["pbs"] += [dict(self.pbs, vmid=101), dict(self.pbs, subtype="lxc"),
+                                dict(self.pbs, volid="foreign:backup/vm/100/b"), dict(self.pbs, ctime=0),
+                                dict(self.pbs, volid="pbs:backup/vm/0100/b")]
+        self.answers["local"] = [dict(self.local, volid="local:backup/vzdump-qemu-100-b.tar.zst")]
+        response = self.guest_archives()
+        self.assertTrue(response.get("incomplete"))
+        self.assertEqual(response["total"], 1)
+        self.assertEqual([row["volid"] for row in response["backups"]], [self.pbs["volid"]])
+
+    def test_type_comes_from_the_archive_prefix_even_if_the_label_names_another_vm(self):
+        volid = "local:backup/vzdump-lxc-100-before-vzdump-qemu-101-migration.tar"
+        self.answers = {"local": [dict(self.local, volid=volid)], "pbs": []}
+        self.functions["_detect_vm_type_local"] = lambda vmid: "lxc"
+        for result in (self.guest_archives(), self.fetch(fresh=True)):
+            self.assertNotIn("incomplete", result)
+            self.assertEqual([(b["volid"], b["type"]) for b in result["backups"]], [(volid, "lxc")])
+
+    def test_backup_names_are_one_component_in_global_and_per_guest_inventories(self):
+        for name in ("nested/private", "broken\rname"):
+            self.answers = {
+                "local": [self.local, dict(self.local, volid=f"local:backup/vzdump-qemu-100-{name}.vma.zst")],
+                "pbs": [self.pbs, dict(self.pbs, volid=f"pbs:backup/vm/100/{name}")],
+            }
+            for result in (self.guest_archives(), self.fetch(fresh=True)):
+                with self.subTest(name=name, scope=result.get("scope", "single")):
+                    self.assertTrue(result.get("incomplete"))
+                    self.assertEqual([row["volid"] for row in result["backups"]],
+                                     [self.pbs["volid"], self.local["volid"]])
+
+    def test_unscoped_integrations_still_see_host_backups(self):
+        self.functions["pve_mirror"].storage_list = lambda: [{"storage": "local", "type": "dir", "content": "backup"}]
+        host = "local:backup/hostcfg-pve-100-daily.tar.zst"
+        self.answers["local"].append({"content": "backup", "volid": host, "ctime": 2})
+        response = self.client.get("/api/backups").get_json()
+        self.assertNotIn("scope", response)
+        self.assertEqual(response["total"], 2)
+        self.assertEqual([(b["volid"], b["type"], b["vmid"]) for b in response["backups"]],
+                         [(host, None, None), (self.local["volid"], "qemu", "100")])
 
     def test_guest_names_from_another_storage_without_a_vmid_still_warn(self):
         for name in ("vzdump-qemu-100-b.vma.zst", "ct/100/snapshot"):

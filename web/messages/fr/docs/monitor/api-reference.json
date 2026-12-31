@@ -454,6 +454,11 @@
         "use": "Sauvegardes trouvées dans les stockages dir, NFS, CIFS et PBS interrogés via le nœud local. Aucun parcours exhaustif de tous les nœuds du cluster."
       },
       {
+        "endpoint": "/api/backups?scope=guests",
+        "method": "GET",
+        "use": "Liste les sauvegardes des VM et des LXC visibles depuis ce nœud, y compris celles de PBS. La réponse contient <code>scope</code> avec la valeur <code>guests</code>, <code>backups</code> et <code>total</code>. Chaque ligne indique <code>type</code> (<code>qemu</code> ou <code>lxc</code>), <code>vmid</code> sous forme de texte, <code>storage</code>, <code>volid</code>, <code>size</code>, <code>size_human</code>, <code>created</code> et <code>timestamp</code>. Avec <code>incomplete: true</code>, un nombre ou une taille de zéro peut signaler des données manquantes."
+      },
+      {
         "endpoint": "/api/backup-storages",
         "method": "GET",
         "use": "Stockages marqués comme cibles de sauvegarde, avec espace libre."

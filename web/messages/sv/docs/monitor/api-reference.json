@@ -454,6 +454,11 @@
         "use": "Säkerhetskopior i dir-, NFS-, CIFS- och PBS-lagring som frågas via den lokala noden. Ingen fullständig genomsökning av alla klusternoder."
       },
       {
+        "endpoint": "/api/backups?scope=guests",
+        "method": "GET",
+        "use": "Listar säkerhetskopior av virtuella maskiner och LXC-containrar som syns från den här noden, inklusive PBS. Svaret innehåller <code>scope</code> med värdet <code>guests</code>, <code>backups</code> och <code>total</code>. Varje rad innehåller <code>type</code> (<code>qemu</code> eller <code>lxc</code>), <code>vmid</code> som text, <code>storage</code>, <code>volid</code>, <code>size</code>, <code>size_human</code>, <code>created</code> och <code>timestamp</code>. Vid <code>incomplete: true</code> kan noll som antal eller storlek betyda att uppgifter saknas."
+      },
+      {
         "endpoint": "/api/backup-storages",
         "method": "GET",
         "use": "Lagring markerad som mål för säkerhetskopiering, med ledigt utrymme."

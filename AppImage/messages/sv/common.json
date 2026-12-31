@@ -4908,7 +4908,9 @@
     "backups": {
       "vm": "VM säkerhetskopior",
       "lxc": "LXC-säkerhetskopior",
-      "totalSize": "Total storlek"
+      "totalSize": "Total storlek",
+      "partial": "Listan över säkerhetskopior är ofullständig.",
+      "unavailable": "Det gick inte att läsa in säkerhetskopiorna."
     },
     "modals": {
       "logTitle": "Loggdetaljer",

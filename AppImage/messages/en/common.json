@@ -5370,7 +5370,9 @@
     "backups": {
       "vm": "VM backups",
       "lxc": "LXC backups",
-      "totalSize": "Total size"
+      "totalSize": "Total size",
+      "partial": "The backup list is incomplete.",
+      "unavailable": "Could not load backups."
     },
     "modals": {
       "logTitle": "Log details",

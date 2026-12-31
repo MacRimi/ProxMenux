@@ -5,11 +5,17 @@ const t = translator('en')
 const page = {}, slots = [], effects = []
 let cursor, nodes, resolveCount, mode = 'error'
 const delayed = new Promise(resolve => { resolveCount = resolve })
+const backupReads = []
+let backupReply = () => ({ backups: [], total: 0 })
 async function fetchApi(endpoint) {
   const { pathname, searchParams } = new URL(endpoint, 'https://monitor.test')
   const days = Number(searchParams.get('since_days'))
   if (pathname === '/api/logs') {
     return { logs: [{ timestamp: '2026-01-02T03:04:05Z', level: 'info', service: 'fixture', message: 'row-' + days }] }
+  }
+  if (pathname === '/api/backups') {
+    backupReads.push(endpoint)
+    return backupReply()
   }
   if (pathname !== '/api/logs/counts') return {}
   if (mode === 'delay') return delayed
@@ -69,5 +75,69 @@ async function main() {
   resolveCount({ since_days: 3, total: 9, errors: 1, warnings: 1, info: 7 })
   await check(7, '7', '0')
   assert.ok(!nodes.includes('row-3'))
+
+  const card = () => flatten(find('Card', 'systemLogs.cards.backups'))
+  const tab = () => flatten(nodes.find(n => n?.type === 'TabsContent' && n.value === 'backups'))
+  const refresh = async reply => {
+    backupReply = reply
+    find('Button', 'actions.refresh').onClick()
+    await check(7, '7', '0')
+  }
+  const notice = key => {
+    assert.ok(card().includes(t(key)) && tab().includes(t(key)), key)
+    assert.ok(!tab().includes(t('systemLogs.empty.backups')))
+  }
+  const vm = { storage: 'local', type: 'qemu', vmid: '101', volid: 'local:backup/vzdump-qemu-101-2026_01_01-00_00_00.vma.zst',
+    timestamp: 100, created: 'vm date', size: 1024, size_human: '1 KB' }
+  const ct = { ...vm, storage: 'pbs', type: 'lxc', vmid: '102', volid: 'pbs:backup/ct/102/2026-01-02T00:00:00Z', created: 'ct date' }
+  assert.deepEqual(backupReads, ['/api/backups?scope=guests', '/api/backups?scope=guests']) // not on journal filter changes
+  await refresh(() => ({ scope: 'guests', backups: [vm, ct], total: 2, incomplete: true }))
+  notice('systemLogs.backups.partial')
+  assert.ok(card().includes('2') && card().includes('2.00 KB') && tab().includes('2.00 KB'))
+  assert.ok(tab().includes('LXC') && tab().includes('VM') && tab().includes('PBS') && tab().includes('PVE'))
+  const ctRow = tab().find(n => n?.role === 'button' && flatten(n).includes('ct date'))
+  assert.equal(ctRow.tabIndex, 0)
+  let prevented = false
+  ctRow.onKeyDown({ key: ' ', preventDefault: () => { prevented = true } })
+  assert.equal(prevented, true)
+  render()
+  const details = flatten(find('Dialog', 'systemLogs.modals.backupTitle'))
+  for (const value of ['LXC', 'PBS', ct.vmid, ct.volid]) assert.ok(details.includes(value))
+
+  let release
+  await refresh(() => new Promise(resolve => { release = resolve }))
+  notice('vmLxc.backups.loading')
+  assert.ok(!nodes.includes(ct.volid) && !tab().includes('ct date') && card().includes('—'))
+  await refresh(() => { throw new Error('private storage detail') })
+  notice('systemLogs.backups.unavailable')
+  release({ scope: 'guests', backups: [vm], total: 1 })
+  await check(7, '7', '0')
+  notice('systemLogs.backups.unavailable')
+  assert.ok(!nodes.includes('vm date') && !nodes.includes('private storage detail'))
+  await refresh(() => ({ error: 'failed', backups: [], total: 0 }))
+  notice('systemLogs.backups.unavailable')
+  await refresh(() => ({ scope: 'guests', incomplete: true, backups: [], total: 0 }))
+  notice('systemLogs.backups.partial')
+  assert.ok(card().includes('—') && !tab().includes('0 B'))
+  await refresh(() => ({ scope: 'guests', backups: [], total: 0 }))
+  assert.ok(card().includes('0') && tab().includes(t('systemLogs.empty.backups')))
+
+  // Older servers ignore scope and omit PBS metadata. A host archive is never a guest.
+  await refresh(() => ({ backups: [{ ...ct, type: null, vmid: null, storage: 'other' }], total: 1 }))
+  notice('systemLogs.backups.partial')
+  await refresh(() => ({ backups: [{ ...ct, timestamp: 0 }], total: 1 }))
+  notice('systemLogs.backups.partial')
+  await refresh(() => ({ backups: [vm, { ...ct, type: null, vmid: null },
+    { ...ct, volid: 'pbs:backup/host/demo/2026-01-02T00:00:00Z', created: 'host date' },
+    { ...vm, vmid: '102', created: 'different owner' },
+    { ...vm, volid: 'local:backup/other-vzdump-qemu-101-x.tgz', created: 'malformed' },
+    { ...ct, volid: 'pbs:backup/ct/102/..' }, { ...ct, volid: 'pbs:backup/ct/102/bad\0stamp' },
+    { ...vm, volid: 'local:backup/vzdump-qemu-101-bad\tstamp.vma' }], total: 8 }))
+  assert.ok(card().includes('2') && tab().includes('2.00 KB'))
+  for (const value of ['host date', 'different owner', 'malformed']) assert.ok(!nodes.includes(value))
+  assert.ok(tab().includes('vm date') && tab().includes('ct date'))
+  nodes.find(n => n?.onClick && flatten(n).includes('ct date')).onClick()
+  render()
+  assert.ok(flatten(find('Dialog', 'systemLogs.modals.backupTitle')).includes('102'))
 }
 main().catch(error => { console.error(error); process.exitCode = 1 })

@@ -473,6 +473,7 @@ Below is a complete list of all API endpoints with descriptions and example resp
 | `/api/storage/summary` | GET | Yes | Optimized storage summary (without SMART) |
 | `/api/proxmox-storage` | GET | Yes | Proxmox storage pools information |
 | `/api/backups` | GET | Yes | List of all backup files |
+| `/api/backups?scope=guests` | GET | Yes | VM and LXC backups visible from this node. When `incomplete` is true, counts or sizes may be partial even if the list is empty. |
 
 **Example `/api/storage/summary` Response:**
 ```json

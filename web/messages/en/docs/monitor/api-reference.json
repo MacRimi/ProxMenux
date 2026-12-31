@@ -454,6 +454,11 @@
         "use": "Backups found in dir, NFS, CIFS and PBS storages queried through the local node. This is not an exhaustive scan of every cluster node."
       },
       {
+        "endpoint": "/api/backups?scope=guests",
+        "method": "GET",
+        "use": "Lists VM and LXC backups visible from this node, including PBS. Returns <code>scope</code> set to <code>guests</code>, <code>backups</code> and <code>total</code>. Each row includes <code>type</code> (<code>qemu</code> or <code>lxc</code>), <code>vmid</code> as text, <code>storage</code>, <code>volid</code>, <code>size</code>, <code>size_human</code>, <code>created</code> and <code>timestamp</code>. With <code>incomplete: true</code>, a zero count or size can mean missing data."
+      },
+      {
         "endpoint": "/api/backup-storages",
         "method": "GET",
         "use": "Storages flagged as backup targets, with free space."

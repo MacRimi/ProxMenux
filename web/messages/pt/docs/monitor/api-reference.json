@@ -454,6 +454,11 @@
         "use": "Cópias encontradas nos armazenamentos dir, NFS, CIFS e PBS consultados através do nó local. Não percorre todos os nós do cluster."
       },
       {
+        "endpoint": "/api/backups?scope=guests",
+        "method": "GET",
+        "use": "Lista os backups de VMs e LXCs visíveis a partir deste nó, inclusive os do PBS. Retorna <code>scope</code> com o valor <code>guests</code>, <code>backups</code> e <code>total</code>. Cada linha inclui <code>type</code> (<code>qemu</code> ou <code>lxc</code>), <code>vmid</code> como texto, <code>storage</code>, <code>volid</code>, <code>size</code>, <code>size_human</code>, <code>created</code> e <code>timestamp</code>. Se aparecer <code>incomplete: true</code>, uma contagem ou um tamanho igual a zero pode indicar falta de dados."
+      },
+      {
         "endpoint": "/api/backup-storages",
         "method": "GET",
         "use": "Armazenamentos indicados como destinos de cópias, com espaço livre."

@@ -4908,7 +4908,9 @@
     "backups": {
       "vm": "VM-Backups",
       "lxc": "LXC-Backups",
-      "totalSize": "Gesamtgröße"
+      "totalSize": "Gesamtgröße",
+      "partial": "Die Backup-Liste ist unvollständig.",
+      "unavailable": "Die Backups konnten nicht geladen werden."
     },
     "modals": {
       "logTitle": "Protokolldetails",
