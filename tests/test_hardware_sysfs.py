@@ -257,7 +257,8 @@ class SystemBatteryTests(Fixture):
                     current_now=-1000, capacity=50)
         ns = flask_functions("get_hardware_live_info")
         ups = [{"name": "unrelated"}]
-        ns.update(get_ups_info=lambda: ups)
+        ns.update(get_ups_info=lambda client=None: ups,
+                  upsmon_client=types.SimpleNamespace(read_client=lambda: None))
         read = ns["get_hardware_live_info"]
         self.assertEqual(read()["batteries"][0]["runtime"], 1800)
         self.supply("internal", "Battery", status="Charging")
