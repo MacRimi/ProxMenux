@@ -12,12 +12,67 @@ import ai_context_enrichment as enrichment
 import journal_search
 import notification_events
 import notification_manager
-from notification_templates import render_template
+from notification_templates import _format_vzdump_body, _parse_vzdump_message, render_template
 
 
 USAGE = 'Filesystem is 88.7% full (threshold 85%)\nSMART Health: PASSED'
 DIAGNOSIS = 'Disk I/O operation failed'
 ERROR = 'kernel: Buffer I/O error on dev sda'
+
+
+class BackupSizeEvidence(unittest.TestCase):
+    @staticmethod
+    def report(*sizes, total=""):
+        lines = []
+        for vmid, size in enumerate(sizes, 100):
+            lines.append(f"INFO: Starting Backup of VM {vmid} (lxc)")
+            if size:
+                lines.append(f"INFO: root.pxar: had to backup 1 KiB of {size}")
+            lines.append(f"INFO: Finished Backup of VM {vmid} (00:00:02)")
+        if total:
+            lines.append(f"Total size: {total}")
+        return _parse_vzdump_message("\n".join(lines))
+
+    def test_summary_adds_all_reported_units_and_preserves_a_native_total(self):
+        for sizes, expected in [
+            (("1 MiB", "512 KiB"), "1.500 MiB"),
+            (("1 GB", "1 GB"), "1.863 GiB"),
+            (("1024 B", "1 KiB"), "2.000 KiB"),
+            (("1.5 GiB", "512 MiB"), "2.000 GiB"),
+            (("1 PiB", "512 TiB"), "1.500 PiB"),
+            (("0 B", "0 B"), "0 B"),
+        ]:
+            with self.subTest(sizes=sizes):
+                parsed = self.report(*sizes)
+                self.assertEqual(parsed["total_size"], expected)
+                self.assertIn(expected, _format_vzdump_body(parsed, True))
+        self.assertEqual(self.report("1 GiB", None, total="900 MB")["total_size"], "900 MB")
+
+    def test_partial_or_malformed_sizes_do_not_become_a_total(self):
+        for value in (None, "1 blocks", "1..2 GiB", "9" * 400 + " MiB", "1 KiB", "1 kİB"):
+            parsed = self.report("1 GiB", value)
+            self.assertEqual(parsed["total_size"], "")
+            self.assertIn("1 GiB", _format_vzdump_body(parsed, True))
+        self.assertEqual(self.report("8 KiB")["total_size"], "8.000 KiB")
+
+    def test_source_sizes_and_transfers_are_not_one_quantity(self):
+        ct = "INFO: Starting Backup of VM 100 (lxc)\nINFO: root.pxar: had to backup 2 KiB of 1 MiB\n"
+        vm = "INFO: Starting Backup of VM 101 (qemu)\nINFO: transferred 2 MiB in 2 seconds\n"
+        parsed = _parse_vzdump_message(ct + vm)
+        self.assertEqual([row["size"] for row in parsed["vms"]], ["1 MiB", "2 MiB"])
+        self.assertEqual(parsed["total_size"], "")
+        self.assertEqual(_parse_vzdump_message(vm)["total_size"], "2.000 MiB")
+        self.assertEqual(_parse_vzdump_message(ct + "INFO: transferred 300 KiB in 2 seconds")["total_size"], "1.000 MiB")
+        self.assertEqual(_parse_vzdump_message(vm + "INFO: root.pxar: had to backup 2 KiB of 1 MiB")["total_size"], "2.000 MiB")
+        self.assertEqual(_parse_vzdump_message(ct + vm + "Total size: 3 MiB")["total_size"], "3 MiB")
+
+    def test_complete_table_can_supply_the_total_without_guessing_from_partial_rows(self):
+        rows = ("VMID    Name    Status    Time     Size       Filename\n"
+                "100     one     ok        1m 1s    1 MiB      ct/100/a\n"
+                "101     two     ok        1m 2s    512 KiB    vm/101/b\n")
+        self.assertEqual(_parse_vzdump_message(rows)["total_size"], "")
+        report = _parse_vzdump_message(rows + "Total running time: 2m 3s")
+        self.assertEqual(report["total_size"], "1.500 MiB")
 
 
 class LiveJournal(unittest.TestCase):
