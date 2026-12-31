@@ -9,6 +9,7 @@ import sys
 import tempfile
 import threading
 import unittest
+from types import SimpleNamespace
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'remote'))
@@ -76,15 +77,16 @@ class HTTPSReadiness(unittest.TestCase):
     def stack_probe(self, check):
         # The update and the recovery of a stack ask the same image certificate.
         adapter = stack_adapter(dict(check, timeout_seconds=1))
+        # Only the adapter uses this clock. subprocess waits for real curl with time.sleep.
         elapsed = []
+        clock = SimpleNamespace(monotonic=lambda: sum(elapsed), sleep=elapsed.append)
         with patch.object(adapter, 'is_running', return_value=True), \
              patch.object(native, 'container_curl', return_value=['curl']), \
              patch.object(native.member_tx.gpu_devices, 'validate_runtime'), \
              patch.object(native.member_tx, 'space_note', return_value=''), \
              patch.object(native.member_tx, 'run', return_value=b''), \
              patch.object(adapter, 'exec_ready', return_value=True), \
-             patch.object(native.time, 'monotonic', side_effect=lambda: sum(elapsed)), \
-             patch.object(native.time, 'sleep', side_effect=elapsed.append):
+             patch.object(native, 'time', clock):
             adapter.healthcheck(9070)
 
     def test_stack_update_accepts_the_image_certificate(self):
