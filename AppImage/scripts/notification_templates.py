@@ -12,6 +12,7 @@ Author: MacRimi
 """
 
 import json
+import math
 import re
 import socket
 import time
@@ -269,6 +270,19 @@ def _parse_vzdump_table(message: str) -> Optional[Dict[str, Any]]:
     return None
 
 
+def _vzdump_size_total(vms: List[Dict[str, str]]) -> str:
+    """Only show a derived total when every row has a known size."""
+    total = 0.0
+    for vm in vms:
+        match = re.fullmatch(r'(\d+(?:\.\d+)?)\s*([KMGTPE]i?B|B)', vm['size'], re.IGNORECASE | re.ASCII)
+        if not match:
+            return ''
+        unit = match[2].upper()
+        base = 1024 if unit.endswith('IB') else 1000
+        total += float(match[1]) * base ** 'BKMGTPE'.index(unit[0])
+    return _format_bytes_human(total, precision=3) if math.isfinite(total) else ''
+
+
 def _parse_vzdump_message(message: str) -> Optional[Dict[str, Any]]:
     """Parse a PVE vzdump notification message into structured data.
     
@@ -356,14 +370,14 @@ def _parse_vzdump_message(message: str) -> Optional[Dict[str, Any]]:
                 # Size for containers (pxar)
                 m_pxar = re.search(
                     r'root\.pxar:.*?of\s+([\d.]+\s+\S+)', clean)
-                if m_pxar:
+                if m_pxar and current_vm['type'] == 'lxc':
                     current_vm['size'] = m_pxar.group(1)
                     continue
                 
                 # Size for QEMU (transferred)
                 m_transfer = re.search(
                     r'transferred\s+([\d.]+\s+\S+)', clean)
-                if m_transfer:
+                if m_transfer and current_vm['type'] == 'qemu':
                     current_vm['size'] = m_transfer.group(1)
                     continue
                 
@@ -411,30 +425,13 @@ def _parse_vzdump_message(message: str) -> Optional[Dict[str, Any]]:
         if m_size:
             total_size = m_size.group(1).strip()
     
-    # For PBS: calculate total size if not explicitly stated
+    # Keep the native summary. In log-only reports pxar source sizes
+    # and QEMU transfers measure different things and cannot be combined.
     if not total_size and vms:
-        # Sum individual sizes if they share units
-        sizes_gib = 0.0
-        for vm in vms:
-            s = vm.get('size', '')
-            m = re.fullmatch(r'(\d+(?:\.\d+)?)\s+([KMGTPE]i?B|B)', s, re.IGNORECASE)
-            if m:
-                val = float(m.group(1))
-                unit = m.group(2).strip().upper()
-                if 'GIB' in unit or 'GB' in unit:
-                    sizes_gib += val
-                elif 'MIB' in unit or 'MB' in unit:
-                    sizes_gib += val / 1024
-                elif 'TIB' in unit or 'TB' in unit:
-                    sizes_gib += val * 1024
-        if sizes_gib > 0:
-            if sizes_gib >= 1024:
-                total_size = f"{sizes_gib / 1024:.3f} TiB"
-            elif sizes_gib >= 1:
-                total_size = f"{sizes_gib:.3f} GiB"
-            else:
-                total_size = f"{sizes_gib * 1024:.3f} MiB"
-    
+        comparable = table['complete'] if table else len({vm['type'] for vm in vms}) == 1
+        if comparable:
+            total_size = _vzdump_size_total(vms)
+
     # For PBS: calculate total time if not stated
     if not total_time and vms:
         total_secs = 0
@@ -2050,7 +2047,7 @@ def _get_hostname() -> str:
             return 'proxmox'
 
 
-def _format_bytes_human(n: Any) -> str:
+def _format_bytes_human(n: Any, *, precision: int = 1) -> str:
     """Compact human-readable size (base 1024): '35.3 GiB', '4.8 TiB'.
 
     Matches what `df -h` and the Proxmox UI show, so operators reading a
@@ -2062,14 +2059,14 @@ def _format_bytes_human(n: Any) -> str:
         return ''
     if size <= 0:
         return '0 B'
-    units = ('B', 'KiB', 'MiB', 'GiB', 'TiB', 'PiB')
+    units = ('B', 'KiB', 'MiB', 'GiB', 'TiB', 'PiB', 'EiB')
     i = 0
     while size >= 1024.0 and i < len(units) - 1:
         size /= 1024.0
         i += 1
     if i == 0:
         return f'{int(size)} B'
-    return f'{size:.1f} {units[i]}'
+    return f'{size:.{precision}f} {units[i]}'
 
 
 def render_template(event_type: str, data: Dict[str, Any],
