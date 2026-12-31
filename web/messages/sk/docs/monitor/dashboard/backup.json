@@ -359,7 +359,7 @@
               ],
               [
                 "Dátové úložiská",
-                "Kapacitu, využité a voľné miesto každého dátového úložiska, s <strong>Odhadované zaplnenie</strong>."
+                "Kapacitu, využité a voľné miesto každého dátového úložiska, s <strong>Odhadované zaplnenie</strong>. Ak vzdialený PBS poskytne oba údaje, faktor deduplikácie vyjadruje pomer logickej veľkosti dát k veľkosti blokov na disku pri poslednom čistení (GC)."
               ],
               [
                 "Nedávne úlohy",

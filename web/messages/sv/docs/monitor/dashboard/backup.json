@@ -359,7 +359,7 @@
               ],
               [
                 "Datalager",
-                "Kapacitet, använt och ledigt utrymme för varje datalager, med <strong>Beräknad full</strong>."
+                "Kapacitet, använt och ledigt utrymme för varje datalager, med <strong>Beräknad full</strong>. Om en fjärransluten PBS rapporterar båda värdena visar dedupliceringsfaktorn förhållandet mellan den logiska datamängden och blockens storlek på disk vid den senaste skräpsamlingen (GC)."
               ],
               [
                 "Senaste uppgifter",

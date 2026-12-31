@@ -9916,6 +9916,7 @@
     "moreDatastores": "+{count} fler databutiker",
     "estimatedFull": "Beräknad full",
     "estimatedFullUnknown": "Inte tillräckligt med data ännu",
+    "lastGcDedup": "Deduplicering (senaste GC)",
     "duration": "Varaktighet",
     "noJobs": "Inga synkroniserings-, verifierings- eller beskärningsscheman är konfigurerade.",
     "errors": {

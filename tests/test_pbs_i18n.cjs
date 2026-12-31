@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict'), fs = require('node:fs'), vm = require('node:vm');
 const ts = require('typescript');
 const compile = source => ts.transpileModule(source, {compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX}}).outputText;
-const catalogs = Object.fromEntries(['en','sk'].map(l => [l, JSON.parse(fs.readFileSync(`AppImage/messages/${l}/common.json`))]));
+const catalogs = Object.fromEntries(['en','sk','de','es','fr','it','pt','ru','sv'].map(l => [l, JSON.parse(fs.readFileSync(`AppImage/messages/${l}/common.json`))]));
 const translate = locale => (key, params = {}) => {
   const value = key.split('.').reduce((tree, part) => tree?.[part], catalogs[locale]);
   assert.equal(typeof value, 'string', key);
@@ -73,7 +73,29 @@ function overview(locale, sourcePath='AppImage/components/system-overview.tsx') 
   }
 }
 
+function lastGcFactor(locale) {
+  const f=fixture(locale);
+  const {PBSDatastoreCard}=f.load('AppImage/components/pbs-datastore-usage.tsx');
+  const gc={'index-data-bytes':2048,'disk-bytes':640};
+  const card=(status,extra={})=>text(PBSDatastoreCard({store:{name:'PBS',total:100,used:50,avail:40,'gc-status':status,...extra}}));
+  const factor=new Intl.NumberFormat(locale,{minimumFractionDigits:2}).format(3.2)+'×';
+  assert.ok(card(gc).includes(factor),locale+' factor uses the last GC, not total or used space');
+  const label=f.t('pbs.lastGcDedup');
+  assert.ok(card(gc).includes(label));
+  for(const value of [undefined,null,0,-1,'640',1.5,Infinity,NaN]) {
+    for(const key of Object.keys(gc)) assert.ok(!card({...gc,[key]:value}).includes(label),key);
+  }
+  // A refresh without counters, an unavailable datastore and a new reading.
+  for(const row of [card(),card(null),card(gc,{error:'offline'}),card(gc,{total:null})]) {
+    assert.ok(!row.includes(label)&&!row.includes('×'));
+  }
+  // Logical sizes of several PiB go past 2^53.
+  assert.ok(card({'index-data-bytes':2**54,'disk-bytes':2**47}).includes(new Intl.NumberFormat(locale,{minimumFractionDigits:2}).format(128)+'×'));
+  assert.ok(card({...gc,'index-data-bytes':640}).includes(new Intl.NumberFormat(locale,{minimumFractionDigits:2}).format(1)+'×'));
+}
+
 async function main() {
+  for(const locale of Object.keys(catalogs)) lastGcFactor(locale);
   const backend=fs.readFileSync('AppImage/scripts/pbs_manager.py','utf8')+fs.readFileSync('AppImage/scripts/flask_pbs_routes.py','utf8');
   const codes=new Set([...backend.matchAll(/(?:code|rejected_code)="(pbs_\w+)"/g)].map(m=>m[1]));
   for(const locale of ['en','sk']) {

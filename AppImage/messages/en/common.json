@@ -588,6 +588,7 @@
     "moreDatastores": "+{count} more datastores",
     "estimatedFull": "Estimated full",
     "estimatedFullUnknown": "Not enough data yet",
+    "lastGcDedup": "Deduplication (last GC)",
     "duration": "Duration",
     "noJobs": "No sync, verification or prune schedules are configured.",
     "removeFailed": "Could not remove the PBS connection.",

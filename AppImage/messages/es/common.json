@@ -273,6 +273,7 @@
     "moreDatastores": "+{count} datastores más",
     "estimatedFull": "Lleno previsto",
     "estimatedFullUnknown": "Aún no hay datos suficientes",
+    "lastGcDedup": "Deduplicación (última GC)",
     "duration": "Duración",
     "noJobs": "No hay programaciones de sincronización, verificación ni prune.",
     "errors": {

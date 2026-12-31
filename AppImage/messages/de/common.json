@@ -9916,6 +9916,7 @@
     "moreDatastores": "+{count} weitere Datenspeicher",
     "estimatedFull": "Voraussichtlich voll",
     "estimatedFullUnknown": "Noch nicht genügend Daten",
+    "lastGcDedup": "Deduplizierung (letzte GC)",
     "duration": "Dauer",
     "noJobs": "Es sind keine Synchronisierungs-, Überprüfungs- oder Löschzeitpläne konfiguriert.",
     "errors": {
