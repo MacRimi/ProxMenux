@@ -8777,6 +8777,7 @@
       "notice": "O relatório guarda as impressões digitais da configuração, um identificador da instância atual e o número de processos terminados por falta de memória. Guarda também a hora de início estimada e o tipo de tarefa de início ou reinício correspondente, se existir. A verificação TLS é opcional para cada LXC.",
       "tlsOpt": "Verificar o certificado TLS predefinido de 127.0.0.1:443 no LXC {id}",
       "oom": "Processos terminados por falta de memória · {count}",
+      "vmNotice": "O relatório guarda as assinaturas de algumas configurações do PVE para cada VM. A comparação exige o mesmo processo QEMU nas duas auditorias.",
       "oomIncrease": "Processos terminados por falta de memória desde a referência · +{count}",
       "unread": "Atividade indisponível",
       "expired": "TLS expirado · {date}",

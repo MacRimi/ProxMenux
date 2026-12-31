@@ -55,6 +55,28 @@ class AuditApiTests(unittest.TestCase):
             "check_id": self.finding["check_id"], "reason": "intentional lab", "run_id": self.run,
             "accepted_by": "forged-author", **extra})
 
+    def test_vm_fingerprints_are_private_to_comparison(self):
+        def sample(keys):
+            run = store.start_run("full", metadata={"host": "node", "boot_id": "boot",
+                "vm_targets": {"200": "a" * 64},
+                "vm_activity": {"200": {"session": "e" * 64, "keys": keys}}})
+            store.finish_run(run, checks_total=0)
+            return run
+
+        base = sample({"memory": "b" * 64})
+        store.set_baseline(base)
+        other = sample({"memory": "d" * 64})
+        for path in ("status", "runs", "runs/" + base, "runs/" + other, "compare"):
+            result = self.client.get("/api/audit/" + path)
+            self.assertEqual(result.status_code, 200)
+            self.assertNotIn("vm_activity", result.text)
+            self.assertNotIn("e" * 64, result.text)
+        self.assertEqual(result.json["vm_keys"], {"200": {"modified": ["memory"]}})
+        for invalid in ({}, {"args": "d" * 64}, {"memory": "invalid"}):
+            a, b = sample(invalid), sample(invalid)
+            result = self.client.get(f"/api/audit/compare?from={a}&to={b}")
+            self.assertEqual(result.json["vm_keys"], {"200": None})
+
     def test_actor_is_from_authentication_and_live_view_updates(self):
         self.assertEqual(self.accept().status_code, 200)
         row = self.client.get(f"/api/audit/runs/{self.run}?effective=1").json["findings"][0]

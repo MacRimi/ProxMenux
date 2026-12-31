@@ -223,6 +223,9 @@
           }
         },
         {
+          "p": "Selecciona la VM en las dos auditorías. La comparación indica qué ajustes de almacenamiento, dispositivos, interfaces de red, recursos y arranque se han añadido, eliminado o modificado. Omite los valores, los cambios pendientes y las instantáneas. Si se reinicia el nodo o el proceso QEMU, elige una nueva auditoría de referencia."
+        },
+        {
           "calloutWarning": {
             "title": "Un informe describe un momento",
             "body": "Una evaluación no certifica un periodo completo. Los resultados antiguos dejan de representar el estado actual; la vista muestra la antigüedad de la última ejecución y cada fuente conserva su momento de recogida."

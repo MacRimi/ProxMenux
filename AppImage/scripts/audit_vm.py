@@ -29,7 +29,7 @@ def selection(items, profile, areas):
     return audit_lxc.selection(items, profile, areas, options=("lynis_report", "tls", "ssh_root", "ssh_failures"))
 
 
-def _target(node, vmid, config):
+def _target(node, vmid, config, *, with_session=False):
     props = pve_mirror.config_properties(config, ("ostype", "agent", "lock", "template", "name"))
     if ("lock" in props or props.get("template") == "1" or props.get("ostype") != "l26"
             or not pve_mirror.agent_enabled(props.get("agent")) or not pve_mirror.qemu_running(vmid)):
@@ -43,9 +43,70 @@ def _target(node, vmid, config):
     if not ticks.isdigit():
         return None
     identity = hashlib.sha256(f"{node}:{vmid}:{pid}:{config}".encode() + b":" + ticks).hexdigest()
+    if with_session:
+        session = hashlib.sha256(f"{node}:{vmid}:{pid}:".encode() + ticks).hexdigest()
+        return {"identity": identity, "session": session}
     name = props.get("name", "")
     return {"vmid": vmid, "name": name if re.fullmatch(r"[a-zA-Z0-9.-]{1,253}", name) else "",
             "os": "Linux", "identity": identity}
+
+
+# Deliberately omit credentials, cloud-init, free-form arguments and comments.
+_CONFIG_KEYS = re.compile(
+    r"(?:(?:ide|scsi|sata|virtio|hostpci|usb|net|serial|parallel|virtiofs)[0-9]+|"
+    r"efidisk0|tpmstate0|scsihw|vga|memory|balloon|cores|sockets|cpu|cpulimit|cpuunits|"
+    r"vcpus|numa|onboot|startup|protection|agent|bios|boot|machine|hotplug|watchdog)")
+
+
+def config_sample(node, vmid, identity):
+    """Fingerprint only the active PVE settings of the exact selected process."""
+    try:
+        text = (Path(pve_mirror.PVE_DIR) / "qemu-server" / f"{vmid}.conf").read_text()
+        target = _target(node, vmid, text, with_session=True)
+        if not target or target["identity"] != identity:
+            return None
+        keys = {}
+        for line in text.split("\n"):
+            if line.startswith("["):
+                break
+            key, sep, value = line.partition(":")
+            if sep and _CONFIG_KEYS.fullmatch(key):
+                if key in keys:
+                    return None
+                keys[key] = hashlib.sha256(f"{key}:{value.strip()}".encode()).hexdigest()
+        return {"session": target["session"], "keys": keys}
+    except (OSError, ValueError, IndexError):
+        return None
+
+
+def compare_config(base, other):
+    """A VMID alone is never evidence of continuity, even on the same host."""
+    before, after = [(run or {}).get("metadata") or {} for run in (base, other)]
+    targets = [meta.get("vm_targets") for meta in (before, after)]
+    if not all(isinstance(t, dict) for t in targets):
+        return {}
+    result = {}
+    for vmid in targets[0].keys() & targets[1].keys():
+        if not isinstance(vmid, str) or not re.fullmatch(r"[1-9][0-9]{2,8}", vmid):
+            continue
+        result[vmid] = None  # The UI must not describe a missing comparison as unchanged.
+        if not all(before.get(k) and before[k] == after.get(k) for k in ("host", "boot_id")):
+            continue
+        samples = [meta.get("vm_activity") for meta in (before, after)]
+        if not all(isinstance(s, dict) and isinstance(s.get(vmid), dict) for s in samples):
+            continue
+        old, now = (s[vmid] for s in samples)
+        if not all(isinstance(value, str) and re.fullmatch(r"[a-f0-9]{64}", value)
+                   for value in (old.get("session"), targets[0][vmid], targets[1][vmid])):
+            continue
+        if old["session"] != now.get("session") or not old.get("keys") or not now.get("keys"):
+            continue
+        changes = audit_lxc_activity.setting_changes(old, now, _CONFIG_KEYS.fullmatch)
+        if changes:
+            result[vmid] = changes
+        elif changes == {}:
+            del result[vmid]
+    return result
 
 
 def choices(ctx):

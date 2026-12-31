@@ -136,6 +136,9 @@
           }
         },
         {
+          "p": "Select the VM in both assessments. The comparison lists added, removed and modified settings for storage, devices, network interfaces, resources and startup. It omits values, pending changes and snapshots. If the host or QEMU process restarts, select a new reference run."
+        },
+        {
           "calloutWarning": {
             "title": "A report describes one moment",
             "body": "An assessment does not certify a whole period. Older results stop describing the current state; the view shows the age of the last run and each source keeps the time it was collected."

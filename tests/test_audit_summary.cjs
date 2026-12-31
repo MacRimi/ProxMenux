@@ -329,6 +329,13 @@ for (const locale of ['en', 'es', 'de', 'fr', 'it', 'pt', 'ru', 'sk', 'sv']) {
       activity, runId, isBaseline: false, onBaselineSet: () => {},
     }));
   };
+  const vmDiff = {from: 'a', to: 'b', vm_keys: {200: {modified: ['scsi0']}, 201: null}};
+  const vmHtml = renderDelta(vmDiff);
+  assert(vmHtml.includes('VM 200') && vmHtml.includes('scsi0') && vmHtml.includes('VM 201'));
+  assert(!vmHtml.includes(esc(t('audit.comparison.noChange'))));
+  assert(!renderDelta(vmDiff, 'other').includes('scsi0'));
+  assert(!renderDelta({...vmDiff, from: 'b'}).includes('VM 201'));
+  assert(!renderDelta({...vmDiff, vm_keys: {201: null}}).includes(esc(t('audit.comparison.noChange'))));
   const oom = {from: 'a', to: 'b', lxc_oom_increases: {104: 2}};
   const label = esc(t('audit.activity.oomIncrease', {count: '2'}));
   const htmlWithIncrease = renderDelta(oom);

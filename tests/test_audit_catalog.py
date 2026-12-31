@@ -945,6 +945,35 @@ class VmReleaseTests(unittest.TestCase):
         self.row, = audit_vm.choices(self.ctx)
         self.ctx.vm_targets = {200: self.row["identity"]}
 
+    def test_selected_vm_config_changes_require_the_same_qemu_process_and_node_boot(self):
+        def sample(extra, identity=None):
+            self.ctx.qemu_configs[200] = self.text + extra
+            self.config.write_text(self.ctx.qemu_configs[200])
+            self.ctx.vm_targets = {200: identity or audit_vm.choices(self.ctx)[0]["identity"]}
+            self.ctx.vm_activity = {"200": audit_vm.config_sample(self.ctx.node, 200, self.ctx.vm_targets[200])}
+            return {"metadata": {"host": self.ctx.node, "boot_id": "boot",
+                "vm_targets": {"200": self.ctx.vm_targets[200]}, "vm_activity": self.ctx.vm_activity}}
+
+        before = sample("memory: 1024\nnet0: virtio,bridge=private\ncipassword: password\n")
+        after = sample("memory: 2048\nscsi0: hidden:disk\n[PENDING]\nnet1: virtio\n[snap]\nusb0: host=1\n")
+        self.run.assert_not_called()
+        for value in ("private", "password", "1024", "2048", "hidden", "net1", "usb0"):
+            self.assertNotIn(value, json.dumps([before, after]))
+        compare = audit_vm.compare_config
+        self.assertEqual(compare(before, after),
+                         {"200": {"added": ["scsi0"], "removed": ["net0"], "modified": ["memory"]}})
+        self.assertEqual(compare(after, before)["200"]["added"], ["net0"])
+        self.assertFalse(compare(before, before))
+        self.assertFalse(compare(None, after))
+        for key in ("host", "boot_id", "vm_targets", "vm_activity"):
+            old = {"metadata": {**before["metadata"], key: None}}
+            self.assertEqual(compare(old, after), {"200": None} if key != "vm_targets" else {})
+        invalid = sample("memory: 3072\n", identity=before["metadata"]["vm_targets"]["200"])
+        self.assertEqual(invalid["metadata"]["vm_activity"], {"200": None})
+        self.assertEqual(compare(before, invalid), {"200": None})
+        self.stat.write_text("123 (kvm) S " + "0 " * 18 + "101")
+        self.assertEqual(compare(before, sample("memory: 3072\n")), {"200": None})
+
     def check(self, data, **extra):
         self.run.return_value = json.dumps({"exited": 1, "exitcode": 0, "out-data": data, **extra})
         return audit_vm.release_support(self.ctx)

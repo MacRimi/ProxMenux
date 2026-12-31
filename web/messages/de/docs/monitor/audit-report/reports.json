@@ -223,6 +223,9 @@
           }
         },
         {
+          "p": "Wähle die VM in beiden Prüfungen aus. Der Vergleich zeigt hinzugefügte, entfernte und geänderte Einstellungen für Speicher, Geräte, Netzwerkschnittstellen, Ressourcen und Start. Werte, ausstehende Änderungen und Snapshots bleiben außen vor. Wähle nach einem Neustart des Hosts oder des QEMU-Prozesses eine neue Referenzprüfung."
+        },
+        {
           "calloutWarning": {
             "title": "Ein Bericht beschreibt einen Moment",
             "body": "Eine Bewertung bestätigt keinen ganzen Zeitraum. Ältere Ergebnisse beschreiben den aktuellen Zustand nicht mehr; die Ansicht zeigt das Alter des letzten Durchlaufs und jede Quelle behält ihren Erfassungszeitpunkt."
