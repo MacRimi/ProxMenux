@@ -328,6 +328,9 @@
         },
         {
           "p": "Nur <code>/dev/nvidia0</code> zu übergeben ist nicht genug. Die Benutzerraumkomponenten des geladenen Treibers werden schreibgeschützt montiert, und <code>nvidia-smi</code> läuft dann innerhalb des LXC, um GPU, UUID, PCI-Bus und Version mit dem Host-Inventar zu vergleichen."
+        },
+        {
+          "p": "Auf einem Host mit mehreren NVIDIA-Karten erhält eine Anwendung alle Karten. Um eine zu entziehen, entferne ihr Gerät <code>/dev/nvidiaN</code> aus den Ressourcen des LXC in Proxmox VE und starte den Container neu. Aktualisierungen, Ändern und Treiberwechsel behalten diese Auswahl bei, und die Karte kann einer VM zugewiesen werden."
         }
       ]
     },

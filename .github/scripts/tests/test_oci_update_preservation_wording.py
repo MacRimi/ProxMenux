@@ -144,6 +144,7 @@ class UpdateWording(unittest.TestCase):
                  '_apply_recommended': lambda project, ui, vmid, record: True,
                  '_replaces_container': lambda project, vmid, proposal=None, config=None: True,
                  '_snapshots_consent': lambda project, ui, vmids, title, replaced=True: [],
+                 '_host_sources_consent': lambda project, ui, vmids, action: True,
                  '_run_lifecycle': lambda command, title: events.append(('run', command, title)) or True}
         row = {'vmid': 101, 'reason': 'matched', 'stack': False, 'pending': False, 'status': 'installed'}
         decision = False

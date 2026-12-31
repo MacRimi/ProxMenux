@@ -89,8 +89,19 @@ def ipv4_subnet(bridge: str) -> str | None:
 
 def can_write(path: str, uid: int, gid: int) -> bool:
     """Whether this identity of the host can create files in an existing
-    directory, by its owner, its group, everybody else or an ACL entry. The
-    root user of the host, as a privileged container runs, always can."""
+    directory."""
+    return _has_access(path, uid, gid, 3, "w")
+
+
+def can_read(path: str, uid: int, gid: int) -> bool:
+    """Whether this identity of the host can list an existing directory."""
+    return _has_access(path, uid, gid, 5, "r")
+
+
+def _has_access(path: str, uid: int, gid: int, wanted: int, letter: str) -> bool:
+    """Whether an identity has a permission on a directory and can enter it, by
+    its owner, its group, everybody else or an ACL entry. The root user of the
+    host, as a privileged container runs, always has it."""
     try:
         status = os.stat(path)
     except OSError:
@@ -103,7 +114,7 @@ def can_write(path: str, uid: int, gid: int) -> bool:
         bits = status.st_mode >> 3
     else:
         bits = status.st_mode
-    if bits & 3 == 3:
+    if bits & wanted == wanted:
         return True
     try:
         listing = subprocess.run(["getfacl", "-cpn", path], capture_output=True, text=True, check=False).stdout
@@ -112,7 +123,7 @@ def can_write(path: str, uid: int, gid: int) -> bool:
     for line in listing.splitlines():
         fields = line.split(":")
         if (len(fields) >= 3 and fields[0] in ("user", "group") and fields[1] == str(uid if fields[0] == "user" else gid)
-                and "w" in fields[2][:3] and "x" in fields[2][:3]):
+                and letter in fields[2][:3] and "x" in fields[2][:3]):
             return True
     return False
 
@@ -322,6 +333,10 @@ def gpus(root: Path = Path("/")) -> dict[str, Any]:
     found = _hardware.gpus(root)
     found["nvidia_gpus"] = nvidia_gpus() if found.get("nvidia") else []
     return found
+
+
+def drm_gpu_labels(nodes: list[str], root: Path = Path("/")) -> dict[str, str]:
+    return _hardware.drm_gpu_labels(nodes, root)
 
 
 def soc_gpus(root: Path = Path("/")) -> list[dict[str, Any]]:

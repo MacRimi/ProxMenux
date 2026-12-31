@@ -1,6 +1,7 @@
 """Read-only identity checks for directory bind mounts; never manage their data."""
 from __future__ import annotations
 
+import contextlib
 import os
 from pathlib import Path, PurePosixPath
 import re
@@ -111,6 +112,13 @@ def snapshot(source, allow_missing=False):
     if not stat.S_ISDIR(info.st_mode):
         raise ValueError(translate('This profile only supports directory bind mounts'))
     identity, kind = filesystem(resolved)
+    if kind == 'autofs':
+        # Mounted when something looks inside it, which reading its own
+        # attributes does not do.
+        with contextlib.suppress(OSError):
+            os.listdir(resolved)
+            info = path.stat()
+            identity, kind = filesystem(resolved)
     return {'resolved_path': resolved, 'exists': True, 'device': info.st_dev,
             'inode': info.st_ino, 'uid': info.st_uid, 'gid': info.st_gid,
             'mode': stat.S_IMODE(info.st_mode), 'filesystem': identity, 'fstype': kind}
@@ -147,6 +155,91 @@ def same_source(a, b):
     if 'filesystem' not in a or 'filesystem' not in b:
         return True
     return a.get('device') == b.get('device')
+
+
+class SourceChanged(ValueError):
+    """A shared directory is not the one recorded. Only a person knows whether
+    it was changed on purpose."""
+
+    def __init__(self, source, previous, current):
+        super().__init__(f"{translate('A shared source does not match its recorded identity')}: "
+                         f"{describe_change(source, previous, current)}")
+
+
+def source_label(value):
+    """What a shared directory is on, for the user: a share or a dataset by
+    its name, a disk by its filesystem."""
+    identity, kind = value.get('filesystem') or '', value.get('fstype') or ''
+    if not identity or identity.startswith('uuid:'):
+        text = translate('disk of the host')
+        detail = ' '.join(part for part in (kind, identity.replace('uuid:', 'UUID ', 1)) if part)
+        return f'{text} ({detail})' if detail else text
+    return f"{identity.partition(':')[2]} ({kind or identity.partition(':')[0]})"
+
+
+def describe_change(source, previous, current):
+    before, now = source_label(previous), source_label(current)
+    if previous.get('resolved_path') != current.get('resolved_path'):
+        before = f"{previous.get('resolved_path')} · {before}"
+        now = f"{current.get('resolved_path')} · {now}"
+    if before == now:
+        return f"{source}: {now}, {translate('another directory with the same path')}"
+    return f'{source}: {before} → {now}'
+
+
+def refuse_changed(source, previous, current):
+    """Stop when a directory is not the one recorded. One whose share is not
+    mounted is told apart: there is nothing to accept, only to mount it."""
+    if same_source(previous, current):
+        return
+    if current.get('fstype') == 'autofs':
+        raise ValueError(f"{translate('The container is not modified because a host directory is not available:')} {source}")
+    found = unmounted_mountpoint(current['resolved_path']) or unmounted_mountpoint(source)
+    if found:
+        raise ValueError(translate('The shared directory {path} is not available: {mountpoint}, declared in {file}, '
+                                   'is not mounted. Mount it, or remove it from that file if it is no longer used, '
+                                   'and try again; nothing was changed.')
+                         .format(path=source, mountpoint=found[0], file=found[1]))
+    raise SourceChanged(source, previous, current)
+
+
+def changed_sources(observed, config):
+    """The shared directories the container still mounts that are not the ones
+    recorded, as {source: (recorded, current)}."""
+    recorded, changed = observed.get('host_bind_sources') or {}, {}
+    for key, value in parse_config(config).items():
+        source = value.split(',', 1)[0]
+        if not re.fullmatch(r'mp[0-9]+', key) or not recorded.get(source):
+            continue
+        current = snapshot(source)
+        try:
+            refuse_changed(source, recorded[source], current)
+        except SourceChanged:
+            changed[source] = (recorded[source], current)
+    return changed
+
+
+def keep_recorded(previous, observed):
+    """An observation made for another reason does not accept a shared
+    directory that changed: it keeps the identity recorded before."""
+    recorded, current = previous.get('host_bind_sources') or {}, observed.get('host_bind_sources') or {}
+    for source, value in current.items():
+        if recorded.get(source) and not same_source(recorded[source], value):
+            current[source] = recorded[source]
+    return observed
+
+
+def original_sources(state):
+    """The shared directories a recovery must find: as the operation found
+    them, or as they were recorded when that share is back in its place."""
+    expected = dict(state.get('original_host_sources') or {})
+    recorded = ((state.get('record') or {}).get('observed') or {}).get('host_bind_sources') or {}
+    for source, previous in expected.items():
+        if recorded.get(source) and not same_source(recorded[source], previous):
+            with contextlib.suppress(OSError, ValueError):
+                if same_source(recorded[source], snapshot(source)):
+                    expected[source] = dict(recorded[source], declared=previous.get('declared', False))
+    return expected
 
 
 def verify_sources(expected):

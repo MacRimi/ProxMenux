@@ -361,6 +361,7 @@ def restore_settings(root, record, before, now, operation):
     obs = record['observed']
     restored['observed'] = instances.observe(vmid, record['installation_id'],
         obs['archive_path'], obs['resolved_registry_digest'], obs['image'])
+    host_mounts.keep_recorded(obs, restored['observed'])
     if restored['observed']['config_sha256'] != sha(restored_config):
         raise ValueError(translate('The instance changed while it was being edited; open Modify again'))
     return restored
@@ -389,7 +390,7 @@ def recover(root, journal):
         # A crash during the PVE API call is recoverable only when the full
         # planned edit is present. Refuse unknown partial/concurrent changes.
         verify_values(now, operation)
-    host_mounts.verify_sources(state.get('original_host_sources', {}))
+    host_mounts.verify_sources(host_mounts.original_sources(state))
     if now != before:
         refuse_high_availability(vmid, operation,
                                  transaction.run('pct', 'status', str(vmid)).strip() == b'status: running')

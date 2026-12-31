@@ -181,7 +181,7 @@ class ModifyDispatchTests(unittest.TestCase):
                 patch.object(management, 'check_selected', return_value=row), \
                 patch.object(management, '_work_backup_ready', return_value=True), \
                 patch.object(oci_instances, 'read', return_value=saved), \
-                patch.object(oci_instances, 'command', return_value='hostname: example'), \
+                patch.object(oci_instances, 'command', return_value=b'hostname: example'), \
                 patch.object(oci_instance_reconcile, 'propose', return_value=None), \
                 patch.object(recreation, 'edit_recreation', return_value=proposal), \
                 patch.object(management, '_run_lifecycle', side_effect=lifecycle):

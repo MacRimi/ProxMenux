@@ -1,6 +1,7 @@
 {
   "proxmox": {
     "installer_profile": {
+      "postgresql_major": 19,
       "volume_preparations": [
         {
           "container_path": "/data",

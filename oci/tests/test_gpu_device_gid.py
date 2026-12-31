@@ -120,6 +120,52 @@ class ContainerDeviceGidTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'GPU identity or permissions changed'):
             accelerators.verify_baseline(baseline, DEPLOYMENT)
 
+    def test_gpus_numbered_in_another_order_are_the_same_ones(self):
+        paths = ['/dev/dri/renderD128', '/dev/dri/renderD129']
+        amd = dict(HOST, path=paths[1], minor=129, vendor='0x1002', pci_path='/sys/devices/pci0000:00/0000:03:00.0')
+        baseline = {paths[0]: HOST, paths[1]: amd}
+        swapped = {paths[0]: dict(amd, path=paths[0], minor=128), paths[1]: dict(HOST, path=paths[1], minor=129)}
+        with patch.object(devices, 'snapshot', side_effect=lambda path: swapped[path]):
+            accelerators.verify_baseline(baseline, DEPLOYMENT)
+            # Inside an operation the numbers cannot move.
+            with self.assertRaisesRegex(ValueError, 'GPU identity or permissions changed'):
+                accelerators.verify(baseline)
+            for change in ({'pci_path': '/sys/devices/pci0000:00/0000:04:00.0'}, {'gid': 992}, {'mode': 0o666},
+                           {'vendor': '0x8086'}):
+                kept = dict(swapped[paths[0]])
+                swapped[paths[0]].update(change)
+                with self.subTest(change=change), self.assertRaisesRegex(ValueError, 'GPU identity or permissions'):
+                    accelerators.verify_baseline(baseline, DEPLOYMENT)
+                swapped[paths[0]] = kept
+
+    def test_a_gpu_added_in_proxmox_and_the_card_nodes_can_be_renumbered_too(self):
+        gpus = {'0x8086': '0000:00:02.0', '0x1002': '0000:03:00.0'}
+
+        def host(first, second):
+            return {f'/dev/dri/{kind}{base + index}': dict(
+                HOST, path=f'/dev/dri/{kind}{base + index}', minor=base + index, gid=gid, vendor=vendor,
+                pci_path=f'/sys/devices/pci0000:00/{gpus[vendor]}')
+                for kind, base, gid in (('renderD', 128, 993), ('card', 0, 44))
+                for index, vendor in enumerate((first, second))}
+        before, now = host('0x8086', '0x1002'), host('0x1002', '0x8086')
+        deployment = {'devices': [dict(DEPLOYMENT['devices'][0], id=path, host_path=path, container_path=path,
+                                       drm_vendor_ids=[value['vendor']]) for path, value in before.items()]}
+        config = ''.join(f"dev{index}: path={path},mode=0660,gid={value['gid']}\n"
+                         for index, (path, value) in enumerate(before.items())).encode()
+        with patch.object(devices, 'snapshot', side_effect=lambda path: now[path]):
+            accelerators.check(config, deployment)
+            accelerators.verify_baseline(before, deployment)
+            # One GPU of two: its node is the other GPU now.
+            with self.assertRaisesRegex(ValueError, 'GPU vendor differs'):
+                accelerators.planned({'devices': deployment['devices'][:1]})
+            # The nodes of a GPU that are not of the same one any more.
+            now.update({path: value for path, value in before.items() if 'card' in path})
+            now['/dev/dri/card1'] = dict(now['/dev/dri/card0'], path='/dev/dri/card1')
+            with self.assertRaisesRegex(ValueError, 'GPU vendor differs'):
+                accelerators.planned(deployment)
+            with self.assertRaisesRegex(ValueError, 'GPU identity or permissions'):
+                accelerators.verify_baseline(before, deployment)
+
     def test_container_gid_must_be_a_bounded_integer(self):
         for invalid in (True, -1, 4294967295, '44'):
             with self.subTest(invalid=invalid), self.assertRaisesRegex(ValueError, 'Invalid container device GID'):

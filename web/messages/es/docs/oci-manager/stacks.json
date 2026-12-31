@@ -318,7 +318,7 @@
               },
               {
                 "title": "Actualizar y comprobar cada miembro",
-                "body": "Adaptación, red, montajes, secretos y dispositivos se aplican de nuevo antes de la comprobación de salud de cada miembro."
+                "body": "Adaptación, red, montajes, secretos y dispositivos se aplican de nuevo antes de la comprobación de salud de cada miembro. Immich tiene hasta una hora para responder, porque una versión nueva puede reconstruir antes los índices de su base de datos."
               },
               {
                 "title": "Publicar o recuperar todo",
@@ -387,6 +387,29 @@
         },
         {
           "p": "Antes de una actualización se nombra cualquier volumen de la pila ocupado al 90 % o más. Si un miembro no llega a arrancar, el error nombra los volúmenes de la pila ocupados al 95 % o más: una base de datos que crece al arrancar, con una migración o la reconstrucción de sus índices, se detiene cuando su volumen se llena."
+        }
+      ]
+    },
+    {
+      "id": "database-upgrade",
+      "title": "Pasar la base de datos de Immich a un PostgreSQL más reciente",
+      "blocks": [
+        {
+          "p": "Los datos de una versión principal de PostgreSQL no arrancan en otra, así que una actualización nunca la cambia. Las instalaciones nuevas de Immich usan PostgreSQL 19. Una instalación con PostgreSQL 14 sigue funcionando y actualizándose, y pasa a la 19 con una acción propia: <strong>Actualizar la base de datos de PostgreSQL 14 a 19</strong>, en el menú de la pila o en la pestaña Updates del contenedor principal en <monitorLink>ProxMenux Monitor</monitorLink>. Siempre pregunta antes, y una actualización programada nunca lo hace."
+        },
+        {
+          "list": {
+            "items": [
+              "Con Immich en marcha se comprueba que es la versión 4.0.1 o posterior, que el volumen de la base de datos entra en los backups y que tiene sitio para una segunda copia de los datos: 1,2 veces su tamaño más 2 GB.",
+              "La pila se detiene y se hace un backup de cada contenedor, como en una actualización. El menú pregunta dónde conservar ese backup.",
+              "Un contenedor temporal sin red, creado con la imagen de actualización que publica Immich, convierte los datos en su propio volumen. Las filas de todas las tablas se comparan con las anteriores.",
+              "El contenedor de la base de datos se reconstruye con la imagen de PostgreSQL 19 e Immich arranca. El primer arranque reconstruye los índices de búsqueda, con hasta una hora para responder.",
+              "Si algún paso falla, todos los contenedores se restauran desde su backup, con PostgreSQL 14."
+            ]
+          }
+        },
+        {
+          "p": "La base de datos anterior se queda en el volumen, en <code>pgdata/14.bak</code>, hasta que se elige <strong>Eliminar la copia anterior de la base de datos</strong> en el menú. Volver a PostgreSQL 14 una vez terminada la actualización requiere el backup de todos los contenedores, que no tiene lo añadido desde entonces."
         }
       ]
     },

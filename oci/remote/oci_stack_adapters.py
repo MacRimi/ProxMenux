@@ -8,6 +8,7 @@ Proxmox) is handled the same way as for any other container."""
 from __future__ import annotations
 
 import oci_stack_replay as replay
+from oci_installation_state import postgres_major
 
 # A web application that answers at all is running. Any answer below 500 counts,
 # as for single containers: settings a user added, such as the hosts it allows,
@@ -58,6 +59,25 @@ ADAPTERS = {
         # Values kept in step with a resource of the same container, by role:
         # the server sizes its workers with CPU_CORES.
         'derived': {'server': {'CPU_CORES': 'cores'}},
+        # A new version can rebuild the indexes of its database before it
+        # answers, for longer than any other start in a large library.
+        'start_timeout': 3600,
+        # The move of its database to a newer PostgreSQL, a separate action:
+        # the image that converts the data and the one that runs it, the
+        # oldest release of the application that supports the new version and
+        # how it tells its own, and the extensions that cannot be carried or
+        # that the application creates again when it starts.
+        'database_upgrade': {
+            'role': 'database', 'from': '14', 'to': '19',
+            'image': 'ghcr.io/immich-app/postgres:19-vectorchord1.5.0',
+            'tool': 'ghcr.io/immich-app/postgres:19-vectorchord1.5.0-upgrade',
+            'mount': '/var/lib/postgresql/data', 'data': '/var/lib/postgresql/data/pgdata',
+            'application_minimum': [4, 0, 1],
+            'application_version': ['node', '-e',
+                                    'fetch("http://127.0.0.1:2283/api/server/version").then(r=>r.json())'
+                                    '.then(v=>console.log(JSON.stringify([v.major,v.minor,v.patch])))'
+                                    '.catch(()=>process.exit(1))'],
+            'unsupported_extensions': ['vectors'], 'recreated_extensions': ['vchord']},
     },
 }
 
@@ -116,3 +136,41 @@ def derived(script, role):
 def application_paths(script):
     """The paths the application container of an adapter keeps its own data in."""
     return ADAPTERS.get(script, {}).get('application_paths')
+
+
+def declared(primary, key):
+    """What the adapter of an installed application declares, or None."""
+    name = ((primary.get('native_stack_intent') or {}).get('adapter') or {}).get('name')
+    if name is None:
+        # A stack already rebuilt keeps its adapter in each member.
+        for member in (primary.get('stack') or {}).get('members') or []:
+            name = name or ((member.get('deployment') or {}).get('replay_profile') or {}).get('adapter')
+    return (ADAPTERS.get(name) or {}).get(key)
+
+
+def declared_database_upgrade(primary):
+    """The database upgrade the adapter of an application declares, or None."""
+    return declared(primary, 'database_upgrade')
+
+
+def member_role(record):
+    deployment = record.get('deployment') or {}
+    return (deployment.get('replay_profile') or deployment.get('rootfs_replay') or {}).get('role')
+
+
+def database_member(primary, records):
+    """The declaration of an application and the record of its database."""
+    upgrade = declared_database_upgrade(primary)
+    if not upgrade:
+        return None, None
+    found = [record for record in records if member_role(record) == upgrade['role']]
+    return (upgrade, found[0]) if len(found) == 1 else (None, None)
+
+
+def offered_database_upgrade(primary, records):
+    """The major versions (from, to) an application can move between, or
+    None. It only reads the records: the full checks come before the start."""
+    upgrade, database = database_member(primary, records)
+    if not upgrade or postgres_major((database.get('observed') or {}).get('image')) != upgrade['from']:
+        return None
+    return upgrade['from'], upgrade['to']

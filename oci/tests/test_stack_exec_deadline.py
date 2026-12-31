@@ -98,3 +98,68 @@ class StackExecDeadlineTests(unittest.TestCase):
             self.adapter.service_ready(4800)
         self.kill.assert_called_once_with(self.proc.pid, signal.SIGKILL)
         self.web.assert_not_called()
+
+
+class LongStartTests(unittest.TestCase):
+    """A new version of Immich can rebuild its indexes before it answers."""
+    def setUp(self):
+        StackExecDeadlineTests.setUp(self)
+        self.phase = 'starting'
+        self.enterContext(patch.object(self.adapter, 'state', side_effect=lambda: {'phase': self.phase}))
+        self.say = self.enterContext(patch.object(native, 'msg_info'))
+        self.enterContext(patch.object(native, 'translate', side_effect=lambda text: text))
+        self.adapter.services[4800]['healthcheck'].pop('url')
+
+    advance, running = StackExecDeadlineTests.advance, StackExecDeadlineTests.running
+
+    def immich(self, script='install_immich_stack.sh'):
+        # As an update leaves it: each member keeps its adapter.
+        member = {'vmid': 4800, 'deployment': {'replay_profile': {'adapter': script, 'role': 'server'}}}
+        self.adapter.records[4800]['stack']['members'] = [member]
+
+    def answers_after(self, seconds):
+        self.proc.wait.side_effect = lambda timeout: 0 if self.now > seconds else 1
+
+    def test_it_waits_up_to_an_hour_and_says_so_once(self):
+        self.immich()
+        self.answers_after(3500)
+        self.adapter.service_ready(4800)
+        self.say.assert_called_once()
+        self.assertTrue(self.say.call_args.args[0].endswith(' 60'))
+        self.now = 0
+        self.answers_after(5000)
+        with self.assertRaises(native.NotReady):
+            self.adapter.service_ready(4800)
+        self.assertLess(self.now, 3610)
+
+    def test_a_quick_start_says_nothing(self):
+        self.immich()
+        self.answers_after(20)
+        self.adapter.service_ready(4800)
+        self.say.assert_not_called()
+
+    def test_an_application_that_stops_is_not_waited_for(self):
+        self.immich()
+        self.proc.wait.return_value = 1
+        with patch.object(self.adapter, 'is_running', side_effect=lambda _: self.running(_) and self.now < 30), \
+             self.assertRaises(native.NotReady):
+            self.adapter.service_ready(4800)
+        self.assertLess(self.now, 35)
+
+    def test_a_restored_stack_and_the_other_applications_keep_their_limit(self):
+        self.proc.wait.return_value = 1
+        for phase, script in (('recovering', 'install_immich_stack.sh'), ('starting', 'install_nextcloud_stack.sh')):
+            with self.subTest(phase=phase, script=script):
+                self.phase, self.now = phase, 0
+                self.immich(script)
+                with self.assertRaises(native.NotReady):
+                    self.adapter.service_ready(4800)
+                self.assertLess(self.now, 10)
+        self.say.assert_not_called()
+
+    def test_the_limit_is_known_before_and_after_the_first_update(self):
+        declared = native.adapters.declared
+        self.assertEqual(declared({'native_stack_intent': {'adapter': {'name': 'install_immich_stack.sh'}}}, 'start_timeout'), 3600)
+        self.immich()
+        self.assertEqual(declared(self.adapter.records[4800], 'start_timeout'), 3600)
+        self.assertIsNone(declared({'stack': {'members': [{'deployment': {}}]}}, 'start_timeout'))

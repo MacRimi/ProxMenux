@@ -1,9 +1,32 @@
 # Shared NVIDIA runtime setup for native OCI installers.
 # Sourced by the installers: uses their msg_*, translate, oci_log and die.
 source "${SCRIPT_DIR}/lxc_nvidia_setup.sh"
+
+# The nodes of an inventory a container gets: without the cards the user took
+# out of it in Proxmox. A host that has no other card gives those.
+# oci_nvidia_runtime.chosen is the same rule for the checks.
+nvidia_chosen_nodes() {
+  local inventory=$1 removed kept
+  removed=$(jq -r '.removed_cards // [] | if type == "array" then .[] else . end' <<<"$2") || return 1
+  if [[ $removed == all ]]; then
+    grep -vxE '/dev/nvidia[0-9]+' "$inventory" || true
+    return
+  fi
+  kept=$(if [[ -n $removed ]]; then grep -vxF -e "$removed" "$inventory" || true; fi)
+  if grep -qxE '/dev/nvidia[0-9]+' <<<"$kept"; then printf '%s\n' "$kept"; else cat "$inventory"; fi
+}
+
 configure_nvidia_runtime() {
-  local inventory path source target runtime_mode hook_hash hook_path capabilities
+  local inventory nodes path source target runtime_mode hook_hash hook_path capabilities
   local device_count=0 mount_count=0
+  # Without cards for the application, a host without a GPU is as good: see
+  # oci_nvidia_runtime.host_inventory, which decides the same before the update.
+  if [[ $(jq -r '.removed_cards // empty | tostring' <<<"$DEVICE") == all ]] \
+    && ! nvidia-smi -L 2>/dev/null | grep '^GPU ' >/dev/null; then
+    NVIDIA_RUNTIME_CONFIGURED=1
+    oci_log "NVIDIA runtime skipped: the user took out every card and the host has none"
+    return
+  fi
   declare -A configured_paths=()
   msg_info "$(translate "Preparing the NVIDIA GPU...")"
   command -v nvidia-smi >/dev/null 2>&1 \
@@ -35,6 +58,8 @@ configure_nvidia_runtime() {
     rm -f "$inventory"
     die "$(translate "NVIDIA Container Toolkit could not generate the runtime inventory")"
   fi
+  nodes=$(nvidia_chosen_nodes "$inventory" "$DEVICE") \
+    || die "$(translate "NVIDIA Container Toolkit could not generate the runtime inventory")"
   while IFS= read -r path; do
     [[ $path == /* && $path != *[[:space:]]* && $path != *","* ]] || continue
     [[ -z ${configured_paths[$path]+x} ]] || continue
@@ -61,8 +86,13 @@ configure_nvidia_runtime() {
       continue
     fi
     configured_paths[$path]=1
-  done <"$inventory"
+  done <<<"$nodes"
   rm -f "$inventory"
+  if [[ $runtime_mode == static ]]; then
+    # Optional and created by LXC itself; the dynamic hook mounts its own.
+    python3 "${SCRIPT_DIR}/oci_nvidia_runtime.py" "$DEPLOYMENT_FILE" 2>>"${OCI_LOG:-/dev/null}" \
+      | sed '/^$/d' >>"$CONF" || oci_log "NVIDIA graphics manifests skipped"
+  fi
   (( device_count > 0 )) || die "$(translate "The official inventory contains no NVIDIA devices")"
   [[ $runtime_mode == dynamic ]] || (( mount_count > 0 )) \
     || die "$(translate "The official inventory contains no NVIDIA driver components")"

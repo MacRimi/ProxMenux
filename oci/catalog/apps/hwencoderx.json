@@ -11,7 +11,7 @@
       "en_US": "GPU video encoding with perceptual quality control"
     },
     "description": {
-      "en_US": "Convert and recompress videos on Intel, AMD or NVIDIA GPUs. Perceptual mode uses VMAF to select settings for your screen and viewing distance."
+      "en_US": "HWEncoderX lets you convert and recompress your video library from a browser using Intel, AMD or NVIDIA GPUs on your server. You can convert H.264 to H.265, shrink a 4K movie, or keep the original video stream and just select the audio and subtitle tracks you use.\n\nPerceptual mode takes your viewing setup into account. The GPU encodes scenes from the original at several settings, and HWEncoderX compares each sample with the source using VMAF. It looks for the greatest space saving that meets the quality target for your screen and viewing distance. You can play the same scene in both versions before processing the whole movie.\n\nApply a profile automatically as files arrive in your input folder, or extract movies and episodes from unencrypted Blu-ray and UHD ISO images. HWEncoderX verifies the results and saves them in a separate output folder. Your originals stay in place."
     },
     "category": "media",
     "category_label": "Media & Streaming",
@@ -33,12 +33,13 @@
       "port": 8098,
       "path": "/"
     },
-    "website": "https://macrimi.github.io/HWEncoderX/en/",
+    "website": null,
     "documentation": "https://macrimi.github.io/HWEncoderX/en/",
     "repository": "https://github.com/MacRimi/HWEncoderX",
     "tips": [
       "The web interface starts without a GPU. Video processing requires a compatible GPU.",
-      "Mount your originals at /input (read-only). Give user 10001 read access to /input and write access to /output. Allow space for temporary files and converted videos."
+      "Mount your originals at /input (read-only). In the default unprivileged container, user 10001 is user 110001 on the host: it needs read access to /input, and write access to /output if you choose a host folder.",
+      "Recompressing a 4K HDR movie can need free space in /output of about 3.5 times the size of the original."
     ],
     "mini_changelog": [],
     "display_version": null,
@@ -352,11 +353,6 @@
       "required_host_path_prompts": [
         "/input"
       ],
-      "host_bind_policies": {
-        "/input": {
-          "create_if_missing": false
-        }
-      },
       "generated_sensitive_environment": {
         "HWENCODERX_ADMIN_PASSWORD": {
           "strategy": "token-hex",

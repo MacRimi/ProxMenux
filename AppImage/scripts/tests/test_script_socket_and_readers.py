@@ -166,6 +166,7 @@ class ScriptNeeds(unittest.TestCase):
 
     def test_an_oci_action_needs_what_the_same_action_needs_elsewhere(self):
         for action, need in (("remove", "admin"), ("update", "update"), ("recreate", "update"),
+                             ("upgrade-database", "update"),
                              ("recover", "update"), ("modify", "guests"), ("other", "admin"), ("", "admin")):
             with self.subTest(action=action):
                 self.assertEqual(self.need("oci/manage_instance.sh", {"ACTION": action}), need)

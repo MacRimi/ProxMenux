@@ -70,8 +70,13 @@ oci_native_created() {
     || die "$(translate "The console of the container could not be configured") (CT $1)"
 }
 
+# The application already runs and only its records are left: a Ctrl-C or a
+# closed terminal does not leave it without them.
 oci_native_finalize() {
+  trap '' INT HUP TERM
+  msg_info "$(translate "Saving the stack records...")"
   oci_quiet python3 "$SCRIPT_DIR/oci_native_stack.py" finalize "$OCI_NATIVE_PRIMARY"
+  msg_ok "$(translate "Stack records saved")"
 }
 
 oci_native_failed() {

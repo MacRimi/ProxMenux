@@ -2038,6 +2038,8 @@
       "scheduleHelp": "Nur das Image wird aktualisiert, und nur wenn seine Registry ein neues veröffentlicht.",
       "releaseDelayHelp": "Ein neues Image wird erst installiert, wenn seit seiner ersten Erkennung durch ProxMenux mindestens diese Zeit vergangen ist.",
       "snapshotsNote": "Snapshots dieses Containers in Proxmox: {names}. Aktualisieren und Ändern ersetzen den Container: Sie listen diese Snapshots auf und entfernen sie erst nach Ihrer Zustimmung, nach dem Backup des Vorgangs. Geplante Aktualisierungen überspringen diese Anwendung.",
+      "databaseUpgradeNote": "Die Datenbank dieser Anwendung verwendet PostgreSQL {from} und kann auf PostgreSQL {to} umgestellt werden. Aktualisierungen tun das nicht: Es ist eine eigene Aktion mit einem Backup aller Container.",
+      "upgradeDatabase": "Datenbank aktualisieren",
       "incompleteNote": "Die Installation dieser Anwendung wurde nicht abgeschlossen; ihr Container wurde behalten. Er kann entfernt werden.",
       "incompleteCheckNote": "Die Installation wurde angehalten, weil die Anwendung nicht rechtzeitig antwortete; ihr Container wurde behalten. Erneut prüfen schließt die Installation ab, sobald die Anwendung antwortet.",
       "registrationNote": "Die Anwendung ist installiert und ihre Container bleiben erhalten, aber die Installation endete, bevor ihre Einträge gespeichert wurden. Schließe die Registrierung ab, um sie zu verwalten und zu aktualisieren; kein Container wird verändert.",
