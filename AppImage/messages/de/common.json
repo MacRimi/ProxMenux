@@ -4909,6 +4909,7 @@
       "vm": "VM-Backups",
       "lxc": "LXC-Backups",
       "totalSize": "Gesamtgröße",
+      "mixedSize": "Archivgrößen + logische Größe der PBS-Backups",
       "partial": "Die Backup-Liste ist unvollständig.",
       "unavailable": "Die Backups konnten nicht geladen werden."
     },

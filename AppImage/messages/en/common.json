@@ -5371,6 +5371,7 @@
       "vm": "VM backups",
       "lxc": "LXC backups",
       "totalSize": "Total size",
+      "mixedSize": "Archive sizes + logical PBS sizes",
       "partial": "The backup list is incomplete.",
       "unavailable": "Could not load backups."
     },

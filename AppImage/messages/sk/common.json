@@ -5060,6 +5060,7 @@
       "vm": "Zálohy VM",
       "lxc": "Zálohy LXC",
       "totalSize": "Celková veľkosť",
+      "mixedSize": "Veľkosť archívov + logická veľkosť záloh PBS",
       "partial": "Zoznam záloh je neúplný.",
       "unavailable": "Zálohy sa nepodarilo načítať."
     },
