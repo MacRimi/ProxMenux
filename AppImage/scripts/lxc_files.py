@@ -64,10 +64,11 @@ JOURNAL = ["/usr/bin/journalctl", "--no-pager", "--quiet", "--output=json", "--l
             "--output-fields=MESSAGE,PRIORITY,_SYSTEMD_UNIT,UNIT,SYSLOG_IDENTIFIER,_TRANSPORT,_COMM"]
 _SSH_LOGIN = re.compile(
     r"Accepted (?:password|publickey|keyboard-interactive(?:/pam)?|gssapi-with-mic|hostbased) "
-    r"for \S+ from [0-9A-Fa-f:.]+ port [0-9]+ ssh2(?:: .+)?"
+    r"for \S+ from [0-9A-Fa-f:.]+(?:%[\w.-]+)? port [0-9]+ ssh2(?:: .+)?"
 )
 _SUDO_COMMAND = re.compile(
-    r" *[^\s:;]+ +: (?:TTY=[^;\n]+ ; )?PWD=[^;\n]+ ; USER=[^;\n]+ ; (?:GROUP=[^;\n]+ ; )?COMMAND=\S.*"
+    r" *[^\s:;]+ +: (?:TTY=[^;\n]+ ; )?(?:CHROOT=[^;\n]+ ; )?PWD=[^;\n]+ ; USER=[^;\n]+ ; "
+    r"(?:GROUP=[^;\n]+ ; )?(?:TSID=[^;\n]+ ; )?(?:ENV=.+ )?COMMAND=\S.*"
 )
 # Linux block request and buffer errors, as kernels since 4.9 write them. Match the complete MESSAGE, never a
 # service label or a title such as "Disk I/O and errors".
@@ -97,17 +98,16 @@ def _plain(text):
 def _journal_activity(entry, unit, message):
     # Guest-provided hints only. A syslog tag or copied message alone does
     # not identify the process. Do not extract users or command arguments.
-    if entry.get("_TRANSPORT") != "syslog" or not isinstance(unit, str) or not isinstance(message, str):
+    if entry.get("_TRANSPORT") != "syslog" or not isinstance(message, str):
         return None
     identifier = entry.get("SYSLOG_IDENTIFIER")
     process = entry.get("_COMM")
-    ssh_unit = unit in ("ssh.service", "sshd.service")
-    if (ssh_unit and process in ("sshd", "sshd-session", "sshd-auth")
+    # A socket with Accept=yes runs each connection in its own unit, sshd@....service.
+    if (isinstance(unit, str) and re.fullmatch(r"sshd?(?:@.+)?\.service", unit) and process in ("sshd", "sshd-session", "sshd-auth")
             and identifier in ("sshd", process) and _SSH_LOGIN.fullmatch(message)):
         return "ssh"
-    # A non-interactive SSH session can stay in ssh.service without a TTY.
-    if (process == identifier == "sudo" and (ssh_unit or re.fullmatch(r"session-c?[0-9]+\.scope", unit))
-            and _SUDO_COMMAND.fullmatch(message)):
+    # sudo runs in any unit: a session, a desktop terminal, a console or a service.
+    if process == identifier == "sudo" and _SUDO_COMMAND.fullmatch(message):
         return "sudo"
     return None
 

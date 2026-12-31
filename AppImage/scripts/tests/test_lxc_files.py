@@ -151,13 +151,24 @@ class PreviewTests(unittest.TestCase):
             dict(sudo, MESSAGE="alice : 3 incorrect password attempts ; PWD=/ ; USER=root ; COMMAND=/usr/bin/id"),
             dict(sudo, MESSAGE="pam_unix(sudo:session): session closed for user root"),
         ])
+        # Every field sudo writes, any unit, and one SSH unit per connection.
+        first = len(entries)
+        fields = "alice : TTY=pts/0 ; CHROOT=/srv ; PWD=/ ; USER=root ; GROUP=adm ; TSID=00001A ; ENV=A=b c=d ; COMMAND=/usr/bin/id"
+        entries.extend([
+            dict(sudo, MESSAGE=fields), dict(sudo, _SYSTEMD_UNIT="user@1000.service"), dict(sudo, _SYSTEMD_UNIT=None),
+            dict(ssh, _SYSTEMD_UNIT="sshd@3-192.0.2.2:22-192.0.2.1:1234.service"),
+            dict(ssh, MESSAGE="Accepted publickey for alice from fe80::1%eth0 port 50 ssh2: ED25519 SHA256:abc"),
+            dict(ssh, _SYSTEMD_UNIT=["ssh.service"], _COMM="sshd", SYSLOG_IDENTIFIER="sshd"),
+            dict(sudo, MESSAGE="alice : command not allowed ; PWD=/ ; USER=root ; ENV=A=b ; COMMAND=/usr/bin/id"),
+        ])
         self.index.write_bytes(task())
         self.probe.return_value = "\n".join(map(json.dumps, entries))
         url = URL + "?key=journal&instance=token"
         preview = self.client.get(url).json
         self.probe.assert_called_once()
         self.assertEqual([(i, row["activity"]) for i, row in enumerate(preview["journal"]) if "activity" in row],
-                         [(0, "ssh"), (1, "sudo"), (2, "ssh"), (3, "sudo")])
+                         [(0, "ssh"), (1, "sudo"), (2, "ssh"), (3, "sudo"), (12, "sudo"), (first, "sudo"), (first + 1, "sudo"),
+                          (first + 2, "sudo"), (first + 3, "ssh"), (first + 4, "ssh")])
         self.assertEqual(preview["journal"][1], {"service": "session-42.scope", "priority": "5",
                                                  "activity": "sudo", "timestamp": 1010})
         self.assertEqual(preview["pveTasks"], [{"type": "vzdump", "start": 1000, "end": 1020}])
