@@ -34,7 +34,7 @@ export interface PBSDatastore {
 function lastGcFactor(store: PBSDatastore) {
   const indexed = store["gc-status"]?.["index-data-bytes"] ?? 0
   const disk = store["gc-status"]?.["disk-bytes"] ?? 0
-  if (!Number.isSafeInteger(indexed) || !Number.isSafeInteger(disk) || indexed <= 0 || disk <= 0) return null
+  if (!Number.isInteger(indexed) || !Number.isInteger(disk) || indexed <= 0 || disk <= 0) return null
   return indexed / disk
 }
 

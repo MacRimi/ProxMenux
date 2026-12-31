@@ -89,6 +89,8 @@ function lastGcFactor(locale) {
   for(const row of [card(),card(null),card(gc,{error:'offline'}),card(gc,{total:null})]) {
     assert.ok(!row.includes(label)&&!row.includes('×'));
   }
+  // Logical sizes of several PiB go past 2^53.
+  assert.ok(card({'index-data-bytes':2**54,'disk-bytes':2**47}).includes(new Intl.NumberFormat(locale,{minimumFractionDigits:2}).format(128)+'×'));
   assert.ok(card({...gc,'index-data-bytes':640}).includes(new Intl.NumberFormat(locale,{minimumFractionDigits:2}).format(1)+'×'));
 }
 
