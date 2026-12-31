@@ -275,7 +275,10 @@ sub main {
     system('pct', 'restore', $id, $copy, '--unique', 1, '--unprivileged', 1, '--onboot', 0,
         '--start', 0, '--hostname', $hostname, '--cores', 1, '--memory', 256, '--swap', 0,
         '--rootfs', "$storage:$source->{size}") == 0 or die "Restore failed. Inspect CT $id manually.\n";
-    my $guard = pin_restored($source, $id, $hostname, $storage);
+    # From here an interruption goes through the same cleanup as a failure.
+    local @SIG{qw(INT TERM HUP)} = (sub { die "Interrupted\n" }) x 3;
+    my $guard = eval { pin_restored($source, $id, $hostname, $storage) }
+        or die "CT $id ($hostname) was restored but not removed. Inspect it manually: $@";
     my $ok = eval {
         if ($boot) {
             action($guard, 'vzstart');

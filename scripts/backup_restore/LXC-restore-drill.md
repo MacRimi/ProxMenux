@@ -38,6 +38,6 @@ Only use trusted PBS storage. Keep the snapshot protected and the storage defini
 
 ## Failure or interruption
 
-Reconnect to the node, read `journalctl -u UNIT`, check the PVE task log and inspect the target with `pct config ID` and `pvesm list STORAGE --vmid ID`. A failed probe still attempts cleanup. A failed restore, changed configuration or uncertain ownership can leave a CT or disk for manual review.
+Reconnect to the node, read `journalctl -u UNIT`, check the PVE task log and inspect the target with `pct config ID` and `pvesm list STORAGE --vmid ID`. A failed probe still attempts cleanup. So does stopping the unit once the restore has finished. A failed restore, changed configuration or uncertain ownership can leave a CT or disk for manual review.
 
 The drill stops automatic cleanup if pmxcfs restarts, the CT is replaced or its configuration file changes. Updates to another VMID alone do not invalidate the check. Wait for the task to finish and verify the hostname, guest UID and disk against the drill before retrying. If the ID was reused or you cannot establish ownership, leave the replacement and its disks untouched. A hard host shutdown can also leave the private archive copy. The tool never forces an overwrite or purges unrelated disks.
