@@ -1,7 +1,7 @@
 "use client"
 
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react"
-import { ChevronDown, ChevronUp, Download, FolderOpen, Pause, Play, RefreshCw, X } from "lucide-react"
+import { ArrowLeft, ArrowRight, ChevronDown, ChevronUp, Download, FolderOpen, Pause, Play, RefreshCw, X } from "lucide-react"
 import { useT } from "@/lib/i18n/provider"
 import { fetchApi } from "../lib/api-config"
 import { configLines, copyChanges, copyMatches, keepTabs, replaceInCopy, previewPrefix, previewTone, searchPreview, stepMatch, type FileTabs } from "../lib/lxc-file-search"
@@ -10,7 +10,7 @@ import { Button } from "./ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "./ui/dialog"
 import { PbsInstance, PbsPreview } from "./lxc-pbs-preview"
 import { Input } from "./ui/input"
-import { journalExport } from "../lib/lxc-file-search"
+import { closedFolder, journalExport, visitFolder, type FolderTrail } from "../lib/lxc-file-search"
 
 type GuestFile = { key: string, path: string }
 type Listing = { instance: string, files: GuestFile[], configEditor?: boolean, created?: number }
@@ -131,6 +131,18 @@ function ConfigHistory({ vmid, path, onLoad }: {
 type ConfigFile = { path: string, text: string, revision: string }
 type ConfigFolder = { name: string, directory: boolean }
 
+function FolderArrows({ trail, busy, onMove }: {
+  trail: FolderTrail, busy: boolean, onMove: (step: -1 | 1) => void
+}) {
+  const t = useT()
+  return <>
+    <Button size="sm" variant="outline" aria-label={t("vmLxc.files.backFolder")}
+      disabled={busy || !trail.back.length} onClick={() => onMove(-1)}><ArrowLeft className="h-4 w-4" /></Button>
+    <Button size="sm" variant="outline" aria-label={t("vmLxc.files.forwardFolder")}
+      disabled={busy || !trail.forward.length} onClick={() => onMove(1)}><ArrowRight className="h-4 w-4" /></Button>
+  </>
+}
+
 function FolderPane({ children, count }: { children: React.ReactNode, count: number }) {
   const t = useT()
   const pane = useRef<HTMLDetailsElement>(null)
@@ -156,18 +168,19 @@ function LogBrowser({ vmid, instance }: { vmid: number, instance: string }) {
   const endpoint = `/api/lxc/${vmid}/log-files`
   const [request, setRequest] = useState<{ path: string }>()
   const [listing, setListing] = useState<ConfigFolder[] | null>()
-  const [filter, setFilter] = useState("")
+  const [trail, setTrail] = useState(closedFolder)
+  const { path: folder, filter } = trail
   const [selected, setSelected] = useState("")
-  const folder = request?.path ?? ""
   const parts = ["var/log", ...folder.split("/").slice(3)]
   const entries = listing?.filter(entry => entry.name.toLowerCase().includes(filter.toLowerCase()))
   const path = folder + "/" + selected
 
-  function navigate(next: string) {
+  function navigate(target: string | -1 | 1) {
+    const next = visitFolder(trail, target)
     setSelected("")
     setListing(undefined)
-    if (next !== folder) setFilter("")
-    setRequest(next ? { path: next } : undefined)
+    setTrail(next)
+    setRequest(next.path ? { path: next.path } : undefined)
   }
 
   useEffect(() => {
@@ -196,6 +209,7 @@ function LogBrowser({ vmid, instance }: { vmid: number, instance: string }) {
       <DialogTitle className="pr-6">{t("vmLxc.files.browseLogs")}</DialogTitle>
       <DialogDescription>{t("vmLxc.files.logHint")}</DialogDescription>
       <div className="flex flex-wrap items-center gap-2">
+        <FolderArrows trail={trail} busy={listing === undefined} onMove={navigate} />
         {parts.map((part, i) => {
           const ancestor = "/" + parts.slice(0, i + 1).join("/")
           return ancestor === folder
@@ -208,7 +222,7 @@ function LogBrowser({ vmid, instance }: { vmid: number, instance: string }) {
           disabled={listing === undefined} onClick={() => navigate(folder)}><RefreshCw className="h-4 w-4" /></Button>
         <Input type="search" autoComplete="off" spellCheck={false} maxLength={128}
           className="h-8 sm:ml-auto sm:w-64" value={filter} onChange={event => {
-            setFilter(event.target.value)
+            setTrail({ ...trail, filter: event.target.value })
             if (!selected.toLowerCase().includes(event.target.value.toLowerCase())) setSelected("")
           }} aria-label={t("vmLxc.files.filterFolder")} placeholder={t("vmLxc.files.filterFolder")} />
       </div>
@@ -236,8 +250,8 @@ function LogBrowser({ vmid, instance }: { vmid: number, instance: string }) {
 
 function ConfigBrowser({ vmid, instance }: { vmid: number, instance: string }) {
   const t = useT()
-  const [folder, setFolder] = useState("")
-  const [filter, setFilter] = useState("")
+  const [trail, setTrail] = useState(closedFolder)
+  const { path: folder, filter } = trail
   const [listing, setEntries] = useState<ConfigFolder[]>([])
   const query = filter.toLowerCase()
   const entries = listing.filter(entry => entry.name.toLowerCase().includes(query))
@@ -252,8 +266,9 @@ function ConfigBrowser({ vmid, instance }: { vmid: number, instance: string }) {
   const pending = useRef<AbortController | null>(null)
   useEffect(() => () => pending.current?.abort(), [])
 
-  async function load(path: string, directory: boolean) {
+  async function load(target: string | -1 | 1, directory: boolean) {
     if (pending.current) return
+    const path = typeof target === "string" ? target : visitFolder(trail, target).path
     setError(undefined)
     const existing = files.find(item => item.path === path)
     if (!directory && existing) {
@@ -269,8 +284,7 @@ function ConfigBrowser({ vmid, instance }: { vmid: number, instance: string }) {
         const { entries } = await configRequest<{ entries: ConfigFolder[] }>(endpoint, body, request)
         if (request.signal.aborted) return
         setEntries(entries.sort((a, b) => Number(b.directory) - Number(a.directory) || a.name.localeCompare(b.name)))
-        if (path !== folder) setFilter("")
-        setFolder(path)
+        setTrail(current => visitFolder(current, target))
       } else {
         const { text, revision } = await configRequest<ConfigFile>(endpoint, body, request)
         if (request.signal.aborted) return
@@ -293,7 +307,8 @@ function ConfigBrowser({ vmid, instance }: { vmid: number, instance: string }) {
       <Button size="sm" variant="outline" disabled={busy} aria-expanded={!!folder}
         onClick={() => {
           if (!folder) return void load("/etc", true)
-          setFolder("")
+          setTrail(closedFolder)
+          setEntries([])
           setError(undefined)
         }}>
         <FolderOpen className="mr-2 h-4 w-4" />{t("vmLxc.files.browse")}
@@ -306,6 +321,7 @@ function ConfigBrowser({ vmid, instance }: { vmid: number, instance: string }) {
   const browser = <div className="rounded border bg-card p-3">
         <p className="text-xs text-muted-foreground">{t("vmLxc.files.configHint")}</p>
         <div className="my-2 flex flex-wrap items-center gap-2">
+          <FolderArrows trail={trail} busy={busy} onMove={step => load(step, true)} />
           {folder !== "/etc" && <Button size="sm" variant="outline" disabled={busy}
             onClick={() => load(folder.slice(0, folder.lastIndexOf("/")), true)}>..</Button>}
           {parts.map((part, i) => {
@@ -319,7 +335,7 @@ function ConfigBrowser({ vmid, instance }: { vmid: number, instance: string }) {
           <Button size="sm" variant="outline" disabled={busy} aria-label={t("actions.refresh") + " " + folder}
             onClick={() => load(folder, true)}><RefreshCw className="h-4 w-4" /></Button>
           <Input type="search" autoComplete="off" spellCheck={false} maxLength={128}
-            className="h-8 sm:ml-auto sm:w-64" value={filter} onChange={event => setFilter(event.target.value)}
+            className="h-8 sm:ml-auto sm:w-64" value={filter} onChange={event => setTrail({ ...trail, filter: event.target.value })}
             aria-label={t("vmLxc.files.filterFolder")} placeholder={t("vmLxc.files.filterFolder")} />
         </div>
         {noMatches && <span role="status" className="text-sm">{t("vmLxc.files.noMatches")}</span>}
