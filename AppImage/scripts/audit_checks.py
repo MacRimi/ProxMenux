@@ -852,10 +852,13 @@ def compare_runs(base_run: str, other_run: str) -> dict[str, list[dict]]:
     ``unchanged`` is kept so a report can state that the rest of the
     surface held steady rather than leaving it unaccounted for.
     """
-    problems = set(audit_store.CLASS_PROBLEMS)
     base = {f["check_id"]: f for f in audit_store.get_findings(base_run)}
     other = {f["check_id"]: f for f in audit_store.get_findings(other_run)}
+    return _compare_findings(base_run, other_run, base, other)
 
+
+def _compare_findings(base_run, other_run, base, other):
+    problems = set(audit_store.CLASS_PROBLEMS)
     new, resolved, accepted, unchanged, unverified = [], [], [], [], []
     worse, better = [], []
     for check_id, current in other.items():
@@ -938,3 +941,55 @@ def compare_runs(base_run: str, other_run: str) -> dict[str, list[dict]]:
         "retired": retired,
         "unverified": unverified,
     }
+
+
+def weekly_guest_changes(start: int, split: int, end: int) -> Optional[dict[str, int]]:
+    """Compare saved checks inside guests without collecting data or exporting evidence."""
+    if not audit_store.DB_PATH.is_file():
+        return None
+    guest_checks = audit_lxc.CHECKS | audit_vm.CHECKS
+    # Retention keeps the last 30 reports and optionally a separate baseline.
+    reports = sorted(audit_store.list_runs(limit=31),
+                     key=lambda run: run.get("finished_at") or 0, reverse=True)
+    latest = None
+    for run in reports:
+        finished = run.get("finished_at") or 0
+        if run["status"] != audit_store.RUN_COMPLETE or not start <= finished < end:
+            continue
+        meta = run["metadata"]
+        selected = guest_checks.intersection(meta.get("checks", []))
+        if not selected or not meta.get("host") or not (meta.get("vm_targets") or meta.get("lxc_kernel_targets")):
+            continue
+        scope = (meta["host"], run["profile"], selected)
+        if finished >= split:
+            if latest is None:
+                latest = (run["run_id"], scope)
+            continue
+        if not latest or scope != latest[1]:
+            continue
+
+        # Keep the same guest identity and OOM checks as compare_runs, but
+        # only compare the selected checks, with both sets still available.
+        def findings(run_id):
+            return {f["check_id"]: f for f in audit_store.get_findings(run_id)
+                    if f["check_id"] in selected}
+
+        base, other = findings(run["run_id"]), findings(latest[0])
+        if base.keys() != selected or other.keys() != selected:
+            return None
+        diff = _compare_findings(run["run_id"], latest[0], base, other)
+        counts = {key: len(diff[key])
+                  for key in ("new", "worse", "better", "resolved", "accepted", "unverified", "unchanged")}
+        # The comparison lists problems only. Count the changes between two
+        # other results too, and nothing that was unverified as a change.
+        listed = {f["check_id"] for key in counts for f in diff[key]}
+        for check_id in selected - listed:
+            if base[check_id]["classification"] in (audit_store.CLASS_UNVERIFIED,
+                                                    audit_store.CLASS_NOT_APPLICABLE):
+                key = "unverified"
+            else:
+                moved = _movement(base[check_id], other[check_id])
+                key = "worse" if moved > 0 else "better" if moved < 0 else "unchanged"
+            counts[key] += 1
+        return counts
+    return None

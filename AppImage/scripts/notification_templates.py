@@ -1755,6 +1755,14 @@ TEMPLATES = {
         'default_enabled': True,
     },
 
+    'guest_audit_weekly': {
+        'title': '{hostname}: Weekly VM and LXC audit',
+        'body': 'New {new} · Worse {worse} · Better {better} · Resolved {resolved}\nAccepted {accepted} · Unverified {unverified} · Unchanged {unchanged}',
+        'label': 'Weekly VM and LXC audit (Mon 09:00)',
+        'group': 'vm_ct',
+        'default_enabled': False,
+    },
+
     'guest_snapshot_old': {
         'title': '{hostname}: old snapshot on {guest}',
         'body': 'Snapshot {snapshot} on {guest} was created on {created}. The age limit is {days} d.',

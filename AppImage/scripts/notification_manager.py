@@ -29,7 +29,7 @@ import sqlite3
 import threading
 import base64
 from queue import Queue, Empty
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Dict, Any, List, Optional
 from pathlib import Path
 from urllib.parse import urlparse
@@ -70,7 +70,7 @@ ALLOWED_AI_LANGUAGES = (
     'ja', 'zh', 'ko', 'pl', 'nl', 'tr', 'ar',
 )
 # A burst summary lists every event it groups: a rewrite dropped lines from it.
-_AI_BYPASS_EVENTS = frozenset({'guest_snapshot_old', 'backup_complete', 'backup_fail', 'burst_auth_fail', 'burst_ip_block',
+_AI_BYPASS_EVENTS = frozenset({'guest_snapshot_old', 'guest_audit_weekly', 'backup_complete', 'backup_fail', 'burst_auth_fail', 'burst_ip_block',
                                'burst_disk_io', 'burst_cluster', 'burst_service_fail', 'burst_system',
                                'burst_generic'})
 _AI_NO_SUGGESTION_EVENTS = frozenset({
@@ -1543,7 +1543,8 @@ class NotificationManager:
             if self._config.get(f'{ch_name}.events.{category}', 'true') == 'false':
                 return False
         default = 'true' if TEMPLATES.get(filter_event_type, {}).get('default_enabled', True) else 'false'
-        if self._config.get(f'{ch_name}.event.{filter_event_type}', default) == 'false':
+        enabled = self._config.get(f'{ch_name}.event.{filter_event_type}', default)
+        if enabled == 'false' or (filter_event_type == 'guest_audit_weekly' and enabled != 'true'):
             return False
         alert_event_type = str((data or {}).get('alert_event_type', '') or '')
         if event_type == 'error_resolved' and alert_event_type in TEMPLATES and alert_event_type != event_type:
@@ -1651,7 +1652,7 @@ class NotificationManager:
             if severity != 'CRITICAL' and self._in_quiet_hours(ch_name):
                 buffered = self._buffer_quiet_event(ch_name, event_type, event_group,
                                                     severity, channel_buffer_title, body)
-                if buffered and event_type == 'guest_snapshot_old':
+                if buffered and event_type in ('guest_snapshot_old', 'guest_audit_weekly'):
                     # Durable handoff. Do not enqueue it again every quiet minute.
                     delivered = True
                 continue
@@ -1872,6 +1873,7 @@ class NotificationManager:
     # to see live. Folding them into a daily digest would defeat that
     # opt-in. Mirrors the same lists from _passes_cooldown.
     _DIGEST_EXEMPT_EVENTS = frozenset({
+        'guest_audit_weekly',
         'backup_complete', 'backup_fail', 'backup_start',
         'host_backup_complete', 'host_backup_fail', 'host_backup_start',
         'replication_complete', 'replication_fail',
@@ -1956,6 +1958,25 @@ class NotificationManager:
         except Exception as e:
             print(f"[NotificationManager] digest buffer write failed: {e}")
 
+    def _maybe_weekly_guest_audit(self, now: datetime) -> None:
+        """Monday 09:00 local, with the same short grace window as daily digests."""
+        key = 'guest_audit_weekly'
+        if not self._enabled or now.weekday() != 0 or now.hour != 9 or now.minute >= 5:
+            return
+        if not any(self._channel_allows(ch, key) for ch in list(self._channels)):
+            return
+        # The week identifies the delivery even if Monitor restarts mid-window.
+        end = now.replace(hour=0, minute=0, second=0, microsecond=0)
+        event = NotificationEvent(key, source='polling', entity_id=end.date().isoformat())
+        if not self._passes_cooldown(event):
+            return
+        from audit_checks import weekly_guest_changes
+        # Calendar boundaries, including weeks with a daylight-saving transition.
+        counts = weekly_guest_changes(*(int((end - timedelta(days=d)).timestamp()) for d in (14, 7, 0)))
+        if counts:
+            event.data.update(counts)
+            self._dispatch_event(event)
+
     def _maybe_flush_digests(self) -> None:
         """Per-channel: if the local clock has reached the configured
         digest_time and we haven't flushed in the last 23h, send a
@@ -1963,6 +1984,11 @@ class NotificationManager:
         Idempotent — safe to call every minute from the dispatch loop.
         """
         now = datetime.now()
+        try:
+            self._maybe_weekly_guest_audit(now)
+        except Exception as exc:
+            # Do not expose report contents or block the daily flush.
+            print(f"[NotificationManager] Weekly guest audit unavailable ({type(exc).__name__})")
         cur_minute = now.hour * 60 + now.minute
         for ch_name, channel in list(self._channels.items()):
             if self._config.get(f'{ch_name}.digest_enabled', 'false') != 'true':
@@ -2147,7 +2173,7 @@ class NotificationManager:
             lines.append(f"{group_prefix}{group_label}: {len(items)}")
             # Keep restore warnings and snapshot inventories intact even
             # beyond the title preview limit of the daily INFO digest.
-            inventories = ('system_restore_completed', 'guest_snapshot_old')
+            inventories = ('system_restore_completed', 'guest_snapshot_old', 'guest_audit_weekly')
             visible_items = [item for index, item in enumerate(items)
                              if index < 8 or (quiet_release and item[1] in inventories)]
             for ts, ev_type, title, body in visible_items:
@@ -2313,7 +2339,7 @@ class NotificationManager:
         )
         use_icons = self._config.get(f'{ch_name}.rich_format', 'false') == 'true'
         quiet_details = any(row[1] in ('backup_complete', 'backup_fail', 'system_restore_completed',
-                                      'guest_snapshot_old')
+                                      'guest_snapshot_old', 'guest_audit_weekly')
                             for row in rows)
         summary_body = self._compose_digest_body(rows, use_icons=use_icons, quiet_release=quiet_details)
 
@@ -2373,6 +2399,8 @@ class NotificationManager:
                   f"{ch_name}: {e}")
 
     def _cooldown_seconds(self, event: NotificationEvent) -> int:
+        if event.event_type == 'guest_audit_weekly':
+            return 86400  # one delivery per week-specific fingerprint, even with zero group cooldown
         # Determine cooldown period
         template = TEMPLATES.get(event.event_type, {})
         group = template.get('group', 'system')

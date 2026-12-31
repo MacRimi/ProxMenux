@@ -3672,6 +3672,7 @@
         "mount_stale": "Remote mount is stale",
         "mount_readonly": "Remote mount is read-only",
         "lxc_disk_low": "LXC rootfs nearly full",
+        "guest_audit_weekly": "Weekly VM and LXC audit (Mon 09:00)",
         "guest_snapshot_old": "Guest snapshot older than the limit",
         "vm_disk_low": "VM filesystems nearly full",
         "lxc_mount_low": "LXC mount nearly full",
@@ -10120,6 +10121,11 @@
           "title": "{hostname}: CT {vmid} rootfs at {usage_percent}%",
           "body": "CT {vmid} ({name}) rootfs is at {usage_percent}% ({disk_bytes_human} / {maxdisk_bytes_human}).\n\nA full LXC rootfs prevents the container from booting cleanly. Either expand the rootfs (pct resize {vmid} rootfs +1G) or free space inside the container.",
           "label": "LXC rootfs near full"
+        },
+        "guest_audit_weekly": {
+          "title": "{hostname}: Weekly VM and LXC audit",
+          "body": "New {new} · Worse {worse} · Better {better} · Resolved {resolved}\nAccepted {accepted} · Unverified {unverified} · Unchanged {unchanged}",
+          "label": "Weekly VM and LXC audit (Mon 09:00)"
         },
         "guest_snapshot_old": {
           "title": "{hostname}: old snapshot on {guest}",

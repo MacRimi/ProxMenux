@@ -3331,6 +3331,7 @@
         "mount_stale": "Vzdialené pripojenie neodpovedá",
         "mount_readonly": "Vzdialené pripojenie je iba na čítanie",
         "lxc_disk_low": "Rootfs LXC je takmer plný",
+        "guest_audit_weekly": "Týždenný audit VM a LXC (pondelok 09:00)",
         "guest_snapshot_old": "Snímka prekročila vekový limit",
         "vm_disk_low": "Súborové systémy VM sú takmer plné",
         "lxc_mount_low": "Pripojenie LXC je takmer plné",
@@ -9567,6 +9568,11 @@
           "title": "{hostname}: CT {vmid} koreňový systém na {usage_percent}%",
           "body": "Koreňový súborový systém CT {vmid} ({name}) je zaplnený na {usage_percent}% ({disk_bytes_human} / {maxdisk_bytes_human}).\n\nPlný rootfs LXC bráni korektnému spusteniu kontajnera. Zväčšite rootfs (pct resize {vmid} rootfs +1G) alebo uvoľnite miesto v kontajneri.",
           "label": "Rootfs LXC je takmer plný"
+        },
+        "guest_audit_weekly": {
+          "title": "{hostname}: Týždenný audit VM a LXC",
+          "body": "Nové {new} · Zhoršené {worse} · Zlepšené {better} · Vyriešené {resolved}\nPrijaté {accepted} · Neoverené {unverified} · Bez zmeny {unchanged}",
+          "label": "Týždenný audit VM a LXC (pondelok 09:00)"
         },
         "guest_snapshot_old": {
           "title": "{hostname}: stará snímka na {guest}",
