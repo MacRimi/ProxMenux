@@ -58,6 +58,23 @@ const ConfigInstance = createContext("")
 
 type Version = { id: string, time: number }
 
+const FILE_REQUEST_TIMEOUT = 12000
+
+// Aborting fetch cannot undo a write already in progress. Stop waiting even
+// if the transport ignores cancellation, and never apply a late response.
+async function configRequest<T>(endpoint: string, body: string, request: AbortController) {
+  const { signal } = request
+  const timeout = window.setTimeout(() => request.abort(), FILE_REQUEST_TIMEOUT)
+  try {
+    return await Promise.race([
+      new Promise<never>((_, reject) => signal.addEventListener("abort", () => reject(signal.reason), { once: true })),
+      fetchApi<T>(endpoint, { method: "POST", body, signal }),
+    ])
+  } finally {
+    window.clearTimeout(timeout)
+  }
+}
+
 // Read a backup into a clean draft only. It never replaces the live revision
 // used by Save. Closing or editing the draft cancels an outstanding request.
 function ConfigHistory({ vmid, path, onLoad }: {
@@ -80,19 +97,18 @@ function ConfigHistory({ vmid, path, onLoad }: {
     try {
       const endpoint = `/api/lxc/${vmid}/config-files`
       const body = JSON.stringify({ action: version ? "previous" : "history", version, instance, path })
-      const options = { method: "POST", body, signal: request.signal }
       if (version) {
-        const result = await fetchApi<{ text: string }>(endpoint, options)
+        const result = await configRequest<{ text: string }>(endpoint, body, request)
         if (!request.signal.aborted) onLoad(result.text)
       } else {
-        const result = await fetchApi<{ versions: Version[] }>(endpoint, options)
+        const result = await configRequest<{ versions: Version[] }>(endpoint, body, request)
         if (!request.signal.aborted) setVersions(result.versions)
       }
     } catch {
-      if (!request.signal.aborted) setFailed(true)
+      setFailed(true)
     } finally {
       pending.current = null
-      if (!request.signal.aborted) setBusy(false)
+      setBusy(false)
     }
   }
 
@@ -161,7 +177,7 @@ function LogBrowser({ vmid, instance }: { vmid: number, instance: string }) {
     const timeout = window.setTimeout(() => {
       controller.abort()
       setListing(null)
-    }, 12000)
+    }, FILE_REQUEST_TIMEOUT)
     const body = JSON.stringify({ action: "list", instance, path: request.path })
     fetchApi<{ entries: ConfigFolder[] }>(endpoint, { signal, method: "POST", body }).then(({ entries }) => {
       if (!signal.aborted) setListing(entries.sort((a, b) => Number(b.directory) - Number(a.directory) || a.name.localeCompare(b.name)))
@@ -231,51 +247,60 @@ function ConfigBrowser({ vmid, instance }: { vmid: number, instance: string }) {
   const [files, setFiles] = useState<ConfigFile[]>([])
   const active = file?.path
   const [busy, setBusy] = useState(false)
-  const [failed, setFailed] = useState(false)
+  const [error, setError] = useState<"timeout" | "failed">()
   const endpoint = `/api/lxc/${vmid}/config-files`
+  const pending = useRef<AbortController | null>(null)
+  useEffect(() => () => pending.current?.abort(), [])
 
   async function load(path: string, directory: boolean) {
-    if (busy) return
+    if (pending.current) return
+    setError(undefined)
     const existing = files.find(item => item.path === path)
     if (!directory && existing) {
       setFile(existing)
-      setFailed(false)
       return
     }
     setBusy(true)
-    setFailed(false)
+    const request = new AbortController()
+    pending.current = request
     try {
       const body = JSON.stringify({ action: directory ? "list" : "read", instance, path })
       if (directory) {
-        const { entries } = await fetchApi<{ entries: ConfigFolder[] }>(endpoint, { method: "POST", body })
+        const { entries } = await configRequest<{ entries: ConfigFolder[] }>(endpoint, body, request)
+        if (request.signal.aborted) return
         setEntries(entries.sort((a, b) => Number(b.directory) - Number(a.directory) || a.name.localeCompare(b.name)))
         if (path !== folder) setFilter("")
         setFolder(path)
       } else {
-        const { text, revision } = await fetchApi<ConfigFile>(endpoint, { method: "POST", body })
+        const { text, revision } = await configRequest<ConfigFile>(endpoint, body, request)
+        if (request.signal.aborted) return
         const opened = { path, text, revision }
         setFiles(previous => [...previous, opened])
         setFile(opened)
       }
     } catch {
-      setFailed(true)
+      setError(request.signal.aborted ? "timeout" : "failed")
     } finally {
+      pending.current = null
       setBusy(false)
     }
   }
 
+  const failure = error && <p role="alert" className="text-sm text-destructive">
+    {error === "timeout" ? t("vmLxc.files.configTimeout", { seconds: FILE_REQUEST_TIMEOUT / 1000 }) : t("vmLxc.files.configError")}
+  </p>
   const toggle = (<div className="flex flex-wrap items-center gap-2">
       <Button size="sm" variant="outline" disabled={busy} aria-expanded={!!folder}
         onClick={() => {
           if (!folder) return void load("/etc", true)
           setFolder("")
-          setFailed(false)
+          setError(undefined)
         }}>
         <FolderOpen className="mr-2 h-4 w-4" />{t("vmLxc.files.browse")}
       </Button>
       <LogBrowser vmid={vmid} instance={instance} />
       {busy && <span role="status" className="ml-2 text-sm">{t("app.loading")}</span>}
-      {failed && <p role="alert" className="text-sm text-destructive">{t("vmLxc.files.configError")}</p>}
+      {failure}
   </div>)
 
   const browser = <div className="rounded border bg-card p-3">
@@ -326,7 +351,7 @@ function ConfigBrowser({ vmid, instance }: { vmid: number, instance: string }) {
             {busy && <span role="status">{t("app.loading")}</span>}
             {browser}
           </FolderPane>
-          {failed && <p role="alert">{t("vmLxc.files.configError")}</p>}
+          {failure}
         </> }}
         config={{
           vmid, close: () => {
@@ -336,7 +361,11 @@ function ConfigBrowser({ vmid, instance }: { vmid: number, instance: string }) {
           },
           save: async text => {
             const body = JSON.stringify({ action: "save", path: file.path, instance, revision: file.revision, text })
-            const result = await fetchApi<ConfigFile & { backup: string }>(endpoint, { method: "POST", body })
+            const request = new AbortController()
+            pending.current = request
+            const result = await configRequest<ConfigFile & { backup: string }>(endpoint, body, request)
+              .finally(() => { pending.current = null })
+            if (request.signal.aborted) throw request.signal.reason
             const saved = { path: file.path, text: result.text, revision: result.revision }
             setFiles(previous => previous.map(item => item === file ? saved : item))
             setFile(current => current === file ? saved : current)
@@ -369,7 +398,7 @@ function CopyEditor({ text, path, download, config, tabs }: {
       setComparing(false)
     } catch (error) {
       // A 400 is refused before the guest is contacted, so the draft can be corrected.
-      if ((error as { status?: number }).status === 400) setRejected(true)
+      if ((error as { status?: number })?.status === 400) setRejected(true)
       else setSaveError(true)
     } finally {
       setSaving(false)
@@ -733,7 +762,7 @@ function Preview({ endpoint, file, vmid, vmJournal, readBody }: {
         controller.abort()
         setSnapshot(undefined)
         setState("failed")
-      }, 12000)
+      }, FILE_REQUEST_TIMEOUT)
       try {
         const result = await fetchApi<Snapshot>(endpoint, readBody ? { signal, method: "POST", body: readBody } : { signal })
         if (signal.aborted) return

@@ -1552,6 +1552,7 @@
       "configHint": "LXC non privilégiés avec Python 3 uniquement. Fichiers UTF-8 complets de 64 Kio maximum (.conf, .cfg, .ini, .toml). Chaque enregistrement crée une sauvegarde dans /root sans redémarrer les services.",
       "filterFolder": "Filtrer les noms dans ce dossier",
       "configError": "Impossible d’ouvrir ce chemin. Vérifiez le conteneur, Python 3, le type de fichier et les droits.",
+      "configTimeout": "Aucune réponse après {seconds} secondes. Réessayez d’ouvrir le fichier ou le dossier.",
       "confirmSave": "Remplacer {path} en tant que root dans le CT {vmid} ?",
       "saved": "Enregistrement effectué. La version précédente se trouve dans {backup}.",
       "saveError": "Enregistrement non confirmé. Vérifiez le fichier et les sauvegardes dans /root avant de réessayer.",

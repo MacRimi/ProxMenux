@@ -1110,6 +1110,38 @@ async function verifyServiceLogs(trigger, captureDownload) {
   console.log("LXC service logs: on demand, keyboard, deselect, filtered download and no stale follow data")
 }
 
+// A response can arrive even after cancellation. Hold just one config request
+// and shorten its 12 s deadline without changing the rest of the page.
+async function holdConfigRequest(target, action, expire = true) {
+  await evaluate(`(() => {
+    const fetch = window.fetch, timer = window.setTimeout
+    const held = window.heldConfig = {}
+    window.setTimeout = (fn, ms, ...args) => timer(fn, ${expire} && ms === 12000 ? 50 : ms, ...args)
+    window.fetch = (url, options) => {
+      if (!String(url).endsWith('/api/lxc/100/config-files') ||
+          JSON.parse(options.body).action !== '${action}') return fetch(url, options)
+      window.fetch = fetch
+      window.setTimeout = timer
+      held.signal = options.signal
+      return new Promise(resolve => {
+        held.finish = () => resolve(Response.json({ entries: [], text: 'late result', revision: 'stale' }))
+      })
+    }
+  })()`)
+  await click(target)
+  await waitFor("Boolean(window.heldConfig.finish)")
+  if (!expire) return
+  const message = action === "save" ? "Save not confirmed"
+    : action === "history" || action === "previous" ? "Cannot open this path" : "No response within 12 seconds"
+  await waitFor(`document.body.innerText.includes(${JSON.stringify(message)})`)
+}
+
+async function releaseConfigRequest() {
+  assert.equal(await evaluate("window.heldConfig.signal?.aborted"), true)
+  await evaluate(`window.heldConfig.finish(); delete window.heldConfig
+    new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))`, { awaitPromise: true })
+}
+
 async function verifyFilePreview() {
   const button = label => `[...${firewallDialog}.querySelectorAll('button')].find(el=>el.textContent.trim()===${JSON.stringify(label)})`
   await click(labelled("View details for demo-container-with-a-long-name"))
@@ -1269,8 +1301,13 @@ async function verifyFilePreview() {
   assert.equal(await evaluate("document.body.innerText.includes('private detail')"), false)
   assert.equal(await evaluate(`${labelled(folderFilter)}.value`), "MP")
   folderState = "updated"
+  await holdConfigRequest(labelled("Refresh /etc"), "list")
+  await waitFor(`!${labelled("Refresh /etc")}.disabled`)
+  assert.equal(await evaluate(`${labelled(folderFilter)}.value`), "MP")
   await click(labelled("Refresh /etc"))
   await waitFor(`Boolean(${button("sample.conf")})`)
+  await releaseConfigRequest()
+  assert.equal(await evaluate(`Boolean(${button("sample.conf")})`), true)
   assert.equal(await evaluate(`Boolean(${button("other.cfg")})`), false)
   await click(button("example/"))
   await waitFor(`Boolean(${button("app.conf")})`)
@@ -1360,6 +1397,8 @@ async function verifyFilePreview() {
   await click(copyButton("Save"))
   await waitFor("document.body.innerText.includes('/root/pmx-demo.bak')")
   assert.equal(await evaluate(`${copyButton("Save")}.disabled`), true)
+  await holdConfigRequest(copyButton("Previous versions"), "history")
+  await releaseConfigRequest()
   await click(copyButton("Previous versions"))
   const prior = `[...document.querySelectorAll('button')].find(el => el.textContent.endsWith('· abcdef'))`
   await waitFor(`Boolean(${prior})`)
@@ -1372,6 +1411,9 @@ async function verifyFilePreview() {
   await setDraftField("Edit copy", "updated\n")
   await click(copyButton("Previous versions"))
   await waitFor(`Boolean(${prior})`)
+  await holdConfigRequest(prior, "previous")
+  await releaseConfigRequest()
+  assert.equal(await evaluate(`${draft}.value`), "updated\n")
   await click(prior)
   await waitFor(`${comparison}?.textContent.includes("original backup")`)
   assert.deepEqual(configRequests, ["list", "list", "read", "save"])
@@ -1606,8 +1648,15 @@ async function verifyFilesPage() {
   const remembered = await evaluate(position)
   assert.deepEqual(remembered, [1140, 1150, "backward", 1420, 120])
   await waitFor(guarded)
+  await holdConfigRequest(button("more.ini"), "read")
+  assert.equal(await evaluate(guarded), true)
+  assert.deepEqual(await evaluate(position), remembered)
+  assert.equal(await evaluate(`${button("Save")}.disabled`), false)
   await click(button("more.ini"))
   await waitFor(`${draft}?.value === "second"`)
+  await releaseConfigRequest()
+  assert.equal(await evaluate(`${draft}.value`), "second")
+  assert.equal(await evaluate(`[...document.querySelectorAll('button[aria-pressed]')].filter(el => el.textContent === '/etc/example/more.ini').length`), 1)
   assert.equal(await evaluate(guarded), true)
   assert.deepEqual(await evaluate(position + ".slice(3)"), [0, 0])
   await escape()
@@ -1620,16 +1669,24 @@ async function verifyFilesPage() {
   await click(button("Edit copy"))
   await waitFor(`Boolean(${draft}.offsetWidth)`)
   assert.deepEqual(await evaluate(position), remembered)
+  await evaluate("window.confirm = () => true")
+  await holdConfigRequest(button("Save"), "save")
   await evaluate("window.confirm = () => false")
   await escape()
   assert.equal(await evaluate(guarded), true)
+  await releaseConfigRequest()
+  assert.equal(await evaluate(`${draft}.disabled || !${draft}.value.includes("private draft")`), false)
+  assert.equal(await evaluate(`${button("Save")}.disabled`), true)
+  assert.equal(await evaluate("document.body.innerText.includes('Save not confirmed')"), true)
   await evaluate("window.confirm = () => true")
   await escape()
   await waitFor(`!${draft} && !${guarded}`)
   assert.deepEqual(configRequests.slice(actions), ["list", "list", "read", "read"])
+  await holdConfigRequest(labelled("Refresh /etc/example"), "list", false)
   filesPageInventory = "failed"
   await click(button("Refresh containers"))
   await waitFor("document.body.innerText.includes('Could not load the container list.')")
+  await releaseConfigRequest()
   assert.equal(await evaluate("document.body.innerText.includes('private detail')"), false)
   filesPageInventory = []
   await click(button("Refresh containers"))

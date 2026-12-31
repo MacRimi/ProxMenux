@@ -1773,6 +1773,7 @@
       "configHint": "Len pre neprivilegované LXC s Pythonom 3. Celé súbory UTF-8 do 64 KiB (.conf, .cfg, .ini, .toml). Pri každom uložení sa vytvorí záloha v /root. Služby sa nereštartujú.",
       "filterFolder": "Filtrovať názvy v tomto priečinku",
       "configError": "Cestu nemožno otvoriť. Skontrolujte kontajner, Python 3, typ súboru a oprávnenia.",
+      "configTimeout": "Bez odpovede po {seconds} sekundách. Skúste súbor alebo priečinok otvoriť znova.",
       "confirmSave": "Nahradiť {path} ako root v CT {vmid}?",
       "saved": "Uložené. Predchádzajúca verzia je v {backup}.",
       "saveError": "Uloženie sa nepotvrdilo. Pred ďalším pokusom skontrolujte súbor a zálohy v /root.",
