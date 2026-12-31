@@ -5615,6 +5615,22 @@
       "driversNeededDescription": "Für ein oder mehrere erkannte Coral-Geräte sind Treiber erforderlich. Nach der Installation ist ein Neustart des Servers erforderlich.",
       "deviceInformation": "Informationen zum Coral TPU-Gerät"
     },
+    "upsmonClient": {
+      "title": "NUT-Client",
+      "active": "Aktiv",
+      "inactive": "Inaktiv",
+      "failed": "Fehlgeschlagen",
+      "missing": "Unit fehlt",
+      "unknown": "Unbekannt",
+      "primary": "Primär",
+      "secondary": "Sekundär",
+      "power": "Versorgungswert {count}",
+      "read": "Status über upsc abgerufen",
+      "unread": "Kein Status von upsc",
+      "partial": "Prüfe upsmon.conf. Einige Einstellungen konnten nicht gelesen werden.",
+      "insufficient": "Die Summe der Versorgungswerte liegt unter MINSUPPLIES.",
+      "notice": "Angezeigt werden die Einstellungen aus upsmon.conf. Eine Antwort auf upsc bestätigt weder die Anmeldung von upsmon noch die Möglichkeit, den Host herunterzufahren."
+    },
     "ups": {
       "detailedInformation": "Detaillierte Informationen zu UPS"
     },

@@ -5615,6 +5615,22 @@
       "driversNeededDescription": "Un ou plusieurs périphériques Coral détectés nécessitent des pilotes. Un redémarrage du serveur est requis après l'installation.",
       "deviceInformation": "Informations sur le périphérique Coral TPU"
     },
+    "upsmonClient": {
+      "title": "Client NUT",
+      "active": "Actif",
+      "inactive": "Inactif",
+      "failed": "Échec",
+      "missing": "Unité introuvable",
+      "unknown": "État inconnu",
+      "primary": "Primaire",
+      "secondary": "Secondaire",
+      "power": "Valeur d’alimentation {count}",
+      "read": "État reçu par upsc",
+      "unread": "Aucun état reçu par upsc",
+      "partial": "Vérifiez upsmon.conf. Certains réglages sont illisibles.",
+      "insufficient": "La somme des valeurs d’alimentation est inférieure à MINSUPPLIES.",
+      "notice": "Ces réglages proviennent de upsmon.conf. Une réponse à upsc ne garantit ni la connexion de upsmon ni sa capacité à arrêter l’hôte."
+    },
     "ups": {
       "detailedInformation": "Informations détaillées sur l'onduleur"
     },

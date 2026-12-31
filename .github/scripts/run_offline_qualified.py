@@ -91,6 +91,7 @@ PYTHON_FILES = (
     "AppImage/scripts/tests/test_notification_evidence.py",
     "AppImage/scripts/tests/test_kernel_trace_notifications.py",
     "AppImage/scripts/tests/test_ups_notification_budgets.py",
+    "AppImage/scripts/tests/test_upsmon_client.py",
     "AppImage/scripts/tests/test_borg_destination_safety.py",
     "AppImage/scripts/tests/test_inspect_archive_safety.py",
     "AppImage/scripts/tests/test_backup_destination_admin.py",

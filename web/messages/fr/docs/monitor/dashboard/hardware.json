@@ -157,7 +157,7 @@
   "ups": {
     "heading": "Statut UPS",
     "subHeading": "(conditionnel)",
-    "body": "Apparaît avec un serveur NUT (Network UPS Tools) configuré et joignable. Affiche état (secteur / batterie / charge / batterie faible), niveau de batterie, autonomie estimée, taux de charge de l’onduleur, tension d’entrée, modèle et firmware."
+    "body": "Apparaît avec un serveur NUT (Network UPS Tools) configuré et joignable. Affiche état (secteur / batterie / charge / batterie faible), niveau de batterie, autonomie estimée, taux de charge de l’onduleur, tension d’entrée, modèle et firmware. Le panneau du client NUT reste visible si un onduleur ne répond pas. Il indique l’état du service local, le rôle et la valeur d’alimentation de chaque source configurée. MINSUPPLIES indique la somme minimale requise. HOSTSYNC limite le temps de coordination et FINALDELAY fixe le délai avant la commande d’arrêt, en secondes. Seuls les réglages explicites de upsmon.conf apparaissent. La lecture par upsc ne teste ni la connexion du client ni l’arrêt."
   },
   "dataCollected": {
     "heading": "Comment les données sont collectées",

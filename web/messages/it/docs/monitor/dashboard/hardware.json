@@ -158,7 +158,7 @@
   "ups": {
     "heading": "Stato UPS",
     "subHeading": "(condizionale)",
-    "body": "Appare con un server NUT (Network UPS Tools) configurato e raggiungibile. Mostra stato (rete / batteria / ricarica / batteria scarica), carica della batteria, autonomia stimata, percentuale di carico, tensione di ingresso, modello e firmware."
+    "body": "Appare con un server NUT (Network UPS Tools) configurato e raggiungibile. Mostra stato (rete / batteria / ricarica / batteria scarica), carica della batteria, autonomia stimata, percentuale di carico, tensione di ingresso, modello e firmware. Il pannello del client NUT è visibile anche se un UPS non risponde. Mostra lo stato del servizio locale, il ruolo e il valore di alimentazione di ogni fonte configurata. MINSUPPLIES indica la somma minima richiesta. HOSTSYNC limita l’attesa per il coordinamento e FINALDELAY imposta il ritardo prima del comando di spegnimento, entrambi in secondi. Vengono mostrate solo le impostazioni esplicite di upsmon.conf. La lettura tramite upsc non verifica l’accesso del client né lo spegnimento."
   },
   "dataCollected": {
     "heading": "Come vengono raccolti i dati",

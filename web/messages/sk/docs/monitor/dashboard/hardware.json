@@ -157,7 +157,7 @@
   "ups": {
     "heading": "Stav UPS",
     "subHeading": "(podmienečné)",
-    "body": "Zobrazí sa pri nastavenom a dostupnom serveri NUT (Network UPS Tools). Ukazuje stav (sieť / batéria / nabíjanie / slabá batéria), nabitie batérie, odhad výdrže, percento zaťaženia, vstupné napätie, model a firmvér."
+    "body": "Zobrazí sa pri nastavenom a dostupnom serveri NUT (Network UPS Tools). Ukazuje stav (sieť / batéria / nabíjanie / slabá batéria), nabitie batérie, odhad výdrže, percento zaťaženia, vstupné napätie, model a firmvér. Panel klienta NUT sa zobrazuje aj vtedy, keď UPS neodpovedá. Ukazuje stav miestnej služby, rolu a hodnotu napájania každého nastaveného zdroja. MINSUPPLIES určuje potrebný minimálny súčet. HOSTSYNC obmedzuje čakanie na koordináciu a FINALDELAY určuje oneskorenie pred príkazom na vypnutie, oboje v sekundách. Zobrazujú sa iba výslovné nastavenia z upsmon.conf. Čítanie cez upsc netestuje prihlásenie klienta ani vypnutie."
   },
   "dataCollected": {
     "heading": "Spôsob zberu údajov",

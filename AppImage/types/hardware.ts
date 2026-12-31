@@ -441,6 +441,12 @@ export interface HardwareData {
   fans?: Fan[]
   power_supplies?: PowerSupply[]
   ups?: UPS | UPS[]
+  upsmon?: null | { error: true } | {
+    service: "active" | "inactive" | "failed" | "missing" | "unknown"
+    partial: boolean
+    settings: { MINSUPPLIES?: number; HOSTSYNC?: number; FINALDELAY?: number }
+    sources: Record<string, { role: "primary" | "secondary"; power: number; reading: boolean }>
+  }
   coral_tpus?: CoralTPU[]
   usb_devices?: UsbDevice[]
 }

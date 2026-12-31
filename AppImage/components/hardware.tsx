@@ -763,6 +763,46 @@ function MemorySection({ data, t }: { data: HardwareData; t: TFunction }) {
   )
 }
 
+function UpsmonClient({ client }: { client: HardwareData["upsmon"] }) {
+  const t = useT()
+  if (!client) return null
+  if ("error" in client) {
+    return <Card className="p-5 text-sm text-amber-600 dark:text-amber-400">{t("hardware.upsmonClient.partial")}</Card>
+  }
+
+  const sources = Object.entries(client.sources)
+  const { MINSUPPLIES, HOSTSYNC, FINALDELAY } = client.settings
+  const insufficient = !client.partial && MINSUPPLIES !== undefined &&
+    sources.reduce((sum, [, source]) => sum + source.power, 0) < MINSUPPLIES
+  return (
+    <Card className="space-y-3 border-border/50 bg-card/50 p-5 text-sm">
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 className="mr-auto text-lg font-semibold">{t("hardware.upsmonClient.title")}</h2>
+        <Badge variant="outline" className={client.service !== "active" ? "text-amber-600 dark:text-amber-400" : ""}>
+          nut-monitor · {t(`hardware.upsmonClient.${client.service}`)}
+        </Badge>
+      </div>
+      {sources.map(([spec, source]) => (
+        <div key={spec} className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <code className="mr-auto break-all">{spec}</code>
+          <span>{t(`hardware.upsmonClient.${source.role}`)} · {t("hardware.upsmonClient.power", { count: source.power })}</span>
+          <span className={source.reading ? "text-muted-foreground" : "text-amber-600 dark:text-amber-400"}>
+            {source.reading ? t("hardware.upsmonClient.read") : t("hardware.upsmonClient.unread")}
+          </span>
+        </div>
+      ))}
+      <div className="flex flex-wrap gap-x-4 gap-y-1 font-mono text-xs">
+        {MINSUPPLIES !== undefined && <span>MINSUPPLIES {MINSUPPLIES}</span>}
+        {HOSTSYNC !== undefined && <span>HOSTSYNC {HOSTSYNC} s</span>}
+        {FINALDELAY !== undefined && <span>FINALDELAY {FINALDELAY} s</span>}
+      </div>
+      {client.partial && <p className="text-amber-600 dark:text-amber-400">{t("hardware.upsmonClient.partial")}</p>}
+      {insufficient && <p className="text-amber-600 dark:text-amber-400">{t("hardware.upsmonClient.insufficient")}</p>}
+      <p className="text-xs text-muted-foreground">{t("hardware.upsmonClient.notice")}</p>
+    </Card>
+  )
+}
+
 export default function Hardware() {
   // Installing drivers and switching GPU modes run scripts on the host.
   const { capabilities } = useAccess()
@@ -814,6 +854,7 @@ export default function Hardware() {
         power_supplies: dynamicHardwareData?.power_supplies ?? staticHardwareData.power_supplies,
         supply_voltage: dynamicHardwareData?.supply_voltage ?? staticHardwareData.supply_voltage,
         ups: dynamicHardwareData?.ups ?? staticHardwareData.ups,
+        upsmon: (dynamicHardwareData ?? staticHardwareData).upsmon,
         coral_tpus: dynamicHardwareData?.coral_tpus ?? staticHardwareData.coral_tpus,
         usb_devices: dynamicHardwareData?.usb_devices ?? staticHardwareData.usb_devices,
         zram: dynamicHardwareData?.zram ?? staticHardwareData.zram,
@@ -2629,6 +2670,8 @@ return (
           </div>
         </Card>
       )}
+
+      <UpsmonClient client={hardwareData?.upsmon} />
 
       {/* UPS */}
       {hardwareData?.ups && Array.isArray(hardwareData.ups) && hardwareData.ups.length > 0 && (

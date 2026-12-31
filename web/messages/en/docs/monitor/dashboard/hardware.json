@@ -178,7 +178,7 @@
   "ups": {
     "heading": "UPS Status",
     "subHeading": "(conditional)",
-    "body": "Renders when a NUT (Network UPS Tools) server is configured and reachable. Shows: state (online / on battery / charging / low battery), battery charge percentage, runtime estimate, load percentage, input voltage, model and firmware."
+    "body": "Renders when a NUT (Network UPS Tools) server is configured and reachable. Shows: state (online / on battery / charging / low battery), battery charge percentage, runtime estimate, load percentage, input voltage, model and firmware. The NUT client panel also works when a UPS is unreachable. It shows the local service state and the role and power value of each configured source. MINSUPPLIES is the required total power value. HOSTSYNC limits the wait for coordination and FINALDELAY sets the delay before the shutdown command, both in seconds. Only explicit settings from upsmon.conf are shown. Reading status with upsc does not test the client login or shutdown."
   },
   "dataCollected": {
     "heading": "How the data is collected",

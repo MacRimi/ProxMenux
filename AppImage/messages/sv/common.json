@@ -5615,6 +5615,22 @@
       "driversNeededDescription": "En eller flera upptäckta Coral-enheter behöver drivrutiner. En omstart av servern krävs efter installationen.",
       "deviceInformation": "Coral TPU-enhetsinformation"
     },
+    "upsmonClient": {
+      "title": "NUT-klient",
+      "active": "Aktiv",
+      "inactive": "Inaktiv",
+      "failed": "Fel",
+      "missing": "Enheten saknas",
+      "unknown": "Okänd status",
+      "primary": "Primär",
+      "secondary": "Sekundär",
+      "power": "Strömförsörjningsvärde {count}",
+      "read": "upsc fick status",
+      "unread": "Ingen status från upsc",
+      "partial": "Kontrollera upsmon.conf. Vissa inställningar gick inte att läsa.",
+      "insufficient": "Summan av strömförsörjningsvärdena är lägre än MINSUPPLIES.",
+      "notice": "Inställningarna hämtas från upsmon.conf. Ett svar på upsc bekräftar inte att upsmon är inloggad eller kan stänga av värden."
+    },
     "ups": {
       "detailedInformation": "UPS detaljerad information"
     },

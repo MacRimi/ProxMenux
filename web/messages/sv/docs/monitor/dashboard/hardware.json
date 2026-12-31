@@ -157,7 +157,7 @@
   "ups": {
     "heading": "UPS-status",
     "subHeading": "(villkorligt)",
-    "body": "Visas när en NUT-server (Network UPS Tools) är konfigurerad och nåbar. Visar status (nät / batteri / laddning / låg batterinivå), batterinivå, uppskattad drifttid, belastningsprocent, ingångsspänning, modell och firmware."
+    "body": "Visas när en NUT-server (Network UPS Tools) är konfigurerad och nåbar. Visar status (nät / batteri / laddning / låg batterinivå), batterinivå, uppskattad drifttid, belastningsprocent, ingångsspänning, modell och firmware. NUT-klientens panel syns även när en UPS inte svarar. Den visar den lokala tjänstens status samt roll och strömförsörjningsvärde för varje konfigurerad källa. MINSUPPLIES anger den lägsta summan som krävs. HOSTSYNC begränsar väntetiden för samordning och FINALDELAY anger fördröjningen före avstängningskommandot, båda i sekunder. Endast uttryckliga inställningar i upsmon.conf visas. En avläsning med upsc testar varken klientens inloggning eller avstängningen."
   },
   "dataCollected": {
     "heading": "Hur data samlas in",

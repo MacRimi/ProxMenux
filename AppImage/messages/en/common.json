@@ -6176,6 +6176,22 @@
       "driversNeededDescription": "One or more detected Coral devices need drivers. A server reboot is required after installation.",
       "deviceInformation": "Coral TPU Device Information"
     },
+    "upsmonClient": {
+      "title": "NUT client",
+      "active": "Active",
+      "inactive": "Inactive",
+      "failed": "Failed",
+      "missing": "Unit missing",
+      "unknown": "Unknown",
+      "primary": "Primary",
+      "secondary": "Secondary",
+      "power": "Power value {count}",
+      "read": "upsc received status",
+      "unread": "No status from upsc",
+      "partial": "Check upsmon.conf. Some settings could not be read.",
+      "insufficient": "The sum of power values is below MINSUPPLIES.",
+      "notice": "These are the settings in upsmon.conf. A response to upsc does not confirm that upsmon is logged in or can shut down the host."
+    },
     "ups": {
       "detailedInformation": "UPS Detailed Information"
     },
