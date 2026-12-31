@@ -52,6 +52,7 @@ PYTHON_FILES = (
     "tests/test_audit_report.py",
     "tests/test_audit_api.py",
     "tests/test_audit_catalog.py",
+    "tests/test_lxc_restore_drill.py",
     "tests/storage/test_nvme_status_message.py",
     "tests/test_fastfetch_config_generation.py",
     "tests/test_notification_active_payloads.py",
