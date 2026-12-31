@@ -8043,6 +8043,7 @@ def get_hardware_live_info():
         'temperatures': [],
         'fans': [],
         'power_meter': None,
+        'batteries': hardware_sysfs.system_batteries(),
         'power_sources': [],
         'power_supplies': [],
         'supply_voltage': None,
@@ -16282,6 +16283,7 @@ def api_hardware():
             'fans': all_fans, # Return combined fans (sensors + IPMI)
             'power_supplies': hardware_info.get('ipmi_power', {}).get('power_supplies', []),
             'power_meter': hardware_info.get('power_meter'),
+            'batteries': hardware_sysfs.system_batteries(),
             'power_sources': hardware_info.get('power_sources', []),
             'supply_voltage': hardware_monitor.get_supply_voltage_status(),
             'ups': hardware_info.get('ups') if hardware_info.get('ups') else None,

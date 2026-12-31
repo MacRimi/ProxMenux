@@ -205,6 +205,86 @@ class Fixture(unittest.TestCase):
         self.sys.drm("card1", fb)
 
 
+class SystemBatteryTests(Fixture):
+    def setUp(self):
+        super().setUp()
+        self.root = self.sys.root / "class/power_supply"
+        override = patch.object(hardware_sysfs, "POWER_SUPPLY_ROOT", str(self.root))
+        override.start()
+        self.addCleanup(override.stop)
+
+    def supply(self, name, kind, **values):
+        path = self.root / name
+        path.mkdir(parents=True, exist_ok=True)
+        for key, value in dict(values, type=kind).items():
+            (path / key).write_text(f"{value}\n")
+
+    def test_supply_type_and_device_scope(self):
+        self.assertEqual(hardware_sysfs.system_batteries(), [])
+        self.supply("BAT0", "Battery", scope="Device", capacity=64)
+        self.supply("BAT1", "Battery", present=0)
+        self.supply("BAT2", "UPS")
+        self.supply("ADP1", "Mains", online=1)
+        self.assertEqual(hardware_sysfs.system_batteries(), [])
+        self.supply("CMB0", "Battery", status="Full", capacity=100, charge_now=5881000,
+                    charge_full=5881000, charge_full_design=6000000, current_now=0,
+                    cycle_count=0, manufacturer="GDPT", model_name="CN6613-2S3P")
+        self.assertEqual(hardware_sysfs.system_batteries(), [{
+            "name": "CMB0", "manufacturer": "GDPT", "model": "CN6613-2S3P", "status": "full",
+            "capacity": 100, "health": 98, "cycles": None, "external": True, "runtime": None,
+        }])
+
+    def test_live_discharge_and_removal(self):
+        self.supply("AC", "Mains", online=0)
+        self.supply("mouse", "USB", scope="Device", online=1)
+        self.supply("a", "Battery", capacity=0, status="Discharging", charge_now=500,
+                    current_now=1000, cycle_count=4)
+        self.supply("b", "Battery", scope="System", present=1, status="Discharging",
+                    energy_now=4000, power_now=1000, energy_full=8000, energy_full_design=10000)
+        a, b = hardware_sysfs.system_batteries()
+        self.assertEqual((a["external"], a["capacity"], a["cycles"], a["runtime"]), (False, 0, 4, 1800))
+        self.assertEqual((b["capacity"], b["health"], b["runtime"]), (50, 80, 14400))
+        self.supply("USB-C", "USB", online=1)
+        self.supply("b", "Battery", present=0)
+        self.supply("a", "Battery", status="Not charging")
+        a, = hardware_sysfs.system_batteries()
+        self.assertTrue(a["external"])
+        self.assertEqual(a["status"], "idle")
+        self.assertIsNone(a["runtime"])
+
+    def test_live_payload_keeps_nut_and_negative_discharge_current(self):
+        self.supply("internal", "Battery", status="Discharging", charge_now=500,
+                    current_now=-1000, capacity=50)
+        ns = flask_functions("get_hardware_live_info")
+        ups = [{"name": "unrelated"}]
+        ns.update(get_ups_info=lambda: ups)
+        read = ns["get_hardware_live_info"]
+        self.assertEqual(read()["batteries"][0]["runtime"], 1800)
+        self.supply("internal", "Battery", status="Charging")
+        self.assertIsNone(read()["batteries"][0]["runtime"])
+        self.supply("internal", "Battery", present=0)
+        self.assertEqual(read()["batteries"], [])
+        self.assertEqual(read()["ups"], ups)
+
+    def test_unavailable_or_inconsistent_readings(self):
+        self.supply("AC", "Mains", online=0)
+        self.supply("PD", "USB_PD", online="bad")
+        self.supply("a", "Battery", status="Discharging", capacity=101, energy_now=123, current_now=12,
+                    energy_full=0, energy_full_design=0, cycle_count=-1)
+        a, = hardware_sysfs.system_batteries()
+        for key in ("capacity", "external", "cycles", "runtime", "health"):
+            self.assertIsNone(a[key])
+        self.supply("PD", "USB_PD", online=2)
+        self.supply("a", "Battery", power_now=1)
+        a, = hardware_sysfs.system_batteries()
+        self.assertTrue(a["external"])
+        self.assertIsNone(a["runtime"])
+        self.supply("a", "Battery", status="unexpected", capacity="9" * 5000)
+        a, = hardware_sysfs.system_batteries()
+        self.assertEqual(a["status"], "unknown")
+        self.assertIsNone(a["capacity"])
+
+
 class SensorsOutputTests(unittest.TestCase):
     def test_a_chip_name_with_a_colon_starts_its_own_chip(self):
         readings = [(chip, label) for chip, _a, label, _v in hardware_sysfs.iter_sensor_readings(PI_SENSORS)]

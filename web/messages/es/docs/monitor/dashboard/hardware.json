@@ -160,6 +160,7 @@
       "<strong>GPU</strong>: la potencia que informa una tarjeta gráfica a través de su driver, con el nombre de la tarjeta.",
       "<strong>Otros sensores</strong>: lecturas de potencia de otros dispositivos, cada una con el nombre de su chip."
     ],
+    "battery": "En los portátiles, Monitor lee las baterías internas directamente desde Linux. Muestra por separado la carga y el estado de la alimentación externa. La salud de la batería compara la capacidad de carga completa con la de diseño. La autonomía se estima a partir del ritmo de descarga actual. No hace falta configurar NUT.",
     "supplyImageAlt": "Consumo: 198 W totales por ACPI y dos fuentes de alimentación con estado OK y salida de 185 W y 5 W",
     "supplyImageCaption": "Placa de servidor con un único sensor de energía ACPI y PSUs duales reportadas a través de IPMI — la segunda PSU es la redundante, en idle a 5 W.",
     "cpuReadingAlt": "Sección Consumo de energía en una placa de consumo: ningún sensor mide la máquina completa, y la única lectura es el paquete de la CPU por Intel RAPL, 15,4 W",

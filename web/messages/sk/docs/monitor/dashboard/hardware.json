@@ -141,6 +141,7 @@
   "power": {
     "heading": "Spotreba energie",
     "subHeading": "(podmienečné)",
+    "battery": "Na notebookoch Monitor číta údaje o vstavaných batériách priamo z Linuxu. Stav nabitia a externého napájania zobrazuje oddelene. Zdravie batérie vyjadruje pomer kapacity pri plnom nabití k pôvodnej menovitej kapacite. Odhad výdrže vychádza z aktuálnej rýchlosti vybíjania. NUT netreba nastavovať.",
     "supplyImageAlt": "Spotreba: 198 W celkovo cez ACPI a dva zdroje so stavom OK a výstupom 185 W a 5 W",
     "supplyImageCaption": "Serverová doska s jedným snímačom ACPI a dvoma zdrojmi cez IPMI: druhý je redundantný, v pokoji na 5 W."
   },

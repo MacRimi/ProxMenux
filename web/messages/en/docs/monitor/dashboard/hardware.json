@@ -160,6 +160,7 @@
       "<strong>GPU</strong> — the power a graphics card reports through its driver, named after the card.",
       "<strong>Other sensors</strong> — power readings of other devices, each named by its chip."
     ],
+    "battery": "On laptops, Monitor reads the internal batteries directly from Linux. It shows charge and external power status separately. Battery health compares full capacity with design capacity. Runtime is an estimate based on the current discharge rate. No NUT setup is needed.",
     "supplyImageAlt": "Power Consumption section showing 198 W total draw via ACPI interface, plus a Power Supplies card with two PSUs both reporting OK (185 W and 5 W output)",
     "supplyImageCaption": "Server board with a single ACPI power sensor and dual PSUs reported through IPMI — the second PSU is the redundant one, idling at 5 W.",
     "cpuReadingAlt": "Power Consumption section on a consumer board: no sensor measures the machine as a whole, and the only reading is the CPU package from Intel RAPL at 15.4 W",

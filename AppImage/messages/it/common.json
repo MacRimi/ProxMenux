@@ -5713,6 +5713,21 @@
       "chipset": "Chipset",
       "pciDevice": "Dispositivo PCI"
     },
+    "battery": {
+      "title": "Batterie interne",
+      "charging": "In carica",
+      "discharging": "In scarica",
+      "full": "Carica completa",
+      "idle": "Non in carica",
+      "unknown": "Sconosciuto",
+      "external": "Alimentazione esterna",
+      "connected": "Collegata",
+      "disconnected": "Scollegata",
+      "remaining": "Autonomia stimata",
+      "minutes": "{count} min",
+      "health": "Stato di salute",
+      "cycles": "Cicli di carica"
+    },
     "power": {
       "scopes": {
         "system": {

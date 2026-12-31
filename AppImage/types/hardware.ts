@@ -430,6 +430,17 @@ export interface HardwareData {
   memory?: MemorySummary
   zram?: ZramMetrics
   temperatures?: Temperature[]
+  batteries?: {
+    name: string
+    manufacturer: string
+    model: string
+    status: "charging" | "discharging" | "full" | "idle" | "unknown"
+    capacity: number | null
+    external: boolean | null
+    runtime: number | null
+    health: number | null
+    cycles: number | null
+  }[]
   power_meter?: PowerMeter
   power_sources?: PowerSource[]
   supply_voltage?: SupplyVoltage | null

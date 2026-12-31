@@ -5864,6 +5864,21 @@
       "chipset": "Chipset",
       "pciDevice": "PCI zariadenie"
     },
+    "battery": {
+      "title": "Vstavané batérie",
+      "charging": "Nabíja sa",
+      "discharging": "Vybíja sa",
+      "full": "Plne nabitá",
+      "idle": "Nenabíja sa",
+      "unknown": "Neznámy stav",
+      "external": "Externé napájanie",
+      "connected": "Pripojené",
+      "disconnected": "Odpojené",
+      "remaining": "Odhad výdrže",
+      "minutes": "{count} min",
+      "health": "Zdravie batérie",
+      "cycles": "Nabíjacie cykly"
+    },
     "power": {
       "scopes": {
         "system": {

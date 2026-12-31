@@ -5713,6 +5713,21 @@
       "chipset": "Chipsatz",
       "pciDevice": "PCI-Gerät"
     },
+    "battery": {
+      "title": "Interne Akkus",
+      "charging": "Wird geladen",
+      "discharging": "Entlädt sich",
+      "full": "Voll",
+      "idle": "Wird nicht geladen",
+      "unknown": "Unbekannt",
+      "external": "Externe Stromversorgung",
+      "connected": "Angeschlossen",
+      "disconnected": "Getrennt",
+      "remaining": "Geschätzte Laufzeit",
+      "minutes": "{count} Min.",
+      "health": "Akkuzustand",
+      "cycles": "Ladezyklen"
+    },
     "power": {
       "scopes": {
         "system": {

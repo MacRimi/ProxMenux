@@ -5488,6 +5488,21 @@
       "overvoltage": "Sobretensión detectada",
       "description": "El hardware avisa cuando la tensión de alimentación sale de su rango seguro."
     },
+    "battery": {
+      "title": "Baterías internas",
+      "charging": "Cargando",
+      "discharging": "Descargando",
+      "full": "Carga completa",
+      "idle": "Sin cargar",
+      "unknown": "Desconocido",
+      "external": "Alimentación externa",
+      "connected": "Conectada",
+      "disconnected": "Desconectada",
+      "remaining": "Autonomía estimada",
+      "minutes": "{count} min",
+      "health": "Salud de la batería",
+      "cycles": "Ciclos de carga"
+    },
     "power": {
       "noWholeMachine": "Ningún sensor mide este equipo completo. Cada valor indica qué cubre.",
       "scopes": {

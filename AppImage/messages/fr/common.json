@@ -5713,6 +5713,21 @@
       "chipset": "Jeu de puces",
       "pciDevice": "Périphérique PCI"
     },
+    "battery": {
+      "title": "Batteries internes",
+      "charging": "En charge",
+      "discharging": "En décharge",
+      "full": "Charge complète",
+      "idle": "Pas en charge",
+      "unknown": "Inconnu",
+      "external": "Alimentation externe",
+      "connected": "Branchée",
+      "disconnected": "Débranchée",
+      "remaining": "Autonomie estimée",
+      "minutes": "{count} min",
+      "health": "État de santé",
+      "cycles": "Cycles de charge"
+    },
     "power": {
       "scopes": {
         "system": {

@@ -5713,6 +5713,21 @@
       "chipset": "Chipset",
       "pciDevice": "PCI-enhet"
     },
+    "battery": {
+      "title": "Inbyggda batterier",
+      "charging": "Laddas",
+      "discharging": "Laddas ur",
+      "full": "Fulladdat",
+      "idle": "Laddas inte",
+      "unknown": "Okänd",
+      "external": "Extern strömförsörjning",
+      "connected": "Ansluten",
+      "disconnected": "Frånkopplad",
+      "remaining": "Beräknad drifttid",
+      "minutes": "{count} min",
+      "health": "Batterihälsa",
+      "cycles": "Laddningscykler"
+    },
     "power": {
       "scopes": {
         "system": {

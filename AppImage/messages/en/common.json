@@ -5797,6 +5797,21 @@
       "overvoltage": "Overvoltage detected",
       "description": "The hardware reports when the supply voltage falls outside its safe range."
     },
+    "battery": {
+      "title": "Internal batteries",
+      "charging": "Charging",
+      "discharging": "Discharging",
+      "full": "Full",
+      "idle": "Not charging",
+      "unknown": "Unknown",
+      "external": "External power",
+      "connected": "Connected",
+      "disconnected": "Disconnected",
+      "remaining": "Estimated runtime",
+      "minutes": "{count} min",
+      "health": "Battery health",
+      "cycles": "Charge cycles"
+    },
     "power": {
       "noWholeMachine": "No sensor measures this machine as a whole. Each value below says what it covers.",
       "scopes": {

@@ -141,6 +141,7 @@
   "power": {
     "heading": "Consommation d'énergie",
     "subHeading": "(conditionnel)",
+    "battery": "Sur les ordinateurs portables, Monitor lit les données des batteries internes directement sous Linux. Il affiche séparément le niveau de charge et l’état de l’alimentation externe. L’état de santé compare la capacité à pleine charge à la capacité nominale. L’autonomie est estimée à partir du débit de décharge actuel. Aucune configuration de NUT n’est nécessaire.",
     "supplyImageAlt": "Consommation : 198 W au total via ACPI et deux alimentations à l'état OK, délivrant 185 W et 5 W",
     "supplyImageCaption": "Carte serveur avec un capteur de puissance ACPI unique et deux PSU signalés par IPMI — le deuxième PSU est le redondant, au ralenti à 5 W."
   },

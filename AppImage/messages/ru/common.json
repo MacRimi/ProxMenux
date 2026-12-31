@@ -5866,6 +5866,21 @@
       "chipset": "Чипсет",
       "pciDevice": "PCI-устройство"
     },
+    "battery": {
+      "title": "Встроенные аккумуляторы",
+      "charging": "Заряжается",
+      "discharging": "Разряжается",
+      "full": "Полный заряд",
+      "idle": "Не заряжается",
+      "unknown": "Неизвестно",
+      "external": "Внешнее питание",
+      "connected": "Подключено",
+      "disconnected": "Отключено",
+      "remaining": "Оставшееся время",
+      "minutes": "{count} мин",
+      "health": "Состояние аккумулятора",
+      "cycles": "Циклы зарядки"
+    },
     "power": {
       "scopes": {
         "system": {
