@@ -5,8 +5,9 @@ const moduleScope = {exports:{}};
 vm.runInNewContext(compile(read('lib/script-completion.ts')), moduleScope);
 const completion = moduleScope.exports;
 const source = ts.createSourceFile('modal.tsx', read('components/script-terminal-modal.tsx'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
-const handlers = []; let messageCallback,reconnectCallback;
+const handlers = []; let messageCallback,reconnectCallback,onOpen;
 function walk(node) {
+  if (ts.isBinaryExpression(node) && node.left.getText(source) === 'ws.onopen') onOpen = node.right;
   if (ts.isBinaryExpression(node) && node.left.getText(source) === 'ws.onmessage') handlers.push(node.right);
   if (ts.isVariableDeclaration(node) && node.name.getText(source) === 'getCompletionMessage') messageCallback = node.initializer.arguments[0];
   if (ts.isVariableDeclaration(node) && node.name.getText(source) === 'attemptReconnect') reconnectCallback = node.initializer.arguments[0];
@@ -63,10 +64,24 @@ for (const handler of handlers) for (const locale of ['en','sk']) for (const fra
     assert.ok(!f.writes.join('').includes(f.t('scriptTerminal.cancelled')));scenarios++;
   }
 }
+// The initial socket carries the reviewed IDs separately from the script environment.
+for (const queued of [true,false]) {
+  const params=queued?{KIND:'oci-queue',ITEM:'custom:first,unattended:third'}:{KIND:'oci',ITEM:'first'};
+  const sent=[];
+  executable(onOpen,source,{
+    ws:{send:value=>sent.push(JSON.parse(value))}, setConnectionStatus(){}, keepAliveIntervalRef:{current:null},
+    setInterval(){}, setTimeout(){}, backgroundUpdate:undefined, scriptPath:'catalog/run_item.sh',
+    paramsRef:{current:params}, queueIds:[8,3],
+  })();
+  assert.deepEqual(sent,[{script_path:'catalog/run_item.sh',params,...(queued && {queue_prompts:true,queue_ids:[8,3]})}]);
+}
 // Queue prompts are private binary status frames, never text from the PTY.
 for(const locale of Object.keys(catalogs)) {
   const f=fixture(handlers[1],locale,true,{KIND:'oci-queue',ITEM:'unattended:third,custom:first,custom:second'});
   const show=n=>f.receive({data:Uint8Array.of(n).buffer});
+  const stale=fixture(handlers[1],locale,true,{KIND:'oci-queue',ITEM:'custom:first'});
+  stale.receive({data:JSON.stringify({type:'error',code:'queue_changed',message:'Invalid installation queue'})});
+  assert.ok(stale.writes.join('').includes(stale.t('catalog.later.changed')));
   f.receive({data:'1'});
   assert.equal(f.state.prompt,undefined);
   show(1); assert.ok(f.state.prompt.includes('first'));

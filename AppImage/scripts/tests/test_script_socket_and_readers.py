@@ -3,6 +3,7 @@ read-only account sees of a guest.
 
 The functions are read from the modules as written and run in a small scope,
 so these tests need neither a Proxmox host nor the whole Monitor."""
+import json
 import os
 from pathlib import Path
 import re
@@ -44,6 +45,51 @@ class ScriptParameters(unittest.TestCase):
                       "custom:a,", "custom:-bad", "cs:one", ",".join(["custom:x"] * 51)):
             with self.assertRaises(ValueError):
                 need(value)
+
+    def test_queue_replacement_between_review_and_socket_open(self):
+        import catalog_collections as collections
+
+        # Stop just before opening a log or a terminal, without touching host scripts.
+        files = mock.Mock()
+        files.mkstemp.side_effect = StopIteration
+        route = functions(TERMINAL, "script_websocket", json=json, tempfile=files, **self.t)
+        route["_ws_granted"] = lambda account: ({"execute"}, "local:alice")
+        paths = mock.Mock(wraps=os.path)
+        paths.realpath.side_effect = lambda path: path
+        paths.exists.return_value = True
+        route["os"] = types.SimpleNamespace(path=paths)
+        ws = mock.Mock()
+        message = {"script_path": "/usr/local/share/proxmenux/scripts/catalog/run_item.sh",
+                   "params": {"KIND": "oci-queue", "ITEM": "custom:first,unattended:next"}}
+
+        def accepted():
+            ws.receive.return_value = json.dumps(message)
+            with self.assertRaises(StopIteration):
+                route["script_websocket"](ws, "test")
+
+        with tempfile.TemporaryDirectory() as root, mock.patch.object(collections, "DB_PATH", root + "/db"):
+            with collections._connection() as db:
+                add = "INSERT INTO catalog_install_later(owner, item_key, mode) VALUES ('local:alice', ?, ?)"
+                db.executemany(add, [("oci:first", "custom"), ("oci:next", "unattended")])
+            accepted()  # A browser from before queue_ids.
+            message["queue_ids"] = [1, 2]
+            accepted()
+            collections.update_install_queue("local:alice", {"remove": 2})
+            with collections._connection() as db:
+                db.execute(add, ("oci:next", "unattended"))
+            files.reset_mock()
+            files.mkstemp.side_effect = AssertionError("A stale queue reached terminal setup")
+            for stale in ([1, 2], [3, 1], [1], [1, 3, 4], [True, 3], [1, 3.0], None, "1,3"):
+                message["queue_ids"] = stale
+                ws.receive.return_value = json.dumps(message)
+                ws.send.reset_mock()
+                route["script_websocket"](ws, "test")
+                ws.send.assert_called_once()
+                self.assertEqual(json.loads(ws.send.call_args.args[0])["code"], "queue_changed")
+                files.mkstemp.assert_not_called()
+            files.mkstemp.side_effect = StopIteration
+            message["queue_ids"] = [1, 3]
+            accepted()
 
     def test_each_script_takes_only_its_own_parameters(self):
         clean = self.t["_script_params"]("oci/manage_instance.sh",

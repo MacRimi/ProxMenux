@@ -38,6 +38,7 @@ interface ScriptTerminalModalProps {
   headerAction?: React.ReactNode
   scriptName?: string
   params?: Record<string, string>
+  queueIds?: number[]
   completedSuccessfullyMessage?: string
   completedWithErrorMessage?: (exitCode: number) => string
   cancelledExitCode?: number
@@ -59,6 +60,7 @@ export function ScriptTerminalModal({
   headerAction,
   description,
   params = { EXECUTION_MODE: "web" },
+  queueIds,
   completedSuccessfullyMessage,
   completedWithErrorMessage,
   cancelledExitCode,
@@ -412,7 +414,7 @@ export function ScriptTerminalModal({
       } : {
         script_path: scriptPath,
         params: paramsRef.current,
-        ...(paramsRef.current.KIND === "oci-queue" && { queue_prompts: true }),
+        ...(paramsRef.current.KIND === "oci-queue" && { queue_prompts: true, queue_ids: queueIds }),
         ...(backgroundUpdate ? { resume: backgroundUpdate.resume,
           vmid: backgroundUpdate.vmid, offset: outputOffsetRef.current } : {}),
       }
@@ -517,7 +519,8 @@ export function ScriptTerminalModal({
         }
 
         if (msg.type === "error") {
-          term.writeln(`\x1b[31m${msg.message}\x1b[0m`)
+          const reason = msg.code === "queue_changed" ? t("catalog.later.changed") : msg.message
+          term.writeln(`\x1b[31m${reason}\x1b[0m`)
           return
         }
         if (msg.type === "script_complete") {
