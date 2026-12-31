@@ -3,6 +3,7 @@ running, and its registration can be finished later: without the downloaded
 images, without touching a container, and with what was changed in Proxmox
 since then still seen as a change made in Proxmox."""
 import json
+import os
 from pathlib import Path
 import sys
 import tempfile
@@ -34,13 +35,15 @@ class InterruptedRegistration(unittest.TestCase):
         self.root = Path(folder.name) / "instances"
         self.live = {vmid: config(vmid) for vmid in IDS}
         self.commands = []
+        self.process_start_times = {}
         for vmid in IDS:
             instances.write(instances.location(self.root, vmid), {
                 "schema_version": 1, "vmid": vmid, "installation_id": IDS[vmid], "status": "assembling",
                 "template": {"id": f"image-{vmid}"}, "deployment": {"vmid": vmid, "stack_managed": True},
                 "observed": {"config": self.live[vmid].decode(), "image": IMAGE,
                              "archive_path": f"/absent/{vmid}.tar", "resolved_registry_digest": DIGEST}})
-        for stub in (patch.object(instances, "command", side_effect=self.command),
+        for stub in (patch("oci_operation_notice._start_time", side_effect=self.process_start_times.get),
+                     patch.object(instances, "command", side_effect=self.command),
                      patch.object(instances, "ROOT", self.root),
                      patch.object(instances, "capture_sources", return_value=None),
                      patch.object(instances, "capture_gpu_devices", return_value=None),
@@ -58,11 +61,14 @@ class InterruptedRegistration(unittest.TestCase):
             return b"{}"
         raise AssertionError(args)
 
-    def interrupt(self, native=False, configs=True):
+    def save_assembly(self, native=False, configs=True, *, installer_running=False):
         services = [{"name": f"s{vmid}", "vmid": vmid,
                      "deployment": {"vmid": vmid, **({"native_config": self.live[vmid].decode()} if native else {})}}
                     for vmid in IDS]
+        self.process_start_times[os.getpid()] = 12345
         instances.save_assembly(self.root, MAIN, {"id": "image-stack"}, {"hostname": "app"}, services)
+        if not installer_running:
+            self.process_start_times.clear()
         path = self.journal
         if not configs:
             value = json.loads(path.read_text())
@@ -74,7 +80,7 @@ class InterruptedRegistration(unittest.TestCase):
         return self.root / str(MAIN) / "stack-assembly.json"
 
     def test_it_is_finished_without_the_images_and_without_touching_a_container(self):
-        self.interrupt()
+        self.save_assembly()
         self.commands.clear()
         self.assertEqual(sorted(management.finish_registrations(ROOT)), [MAIN, CHILD])
         self.assertFalse(self.journal.exists())
@@ -91,7 +97,7 @@ class InterruptedRegistration(unittest.TestCase):
         for options in ({}, {"native": True, "configs": False}):
             with self.subTest(**options):
                 self.setUp()
-                self.interrupt(**options)
+                self.save_assembly(**options)
                 self.live[MAIN] = config(MAIN, memory=4096, extra="mp0: /srv/photos,mp=/photos\n")
                 management.finish_registrations(ROOT)
                 record = instances.read(self.root, MAIN)
@@ -99,14 +105,14 @@ class InterruptedRegistration(unittest.TestCase):
                 self.assertEqual(instances.changed_settings(instances.read(self.root, CHILD), self.live[CHILD]), [])
 
     def test_an_older_journal_without_configurations_keeps_the_changes_too(self):
-        self.interrupt(configs=False)
+        self.save_assembly(configs=False)
         # The address leg is of the installer; the rest came later in Proxmox.
         self.live[MAIN] = config(MAIN, memory=4096, extra="net1: name=lan0,bridge=vmbr0\nmp0: /srv/photos,mp=/photos\n")
         management.finish_registrations(ROOT)
         self.assertEqual(instances.changed_settings(instances.read(self.root, MAIN), self.live[MAIN]), ["memory", "mp0"])
 
     def test_a_journal_left_after_the_last_record_is_only_removed(self):
-        self.interrupt()
+        self.save_assembly()
         journal = self.journal.read_text()
         management.finish_registrations(ROOT)
         record = instances.read(self.root, MAIN)
@@ -119,13 +125,13 @@ class InterruptedRegistration(unittest.TestCase):
         self.assertEqual(instances.read(self.root, MAIN), record)
 
     def test_one_its_installer_is_still_saving_is_not_interrupted(self):
-        self.interrupt()
-        with patch("oci_operation_notice.alive", return_value=True):
-            self.assertIsNone(instances.interrupted_assembly(self.root, CHILD))
+        self.save_assembly(installer_running=True)
+        self.assertIsNone(instances.interrupted_assembly(self.root, CHILD))
+        self.process_start_times.clear()
         self.assertEqual(instances.interrupted_assembly(self.root, CHILD), MAIN)
 
     def test_one_finished_while_waiting_for_the_registry_is_done(self):
-        self.interrupt()
+        self.save_assembly()
         with patch.object(instances, "interrupted_assembly", side_effect=[MAIN, None]), \
                 patch.object(instances, "resume_assembly") as resume:
             self.assertIs(management._finish_registration(ROOT, Mock(), CHILD), True)
@@ -138,7 +144,7 @@ class InterruptedRegistration(unittest.TestCase):
         self.assertIsNone(instances._saved_image(record, f"/absent/{MAIN}.tar", "sha256:" + "c" * 64))
 
     def test_a_replaced_container_keeps_the_registration_pending(self):
-        self.interrupt()
+        self.save_assembly()
         self.live[CHILD] = config(CHILD, identity=FOREIGN)
         self.assertEqual(management.finish_registrations(ROOT), [])
         self.assertTrue(self.journal.exists())
@@ -148,7 +154,7 @@ class InterruptedRegistration(unittest.TestCase):
         self.assertIn("could not be finished", ui.message.call_args.args[0])
 
     def test_the_action_of_the_monitor_finishes_it_from_any_member(self):
-        self.interrupt()
+        self.save_assembly()
         self.assertEqual(instances.interrupted_assembly(self.root, CHILD), MAIN)
         ui = Mock(unattended=False)
         with patch("proxmenux_oci.ui.interactive_ui", return_value=ui), \
