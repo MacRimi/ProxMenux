@@ -14,6 +14,7 @@ import { Input } from "./ui/input"
 import { Label } from "./ui/label"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./ui/tabs"
 import { fetchApi } from "@/lib/api-config"
+import { readGuestFirewall } from "@/lib/guest-firewall-read"
 import { useT } from "@/lib/i18n/provider"
 
 type Section = "status" | "rules" | "log"
@@ -77,7 +78,7 @@ const ruleActions = {
   delete: { label: "deleteRule", title: "confirmDeleteRule", success: "ruleDeleted" },
   move: { label: "moveRule", title: "confirmMoveRule", success: "ruleMoved" },
 }
-type ReadError = "guestChanged" | "denied" | "readError"
+type ReadError = "guestChanged" | "denied" | "readError" | "readTimeout"
 type Reading<T> = { data?: T; error?: ReadError; loading: boolean }
 
 const scope = "vmLxc.firewall"
@@ -106,7 +107,9 @@ function useFirewallRead<T>(guest: Guest, section: Section | "rule-options", act
     readRequest.current = controller
     const query = new URLSearchParams({ node, type })
     setReading(previous => ({ data: previous.data, loading: true }))
-    fetchApi<Guest & T>(`/api/vms/${vmid}/firewall/${section}?${query}`, { signal: controller.signal })
+    readGuestFirewall<Guest & T>(section, `/api/vms/${vmid}/firewall/${section}?${query}`, controller, () => {
+      setReading(previous => ({ data: previous.data, error: "readTimeout", loading: false }))
+    })
       .then(data => {
         if (controller.signal.aborted) return
         if (data?.vmid !== vmid || data.node !== node || data.type !== type) {
@@ -646,7 +649,7 @@ export function GuestFirewallPanel({ guest, onClusterFirewall }: { guest: Guest;
       <p role={ruleOptions.error ? "alert" : "status"}>{t(`${scope}.${ruleOptions.error ?? "reading"}`)}</p>
       <div className="flex flex-wrap gap-2">
         <Button size="sm" variant="outline" onClick={() => setRuleForm(undefined)}>{t("actions.cancel")}</Button>
-        {ruleOptions.error === "readError" &&
+        {(ruleOptions.error === "readError" || ruleOptions.error === "readTimeout") &&
           <Button size="sm" variant="outline" onClick={ruleOptions.refresh}>{t(`${scope}.refresh`)}</Button>}
       </div>
     </div>

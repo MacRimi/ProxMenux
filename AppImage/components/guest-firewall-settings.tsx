@@ -9,6 +9,7 @@ import { Button } from "./ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "./ui/dialog"
 import { Switch } from "./ui/switch"
 import { fetchApi } from "@/lib/api-config"
+import { readGuestFirewall } from "@/lib/guest-firewall-read"
 import { useT } from "@/lib/i18n/provider"
 
 export type FirewallGuest = { vmid: number; node: string; type: string }
@@ -76,7 +77,9 @@ export function GuestFirewallSettings({ guest, missingPrerequisite, onClose, onS
   useEffect(() => {
     const controller = new AbortController()
     const query = new URLSearchParams({ node, type })
-    fetchApi<Snapshot>(`${url}?${query}`, { signal: controller.signal }).then(data => {
+    readGuestFirewall<Snapshot>("settings", `${url}?${query}`, controller, () => {
+      setError("readTimeout")
+    }).then(data => {
       if (controller.signal.aborted) return
       if (data?.vmid !== vmid || data.node !== node || data.type !== type) {
         setError("guestChanged")

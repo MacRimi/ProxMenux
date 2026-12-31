@@ -1704,6 +1704,31 @@ async function verifyFilesPage() {
   console.log("LXC file explorer: explicit running container, tab selection and scroll, inactive draft guard, discard, refresh and denied deep link")
 }
 
+// Hold one GET even after it is aborted. Expire only its own deadline,
+// then deliver a stale guest identity that must not replace the retry.
+async function expireFirewallRead(section, seconds, trigger) {
+  await evaluate(`(() => {
+    const fetch = window.fetch, timer = window.setTimeout
+    const held = window.heldFirewall = {}
+    window.setTimeout = (fn, ms, ...args) => timer(fn, ms === ${seconds}000 ? 50 : ms, ...args)
+    window.fetch = (url, options) => {
+      if (!String(url).includes('/firewall/${section}?') || (options.method ?? 'GET') !== 'GET') return fetch(url, options)
+      window.fetch = fetch
+      window.setTimeout = timer
+      held.signal = options.signal
+      return new Promise(resolve => { held.finish = () => resolve(Response.json({ vmid: 901 })) })
+    }
+  })()`)
+  await trigger()
+  await waitFor("document.body.innerText.includes('Firewall data did not arrive in time.')")
+  assert.equal(await evaluate("window.heldFirewall.signal.aborted"), true)
+  return async () => {
+    await evaluate(`window.heldFirewall.finish(); delete window.heldFirewall
+      new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))`, { awaitPromise: true })
+    assert.equal(await evaluate("/This guest moved or changed|The target guest changed/.test(document.body.innerText)"), false)
+  }
+}
+
 async function verifyGuestFirewall() {
   const button = label => `[...${firewallDialog}.querySelectorAll('button')].find(el=>el.textContent.trim()===${JSON.stringify(label)})`
   await click(labelled("View details for demo-running-vm"))
@@ -1712,8 +1737,10 @@ async function verifyGuestFirewall() {
   assert.deepEqual(firewallRequests, [], "Firewall must be lazy")
   await waitFor(`${firewallDialog}.getAnimations().length === 0`)
   const vmFrame = await guestDetailFrame()
-  await click(labelled("Firewall"))
+  const lateStatus = await expireFirewallRead("status", 45, () => click(labelled("Firewall")))
+  await click(button("Refresh"))
   await waitFor(firewallText("Firewall on some interfaces"))
+  await lateStatus()
   await waitFor(firewallText("Pending change · firewall On"))
   await waitFor(`${firewallDialog}.getAnimations().length === 0`)
   assert.deepEqual(await guestDetailFrame(), vmFrame, "Opening Firewall must keep the entire VM detail frame")
@@ -1736,10 +1763,16 @@ async function verifyGuestFirewall() {
   assert.equal(await evaluate(`Boolean(${button("Add rule")})`), false)
   assert.deepEqual(firewallWrites, [])
   firewallEditor = true
+  const lateRules = await expireFirewallRead("rules", 35, () => click(button("Refresh")))
+  assert.ok(await evaluate(firewallText("Showing the last successful reading.")))
+  assert.ok(await evaluate(firewallText("web-access")))
   await click(button("Refresh"))
   await waitFor(`Boolean(${button("Add rule")})`)
-  await click(button("Add rule"))
+  await lateRules()
+  const lateOptions = await expireFirewallRead("rule-options", 55, () => click(button("Add rule")))
+  await click(`[...(${firewallPanel}).querySelectorAll('button')].find(el => el.textContent.trim() === 'Refresh')`)
   await waitFor(firewallText("Proxmox adds an enabled rule"))
+  await lateOptions()
   assert.equal(await evaluate(`${button("Add rule")}.disabled`), true)
   await click(button("HTTPS"))
   const chooseRuleLogLevel = async level => {
@@ -2012,6 +2045,8 @@ async function verifyGuestFirewall() {
   await waitFor(firewallText("Default policies do not log."))
   assert.deepEqual(await firewallGeometry(), geometry)
   assert.equal(await evaluate(firewallText("Proxmox matches records by VMID.")), false)
+  const lateLog = await expireFirewallRead("log", 35, () => click(button("Refresh")))
+  assert.ok(await evaluate(firewallText("Showing the last successful reading.")))
   firewallLogReply = 502
   await click(button("Refresh"))
   await waitFor(firewallText("Could not read firewall data from Proxmox."))
@@ -2020,6 +2055,7 @@ async function verifyGuestFirewall() {
   firewallHasLogs = true
   await click(button("Refresh"))
   await waitFor(firewallText("DROP firewall sample 70"))
+  await lateLog()
   assert.ok(await evaluate(firewallText("Proxmox matches records by VMID.")))
   const levelFilter = `[...document.querySelectorAll('button[aria-haspopup=menu]')].find(item => item.textContent.startsWith('Filter by log level'))`
   const logLevelOption = label => `[...document.querySelectorAll('[role=menuitemcheckbox]')].find(item => item.textContent.trim() === ${JSON.stringify(label)})`
@@ -2422,8 +2458,10 @@ async function verifyGuestFirewallObjects() {
   })()`)
   const open = button("Aliases and IP sets", firewallDialog)
   await waitFor(`Boolean(${open})`)
-  await click(open)
+  const lateObjects = await expireFirewallRead("objects", 55, () => click(open))
+  await click(button("Refresh"))
   await waitFor(`Boolean(${button("Add alias")})`)
+  await lateObjects()
   await resizeFirewallViewport(320, 740)
   await waitFor(`${dialog}.getAnimations().length === 0`)
   assert.ok(await evaluate(`${dialog}.scrollWidth <= ${dialog}.clientWidth + 1`))
@@ -2473,9 +2511,11 @@ async function verifyGuestFirewallSettings() {
   await waitFor(firewallText("No network interfaces are configured."))
   assert.equal(await evaluate(`Boolean(${button("Add network interface")})`), false)
   assert.deepEqual(firewallSettingsRequests, [])
-  await click(button("Configure firewall"))
+  const lateSettings = await expireFirewallRead("settings", 55, () => click(button("Configure firewall")))
+  await click(button("Refresh", settings))
   await waitFor(title("Configure firewall"))
   await waitFor(`Boolean(${settings}?.querySelector('[role=switch]'))`)
+  await lateSettings()
   assert.equal(await evaluate(`${button("Save", settings)}.disabled`), true)
   await click(`${settings}.querySelector('[role=switch]')`)
   assert.deepEqual(await evaluate(switchStates), [["true", "On"]])

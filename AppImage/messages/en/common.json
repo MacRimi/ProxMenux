@@ -2359,6 +2359,7 @@
       "guestChanged": "This guest moved or changed. Close its details and open it again from the list.",
       "denied": "You do not have permission to read these firewall data.",
       "readError": "Could not read firewall data from Proxmox.",
+      "readTimeout": "Firewall data did not arrive in time. Refresh to try again.",
       "stale": "Showing the last successful reading.",
       "configurationHint": "Coverage reflects Proxmox settings and the node service. A network test verifies packet filtering.",
       "cluster": "Firewall in the cluster",

@@ -2023,6 +2023,7 @@
       "guestChanged": "Esta VM o este LXC se ha movido o ha cambiado. Cierra los detalles y vuelve a abrirlos desde la lista.",
       "denied": "No tienes permiso para leer estos datos del firewall.",
       "readError": "No se pudieron leer los datos del firewall de Proxmox.",
+      "readTimeout": "Se agotó el tiempo de espera al consultar el firewall. Pulsa «Recargar» para volver a intentarlo.",
       "stale": "Muestra la última lectura exitosa.",
       "configurationHint": "La cobertura refleja la configuración de Proxmox y el servicio del nodo. Una prueba de red verifica el filtrado de paquetes.",
       "cluster": "Firewall en el clúster",

@@ -1870,6 +1870,7 @@
       "guestChanged": "Dieser Gast ist umgezogen oder hat sich geändert. Schließen Sie die Details und öffnen Sie sie erneut aus der Liste.",
       "denied": "Sie sind nicht berechtigt, diese Firewall-Daten zu lesen.",
       "readError": "Firewall-Daten von Proxmox konnten nicht gelesen werden.",
+      "readTimeout": "Zeitüberschreitung beim Abrufen der Firewall-Daten. Klicke auf „Aktualisieren“, um es erneut zu versuchen.",
       "stale": "Zeigt die letzte erfolgreiche Lesung an.",
       "configurationHint": "Die Abdeckung spiegelt die Proxmox-Einstellungen und den Knotendienst wider. Ein Netzwerktest überprüft die Paketfilterung.",
       "cluster": "Firewall im Cluster",
