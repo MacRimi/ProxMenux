@@ -326,8 +326,8 @@ class UpdateDecides(unittest.TestCase):
                 journal.write_text(json.dumps({"phase": "replacing", "stop_intent": True}))
                 self.assertIsNone(stack_native.failure_summary(False))
             source = (ROOT / "remote/oci_stack_native.py").read_text()
-            self.assertIn("if failure_summary(args.recover) == 'not-modified' and isinstance(error, member_tx.SnapshotsPresent):",
-                          source)
+            self.assertIn("if failure_summary(args.recover) == 'not-modified':\n"
+                          "            member_tx.report_skipped(error)", source)
 
     def test_a_change_applied_in_place_keeps_the_container_and_its_snapshots(self):
         record = {"vmid": 120}

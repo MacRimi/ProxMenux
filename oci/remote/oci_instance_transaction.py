@@ -259,7 +259,8 @@ def journal_phase():
 
 def report_result(outcome):
     """Tell the caller that asked for it (OCI_RESULT_FILE) how the run ended:
-    busy, updates-blocked, snapshots, up-to-date, not-modified or restored."""
+    busy, updates-blocked, snapshots, host-sources, up-to-date, not-modified
+    or restored."""
     path = os.environ.get('OCI_RESULT_FILE')
     if path:
         try:
@@ -276,6 +277,15 @@ def failure_result():
     if outcome:
         report_result(outcome)
     return outcome
+
+
+def report_skipped(error):
+    """The reason of an operation that changed nothing because it needs a
+    person, when it is one a scheduled run tells apart."""
+    if isinstance(error, SnapshotsPresent):
+        report_result('snapshots')
+    elif isinstance(error, host_mounts.SourceChanged):
+        report_result('host-sources')
 
 
 def recovery_hint(after_recovery=False):
@@ -2110,9 +2120,18 @@ def freeze_host_sources(record, candidate, acknowledge_external_data, files=()):
         raise ValueError(translate('Host data is not restored by the backup; confirm it with --acknowledge-external-data'))
     baseline = record['observed'].get('host_bind_sources', {})
     original = {p: host_mounts.validate_source(p, declared=p in declared) for p in old}
+    # One the change takes away is not compared: it is how to leave a share
+    # that is no longer there.
+    changed = None
     for source, previous in baseline.items():
-        if source in original and not host_mounts.same_source(previous, original[source]):
-            raise ValueError(translate('A shared source does not match its recorded identity'))
+        if source in original and source in wanted:
+            try:
+                host_mounts.refuse_changed(source, previous, original[source])
+            except host_mounts.SourceChanged as error:
+                changed = changed or error
+    # Only once every other share is known to be mounted.
+    if changed:
+        raise changed
     desired = {p: original[p] if p in original else
                host_mounts.validate_source(p, allow_missing=m.get('create_if_missing') is True, declared=p in declared)
                for p, m in wanted.items()}
@@ -3817,7 +3836,7 @@ def complete_recovery(root, journal, state):
     show = not state.get('coordinated')
     if show:
         msg_info(translate('Checking the restored installation...'))
-    host_mounts.verify_sources(state.get('original_host_sources', {}))
+    host_mounts.verify_sources(host_mounts.original_sources(state))
     gpu_devices.verify(state.get('original_gpu_devices', {}))
     config = owned(vmid, state['record']['installation_id'])
     record = restored_record(state, config)
@@ -3864,8 +3883,9 @@ def complete_recovery(root, journal, state):
     restored['observed'] = instances.observe(vmid, restored['installation_id'],
         restored['observed']['archive_path'], restored['observed']['resolved_registry_digest'],
         restored['observed']['image'])
-    host_mounts.verify_sources(state.get('original_host_sources', {}))
-    host_mounts.verify_observation(state.get('original_host_sources', {}), restored['observed'])
+    host_mounts.verify_sources(host_mounts.original_sources(state))
+    host_mounts.verify_observation(host_mounts.original_sources(state), restored['observed'])
+    host_mounts.keep_recorded(record['observed'], restored['observed'])
     gpu_devices.verify_observation(state.get('original_gpu_devices', {}), restored['observed'])
     restored['recovered_transaction'] = state['id']
     instances.write(instances.location(root, vmid), restored)
@@ -4161,7 +4181,7 @@ def recover(root, journal):
     if (record.get('transaction_id') != state['id'] or record.get('pending_transaction') != str(journal)
             or record['installation_id'] != state['record']['installation_id']):
         raise ValueError(translate('The record does not belong to this operation'))
-    host_mounts.verify_sources(state.get('original_host_sources', {}))
+    host_mounts.verify_sources(host_mounts.original_sources(state))
     gpu_devices.verify(state.get('original_gpu_devices', {}))
     current_path = Path(f'/etc/pve/lxc/{vmid}.conf')
     resources = json.loads(run('pvesh', 'get', '/cluster/resources', '--type', 'vm', '--output-format', 'json'))
@@ -4300,7 +4320,7 @@ def recover(root, journal):
                 run('pct', 'move-volume', str(vmid), mount['key'], '--target-vmid', str(stage), '--target-volume', key)
                 used.add(key)
         checkpoint(journal, state, 'restoring-backup')
-        host_mounts.verify_sources(state.get('original_host_sources', {}))
+        host_mounts.verify_sources(host_mounts.original_sources(state))
         if current_path.exists():
             # The journal and the backup were verified above, and the container
             # still belongs to the installation being recovered.

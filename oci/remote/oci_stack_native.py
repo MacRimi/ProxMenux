@@ -1346,6 +1346,7 @@ class NativeAdapter:
                 record['observed'] = instances.observe(vmid, record['installation_id'],
                     original['observed']['archive_path'], original['observed']['resolved_registry_digest'],
                     original['observed']['image'])
+                member_tx.host_mounts.keep_recorded(original['observed'], record['observed'])
             if self.keep_current and record['observed']['config_sha256'] != sha(config):
                 raise ValueError(translate('The configuration evidence does not match'))
             if self.replays(vmid):
@@ -1716,9 +1717,10 @@ def main():
         # An error that started an automatic recovery was already shown before it.
         if not getattr(error, 'oci_reported', False):
             member_tx.report_error(error, f'stack-{args.vmid}')
-        # Skipped for its snapshots only when no member was stopped or changed.
-        if failure_summary(args.recover) == 'not-modified' and isinstance(error, member_tx.SnapshotsPresent):
-            member_tx.report_result('snapshots')
+        # Skipped for its snapshots, or for a shared directory a person has to
+        # accept, only when no member was stopped or changed.
+        if failure_summary(args.recover) == 'not-modified':
+            member_tx.report_skipped(error)
         return 1
 
 

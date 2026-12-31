@@ -529,7 +529,7 @@ class RegistrationTests(unittest.TestCase):
         application = record(119, APP, stack_member={"stack_id": APP, "primary_vmid": 119, "name": "application"})
         plan = {"restored": [entry(119, APP, application), entry(120, DB, database)]}
 
-        def refuse(_root, vmid):
+        def refuse(_root, vmid, restored=False):
             if vmid == 120:
                 raise ValueError("cannot be updated")
 

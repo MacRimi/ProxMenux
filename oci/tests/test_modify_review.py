@@ -64,7 +64,7 @@ class FallbackTests(unittest.TestCase):
                 with patch.object(instances,'ROOT',root),patch.object(instances,'locked',return_value=contextlib.nullcontext()), \
                         patch.object(instances,'command',return_value=config), \
                         patch.object(transaction,'external_changes',return_value={}),patch.object(transaction,'preflight'), \
-                        patch.object(transaction,'is_file_bind',side_effect=lambda m:m.get('source')=='/host/file'), \
+                        patch.object(transaction,'is_file_bind',side_effect=lambda m,files=():m.get('source')=='/host/file'), \
                         patch.object(native,'apply',side_effect=AssertionError('partial native apply')), \
                         patch.object(update,'resolve_archive',return_value=(Path('/cached.tar'),'sha256:resolved')) as resolve, \
                         patch.object(transaction,'apply') as recreate, \

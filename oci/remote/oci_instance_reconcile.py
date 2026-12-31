@@ -442,6 +442,7 @@ def propose(record, config, member=False):
     candidate['observed']['config_sha256'] = sha(config)
     candidate['observed']['gpu_devices'] = accelerators.capture(config)
     candidate['observed']['host_bind_sources'] = host_mounts.capture_sources(config)
+    host_mounts.keep_recorded(record['observed'], candidate['observed'])
     if any(key.startswith('mp') for key in detached):
         # Against the record: the preflight compares the candidate with itself.
         transaction.required_paths_kept(record, candidate)
@@ -473,9 +474,70 @@ def commit_locked(root, vmid, proposal, member=False):
                                  record['observed']['resolved_registry_digest'], record['observed']['image'])
     if observed['config_sha256'] != proposal['config_sha256']:
         raise ValueError(translate('The LXC changed during verification; nothing was adopted'))
+    host_mounts.keep_recorded(record['observed'], observed)
     candidate['observed'] = observed
     transaction.remember_application_ids(record, candidate)
     history = path.parent / 'history'
     instances.write(history / f'before-reconciliation-{uuid.uuid4().hex}.json', record)
     instances.write(path, candidate)
     return candidate
+
+
+def changed_host_sources(root, vmid):
+    """The shared directories of an application that are not the ones recorded:
+    what `accept_host_sources` takes once a person agrees."""
+    record = instances.read(root, vmid)
+    if not record['observed'].get('host_bind_sources'):
+        return {}
+    return host_mounts.changed_sources(record['observed'], instances.command('pct', 'config', str(vmid)))
+
+
+def host_source_warnings(root, vmid, sources):
+    """What a person should know before accepting those directories: one that
+    is empty now, and one the application could not write to."""
+    import oci_stack_modify
+    record = instances.read(root, vmid)
+    config = instances.command('pct', 'config', str(vmid))
+    owner = oci_stack_modify.directory_owner(record, config)
+    warnings = []
+    for key, value in parse_config(config).items():
+        source, *rest = value.split(',')
+        if not re.fullmatch(r'mp[0-9]+', key) or source not in sources:
+            continue
+        options = dict(item.split('=', 1) for item in rest if '=' in item)
+        try:
+            empty = not any(Path(source).iterdir())
+        except OSError:
+            empty = False
+        if empty:
+            warnings.append(f"{translate('This directory is empty now; check that its share is mounted:')} {source}")
+        if options.get('ro') != '1' and not options.get('idmap') and host_mounts.unwritable(
+                source, *owner, options.get('mp', '')):
+            warnings.append(host_mounts.unwritable_warning(source, *owner))
+    return warnings
+
+
+def accept_host_sources(root, vmid, shown):
+    """Record the shared directories a person was shown as the ones the
+    application uses from now on. Nothing else of the record changes."""
+    with instances.locked(root, instances.OPERATION_WAIT):
+        record = instances.read(root, vmid)
+        if instances.operation_pending(record):
+            raise ValueError(translate('The container has an operation pending; finish or recover it first'))
+        config = instances.command('pct', 'config', str(vmid))
+        if instances.identity(config) != record['installation_id']:
+            raise ValueError(translate('The container identity changed; nothing was adopted'))
+        changed = host_mounts.changed_sources(record['observed'], config)
+        if changed.keys() != shown.keys() or any(
+                recorded != shown[source][0] or not host_mounts.same_source(shown[source][1], current)
+                for source, (recorded, current) in changed.items()):
+            raise ValueError(translate('The proposed changes no longer match; nothing was adopted'))
+        path = instances.location(root, vmid)
+        instances.write(path.parent / 'history' / f'before-reconciliation-{uuid.uuid4().hex}.json', record)
+        for source, (_, current) in changed.items():
+            record['observed']['host_bind_sources'][source] = current
+        instances.write(path, record)
+        if record.get('stack') or record.get('stack_member'):
+            import oci_stack_modify
+            oci_stack_modify.snapshot(root, vmid)
+        return record

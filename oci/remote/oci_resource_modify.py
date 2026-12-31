@@ -90,6 +90,7 @@ def apply(root, record, candidate, config, parameters):
         observed = record['observed']
         fresh = instances.observe(vmid, record['installation_id'], observed['archive_path'],
                                   observed['resolved_registry_digest'], observed['image'])
+        transaction.host_mounts.keep_recorded(observed, fresh)
         if fresh['config_sha256'] != sha(after):
             raise ValueError(translate('The instance changed while it was being edited; open Modify again'))
         updated = copy.deepcopy(record)

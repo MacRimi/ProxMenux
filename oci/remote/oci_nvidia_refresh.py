@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import subprocess
 
+import oci_host_mounts as host_mounts
 import oci_instances as instances
 import oci_nvidia_runtime as nv
 import oci_usb_passthrough as usb_passthrough
@@ -100,6 +101,7 @@ def rebuild(root, vmid, same_gpu=False):
     updated['observed'] = instances.observe(vmid, record['installation_id'],
         record['observed']['archive_path'], record['observed']['resolved_registry_digest'],
         record['observed']['image'])
+    host_mounts.keep_recorded(record['observed'], updated['observed'])
     nv.check_mounts(updated['observed']['config'].encode(), plan['inventory'])
     nv.check_devices(updated['observed']['config'].encode(), plan['inventory'])
     instances.write(instances.location(root, vmid), updated)
@@ -156,6 +158,7 @@ def refresh(root, vmid, apply=False):
         updated['observed'] = instances.observe(vmid, record['installation_id'],
             record['observed']['archive_path'], record['observed']['resolved_registry_digest'],
             record['observed']['image'])
+        host_mounts.keep_recorded(record['observed'], updated['observed'])
         nv.check_mounts(updated['observed']['config'].encode(), plan['inventory'])
         nv.check_devices(updated['observed']['config'].encode(), plan['inventory'])
         if (updated['observed'].get('gpu_devices') or {}).get(nv.KEY) != plan['inventory']:

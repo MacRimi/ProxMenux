@@ -185,6 +185,7 @@ class RecoveryMessages(unittest.TestCase):
         self.scope = {'sys': SimpleNamespace(path=[], executable='python3'), 'Path': Path, 'CANCELLED': None,
                       'translate': lambda text: text, 'images': SimpleNamespace(offer_removal=lambda *args: None),
                       '_remove': lambda *args: self.fail('remove must not run'),
+                      '_host_sources_consent': lambda project, ui, vmids, action: True,
                       '_run_lifecycle': lambda command, title: self.calls.append((command, title)) or False}
         extracted(MENU, '_protection_option', self.scope)
         self.ui = SimpleNamespace(
