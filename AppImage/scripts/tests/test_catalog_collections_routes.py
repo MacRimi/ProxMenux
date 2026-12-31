@@ -371,6 +371,39 @@ class CollectionRoutes(unittest.TestCase):
             self.assertEqual(put(add_many=["oci:a", "oci:d"]).status_code, 409)
             self.assertEqual(put(check=True).json["entries"], rows)
 
+    def test_unattended_collection_requires_support_for_the_whole_selection(self):
+        alice = self.add_user("alice")
+        path = "/api/catalog/collections/install-later"
+        supported = {"oci:a": ["custom"], "oci:b": ["custom"], "oci:c": ["custom", "unattended"]}
+
+        def put(**payload):
+            return self.call("PUT", path, alice, json=payload)
+
+        def plan(keys):
+            return {"items": [{"key": key, "status": "needs_input", "queue_modes": supported[key]}
+                              for key in keys]}
+
+        batch = {"add_many": ["oci:c", "oci:b"], "mode": "unattended"}
+        with mock.patch("catalog_tab.oci_install_plan", side_effect=plan) as inspect:
+            for mode in ("", "auto", True, None, ["custom"]):
+                self.assertEqual(put(add_many=["oci:a"], mode=mode).status_code, 400)
+            inspect.assert_not_called()
+            first = put(add_many=["oci:a"]).json["entries"]
+            self.assertEqual(put(**batch).json["error"], "not_installable")
+            self.assertEqual(put(check=True).json["entries"], first)
+            supported["oci:b"].append("unattended")
+            rows = put(**batch).json["entries"]
+            self.assertEqual([(r["item_key"], r["mode"]) for r in rows],
+                             [("oci:a", "custom"), ("oci:c", "unattended"), ("oci:b", "unattended")])
+            self.assertEqual(put(**batch).json["entries"], rows)
+            self.assertEqual(put(add_many=["oci:c"], mode="custom").json["error"], "queue_changed")
+            self.assertEqual(put(check=True).json["entries"], rows)
+            # Another tab queued only b. Its recipe no longer allows unattended installs.
+            put(remove=rows[1]["id"])
+            supported["oci:b"].remove("unattended")
+            self.assertEqual(put(**batch).json["error"], "not_installable")
+            self.assertEqual([r["item_key"] for r in put(check=True).json["entries"]], ["oci:a", "oci:b"])
+
     def test_queue_modes_persist_in_insertion_order_and_require_current_support(self):
         alice = self.add_user("alice")
         bob = self.add_user("bob")

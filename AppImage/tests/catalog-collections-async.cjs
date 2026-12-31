@@ -404,12 +404,20 @@ test('all nine languages have loading, read error and specific delete error', ()
 // the host. A terminal closing is only a reason to check, never proof of success.
 function queueFixture(fetchApi) {
   const values = [], refs = [], effects = []
+  const installed = new Set()
   const window = Object.assign(new EventTarget(), { setTimeout, clearTimeout })
   let stateIndex, refIndex, effectIndex
   const scope = {
     React: { createElement: (type, props, ...children) => ({ type, props: { ...props, children } }) },
     ArrowUp: 'ArrowUp', ArrowDown: 'ArrowDown', Button: 'Button', QueueError: 'QueueError', ItemIcon: 'ItemIcon', Check: 'Check',
-    InstalledOciContext: {}, useContext: () => ({ status: new Set() }),
+    InstalledOciContext: {}, useContext: () => ({ status: installed }),
+    Dialog: 'Dialog', DialogTrigger: 'DialogTrigger', DialogContent: 'DialogContent', DialogHeader: 'DialogHeader', DialogTitle: 'DialogTitle',
+    DialogFooter: 'DialogFooter', Checkbox: 'Checkbox', Switch: 'Switch', Label: 'Label', cancelButtonClass: '',
+    useMemo(fn, deps) {
+      const memo = scope.useRef(null)
+      if (!memo.current || deps.some((d, i) => memo.current.deps[i] !== d)) memo.current = {deps, value: fn()}
+      return memo.current.value
+    },
     useT: () => key => key, fetchApi, window, document: new EventTarget(), AbortController, URLSearchParams,
     useState(initial) {
       const index = stateIndex++
@@ -425,7 +433,7 @@ function queueFixture(fetchApi) {
       effects[index] = { deps, cleanup: callback() }
     },
   }
-  const names = ['queueModes', 'useInstallLater', 'InstallerQueue', 'QueueToggle']
+  const names = ['queueModes', 'useInstallLater', 'InstallerQueue', 'QueueToggle', 'QueueCollection']
   const program = names.map(name => tree.statements.find(
     node => ts.isFunctionDeclaration(node) && node.name?.text === name).getText(tree)).join('\n')
   vm.runInContext(transpile(program, { jsx: ts.JsxEmit.React }), vm.createContext(scope))
@@ -442,6 +450,10 @@ function queueFixture(fetchApi) {
     toggle(queue, sheet = false) {
       stateIndex = refIndex = effectIndex = 0
       return scope.QueueToggle({queue, sheet, item: {key:'oci:a', id:'a', kind:'oci'}})
+    },
+    collection(queue, items, onAdded) {
+      stateIndex = refIndex = effectIndex = 0
+      return scope.QueueCollection({queue, items, onAdded})
     },
     modes: scope.queueModes,
     focus: () => window.dispatchEvent(new Event('focus')),
@@ -668,6 +680,32 @@ test('OCI picker prefers custom, details respect mode support and existing rows 
     assert.deepEqual(actions.at(-1), {remove:44})
     f.close()
   }
+})
+
+test('switching collection mode clears the selection and sends only eligible apps in saved order', async () => {
+  const items = ['c','a','b'].map(id => ({key: 'oci:' + id, id, kind: 'oci'}))
+  const f = queueFixture(async () => ({items: items.map(({key}) => ({
+    key, status: 'needs_input', queue_modes: key === 'oci:a' ? ['custom'] : ['custom', 'unattended'],
+  }))}))
+  const calls = []
+  const queue = {entries: [], request: action => { calls.push(JSON.parse(JSON.stringify(action))); return [] }}
+  let added = 0
+  const render = () => f.collection(queue, items, () => { added++ })
+  const button = label => queueButtons(render(), 'catalog.later.' + label)[0].props
+  const control = type => findElement(render(), type).props
+  control('Dialog').onOpenChange(true)
+  render()
+  await flush()
+  control('Checkbox').onCheckedChange(true)
+  assert.equal(button('addCustom').disabled, false)
+  control('Switch').onCheckedChange(true)
+  assert.equal(button('addUnattended').disabled, true)
+  control('Checkbox').onCheckedChange(true)
+  button('addUnattended').onClick()
+  await flush()
+  assert.deepEqual(calls, [{add_many:['oci:c','oci:b'], mode:'unattended'}])
+  assert.equal(added, 1)
+  f.close()
 })
 
 test('collection preview preserves saved order, limits lookups and fails closed on mixed results', async () => {

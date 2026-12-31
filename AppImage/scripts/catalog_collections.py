@@ -473,8 +473,10 @@ def update_install_queue(owner, payload):
     before = install_queue(owner)
     keys = [row["item_key"] for row in before]
     additions = []
-    mode = "custom"
-    if set(payload) == {"add_many"}:
+    mode = payload.get("mode", "custom")
+    if mode not in ("custom", "unattended"):
+        raise CollectionError("invalid_item")
+    if set(payload) in ({"add_many"}, {"add_many", "mode"}):
         selection = payload["add_many"]
         if not isinstance(selection, list) or not 1 <= len(selection) <= 50:
             raise CollectionError("invalid_item")
@@ -487,9 +489,6 @@ def update_install_queue(owner, payload):
         additions = [key for key in selection if key not in keys]
         keys.extend(additions)
     elif set(payload) in ({"add"}, {"add", "mode"}):
-        mode = payload.get("mode", "custom")
-        if mode not in ("custom", "unattended"):
-            raise CollectionError("invalid_item")
         key = _check_item_key(payload["add"])
         if not catalog_tab.valid_oci_selection([key]):
             raise CollectionError("invalid_item")
@@ -524,7 +523,10 @@ def update_install_queue(owner, payload):
             states[item["key"]] = state
     except Exception:
         raise CollectionError("inventory_unavailable", 503) from None
-    if any(states[key] != "needs_input" for key in additions):
+    # Another tab may already have queued a selected app in the same mode.
+    # Its recipe must still support the batch before we add any other app.
+    required = selection if "add_many" in payload else additions
+    if any(states[key] != "needs_input" for key in required):
         raise CollectionError("not_installable", 409)
 
     with _connection() as conn:

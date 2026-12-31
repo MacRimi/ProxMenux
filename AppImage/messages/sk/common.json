@@ -155,7 +155,7 @@
     "later": {
       "selectApps": "Vybrať aplikácie OCI do frontu",
       "selectAll": "Vybrať všetky",
-      "noneEligible": "Do frontu vlastnej inštalácie nemožno pridať ďalšie aplikácie.",
+      "noneEligible": "Pre tento spôsob inštalácie nie sú k dispozícii ďalšie aplikácie.",
       "title": "Nainštalovať neskôr",
       "help": "Pri inštalácii všetkých aplikácií sa najskôr vykonajú vlastné inštalácie. Po zrušení alebo chybe zostanú čakajúce aplikácie vo fronte.",
       "custom": "Vlastná inštalácia",
