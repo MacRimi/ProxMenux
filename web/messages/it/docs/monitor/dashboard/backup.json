@@ -359,7 +359,7 @@
               ],
               [
                 "Datastore",
-                "Capacità, spazio usato e disponibile di ogni datastore, con <strong>Esaurimento previsto dello spazio</strong>."
+                "Capacità, spazio usato e disponibile di ogni datastore, con <strong>Esaurimento previsto dello spazio</strong>. Se il PBS remoto fornisce entrambi i valori, il fattore di deduplicazione è il rapporto tra la dimensione logica del datastore e lo spazio occupato dai blocchi su disco all’ultima garbage collection (GC)."
               ],
               [
                 "Attività recenti",

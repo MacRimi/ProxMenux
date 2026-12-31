@@ -10061,6 +10061,7 @@
     "moreDatastores": "+{count} ďalších dátových úložísk",
     "estimatedFull": "Odhadované zaplnenie",
     "estimatedFullUnknown": "Zatiaľ sa nedá odhadnúť",
+    "lastGcDedup": "Deduplikácia (posledná GC)",
     "duration": "Trvanie",
     "noJobs": "Nie sú nastavené žiadne plány synchronizácie, overovania ani odstraňovania starých záloh.",
     "removeFailed": "Nepodarilo sa odstrániť pripojenie PBS.",

@@ -9905,6 +9905,7 @@
     "moreDatastores": "+{count} mais armazenamentos de dados",
     "estimatedFull": "Lotação prevista",
     "estimatedFullUnknown": "Not enough data yet",
+    "lastGcDedup": "Desduplicação (última GC)",
     "duration": "Duração",
     "noJobs": "nenhuma programação de sincronização, verificação ou remoção está configurada.",
     "errors": {

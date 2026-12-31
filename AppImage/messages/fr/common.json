@@ -9905,6 +9905,7 @@
     "moreDatastores": "+{count} autres datastores",
     "estimatedFull": "Saturation estimée",
     "estimatedFullUnknown": "Pas encore assez de données",
+    "lastGcDedup": "Déduplication (dernier GC)",
     "duration": "Durée",
     "noJobs": "Aucune planification de synchronisation, de vérification ou de purge n'est configurée.",
     "errors": {
