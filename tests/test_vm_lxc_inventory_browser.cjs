@@ -28,6 +28,7 @@ const fileReads = []
 const serviceLogs = []
 let logFailure = 0
 const configRequests = []
+const searchRequests = []
 let folderState = "initial"
 const vmJournalReads = []
 const firewallRequests = []
@@ -261,6 +262,19 @@ async function respond({ requestId, request }) {
       journal: [{ service: "job", priority: "4" }, { service: "kernel", priority: "3", ioError: true },
         { service: "ssh.service", priority: "6", activity: "ssh" }],
     }), "application/json")
+  }
+  if (url.origin === origin && ["/api/lxc/100/config-files", "/api/lxc/100/log-files"].includes(url.pathname)
+      && request.method === "POST" && JSON.parse(request.postData).action === "search") {
+    assert.equal(url.search, "")
+    const data = JSON.parse(request.postData)
+    searchRequests.push(data.query)
+    const logs = url.pathname.endsWith("/log-files")
+    assert.deepEqual(data, { action: "search", instance: "fixture", path: logs ? "/var/log" : "/etc",
+      mode: logs ? "content" : "name", query: data.query })
+    if (data.query === "fail") return reply(409, '{"error":"private detail"}', "application/json")
+    const matches = data.query === ".*" ? [] : logs
+      ? [{ path: "/var/log/web/error.log", line: 2 }] : [{ path: "/etc/example/app.conf" }]
+    return reply(200, JSON.stringify({ matches, truncated: logs }), "application/json")
   }
   if (url.origin === origin && url.pathname === "/api/lxc/100/config-files" &&
       request.method === "POST" && JSON.parse(request.postData).action === "pbs") {
@@ -1690,6 +1704,25 @@ async function verifyFilesPage() {
   logFailure = 0
   await click(labelled("Refresh /var/log"))
   await waitFor(`Boolean(${labelled("/var/log/web")})`)
+  const query = labelled("Search this folder and subfolders")
+  const searchPanel = `${query}.closest("details")`
+  const expand = `${searchPanel}.querySelector("summary")`
+  const control = label => `[...${searchPanel}.querySelectorAll('button')].find(el => el.textContent.trim() === ${JSON.stringify(label)})`
+  const enterQuery = async text => {
+    await evaluate(`${query}.focus(); ${query}.select()`)
+    await send("Input.insertText", {text})
+  }
+  await tap(expand)
+  await waitFor(`${searchPanel}.open`)
+  await tap(control("File contents"))
+  await enterQuery("ERROR")
+  assert.deepEqual(searchRequests, [])
+  await tap(control("Search"))
+  await waitFor(`${searchPanel}.innerText.includes("Incomplete search")`)
+  await tap(control("/var/log/web/error.log · #2"))
+  await waitFor('document.body.innerText.includes("INFO other")')
+  assert.deepEqual(searchRequests, ["ERROR"])
+  assert.ok(await evaluate("document.querySelector('[role=dialog]').scrollWidth <= 390"))
   await tap(labelled("/var/log/web"))
   await waitFor(`Boolean(${labelled("/var/log/web/error.log")})`)
   await tap(labelled("/var/log/web/error.log"))
@@ -1698,7 +1731,30 @@ async function verifyFilesPage() {
   await escape()
   await waitFor("!document.querySelector('[role=dialog]') && !document.body.innerText.includes('INFO other')")
   await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 960, deviceScaleFactor: 1, mobile: false })
-  for (const item of ["Browse /etc", "example/", "app.conf"]) {
+  await click(button("Browse /etc"))
+  await waitFor(`Boolean(${query})`)
+  await click(expand)
+  assert.equal(await evaluate(`${control("Search")}.disabled`), true)
+  await enterQuery("fail")
+  await click(control("Search"))
+  await waitFor(`${searchPanel}.innerText.includes("Search failed")`)
+  assert.equal(await evaluate("document.body.innerText.includes('private detail')"), false)
+  await enterQuery(".*")
+  await click(control("Search"))
+  await waitFor(`${searchPanel}.innerText.includes("No matches")`)
+  await enterQuery("app")
+  await holdConfigRequest(control("Search"), "search", false)
+  await click(control("Cancel"))
+  await releaseConfigRequest()
+  await evaluate(`${query}.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }))`)
+  await waitFor(`Boolean(${control("/etc/example/app.conf")})`)
+  await click(control("/etc/example/app.conf"))
+  await waitFor(`${draft}?.value === "initial\\n"`)
+  assert.deepEqual(searchRequests, ["ERROR", "fail", ".*", "app"])
+  await escape()
+  await waitFor(`!${draft}`)
+  console.log("Recursive search: explicit name and content requests, partial results, cancel, error, nested preview and editor")
+  for (const item of ["example/", "app.conf"]) {
     await waitFor(`Boolean(${button(item)})`)
     await click(button(item))
   }
@@ -1744,7 +1800,7 @@ async function verifyFilesPage() {
   await evaluate("window.confirm = () => true")
   await escape()
   await waitFor(`!${draft} && !${guarded}`)
-  assert.deepEqual(configRequests.slice(actions), ["list", "list", "read", "read"])
+  assert.deepEqual(configRequests.slice(actions), ["list", "read", "list", "read", "read"])
   await holdConfigRequest(labelled("Refresh /etc/example"), "list", false)
   filesPageInventory = "failed"
   await click(button("Refresh containers"))

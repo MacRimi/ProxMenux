@@ -128,6 +128,87 @@ function ConfigHistory({ vmid, path, onLoad }: {
   </div>
 }
 
+type FolderResults = { matches: { path: string, line?: number }[], truncated: boolean }
+
+// Keep the local name filter independent. Only an explicit search sends the
+// query, and opening a result goes through the normal guarded reader again.
+function FolderSearch({ endpoint, instance, folder, onOpen, canOpen }: {
+  endpoint: string, instance: string, folder: string, onOpen: (path: string) => void, canOpen?: (path: string) => boolean
+}) {
+  const t = useT()
+  const [query, setQuery] = useState("")
+  const [content, setContent] = useState(false)
+  const [result, setResult] = useState<FolderResults | "loading" | "error">()
+  const pending = useRef<AbortController | null>(null)
+  useEffect(() => () => pending.current?.abort(), [])
+
+  function clear() {
+    pending.current?.abort()
+    pending.current = null
+    setResult(undefined)
+  }
+
+  async function search() {
+    if (!query.trim() || pending.current) return
+    const request = new AbortController()
+    pending.current = request
+    setResult("loading")
+    try {
+      const body = JSON.stringify({ action: "search", instance, path: folder, mode: content ? "content" : "name", query })
+      const data = await configRequest<FolderResults>(endpoint, body, request)
+      if (pending.current === request) setResult(data)
+    } catch {
+      if (pending.current === request) setResult("error")
+    } finally {
+      if (pending.current === request) pending.current = null
+    }
+  }
+
+  return <details className="my-2 min-w-0 text-sm" onToggle={event => {
+    if (!event.currentTarget.open) {
+      clear()
+      setQuery("")
+    }
+  }}>
+    <summary className="cursor-pointer rounded p-1 hover:bg-muted">{t("vmLxc.files.recursive")}</summary>
+    <div className="mt-1 flex flex-wrap items-center gap-2">
+      {["name", "content"].map(mode =>
+        <Button type="button" key={mode} size="sm" variant="outline" aria-pressed={content === (mode === "content")}
+          className="h-auto max-w-full whitespace-normal aria-pressed:border-blue-500 aria-pressed:bg-blue-500/10"
+          onClick={() => { clear(); setContent(mode === "content") }}>
+          {t(mode === "name" ? "vmLxc.files.byName" : "vmLxc.files.byContent")}
+        </Button>)}
+      <Input type="search" autoComplete="off" spellCheck={false} maxLength={128}
+        className="h-8 min-w-0 flex-[1_1_12rem]" value={query} aria-label={t("vmLxc.files.recursive")}
+        placeholder={t(content ? "vmLxc.files.byContent" : "vmLxc.files.byName")}
+        onChange={event => { clear(); setQuery(event.target.value) }}
+        onKeyDown={event => {
+          if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+            event.preventDefault()
+            void search()
+          }
+        }} />
+      {result === "loading"
+        ? <Button type="button" size="sm" variant="outline" onClick={clear}>{t("actions.cancel")}</Button>
+        : <Button type="button" size="sm" disabled={!query.trim()} onClick={search}>{t("vmLxc.files.search")}</Button>}
+    </div>
+    {result === "loading" && <p role="status">{t("app.loading")}</p>}
+    {result === "error" && <p role="alert" className="text-destructive">{t("vmLxc.files.searchFailed")}</p>}
+    {typeof result === "object" && result && <>
+      {result.truncated && <p role="status" className="mt-2 text-xs">{t("vmLxc.files.partialSearch")}</p>}
+      {!result.matches.length && !result.truncated && <p role="status">{t("vmLxc.files.noMatches")}</p>}
+      {!!result.matches.length && <ul className="mt-2 max-h-40 overflow-auto rounded border p-1">
+        {result.matches.map(({ path, line }) => <li key={path}>
+          <button type="button" disabled={canOpen && !canOpen(path)} onClick={() => onOpen(path)}
+            className="w-full break-all rounded px-2 py-1 text-left font-mono text-xs hover:bg-muted disabled:opacity-50">
+            {path}{line && <span className="text-muted-foreground"> · #{line}</span>}
+          </button>
+        </li>)}
+      </ul>}
+    </>}
+  </details>
+}
+
 type ConfigFile = { path: string, text: string, revision: string }
 type ConfigFolder = { name: string, directory: boolean }
 
@@ -195,6 +276,8 @@ function LogBrowser({ vmid, instance }: { vmid: number, instance: string }) {
     <DialogContent className="max-h-[90dvh] max-w-[min(96vw,64rem)] grid-cols-1 overflow-y-auto p-4">
       <DialogTitle className="pr-6">{t("vmLxc.files.browseLogs")}</DialogTitle>
       <DialogDescription>{t("vmLxc.files.logHint")}</DialogDescription>
+      {listing && <FolderSearch key={folder} endpoint={endpoint} instance={instance} folder={folder}
+        onOpen={path => setSelected(path.slice(folder.length + 1))} />}
       <div className="flex flex-wrap items-center gap-2">
         {parts.map((part, i) => {
           const ancestor = "/" + parts.slice(0, i + 1).join("/")
@@ -214,7 +297,7 @@ function LogBrowser({ vmid, instance }: { vmid: number, instance: string }) {
       </div>
       {listing === null ? <p role="alert" className="text-sm text-destructive">{t("vmLxc.files.error")}</p>
         : !entries ? <p role="status">{t("app.loading")}</p>
-        : !entries.length ? <p role="status">{t(listing?.length ? "vmLxc.files.noMatches" : "vmLxc.files.empty")}</p>
+        : !entries.length && !selected ? <p role="status">{t(listing?.length ? "vmLxc.files.noMatches" : "vmLxc.files.empty")}</p>
         : <div className="grid gap-2 md:grid-cols-[14rem_minmax(0,1fr)]">
           <div key={folder} className="max-h-40 overflow-auto rounded border bg-card p-1 md:max-h-96">
             {entries.map(({ name, directory }) => <button key={name} aria-label={folder + "/" + name}
@@ -305,6 +388,8 @@ function ConfigBrowser({ vmid, instance }: { vmid: number, instance: string }) {
 
   const browser = <div className="rounded border bg-card p-3">
         <p className="text-xs text-muted-foreground">{t("vmLxc.files.configHint")}</p>
+        {!busy && <FolderSearch key={folder} endpoint={endpoint} instance={instance} folder={folder}
+          canOpen={path => files.length < 8 || files.some(f => f.path === path)} onOpen={path => load(path, false)} />}
         <div className="my-2 flex flex-wrap items-center gap-2">
           {folder !== "/etc" && <Button size="sm" variant="outline" disabled={busy}
             onClick={() => load(folder.slice(0, folder.lastIndexOf("/")), true)}>..</Button>}
