@@ -8082,8 +8082,8 @@
         "thinDataPressure": "Written data close to the pool's capacity",
         "thinMetadataPressure": "Metadata close to full, which takes the pool read-only",
         "unitFailed": "systemd stopped retrying it",
-        "verificationFailedOnly": "Verification read the newest copy and it was not intact; no other copy of this guest has verified",
-        "verificationFailedWithFallback": "Verification read the newest copy and it was not intact; an earlier copy did verify",
+        "verificationFailedOnly": "The newest backup failed verification. No earlier verified copy of this VM or LXC was found on this storage.",
+        "verificationFailedWithFallback": "The newest backup failed verification. An earlier copy on this storage passed.",
         "verificationNotRun": "No verification job has read this copy back"
       },
       "fail2banJails": "Jails",

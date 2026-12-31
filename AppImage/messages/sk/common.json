@@ -7770,8 +7770,8 @@
         "thinDataPressure": "Zapísané dáta blízko kapacity poolu",
         "thinMetadataPressure": "Metadáta takmer plné, čo prepne pool len na čítanie",
         "unitFailed": "systemd prestal o ňu pokúšať",
-        "verificationFailedOnly": "Overenie načítalo najnovšiu zálohu a tá nebola v poriadku; žiadna iná záloha tohto VM/LXC nebola overená",
-        "verificationFailedWithFallback": "Overenie prečítalo najnovšiu kópiu a nebola neporušená; staršia kópia overená bola",
+        "verificationFailedOnly": "Najnovšia záloha neprešla overením. V tomto úložisku sa nenašla staršia overená záloha toho istého virtuálneho počítača alebo kontajnera LXC.",
+        "verificationFailedWithFallback": "Najnovšia záloha neprešla overením. Staršia záloha v tomto úložisku overením prešla.",
         "verificationNotRun": "Túto kópiu nespätne neprečítala žiadna overovacia úloha"
       },
       "fail2banJails": "Jaily",
