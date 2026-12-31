@@ -8758,7 +8758,7 @@
   "Stack name": "Nom de la stack",
   "Stack operation closed; every member keeps its current state.": "Opération de pile fermée ; chaque membre conserve son état actuel.",
   "Stack records restored": "Dossiers des piles restaurés",
-  "Stack records saved": "Enregistrer les enregistrements",
+  "Stack records saved": "Enregistrements de la stack sauvegardés",
   "Stack records saved; no container was reinstalled.": "Enregistrements de paquets enregistrés ; aucun conteneur n'a été réinstallé.",
   "Stack recovery completed; every member is back to its previous installation.": "Récupération de la stack terminée ; chaque membre est revenu à son installation précédente.",
   "Stack recreation completed. Data kept.": "Recréation de la stack terminée. Données conservées.",

@@ -221,12 +221,13 @@ def run(catalog, ui, raw):
                     raise UserCancelled() from None
             print(f"[{index}/{len(plans)}] {slug}", flush=True)
             exits = []
+            interruptions = []
             result = b"F"
             try:
                 with inventory.installing(template["id"]):
                     _check(inventory, template["id"])
                     checked_vmid(plan["vmid"])
-                    with observe_installer_exits() as exits:
+                    with observe_installer_exits(interruptions) as exits:
                         if not cli._execute_template(ui, template, plan, slug, batch=True):
                             return 1
                 result = b"S"
@@ -246,6 +247,10 @@ def run(catalog, ui, raw):
                         # Keep the original outcome. No next item can start
                         # without another positive acknowledgment.
                         channel.close()
+            # A stop asked while an installation finishes keeps it, and the
+            # next one does not start.
+            if interruptions and index < len(plans):
+                raise KeyboardInterrupt()
         return 0
     finally:
         if channel is not None:

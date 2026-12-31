@@ -2169,9 +2169,11 @@ _observed_exits = ContextVar("installer_exits", default=None)
 
 
 @contextmanager
-def observe_installer_exits():
+def observe_installer_exits(interruptions: list | None = None):
+    """The signals received while the installer runs are added to
+    `interruptions`, also when it finishes in spite of them."""
     exits = []
-    token = _observed_exits.set(exits)
+    token = _observed_exits.set((exits, [] if interruptions is None else interruptions))
     try:
         yield exits
     finally:
@@ -2212,9 +2214,10 @@ def _stream_process(command: list[str], standard_input: bytes | None = None) -> 
     try:
         result = _relay_process(process, standard_input)
         return_code = process.wait()
-        exits = _observed_exits.get()
-        if exits is not None:
-            exits.append(return_code)
+        observed = _observed_exits.get()
+        if observed is not None:
+            observed[0].append(return_code)
+            observed[1].extend(interrupted)
     finally:
         for number, handler in previous.items():
             signal.signal(number, handler)

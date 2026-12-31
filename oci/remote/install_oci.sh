@@ -3610,6 +3610,10 @@ elif [[ $HAOS_HEALTHCHECK != 0 ]]; then
   msg_info2 "$(translate "Home Assistant OS was not started: its addresses will be known once Core is running.")"
 fi
 apply_host_monitor_firewall
+# The container already runs and only its record is left: a Ctrl-C or a closed
+# terminal does not leave it without it.
+SIGNAL_TRAPS=$(trap -p INT HUP TERM)
+trap '' INT HUP TERM
 INSTALL_COMPLETE=1
 if [[ -z ${PROXMENUX_OCI_TRANSACTION:-} ]] && ! oci_quiet python3 "${SCRIPT_DIR}/oci_instances.py" complete "$VMID" \
   --archive "$ARCHIVE_PATH" --digest "$DIGEST" ${OWN_ADDRESS:+--address "$OWN_ADDRESS"}; then
@@ -3620,6 +3624,7 @@ if [[ -z ${PROXMENUX_OCI_TRANSACTION:-} ]] && ! oci_quiet python3 "${SCRIPT_DIR}
   fi
   msg_warn "$(translate "Container installed, but without a verifiable record for future updates.")"
 fi
+eval "$SIGNAL_TRAPS"
 if [[ $(jq -r '.stack_managed // false' "$DEPLOYMENT_FILE") == true ]]; then
   msg_ok "$(translate "Container prepared for the stack:") CT $VMID ($HOSTNAME)"
 elif [[ $START_AFTER == 1 ]]; then

@@ -8758,7 +8758,7 @@
   "Stack name": "Stackname",
   "Stack operation closed; every member keeps its current state.": "Stapelvorgang geschlossen; Jedes Mitglied behält seinen aktuellen Zustand.",
   "Stack records restored": "Stack Records wiederhergestellt",
-  "Stack records saved": "Speichern von Stack Records",
+  "Stack records saved": "Stack-Einträge gespeichert",
   "Stack records saved; no container was reinstalled.": "Speichern von Stapeldatensätzen; kein Container wurde neu installiert.",
   "Stack recovery completed; every member is back to its previous installation.": "Stack Recovery abgeschlossen; jedes Mitglied ist zurück zu seiner vorherigen Installation.",
   "Stack recreation completed. Data kept.": "Neuerstellung des Stacks abgeschlossen. Daten beibehalten.",

@@ -8758,7 +8758,7 @@
   "Stack name": "Nome da pilha",
   "Stack operation closed; every member keeps its current state.": "Operação de pilha fechada; cada membro mantém seu estado atual.",
   "Stack records restored": "Gravações de pilhas restauradas",
-  "Stack records saved": "Gravações de pilhas salvas",
+  "Stack records saved": "Registos da pilha guardados",
   "Stack records saved; no container was reinstalled.": "Os registos da pilha foram salvos; nenhum contentor foi reinstalado.",
   "Stack recovery completed; every member is back to its previous installation.": "Stack recuperação concluída; cada membro está de volta à sua instalação anterior.",
   "Stack recreation completed. Data kept.": "Recriação de pilha concluída. Dados mantidos.",
