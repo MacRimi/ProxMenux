@@ -826,15 +826,27 @@ def script_websocket(ws, session_id):
     queue_owner = None
     entries = None
     if relative == "catalog/run_item.sh" and params.get("KIND") == "oci-queue":
+        from catalog_collections import CollectionError
+
         if not owner:
             ws.send(json.dumps({"type": "error", "message": "Unauthorized"}))
             return
         queue_owner = owner
         try:
             entries = queue_snapshot(owner, params["ITEM"])
+            # Another tab may remove and re-add the same app while the
+            # terminal connects. Older browsers only send the names and modes.
+            if "queue_ids" in script_data:
+                ids = script_data["queue_ids"]
+                if (not isinstance(ids, list) or not all(type(value) is int for value in ids)
+                        or ids != [entry_id for _, _, entry_id in entries]):
+                    raise CollectionError("queue_changed", 409)
             batch = startup_batch(owner, params["ITEM"])
-        except Exception:
-            ws.send(json.dumps({"type": "error", "message": "Invalid installation queue"}))
+        except Exception as exc:
+            error = {"type": "error", "message": "Invalid installation queue"}
+            if isinstance(exc, CollectionError) and exc.code == "queue_changed":
+                error["code"] = exc.code
+            ws.send(json.dumps(error))
             return
 
     web_log_fd, web_log_path = tempfile.mkstemp(suffix='.log', prefix='proxmenux_web_')

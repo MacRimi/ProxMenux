@@ -546,7 +546,7 @@ test('retry checks just the chosen app and never launches a neighbor or replacem
     [[{ ...target, mode: 'unattended' }], false, []],
     [[{ ...target, status: 'unavailable' }], false, []],
     [null, false, []], [[target], true, []],
-    [[prior, target, next], false, ['custom:b']],
+    [[prior, target, next], false, [['custom:b', [target.id]]]],
   ]) {
     const f = queueFixture()
     const starts = []
@@ -556,7 +556,7 @@ test('retry checks just the chosen app and never launches a neighbor or replacem
       checks++
       return Promise.resolve(result)
     } }
-    const render = (blocked, attempts) => f.queue(queue, (_, batch) => starts.push(batch), blocked, attempts)
+    const render = (blocked, attempts) => f.queue(queue, (_, batch, ids) => starts.push([batch, ids && Array.from(ids)]), blocked, attempts)
     const buttons = (blocked, attempts) => queueButtons(render(blocked, attempts), 'actions.retry')
     assert.equal(buttons(false, [attempt]).length, 1, 'a failed app needs an individual retry action')
     assert.equal(buttons(false, [{ ...attempt, app: 'a' }])[0].props.disabled, true)
@@ -637,7 +637,7 @@ test('install all and each section preserve order and reject stale batches', asy
   const launches = []
   let current = entries
   const queue = { entries, request: async () => current, busy: false, error: '' }
-  const render = () => f.queue(queue, (_, batch) => launches.push(batch))
+  const render = () => f.queue(queue, (_, batch, ids) => launches.push([batch, ids && Array.from(ids)]))
   const all = () => queueButtons(render(), 'catalog.later.installAll')[0]
   await all().props.onClick()
   await flush()
@@ -652,7 +652,11 @@ test('install all and each section preserve order and reject stale batches', asy
   entries[0].status = 'unavailable'
   assert.equal(all().props.disabled, true)
   assert.deepEqual(queueButtons(render(), 'catalog.later.installSection').map(x => x.props.disabled), [false, true])
-  assert.deepEqual(launches, ['custom:b,custom:d,unattended:a,unattended:c', 'custom:b,custom:d', 'unattended:a,unattended:c'])
+  assert.deepEqual(launches, [
+    ['custom:b,custom:d,unattended:a,unattended:c', [2, 4, 1, 3]],
+    ['custom:b,custom:d', [2, 4]],
+    ['unattended:a,unattended:c', [1, 3]],
+  ])
   f.close()
 })
 

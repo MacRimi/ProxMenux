@@ -589,7 +589,7 @@ function InstallerQueue({ queue, items, onRun, blocked, attempts = [] }: {
   blocked?: boolean
   queue: InstallQueue
   items: CatalogItem[]
-  onRun: (item: CatalogItem, batch: string) => void
+  onRun: (item: CatalogItem, batch: string, queueIds: number[]) => void
 }) {
   const t = useT()
   const byKey = new Map(items.filter(item => item.kind === "oci").map(item => [item.key, item]))
@@ -632,7 +632,7 @@ function InstallerQueue({ queue, items, onRun, blocked, attempts = [] }: {
       return
     }
     const first = byKey.get(rows[0].item_key)
-    if (first) onRun(first, rows.map(row => `${row.mode}:${row.item_key.slice(4)}`).join(","))
+    if (first) onRun(first, rows.map(row => `${row.mode}:${row.item_key.slice(4)}`).join(","), rows.map(row => row.id))
   }
 
   return (
@@ -1712,7 +1712,7 @@ export function CatalogTab() {
   const [query, setQuery] = useState("")
   const [view, setView] = useState<View | null>(null)
   const [open, setOpen] = useState<CatalogItem | null>(null)
-  const [run, setRun] = useState<{ item: CatalogItem; advanced: boolean; batch?: string } | null>(null)
+  const [run, setRun] = useState<{ item: CatalogItem; advanced: boolean; batch?: string; queueIds?: number[] } | null>(null)
   const [lxcWizard, setLxcWizard] = useState(false)
   const [vmWizard, setVmWizard] = useState<"image" | "template" | null>(null)
   const [pluginCount, setPluginCount] = useState(0)
@@ -2368,7 +2368,7 @@ export function CatalogTab() {
             queue && <>
               <QueueHistory state={history} />
               <InstallerQueue queue={queue} items={items} blocked={history.blocked} attempts={history.rows}
-                onRun={(item, batch) => setRun({ item, advanced: false, batch })} />
+                onRun={(item, batch, queueIds) => setRun({ item, advanced: false, batch, queueIds })} />
             </>
           ) : sectionView ? (
             <>
@@ -2463,6 +2463,7 @@ export function CatalogTab() {
             : t("catalog.terminalOpen", { name: run.item.name })}
           description={t("catalog.terminalDescription")}
           params={run.batch ? { KIND: "oci-queue", ITEM: run.batch } : { KIND: run.item.kind, ITEM: run.item.id, ADVANCED: run.advanced ? "1" : "0" }}
+          queueIds={run.queueIds}
           headerAction={run.batch && <QueueHistory state={history} terminal />}
           cancelledExitCode={130}
         />
