@@ -5406,9 +5406,9 @@ type UnifiedDest =
 
 interface CapacityInfo {
   id: string
-  total?: number
-  available?: number
-  used?: number
+  total?: number | null
+  available?: number | null
+  used?: number | null
   is_usb?: boolean
   remote?: boolean
   error?: string
@@ -5890,14 +5890,18 @@ function DestinationRow({
     // wording for visual consistency with the Local custom row.
     : t("backup.destinations.manuallyAdded")
 
-  const percent = capacity?.total && capacity.available !== undefined
-    ? Math.min(100, ((capacity.total - capacity.available) / capacity.total) * 100)
-    : null
+  // Reserved blocks can be free but unavailable. Base the bar on the
+  // same used bytes as the label, and keep missing measurements unknown.
+  const total = capacity?.total
+  const validTotal = total != null && Number.isFinite(total) && total > 0
+  const measured = (n?: number | null) => validTotal && n != null && Number.isFinite(n) && n >= 0 && n <= total ? n : null
+  const used = measured(capacity?.used)
+  const available = measured(capacity?.available)
+  const percent = validTotal && used != null ? (used / total) * 100 : null
   // The colours of the storage lists: blue, yellow above 75% and red above 90%.
   const color = percent === null ? "blue" : percent > 90 ? "red" : percent > 75 ? "yellow" : "blue"
   const tone = color === "red" ? "text-red-400" : color === "yellow" ? "text-yellow-400" : "text-blue-400"
   const gib = (bytes: number) => formatStorage(bytes / 1024 ** 3)
-  const used = capacity?.used ?? (capacity?.total !== undefined && capacity.available !== undefined ? capacity.total - capacity.available : undefined)
   const extraBadge = "whitespace-nowrap"
 
   return (
@@ -5955,22 +5959,24 @@ function DestinationRow({
             </div>
           )}
         </div>
-        {percent !== null && capacity?.total !== undefined && used !== undefined && capacity.available !== undefined ? (
+        {validTotal && !capacity?.error ? (
           <>
             <div className="col-span-2 flex items-center gap-2 md:col-span-1">
-              <div className={`h-1.5 flex-1 overflow-hidden rounded-full ${DEST_TRACK}`}>
-                <div
-                  className={`h-full rounded-full ${color === "red" ? "bg-red-500" : color === "yellow" ? "bg-yellow-500" : "bg-blue-500"}`}
-                  style={{ width: `${percent}%` }}
-                />
-              </div>
-              <span className="w-14 text-right tabular-nums font-medium">{percent.toFixed(1)}%</span>
+              {percent === null ? "—" : <>
+                <div className={`h-1.5 flex-1 overflow-hidden rounded-full ${DEST_TRACK}`}>
+                  <div
+                    className={`h-full rounded-full ${color === "red" ? "bg-red-500" : color === "yellow" ? "bg-yellow-500" : "bg-blue-500"}`}
+                    style={{ width: `${percent}%` }}
+                  />
+                </div>
+                <span className="w-14 text-right tabular-nums font-medium">{percent.toFixed(1)}%</span>
+              </>}
             </div>
             <div className="tabular-nums text-muted-foreground md:text-right">
-              <span className={tone}>{gib(used)}</span>{" / "}{gib(capacity.total)}
+              <span className={tone}>{used === null ? "—" : gib(used)}</span>{" / "}{gib(total)}
             </div>
             <div className={`text-right tabular-nums ${color === "blue" ? "text-green-400" : tone}`} title={t("backup.fields.free")}>
-              {gib(capacity.available)}<span className="ml-1 text-muted-foreground">{t("backup.fields.free").toLowerCase()}</span>
+              {available === null ? "—" : gib(available)}<span className="ml-1 text-muted-foreground">{t("backup.fields.free").toLowerCase()}</span>
             </div>
           </>
         ) : (
@@ -5979,7 +5985,7 @@ function DestinationRow({
               ? t("backup.destinations.capacityUnavailable", { error: hostBackupErrorText(capacity.error, t) })
               : !capacity
                 ? <span className="flex items-center gap-1.5"><Loader2 className="h-3 w-3 animate-spin" /> {t("backup.destinations.probingCapacity")}</span>
-                : null}
+                : "—"}
           </p>
         )}
       </div>
