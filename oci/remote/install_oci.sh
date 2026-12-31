@@ -1046,6 +1046,40 @@ filled_from_the_image() {
   return 1
 }
 
+# $1: the mounted rootfs, $2: the path of a generated file inside the container,
+# $3: its host path, $4: the host uid:gid of the file. The folders the file
+# needs belong to its owner: `install -D` gives them to the root of the host,
+# which an unprivileged container sees as nobody and cannot write to. Those
+# an earlier installation left like that in a managed volume are corrected.
+prepare_generated_parents() {
+  local rootfs=$1 path=$2 directory=${3%/*} owner=$4 volume
+  local -a missing=()
+  while [[ $directory != "$rootfs" && $directory == /*/* && ! -e $directory ]]; do
+    missing=("$directory" ${missing[@]+"${missing[@]}"})
+    directory=${directory%/*}
+  done
+  if (( ${#missing[@]} > 0 )); then
+    install -d -m 0755 -- "${missing[@]}" && chown -- "$owner" "${missing[@]}"
+    return
+  fi
+  [[ $HOST_ROOT_UID != 0 && $directory == "$rootfs${path%/*}" ]] || return 0
+  volume=$(jq -r --arg path "$path" '
+    [.mounts[]? | select(.container_path as $mount | $path | startswith($mount + "/"))]
+    | sort_by(.container_path | length) | last
+    | select(.type == "managed-volume" and (.idmap | not) and (.read_only | not)) | .container_path // empty' \
+    "$DEPLOYMENT_FILE") || return 1
+  [[ -n $volume ]] || return 0
+  path=${path%/*}
+  while [[ $path == "$volume"/* && $directory == "$rootfs"/* ]]; do
+    if [[ ! -L $directory && $(stat -c '%u:%g' -- "$directory") == 0:0 ]]; then
+      chown -- "$owner" "$directory" || return 1
+      oci_log "The folder of the generated file belongs to its owner again: $path"
+    fi
+    path=${path%/*}
+    directory=${directory%/*}
+  done
+}
+
 prepare_file_mount_target() {
   local requested_target=$1
   local rootfs="/var/lib/lxc/${VMID}/rootfs"
@@ -1938,6 +1972,7 @@ apply_installer_profile() {
   local entrypoint working_directory halt_signal command_json compose_entrypoint_json user_spec
   local supplemental_groups tls_config cert_path key_path cert_destination key_destination
   local tls_directory valid_days common_name san
+  local file_owner
   local generated_created=0 volumes_prepared=0 tls_state="" nut_configuration
 
   generated_count=$(jq '.proxmox.installer_profile.generated_files? // [] | length' "$TEMPLATE_FILE")
@@ -1971,6 +2006,13 @@ apply_installer_profile() {
       || { oci_log "A generated file is not written over a link: $path"; failed=1; break; }
     [[ ! -e $destination || -f $destination ]] \
       || { oci_log "The generated file target is not a regular file: $path"; failed=1; break; }
+    case "$owner" in
+      mapped-root) file_owner="$HOST_ROOT_UID:$HOST_ROOT_GID" ;;
+      mapped-application-user) file_owner="$HOST_BIND_UID:$HOST_BIND_GID" ;;
+      *) oci_log "Unsupported generated file owner: $owner"; failed=1; break ;;
+    esac
+    prepare_generated_parents "$rootfs" "$path" "$destination" "$file_owner" \
+      || { oci_log "Cannot prepare the folder of the generated file: $path"; failed=1; break; }
     if [[ $(jq -r '.json_defaults // false' <<<"$item") == true ]]; then
       local merged_file
       merged_file=$(mktemp)
@@ -1993,14 +2035,9 @@ apply_installer_profile() {
       # place of the one the image ships, never of one the user already had.
       oci_log "The generated file replaces the one of the image: $path"
     fi
-    install -D -m "$mode" /dev/null "$destination" || { failed=1; break; }
+    install -m "$mode" /dev/null "$destination" || { failed=1; break; }
     jq -er '.content' <<<"$item" >"$destination" || { failed=1; break; }
-    case "$owner" in
-      mapped-root) chown "$HOST_ROOT_UID:$HOST_ROOT_GID" "$destination" || failed=1 ;;
-      mapped-application-user) chown "$HOST_BIND_UID:$HOST_BIND_GID" "$destination" || failed=1 ;;
-      *) oci_log "Unsupported generated file owner: $owner"; failed=1 ;;
-    esac
-    (( failed == 0 )) || break
+    chown "$file_owner" "$destination" || { failed=1; break; }
     oci_log "Generated file created: $path"
     generated_created=$((generated_created + 1))
   done < <(jq -r '.proxmox.installer_profile.generated_files[]? | @base64' "$TEMPLATE_FILE")
