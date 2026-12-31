@@ -7425,7 +7425,18 @@
       "notice": "Prüfe zuerst den Status. Nur die bei der Bestätigung aufgeführten LXC werden geändert.",
       "readOnly": "Nur lesbar. Änderungen erfordern einen unprivilegierten LXC."
     },
+    "vmTools": {
+      "title": "VM-Werkzeuge",
+      "notice": "Wählen Sie eine Debian- oder Ubuntu-VM mit systemd und QEMU-Gastagent. Nur bestätigte Aktionen ändern die VM. Aktualisieren Sie die Ansicht, um das Ergebnis zu prüfen.",
+      "batch": "Fail2ban für mehrere VMs",
+      "bansUnavailable": "VMs ohne Sperrdaten",
+      "unknown": "Prüfen Sie die VM und ihren Gastagenten und aktualisieren Sie die Ansicht vor einem neuen Versuch.",
+      "schedule": "Die VM legt den Zeitplan fest. Änderungen an lynis.timer gelten sofort und beim Systemstart, ohne laufende Prüfungen zu stoppen.",
+      "scanFailed": "Prüfen Sie in der VM journalctl -u lynis.service",
+      "jobFailed": "Prüfen Sie in der VM journalctl -u proxmenux-install-fail2ban.service"
+    },
     "tools": {
+      "noReply": "Der Dienst ist aktiv, aber die Antwort von Fail2ban konnte nicht geprüft werden.",
       "title": "LXC-Werkzeuge",
       "notice": "Angemeldete Administratoren können jeden Debian- oder Ubuntu-LXC einzeln prüfen. Nur bestätigte Aktionen ändern etwas. Jede Zeile lässt sich aktualisieren. Änderungen erfordern einen unprivilegierten LXC mit systemd.",
       "inspect": "Status prüfen",

@@ -7888,7 +7888,18 @@
       "notice": "Check status first. Only the containers listed at confirmation will be targeted.",
       "readOnly": "Read only. Changes require an unprivileged LXC."
     },
+    "vmTools": {
+      "title": "VM tools",
+      "notice": "Select a Debian or Ubuntu VM with systemd and the QEMU guest agent. Only confirmed actions make changes. Refresh to verify the result.",
+      "batch": "Fail2ban for multiple VMs",
+      "bansUnavailable": "VMs without ban data",
+      "unknown": "Check the VM and its agent, then refresh before retrying.",
+      "schedule": "The VM defines the schedule. Changing lynis.timer affects startup and takes effect immediately without stopping an ongoing scan.",
+      "scanFailed": "In the VM, check journalctl -u lynis.service",
+      "jobFailed": "In the VM, check journalctl -u proxmenux-install-fail2ban.service"
+    },
     "tools": {
+      "noReply": "The service is active but the Fail2ban response could not be verified.",
       "title": "LXC tools",
       "notice": "Signed-in administrators can check each Debian or Ubuntu LXC separately. Only confirmed actions make changes. Refresh each row to see current results. Changes require an unprivileged LXC with systemd.",
       "inspect": "Check status",

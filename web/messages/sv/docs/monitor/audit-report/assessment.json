@@ -22,6 +22,9 @@
           "p": "<strong>Kör bedömning</strong> startar en körning med profilen som valts i <strong>Rapport</strong>. Vyn visar datumet för den senaste körningen och hur lång tid som gått."
         },
         {
+          "p": "<strong>VM-verktyg</strong> · Välj en VM med Debian eller Ubuntu, systemd och QEMU-gästagenten. Endast bekräftade åtgärder gör ändringar. Uppdatera för att kontrollera resultatet. <strong>Fail2ban för flera VM</strong> — Kontrollera status → Installera och aktivera Fail2ban. Detta kan installera Fail2ban och nftables samt blockera anslutningar, även din egen. Behåll åtkomst till konsolen. Kör Lynis nu — Startar lynis.service en gång utan att ändra timern. Kontrollen kan ta flera minuter och ersätter den lokala rapporten."
+        },
+        {
           "p": "<strong>LXC-verktyg</strong> · Fail2ban — I livevyn räknas varje adress en gång per LXC. Öppna <strong>Skydd</strong> för att se vilka adresser varje skydd har blockerat. Samma adress kan finnas i flera listor. Namn och adresser sparas inte i rapporten. Översikten visar vilka LXC som blockerar varje adress. LXC utan uppgifter om blockeringar listas separat."
         },
         {

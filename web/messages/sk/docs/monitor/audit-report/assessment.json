@@ -22,6 +22,9 @@
           "p": "<strong>Spustiť hodnotenie</strong> spustí profil vybraný v položke <strong>Správa</strong>. Zobrazenie ukazuje dátum posledného spustenia a uplynutý čas."
         },
         {
+          "p": "<strong>Nástroje VM</strong> · Vyberte VM s Debianom alebo Ubuntu, systemd a agentom QEMU. Zmeny sa vykonajú až po potvrdení. Obnovte údaje a overte výsledok. <strong>Fail2ban pre viacero VM</strong> — Skontrolovať stav → Nainštalovať a povoliť Fail2ban. Táto akcia môže nainštalovať Fail2ban a nftables a zablokovať aj vaše pripojenie. Zachovajte si prístup ku konzole. Spustiť Lynis teraz — Služba lynis.service sa spustí raz bez zmeny časovača. Kontrola môže trvať niekoľko minút a nahradí lokálnu správu."
+        },
+        {
           "p": "<strong>Nástroje LXC</strong> · Fail2ban — V živom prehľade sa každá adresa započíta iba raz na LXC. Rozbaľte <strong>Ochrany</strong> a pozrite si blokované adresy pre každú ochranu. Jedna adresa sa môže objaviť vo viacerých zoznamoch. Názvy ani adresy sa v správe neukladajú. Prehľad pri každej adrese uvádza kontajnery LXC, ktoré ju blokujú. Kontajnery LXC bez údajov o blokovaní sú uvedené osobitne."
         },
         {

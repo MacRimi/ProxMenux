@@ -7425,7 +7425,18 @@
       "notice": "Kontrollera status först. Installationsbegäran skickas endast till de containrar som visas vid bekräftelsen.",
       "readOnly": "Skrivskyddad. Ändringar kräver en oprivilegierad LXC."
     },
+    "vmTools": {
+      "title": "VM-verktyg",
+      "notice": "Välj en VM med Debian eller Ubuntu, systemd och QEMU-gästagenten. Endast bekräftade åtgärder gör ändringar. Uppdatera för att kontrollera resultatet.",
+      "batch": "Fail2ban för flera VM",
+      "bansUnavailable": "VM utan uppgifter om blockeringar",
+      "unknown": "Kontrollera VM och dess gästagent och uppdatera innan du försöker igen.",
+      "schedule": "Schemat anges i VM. Ändringen av lynis.timer gäller direkt och vid uppstart utan att avbryta en pågående kontroll.",
+      "scanFailed": "Kontrollera följande i VM journalctl -u lynis.service",
+      "jobFailed": "Kontrollera följande i VM journalctl -u proxmenux-install-fail2ban.service"
+    },
     "tools": {
+      "noReply": "Tjänsten är aktiv men svaret från Fail2ban kunde inte verifieras.",
       "title": "LXC-verktyg",
       "notice": "Inloggade administratörer kan kontrollera varje LXC med Debian eller Ubuntu separat. Bara bekräftade åtgärder gör ändringar. Uppdatera varje rad för att se aktuella resultat. Ändringar kräver en oprivilegierad LXC med systemd.",
       "inspect": "Kontrollera status",

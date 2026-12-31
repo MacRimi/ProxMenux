@@ -22,6 +22,9 @@
           "p": "<strong>Bewertung ausführen</strong> startet einen Durchlauf mit dem unter <strong>Bericht</strong> gewählten Profil. Die Ansicht zeigt das Datum des letzten Durchlaufs und die seitdem vergangene Zeit."
         },
         {
+          "p": "<strong>VM-Werkzeuge</strong> · Wählen Sie eine Debian- oder Ubuntu-VM mit systemd und QEMU-Gastagent. Nur bestätigte Aktionen ändern die VM. Aktualisieren Sie die Ansicht, um das Ergebnis zu prüfen. <strong>Fail2ban für mehrere VMs</strong> — Status prüfen → Fail2ban installieren und aktivieren. Dies kann Fail2ban und nftables installieren und auch die eigene Verbindung sperren. Halte den Konsolenzugriff bereit. Lynis jetzt ausführen — Startet lynis.service einmalig, ohne den Timer zu ändern. Die Prüfung kann mehrere Minuten dauern und ersetzt den lokalen Bericht."
+        },
+        {
           "p": "<strong>LXC-Werkzeuge</strong> · Fail2ban — Die Live-Ansicht zählt jede Adresse pro LXC nur einmal. Unter <strong>Schutzmaßnahmen</strong> siehst du die gesperrten Adressen jeder Jail. Dieselbe Adresse kann in mehreren Jails vorkommen. Namen und Adressen werden nicht im Bericht gespeichert. Die Übersicht zeigt für jede Adresse die sperrenden LXC an und führt LXC ohne Sperrdaten separat auf."
         },
         {

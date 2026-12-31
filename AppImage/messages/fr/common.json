@@ -7425,7 +7425,18 @@
       "notice": "Vérifiez d’abord l’état. Seuls les LXC affichés à la confirmation recevront une demande d’installation.",
       "readOnly": "Lecture seule. Les modifications nécessitent un LXC non privilégié."
     },
+    "vmTools": {
+      "title": "Outils des VM",
+      "notice": "Choisissez une VM Debian ou Ubuntu avec systemd et l’agent QEMU. Seules les actions confirmées modifient la VM. Actualisez pour vérifier le résultat.",
+      "batch": "Fail2ban sur plusieurs VM",
+      "bansUnavailable": "VM sans données de blocage",
+      "unknown": "Vérifiez la VM et son agent, puis actualisez avant de réessayer.",
+      "schedule": "La VM définit les horaires. La modification de lynis.timer prend effet immédiatement et au démarrage sans interrompre une analyse en cours.",
+      "scanFailed": "Dans la VM, consultez journalctl -u lynis.service",
+      "jobFailed": "Dans la VM, consultez journalctl -u proxmenux-install-fail2ban.service"
+    },
     "tools": {
+      "noReply": "Le service est actif, mais la réponse de Fail2ban n’a pas pu être vérifiée.",
       "title": "Outils LXC",
       "notice": "Les administrateurs connectés peuvent vérifier chaque LXC Debian ou Ubuntu séparément. Seules les actions confirmées apportent des modifications. Actualisez chaque ligne pour voir les résultats actuels. Les modifications nécessitent un LXC non privilégié avec systemd.",
       "inspect": "Vérifier l’état",

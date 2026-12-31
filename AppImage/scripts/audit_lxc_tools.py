@@ -4,6 +4,7 @@ import threading
 import time
 
 import audit_lxc
+import audit_vm
 import guest_exec
 import native_app_discovery as native
 
@@ -81,7 +82,7 @@ def _execute(read, action, jails=None):
         read(_ACTIONS[action])
         return {"result": "submitted"}
     fail2ban = _state(read, _F2B)
-    timer = _state(read, _TIMER)
+    timer = _state(read, _TIMER) if action != "install" else None
     if action == "inspect":
         try:
             lynis = _state(read, _LYNIS)
@@ -96,7 +97,13 @@ def _execute(read, action, jails=None):
         return {"job": job, "fail2ban": fail2ban, "timer": timer, "lynis": lynis, "bans": bans}
     if action == "install":
         if fail2ban == "active":
-            return {"result": "unchanged"}
+            # Never restart an enabled unit to recover an unresponsive client.
+            try:
+                if read(("/usr/bin/fail2ban-client", "ping")).strip() == "Server replied: pong":
+                    return {"result": "unchanged"}
+            except native.ProbeError:
+                pass
+            return {"result": "noReply"}
         if job == "failed":
             read(("/usr/bin/systemctl", "reset-failed", _JOB))
         read(_ACTIONS[action])
@@ -154,6 +161,41 @@ def run(node, vmid, identity, action):
                 result["jails"] = jails if result["bans"] is not None else None
             return result
     except (OSError, ValueError, native.ProbeError):
+        return {"result": "unknown"}
+    finally:
+        _lock.release()
+
+
+def run_vm(node, vmid, identity, action):
+    """Same explicit actions as for LXCs, scoped to a running Linux VM."""
+    if not _lock.acquire(blocking=False):
+        return {"result": "busy"}
+    try:
+        deadline = time.monotonic() + 15
+
+        def read(argv):
+            # systemctl enable/disable report symlink changes on stderr.
+            writing = argv in _ACTIONS.values() or argv[1:2] == ("reset-failed",)
+            if writing and argv[0] == "/usr/bin/systemctl":
+                argv = (argv[0], "--quiet", *argv[1:])
+            text = audit_vm._agent(node, vmid, identity, argv, deadline, 65536, empty_ok=writing, tool=True)
+            if text is None:
+                raise native.ProbeError("unavailable")
+            return text
+
+        release = read(audit_lxc._RELEASE)
+        ids = re.findall(r"^ID=(.*)$", release, re.M)
+        if not any(ids in ([system], [f'"{system}"'], [f"'{system}'"]) for system in ("debian", "ubuntu")):
+            return {"result": "unknown"}
+        jails = []
+        result = _execute(read, action, jails)
+        if not audit_vm._matches(node, vmid, identity):
+            return {"result": "unknown"}
+        if action == "inspect":
+            result["writable"] = True
+            result["jails"] = jails if result["bans"] is not None else None
+        return result
+    except (OSError, ValueError, IndexError, native.ProbeError):
         return {"result": "unknown"}
     finally:
         _lock.release()

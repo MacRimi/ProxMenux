@@ -12,6 +12,7 @@ import {
 } from "./ui/dialog"
 
 type Props = {
+  vm?: boolean
   inventory: Choice[]
   limit: number
   onResult: (id: number, row: ToolResult) => void
@@ -36,9 +37,11 @@ const sessionKey = () => {
 
 // A batch is a sequence of ordinary admin requests. Each one still has its
 // own identity check, reservation, transient unit and activity log entry.
-export function Fail2banBatch({ inventory, limit, onResult, onClose }: Props) {
+export function Fail2banBatch({ vm = false, inventory, limit, onResult, onClose }: Props) {
   const t = useT()
-  const label = (name: string) => t(`audit.tools.${name}`)
+  const kind = vm ? "VM" : "LXC"
+  const label = (name: string) => vm && (name === "unknown" || name === "jobFailed")
+    ? t(`audit.vmTools.${name}`) : t(`audit.tools.${name}`)
   const [selected, setSelected] = useState<Choice[]>([])
   const [rows, setRows] = useState<Record<number, ToolResult>>({})
   const [confirm, setConfirm] = useState(false)
@@ -69,7 +72,7 @@ export function Fail2banBatch({ inventory, limit, onResult, onClose }: Props) {
         let row: ToolResult
         try {
           if (!session || session !== sessionKey()) throw new Error("Session changed")
-          row = await fetchApi<ToolResult>("/api/audit/lxc-tools", {
+          row = await fetchApi<ToolResult>(vm ? "/api/audit/vm-tools" : "/api/audit/lxc-tools", {
             method: "POST", body: JSON.stringify({ target: { vmid, identity }, action, confirm: action === "install" }),
           })
         } catch {
@@ -94,13 +97,13 @@ export function Fail2banBatch({ inventory, limit, onResult, onClose }: Props) {
   return <Dialog open onOpenChange={open => { if (!open) close() }}>
     <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
       <DialogHeader>
-        <DialogTitle>{t("audit.batch.title")}</DialogTitle>
-        <DialogDescription>{confirm ? label("risk") : t("audit.batch.notice")}</DialogDescription>
+        <DialogTitle>{t(vm ? "audit.vmTools.batch" : "audit.batch.title")}</DialogTitle>
+        <DialogDescription>{confirm ? label("risk") : t(vm ? "audit.vmTools.notice" : "audit.batch.notice")}</DialogDescription>
       </DialogHeader>
       {confirm ? <ul className="text-sm break-all">
-        {eligible.map(item => <li key={item.vmid}>LXC {item.vmid} · {item.name || item.os}</li>)}
+        {eligible.map(item => <li key={item.vmid}>{kind} {item.vmid} · {item.name || item.os}</li>)}
       </ul> : <fieldset disabled={busy} className="min-w-0 space-y-2">
-        <legend className="text-sm">{t("audit.lxc.select", { limit: String(limit) })}</legend>
+        <legend className="text-sm">{t(vm ? "audit.vm.select" : "audit.lxc.select", { limit: String(limit) })}</legend>
         <div className="max-h-[42vh] space-y-2 overflow-y-auto">
           {inventory.map(item => {
             const checked = selected.includes(item)
@@ -112,13 +115,14 @@ export function Fail2banBatch({ inventory, limit, onResult, onClose }: Props) {
                     setSelected(value === true ? [...selected, item] : selected.filter(c => c !== item))
                     setRows(old => { const next = { ...old }; delete next[item.vmid]; return next })
                   }} />
-                LXC {item.vmid} · {item.name || item.os}
+                {kind} {item.vmid} · {item.name || item.os}
                 {current === item.vmid && <Loader2 role="status" aria-label={t("app.loading")} className="size-4 animate-spin" />}
               </label>
               {row && <div role="status" className="mt-1 text-muted-foreground">
                 {"result" in row ? label(row.result) : <>
                   Fail2ban · {label(row.fail2ban)}
-                  {!row.writable && <p>{t("audit.batch.readOnly")}</p>}
+                  {row.fail2ban === "active" && !row.bans && <p>{label("noReply")}</p>}
+                  {!vm && !row.writable && <p>{t("audit.batch.readOnly")}</p>}
                   {row.job === "pending" && <p>{label("pending")}</p>}
                   {row.job === "unknown" && <p>{label("unknown")}</p>}
                   {row.job === "failed" && <p>{label("jobFailed")}</p>}
@@ -128,7 +132,7 @@ export function Fail2banBatch({ inventory, limit, onResult, onClose }: Props) {
           })}
         </div>
       </fieldset>}
-      {!confirm && !busy && <BanSummary rows={rows} />}
+      {!confirm && !busy && <BanSummary vm={vm} rows={rows} />}
       <DialogFooter className="flex-wrap gap-2">
         <Button variant="outline" disabled={busy} onClick={close}>{t("actions.cancel")}</Button>
         {!confirm && <Button variant="outline" disabled={busy || !selected.length}
@@ -142,8 +146,9 @@ export function Fail2banBatch({ inventory, limit, onResult, onClose }: Props) {
 
 // Use only the latest inspection of each LXC. A missing list is not an
 // empty list, and older Monitors have addresses but no jail breakdown.
-export function BanSummary({ rows }: { rows: Record<number, ToolResult> }) {
+export function BanSummary({ vm = false, rows }: { vm?: boolean; rows: Record<number, ToolResult> }) {
   const t = useT()
+  const kind = vm ? "VM" : "LXC"
   const addresses = new Map<string, string[]>()
   const missing: string[] = []
   const entries = Object.entries(rows)
@@ -159,13 +164,13 @@ export function BanSummary({ rows }: { rows: Record<number, ToolResult> }) {
     }
     for (const ip of row.bans) {
       const names = jails.get(ip)
-      const source = names ? `LXC ${id} (${names.join(", ")})` : `LXC ${id}`
+      const source = names ? `${kind} ${id} (${names.join(", ")})` : `${kind} ${id}`
       addresses.set(ip, [...(addresses.get(ip) ?? []), source])
     }
   }
   return <section className="min-w-0 space-y-1 break-all text-sm">
     <h3 className="font-semibold">{t("audit.tools.bans")} · {missing.length === entries.length ? "—" : addresses.size}</h3>
-    {!!missing.length && <p className="text-muted-foreground">{t("audit.tools.bansUnavailable")} · {missing.join(", ")}</p>}
+    {!!missing.length && <p className="text-muted-foreground">{t(vm ? "audit.vmTools.bansUnavailable" : "audit.tools.bansUnavailable")} · {missing.join(", ")}</p>}
     {!!addresses.size && <ul className="max-h-40 space-y-1 overflow-y-auto">
       {Array.from(addresses, ([address, sources]) => <li key={address}>
         <strong>{address}</strong> · {sources.join(" · ")}
