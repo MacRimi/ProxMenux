@@ -3,7 +3,10 @@ the Proxmox host, inside a container, or wherever the user chooses when it
 can be both. Until this, every addon ran on the host."""
 
 from pathlib import Path
+import json
+import os
 import subprocess
+import tempfile
 import textwrap
 import unittest
 
@@ -95,6 +98,96 @@ class RunTests(unittest.TestCase):
             select_helper_target Test host && printf 'ok[%s]\n' "$HELPER_LXC_TARGET"
         """)
         self.assertEqual(result.stdout, "ok[]\n")
+
+
+class CatalogResultTests(unittest.TestCase):
+    """Run the Monitor launcher and the menu with a synthetic catalog and no network."""
+
+    def launch(self, answers, *, download=0, slug="sample"):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            for path in (MENU, PLAIN, ROOT / "scripts/catalog/run_item.sh"):
+                copy = root / path.relative_to(ROOT)
+                copy.parent.mkdir(parents=True, exist_ok=True)
+                copy.write_text(path.read_text().replace("/usr/local/share/proxmenux", folder)
+                                .replace("/etc/pve/lxc", folder))
+            (root / "109.conf").touch()
+            (root / "scripts/menus/main_menu.sh").write_text('read -r next; echo "BACK:$next"')
+            (root / "utils.sh").write_text(r"""
+                load_language() { :; }
+                initialize_cache() { :; }
+                translate() { printf '%s' "$1"; }
+                clear() { :; }
+                msg_success() { echo PAUSE; }
+                msg_error() { echo "ERROR $*"; }
+                pmx_lxc_is_oci() { return 1; }
+                curl() {
+                    if [[ "${!#}" == */helpers_cache.json ]]; then echo "$CATALOG"; return; fi
+                    echo "GET ${!#}" >&2
+                    echo 'read -r status; echo "RAN $status"; exit "$status"'
+                    return "$DOWNLOAD"
+                }
+                dialog() {
+                    if [[ "$*" == *--msgbox* ]]; then echo "$*"; return; fi
+                    local choice
+                    read -r choice || return 255
+                    case "$choice" in
+                        ESC) return 255 ;;
+                        CANCEL) return 1 ;;
+                        YES) return 0 ;;
+                        *) echo "$choice" >&2 ;;
+                    esac
+                }
+                pct() {
+                    case "$1" in
+                        list) echo '109 stopped ordinary' ;;
+                        status) echo 'status: stopped' ;;
+                        start) echo START ;;
+                        exec) [[ "$6" == sh ]] || { read -r status; echo "IN-LXC $status"; return "$status"; } ;;
+                    esac
+                }
+            """)
+            catalog = [dict(slug="sample", type="addon", name="Sample", has_arm=True,
+                            categories=["test"], category_names=["Test"], execute_in=["lxc", "pve"],
+                            script_url="https://example.invalid/GH", script_url_mirror="https://example.invalid/MR",
+                            default_credentials={"username": "sample-user"})]
+            env = dict(PATH=os.environ["PATH"], KIND="cs", ITEM=slug, CATALOG=json.dumps(catalog), DOWNLOAD=str(download))
+            entry = "scripts/catalog/run_item.sh" if slug else MENU.relative_to(ROOT)
+            return subprocess.run(["bash", str(root / entry)], env=env, text=True,
+                                  capture_output=True, input=answers + "\n", timeout=10)
+
+    def test_child_result_survives_the_pause_and_the_next_run(self):
+        for source, status, lxc in (("GH", 23, False), ("MR", 7, True), ("GH", 0, False)):
+            with self.subTest(source=source, status=status):
+                target = "lxc\n109\nYES" if lxc else "host"
+                result = self.launch(f"0_{source}\n{target}\n{status}\n")
+                self.assertEqual(result.returncode, status, result)
+                self.assertEqual(result.stderr.strip(), "GET https://example.invalid/" + source)
+                self.assertIn("IN-LXC" if lxc else "RAN", result.stdout)
+                self.assertEqual(result.stdout.count("PAUSE"), 1)
+                self.assertEqual("sample-user" in result.stdout, status == 0)
+                if status:
+                    self.assertIn(f"exit code {status}", result.stdout)
+
+    def test_no_success_or_extra_pause_on_failure_or_cancel(self):
+        for choices in ("CANCEL", "ESC", "0_GH\nESC", "0_GH\nlxc\nCANCEL", "0_GH\nlxc\n109\nESC"):
+            with self.subTest(choices=choices):
+                result = self.launch(choices)
+                self.assertEqual(result.returncode, 130, result)
+                self.assertEqual((result.stdout, result.stderr), ("", ""))
+        for result in (self.launch("0_GH\nhost", download=22), self.launch("", slug="missing")):
+            self.assertEqual(result.returncode, 1, result)
+            self.assertIn("Error:", result.stdout)
+            self.assertNotRegex(result.stdout, "sample-user|RAN|PAUSE")
+
+    def test_interactive_menu_can_retry_then_return_to_the_main_menu(self):
+        run = self.launch("1\n1\n0_GH\nhost\n23\n\n1\n0_MR\nhost\n0\n\nESC\nnext", slug="")
+        self.assertEqual(run.returncode, 0, run)
+        self.assertIn("exit code 23", run.stdout)
+        self.assertIn("RAN 0", run.stdout)
+        self.assertEqual(run.stdout.count("sample-user"), 1)
+        self.assertEqual(run.stdout.count("PAUSE"), 2)
+        self.assertIn("BACK:next", run.stdout)
 
 
 class PlainTextTests(unittest.TestCase):
