@@ -22,6 +22,9 @@
           "p": "<strong>Executar avaliação</strong> inicia uma execução com o perfil escolhido em <strong>Relatório</strong>. A vista mostra a data da última execução e o tempo decorrido."
         },
         {
+          "p": "<strong>Ferramentas de VM</strong> · Selecione uma VM Debian ou Ubuntu com systemd e o agente QEMU. Só as ações confirmadas alteram a VM. Atualize para verificar o resultado. <strong>Fail2ban em várias VM</strong> — Verificar estado → Instalar e ativar o Fail2ban. Esta ação pode instalar o Fail2ban e o nftables e bloquear ligações, incluindo a sua. Mantenha o acesso à consola. Executar o Lynis agora — Inicia o lynis.service uma vez sem alterar o temporizador. A análise pode demorar vários minutos e substitui o relatório local."
+        },
+        {
           "p": "<strong>Ferramentas LXC</strong> · Fail2ban — A vista em tempo real conta cada endereço uma única vez por LXC. Expanda <strong>Proteções</strong> para ver os endereços bloqueados por cada jail. Um endereço pode surgir em várias jails. O relatório não guarda nomes nem endereços. O resumo indica, para cada endereço, os LXC que o bloqueiam e lista à parte os LXC sem dados de bloqueio."
         },
         {

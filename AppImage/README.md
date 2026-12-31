@@ -159,6 +159,12 @@ On Debian and Ubuntu VMs, tick **Count SSH authentication failure messages** sep
 
 An empty or unreadable sample leaves the result unverified. A further entry marks the sample as partial. Any failure messages found in that sample are reported as an observation. A partial sample with no matches remains unverified. The tags cannot establish the source of a message or prove an attack.
 
+### VM tools in Audit & Report
+
+Signed-in administrators can select a running Debian or Ubuntu VM with systemd and the QEMU guest agent. Listing targets reads local metadata only. **Check status** inspects Fail2ban, bans by jail and the installed Lynis units. Live addresses stay out of the audit report. For multiple VMs, inspect the selection and confirm the eligible machines before installing and enabling Fail2ban. Keep console access available because the rules may block your connection.
+
+`POST /api/audit/vm-tools` accepts a single `target` (VMID and current identity), an `action` and a boolean `confirm`. Use false for `inspect` and true for `install` (Fail2ban), `scan` (installed Lynis service), `enable` or `disable` (Lynis timer). A submitted job may still fail. Refresh before retrying. If a VM restarts, reopen VM tools to select its new instance. These operations are separate from read-only assessments.
+
 ## Technology Stack
 
 - **Frontend**: Next.js 15, React 19, TypeScript

@@ -22,6 +22,9 @@
           "p": "<strong>Run assessment</strong> starts a run with the profile selected in <strong>Report</strong>. The view shows the date of the last run and how long ago it was."
         },
         {
+          "p": "<strong>VM tools</strong> · Select a Debian or Ubuntu VM with systemd and the QEMU guest agent. Only confirmed actions make changes. Refresh to verify the result. <strong>Fail2ban for multiple VMs</strong> — Check status → Install and enable Fail2ban. This can install Fail2ban and nftables and start blocking connections, including yours. Keep console access available. Run Lynis now — This starts the installed lynis.service once without changing its timer. The scan can take several minutes and replaces the local report."
+        },
+        {
           "p": "<strong>LXC tools</strong> · Fail2ban — The live view counts each address once per LXC. Expand <strong>Protections</strong> to see blocked addresses per jail. An address can appear in more than one jail. Names and addresses are kept out of the report. The summary groups each address across the inspected LXCs and lists LXCs without ban data separately."
         },
         {

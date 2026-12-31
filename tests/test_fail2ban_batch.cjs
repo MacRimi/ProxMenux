@@ -14,7 +14,7 @@ function compile(name) {
 const js = compile("fail2ban-batch.tsx")
 const toolsJs = compile("audit-lxc.tsx")
 
-function fixture(inventory, limit, respond, single = false) {
+function fixture(inventory, limit, respond, single = false, vm = false) {
   const slots = [], calls = [], results = []
   let index, cleanup, closed = false, token = "admin"
   const mocks = {
@@ -35,8 +35,8 @@ function fixture(inventory, limit, respond, single = false) {
     "../lib/api-config": {
       getAuthToken: () => token,
       fetchApi: async (url, opts) => {
-        if (single && url === "/api/audit/lxc-targets") return { targets: inventory, limit }
-        assert.equal(url, "/api/audit/lxc-tools")
+        if (single && url === (vm ? "/api/audit/vm-targets" : "/api/audit/lxc-targets")) return { targets: inventory, limit }
+        assert.equal(url, vm ? "/api/audit/vm-tools" : "/api/audit/lxc-tools")
         assert.equal(opts.method, "POST")
         const body = JSON.parse(opts.body)
         calls.push(body)
@@ -53,8 +53,8 @@ function fixture(inventory, limit, respond, single = false) {
   }
   const render = () => {
     index = 0
-    if (single) return singleView.LxcTools({ onClose: () => { closed = true } })
-    return component.Fail2banBatch({ inventory, limit, onResult: (id, row) => results.push([id, row]),
+    if (single) return singleView.LxcTools({ vm, onClose: () => { closed = true } })
+    return component.Fail2banBatch({ vm, inventory, limit, onResult: (id, row) => results.push([id, row]),
       onClose: () => { closed = true } })
   }
   const walk = n => Array.isArray(n) ? n.flatMap(walk) : n?.props ? [n, ...walk(n.props.children)] : []
@@ -78,6 +78,17 @@ const inventory = Array.from({ length: 9 }, (_, i) => ({
 }))
 
 async function test() {
+  const vm = fixture(inventory, 2, () => ({ ...missing, bans: ["192.0.2.3"] }), false, true)
+  vm.select(0)
+  await vm.button(inspect).onClick()
+  assert(vm.summary().includes("VM 101"))
+  assert(!vm.summary().includes("LXC"))
+  await vm.button(install).onClick()
+  vm.escape()
+  assert.equal(vm.calls.length, 1)
+  await vm.button(install).onClick()
+  await vm.button(install).onClick()
+  assert.deepEqual(vm.calls[1], { target: { vmid: 101, identity: inventory[0].identity }, action: "install", confirm: true })
   const ip = "192.0.2.1"
   const reports = [
     { ...missing, fail2ban: "active", bans: [ip], jails: [

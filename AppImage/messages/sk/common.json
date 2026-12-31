@@ -7567,7 +7567,18 @@
       "notice": "Najprv skontrolujte stav. Žiadosť o inštaláciu sa odošle iba do kontajnerov uvedených pri potvrdení.",
       "readOnly": "Iba na čítanie. Zmeny vyžadujú neprivilegovaný LXC."
     },
+    "vmTools": {
+      "title": "Nástroje VM",
+      "notice": "Vyberte VM s Debianom alebo Ubuntu, systemd a agentom QEMU. Zmeny sa vykonajú až po potvrdení. Obnovte údaje a overte výsledok.",
+      "batch": "Fail2ban pre viacero VM",
+      "bansUnavailable": "VM bez údajov o blokovaní",
+      "unknown": "Pred ďalším pokusom skontrolujte VM a jej agenta a obnovte údaje.",
+      "schedule": "Plán je nastavený vo VM. Zmena lynis.timer platí ihneď aj pri štarte a nepreruší prebiehajúcu kontrolu.",
+      "scanFailed": "Vo VM skontrolujte journalctl -u lynis.service",
+      "jobFailed": "Vo VM skontrolujte journalctl -u proxmenux-install-fail2ban.service"
+    },
     "tools": {
+      "noReply": "Služba je aktívna, ale odpoveď Fail2ban sa nepodarilo overiť.",
       "title": "Nástroje LXC",
       "notice": "Prihlásení správcovia môžu skontrolovať každý LXC s Debianom alebo Ubuntu samostatne. Zmeny vykonajú len potvrdené akcie. Aktuálne výsledky získate obnovením každého riadka. Zmeny vyžadujú neprivilegovaný LXC so systemd.",
       "inspect": "Skontrolovať stav",

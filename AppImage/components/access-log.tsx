@@ -109,7 +109,7 @@ export function AccessLog() {
         {events.map(event => (
           <div key={event.id} className="rounded-lg border border-border p-3 text-sm space-y-1">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="font-medium">{event.event === "lxc.tools" ? t("audit.tools.title") : label(`accessLog.events.${event.event}`, event.event)}</span>
+              <span className="font-medium">{event.event === "vm.tools" ? t("audit.vmTools.title") : event.event === "lxc.tools" ? t("audit.tools.title") : label(`accessLog.events.${event.event}`, event.event)}</span>
               {!event.ok && (
                 <Badge variant="outline" className="text-red-500 border-red-500/40">
                   {t(event.event === "access.refused" ? "accessLog.refused" : "accessLog.failed")}

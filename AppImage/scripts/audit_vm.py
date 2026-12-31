@@ -66,19 +66,26 @@ def _matches(node, vmid, identity):
 
 
 def _read(ctx, vmid, identity, command, output_bytes=16384):
+    return _agent(ctx.node, vmid, identity, command, min(ctx._check_deadline, ctx._run_deadline), output_bytes)
+
+
+def _agent(node, vmid, identity, command, deadline, output_bytes, *, empty_ok=False):
+    """Fixed commands only. An explicit tool action can succeed with no stdout."""
     try:
-        if not _matches(ctx.node, vmid, identity):
+        if not _matches(node, vmid, identity):
             return None
         raw = native.bounded_run(
             ["/usr/sbin/qm", "guest", "exec", str(vmid), "--timeout", "2", "--", *command],
-            min(ctx._check_deadline, ctx._run_deadline), output_bytes=output_bytes)
+            deadline, output_bytes=output_bytes)
         reply = json.loads(raw)
         if (not isinstance(reply, dict) or type(reply.get("exited")) is not int or reply["exited"] != 1
                 or type(reply.get("exitcode")) is not int or reply["exitcode"] != 0
                 or reply.get("out-truncated") or reply.get("err-truncated") or reply.get("signal") or reply.get("err-data")
-                or not _matches(ctx.node, vmid, identity)):
+                or not _matches(node, vmid, identity)):
             return None
         text = reply.get("out-data")
+        if empty_ok and text in (None, ""):
+            return ""
         if not isinstance(text, str) or not text.endswith("\n") or "\0" in text:
             return None
         return text
