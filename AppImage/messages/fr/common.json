@@ -3167,6 +3167,7 @@
         "mount_stale": "Montage distant obsolète (stale)",
         "mount_readonly": "Montage distant en lecture seule",
         "lxc_disk_low": "Rootfs LXC presque plein",
+        "guest_audit_weekly": "Audit hebdomadaire des VM et des LXC (lundi 09:00)",
         "guest_snapshot_old": "Instantané trop ancien",
         "vm_disk_low": "Systèmes de fichiers VM presque pleins",
         "lxc_mount_low": "Point de montage LXC presque plein",
@@ -9382,6 +9383,11 @@
           "title": "{hostname} : rootfs du CT {vmid} à {usage_percent} %",
           "body": "Le rootfs du CT {vmid} ({name}) est à {usage_percent} % ({disk_bytes_human} / {maxdisk_bytes_human}).\n\nUn rootfs LXC plein empêche le conteneur de démarrer proprement. Agrandissez le rootfs (pct resize {vmid} rootfs +1G) ou libérez de l'espace à l'intérieur du conteneur.",
           "label": "Rootfs LXC presque plein"
+        },
+        "guest_audit_weekly": {
+          "title": "Audit hebdomadaire des VM et des LXC",
+          "body": "Nouveaux {new} · Aggravés {worse} · Améliorés {better} · Résolus {resolved}\nAcceptés {accepted} · Non vérifiés {unverified} · Inchangés {unchanged}",
+          "label": "Audit hebdomadaire des VM et des LXC (lundi 09:00)"
         },
         "guest_snapshot_old": {
           "title": "{hostname} : instantané ancien sur {guest}",

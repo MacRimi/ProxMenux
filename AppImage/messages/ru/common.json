@@ -3351,6 +3351,7 @@
         "mount_stale": "Удалённая точка монтирования больше не действительна",
         "mount_readonly": "Удалённая файловая система подключена только для чтения",
         "lxc_disk_low": "Корневая файловая система LXC почти заполнена",
+        "guest_audit_weekly": "Еженедельный аудит ВМ и LXC (пн 09:00)",
         "guest_snapshot_old": "Снимок старше заданного срока",
         "vm_disk_low": "Файловые системы виртуальных машин почти заполнены",
         "lxc_mount_low": "Подключённая файловая система LXC почти заполнена",
@@ -9535,6 +9536,11 @@
           "title": "{hostname}: rootfs контейнера CT {vmid} заполнена на {usage_percent}%",
           "body": "Корневая файловая система rootfs контейнера CT {vmid} ({name}) заполнена на {usage_percent}% ({disk_bytes_human} / {maxdisk_bytes_human}).\n\nПолностью заполненная rootfs LXC препятствует нормальной загрузке контейнера. Увеличьте rootfs (pct resize {vmid} rootfs +1G) или освободите место внутри контейнера.",
           "label": "rootfs LXC почти заполнена"
+        },
+        "guest_audit_weekly": {
+          "title": "Еженедельный аудит ВМ и LXC",
+          "body": "Новые {new} · Ухудшения {worse} · Улучшения {better} · Устранено {resolved}\nПринято {accepted} · Не проверено {unverified} · Без изменений {unchanged}",
+          "label": "Еженедельный аудит ВМ и LXC (пн 09:00)"
         },
         "guest_snapshot_old": {
           "title": "{hostname}: старый снимок на {guest}",

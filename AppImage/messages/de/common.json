@@ -3167,6 +3167,7 @@
         "mount_stale": "Remote Mount ist veraltet",
         "mount_readonly": "Der Remote-Mount ist schreibgeschützt",
         "lxc_disk_low": "LXC-Rootfs fast voll",
+        "guest_audit_weekly": "Wöchentlicher Auditbericht für VMs und LXC (Mo. 09:00)",
         "guest_snapshot_old": "Snapshot hat das Höchstalter überschritten",
         "vm_disk_low": "VM-Dateisysteme fast voll",
         "lxc_mount_low": "LXC-Halterung fast voll",
@@ -9382,6 +9383,11 @@
           "title": "{hostname}: CT {vmid} Rootfs bei {usage_percent} %",
           "body": "CT {vmid} ({name}) Rootfs liegt bei {usage_percent} % ({disk_bytes_human} / {maxdisk_bytes_human}).\n\nEin vollständiges LXC Rootfs verhindert, dass der Container sauber startet. Erweitern Sie entweder die Rootfs (pct resize {vmid} rootfs +1G) oder geben Sie Speicherplatz im Container frei.",
           "label": "LXC rootfs fast voll"
+        },
+        "guest_audit_weekly": {
+          "title": "Wöchentlicher Auditbericht für VMs und LXC",
+          "body": "Neu {new} · Verschlechtert {worse} · Verbessert {better} · Behoben {resolved}\nAkzeptiert {accepted} · Ungeprüft {unverified} · Unverändert {unchanged}",
+          "label": "Wöchentlicher Auditbericht für VMs und LXC (Mo. 09:00)"
         },
         "guest_snapshot_old": {
           "title": "{hostname}: alter Snapshot auf {guest}",

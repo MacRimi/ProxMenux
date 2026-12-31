@@ -3333,6 +3333,7 @@
         "mount_stale": "El montaje remoto está obsoleto",
         "mount_readonly": "El montaje remoto es de solo lectura",
         "lxc_disk_low": "Rootfs de LXC casi llenos",
+        "guest_audit_weekly": "Auditoría semanal de las VM y los LXC (lunes 09:00)",
         "guest_snapshot_old": "Snapshot demasiado antiguo",
         "vm_disk_low": "Sistemas de archivos de VM casi llenos",
         "lxc_mount_low": "Soporte LXC casi lleno",
@@ -9777,6 +9778,11 @@
           "title": "{hostname}: rootfs del CT {vmid} al {usage_percent}%",
           "body": "El rootfs del CT {vmid} ({name}) está al {usage_percent}% ({disk_bytes_human} / {maxdisk_bytes_human}).\n\nUn rootfs LXC lleno impide que el contenedor arranque correctamente. Amplíe el rootfs (pct resize {vmid} rootfs +1G) o libere espacio dentro del contenedor.",
           "label": "Rootfs de LXC casi lleno"
+        },
+        "guest_audit_weekly": {
+          "title": "Auditoría semanal de las VM y los LXC",
+          "body": "Nuevos {new} · Empeoran {worse} · Mejoran {better} · Resueltos {resolved}\nAceptados {accepted} · Sin verificar {unverified} · Sin cambios {unchanged}",
+          "label": "Auditoría semanal de las VM y los LXC (lunes 09:00)"
         },
         "guest_snapshot_old": {
           "title": "{hostname}: snapshot antiguo en {guest}",
