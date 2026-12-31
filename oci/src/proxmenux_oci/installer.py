@@ -2620,7 +2620,17 @@ def configure_acceleration(installer_profile, environment, unprivileged, ui, mod
                 item = {**item, "host_path_default": nodes[0]}
             from .extra_devices import by_identity, choose_usb_device, device_node
             attached = {device_node(device) for device in devices}
-            if item.get("purpose") == "ups":
+            if item.get("select_render_nodes"):
+                available = sorted(set(nodes) - attached)
+                host_paths = available
+                if advanced and len(available) > 1:
+                    host_paths = ui.checklist(translate(item["path_prompt"]),
+                                              [(node, node) for node in available], available)
+                if not host_paths:
+                    raise UserCancelled(translate("Acceleration configuration cancelled"))
+                if not set(host_paths) <= set(available):
+                    raise InstallError(translate("Invalid acceleration profile"))
+            elif item.get("purpose") == "ups":
                 item = ups_device_request(item, advanced)
                 host_paths = ups_paths(item, advanced, ui, attached)
             elif not advanced and item.get("purpose") in ("serial", "user-selected-device"):
