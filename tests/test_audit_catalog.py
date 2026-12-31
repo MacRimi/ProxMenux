@@ -406,7 +406,7 @@ class CatalogTests(unittest.TestCase):
         those of guests that no longer exist anywhere."""
         # 101 is local (see the fixture); 999 belongs to somebody else.
         self.ctx.responses[PBS_CMD] = (0, json.dumps([
-            self.snapshot(state='failed', vmid=999),
+            self.snapshot(state='failed', vmid=999, volid='pbs:backup/ct/999/date'),
             self.snapshot(state='ok', vmid=101)]))
         result = self.result(checks._backup_verification)
         self.assertEqual(result['classification'], 'conformant',
@@ -728,6 +728,33 @@ class CatalogTests(unittest.TestCase):
             result = grade(bad, self.snapshot("failed", ctime=NOW-10))
             self.assertEqual(result["affected"][0]["reason_key"], "verificationFailedOnly")
             self.assertTrue(result["incomplete"])
+
+    def test_pbs_verification_does_not_skip_local_copies_with_an_unknown_owner(self):
+        def grade(*entries):
+            self.ctx.responses[PBS_CMD] = (0, json.dumps(entries))
+            return self.result(checks._backup_verification)
+
+        for vmid, kind, other in ((101, "ct", "vm"), (200, "vm", "ct")):
+            verified = self.snapshot(vmid=vmid, volid=f"pbs:backup/{kind}/{vmid}/older")
+            latest = self.snapshot("failed", ctime=NOW-10, vmid=vmid,
+                                   volid=f"pbs:backup/{kind}/{vmid}/latest")
+            for change in ({"vmid": None}, {"vmid": "?"}, {"vmid": 999}, {"content": None},
+                           {"vmid": f"0{vmid}"}, {"vmid": str(vmid).replace("0", "０")},
+                           {"vmid": 999, "subtype": other}):
+                with self.subTest(vmid=vmid, change=change):
+                    result = grade(verified, {**latest, **change})
+                    self.assertEqual(result["classification"], "unverified")
+                    self.assertTrue(result["incomplete"])
+                    self.assertEqual(result["summary_key"], "evaluationFailed")
+
+            # A shared server can retain a previous guest of the other kind.
+            unrelated = {**latest, "vmid": None, "volid": f"pbs:backup/{other}/{vmid}/old"}
+            self.assertEqual(grade(verified, unrelated)["classification"], "conformant")
+            for subtype in (None, "", kind, "lxc" if kind == "ct" else "qemu"):
+                with self.subTest(vmid=vmid, subtype=subtype):
+                    result = grade(verified, {**latest, "vmid": str(vmid), "subtype": subtype})
+                    self.assertFalse(result["incomplete"])
+                    self.assertEqual(result["affected"][0]["reason_key"], "verificationFailedWithFallback")
 
     def test_backup_verification_newest_not_oldest_and_each_destination(self):
         """The newest copy is what is graded, and never as critical.
