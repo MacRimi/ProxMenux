@@ -1648,6 +1648,8 @@
       "compareSame": "Aucune différence entre les paramètres comparés.",
       "compareChanged": "La sélection a changé ou appartient à une autre machine. Actualisez la liste et réessayez.",
       "fileHistory": "Vérifier les dates dans /etc",
+      "vmFileHint": "Nécessite une VM Linux en cours d’exécution avec Python 3, timeout et QEMU Guest Agent. Affiche jusqu’à 100 fichiers .conf, .cfg, .ini et .toml de root modifiés après cette sauvegarde sur le montage racine. Seules les dates sont vérifiées. Les suppressions et les changements à date inchangée ne sont pas détectés.",
+      "vmFileError": "Impossible de vérifier /etc. Vérifiez la sauvegarde, l’état de la VM Linux et la présence de Python 3, de timeout et de QEMU Guest Agent.",
       "fileHint": "Nécessite un LXC Debian ou Ubuntu non privilégié en cours d’exécution avec Python 3. Affiche jusqu’à 100 fichiers .conf, .cfg, .ini et .toml de root modifiés après cette sauvegarde sur le montage racine. Seules les dates sont vérifiées. Les suppressions et les changements à date inchangée ne sont pas détectés.",
       "fileError": "Impossible de vérifier /etc. Vérifiez la sauvegarde, le type et l’état du LXC et la présence de Python 3.",
       "fileEmpty": "Aucune date plus récente parmi les fichiers vérifiés.",

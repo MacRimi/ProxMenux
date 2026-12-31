@@ -410,6 +410,11 @@
         "use": "Inicia sesión como administrador. La VM o el LXC debe estar en ejecución en este nodo con Debian o Ubuntu. Indica <code>storage</code> y <code>volid</code> de su backup. Solo para una VM, añade <code>kind=qemu</code>. La VM debe usar <code>l26</code> y tener QEMU Guest Agent habilitado, en ejecución y con permiso para <code>guest-exec</code>. Devuelve hasta las últimas 200 operaciones de paquetes registradas en el <code>dpkg.log</code> actual tras el backup."
       },
       {
+        "endpoint": "/api/vms/<vmid>/backups/changed-files",
+        "method": "GET",
+        "use": "Inicia sesión como administrador. Indica <code>storage</code> y <code>volid</code> para un LXC Debian o Ubuntu sin privilegios o una VM Linux en ejecución. Ambos necesitan Python 3. Para las VM añade <code>kind=qemu</code> y comprueba que tengan <code>timeout</code> y QEMU Guest Agent con <code>guest-exec</code> habilitado. Devuelve las rutas y las fechas de modificación de hasta 100 archivos de configuración de <code>/etc</code> posteriores al backup. No devuelve su contenido."
+      },
+      {
         "endpoint": "/api/vms/<vmid>/backups/compare",
         "method": "GET",
         "use": "Compara un backup con la configuración actual o con otro backup. Requiere permiso de backup y los parámetros kind (lxc o qemu), storage y volid. Para comparar con otro backup en lugar de la configuración actual, indica tanto target_storage como target_volid. Devuelve únicamente los nombres de las opciones añadidas, modificadas y eliminadas. Se comprueba la identidad mediante meta.uid o, en sistemas antiguos, la fecha de creación (meta.ctime), que es menos fiable. Sin ninguno de estos datos no se puede comparar."

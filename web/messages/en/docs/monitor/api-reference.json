@@ -410,6 +410,11 @@
         "use": "Sign in as an administrator. The local LXC or VM must be running Debian or Ubuntu. Pass <code>storage</code> and <code>volid</code> for its backup. For a VM only, add <code>kind=qemu</code>. The VM must use <code>l26</code> with QEMU Guest Agent enabled, running and allowing <code>guest-exec</code>. Returns up to 200 recent package actions recorded in the current <code>dpkg.log</code> after the backup."
       },
       {
+        "endpoint": "/api/vms/<vmid>/backups/changed-files",
+        "method": "GET",
+        "use": "Sign in as an administrator. On a running unprivileged Debian or Ubuntu LXC or Linux VM, supply <code>storage</code> and <code>volid</code>. Both need Python 3. For VMs add <code>kind=qemu</code> and enable QEMU Guest Agent with <code>guest-exec</code> and <code>timeout</code> available. Returns up to 100 newer configuration file paths and timestamps under <code>/etc</code>. File contents are never returned."
+      },
+      {
         "endpoint": "/api/vms/<vmid>/backups/compare",
         "method": "GET",
         "use": "Compare a backup with current settings or another backup. Requires backup permission, kind (lxc or qemu), storage and volid. To use a second backup instead of current settings, supply both target_storage and target_volid. Returns only the names of added, modified and removed settings. Identity is checked using meta.uid or, on older systems, the less reliable creation time (meta.ctime). Without either, comparison is unavailable."

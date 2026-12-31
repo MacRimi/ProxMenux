@@ -2249,6 +2249,8 @@
       "compareSame": "No differences in the settings compared.",
       "compareChanged": "The selection changed or belongs to a different machine. Refresh the list and try again.",
       "fileHistory": "Check /etc timestamps",
+      "vmFileHint": "Running Linux VM with Python 3, timeout and QEMU Guest Agent. Lists up to 100 root-owned .conf, .cfg, .ini and .toml files on the root mount modified after this backup. Checks timestamps only. Deleted files and preserved timestamps are not detected.",
+      "vmFileError": "Cannot check /etc. Verify the backup, running Linux VM, Python 3, timeout and QEMU Guest Agent.",
       "fileHint": "Running unprivileged Debian or Ubuntu LXC with Python 3. Lists up to 100 root-owned .conf, .cfg, .ini and .toml files on the root mount modified after this backup. Checks timestamps only. Deleted files and preserved timestamps are not detected.",
       "fileError": "Cannot check /etc. Verify the backup, LXC type, running state and Python 3.",
       "fileEmpty": "No newer timestamps found among the files checked.",

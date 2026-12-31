@@ -410,6 +410,11 @@
         "use": "Melden Sie sich als Administrator an. Auf dem lokalen LXC oder der lokalen VM muss Debian oder Ubuntu laufen. Geben Sie <code>storage</code> und <code>volid</code> des zugehörigen Backups an. Ergänzen Sie <code>kind=qemu</code> nur bei einer VM. Die VM muss <code>l26</code> verwenden und der QEMU Guest Agent muss aktiviert sein, laufen und <code>guest-exec</code> zulassen. Liefert bis zu 200 der letzten Paketaktionen aus der aktuellen <code>dpkg.log</code> seit dem Backup."
       },
       {
+        "endpoint": "/api/vms/<vmid>/backups/changed-files",
+        "method": "GET",
+        "use": "Melde dich als Administrator an. Gib <code>storage</code> und <code>volid</code> für einen laufenden unprivilegierten Debian- oder Ubuntu-LXC oder eine laufende Linux-VM an. Beide benötigen Python 3. Ergänze bei einer VM <code>kind=qemu</code>. Die VM benötigt <code>timeout</code> und den QEMU Guest Agent mit aktiviertem <code>guest-exec</code>. Liefert Pfade und Zeitstempel von bis zu 100 seit dem Backup geänderten Konfigurationsdateien unter <code>/etc</code>. Dateiinhalte werden nicht übertragen."
+      },
+      {
         "endpoint": "/api/vms/<vmid>/backups/compare",
         "method": "GET",
         "use": "Vergleicht eine Sicherung mit den aktuellen Einstellungen oder einer zweiten Sicherung. Erfordert die Sicherungsberechtigung und die Parameter kind (lxc oder qemu), storage und volid. Für den Vergleich mit einer zweiten Sicherung statt mit den aktuellen Einstellungen sind target_storage und target_volid zusammen anzugeben. Gibt nur die Namen hinzugefügter, geänderter und entfernter Einstellungen zurück. Die Identität wird über meta.uid oder bei älteren Systemen über die weniger zuverlässige Erstellungszeit (meta.ctime) geprüft. Fehlen beide Angaben, ist kein Vergleich möglich."

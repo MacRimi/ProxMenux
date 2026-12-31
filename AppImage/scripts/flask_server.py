@@ -13789,7 +13789,7 @@ def api_compare_vm_backup(vmid):
 @app.route('/api/vms/<int:vmid>/backups/packages', methods=['GET'])
 @require_admin_scope
 def api_backup_packages(vmid):
-    return _backup_history(vmid, package_history, allow_vm=True)
+    return _backup_history(vmid, package_history)
 
 
 @app.route('/api/vms/<int:vmid>/backups/changed-files', methods=['GET'])
@@ -13798,14 +13798,14 @@ def api_backup_changed_files(vmid):
     return _backup_history(vmid, changed_files)
 
 
-def _backup_history(vmid, read, *, allow_vm=False):
+def _backup_history(vmid, read):
     """Use the same signed-in administrator requirement as the LXC Files tab."""
     if not (getattr(g, 'identity', None) or {}).get('username'):
         return jsonify({'error': 'Sign in as an administrator'}), 403
     try:
         args = request.args
         required = {'storage', 'volid'}
-        if allow_vm and args.get('kind') == 'qemu':
+        if args.get('kind') == 'qemu':
             required.add('kind')
         if request.method != 'GET' or set(args) != required or any(len(args.getlist(k)) != 1 for k in args):
             raise BackupArchiveError("Invalid backup selection")

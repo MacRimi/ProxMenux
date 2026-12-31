@@ -424,6 +424,9 @@ class ComparisonTests(unittest.TestCase):
                          [{"path": unit[0][1], "modified": 125}])
         self.assertEqual(archives._validate_files('{"files":[],"limited":true}', 123),
                          {"timestamp": 123, "files": [], "limited": True})
+        ahead = [[int(archives.time.time()) + 1800, "/etc/ahead.conf"], item]
+        self.assertEqual(archives._validate_files(json.dumps({"files": ahead, "limited": False}), 123),
+                         {"timestamp": 123, "files": [{"path": item[1], "modified": 125}], "limited": True})
 
     def test_package_history_checks_archive_identity_before_reading_the_lxc(self):
         current = self.saved + "ostype: debian\n"
@@ -475,6 +478,47 @@ class VmHistoryTests(unittest.TestCase):
     def read(self, saved=None):
         self.pve.side_effect = [[self.row], saved or self.config]
         return archives.package_history(100, "local", VM, kind="qemu")
+
+    def test_vm_file_history_checks_instance_and_metadata(self):
+        def read(saved=None):
+            self.pve.side_effect = [[self.row], saved or self.config]
+            return archives.changed_files(100, "local", VM, kind="qemu")
+
+        with self.assertRaises(archives.BackupArchiveError):
+            read(self.config.replace("abcdefghijklmnopqrst", "zzzzzzzzzzzzzzzzzzzz"))
+        for setting in ("agent: 0", "lock: backup", "ostype: win11"):
+            self.path.write_text(self.config.replace("agent: enabled=1", setting))
+            with self.assertRaises(archives.BackupArchiveError):
+                read()
+        self.path.write_text(self.config)
+        self.probe.assert_not_called()
+        payload = {"limited": True, "files": [[124, "/etc/site.conf"]]}
+        self.reply["out-data"] = json.dumps(payload)
+        self.probe.return_value = json.dumps(self.reply)
+        self.assertEqual(read(), {"timestamp": 123, "limited": True,
+                                  "files": [{"path": "/etc/site.conf", "modified": 124}]})
+        self.assertEqual(self.probe.call_args.args[0],
+                         ["/usr/sbin/qm", "guest", "exec", "100", "--timeout", "4", "--",
+                          "/usr/bin/timeout", "-k", "1", "2", "/usr/bin/python3", "-ISB", "-c",
+                          archives._MODIFIED_CONFIGS, "123", "qemu"])
+        for bad in [{"out-truncated": 1}, {"exitcode": 1}, {"err-data": "secret"},
+                    {"out-data": json.dumps({"limited": False, "files": [[124, "/etc/../private.cfg"]]})}]:
+            self.probe.return_value = json.dumps({**self.reply, **bad})
+            with self.assertRaisesRegex(archives.BackupArchiveError, "^File metadata unavailable$"):
+                read()
+
+        def restart(*args, **kwargs):
+            self.stat.write_text(self.stat.read_text().replace("234", "235"))
+            return json.dumps(self.reply)
+        self.probe.side_effect = restart
+        with self.assertRaises(archives.BackupArchiveError):
+            read()
+        self.probe.side_effect = None
+        self.probe.reset_mock()
+        self.pid.unlink()
+        with self.assertRaises(archives.BackupArchiveError):
+            read()
+        self.probe.assert_not_called()
 
     def test_only_the_fixed_guest_read_with_the_verified_backup_time(self):
         self.assertEqual(self.read(), {"timestamp": 123, "events": [
@@ -646,7 +690,7 @@ class RouteTests(unittest.TestCase):
         for token in ("backup", "operator", "reader"):
             self.assertEqual(self.client.get(url, headers={"Authorization": "Bearer " + token}).status_code, 403)
         headers = {"Authorization": "Bearer admin"}
-        for extra in ("&storage=other", "&path=/tmp", "&timestamp=123", "&kind=qemu"):
+        for extra in ("&storage=other", "&path=/tmp", "&timestamp=123", "&kind=unknown"):
             self.assertEqual(self.client.get(url + extra, headers=headers).status_code, 400)
         self.assertEqual(self.client.head(url, headers=headers).status_code, 400)
         self.files.assert_not_called()
@@ -655,6 +699,21 @@ class RouteTests(unittest.TestCase):
         self.assertEqual(response.headers["Cache-Control"], "no-store")
         self.files.assert_called_once_with(100, storage="local", volid=VOLUME)
         self.packages.assert_not_called()
+
+    def test_vm_file_history_is_admin_only_and_never_takes_commands(self):
+        url = f"/api/vms/100/backups/changed-files?storage=local&volid={VM}&kind=qemu"
+        self.assertEqual(self.client.get(url).status_code, 401)
+        for token in ("backup", "operator", "reader"):
+            self.assertEqual(self.client.get(url, headers={"Authorization": "Bearer " + token}).status_code, 403)
+        headers = {"Authorization": "Bearer admin"}
+        for extra in ("&kind=qemu", "&command=id", "&path=/tmp", "&timestamp=123"):
+            self.assertEqual(self.client.get(url + extra, headers=headers).status_code, 400)
+        self.assertEqual(self.client.head(url, headers=headers).status_code, 400)
+        self.files.assert_not_called()
+        response = self.client.get(url, headers=headers)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.headers["Cache-Control"], "no-store")
+        self.files.assert_called_once_with(100, storage="local", volid=VM, kind="qemu")
 
     def test_vm_package_history_is_admin_only_and_never_takes_commands(self):
         url = f"/api/vms/100/backups/packages?storage=local&volid={VM}&kind=qemu"
