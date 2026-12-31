@@ -62,3 +62,30 @@ for (const [key, english] of [['backupsKeptMessage', keptMessage], ['localAttach
 assert.equal(catalogs.en.backup.destinations.kept, 'kept');
 assert.equal(catalogs.en.backup.destinations.localAttachHelpMiddle, 'USB drives');
 console.log('PASS: destination whole-message JSX, shipped locales, synthetic translation/fallback and literal paths');
+
+// Render the real row. Reserved blocks mean that available and used do not
+// necessarily add up to the total, for local filesystems as well as PBS.
+const destination = find(node => ts.isFunctionDeclaration(node) && node.name?.text === 'DestinationRow');
+const tools = ts.createSourceFile('utils.ts', read('lib/utils.ts'), ts.ScriptTarget.Latest, true);
+const format = tools.statements.find(node => ts.isFunctionDeclaration(node) && node.name?.text === 'formatStorage');
+const rowCode = ts.transpileModule(destination.getText(source) + '\n' + format.getText(tools).replace('export ', ''), {
+  compilerOptions: { target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.React },
+}).outputText;
+const rowScope = { React, useAccess: () => ({ capabilities: {} }), useT: () => translator('en'),
+  LIST_ROW_STATIC: '', DEST_ROW_COLUMNS: '', DEST_TRACK: '', Badge: 'Badge', localizedBackendLabel: k => k,
+  pbsRepositoryLabel: value => value };
+const row = new Function(...Object.keys(rowScope), rowCode + '\nreturn DestinationRow;')(...Object.values(rowScope));
+const unit = 1024 ** 3;
+for (const kind of ['local', 'borg', 'pbs']) {
+  const item = { kind, name: 'store', path: '/backup', repository: 'store' };
+  const display = (used, available, total = 100 * unit) => row({ item, capacity: { total, used, available } });
+  assert.match(display(70 * unit, 8 * unit), /70\.0%70 GB \/ 100 GB8 GB/);
+  assert.match(display(70 * unit, null), /70\.0%70 GB \/ 100 GB—/);
+  assert.doesNotMatch(display(null, 8 * unit), /%|92 GB/);
+  assert.doesNotMatch(display(null, null), /%|0 MB/);
+  assert.match(display(0, 100 * unit), /0\.0%0 MB \/ 100 GB/);
+  assert.match(display(100 * unit, 0), /100\.0%100 GB \/ 100 GB0 MB/);
+  for (const invalid of [-1, 101 * unit, NaN, Infinity]) assert.doesNotMatch(display(invalid, 0), /%|NaN|Infinity/);
+  assert.doesNotMatch(display(0, 0, 0), /%|NaN/);
+}
+console.log('PASS: destination usage, reserved space and missing capacity readings');
