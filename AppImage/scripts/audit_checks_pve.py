@@ -2625,7 +2625,8 @@ def _backup_verification(ctx):
     # to it, and keeps the copies of guests that no longer exist. Grading
     # all of them made this node answerable for another node's snapshots
     # and for guests nobody could restore anywhere.
-    local = set(ctx.lxc_configs) | set(ctx.qemu_configs)
+    local = {vmid: "qemu" for vmid in ctx.qemu_configs}
+    local.update({vmid: "lxc" for vmid in ctx.lxc_configs})
     if not local:
         return None
 
@@ -2648,27 +2649,25 @@ def _backup_verification(ctx):
         # that was never verified is history, not present protection.
         newest, earliest_verified = {}, {}
         for entry in entries:
-            vmid = entry.get("vmid")
-            if vmid is None or entry.get("content") != "backup":
-                continue
-            try:
-                if int(vmid) not in local:
-                    continue
-            except (TypeError, ValueError):
+            owner = str(entry.get("vmid"))
+            vmid = int(owner) if re.fullmatch(r"[1-9][0-9]{2,8}", owner) else None
+            volid = entry.get("volid")
+            if vmid not in local or entry.get("content") != "backup":
+                # A local volume with conflicting metadata may be newer than
+                # the last verified copy. Never grade the older one alone.
+                identity = backup_guest(volid, sid, pbs=True)
+                if identity and local.get(identity[1]) == identity[0]:
+                    unreadable.append(sid + " (snapshot identity not verified)")
                 continue
             when = entry.get("ctime")
-            if (str(vmid).isdigit() and type(when) in (int, float)
-                    and math.isfinite(when) and 0 < when <= time.time() + 300):
-                vmid = int(vmid)
-            else:
+            if not (type(when) in (int, float) and math.isfinite(when) and 0 < when <= time.time() + 300):
                 unreadable.append(sid + " (snapshot identity/date not verified)")
                 continue
-            identity = backup_guest(entry.get("volid"), sid, pbs=True)
-            if (not identity or identity[1] != vmid or
-                    entry.get("subtype", identity[0]) != identity[0]):
+            identity = backup_guest(volid, sid, pbs=True, subtype=entry.get("subtype"))
+            if not identity or identity[1] != vmid:
                 unreadable.append(sid + " (snapshot identity not verified)")
                 continue
-            if identity[0] != ("lxc" if vmid in ctx.lxc_configs else "qemu"):
+            if identity[0] != local[vmid]:
                 continue
             current = newest.get(vmid)
             if current is None or when > current["ctime"]:
