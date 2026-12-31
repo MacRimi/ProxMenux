@@ -74,8 +74,9 @@ export function AccessLog() {
     if (typeof d.scope === "string") parts.push(label(`accessLog.scopes.${d.scope}`, d.scope))
     if (typeof d.rules === "number") parts.push(t("accessLog.rules", { count: d.rules }))
     if (typeof d.subjects === "number") parts.push(t("accessLog.subjects", { count: d.subjects }))
-    if (event.event === "lxc.tools") {
-      parts.push(t(`audit.tools.${d.action}`), t(`audit.tools.${d.result}`))
+    if (event.event === "lxc.tools" || event.event === "vm.tools") {
+      const group = event.event === "vm.tools" && d.result === "unknown" ? "vmTools" : "tools"
+      parts.push(t(`audit.tools.${d.action}`), t(`audit.${group}.${d.result}`))
     }
     return parts
   }
