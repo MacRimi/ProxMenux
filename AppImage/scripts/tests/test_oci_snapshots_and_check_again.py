@@ -101,6 +101,21 @@ class InstanceInfo(unittest.TestCase):
             self.assertTrue(result["incomplete"])
             self.assertFalse(result["check_again"])
 
+    def test_a_stack_whose_registration_was_interrupted_offers_to_finish_it(self):
+        self.record("assembling")
+        path = self.root / "119" / "oci-compose.json"
+        record = json.loads(path.read_text())
+        record["deployment"]["stack_managed"] = True
+        path.write_text(json.dumps(record))
+        self.assertFalse(oci_instance_info.info(119)["registration_interrupted"])
+        (self.root / "119" / "stack-assembly.json").write_text(json.dumps({
+            "schema_version": 1, "primary_vmid": 119, "expected_installation_ids": {"119": APP},
+            "template": {}, "deployment": {}, "services": [{"vmid": 119}]}))
+        result = oci_instance_info.info(119)
+        self.assertTrue(result["registration_interrupted"])
+        self.assertTrue(result["incomplete"])
+        self.assertFalse(result["check_again"])
+
     def test_the_snapshots_that_replacing_the_container_deletes_are_listed(self):
         self.record("installed")
         result = oci_instance_info.info(119)
@@ -129,13 +144,14 @@ class Controls(unittest.TestCase):
     def test_the_modal_offers_check_again_and_explains_the_snapshots(self):
         source = (REPOSITORY / "AppImage/components/virtual-machines.tsx").read_text()
         self.assertIn('action: "update" | "modify" | "recover" | "remove" | "check"', source)
-        self.assertIn('onClick={() => setOciAction({ vmid: selectedVM.vmid, action: "check" })}', source)
+        self.assertIn('onClick={() => setOciAction({ vmid: selectedVM.vmid, action: "check", registration: ociInstance.registration_interrupted })}', source)
         self.assertIn('t("vmLxc.ociUpdates.snapshotsNote"', source)
         self.assertIn('scheduleLastRunReasonCode === "oci_snapshots"', source)
         for locale in sorted((REPOSITORY / "AppImage/messages").glob("*/common.json")):
             with self.subTest(locale=locale.parent.name):
                 messages = json.loads(locale.read_text())["vmLxc"]
                 for key in ("snapshotsNote", "incompleteNote", "incompleteCheckNote", "checkAgain", "remove",
+                            "registrationNote", "finishRegistration",
                             "terminalTitleCheck"):
                     self.assertTrue(messages["ociUpdates"].get(key), key)
                 self.assertTrue(messages["scheduled"].get("reasonOciSnapshots"))

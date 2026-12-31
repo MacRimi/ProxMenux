@@ -85,17 +85,18 @@ for (const handler of handlers.onclose) {
   assert.equal(closed.reconnects.length, 0, 'closing the view cannot reopen a socket')
 }
 assert.ok(unmount)
-for (const backgroundUpdate of [undefined, {runId:'existing'}]) {
+for (const [backgroundUpdate, params] of [[undefined, {}], [{runId:'existing'}, {}], [undefined, {KIND:'oci-queue'}]]) {
   const f=fixture(backgroundUpdate), closes=[], sends=[], disposals=[]
+  const cleanup = backgroundUpdate || params.KIND === 'oci-queue'
   const ref={current:{close:()=>closes.push(true),send:()=>sends.push(true)}}
-  Object.assign(f.context,{wsRef:ref,openGenerationRef:{current:1},
+  Object.assign(f.context,{wsRef:ref,openGenerationRef:{current:1},paramsRef:{current:params},
     checkConnectionInterval:{current:null},reconnectTimeoutRef:{current:null}})
   f.context.termRef.current.dispose=()=>disposals.push(true)
   compile(unmount,f.context)()()
-  assert.equal(closes.length,backgroundUpdate?1:0)
+  assert.equal(closes.length,cleanup?1:0)
   assert.equal(sends.length,0,'unmount cannot send cancellation or another start')
   assert.equal(f.finished.length,0)
-  assert.equal(disposals.length,backgroundUpdate?1:0)
+  assert.equal(disposals.length,cleanup?1:0)
 }
 const vms=fs.readFileSync(path.join(root,'components/virtual-machines.tsx'),'utf8')
 const vmTree=ts.createSourceFile('vms.tsx',vms,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX)

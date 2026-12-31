@@ -174,7 +174,7 @@ def keep_mark(previous: str, description: str, copy: bool = False) -> str:
 
 
 def installation_marker(config: str) -> str | None:
-    text = config.split("\n[", 1)[0]
+    text = re.split(r"(?m)^\[", config, maxsplit=1)[0]
     match = re.search(r"^#.*proxmenux-instance=([0-9a-f-]{36})(?![0-9a-f-])", text, re.MULTILINE)
     return match.group(1) if match else None
 
@@ -326,6 +326,15 @@ def _check_again(vmid: int) -> bool:
     try:
         engine = _engine()
         return engine.resume_state(Path(ROOT), int(vmid)) is not None
+    except Exception:
+        return False
+
+
+def _registration_interrupted(vmid: int) -> bool:
+    """Whether the installation of the stack ended and only its records were
+    left to save."""
+    try:
+        return _engine().interrupted_assembly(Path(ROOT), int(vmid)) is not None
     except Exception:
         return False
 
@@ -488,12 +497,13 @@ def info(vmid: int, *, with_pipeline: bool = False) -> dict:
     supported = os.path.isfile(update_protection_script())
     if supported:
         result["installation_id"] = installation
-    unpublished = False
+    unpublished = unregistered = False
     if record.get("status") in ("assembling", "installing", "failed"):
         try:
             unpublished = _engine().unpublished_member(record)
         except (ImportError, AttributeError):
             pass  # The host may still be running an older OCI engine.
+        unregistered = unpublished and _registration_interrupted(vmid)
     result.update(
         oci_instance=True,
         updates_blocked=_updates_blocked(record, primary, supported),
@@ -507,6 +517,8 @@ def info(vmid: int, *, with_pipeline: bool = False) -> dict:
         # An installation that did not complete keeps its container.
         incomplete=record.get("status") == "failed" or unpublished,
         check_again=record.get("status") == "failed" and not unpublished and _check_again(vmid),
+        # The application is installed; the same action saves its records.
+        registration_interrupted=unregistered,
         snapshots=_snapshots(vmid),
     )
     if not result["stack"] and unmanaged_network(record, _config(vmid)):

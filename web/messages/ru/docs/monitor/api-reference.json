@@ -178,7 +178,7 @@
       {
         "endpoint": "/api/proxmenux/self-update/run",
         "method": "POST",
-        "use": "Подтвердите текущую и целевую версии. Для смены канала требуется отдельное подтверждение. Задача продолжится при перезапуске Monitor. После ответа HTTP 202 проверьте состояние задачи. <code>confirm=true, installed, expected_channel, channel, expected_version, confirm_channel_change</code>"
+        "use": "Подтвердите текущую и целевую версии. Для смены канала требуются права администратора и отдельное подтверждение. Задача продолжится при перезапуске Monitor. После ответа HTTP 202 проверьте состояние задачи. <code>confirm=true, installed, expected_channel, channel, expected_version, confirm_channel_change</code>"
       },
       {
         "endpoint": "/api/proxmenux/self-update/status",
@@ -385,6 +385,16 @@
         "use": "Только для администраторов, выполнивших вход. Получите токен экземпляра от узла и укажите его в <code>?key=journal&instance=TOKEN</code>, чтобы прочитать журнал ВМ Linux через гостевой агент QEMU."
       },
       {
+        "endpoint": "/api/lxc/<vmid>/files",
+        "method": "GET",
+        "use": "Только для администраторов, выполнивших вход. Возвращает список поддерживаемых файлов работающего локального контейнера LXC и токен <code>instance</code>. Укажите <code>?key=KEY&instance=TOKEN</code>, чтобы просмотреть файл из списка. После перезапуска контейнера обновите список."
+      },
+      {
+        "endpoint": "/api/lxc/<vmid>/log-files",
+        "method": "POST",
+        "use": "Администраторы, выполнившие вход, могут только читать журналы. Нужен работающий непривилегированный контейнер LXC с Python 3 без OCI. Передайте <code>instance</code>, <code>action</code> и <code>path</code> в формате JSON. Начните с <code>list</code> для <code>/var/log</code>. Действие <code>read</code> возвращает до 200 строк из последних 64 КиБ обычного файла <code>.log</code> в кодировке UTF-8. Ссылки и отдельные точки монтирования исключены."
+      },
+      {
         "endpoint": "/api/vms/<vmid>/logs",
         "method": "GET",
         "use": "Журналы последних задач, относящихся только к этой гостевой системе."
@@ -397,7 +407,7 @@
       {
         "endpoint": "/api/vms/<vmid>/backups/packages",
         "method": "GET",
-        "use": "Требуется вход администратора. Укажите storage и volid резервной копии этого LXC. Возвращает недавние операции dpkg после резервного копирования."
+        "use": "Войдите как администратор. На этом узле должен работать контейнер LXC или ВМ с Debian либо Ubuntu. Укажите <code>storage</code> и <code>volid</code> соответствующей резервной копии. Только для ВМ добавьте <code>kind=qemu</code>. Для ВМ требуется тип ОС <code>l26</code>. QEMU Guest Agent должен быть включён, запущен и разрешать <code>guest-exec</code>. Возвращает до 200 последних операций с пакетами, записанных в текущем файле <code>dpkg.log</code> после создания резервной копии."
       },
       {
         "endpoint": "/api/vms/<vmid>/backups/compare",
@@ -442,6 +452,11 @@
         "endpoint": "/api/backups",
         "method": "GET",
         "use": "Резервные копии, найденные в хранилищах dir, NFS, CIFS и PBS при запросе через локальный узел. Это не полное сканирование всех узлов кластера."
+      },
+      {
+        "endpoint": "/api/backups?scope=guests",
+        "method": "GET",
+        "use": "Список резервных копий ВМ и LXC, доступных с этого узла, включая копии в PBS. Ответ содержит <code>scope</code> со значением <code>guests</code>, <code>backups</code> и <code>total</code>. В каждой строке указаны <code>type</code> (<code>qemu</code> или <code>lxc</code>), <code>vmid</code> в виде строки, <code>storage</code>, <code>volid</code>, <code>size</code>, <code>size_human</code>, <code>created</code> и <code>timestamp</code>. При <code>incomplete: true</code> нулевое количество или размер может означать, что данных не хватает."
       },
       {
         "endpoint": "/api/backup-storages",

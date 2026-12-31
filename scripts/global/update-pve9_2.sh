@@ -284,6 +284,7 @@ update_pve9() {
         return 1
     fi
 
+    pmx_release_preloaded_kernel
     msg_info "$(translate "Installing essential Proxmox packages...")"
     local additional_packages="zfsutils-linux proxmox-backup-restore-image chrony"
     

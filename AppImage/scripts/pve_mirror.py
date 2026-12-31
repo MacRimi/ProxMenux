@@ -19,6 +19,7 @@ PROC_DIR = '/proc'
 QEMU_RUN_DIR = '/var/run/qemu-server'
 
 GUEST_TYPES = ('qemu', 'lxc')
+_TRUE_VALUES = ('1', 'on', 'yes', 'true')
 
 # Storage types PVE::Storage registers itself. A section of any other type
 # (a third-party plugin, or a type this PVE release dropped) is answered by
@@ -255,11 +256,14 @@ def agent_enabled(value):
             enabled = key
         elif key.strip() == 'enabled':
             enabled = item
-    return str(enabled or '').strip().lower() in ('1', 'on', 'yes', 'true')
+    return str(enabled or '').strip().lower() in _TRUE_VALUES
 
 
-def cluster_resources_vm():
-    """`pvesh get /cluster/resources --type vm` without pool and hastate."""
+def cluster_resources_vm(*, prefer_config_identity=False):
+    """`pvesh get /cluster/resources --type vm` without pool and hastate.
+
+    Infrastructure can use active names and template flags between RRD samples.
+    """
     if not available():
         return None
     guests = read_vmlist()
@@ -274,7 +278,16 @@ def cluster_resources_vm():
             stats = vm_stats(vmid, entry, rrd)
             text = read_guest_config(entry['node'], entry['type'], vmid)
             if text is not None:
-                stats.update(config_properties(text, ('lock', 'tags')))
+                name_key = 'hostname' if entry['type'] == 'lxc' else 'name'
+                fields = ('lock', 'tags', name_key, 'template') if prefer_config_identity else ('lock', 'tags')
+                props = config_properties(text, fields)
+                if prefer_config_identity:
+                    # A VMID may have been reused since the last sample. Without
+                    # a name in the configuration, PVE shows these.
+                    unnamed = f'CT{vmid}' if entry['type'] == 'lxc' else f'VM {vmid}'
+                    stats['name'] = props.pop(name_key, '') or unnamed
+                    stats['template'] = int(props.pop('template', '').lower() in _TRUE_VALUES)
+                stats.update(props)
             resources.append(stats)
         return resources
     except (MirrorError, OSError, ValueError):
@@ -407,8 +420,14 @@ def _online_members(members):
             for name, entry in nodelist.items()}
 
 
-def cluster_resources_node():
-    """`pvesh get /cluster/resources --type node` without cgroup-mode."""
+def cluster_resources_node(*, preserve_unknown=False):
+    """Match pvesh without cgroup-mode, optionally keeping missing metrics null."""
+    def metric(values, index):
+        value = _field(values, index)
+        if preserve_unknown and value in (None, ''):
+            return None
+        return perl_number(value)
+
     if not available():
         return None
     members = read_members()
@@ -426,13 +445,13 @@ def cluster_resources_node():
                 values = rrd[key]
                 if online.get(node):
                     entry['uptime'] = perl_number(_field(values, 0))
-                    entry['cpu'] = perl_number(_field(values, 5))
-                    entry['mem'] = perl_number(_field(values, 8))
+                    entry['cpu'] = metric(values, 5)
+                    entry['mem'] = metric(values, 8)
                     entry['disk'] = perl_number(_field(values, 12))
                     entry['level'] = _field(values, 1)
                     entry['status'] = 'online'
                 entry['maxcpu'] = perl_number(_field(values, 4)) or 1
-                entry['maxmem'] = perl_number(_field(values, 7))
+                entry['maxmem'] = metric(values, 7)
                 entry['maxdisk'] = perl_number(_field(values, 11))
             if online.get(node) is False:
                 entry['status'] = 'offline'

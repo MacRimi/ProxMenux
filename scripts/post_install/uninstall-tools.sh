@@ -206,7 +206,10 @@ uninstall_kexec() {
     msg_info2 "$(translate "Uninstalling kexec-tools and removing custom service...")"
     pmx_disable_service kexec-pve.service
     pmx_remove_file /etc/systemd/system/kexec-pve.service
-    pmx_edit_file /root/.bash_profile "/alias reboot-quick='systemctl kexec'/d"
+    systemctl daemon-reload >/dev/null 2>&1
+    # A kernel left loaded in memory would still be started by a plain reboot.
+    kexec -u >/dev/null 2>&1
+    pmx_edit_file /root/.bash_profile "/^alias reboot-quick='systemctl .*kexec'$/d"
     pmx_record_execution "Purge kexec-tools package" "apt-get purge -y kexec-tools"
     apt-get purge -y kexec-tools >/dev/null 2>&1
 

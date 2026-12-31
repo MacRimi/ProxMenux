@@ -130,7 +130,7 @@
           "p": "<strong>Guardadas</strong> es la colección por defecto. Las demás son tuyas: puedes crearlas, cambiarles el nombre y eliminarlas. Pertenecen a la cuenta con la que se ha iniciado sesión y se guardan en la base de datos del Monitor, así que siguen a la cuenta entre navegadores y no se comparten con otras cuentas."
         },
         {
-          "p": "Abre el marcador de una tarjeta OCI compatible y elige <strong>Instalar más tarde</strong> para personalizar la instalación. La ficha también ofrece la instalación desatendida cuando está disponible. La cola aparece cuando tu cuenta tiene alguna aplicación pendiente en este nodo. Necesitas permiso de instalación. Cada sección mantiene el orden de incorporación, con un máximo de 50 aplicaciones en total. Puedes instalar una sección o elegir <strong>Instalar todo</strong>. Primero configura todas las aplicaciones personalizadas. Tras confirmar, se instalan una a una y luego se ejecutan las instalaciones desatendidas. La cola no guarda las respuestas. Solo se retiran automáticamente las aplicaciones cuya instalación se ha verificado. Si cancelas o hay un fallo, vuelve a comprobar la cola y reintenta la instalación o quita la aplicación."
+          "p": "En una colección, pulsa <strong>Seleccionar aplicaciones OCI para la cola</strong>. Si quieres usar la <strong>Instalación desatendida</strong>, actívala antes de elegir las aplicaciones. Al cambiar de modo se borra la selección. Las aplicaciones se añaden a la cola en el orden en que las guardaste. Abre el marcador de una tarjeta OCI compatible y elige <strong>Instalar más tarde</strong> para personalizar la instalación. La ficha también ofrece la instalación desatendida cuando está disponible. La cola aparece cuando tu cuenta tiene alguna aplicación pendiente en este nodo. Necesitas permiso de instalación. Usa las flechas para cambiar el orden dentro de cada sección, con un máximo de 50 aplicaciones en total. Puedes instalar una sección o elegir <strong>Instalar todo</strong>. Primero configura todas las aplicaciones personalizadas. Tras confirmar, se instalan una a una y luego se ejecutan las instalaciones desatendidas. La cola no guarda las respuestas. Solo se retiran automáticamente las aplicaciones cuya instalación se ha verificado. Si cancelas o hay un fallo, vuelve a comprobar la cola y reintenta la instalación o quita la aplicación."
         },
         {
           "list": {
@@ -141,6 +141,21 @@
               "<strong>Monitor de solo lectura y ámbitos de solo lectura</strong> (como un token API read_only): las colecciones se ven, pero los marcadores y las acciones que las cambian están desactivados. Solo una cuenta con sesión iniciada cuyo ámbito permita escritura puede gestionar sus propias colecciones; un ámbito read_only no puede. Un Observador local con un ámbito completo sí puede."
             ]
           }
+        },
+        {
+          "p": "La cabecera de la terminal indica qué aplicación espera tus respuestas y cuándo falta la confirmación final. Si cancelas antes de confirmar, no se registra ningún intento de instalación en el historial."
+        },
+        {
+          "p": "Con el motor OCI actualizado puedes pausar desde la terminal al terminar la aplicación actual. Tras una pausa o interrupción, comprueba qué se instaló, reanuda para revisar e inicia manualmente las pendientes. Vuelve a introducir los ajustes. El historial muestra los últimos 50 intentos sin guardar la salida de la terminal. Puedes activar los avisos de la cola en Ajustes."
+        },
+        {
+          "p": "Cuando está disponible, el historial muestra el código de salida del instalador de cada aplicación. Un cero no garantiza que la aplicación esté lista. Comprueba el resultado de la instalación."
+        },
+        {
+          "p": "Tu cuenta puede recordar si las aplicaciones de la cola desatendida arrancan con Proxmox y si la Vigilancia las reinicia cuando fallan. Para borrar las preferencias, elige «Valor predeterminado de la aplicación» en ambas opciones y guarda. Si el motor OCI es antiguo, rechazará los ajustes guardados. Actualiza el motor o borra las preferencias antes de instalar."
+        },
+        {
+          "p": "Cada aplicación de la cola desatendida tiene su propio perfil. Sus opciones de arranque tienen prioridad sobre las de tu cuenta. Para borrar el perfil, elige los ajustes de la cuenta en ambas opciones, vacía los campos de CPU y RAM y guarda los cambios. El perfil se conserva al quitar la aplicación de la cola. No guarda credenciales."
         },
         {
           "p": "Bajo Destacadas, la cuadrícula tiene 1, 2, 3 o 4 columnas según el ancho disponible y los recuadros pasan a más filas cuando hace falta. Muestra las colecciones de la cuenta; <strong>Nuevas en los últimos 30 días</strong> solo aparece si el catálogo indica <code>newDays &gt; 0</code>, y <strong>Nueva colección</strong> solo si el ámbito de la cuenta permite escritura."

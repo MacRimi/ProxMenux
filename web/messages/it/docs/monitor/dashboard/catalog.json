@@ -130,7 +130,7 @@
           "p": "<strong>Salvate</strong> è la collezione predefinita. Le altre collezioni sono tue: puoi crearle, rinominarle ed eliminarle. Appartengono all’account con cui hai effettuato l’accesso e sono conservate nel database del Monitor, quindi seguono l’account tra i browser e non sono condivise con altri account."
         },
         {
-          "p": "Apri il segnalibro di una scheda OCI compatibile e scegli <strong>Installa più tardi</strong> per personalizzare l’installazione. Nei dettagli dell’app trovi anche l’installazione automatica, se supportata. La coda appare non appena il tuo account aggiunge un’app su questo nodo. Servono i permessi di installazione. Ogni sezione segue l’ordine di inserimento, con un massimo complessivo di 50 app. Avvia una sezione o scegli <strong>Installa tutto</strong>. Configura prima tutte le app personalizzate. Dopo la conferma vengono installate una alla volta, seguite dalle app automatiche. La coda non salva le risposte e rimuove automaticamente solo le app la cui installazione è stata verificata. In caso di annullamento o errore, controlla la coda e riprova o rimuovi l’app."
+          "p": "In una raccolta, scegli <strong>Seleziona app OCI per la coda</strong>. Se preferisci l’installazione automatica, attiva <strong>Installazione automatica</strong> prima di scegliere le app. Il cambio di modalità azzera la selezione. Le app entrano in coda nell’ordine in cui le hai salvate. Apri il segnalibro di una scheda OCI compatibile e scegli <strong>Installa più tardi</strong> per personalizzare l’installazione. Nei dettagli dell’app trovi anche l’installazione automatica, se supportata. La coda appare non appena il tuo account aggiunge un’app su questo nodo. Servono i permessi di installazione. Usa le frecce per cambiare l’ordine in ogni sezione, con un massimo complessivo di 50 app. Avvia una sezione o scegli <strong>Installa tutto</strong>. Configura prima tutte le app personalizzate. Dopo la conferma vengono installate una alla volta, seguite dalle app automatiche. La coda non salva le risposte e rimuove automaticamente solo le app la cui installazione è stata verificata. In caso di annullamento o errore, controlla la coda e riprova o rimuovi l’app."
         },
         {
           "list": {
@@ -141,6 +141,21 @@
               "<strong>Monitor in sola lettura e ambiti di sola lettura</strong> (come un token API read_only): le collezioni sono visibili, ma i segnalibri e le azioni che le modificano sono disattivati. Solo un account connesso il cui ambito consente la scrittura può gestire le proprie collezioni; un ambito read_only non può. Un Osservatore locale con un ambito completo può farlo."
             ]
           }
+        },
+        {
+          "p": "L’intestazione del terminale indica quale app attende una risposta e quando è richiesta la conferma finale. Se annulli prima di confermare, nella cronologia non viene registrato alcun tentativo di installazione."
+        },
+        {
+          "p": "Con il motore OCI aggiornato puoi sospendere la coda dal terminale dopo l’app corrente. Dopo una pausa o interruzione, controlla cosa è stato installato, riprendi la verifica e avvia manualmente le app rimanenti. Inserisci di nuovo le impostazioni. La cronologia mostra gli ultimi 50 tentativi senza l’output del terminale. Attiva le notifiche nelle impostazioni."
+        },
+        {
+          "p": "Se disponibile, la cronologia mostra il codice di uscita del programma di installazione per ogni app. Il codice 0 non garantisce che l’app sia pronta. Controlla l’esito dell’installazione."
+        },
+        {
+          "p": "Il tuo account può ricordare se le app installate automaticamente si avviano con Proxmox e se il watchdog le riavvia in caso di arresto anomalo. Per cancellare le preferenze, scegli il valore predefinito dell’app per entrambe le opzioni e salva. I motori OCI meno recenti rifiutano le preferenze salvate. Aggiorna il motore o cancellale."
+        },
+        {
+          "p": "Ogni app nella coda automatica ha un profilo. Le sue opzioni di avvio hanno la precedenza su quelle dell’account. Per eliminare il profilo, scegli le impostazioni dell’account per entrambe le opzioni, svuota i campi CPU e RAM e salva. Il profilo rimane disponibile quando rimuovi l’app dalla coda. Non contiene credenziali."
         },
         {
           "p": "Sotto In evidenza, la griglia ha 1, 2, 3 o 4 colonne in base alla larghezza disponibile e i riquadri passano a righe successive quando necessario. Elenca le collezioni dell’account; <strong>Nuove negli ultimi 30 giorni</strong> compare solo se il catalogo indica <code>newDays &gt; 0</code>, e <strong>Nuova collezione</strong> solo se l’ambito dell’account consente la scrittura."

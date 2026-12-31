@@ -123,7 +123,7 @@
           "p": "<strong>Saved</strong> is the default collection. The other collections are yours: you can create, rename and delete them. They belong to the signed-in account and are kept in the Monitor database, so they follow the account across browsers and are not shared with other accounts."
         },
         {
-          "p": "Open the bookmark on an eligible OCI card and choose <strong>Install later</strong> for custom installation. The app details also offer unattended installation when supported. The tile appears once your account has an app queued on this node. You need installation permissions. Each section keeps the order added, with up to 50 apps in total. Run either section or select <strong>Install all</strong>. Configure all custom apps first. After confirmation they install one at a time, followed by the unattended apps. The queue stores no answers. Only confirmed installations leave it automatically. After cancellation or failure, check the queue again and retry or remove the app."
+          "p": "In a collection, choose <strong>Select OCI apps to queue</strong>. For an unattended batch, turn on <strong>Unattended installation</strong> before selecting apps. Changing modes clears the selection. Eligible apps enter the queue in the order you saved them. Open the bookmark on an eligible OCI card and choose <strong>Install later</strong> for custom installation. The app details also offer unattended installation when supported. The tile appears once your account has an app queued on this node. You need installation permissions. Use the arrows to reorder apps within each section, with up to 50 apps in total. Run either section or select <strong>Install all</strong>. Configure all custom apps first. After confirmation they install one at a time, followed by the unattended apps. The queue stores no answers. Only confirmed installations leave it automatically. After cancellation or failure, check the queue again and retry or remove the app."
         },
         {
           "list": {
@@ -134,6 +134,21 @@
               "<strong>Read-only Monitor and read-only scopes</strong> (such as a read_only API token): the collections are visible, but the bookmarks and the actions that change them are disabled. Only a signed-in account whose scope allows writing can manage its own collections; a read_only scope cannot. A local Observer with a full scope can."
             ]
           }
+        },
+        {
+          "p": "The terminal header shows which app needs input and when the batch is waiting for final confirmation. If you cancel before confirming, the history records no installation attempt."
+        },
+        {
+          "p": "With an updated OCI engine, pause in the terminal to stop after the current app. After a pause or interruption, check what was installed, resume for review and start the remaining apps manually. Enter settings again. The history shows the last 50 attempts without terminal output. Enable queue notifications in Settings."
+        },
+        {
+          "p": "When available, the history shows the installer’s exit code for each app. Even a zero code does not confirm the app is ready. Check the installation result."
+        },
+        {
+          "p": "The account can remember whether unattended apps start when Proxmox boots and whether the watchdog restarts them after a crash. Choose the application default for both and save to clear your preferences. An older OCI engine rejects saved overrides. Update the engine or clear them before starting."
+        },
+        {
+          "p": "Each unattended app has its own profile. Its startup choices take priority over your account settings. To remove the profile, select the account settings for both switches, clear the CPU and RAM fields and save. The profile survives removal from the queue. No credentials are saved in it."
         },
         {
           "p": "Under Featured, the grid has 1, 2, 3 or 4 columns depending on the available width, and tiles wrap onto further rows as needed. It lists the account's collections; <strong>New in the last 30 days</strong> appears only when the catalog reports <code>newDays &gt; 0</code>, and <strong>New collection</strong> only when the account's scope allows writing."

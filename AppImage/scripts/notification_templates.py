@@ -12,6 +12,7 @@ Author: MacRimi
 """
 
 import json
+import math
 import re
 import socket
 import time
@@ -217,6 +218,13 @@ def _format_lxc_update_details(data: Dict[str, Any], language: str) -> str:
 
 # ─── vzdump message parser ───────────────────────────────────────
 
+_VZDUMP_CLOCK = r'([0-9]{1,10}):([0-5][0-9]):([0-5][0-9])'
+_VZDUMP_DURATION = r'(?:' + _VZDUMP_CLOCK + r'|(?:\d+[yMwdhms]\s*)+)'
+_VZDUMP_SIZE = r'\d+(?:\.\d+)?\s*(?:[KMGTPE]i?B?|B)'
+_VZDUMP_TOTAL_TIME = re.compile(r'Total running time:\s*(' + _VZDUMP_DURATION + ')', re.ASCII | re.IGNORECASE)
+_VZDUMP_TOTAL_SIZE = re.compile(r'Total size:\s*(' + _VZDUMP_SIZE + ')', re.ASCII | re.IGNORECASE)
+
+
 def _parse_vzdump_table(message: str) -> Optional[Dict[str, Any]]:
     """Read the bounded fixed-column summary for both outcomes and guest details."""
     lines = message.splitlines()
@@ -236,7 +244,7 @@ def _parse_vzdump_table(message: str) -> Optional[Dict[str, Any]]:
         for line in lines[index + 1:]:
             if not line.strip():
                 continue
-            if re.match(r'\s*Total running time:\s*\S', line, re.IGNORECASE):
+            if _VZDUMP_TOTAL_TIME.fullmatch(line.strip()):
                 complete = valid and bool(rows)
                 break
             # Blanks are allowed, but no unrelated section can extend the table.
@@ -249,8 +257,8 @@ def _parse_vzdump_table(message: str) -> Optional[Dict[str, Any]]:
                 valid = False
                 break
             valid = bool(valid and all(values)
-                         and re.fullmatch(r'(?:\d+:\d{2}:\d{2}|(?:\d+[yMwdhms]\s*)+)', duration)
-                         and re.fullmatch(r'\d+(?:\.\d+)?\s*(?:[KMGTPE]i?B?|B)', size, re.IGNORECASE))
+                         and re.fullmatch(_VZDUMP_DURATION, duration)
+                         and re.fullmatch(_VZDUMP_SIZE, size, re.IGNORECASE))
             if status.lower() in ('err', 'error'):
                 status = 'error'
             kind = ('lxc' if 'lxc' in filename or filename.startswith('ct/') else
@@ -267,6 +275,19 @@ def _parse_vzdump_table(message: str) -> Optional[Dict[str, Any]]:
                          'type': kind})
         return {'vms': rows, 'complete': bool(complete)}
     return None
+
+
+def _vzdump_size_total(vms: List[Dict[str, str]]) -> str:
+    """Only show a derived total when every row has a known size."""
+    total = 0.0
+    for vm in vms:
+        match = re.fullmatch(r'(\d+(?:\.\d+)?)\s*([KMGTPE]i?B|B)', vm['size'], re.IGNORECASE | re.ASCII)
+        if not match:
+            return ''
+        unit = match[2].upper()
+        base = 1024 if unit.endswith('IB') else 1000
+        total += float(match[1]) * base ** 'BKMGTPE'.index(unit[0])
+    return _format_bytes_human(total, precision=3) if math.isfinite(total) else ''
 
 
 def _parse_vzdump_message(message: str) -> Optional[Dict[str, Any]]:
@@ -356,14 +377,14 @@ def _parse_vzdump_message(message: str) -> Optional[Dict[str, Any]]:
                 # Size for containers (pxar)
                 m_pxar = re.search(
                     r'root\.pxar:.*?of\s+([\d.]+\s+\S+)', clean)
-                if m_pxar:
+                if m_pxar and current_vm['type'] == 'lxc':
                     current_vm['size'] = m_pxar.group(1)
                     continue
                 
                 # Size for QEMU (transferred)
                 m_transfer = re.search(
                     r'transferred\s+([\d.]+\s+\S+)', clean)
-                if m_transfer:
+                if m_transfer and current_vm['type'] == 'qemu':
                     current_vm['size'] = m_transfer.group(1)
                     continue
                 
@@ -402,48 +423,39 @@ def _parse_vzdump_message(message: str) -> Optional[Dict[str, Any]]:
                 if vm['vmid'] == vmid:
                     vm['status'] = 'error'
 
-    # ── Extract totals ──
+    # PVE prints standalone fields before Logs. A hook or diagnostic can
+    # repeat either label and must not supply or replace the job totals.
     for line in lines:
-        m_time = re.search(r'Total running time:\s*(.+)', line)
+        line = line.strip()
+        if line == 'Logs':
+            break
+        if line == 'Details':
+            total_time = total_size = ''
+        m_time = _VZDUMP_TOTAL_TIME.fullmatch(line)
         if m_time:
-            total_time = m_time.group(1).strip()
-        m_size = re.search(r'Total size:\s*(.+)', line)
+            total_time = m_time[1]
+        m_size = _VZDUMP_TOTAL_SIZE.fullmatch(line)
         if m_size:
-            total_size = m_size.group(1).strip()
+            total_size = m_size[1]
     
-    # For PBS: calculate total size if not explicitly stated
+    # Keep the native summary. In log-only reports pxar source sizes
+    # and QEMU transfers measure different things and cannot be combined.
     if not total_size and vms:
-        # Sum individual sizes if they share units
-        sizes_gib = 0.0
-        for vm in vms:
-            s = vm.get('size', '')
-            m = re.fullmatch(r'(\d+(?:\.\d+)?)\s+([KMGTPE]i?B|B)', s, re.IGNORECASE)
-            if m:
-                val = float(m.group(1))
-                unit = m.group(2).strip().upper()
-                if 'GIB' in unit or 'GB' in unit:
-                    sizes_gib += val
-                elif 'MIB' in unit or 'MB' in unit:
-                    sizes_gib += val / 1024
-                elif 'TIB' in unit or 'TB' in unit:
-                    sizes_gib += val * 1024
-        if sizes_gib > 0:
-            if sizes_gib >= 1024:
-                total_size = f"{sizes_gib / 1024:.3f} TiB"
-            elif sizes_gib >= 1:
-                total_size = f"{sizes_gib:.3f} GiB"
-            else:
-                total_size = f"{sizes_gib * 1024:.3f} MiB"
-    
-    # For PBS: calculate total time if not stated
-    if not total_time and vms:
+        comparable = table['complete'] if table else len({vm['type'] for vm in vms}) == 1
+        if comparable:
+            total_size = _vzdump_size_total(vms)
+
+    # A truncated table is not a log-only report. Sum guest durations for
+    # display only when every log entry has a complete HH:MM:SS value.
+    reported_time = total_time
+    if not total_time and vms and table is None:
         total_secs = 0
         for vm in vms:
-            t = vm.get('time', '')
-            # Parse HH:MM:SS format
-            m = re.match(r'(\d+):(\d+):(\d+)', t)
-            if m:
-                total_secs += int(m.group(1)) * 3600 + int(m.group(2)) * 60 + int(m.group(3))
+            m = re.fullmatch(_VZDUMP_CLOCK, vm['time'])
+            if not m:
+                total_secs = 0
+                break
+            total_secs += int(m[1]) * 3600 + int(m[2]) * 60 + int(m[3])
         if total_secs > 0:
             hours = total_secs // 3600
             mins = (total_secs % 3600) // 60
@@ -468,12 +480,13 @@ def _parse_vzdump_message(message: str) -> Optional[Dict[str, Any]]:
             storage_name = m_storage.group(1).strip()
             break
 
-    if not vms and not total_size:
+    if not vms and not total_size and not total_time:
         return None
 
     return {
         'vms': vms,
         'total_time': total_time,
+        'reported_time': reported_time,
         'total_size': total_size,
         'vm_count': len(vms),
         'storage_name': storage_name,
@@ -629,6 +642,20 @@ def _format_system_startup(data: Dict[str, Any], language: str = 'en') -> Tuple[
     if duration:
         parts.append(runtime_message('startup.duration', language, minutes=int(duration // 60)))
     return title, '\n'.join(parts)
+
+
+def _format_ups_event(data: Dict[str, Any], language: str = 'en') -> Tuple[str, str]:
+    """Add the battery charge and the remaining minutes, when they were read."""
+    template = f"templates.{data['ups_event']}"
+    battery = ''
+    if 'battery_charge' in data:
+        battery += ' · ' + runtime_message('ups.charge', language, percent=data['battery_charge'])
+    if 'battery_runtime' in data:
+        battery += ' · ' + runtime_message('ups.runtime', language, minutes=data['battery_runtime'] // 60)
+    return (
+        runtime_message(f'{template}.title', language, hostname=data.get('hostname') or _get_hostname()),
+        runtime_message(f'{template}.body', language, ups=data.get('ups', ''), battery=battery),
+    )
 
 
 def _format_app_update_available(data: Dict[str, Any],
@@ -880,6 +907,27 @@ TEMPLATES = {
         'label': 'LXC update applied',
         'group': 'vm_ct',
         'default_enabled': True,
+    },
+    'oci_queue_started': {
+        'title': '{hostname} · OCI queue started',
+        'body': '{app_name}',
+        'label': 'OCI queue started',
+        'group': 'vm_ct',
+        'default_enabled': False,
+    },
+    'oci_queue_completed': {
+        'title': '{hostname} · Queued OCI app installed',
+        'body': '{app_name}',
+        'label': 'Queued OCI app installed',
+        'group': 'vm_ct',
+        'default_enabled': False,
+    },
+    'oci_queue_failed': {
+        'title': '{hostname} · Queued OCI installation failed',
+        'body': '{app_name}',
+        'label': 'Queued OCI installation failed',
+        'group': 'vm_ct',
+        'default_enabled': False,
     },
     'oci_update_completed': {
         'title': '{hostname}: {app_name} updated',
@@ -1370,6 +1418,54 @@ TEMPLATES = {
         'group': 'services',
         'default_enabled': True,
         'formatter': '_format_system_startup',
+    },
+    'ups_onbatt': {
+        'title': '{hostname}: UPS on battery',
+        'body': 'Device · {ups}{battery}',
+        'label': 'UPS on battery',
+        'group': 'services',
+        'default_enabled': True,
+        'formatter': '_format_ups_event',
+    },
+    'ups_online': {
+        'title': '{hostname}: UPS back on line power',
+        'body': 'Device · {ups}{battery}',
+        'label': 'UPS back on line power',
+        'group': 'services',
+        'default_enabled': True,
+        'formatter': '_format_ups_event',
+    },
+    'ups_lowbatt': {
+        'title': '{hostname}: UPS battery low',
+        'body': 'Device · {ups}{battery}',
+        'label': 'UPS battery low',
+        'group': 'services',
+        'default_enabled': True,
+        'formatter': '_format_ups_event',
+    },
+    'ups_commbad': {
+        'title': '{hostname}: UPS communication lost',
+        'body': 'Device · {ups}{battery}',
+        'label': 'UPS communication lost',
+        'group': 'services',
+        'default_enabled': True,
+        'formatter': '_format_ups_event',
+    },
+    'ups_replbatt': {
+        'title': '{hostname}: UPS battery replacement needed',
+        'body': 'Device · {ups}{battery}',
+        'label': 'UPS battery replacement needed',
+        'group': 'services',
+        'default_enabled': True,
+        'formatter': '_format_ups_event',
+    },
+    'ups_fsd': {
+        'title': '{hostname}: UPS forced shutdown in progress',
+        'body': 'Device · {ups}{battery}',
+        'label': 'UPS forced shutdown in progress',
+        'group': 'services',
+        'default_enabled': True,
+        'formatter': '_format_ups_event',
     },
     'system_shutdown': {
         'title': '{hostname}: System shutting down',
@@ -1967,7 +2063,7 @@ def _get_hostname() -> str:
             return 'proxmox'
 
 
-def _format_bytes_human(n: Any) -> str:
+def _format_bytes_human(n: Any, *, precision: int = 1) -> str:
     """Compact human-readable size (base 1024): '35.3 GiB', '4.8 TiB'.
 
     Matches what `df -h` and the Proxmox UI show, so operators reading a
@@ -1979,14 +2075,14 @@ def _format_bytes_human(n: Any) -> str:
         return ''
     if size <= 0:
         return '0 B'
-    units = ('B', 'KiB', 'MiB', 'GiB', 'TiB', 'PiB')
+    units = ('B', 'KiB', 'MiB', 'GiB', 'TiB', 'PiB', 'EiB')
     i = 0
     while size >= 1024.0 and i < len(units) - 1:
         size /= 1024.0
         i += 1
     if i == 0:
         return f'{int(size)} B'
-    return f'{size:.1f} {units[i]}'
+    return f'{size:.{precision}f} {units[i]}'
 
 
 def render_template(event_type: str, data: Dict[str, Any],
@@ -2306,7 +2402,7 @@ def render_template(event_type: str, data: Dict[str, Any],
         body_text = '\n'.join(template['body'].format_map(_SafeDict(row)) for row in rows)
     elif event_type in ('backup_complete', 'backup_fail') and pve_message:
         parsed = _parse_vzdump_message(pve_message)
-        if parsed:
+        if parsed and (parsed['vms'] or parsed['total_size']):
             parsed_backup = parsed
             is_success = (event_type == 'backup_complete')
             body_text = _format_vzdump_body(parsed, is_success, language=language)

@@ -22,8 +22,10 @@ async function run(responses, compare = false, target) {
   vm.runInNewContext(js, context);
   let results, error;
   try {
-    const response = compare === 'history'
-      ? await context.exports.packageHistory(100, { ...backup, type: 'lxc', timestamp: 123 }, AbortSignal.timeout(1000))
+    const response = compare === 'files'
+      ? await context.exports.changedFiles(100, { ...backup, type: 'lxc', timestamp: 123 }, AbortSignal.timeout(1000))
+      : compare === 'history'
+      ? await context.exports.packageHistory(100, { ...backup, type: 'lxc', ...target, timestamp: 123 }, AbortSignal.timeout(1000))
       : compare
       ? await context.exports.compareGuestBackup(100, { ...backup, type: 'lxc' }, AbortSignal.timeout(1000), target)
       : await context.exports.deleteGuestBackups(100, [backup]);
@@ -66,11 +68,25 @@ function checkVerification(component) {
 
 process.exitCode = 1;
 (async () => {
+  const files = { timestamp: 123, limited: true, files: [{ path: '/etc/a.ini', modified: 124 }] };
+  const checked = await run([files], 'files');
+  assert.deepEqual(checked.results, files);
+  const filesUrl = new URL(checked.calls[0].path, 'https://fixture.invalid');
+  assert.equal(filesUrl.pathname, '/api/vms/100/backups/changed-files');
+  assert.deepEqual(Object.fromEntries(filesUrl.searchParams), backup);
+  for (const data of [{ ...files, timestamp: 120 }, { ...files, limited: 1 }, { ...files, files: [null] },
+    { ...files, files: [{ path: '/etc/a.ini', modified: 123 }] }]) {
+    assert.ok((await run([data], 'files')).error);
+  }
   const history = await run([{ timestamp: 123, events: [] }], 'history');
   assert.deepEqual(history.results, []);
   const historyUrl = new URL(history.calls[0].path, 'https://fixture.invalid');
   assert.equal(historyUrl.pathname, '/api/vms/100/backups/packages');
   assert.deepEqual(Object.fromEntries(historyUrl.searchParams), backup);
+  const vmBackup = { ...backup, type: 'qemu', volid: 'local:backup/vzdump-qemu-100-fixture.vma.zst' };
+  const vmHistory = await run([{ timestamp: 123, events: [] }], 'history', vmBackup);
+  assert.deepEqual(Object.fromEntries(new URL(vmHistory.calls[0].path, 'https://fixture.invalid').searchParams),
+    { storage: 'local', volid: vmBackup.volid, kind: 'qemu' });
   for (const data of [{ timestamp: 124, events: [] }, { timestamp: 123 },
     { timestamp: 123, events: [{ time: '2026-12-27 17:00:00', action: 'unknown', package: 'demo' }] }]) {
     assert.ok((await run([data], 'history')).error);

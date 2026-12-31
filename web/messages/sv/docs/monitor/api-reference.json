@@ -178,7 +178,7 @@
       {
         "endpoint": "/api/proxmenux/self-update/run",
         "method": "POST",
-        "use": "Bekräfta installerad version och målversion. Kanalbyte kräver en extra bekräftelse. Jobbet fortsätter när Monitor startas om. Kontrollera status efter HTTP 202. <code>confirm=true, installed, expected_channel, channel, expected_version, confirm_channel_change</code>"
+        "use": "Bekräfta installerad version och målversion. Kanalbyte kräver en administratör och en extra bekräftelse. Jobbet fortsätter när Monitor startas om. Kontrollera status efter HTTP 202. <code>confirm=true, installed, expected_channel, channel, expected_version, confirm_channel_change</code>"
       },
       {
         "endpoint": "/api/proxmenux/self-update/status",
@@ -385,6 +385,16 @@
         "use": "Endast för inloggade administratörer. Hämta instansens token från värden och använd den i <code>?key=journal&instance=TOKEN</code> för att läsa Linux-VM:ens journal via QEMU:s gästagent."
       },
       {
+        "endpoint": "/api/lxc/<vmid>/files",
+        "method": "GET",
+        "use": "Endast för inloggade administratörer. Listar de filer som stöds i en lokal LXC-container som körs och returnerar <code>instance</code>. Använd <code>?key=KEY&instance=TOKEN</code> för att förhandsvisa en fil i listan. Uppdatera listan när containern har startats om."
+      },
+      {
+        "endpoint": "/api/lxc/<vmid>/log-files",
+        "method": "POST",
+        "use": "Endast läsåtkomst för inloggade administratörer. Kräver en oprivilegierad LXC-container som körs med Python 3 installerat och inte använder OCI. Skicka <code>instance</code>, <code>action</code> och <code>path</code> som JSON. Börja med <code>list</code> i <code>/var/log</code>. Använd <code>read</code> på en vanlig <code>.log</code>-fil i UTF-8 för att läsa upp till 200 rader ur filens sista 64 KiB. Länkar och separata monteringspunkter ingår inte."
+      },
+      {
         "endpoint": "/api/vms/<vmid>/logs",
         "method": "GET",
         "use": "Loggar för gästens senaste uppgifter."
@@ -397,7 +407,7 @@
       {
         "endpoint": "/api/vms/<vmid>/backups/packages",
         "method": "GET",
-        "use": "Kräver inloggning som administratör. Ange storage och volid för en säkerhetskopia som tillhör aktuell LXC. Visar de senaste dpkg-åtgärderna efter säkerhetskopieringen."
+        "use": "Logga in som administratör. En LXC eller VM med Debian eller Ubuntu måste vara igång på den här noden. Ange <code>storage</code> och <code>volid</code> för dess säkerhetskopia. Lägg till <code>kind=qemu</code> endast för en VM. VM:n måste använda <code>l26</code> och QEMU Guest Agent måste vara aktiverad, köras och tillåta <code>guest-exec</code>. Returnerar upp till de 200 senaste paketåtgärderna i aktuell <code>dpkg.log</code> efter säkerhetskopieringen."
       },
       {
         "endpoint": "/api/vms/<vmid>/backups/compare",
@@ -442,6 +452,11 @@
         "endpoint": "/api/backups",
         "method": "GET",
         "use": "Säkerhetskopior i dir-, NFS-, CIFS- och PBS-lagring som frågas via den lokala noden. Ingen fullständig genomsökning av alla klusternoder."
+      },
+      {
+        "endpoint": "/api/backups?scope=guests",
+        "method": "GET",
+        "use": "Listar säkerhetskopior av virtuella maskiner och LXC-containrar som syns från den här noden, inklusive PBS. Svaret innehåller <code>scope</code> med värdet <code>guests</code>, <code>backups</code> och <code>total</code>. Varje rad innehåller <code>type</code> (<code>qemu</code> eller <code>lxc</code>), <code>vmid</code> som text, <code>storage</code>, <code>volid</code>, <code>size</code>, <code>size_human</code>, <code>created</code> och <code>timestamp</code>. Vid <code>incomplete: true</code> kan noll som antal eller storlek betyda att uppgifter saknas."
       },
       {
         "endpoint": "/api/backup-storages",

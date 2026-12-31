@@ -37,6 +37,8 @@ type Contents = {
   guests: Guest[]
   content: Record<string, { count: number; bytes: number }>
   thin?: boolean
+  // Bytes free in the datastore of a backup server.
+  available?: number
 }
 
 type StorageRow = { name: string; type: string; status: string; total: number; used: number; excluded?: boolean }
@@ -85,8 +87,7 @@ export function StorageUsage({ kind = "host", vmid = 0 }: { kind?: "host" | "lxc
     return () => request.current?.abort()
   }, [kind, vmid])
 
-  async function inspect(scanVm = false) {
-    const controller = new AbortController()
+  async function inspect(scanVm = false, controller = new AbortController()) {
     request.current?.abort()
     request.current = controller
     setCleanup(false)
@@ -104,12 +105,19 @@ export function StorageUsage({ kind = "host", vmid = 0 }: { kind?: "host" | "lxc
   }
 
   function loadContents(storage: string) {
-    if (storage === SYSTEM || loading.current.has(storage)) return
+    const signal = request.current?.signal
+    if (!signal || signal.aborted || storage === SYSTEM || loading.current.has(storage)) return
     loading.current.add(storage)
-    fetchApi<Contents>(`/api/storage/contents/${encodeURIComponent(storage)}`, { method: "POST" })
-      .then((result) => setContents((current) => ({ ...current, [storage]: result })))
-      .catch((e) => setContents((current) => ({ ...current, [storage]: { error: errorOf(e) } })))
-      .finally(() => loading.current.delete(storage))
+    fetchApi<Contents>(`/api/storage/contents/${encodeURIComponent(storage)}`, { method: "POST", signal })
+      .then((result) => {
+        if (!signal.aborted) setContents((current) => ({ ...current, [storage]: result }))
+      })
+      .catch((e) => {
+        if (!signal.aborted) setContents((current) => ({ ...current, [storage]: { error: errorOf(e) } }))
+      })
+      .finally(() => {
+        if (!signal.aborted) loading.current.delete(storage)
+      })
   }
 
   function choose(storage: string) {
@@ -122,18 +130,23 @@ export function StorageUsage({ kind = "host", vmid = 0 }: { kind?: "host" | "lxc
 
   async function openNode(target?: string) {
     if (running) return
+    // Keep the storage list, contents and root report in the same analysis.
+    const controller = new AbortController()
+    setStorages([])
+    setTab(SYSTEM)
     setContents({})
     loading.current.clear()
-    void inspect()
+    void inspect(false, controller)
     let rows: StorageRow[] = []
     try {
-      const data = await fetchApi<{ storage: StorageRow[] }>("/api/proxmox-storage")
+      const data = await fetchApi<{ storage: StorageRow[] }>("/api/proxmox-storage", { signal: controller.signal })
       rows = (data?.storage ?? [])
         .filter((row) => row?.name && !row.excluded && row.status !== "error")
         .sort((a, b) => (a.name === "local" ? -1 : b.name === "local" ? 1 : a.name.localeCompare(b.name)))
     } catch {
       // Without the list, the root filesystem is still analysed.
     }
+    if (controller.signal.aborted) return
     setStorages(rows)
     const first = rows.some((row) => row.name === "local") ? "local" : SYSTEM
     const chosen = target && rows.some((row) => row.name === target) ? target : first
@@ -219,6 +232,9 @@ export function StorageUsage({ kind = "host", vmid = 0 }: { kind?: "host" | "lxc
     const showDisks = guests.some((guest) => guest.disks > 0)
     const showSnapshots = guests.some((guest) => guest.snapshots)
     const showBackups = guests.some((guest) => guest.backups > 0)
+    // A backup server deduplicates: the size of a backup is not the space it takes up.
+    const pbs = row?.type === "pbs"
+    const backupsLabel = t(pbs ? "logicalSize" : "backups")
     // Only the columns some guest has, the same for the header and every row.
     const grid = { "--cols": `minmax(9rem,1.6fr) minmax(4rem,1fr)${showDisks ? " 11.5rem" : ""}${showSnapshots ? " 6rem" : ""}${showBackups ? " 7.5rem" : ""}` } as CSSProperties
     const others = CONTENT_ORDER.filter((key) => data.content[key]?.count)
@@ -226,19 +242,22 @@ export function StorageUsage({ kind = "host", vmid = 0 }: { kind?: "host" | "lxc
       <div className="space-y-5 text-sm tabular-nums">
         {withUsage && row && row.total > 0 && <div>
           <div className="mb-2 flex justify-between gap-2 font-medium">
-            <span>{t("used")}</span><span>{formatBytes(row.used * GIB)} / {formatBytes(row.total * GIB)}</span>
+            <span>{t(pbs ? "datastoreUsed" : "used")}</span><span className="shrink-0">{formatBytes(row.used * GIB)} / {formatBytes(row.total * GIB)}</span>
           </div>
           <Progress value={Math.min(100, 100 * row.used / row.total)} className={usageBar(100 * row.used / row.total)} />
+          {pbs && data.available !== undefined && <div className="mt-2 flex justify-between gap-2 text-muted-foreground">
+            <span>{t("datastoreAvailable")}</span><span className="shrink-0">{formatBytes(data.available)}</span>
+          </div>}
         </div>}
         {data.thin && showDisks && <p className="text-muted-foreground">{t("thinNote")}</p>}
-        {row?.type === "pbs" && showBackups && <p className="text-muted-foreground">{t("pbsNote")}</p>}
+        {pbs && (showBackups || others.length > 0) && <p className="text-muted-foreground">{t("pbsNote")}</p>}
         {guests.length > 0 && <section>
           <h3 className="font-semibold mb-2">{t(showDisks || showSnapshots ? "byGuest" : "backups")}</h3>
           <div className="hidden gap-3 pb-1 text-xs text-muted-foreground sm:grid sm:grid-cols-[var(--cols)]" style={grid}>
             <span>{t("guestColumn")}</span><span />
             {showDisks && <span className="text-right">{t("disks")}</span>}
             {showSnapshots && <span className="text-right">{t("snapshots")}</span>}
-            {showBackups && <span className="text-right">{t("backups")}</span>}
+            {showBackups && <span className="text-right">{backupsLabel}</span>}
           </div>
           {guests.map((guest) => (
             <div key={guest.vmid} style={grid}
@@ -257,7 +276,7 @@ export function StorageUsage({ kind = "host", vmid = 0 }: { kind?: "host" | "lxc
               </span>}
               {showSnapshots && <span className="text-muted-foreground sm:hidden">{t("snapshots")}</span>}
               {showSnapshots && <span className="text-right">{guest.snapshots ? formatBytes(guest.snapshots) : "—"}</span>}
-              {showBackups && <span className="text-muted-foreground sm:hidden">{t("backups")}</span>}
+              {showBackups && <span className="text-muted-foreground sm:hidden">{backupsLabel}</span>}
               {showBackups && <span className="text-right">
                 {guest.backups ? <>{formatBytes(guest.backup_bytes)}<span className="text-muted-foreground"> ({guest.backups})</span></> : "—"}
               </span>}

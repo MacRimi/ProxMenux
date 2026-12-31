@@ -359,7 +359,7 @@
               ],
               [
                 "Datastores",
-                "Capacité, espace utilisé et disponible de chaque datastore, avec <strong>Saturation estimée</strong>."
+                "Capacité, espace utilisé et disponible de chaque datastore, avec <strong>Saturation estimée</strong>. Si le PBS distant fournit les deux mesures, le facteur de déduplication correspond au volume logique du datastore divisé par la taille des blocs sur disque lors du dernier nettoyage (GC)."
               ],
               [
                 "Tâches récentes",

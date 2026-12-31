@@ -137,5 +137,95 @@ async function exercise(scenario) {
   assert.match(result, expected[scenario])
 }
 
+// The sizes of a backup server are logical: its own usage is shown beside them.
+async function usage(type, delay) {
+  const code = ts.transpileModule(fs.readFileSync(path.join(__dirname, '../AppImage/components/storage-usage.tsx'), 'utf8'), {
+    compilerOptions: { jsx: ts.JsxEmit.React, target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.CommonJS },
+  }).outputText
+  const slots = []
+  let index, buttons, dialog
+  const calls = [], held = []
+  const defer = delay === 'list' ? '/api/proxmox-storage' : '/api/storage/contents/copies'
+  const state = initial => {
+    const i = index++
+    if (i === slots.length) slots.push(initial)
+    return [slots[i], value => { slots[i] = typeof value === 'function' ? value(slots[i]) : value }]
+  }
+  const React = {
+    useState: state, useRef: current => state({ current })[0], useEffect() {},
+    createElement(tag, props, ...children) {
+      const text = children.flat(Infinity).filter(x => x !== false && x != null).join(' ')
+      if (tag === 'button') buttons[text.split('.').pop().trim()] = props
+      if (props?.onOpenChange) dialog = props
+      return text
+    },
+  }
+  const ui = new Proxy({}, { get: (_, name) => name === 'Button' ? 'button' : 'i' })
+  const dependencies = {
+    react: React, 'lucide-react': ui, './ui/button': ui, './ui/dialog': ui, './ui/progress': ui, './storage-cleanup': ui,
+    '../lib/utils': { formatBytes: n => n / 1024 ** 3 + 'G' }, '../lib/i18n/provider': { useT: () => key => key },
+    '../lib/access': { useAccess: () => ({ capabilities: { admin: true } }) },
+    '../lib/api-config': { async fetchApi(url, { signal } = {}) {
+      calls.push(url)
+      if (delay && url === defer && held.length < (delay === 'retry' ? 2 : 1)) {
+        return new Promise((resolve, reject) => held.push({ resolve, reject, signal }))
+      }
+      if (url === '/api/proxmox-storage') return { storage: [{ name: 'copies', type, status: 'active', total: 2000, used: 1200, available: 800 }] }
+      if (url === '/api/storage/contents/local') return { content: {}, guests: [] }
+      if (url === '/api/storage/contents/copies') return { content: {}, available: type === 'pbs' ? 700 * 1024 ** 3 : undefined, guests: [{ vmid: 101, name: 'demo', type: 'lxc', disks: 0,
+        allocated: 0, used: null, snapshots: null, backups: 9, backup_bytes: 2730 * 1024 ** 3 }] }
+      return {}
+    } },
+  }
+  const component = {}
+  new Function('exports', 'require', 'React', code)(component, id => dependencies[id], React)
+  const render = () => { index = 0; buttons = {}; return component.StorageUsage({}) }
+  async function click(key) {
+    render()
+    buttons[key].onClick()
+    await new Promise(setImmediate)
+  }
+  await click('open')
+  if (delay) {
+    if (delay !== 'list') await click('copies')
+    render()
+    dialog.onOpenChange(false)
+    await click('open')
+  }
+  await click('copies')
+  if (delay === 'retry') {
+    held[0].reject(new Error('old request'))
+    await new Promise(setImmediate)
+    assert.match(render(), /contentsLoading/)
+    await click('copies')
+    assert.equal(calls.filter(url => url === defer).length, 2, 'still loading the second request')
+    held[1].reject(new Error('current request'))
+    await new Promise(setImmediate)
+    assert.match(render(), /unavailable/)
+    await click('copies')
+  }
+  const screen = render().replaceAll('storageAnalysis.', '')
+  assert.match(screen, /1200G +\/ +2000G/)
+  assert.match(screen, /2730G/)
+  if (delay) {
+    const count = calls.length
+    if (delay === 'list') held[0].resolve({ storage: [{ name: 'local', type: 'dir', status: 'active' }] })
+    if (delay === 'contents') held[0].resolve({ content: {}, available: 0, guests: [] })
+    if (delay === 'error') held[0].reject(new Error('old request'))
+    await new Promise(setImmediate)
+    assert.equal(render().replaceAll('storageAnalysis.', ''), screen, 'ignore late data and errors after reopening')
+    assert.equal(calls.length, count, 'never follow up on an obsolete storage list')
+    assert.equal(held[0].signal.aborted, true)
+  }
+  if (type === 'pbs') {
+    assert.match(screen, /datastoreUsed.*datastoreAvailable +700G.*pbsNote.*logicalSize/)
+  } else {
+    assert.match(screen, /used.*backups/)
+    assert.doesNotMatch(screen, /datastore|logicalSize|pbsNote/)
+  }
+}
+
+Promise.all([usage('pbs'), usage('nfs'), ...['list', 'contents', 'error', 'retry'].map(delay => usage('pbs', delay))])
+  .catch(error => { console.error(error); process.exitCode = 1 })
 Promise.all(['success', 'partial', 'none', 'edit', 'cancel', 'journal', 'incomplete', 'locked-preview', 'locked-confirm', 'stale', 'lost'].map(exercise))
   .then(() => console.log('PASS storage cleanup availability, single-use confirmation, locks, skipped actions and lost replies'))

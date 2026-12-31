@@ -178,7 +178,7 @@
       {
         "endpoint": "/api/proxmenux/self-update/run",
         "method": "POST",
-        "use": "Confirmez les versions installée et cible. Un changement de canal exige une confirmation supplémentaire. La tâche se poursuit pendant le redémarrage de Monitor. Après la réponse HTTP 202, consultez son état. <code>confirm=true, installed, expected_channel, channel, expected_version, confirm_channel_change</code>"
+        "use": "Confirmez les versions installée et cible. Un changement de canal exige un administrateur et une confirmation supplémentaire. La tâche se poursuit pendant le redémarrage de Monitor. Après la réponse HTTP 202, consultez son état. <code>confirm=true, installed, expected_channel, channel, expected_version, confirm_channel_change</code>"
       },
       {
         "endpoint": "/api/proxmenux/self-update/status",
@@ -385,6 +385,16 @@
         "use": "Réservé aux administrateurs connectés. Récupérez le jeton d’instance auprès de l’hôte, puis utilisez-le dans <code>?key=journal&instance=TOKEN</code> pour lire le journal de la VM Linux via l’agent invité QEMU."
       },
       {
+        "endpoint": "/api/lxc/<vmid>/files",
+        "method": "GET",
+        "use": "Réservé aux administrateurs connectés. Renvoie la liste des fichiers pris en charge dans un LXC local en cours d’exécution ainsi que la valeur de <code>instance</code>. Utilisez <code>?key=KEY&instance=TOKEN</code> pour afficher un aperçu d’un fichier de la liste. Actualisez la liste après un redémarrage."
+      },
+      {
+        "endpoint": "/api/lxc/<vmid>/log-files",
+        "method": "POST",
+        "use": "Accès en lecture seule pour les administrateurs connectés. Nécessite un LXC non privilégié en cours d’exécution, hors OCI, avec Python 3. Envoyez <code>instance</code>, <code>action</code> et <code>path</code> au format JSON. Commencez par <code>list</code> dans <code>/var/log</code>. Utilisez <code>read</code> sur un fichier ordinaire <code>.log</code> en UTF-8 pour lire jusqu’à 200 lignes dans les 64 derniers Kio. Les liens et les montages distincts sont exclus."
+      },
+      {
         "endpoint": "/api/vms/<vmid>/logs",
         "method": "GET",
         "use": "Journaux des tâches récentes de cet invité."
@@ -397,7 +407,7 @@
       {
         "endpoint": "/api/vms/<vmid>/backups/packages",
         "method": "GET",
-        "use": "Connexion administrateur requise. Indiquez storage et volid pour une sauvegarde correspondant au LXC. Renvoie les opérations récentes de dpkg après la sauvegarde."
+        "use": "Connectez-vous en tant qu’administrateur. Le LXC ou la VM doit être en cours d’exécution sur ce nœud sous Debian ou Ubuntu. Indiquez <code>storage</code> et <code>volid</code> de sa sauvegarde. Ajoutez <code>kind=qemu</code> uniquement pour une VM. La VM doit utiliser <code>l26</code> et QEMU Guest Agent doit être activé, en cours d’exécution et autoriser <code>guest-exec</code>. Renvoie jusqu’aux 200 dernières opérations sur les paquets enregistrées dans le fichier <code>dpkg.log</code> actuel après la sauvegarde."
       },
       {
         "endpoint": "/api/vms/<vmid>/backups/compare",
@@ -442,6 +452,11 @@
         "endpoint": "/api/backups",
         "method": "GET",
         "use": "Sauvegardes trouvées dans les stockages dir, NFS, CIFS et PBS interrogés via le nœud local. Aucun parcours exhaustif de tous les nœuds du cluster."
+      },
+      {
+        "endpoint": "/api/backups?scope=guests",
+        "method": "GET",
+        "use": "Liste les sauvegardes des VM et des LXC visibles depuis ce nœud, y compris celles de PBS. La réponse contient <code>scope</code> avec la valeur <code>guests</code>, <code>backups</code> et <code>total</code>. Chaque ligne indique <code>type</code> (<code>qemu</code> ou <code>lxc</code>), <code>vmid</code> sous forme de texte, <code>storage</code>, <code>volid</code>, <code>size</code>, <code>size_human</code>, <code>created</code> et <code>timestamp</code>. Avec <code>incomplete: true</code>, un nombre ou une taille de zéro peut signaler des données manquantes."
       },
       {
         "endpoint": "/api/backup-storages",

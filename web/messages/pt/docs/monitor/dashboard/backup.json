@@ -359,7 +359,7 @@
               ],
               [
                 "Armazenamentos de dados",
-                "Capacidade, espaço usado e disponível de cada datastore, com <strong>Lotação prevista</strong>."
+                "Capacidade, espaço usado e disponível de cada datastore, com <strong>Lotação prevista</strong>. Se o PBS remoto informar os dois valores, o fator de desduplicação é a razão entre o tamanho lógico dos dados e o espaço ocupado pelos blocos em disco na última coleta de lixo (GC)."
               ],
               [
                 "Tarefas recentes",

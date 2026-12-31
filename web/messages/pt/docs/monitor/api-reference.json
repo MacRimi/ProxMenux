@@ -178,7 +178,7 @@
       {
         "endpoint": "/api/proxmenux/self-update/run",
         "method": "POST",
-        "use": "Confirme a versão instalada e a de destino. A troca de canal exige uma confirmação adicional. A tarefa continua durante a reinicialização do Monitor. Após a resposta HTTP 202, consulte o estado. <code>confirm=true, installed, expected_channel, channel, expected_version, confirm_channel_change</code>"
+        "use": "Confirme a versão instalada e a de destino. A troca de canal exige um administrador e uma confirmação adicional. A tarefa continua durante a reinicialização do Monitor. Após a resposta HTTP 202, consulte o estado. <code>confirm=true, installed, expected_channel, channel, expected_version, confirm_channel_change</code>"
       },
       {
         "endpoint": "/api/proxmenux/self-update/status",
@@ -385,6 +385,16 @@
         "use": "Apenas para administradores com sessão iniciada. Obtenha o token da instância no anfitrião e use-o em <code>?key=journal&instance=TOKEN</code> para ler o registo da VM Linux através do agente QEMU."
       },
       {
+        "endpoint": "/api/lxc/<vmid>/files",
+        "method": "GET",
+        "use": "Apenas para administradores com sessão iniciada. Lista os arquivos compatíveis de um LXC local em execução e retorna <code>instance</code>. Use <code>?key=KEY&instance=TOKEN</code> para visualizar um arquivo da lista. Atualize a lista após reiniciar o LXC."
+      },
+      {
+        "endpoint": "/api/lxc/<vmid>/log-files",
+        "method": "POST",
+        "use": "Acesso somente para leitura por administradores com sessão iniciada. Requer um LXC em execução, sem privilégios, com Python 3 e sem OCI. Envie <code>instance</code>, <code>action</code> e <code>path</code> em JSON. Comece com <code>list</code> em <code>/var/log</code>. Use <code>read</code> em um arquivo comum <code>.log</code> em UTF-8 para ler até 200 linhas dos últimos 64 KiB. Links e montagens separadas são excluídos."
+      },
+      {
         "endpoint": "/api/vms/<vmid>/logs",
         "method": "GET",
         "use": "Registros de tarefas recentes desse hóspede."
@@ -397,7 +407,7 @@
       {
         "endpoint": "/api/vms/<vmid>/backups/packages",
         "method": "GET",
-        "use": "Requer sessão de administrador. Indique storage e volid de um backup associado ao LXC. Devolve as operações recentes do dpkg posteriores ao backup."
+        "use": "Entre como administrador. A VM ou o LXC deve estar em execução neste nó com Debian ou Ubuntu. Informe <code>storage</code> e <code>volid</code> do backup correspondente. Adicione <code>kind=qemu</code> apenas para uma VM. A VM deve usar <code>l26</code> e o QEMU Guest Agent precisa estar habilitado, estar em execução e permitir <code>guest-exec</code>. Retorna até as 200 operações de pacotes mais recentes registradas no arquivo <code>dpkg.log</code> atual após o backup."
       },
       {
         "endpoint": "/api/vms/<vmid>/backups/compare",
@@ -442,6 +452,11 @@
         "endpoint": "/api/backups",
         "method": "GET",
         "use": "Cópias encontradas nos armazenamentos dir, NFS, CIFS e PBS consultados através do nó local. Não percorre todos os nós do cluster."
+      },
+      {
+        "endpoint": "/api/backups?scope=guests",
+        "method": "GET",
+        "use": "Lista os backups de VMs e LXCs visíveis a partir deste nó, inclusive os do PBS. Retorna <code>scope</code> com o valor <code>guests</code>, <code>backups</code> e <code>total</code>. Cada linha inclui <code>type</code> (<code>qemu</code> ou <code>lxc</code>), <code>vmid</code> como texto, <code>storage</code>, <code>volid</code>, <code>size</code>, <code>size_human</code>, <code>created</code> e <code>timestamp</code>. Se aparecer <code>incomplete: true</code>, uma contagem ou um tamanho igual a zero pode indicar falta de dados."
       },
       {
         "endpoint": "/api/backup-storages",

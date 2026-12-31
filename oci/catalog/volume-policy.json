@@ -77,6 +77,10 @@
     "flexget": [
       "/data"
     ],
+    "hwencoderx": [
+      "/input",
+      "/output"
+    ],
     "immich": [
       "/data"
     ],
@@ -222,6 +226,10 @@
     ]
   },
   "sizes": {
+    "hwencoderx": {
+      "/config": 8,
+      "/output": 128
+    },
     "krusader": {
       "/config": 4
     },

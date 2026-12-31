@@ -4,6 +4,7 @@ import ast
 import copy
 import importlib.util
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -19,8 +20,10 @@ SCRIPTS = ROOT / "AppImage/scripts"
 sys.path.insert(0, str(SCRIPTS))
 import guest_backup_archives as archives
 import lxc_files
+import vm_journal
 
 VOLUME = "local:backup/vzdump-lxc-100-2026_10_16-12_00_00.tar.zst"
+VM = "local:backup/vzdump-qemu-100-2026_10_16-12_00_00.vma.zst"
 OTHER = VOLUME.replace("12_00_00", "13_00_00")
 TASK = "UPID:pve1:00000001:00000002:00000003:imgdel:100:root@pam:"
 
@@ -310,6 +313,118 @@ class ComparisonTests(unittest.TestCase):
             self.assertEqual(error.exception.code, 409)
 
 
+    def test_changed_files_checks_the_selected_backup_and_running_instance(self):
+        current = self.saved + "ostype: debian\nunprivileged: 1\n"
+        self.path.write_text(current)
+        row = dict(self.row, ctime=123)
+        payload = {"limited": False, "files": [[124, "/etc/demo/site.conf"]]}
+        with patch.object(archives, "_node", return_value="pve1"), patch.object(
+                archives, "_pvesh") as pve, patch.object(lxc_files, "_editable", return_value=True) as allowed, \
+                patch.object(lxc_files, "_instance", return_value="same") as instance, \
+                patch.object(lxc_files.guest_exec, "status", return_value=(True, "200")), \
+                patch.object(Path, "stat", return_value=Mock(st_ino=12)), \
+                patch.object(lxc_files, "bounded_run", return_value=json.dumps(payload)) as read:
+            def check(saved=self.saved):
+                pve.side_effect = [[row], saved]
+                return archives.changed_files(100, "local", VOLUME)
+
+            self.assertEqual(check(), {"timestamp": 123, "limited": False,
+                                       "files": [{"path": "/etc/demo/site.conf", "modified": 124}]})
+            self.assertEqual(read.call_args.args[0], [lxc_files.guest_exec.LXC_ATTACH, "-n", "100",
+                             "--clear-env", "--", "/usr/bin/python3", "-ISB", "-c",
+                             archives._MODIFIED_CONFIGS, "123", "12"])
+            read.reset_mock()
+            with self.assertRaises(archives.BackupArchiveError):
+                check(self.saved.replace("abcdefghijklmnopqrst", "zzzzzzzzzzzzzzzzzzzz"))
+            allowed.return_value = False
+            with self.assertRaises(archives.BackupArchiveError):
+                check()
+            allowed.return_value = True
+            instance.side_effect = ["first", "new"]
+            with self.assertRaises(archives.BackupArchiveError):
+                check()
+            read.assert_not_called()
+            instance.side_effect = ["first", "first", "new"]
+            with self.assertRaises(archives.BackupArchiveError):
+                check()
+            read.assert_called_once()
+
+    @unittest.skipUnless(sys.platform == "linux", "Linux mount IDs")
+    def test_metadata_probe_on_an_isolated_tree(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "app").mkdir(mode=0o755)
+            (root / "app").chmod(0o755)
+            (root / "app/service.conf").write_text("private contents")
+            (root / "app/service.conf").chmod(0o644)
+            (root / "password.txt").write_text("private")
+            (root / "app/symlink.conf").symlink_to(root / "password.txt")
+            (root / "app/loop").symlink_to(root)
+            os.mkfifo(root / "app/pipe.ini")
+            (root / "app/old.cfg").touch()
+            os.utime(root / "app/old.cfg", (100, 100))
+            os.utime(root / "app/service.conf", (101, 101))
+            # The fixture directory takes the place of /etc. Use the runner's
+            # UID and mount as the synthetic root instead of requiring root.
+            script = archives._MODIFIED_CONFIGS.replace("os.open('/etc',", f"os.open({tmp!r},").replace(
+                "os.open('/',", f"os.open({tmp!r},").replace("info.st_uid != 0", "info.st_uid != os.getuid()")
+
+            def scan():
+                output = subprocess.check_output([sys.executable, "-ISB", "-c", script, "100",
+                                                  str(Path("/proc/self/ns/pid").stat().st_ino)], timeout=4)
+                self.assertNotIn(b"private", output)
+                return archives._validate_files(output, 100)
+
+            root.chmod(0o770)
+            with self.assertRaises(subprocess.CalledProcessError):
+                scan()
+            root.chmod(0o700)
+            result = scan()
+            self.assertFalse(result["limited"])
+            self.assertEqual([row["path"] for row in result["files"]], ["/etc/app/service.conf"])
+            unit = root / "openvpn@client.service.d"
+            unit.mkdir()
+            unit.chmod(0o755)
+            (unit / "override.conf").touch()
+            (unit / "override.conf").chmod(0o644)
+            # Writable by others: ignored unless it is a folder or a newer configuration file.
+            for name, stamp in (("old.conf", 100), ("notes.txt", 101)):
+                (unit / name).touch()
+                (unit / name).chmod(0o664)
+                os.utime(unit / name, (stamp, stamp))
+            result = scan()
+            self.assertFalse(result["limited"])
+            self.assertEqual([row["path"] for row in result["files"]],
+                             ["/etc/openvpn@client.service.d/override.conf", "/etc/app/service.conf"])
+            os.utime(unit / "old.conf", (101, 101))
+            limited = scan()
+            self.assertTrue(limited["limited"])
+            self.assertEqual(limited["files"], result["files"])
+            (unit / "old.conf").unlink()
+            unit.chmod(0o775)
+            limited = scan()
+            self.assertTrue(limited["limited"])
+            self.assertEqual([row["path"] for row in limited["files"]], ["/etc/app/service.conf"])
+            unit.chmod(0o755)
+            for index in range(101):
+                (root / f"demo-{index}.toml").touch(mode=0o644)
+            result = scan()
+            self.assertTrue(result["limited"])
+            self.assertEqual(len(result["files"]), 100)
+
+    def test_changed_files_rejects_malformed_guest_metadata_without_partial_rows(self):
+        item = [125, "/etc/test.conf"]
+        for invalid in ([item, item], [item, [125, "/etc/../private.cfg"]], [[126, "/etc/demo.log"]],
+                        [[126, "/etc/.hidden.conf"]], [[123, "/etc/too-old.conf"]], [[True, "/etc/bad.conf"]],
+                        [[10**20, "/etc/future.conf"]], [item, "bad"], [item] * 101):
+            with self.assertRaises(ValueError):
+                archives._validate_files(json.dumps({"files": invalid, "limited": False}), 123)
+        unit = [[125, "/etc/systemd/system/openvpn@client.service.d/override.conf"]]
+        self.assertEqual(archives._validate_files(json.dumps({"files": unit, "limited": False}), 123)["files"],
+                         [{"path": unit[0][1], "modified": 125}])
+        self.assertEqual(archives._validate_files('{"files":[],"limited":true}', 123),
+                         {"timestamp": 123, "files": [], "limited": True})
+
     def test_package_history_checks_archive_identity_before_reading_the_lxc(self):
         current = self.saved + "ostype: debian\n"
         self.path.write_text(current)
@@ -333,6 +448,93 @@ class ComparisonTests(unittest.TestCase):
                 with self.assertRaises(archives.BackupArchiveError):
                     archives.package_history(100, "local", VOLUME)
             read.assert_not_called()
+
+
+class VmHistoryTests(unittest.TestCase):
+    def setUp(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.enterContext(patch.multiple(vm_journal.pve_mirror, PVE_DIR=str(root), QEMU_RUN_DIR=str(root), PROC_DIR=str(root)))
+        self.enterContext(patch.multiple(archives, _LOCAL=root / "local", _node=lambda: "pve1"))
+        self.path = root / "local/qemu-server/100.conf"
+        self.path.parent.mkdir(parents=True)
+        self.config = "meta: ctime=123,uid=abcdefghijklmnopqrst\nostype: l26\nagent: enabled=1\n[snap]\nagent: 0\n"
+        self.path.write_text(self.config)
+        self.pid = root / "100.pid"
+        self.pid.write_text("73\n")
+        self.stat = root / "73/stat"
+        self.stat.parent.mkdir()
+        self.stat.write_text("73 (kvm) S " + "0 " * 18 + "234\n")
+        self.stat.with_name("cmdline").write_bytes(b"kvm\0-pidfile\0" + str(self.pid).encode() + b"\0")
+        self.row = {"vmid": 100, "content": "backup", "volid": VM, "subtype": "qemu", "ctime": 123}
+        self.pve = self.enterContext(patch.object(archives, "_pvesh"))
+        self.probe = self.enterContext(patch.object(vm_journal, "bounded_run"))
+        self.reply = {"exited": 1, "exitcode": 0, "out-data": "2026-12-27 17:00:00\n2026-12-27 18:00:00\n"
+                      "2026-12-27 17:00:00 install before:all <none> 1\n2026-12-27 17:01:03 upgrade one:all 1 2\n"}
+        self.probe.return_value = json.dumps(self.reply)
+
+    def read(self, saved=None):
+        self.pve.side_effect = [[self.row], saved or self.config]
+        return archives.package_history(100, "local", VM, kind="qemu")
+
+    def test_only_the_fixed_guest_read_with_the_verified_backup_time(self):
+        self.assertEqual(self.read(), {"timestamp": 123, "events": [
+            {"time": "2026-12-27 17:01:03", "action": "upgrade", "package": "one:all"}]})
+        cmd = self.probe.call_args.args[0]
+        self.assertEqual(cmd[:9], ["/usr/sbin/qm", "guest", "exec", "100", "--timeout", "4", "--", "/bin/sh", "-c"])
+        self.assertEqual(cmd[10:], ["read", "/var/log/dpkg.log", "123"])
+        self.assertIn("/etc/os-release", cmd[9])
+        self.assertIn("tail -n 200", cmd[9])
+
+    def test_archive_and_running_linux_vm_required_before_read(self):
+        with self.assertRaises(archives.BackupArchiveError):
+            self.read(self.config.replace("abcdefgh", "12345678"))
+        with self.assertRaises(archives.BackupArchiveError):
+            archives.package_history(100, "local", VOLUME, kind="qemu")
+        for config in (self.config.replace("enabled=1", "enabled=0"),
+                       self.config.replace("l26", "win11"), "lock: migrate\n" + self.config,
+                       "template: 1\n" + self.config):
+            self.path.write_text(config)
+            with self.assertRaises(archives.BackupArchiveError):
+                self.read()
+        # A change between archive validation and the first QGA request.
+        self.path.write_text("memory: 1024\n" + self.config)
+        with self.assertRaises(lxc_files.Unavailable):
+            vm_journal.dpkg_since(100, self.config, 123)
+        self.path.write_text(self.config)
+        self.pid.unlink()
+        with self.assertRaises(archives.BackupArchiveError):
+            self.read()
+        self.probe.assert_not_called()
+
+    def test_guest_distribution_is_checked_without_sourcing_os_release(self):
+        # Exercise only the VM gate. Stub the shared dpkg read, never open host logs.
+        release = self.path.parent / "release"
+        command = lxc_files.dpkg_command(123, vm=True)
+        command[2] = command[2].replace("/etc/os-release", '"$1"').replace(lxc_files._DPKG, "echo passed")
+        command[4] = str(release)
+        for os_id, accepted in (("ID=debian", True), ('ID="ubuntu"', True), ("ID=alpine", False),
+                                ("ID=ubuntu\nID=debian", False), ("ID=$(echo ubuntu)", False)):
+            release.write_text(os_id + "\n")
+            result = subprocess.run(command, env={}, capture_output=True, text=True)
+            self.assertEqual((result.returncode, result.stdout), (0, "passed\n") if accepted else (1, ""))
+
+    def test_partial_failed_or_replaced_guest_must_retry(self):
+        for bad in [{"out-truncated": 1}, {"err-truncated": 1}, {"err-data": "secret"}, {"exitcode": 1},
+                    {"exited": 0}, {"out-data": self.reply["out-data"].rstrip()}, {"out-data": "X" * 65537}]:
+            self.probe.return_value = json.dumps({**self.reply, **bad})
+            with self.assertRaisesRegex(archives.BackupArchiveError, "^Package history unavailable$"):
+                self.read()
+
+        def restart(*args, **kwargs):
+            self.stat.write_text(self.stat.read_text().replace("234", "235"))
+            return json.dumps(self.reply)
+
+        self.probe.side_effect = restart
+        with self.assertRaises(archives.BackupArchiveError):
+            self.read()
+        self.probe.side_effect = None
+        self.probe.return_value = json.dumps(self.reply)
+        self.assertEqual(len(self.read()["events"]), 1)
 
 
 class HistoryTests(unittest.TestCase):
@@ -424,17 +626,48 @@ class RouteTests(unittest.TestCase):
         self.status = Mock(return_value={"volid": VOLUME, "status": "deleted"})
         self.invalidate = Mock()
         self.packages = Mock(return_value={"timestamp": 123, "events": []})
-        self.namespace = {"app": self.app, "package_history": self.packages, "g": g, "require_admin_scope": middleware.require_admin_scope,
+        self.files = Mock(return_value={"timestamp": 123, "files": [], "limited": False})
+        self.namespace = {"app": self.app, "changed_files": self.files, "package_history": self.packages, "g": g, "require_admin_scope": middleware.require_admin_scope,
                           "require_auth": middleware.require_auth, "compare_guest_backup": self.compare,
                           "request": request, "jsonify": jsonify, "BackupArchiveError": archives.BackupArchiveError,
                           "delete_guest_backups": self.service, "guest_backup_deletion_status": self.status,
                           "_vm_cache_invalidate": self.invalidate, "_vm_backups_cache": {}}
         source = ast.parse((SCRIPTS / "flask_server.py").read_text())
-        wanted = {"api_delete_vm_backups", "api_vm_backup_deletion_status", "api_compare_vm_backup", "api_backup_packages"}
+        wanted = {"api_delete_vm_backups", "api_vm_backup_deletion_status", "api_compare_vm_backup",
+                  "api_backup_packages", "api_backup_changed_files", "_backup_history"}
         routes = [node for node in source.body if isinstance(node, ast.FunctionDef) and node.name in wanted]
-        self.assertEqual(len(routes), 4)
+        self.assertEqual(len(routes), len(wanted))
         exec(compile(ast.Module(body=routes, type_ignores=[]), "flask_server.py", "exec"), self.namespace)
         self.client = self.app.test_client()
+
+    def test_file_history_requires_admin_and_accepts_only_the_archive_reference(self):
+        url = f"/api/vms/100/backups/changed-files?storage=local&volid={VOLUME}"
+        self.assertEqual(self.client.get(url).status_code, 401)
+        for token in ("backup", "operator", "reader"):
+            self.assertEqual(self.client.get(url, headers={"Authorization": "Bearer " + token}).status_code, 403)
+        headers = {"Authorization": "Bearer admin"}
+        for extra in ("&storage=other", "&path=/tmp", "&timestamp=123", "&kind=qemu"):
+            self.assertEqual(self.client.get(url + extra, headers=headers).status_code, 400)
+        self.assertEqual(self.client.head(url, headers=headers).status_code, 400)
+        self.files.assert_not_called()
+        response = self.client.get(url, headers=headers)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.headers["Cache-Control"], "no-store")
+        self.files.assert_called_once_with(100, storage="local", volid=VOLUME)
+        self.packages.assert_not_called()
+
+    def test_vm_package_history_is_admin_only_and_never_takes_commands(self):
+        url = f"/api/vms/100/backups/packages?storage=local&volid={VM}&kind=qemu"
+        self.assertEqual(self.client.get(url).status_code, 401)
+        for token in ("backup", "operator", "reader"):
+            self.assertEqual(self.client.get(url, headers={"Authorization": "Bearer " + token}).status_code, 403)
+        headers = {"Authorization": "Bearer admin"}
+        for extra in ("&kind=qemu", "&command=id", "&path=/tmp", "&timestamp=123"):
+            self.assertEqual(self.client.get(url + extra, headers=headers).status_code, 400)
+        self.assertEqual(self.client.head(url, headers=headers).status_code, 400)
+        self.packages.assert_not_called()
+        self.assertEqual(self.client.get(url, headers=headers).status_code, 200)
+        self.packages.assert_called_once_with(100, storage="local", volid=VM, kind="qemu")
 
     def test_package_history_requires_admin_and_rejects_paths_dates_and_extra_arguments(self):
         url = f"/api/vms/100/backups/packages?storage=local&volid={VOLUME}"
@@ -442,7 +675,7 @@ class RouteTests(unittest.TestCase):
         for token in ("backup", "operator", "reader"):
             self.assertEqual(self.client.get(url, headers={"Authorization": "Bearer " + token}).status_code, 403)
         headers = {"Authorization": "Bearer admin"}
-        for extra in ("&storage=other", "&path=/tmp", "&timestamp=123", "&kind=qemu"):
+        for extra in ("&storage=other", "&path=/tmp", "&timestamp=123", "&kind=unknown"):
             self.assertEqual(self.client.get(url + extra, headers=headers).status_code, 400)
         self.assertEqual(self.client.head(url, headers=headers).status_code, 400)
         self.packages.assert_not_called()

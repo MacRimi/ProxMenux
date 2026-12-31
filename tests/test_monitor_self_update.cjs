@@ -13,7 +13,7 @@ const offer = (channel = "stable") => {
   return { ...channels[channel], channel, installed: "1.3.1", show_all_channels: true, channels }
 }
 
-function harness({ mode = "password", update = true, busy = false, channel = "stable" } = {}) {
+function harness({ mode = "password", update = true, admin = true, busy = false, channel = "stable" } = {}) {
   const calls = [], effects = [], hooks = [], timeouts = [], storage = new Map(), events = []
   const locks = []
   const props = { value: offer(channel), busy, getApiUrl: p => p, onBusyChange: value => locks.push(value) }
@@ -41,7 +41,7 @@ function harness({ mode = "password", update = true, busy = false, channel = "st
     "react/jsx-runtime": { jsx, jsxs: jsx, Fragment: "Fragment" },
     "@radix-ui/react-alert-dialog": { Root: "Dialog" },
     "./ui/button": { Button: "Button" },
-    "@/lib/access": { useAccess: () => ({ mode, capabilities: { update } }) },
+    "@/lib/access": { useAccess: () => ({ mode, capabilities: { update, admin } }) },
     "@/lib/api-config": { getAuthToken: () => "fixture" },
     "@/lib/i18n/provider": { useT: () => key => key },
   }
@@ -94,6 +94,15 @@ async function main() {
     Object.assign(h.props.value, change)
     h.render()
     assert.ok(!h.button("open"))
+  }
+  for (const channel of ["stable", "beta"]) {
+    const h = harness({channel, admin:false})
+    h.open()
+    assert.ok(!h.find(x => x.type === "radio" && !x.checked), "only an administrator is offered the other channel")
+    assert.equal(h.button("confirm").disabled, false)
+    h.props.value.state = h.props.value.channels[channel].state = "current"
+    h.render()
+    assert.ok(!h.button("open"), "nothing to update in the installed channel")
   }
   const stale = harness()
   stale.open()

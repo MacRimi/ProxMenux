@@ -130,7 +130,7 @@
           "p": "<strong>Uložené</strong> je predvolená kolekcia. Ostatné kolekcie sú vaše: môžete ich vytvárať, premenovať a odstraňovať. Patria prihlásenému účtu a ukladajú sa do databázy Monitora, takže účet sprevádzajú medzi prehliadačmi a nevidia ich iné účty."
         },
         {
-          "p": "Otvorte záložku na karte podporovanej aplikácie OCI a pre vlastnú inštaláciu vyberte <strong>Nainštalovať neskôr</strong>. V podrobnostiach je k dispozícii aj bezobslužná inštalácia, ak ju aplikácia podporuje. Front sa zobrazí po pridaní prvej aplikácie pod vaším účtom na tomto uzle. Potrebujete oprávnenie na inštaláciu. Každá sekcia zachováva poradie pridania. Celkovo môžete pridať 50 aplikácií. Spustite jednu sekciu alebo vyberte <strong>Nainštalovať všetko</strong>. Najskôr nastavte všetky aplikácie v sekcii vlastnej inštalácie. Po potvrdení sa nainštalujú postupne a potom sa spustia bezobslužné inštalácie. Front neukladá odpovede. Automaticky sa odstránia len aplikácie s overenou inštaláciou. Po zrušení alebo chybe skontrolujte front a skúste to znova alebo aplikáciu odstráňte z frontu."
+          "p": "V kolekcii zvoľte <strong>Vybrať aplikácie OCI do frontu</strong>. Ak chcete použiť režim <strong>Bezobslužná inštalácia</strong>, zapnite ho pred výberom aplikácií. Zmenou režimu sa výber zruší. Aplikácie sa do frontu pridajú v poradí, v akom ste ich uložili. Otvorte záložku na karte podporovanej aplikácie OCI a pre vlastnú inštaláciu vyberte <strong>Nainštalovať neskôr</strong>. V podrobnostiach je k dispozícii aj bezobslužná inštalácia, ak ju aplikácia podporuje. Front sa zobrazí po pridaní prvej aplikácie pod vaším účtom na tomto uzle. Potrebujete oprávnenie na inštaláciu. Pomocou šípok môžete zmeniť poradie v rámci každej sekcie. Celkovo môžete pridať 50 aplikácií. Spustite jednu sekciu alebo vyberte <strong>Nainštalovať všetko</strong>. Najskôr nastavte všetky aplikácie v sekcii vlastnej inštalácie. Po potvrdení sa nainštalujú postupne a potom sa spustia bezobslužné inštalácie. Front neukladá odpovede. Automaticky sa odstránia len aplikácie s overenou inštaláciou. Po zrušení alebo chybe skontrolujte front a skúste to znova alebo aplikáciu odstráňte z frontu."
         },
         {
           "list": {
@@ -141,6 +141,21 @@
               "<strong>Monitor iba na čítanie a rozsahy iba na čítanie</strong> (napríklad token API read_only): kolekcie sú viditeľné, ale záložky a akcie, ktoré ich menia, sú vypnuté. Iba prihlásený účet, ktorého rozsah povoľuje zápis, môže spravovať svoje vlastné kolekcie; rozsah read_only to nedovoľuje. Lokálny Pozorovateľ s úplným rozsahom to môže."
             ]
           }
+        },
+        {
+          "p": "V hlavičke terminálu vidíte, ktorá aplikácia čaká na zadanie údajov a kedy je potrebné konečné potvrdenie. Ak inštaláciu pred potvrdením zrušíte, v histórii sa nezaznamená žiadny pokus o inštaláciu."
+        },
+        {
+          "p": "S aktualizovaným nástrojom OCI môžete v termináli pozastaviť front po aktuálnej aplikácii. Po pauze alebo prerušení overte inštalácie, obnovte kontrolu a ručne spustite zvyšné aplikácie. Znova zadajte nastavenia. História zobrazuje posledných 50 pokusov bez výstupu terminálu. Upozornenia zapnete v nastaveniach."
+        },
+        {
+          "p": "Ak je návratový kód inštalátora k dispozícii, zobrazí sa v histórii pri danej aplikácii. Ani kód 0 nezaručuje, že aplikácia je pripravená. Skontrolujte výsledok inštalácie."
+        },
+        {
+          "p": "Váš účet si môže zapamätať, či sa bezobslužne nainštalované aplikácie spustia s Proxmoxom a či ich watchdog po zlyhaní znova spustí. Ak chcete voľby vymazať, vyberte pri oboch predvolenú hodnotu aplikácie a uložte. Staršie nástroje OCI odmietnu uložené voľby. Aktualizujte nástroj alebo voľby vymažte."
+        },
+        {
+          "p": "Každá aplikácia vo fronte na bezobslužnú inštaláciu má vlastný profil. Jeho nastavenia spustenia majú prednosť pred nastaveniami účtu. Ak chcete profil odstrániť, pre obe možnosti vyberte nastavenia účtu, vymažte hodnoty CPU a RAM a zmeny uložte. Profil sa zachová aj po odstránení aplikácie z frontu. Neobsahuje prihlasovacie údaje."
         },
         {
           "p": "Pod Odporúčané má mriežka podľa dostupnej šírky 1, 2, 3 alebo 4 stĺpce a dlaždice sa podľa potreby presunú do ďalších riadkov. Uvádza kolekcie účtu; <strong>Nové za posledných 30 dní</strong> sa zobrazí iba vtedy, keď katalóg hlási <code>newDays &gt; 0</code>, a <strong>Nová kolekcia</strong> iba vtedy, keď rozsah účtu povoľuje zápis."

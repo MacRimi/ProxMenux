@@ -24,6 +24,7 @@ on:
       - 'tests/test_vm_backup_jobs_api.py'
       - 'tests/test_backup_storage_retention.cjs'
       - 'tests/test_figurine_installation.py'
+      - 'tests/test_kexec_quick_reboot.py'
       - 'scripts/gpu_tpu/nvidia_installer.sh'
       - 'tests/test_nvidia*.py'
       - 'AppImage/scripts/managed_installs.py'
@@ -32,11 +33,14 @@ on:
       - 'AppImage/scripts/flask_proxmenux_routes.py'
       - 'AppImage/scripts/guest_backup_archives.py'
       - 'AppImage/scripts/lxc_files.py'
+      - 'AppImage/scripts/vm_journal.py'
       - 'AppImage/scripts/flask_server.py'
       - 'AppImage/scripts/storage_usage.py'
       - 'AppImage/scripts/storage_cleanup.py'
       - 'AppImage/scripts/guest_exec.py'
       - 'AppImage/scripts/permissions.py'
+      - 'AppImage/scripts/tests/test_storage_usage.py'
+      - 'AppImage/scripts/tests/test_storage_contents.py'
       - 'AppImage/scripts/tests/test_storage_cleanup.py'
       - 'AppImage/scripts/tests/test_zfs_pool_totals.py'
       - 'AppImage/scripts/tests/test_static_path_containment.py'
@@ -68,7 +72,7 @@ on:
       - 'oci/**'
       - 'AppImage/scripts/oci_menu_bridge.py'
       - 'AppImage/scripts/lxc_apps.py'
-      - 'AppImage/scripts/tests/test_oci_parallel_checks.py'
+      - 'AppImage/scripts/tests/test_oci*.py'
       - 'AppImage/scripts/*pbs*.py'
       - 'AppImage/scripts/tests/test_pbs.py'
       - 'AppImage/scripts/tests/test_pbs_i18n.py'
@@ -105,16 +109,20 @@ on:
       - 'tests/test_vm_backup_jobs_api.py'
       - 'tests/test_backup_storage_retention.cjs'
       - 'tests/test_figurine_installation.py'
+      - 'tests/test_kexec_quick_reboot.py'
       - 'scripts/post_install/customizable_post_install.sh'
       - 'AppImage/scripts/post_install_versions.py'
       - 'AppImage/scripts/flask_proxmenux_routes.py'
       - 'AppImage/scripts/guest_backup_archives.py'
       - 'AppImage/scripts/lxc_files.py'
+      - 'AppImage/scripts/vm_journal.py'
       - 'AppImage/scripts/flask_server.py'
       - 'AppImage/scripts/storage_usage.py'
       - 'AppImage/scripts/storage_cleanup.py'
       - 'AppImage/scripts/guest_exec.py'
       - 'AppImage/scripts/permissions.py'
+      - 'AppImage/scripts/tests/test_storage_usage.py'
+      - 'AppImage/scripts/tests/test_storage_contents.py'
       - 'AppImage/scripts/tests/test_storage_cleanup.py'
       - 'AppImage/scripts/tests/test_zfs_pool_totals.py'
       - 'AppImage/scripts/tests/test_static_path_containment.py'
@@ -148,7 +156,7 @@ on:
       - 'oci/**'
       - 'AppImage/scripts/oci_menu_bridge.py'
       - 'AppImage/scripts/lxc_apps.py'
-      - 'AppImage/scripts/tests/test_oci_parallel_checks.py'
+      - 'AppImage/scripts/tests/test_oci*.py'
       - 'AppImage/scripts/*pbs*.py'
       - 'scripts/global/proxmox_platform.py'
   workflow_dispatch:
@@ -270,6 +278,7 @@ jobs:
         run: |
           bash -n scripts/post_install/customizable_post_install.sh
           python3 -B -m unittest discover -s tests -p test_figurine_installation.py -v
+          python3 -B -m unittest discover -s tests -p test_kexec_quick_reboot.py -v
       - name: Install ARM user-mode emulation for release smoke tests
         run: |
           sudo apt-get update -qq
@@ -356,6 +365,8 @@ jobs:
         run: python -I -B -m unittest discover -s AppImage/scripts/tests -p test_host_backup_node.py -v
       - name: Test on-demand storage analysis with synthetic mount tables
         run: python -I -B -m unittest discover -s AppImage/scripts/tests -p test_storage_usage.py -v
+      - name: Test storage contents, guest ownership and PBS capacity
+        run: python -I -B -m unittest discover -s AppImage/scripts/tests -p test_storage_contents.py -v
       - name: Test selective cleanup with synthetic filesystems and guests
         run: python -I -B -m unittest discover -s AppImage/scripts/tests -p test_storage_cleanup.py -v
       - name: Test combined ZFS pool space with synthetic zpool output

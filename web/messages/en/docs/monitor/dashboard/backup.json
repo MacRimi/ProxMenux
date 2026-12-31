@@ -299,7 +299,7 @@
             "headers": ["Part", "What it shows"],
             "rows": [
               ["Summary line", "Server name, PBS version, time of the last update and, for <strong>PBS on this node</strong>, whether the PBS services are active."],
-              ["Datastores", "Capacity, used and available space of each datastore, with <strong>Estimated full</strong>."],
+              ["Datastores", "Capacity, used and available space of each datastore, with <strong>Estimated full</strong>. If a remote PBS reports both sizes, the deduplication factor divides the datastore’s logical data size by the size of its chunks on disk at the last garbage collection (GC)."],
               [
                 "Recent tasks",
                 "Backups, restores, verifications, prunes, garbage collections and syncs, with start time, duration and result."

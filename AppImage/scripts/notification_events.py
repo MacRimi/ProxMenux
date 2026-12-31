@@ -25,6 +25,7 @@ from queue import Queue
 from typing import Optional, Dict, Any, Tuple, Callable
 from pathlib import Path
 
+import native_app_discovery as native
 from proxmox_known_errors import analyze_oom_event, format_oom_diagnosis
 from hardware_monitor import SUPPLY_VOLTAGE_ERROR_KEY
 
@@ -809,21 +810,34 @@ class JournalWatcher:
     
     def _process_entry(self, entry: Dict):
         """Process a parsed journald JSON entry."""
+        if not isinstance(entry, dict):
+            return
         msg = entry.get('MESSAGE', '')
         if not msg or not isinstance(msg, str):
             return
         
+        # journalctl emits arrays for repeated/binary fields and null for
+        # oversized ones. Only the journal's kernel transport can establish
+        # a kernel source when the identifier is ambiguous.
         unit = entry.get('_SYSTEMD_UNIT', '')
         syslog_id = entry.get('SYSLOG_IDENTIFIER', '')
-        priority = int(entry.get('PRIORITY', 6))
+        if not isinstance(syslog_id, str):
+            syslog_id = 'kernel' if entry.get('_TRANSPORT') == 'kernel' else 'unknown'
+        raw = entry.get('PRIORITY')
+        priority = int(raw) if isinstance(raw, (str, int)) and re.fullmatch('[0-7]', str(raw)) else 6
         
         self._check_auth_failure(msg, syslog_id, entry)
         self._check_fail2ban(msg, syslog_id)
         self._check_kernel_critical(msg, syslog_id, priority, entry)
         # systemd names the unit its messages are about in UNIT.
-        self._check_service_failure(msg, entry.get('UNIT') or unit, entry.get('INVOCATION_ID', ''))
+        target = entry.get('UNIT', '')
+        invocation = entry.get('INVOCATION_ID', '')
+        if isinstance(target, str) and isinstance(target or unit, str):
+            self._check_service_failure(msg, target or unit, invocation if isinstance(invocation, str) else '')
         self._check_disk_io(msg, syslog_id, priority, entry)
         self._check_cluster_events(msg, syslog_id)
+        if unit == 'nut-monitor.service' and entry.get('_COMM') == 'upsmon':
+            self._check_ups(msg)
         self._check_system_shutdown(msg, syslog_id)
         self._check_permission_change(msg, syslog_id)
         self._check_firewall(msg, syslog_id)
@@ -1004,6 +1018,12 @@ class JournalWatcher:
         if syslog_id and syslog_id not in ('kernel', 'systemd', 'systemd-coredump', ''):
             return
 
+        # A forwarded copy can keep the kernel identifier. Check the transport
+        # before adding anything to the context or an in-progress OOM report.
+        is_kernel_source = entry is None or entry.get('_TRANSPORT') == 'kernel'
+        if not is_kernel_source and (not syslog_id or syslog_id == 'kernel'):
+            return
+
         now = time.time()
         journal_context = self._remember_kernel_context(msg, now)
         if self._oom_lines and now - self._oom_started_at > 15:
@@ -1069,12 +1089,6 @@ class JournalWatcher:
             if re.search(noise, msg, re.IGNORECASE):
                 return
 
-        # A JSON journal entry lets us prove that the diagnostic came from the
-        # kernel transport. Plain-mode input remains supported for older
-        # journalctl fallbacks, but a systemd/application entry containing the
-        # words "WARNING: CPU" cannot masquerade as a kernel event.
-        transport = str((entry or {}).get('_TRANSPORT', '') or '')
-        is_kernel_source = entry is None or syslog_id == 'kernel' or transport == 'kernel'
         diagnostic = self._kernel_diagnostic(msg) if is_kernel_source and not self._oom_lines else None
         if diagnostic:
             kind, process, component = diagnostic
@@ -2118,6 +2132,50 @@ class JournalWatcher:
                 return names
         return {}
 
+    @staticmethod
+    def _ups_battery(device: str) -> Dict[str, int]:
+        # Never pass journal hostnames, ports or options to upsc. Only sample
+        # default-port local devices and share a short budget across both reads.
+        local = re.fullmatch(r'([A-Za-z0-9_][A-Za-z0-9_.-]{0,63})(?:@(?:localhost|127\.0\.0\.1)(?::3493)?)?', device)
+        if not local:
+            return {}
+        deadline = time.monotonic() + 0.35
+        readings = {}
+        for field, limit in (('battery.charge', 100), ('battery.runtime', 9999999)):
+            try:
+                value = native.bounded_run(
+                    ['/usr/bin/upsc', local[1] + '@127.0.0.1:3493', field], deadline, output_bytes=1024)
+            except (OSError, native.ProbeError):
+                continue
+            if re.fullmatch(r'[0-9]{1,7}\n?', value) and int(value) <= limit:
+                readings[field.replace('.', '_')] = int(value)
+        return readings
+
+    def _check_ups(self, msg: str):
+        """Recognize only the standard NUT upsmon notices, never custom commands."""
+        if len(msg) > 400:
+            return
+        target = (r'(?P<device>(?P<name>[A-Za-z0-9_.-]{1,64})'
+                  r'(?:@(?:[A-Za-z0-9_.-]{1,253}|\[[0-9A-Fa-f:]+\])(?::[0-9]{1,5})?)?)')
+        for pattern, kind, severity in (
+            ('UPS %s on battery', 'ups_onbatt', 'WARNING'),
+            ('UPS %s on line power', 'ups_online', 'INFO'),
+            ('UPS %s battery is low', 'ups_lowbatt', 'CRITICAL'),
+            ('Communications with UPS %s lost', 'ups_commbad', 'WARNING'),
+            ('UPS %s battery needs to be replaced', 'ups_replbatt', 'WARNING'),
+            ('UPS %s: forced shutdown in progress', 'ups_fsd', 'CRITICAL'),
+        ):
+            match = re.fullmatch(pattern % target, msg)
+            if match:
+                # Distinguish identically named devices on different NUT servers
+                # without forwarding the server address or raw journal record.
+                key = hashlib.sha256(match['device'].encode()).hexdigest()[:16]
+                battery = {} if kind == 'ups_commbad' else self._ups_battery(match['device'])
+                self._emit(kind, severity, {'hostname': self._hostname, 'ups_event': kind,
+                                            'ups': match['name'], **battery},
+                           entity='ups', entity_id=key)
+                return
+
     def _check_system_shutdown(self, msg: str, syslog_id: str):
         """Detect full-node shutdown or reboot.
         
@@ -2234,6 +2292,10 @@ class JournalWatcher:
         if now - last < self._dedup_window:
             return  # Skip duplicate within 30s window
 
+        # A second outage immediately after recovery is a new transition.
+        if event_type in ('ups_online', 'ups_onbatt'):
+            opposite = 'ups_online' if event_type == 'ups_onbatt' else 'ups_onbatt'
+            self._recent_events.pop(event.fingerprint.rsplit(':', 1)[0] + ':' + opposite, None)
         self._recent_events[event.fingerprint] = now
 
         # Cleanup old dedup entries periodically
@@ -4767,14 +4829,11 @@ class ProxmoxHookWatcher:
             else:
                 # Do not make one successful guest the subject of a batch failure.
                 data.pop('vmid', None)
-            # Extract size from "Total size: X"
-            size_m = re.search(r'Total size:\s*(.+?)(?:\n|$)', message)
-            if size_m:
-                data['size'] = size_m.group(1).strip()
-            # Extract duration from "Total running time: X"
-            dur_m = re.search(r'Total running time:\s*(.+?)(?:\n|$)', message)
-            if dur_m:
-                data['duration'] = dur_m.group(1).strip()
+            # A sum of guest times is not the measured job duration.
+            if parsed.get('total_size'):
+                data['size'] = parsed['total_size']
+            if parsed.get('reported_time'):
+                data['duration'] = parsed['reported_time']
             # Extract storage / destination from the "starting new backup job" line
             # so the notification (email HTML, Telegram title) can show which
             # PBS / storage the backup landed on. Operators with multiple PBS

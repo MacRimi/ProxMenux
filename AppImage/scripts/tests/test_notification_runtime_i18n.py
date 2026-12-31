@@ -1,3 +1,4 @@
+import html
 import json
 import re
 import sqlite3
@@ -35,6 +36,10 @@ class RuntimeCatalogTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
+        # Rendering a template otherwise consults the installed Monitor's settings.
+        hostname = mock.patch.object(notification_templates, "_get_hostname", return_value="pve01")
+        hostname.start()
+        cls.addClassCleanup(hostname.stop)
         cls.catalogs = {}
         for language in cls.RUNTIME_LANGUAGES:
             path = APPIMAGE_DIR / "messages" / language / "common.json"
@@ -412,13 +417,16 @@ class RuntimeCatalogTests(unittest.TestCase):
 
         manager = notification_manager.NotificationManager()
         manager._config = {"notification_language": "sk"}
-        rows = [(1, "cpu_high", "resources", 0, "pve01: Vysoké využitie CPU", "body")]
+        # Digests use the node's local clock, independently of the notification language.
+        rows = [
+            (1, "cpu_high", "resources", datetime(2026, 1, 15, 23, 59).timestamp(), "pve01: Vysoké využitie CPU", "body"),
+            (2, "cpu_high", "resources", datetime(2026, 1, 16, 0, 3).timestamp(), "pve01: Vysoké využitie CPU", "body"),
+        ]
         digest = manager._compose_digest_body(rows)
         self.assertIn("udalostí INFO zoskupených podľa kategórie", digest)
-        self.assertIn("Zdroje", digest)
+        self.assertIn("Zdroje: 2\n  • 23:59  Vysoké využitie CPU\n  • 00:03  Vysoké využitie CPU", digest)
         rich_digest = manager._compose_digest_body(rows, use_icons=True)
-        self.assertIn("📊 Zdroje: 1", rich_digest)
-        self.assertIn("• 🔥 01:00  Vysoké využitie CPU", rich_digest)
+        self.assertIn("📊 Zdroje: 2\n  • 🔥 23:59  Vysoké využitie CPU\n  • 🔥 00:03  Vysoké využitie CPU", rich_digest)
         title, body, caption = manager._build_test_message(False, False, "groq / sk")
         self.assertEqual(title, "Test ProxMenux")
         self.assertIn("Vitajte", body)
@@ -551,6 +559,36 @@ class RuntimeCatalogTests(unittest.TestCase):
         self.assertTrue(result["success"])
         self.assertIn("HomeLAB_2: Na CT 210 sú dostupné aktualizácie Docker", channel.payload[0])
         self.assertNotIn("homelab-2:", channel.payload[0])
+
+    def test_cpu_email_keeps_the_sample_in_the_structured_html_only_when_available(self):
+        manager = notification_manager.NotificationManager()
+        manager._config = {"notification_language": "sk"}
+        channel = notification_channels.EmailChannel({})
+        manager._channels = {"email": channel}
+        data = {"_notification_language": "sk", "_event_type": "cpu_high", "_group": "resources",
+                "hostname": "pve01", "value": "95", "threshold": "90", "cores": "8",
+                "_cpu_sample": "Details"}
+        sample = "ffmpeg & worker (PID 42) · 48.0%\nkworker/u48:1 (PID 9) · 12.0%"
+        label = notification_templates.runtime_message("topProcessesCpu", "sk")
+        with mock.patch.object(notification_manager, "_top_cpu_processes", side_effect=[sample, ""]), \
+                mock.patch.object(notification_manager, "enrich_context_for_ai", return_value="") as context, \
+                mock.patch.object(notification_manager, "_format_with_ai_bounded", return_value=None) as ai, \
+                mock.patch.object(manager, "_record_history"), \
+                mock.patch.object(channel, "send", return_value={"success": True}) as send:
+            for expected in (1, 0):
+                self.assertTrue(manager._dispatch_to_channels(
+                    "CPU", "Details", "CRITICAL", "cpu_high", data, "health"))
+                title, body, severity, sent = send.call_args.args
+                rendered = channel._format_html(title, body, severity, sent)
+                self.assertIn("Aktuálna hodnota", rendered)
+                self.assertEqual("_cpu_sample" in sent, bool(expected))
+                self.assertNotIn("_cpu_sample", context.call_args.kwargs["data"])
+                for line in (label, *sample.splitlines()):
+                    self.assertEqual(body.count(line), expected)
+                    self.assertEqual(rendered.count(html.escape(line)), expected)
+            self.assertEqual(data["_cpu_sample"], "Details")
+            self.assertNotIn("ffmpeg", str(data))
+            self.assertNotIn("ffmpeg", str(ai.call_args_list))
 
     def test_email_channel_chrome_uses_the_runtime_catalog(self):
         channel = object.__new__(notification_channels.EmailChannel)

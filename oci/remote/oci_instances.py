@@ -645,14 +645,24 @@ def observe(vmid, installation_id, archive, digest, image=None):
     return observed
 
 
-def finish(root, vmid, archive, digest, address=None):
+def _saved_image(record, archive, digest):
+    """The image this record already read from the same archive."""
+    observed = record.get('observed') or {}
+    if observed.get('archive_path') != archive or observed.get('resolved_registry_digest') != digest:
+        return None
+    return observed.get('image') or None
+
+
+def finish(root, vmid, archive, digest, address=None, created=None):
+    """`created` is the configuration the installation left, when it ended
+    before its record did."""
     value = read(root, vmid)
     # A kept installation checked again: the image it read when it was kept.
     resumed = resume_state(root, vmid, value['installation_id'])
     saved = _saved_resume(resumed, value['installation_id']) if resumed is not None else {}
     image = None
-    if resumed is not None and not Path(archive).is_file():
-        image = saved.get('image') or None
+    if not Path(archive).is_file():
+        image = saved.get('image') or _saved_image(value, archive, digest)
     if address:
         # The address the installation gave the application is recorded as the
         # value it is, the way one typed by the user would be, with what it
@@ -663,12 +673,15 @@ def finish(root, vmid, archive, digest, address=None):
                 item['address'] = address
                 item['value'] = item['value'].replace(ADDRESS_MARK, address)
     observed = observe(vmid, value['installation_id'], archive, digest, image)
-    if saved.get('changed_in_proxmox') and saved.get('config'):
+    changed = saved.get('changed_in_proxmox') if saved.get('config') else None
+    if created:
+        saved, changed = {'config': created}, settings_changed(created, observed['config'])
+    if changed:
         # Settings changed in Proxmox while the installation was kept: the
         # record says what the installation created, so the next operation
         # sees them as changes made in Proxmox and keeps them.
-        created = with_settings_of(observed['config'], saved['config'], saved['changed_in_proxmox']).encode()
-        observed.update(config=created.decode(), config_sha256=sha(created))
+        kept = with_settings_of(observed['config'], saved['config'], changed).encode()
+        observed.update(config=kept.decode(), config_sha256=sha(kept))
         observed.pop('api_config_sha256', None)
     value.update(status='assembling' if value['deployment'].get('stack_managed') else 'installed',
                  completed_at=now(), observed=observed)
@@ -679,8 +692,9 @@ def finish(root, vmid, archive, digest, address=None):
     discard_resume(root, vmid)
 
 
-def publish_stack(root, primary_id, template, deployment, members):
-    """Preserve each recipe AND a complete, nonrecursive copy in the principal."""
+def publish_stack(root, primary_id, template, deployment, members, configs=None):
+    """Preserve each recipe AND a complete, nonrecursive copy in the principal.
+    `configs` holds, by VMID, the configuration the installation left."""
     records = {}
     for member in members:
         vmid = int(member['vmid'])
@@ -699,7 +713,8 @@ def publish_stack(root, primary_id, template, deployment, members):
             record['deployment']['vmid'] = vmid
         record['deployment']['stack_managed'] = primary_id is not None
         write(location(root, vmid), record)
-        finish(root, vmid, record['observed']['archive_path'], record['observed']['resolved_registry_digest'])
+        finish(root, vmid, record['observed']['archive_path'], record['observed']['resolved_registry_digest'],
+               created=(configs or {}).get(vmid))
         record = read(root, vmid)
         record['status'] = 'installed'
         if stack_id:
@@ -720,6 +735,20 @@ def publish_stack(root, primary_id, template, deployment, members):
     for vmid, record in records.items():
         if vmid != primary_id:
             write(location(root, vmid), record)
+
+
+def stack_members_by_vmid(primary):
+    return {int(member['vmid']): member for member in (primary.get('stack') or {}).get('members', [])}
+
+
+def stack_member_matches(primary, saved, current):
+    """A VMID can have been reassigned to another installation or stack."""
+    link = current.get('stack_member')
+    if not isinstance(link, dict) or not str(link.get('primary_vmid')).isdecimal():
+        return False
+    return (int(link['primary_vmid']) == primary['vmid']
+            and link.get('stack_id', primary.get('installation_id')) == primary.get('installation_id')
+            and saved.get('installation_id', current.get('installation_id')) == current.get('installation_id'))
 
 
 def stack_primary(root, record):
@@ -779,7 +808,7 @@ def identity(config):
 def native_identity(config):
     """The Notes of a local PVE config are comments. Never borrow the mark
     of a snapshot or of a pending configuration."""
-    current = config.split(b'\n[', 1)[0].decode()
+    current = re.split(rb'(?m)^\[', config, maxsplit=1)[0].decode()
     description = '\n'.join(line[1:] for line in current.splitlines() if line.startswith('#'))
     return identity(json.dumps({'description': description}).encode())
 
@@ -925,9 +954,18 @@ def save_assembly(root, primary_id, template, deployment, members):
     if primary_id not in ids or len(set(ids)) != len(ids):
         raise ValueError(translate('Invalid stack members'))
     expected = {str(vmid): read(root, vmid)['installation_id'] for vmid in ids}
+    configs = {}
+    for vmid in ids:
+        # What the installation created, for a registration that is finished later.
+        try:
+            configs[str(vmid)] = command('pct', 'config', str(vmid)).decode()
+        except (OSError, RuntimeError, subprocess.SubprocessError):
+            pass
+    import oci_operation_notice
     write(path, {'schema_version': 1, 'primary_vmid': primary_id, 'created_at': now(),
+                 'installer': oci_operation_notice.process(),
                  'expected_installation_ids': expected, 'template': template,
-                 'deployment': deployment, 'services': members})
+                 'deployment': deployment, 'services': members, 'configs': configs})
 
 
 def _read_assembly(path, primary_id):
@@ -959,14 +997,91 @@ def _read_assembly(path, primary_id):
 def resume_assembly(root, primary_id):
     path = location(root, primary_id).parent / 'stack-assembly.json'
     saved, ids = _read_assembly(path, primary_id)
+    records, configs = {}, {}
     for vmid in ids:
         expected = saved['expected_installation_ids'][str(vmid)]
-        if read(root, vmid)['installation_id'] != expected:
+        records[vmid] = read(root, vmid)
+        if records[vmid]['installation_id'] != expected:
             raise ValueError(translate('The record of a member was replaced; the assembly is not resumed'))
-        if identity(command('pct', 'config', str(vmid))) != expected:
+        configs[vmid] = command('pct', 'config', str(vmid))
+        if identity(configs[vmid]) != expected:
             raise ValueError(translate('The container of a member was replaced; the assembly is not resumed'))
-    publish_stack(root, primary_id, saved['template'], saved['deployment'], saved['services'])
+    if not _published(records, primary_id):
+        publish_stack(root, primary_id, saved['template'], saved['deployment'], saved['services'],
+                      {int(member['vmid']): _installed_config(member, saved, records[int(member['vmid'])],
+                                                              configs[int(member['vmid'])].decode())
+                       for member in saved['services']})
     path.unlink()
+
+
+def _published(records, primary_id):
+    """Whether every record was saved and only the journal was left: what
+    was changed in the application since then is not written over."""
+    return bool(records[primary_id].get('stack')) and all(
+        isinstance(record.get('stack_member'), dict) and record.get('status') not in ('assembling', 'installing', 'failed')
+        for record in records.values())
+
+
+def _installed_config(member, saved, record, live):
+    """The configuration a member had when its installation ended. Older
+    journals only carry it for some stacks; for the others, the resources
+    and mount points that its creation did not leave are changes made in
+    Proxmox since then."""
+    expected = saved['expected_installation_ids'][str(member['vmid'])]
+
+    def valid(config):
+        return isinstance(config, str) and identity(config.encode()) == expected
+
+    configs = saved.get('configs') if isinstance(saved.get('configs'), dict) else {}
+    deployment = member.get('deployment') or {}
+    for config in (configs.get(str(member['vmid'])), deployment.get('native_config')):
+        if valid(config):
+            return config
+    recorded = (record.get('observed') or {}).get('config')
+    if not valid(recorded):
+        return live
+    planned = {mount.get('container_path') for mount in deployment.get('mounts') or [] if isinstance(mount, dict)}
+    created, current = _created_settings(recorded), _created_settings(live)
+    changed = [key for key in settings_changed(recorded, live)
+               if key in ('memory', 'swap', 'cores', 'cpulimit', 'cpuunits')
+               or (re.fullmatch(r'mp[0-9]+', key) and key in current and key not in created
+                   and _option(current[key][0].split(','), 'mp') not in planned)]
+    return with_settings_of(live, recorded, changed)
+
+
+def interrupted_assembly(root, vmid):
+    """The main VMID of the stack whose registration was interrupted with
+    this container in it, or None. One its installer is still saving was not."""
+    import oci_operation_notice
+    for directory in sorted(root.iterdir()) if root.is_dir() else ():
+        journal = directory / 'stack-assembly.json'
+        if directory.name.isdecimal() and (journal.is_symlink() or journal.exists()):
+            try:
+                saved, ids = _read_assembly(journal, int(directory.name))
+                if int(vmid) in ids and not oci_operation_notice.alive(saved.get('installer')):
+                    return int(directory.name)
+            except (OSError, ValueError):
+                continue
+    return None
+
+
+def resume_assemblies(root):
+    """Finish every registration an interrupted installation left. Only
+    records are written: no container is started, stopped or changed. The
+    caller holds the registry lock, and an installation keeps it from its
+    journal to its last record, so a journal seen here is never in use.
+    Returns the VMIDs registered."""
+    done = []
+    for directory in sorted(root.iterdir()) if root.is_dir() else ():
+        if not directory.name.isdecimal() or not (directory / 'stack-assembly.json').is_file():
+            continue
+        try:
+            ids = _read_assembly(directory / 'stack-assembly.json', int(directory.name))[1]
+            resume_assembly(root, int(directory.name))
+        except (OSError, ValueError, KeyError, TypeError, StopIteration, RuntimeError, subprocess.SubprocessError):
+            continue
+        done.extend(ids)
+    return done
 
 
 def api_hash(config):

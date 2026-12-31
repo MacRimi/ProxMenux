@@ -464,6 +464,12 @@ class HealthPersistence:
             )
         ''')
         cursor.execute('''
+            CREATE TABLE IF NOT EXISTS catalog_install_order (
+                entry_id INTEGER PRIMARY KEY REFERENCES catalog_install_later(id) ON DELETE CASCADE,
+                position INTEGER NOT NULL
+            )
+        ''')
+        cursor.execute('''
             CREATE TABLE IF NOT EXISTS catalog_collection_items (
                 collection_id INTEGER NOT NULL,
                 item_key TEXT NOT NULL,
@@ -505,7 +511,7 @@ class HealthPersistence:
                           'notification_history', 'notification_last_sent', 'notification_delivery_claims',
                           'disk_registry', 'disk_observations', 
                           'excluded_storages', 'excluded_interfaces', 'excluded_disks',
-                          'catalog_collections', 'catalog_collection_items', 'catalog_install_later'}
+                          'catalog_collections', 'catalog_collection_items', 'catalog_install_later', 'catalog_install_order'}
         missing = required_tables - tables
         if missing:
             print(f"[HealthPersistence] WARNING: Missing tables after init: {missing}")
@@ -1444,7 +1450,8 @@ class HealthPersistence:
                           AND acknowledged = 0 AND last_seen < ?
                     ''', (now_iso, stale_logs_cutoff))
 
-                    # 2. CPU: Auto-resolve if CPU is normal (<75%)
+                    # 2. CPU: Auto-resolve if CPU is normal (<75%). The temperature
+                    # check closes its own warning, whatever the CPU usage.
                     if current_cpu < 75:
                         stale_cpu_cutoff = (now - timedelta(minutes=5)).isoformat()
                         cursor.execute('''
@@ -1452,6 +1459,7 @@ class HealthPersistence:
                             WHERE (category = 'cpu' OR category = 'temperature')
                               AND resolved_at IS NULL AND acknowledged = 0
                               AND last_seen < ?
+                              AND error_key != 'cpu_temperature'
                               AND (error_key LIKE 'cpu_%' OR reason LIKE '%CPU%')
                         ''', (now_iso, stale_cpu_cutoff))
 

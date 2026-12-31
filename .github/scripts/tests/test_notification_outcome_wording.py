@@ -50,8 +50,7 @@ def renderer(catalog, translated=None):
           '_catalog_value': lookup, 'runtime_message': message}
     from typing import Optional
     ns['Optional'] = Optional
-    extract(path, '_parse_vzdump_table', namespace=ns)
-    extract(path, '_parse_vzdump_message', namespace=ns)
+    ns['_parse_vzdump_message'] = actual_templates._parse_vzdump_message
     extract(path, '_format_vzdump_body', namespace=ns)
     return templates, extract(path, 'render_template', namespace=ns)
 
@@ -200,8 +199,7 @@ class OutcomeWording(unittest.TestCase):
         from typing import Dict, Optional
         ns = {'re': re, 'Dict': Dict, 'Optional': Optional, 'Any': Any,
               'runtime_message': lambda key, lang, **kw: key}
-        extract(SCRIPTS / 'notification_templates.py', '_parse_vzdump_table', namespace=ns)
-        parser = extract(SCRIPTS / 'notification_templates.py', '_parse_vzdump_message', namespace=ns)
+        parser = actual_templates._parse_vzdump_message
         formatter = extract(SCRIPTS / 'notification_templates.py', '_format_vzdump_body', namespace=ns)
         incomplete = parser('INFO: Starting Backup of VM 104 (qemu)')
         table_header = '{:<8}{:<22}{:<10}{:<10}{:<14}{}'.format('VMID','Name','Status','Time','Size','Filename')

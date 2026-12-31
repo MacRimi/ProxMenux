@@ -55,7 +55,10 @@ class ProtectionTests(unittest.TestCase):
                       deployment=dict(vmid=vmid, hostname='test', watchdog=True),
                       template={'id': 'example'}, observed={})
         self.save(record)
-        (self.configs / f'{vmid}.conf').write_text(f'description: proxmenux-instance={identity}\n')
+        # The local preflight reads the native comment. Mocked pct reads the
+        # description field from this same fixture.
+        (self.configs / f'{vmid}.conf').write_text(
+            f'#proxmenux-instance={identity}\ndescription: proxmenux-instance={identity}\n')
         return record
 
     def save(self, record):

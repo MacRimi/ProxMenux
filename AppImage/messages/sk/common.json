@@ -153,6 +153,9 @@
   },
   "catalog": {
     "later": {
+      "selectApps": "Vybrať aplikácie OCI do frontu",
+      "selectAll": "Vybrať všetky",
+      "noneEligible": "Pre tento spôsob inštalácie nie sú k dispozícii ďalšie aplikácie.",
       "title": "Nainštalovať neskôr",
       "help": "Pri inštalácii všetkých aplikácií sa najskôr vykonajú vlastné inštalácie. Po zrušení alebo chybe zostanú čakajúce aplikácie vo fronte.",
       "custom": "Vlastná inštalácia",
@@ -160,7 +163,26 @@
       "addCustom": "Pridať do frontu vlastnej inštalácie",
       "addUnattended": "Pridať do frontu bezobslužnej inštalácie",
       "customHelp": "Pred spustením prvej inštalácie nastavte všetky aplikácie v tejto sekcii.",
-      "unattendedHelp": "Po potvrdení sa aplikácie nainštalujú s predvolenými nastaveniami bez ďalších otázok.",
+      "startup": "Spustenie aplikácií pri bezobslužnej inštalácii",
+      "recipeDefault": "Predvolená hodnota aplikácie",
+      "profile": "Profil aplikácie",
+      "inherit": "Použiť nastavenia účtu",
+      "profileHelp": "Uložte tieto nastavenia pre budúce bezobslužné inštalácie tejto aplikácie na tomto uzle. Ak chcete použiť predvolené hodnoty aplikácie, nechajte polia CPU a RAM prázdne.",
+      "startupHelp": "Tieto voľby platia pre všetky bezobslužné inštalácie vášho účtu na tomto uzle. Pred inštaláciou skontrolujte výsledné hodnoty v termináli.",
+      "startupReload": "Nastavenia sa mohli zmeniť. Pred úpravou ich znova načítajte.",
+      "unattendedHelp": "Po potvrdení sa použijú predvolené hodnoty aplikácií a uložené voľby spustenia.",
+      "waitingInput": "{app} čaká na zadanie údajov",
+      "waitingReview": "Čaká sa na konečné potvrdenie",
+      "installerExit": "Návratový kód inštalátora {code}",
+      "history": "História frontu",
+      "pause": "Pozastaviť po tejto aplikácii",
+      "paused": "Pozastavené. Pred spustením skontrolujte zostávajúce aplikácie.",
+      "resume": "Pokračovať v kontrole",
+      "running": "Prebieha",
+      "completed": "Dokončené",
+      "failure": "Zlyhalo",
+      "cancelled": "Zrušené",
+      "interrupted": "Prerušené",
       "installSection": "Nainštalovať túto sekciu",
       "installAll": "Nainštalovať všetko",
       "changed": "Front sa zmenil. Pred ďalším spustením ho skontrolujte.",
@@ -564,7 +586,10 @@
     "otherContent": "Iný obsah",
     "empty": "V tomto úložisku sa zatiaľ nič nenachádza.",
     "thinNote": "Disky zobrazujú, koľko miesta skutočne zaberajú z miesta, ktoré majú pridelené; thin pool sa zapĺňa s rastom obsadeného miesta. Pri diskoch zastavených VM a LXC Proxmox tento údaj neposkytuje, preto sa pri nich zobrazuje pridelené miesto.",
-    "pbsNote": "Veľkosti záloh sú uvedené pred deduplikáciou: na zálohovacom serveri zaberajú menej miesta.",
+    "datastoreUsed": "Obsadené v datastore",
+    "datastoreAvailable": "Dostupné v datastore",
+    "logicalSize": "Logická veľkosť",
+    "pbsNote": "Logická veľkosť je uvedená pred deduplikáciou. Zálohy zdieľajú údaje, preto súčet ich veľkostí môže presiahnuť miesto, ktoré zaberajú v datastore, a dokonca aj jeho kapacitu.",
     "allocated": "pridelené",
     "cleanup": {
       "title": "Uvoľniť miesto",
@@ -1714,7 +1739,19 @@
       "title": "Súbory",
       "vmTitle": "Denník VM",
       "vmHint": "Vyberte journalctl na čítanie systémového denníka Linuxu cez hosťovského agenta QEMU. Záznamy môžu obsahovať citlivé údaje.",
+      "board": "Denníky VM a LXC",
+      "boardHint": "Vyberte najviac štyri spustené LXC alebo VM so systémom Linux a agentom QEMU. Načítajú sa len vybrané denníky. Môžu obsahovať citlivé údaje.",
       "vmSelect": "Denník VM sa ešte nečítal.",
+      "ioError": "Chyba vstupu a výstupu",
+      "ioHint": "Označené riadky hlásia chyby vstupu a výstupu na blokovom zariadení. Samy osebe nepotvrdzujú poruchu fyzického disku.",
+      "byActivity": "Filtrovať podľa aktivity",
+      "allActivity": "Všetky aktivity",
+      "sshAndSudo": "SSH a sudo",
+      "sshAccepted": "SSH prijaté",
+      "sudoCommand": "Príkaz sudo",
+      "activityHint": "Označenia vychádzajú z denníka VM alebo LXC. Nepotvrdzujú, kto vykonal akciu ani či príkaz prebehol úspešne.",
+      "nearbyTasks": "Časovo blízke úlohy PVE",
+      "nearbyHint": "Najviac 16 nedávno dokončených lokálnych úloh s rovnakým VMID. Znak # označuje najbližší viditeľný riadok denníka počas úlohy alebo do 5 minút pred ňou či po nej. Časová zhoda nedokazuje príčinu. Hodiny sa môžu líšiť a VMID sa môžu používať opakovane.",
       "vmError": "Denník nie je dostupný. Skontrolujte, či VM beží, či hosťovský agent QEMU povoľuje guest-exec a či je nainštalovaný journalctl. Obnovte zobrazenie a skúste to znova.",
       "hint": "Vybrané systémové súbory a denníky sú dostupné len na čítanie.",
       "select": "Výberom súboru zobrazíte jeho obsah. Priečinky môžete zbaliť.",
@@ -1729,12 +1766,33 @@
       "next": "Nasledujúca zhoda",
       "editCopy": "Upraviť kópiu",
       "browse": "Prehľadávať /etc",
+      "browseLogs": "Prehľadávať /var/log",
+      "logHint": "Súbory .log sú iba na čítanie. Najviac 200 posledných riadkov z každého súboru, maximálne 64 KiB.",
+      "history": "Predchádzajúce verzie",
+      "historyHint": "Na porovnanie vyberte jednu z posledných 10 záloh tohto súboru. Súbor sa nahradí až pri uložení. Staršie zálohy bez cesty sa nezobrazujú.",
       "configHint": "Len pre neprivilegované LXC s Pythonom 3. Celé súbory UTF-8 do 64 KiB (.conf, .cfg, .ini, .toml). Pri každom uložení sa vytvorí záloha v /root. Služby sa nereštartujú.",
+      "filterFolder": "Filtrovať názvy v tomto priečinku",
       "configError": "Cestu nemožno otvoriť. Skontrolujte kontajner, Python 3, typ súboru a oprávnenia.",
+      "configTimeout": "Bez odpovede po {seconds} sekundách. Skúste súbor alebo priečinok otvoriť znova.",
       "confirmSave": "Nahradiť {path} ako root v CT {vmid}?",
       "saved": "Uložené. Predchádzajúca verzia je v {backup}.",
       "saveError": "Uloženie sa nepotvrdilo. Pred ďalším pokusom skontrolujte súbor a zálohy v /root.",
+      "pbs": "Porovnať s PBS",
+      "pbsCurrent": "Otvorený súbor",
+      "pbsPair": "Vyberte druhú zálohu na porovnanie súboru bez zmeny konceptu.",
+      "pbsEqual": "Obe zálohy obsahujú rovnaký text.",
+      "pbsHint": "Vyberte snímku, aby sa súbor načítal ako koncept. Pred potvrdením uloženia ho skontrolujte. LXC zostane spustený.",
+      "pbsEmpty": "Pre tento LXC nie sú k dispozícii vhodné zálohy PBS.",
+      "pbsError": "Zálohu sa nepodarilo načítať. Skontrolujte prístup k PBS, identitu LXC a cestu k súboru v koreňovom archíve.",
+      "pbsSame": "Súbor sa zhoduje s otvorenou verziou.",
       "copyHint": "Upraviť môžete najviac prvých 200 riadkov bez filtrov. LXC zostane nezmenený. Pred odchodom si kópiu stiahnite.",
+      "explorer": "Prieskumník súborov LXC",
+      "choose": "Vyberte spustený LXC",
+      "refreshGuests": "Obnoviť kontajnery",
+      "noContainers": "Žiadny spustený LXC.",
+      "pageHint": "Vyberte kontajner na zobrazenie dostupných súborov a protokolov. Pred zmenou kontajnera zatvorte všetky karty editora.",
+      "inventoryError": "Zoznam kontajnerov sa nepodarilo načítať.",
+      "goLine": "Prejsť na riadok",
       "exact": "Hľadať presný text",
       "with": "Nahradiť textom",
       "replaceOne": "Nahradiť výber",
@@ -1748,6 +1806,7 @@
       "download": "Stiahnuť viditeľné riadky",
       "noLines": "Žiadne riadky na zobrazenie.",
       "first": "Najviac prvých 200 riadkov",
+      "confirmExport": "Stiahnuť viditeľné záznamy denníka vo formáte JSON? Pred zdieľaním skontrolujte, či súbor neobsahuje citlivé údaje.",
       "journal": "Systémový denník · najviac posledných 200 záznamov",
       "last": "Najviac posledných 200 riadkov"
     },
@@ -1870,7 +1929,14 @@
       "comparePairHint": "Porovnajte túto zálohu s aktuálnymi nastaveniami alebo s inou zálohou. Porovnávajú sa iba vybrané nastavenia Proxmoxu, bez súborov a obsahu diskov.",
       "compareSame": "Porovnané nastavenia sa nelíšia.",
       "compareChanged": "Výber sa zmenil alebo patrí inému stroju. Obnovte zoznam a skúste to znova.",
+      "fileHistory": "Skontrolovať dátumy v /etc",
+      "fileHint": "Vyžaduje sa spustený neprivilegovaný LXC so systémom Debian alebo Ubuntu a Pythonom 3. Zobrazí najviac 100 súborov .conf, .cfg, .ini a .toml používateľa root v koreňovom súborovom systéme zmenených po tejto zálohe. Kontrolujú sa len dátumy. Odstránené súbory ani zmeny so zachovaným dátumom sa nezistia.",
+      "fileError": "Kontrola /etc zlyhala. Skontrolujte zálohu, typ a stav LXC a dostupnosť Pythonu 3.",
+      "fileEmpty": "Medzi skontrolovanými súbormi sa nenašli novšie dátumy.",
+      "fileLimit": "Čiastočné výsledky. Dosiahol sa limit alebo sa preskočili niektoré položky.",
       "packageHistory": "Zobraziť zmeny balíkov",
+      "vmPackageHint": "V spustenej VM so systémom Debian alebo Ubuntu prečítať cez QEMU Guest Agent z dpkg.log najviac 200 posledných operácií s balíkmi po tejto zálohe. Záznam môže byť neúplný.",
+      "vmPackageError": "História nie je dostupná. Skontrolujte, či záloha patrí tejto VM, či sa dá čítať súbor dpkg.log a či QEMU Guest Agent povoľuje guest-exec.",
       "packageHint": "V spustenom LXC so systémom Debian alebo Ubuntu prečítať z dpkg.log najviac 200 posledných operácií s balíkmi po tejto zálohe. Záznam môže byť neúplný.",
       "packageError": "História nie je dostupná. Skontrolujte typ LXC, príslušnosť zálohy a dostupnosť záznamu.",
       "packageEmpty": "Aktuálny dpkg.log neobsahuje žiadne operácie s balíkmi po tejto zálohe.",
@@ -1982,6 +2048,7 @@
       "guestChanged": "Stroj sa presunul alebo zmenil. Zatvorte jeho detail a otvorte ho znova zo zoznamu.",
       "denied": "Na čítanie týchto údajov firewallu nemáte oprávnenie.",
       "readError": "Údaje firewallu sa z Proxmoxu nepodarilo načítať.",
+      "readTimeout": "Časový limit na načítanie údajov firewallu vypršal. Skúste to znova kliknutím na „Obnoviť“.",
       "stale": "Zobrazujú sa posledné úspešne načítané údaje.",
       "configurationHint": "Pokrytie vychádza z nastavení Proxmoxu a stavu služby. Filtrovanie overí sieťová skúška.",
       "cluster": "Firewall v klastri",
@@ -2262,6 +2329,8 @@
       "snapshotsNote": "Snapshoty tohto kontajnera v Proxmoxe: {names}. Aktualizácia a úprava nahrádzajú kontajner: zobrazia tieto snapshoty a odstránia ich len s vaším súhlasom, po zálohe operácie. Plánované aktualizácie túto aplikáciu preskočia.",
       "incompleteNote": "Inštalácia tejto aplikácie sa nedokončila; jej kontajner sa zachoval. Môže sa odstrániť.",
       "incompleteCheckNote": "Inštalácia sa zastavila, pretože aplikácia neodpovedala včas; jej kontajner sa zachoval. Skontrolovať znova dokončí inštaláciu, keď aplikácia odpovie.",
+      "registrationNote": "Aplikácia je nainštalovaná a jej kontajnery sú zachované, ale inštalácia sa skončila skôr, než sa uložili jej záznamy. Dokončite registráciu, aby ste ju mohli spravovať a aktualizovať; žiadny kontajner sa nezmení.",
+      "finishRegistration": "Dokončiť registráciu",
       "checkAgain": "Skontrolovať znova",
       "remove": "Odstrániť",
       "terminalTitleCheck": "Znova skontrolovať inštaláciu OCI"
@@ -2452,8 +2521,10 @@
       "noOsUpdatesPending": "Systém nečaká na žiadne aktualizácie",
       "securityUpdateAria": "Bezpečnostná aktualizácia",
       "packagePendingLabel": "čakajúci balík",
+      "packagePendingLabelFew": "čakajúce balíky",
       "packagesPendingLabel": "čakajúcich balíkov",
       "securityUpdateLabel": "bezpečnostná aktualizácia",
+      "securityUpdateLabelFew": "bezpečnostné aktualizácie",
       "securityUpdatesLabel": "bezpečnostných aktualizácií",
       "applicationDefaultName": "Aplikácia",
       "installedLabel": "nainštalované",
@@ -2492,6 +2563,7 @@
       "tailscaleAvailable": "Dostupný Tailscale v{version}",
       "updateToVersion": "Aktualizovať na v{version}",
       "otherPackagePending": "+{count} ďalší čakajúci balík v kontajneri",
+      "otherPackagePendingFew": "+{count} ďalšie čakajúce balíky v kontajneri",
       "otherPackagesPending": "+{count} ďalších čakajúcich balíkov v kontajneri",
       "noManagedUpdateInfo": "Zatiaľ nie sú žiadne informácie o aktualizácii – skontrolujte ich v časti Zabezpečenie → Secure Gateway.",
       "ociTitle": "Kontajner z OCI obrazu",
@@ -3217,6 +3289,12 @@
         "node_disconnect": "Stratený kontakt s uzlom",
         "node_reconnect": "Kontakt s uzlom obnovený",
         "system_startup": "Súhrn po spustení systému",
+        "ups_onbatt": "UPS je napájaný z batérie",
+        "ups_online": "UPS je opäť napájaný zo siete",
+        "ups_lowbatt": "Slabá batéria UPS",
+        "ups_commbad": "Strata komunikácie s UPS",
+        "ups_replbatt": "Batériu UPS je potrebné vymeniť",
+        "ups_fsd": "UPS hlási prebiehajúce nútené vypnutie",
         "system_shutdown": "Systém sa vypína",
         "system_reboot": "Systém sa reštartuje",
         "system_restore_completed": "Obnova servera bola dokončená",
@@ -3251,6 +3329,9 @@
         "secure_gateway_update_available": "K dispozícii je aktualizácia Secure Gateway",
         "nvidia_driver_update_available": "Dostupná aktualizácia ovládača NVIDIA",
         "coral_driver_update_available": "Dostupná aktualizácia ovládača Coral TPU",
+        "oci_queue_started": "Front OCI bol spustený",
+        "oci_queue_completed": "Aplikácia OCI z frontu bola nainštalovaná",
+        "oci_queue_failed": "Inštalácia aplikácie OCI z frontu zlyhala",
         "oci_update_completed": "OCI aplikácia aktualizovaná",
         "oci_update_failed": "Aktualizácia OCI aplikácie zlyhala",
         "oci_recreate_completed": "OCI aplikácia znovu vytvorená",
@@ -4238,6 +4319,7 @@
       "rulesOne": "{count} pravidlo",
       "backendUnusableTitle": "Firewall nemôže použiť pravidlá s týmto jadrom",
       "backendUnusableDescription": "Firewall uplatňuje svoje pravidlá so starším variantom {tools}, ktorý bežiace jadro nepodporuje. Pravidlá sa uložia, ale nepoužijú. Nainštalujte proxmox-firewall a povoľte nftables v možnostiach hostiteľského firewallu alebo prepnite alternatívy iptables, ip6tables a ebtables na ich varianty -nft.",
+      "hostNeedsCluster": "Zapnutý, ale jeho pravidlá sa nepoužijú, kým je firewall klastra vypnutý.",
       "enabledNotApplied": "Enabled, but no rules are applied with this kernel."
     },
     "fail2ban": {
@@ -4893,6 +4975,7 @@
     "errors": {
       "connectFailed": "Nepodarilo sa pripojiť k serveru.",
       "loadFailed": "Záznamy sa nepodarilo načítať. Skúste to znova.",
+      "notificationsFailed": "Upozornenia sa nepodarilo načítať. Skúste to znova.",
       "eventsFailed": "Udalosti Proxmoxu sa nepodarilo načítať. Systémové záznamy sa zobrazujú bez nich."
     },
     "cards": {
@@ -4984,7 +5067,10 @@
     "backups": {
       "vm": "Zálohy VM",
       "lxc": "Zálohy LXC",
-      "totalSize": "Celková veľkosť"
+      "totalSize": "Celková veľkosť",
+      "mixedSize": "Veľkosť archívov + logická veľkosť záloh PBS",
+      "partial": "Zoznam záloh je neúplný.",
+      "unavailable": "Zálohy sa nepodarilo načítať."
     },
     "modals": {
       "logTitle": "Podrobnosti záznamu",
@@ -7476,6 +7562,11 @@
     }
   },
   "audit": {
+    "batch": {
+      "title": "Fail2ban vo viacerých LXC",
+      "notice": "Najprv skontrolujte stav. Žiadosť o inštaláciu sa odošle iba do kontajnerov uvedených pri potvrdení.",
+      "readOnly": "Iba na čítanie. Zmeny vyžadujú neprivilegovaný LXC."
+    },
     "tools": {
       "title": "Nástroje LXC",
       "notice": "Prihlásení správcovia môžu skontrolovať každý LXC s Debianom alebo Ubuntu samostatne. Zmeny vykonajú len potvrdené akcie. Aktuálne výsledky získate obnovením každého riadka. Zmeny vyžadujú neprivilegovaný LXC so systemd.",
@@ -7485,6 +7576,12 @@
       "enable": "Povoliť časovač Lynis",
       "disable": "Zakázať časovač Lynis",
       "schedule": "Zmena lynis.timer platí ihneď aj pri štarte. Plán je nastavený v kontajneri. Vypnutím sa prebiehajúca kontrola nepreruší.",
+      "scan": "Spustiť Lynis teraz",
+      "scanHint": "Služba lynis.service sa spustí raz bez zmeny časovača. Kontrola môže trvať niekoľko minút a nahradí lokálnu správu.",
+      "scanning": "Prebieha kontrola",
+      "idle": "V nečinnosti",
+      "noService": "Služba Lynis nie je dostupná",
+      "scanFailed": "Skontrolujte výstup príkazu journalctl -u lynis.service v LXC.",
       "active": "Aktívny a povolený",
       "inactive": "Neaktívny a zakázaný",
       "partial": "Overte nastavenia spustenia",
@@ -7664,6 +7761,11 @@
         "lxcLynisMissing": "Správa Lynis sa nenašla",
         "lxcLynisOld": "Správa Lynis je zastaraná",
         "lxcLynisUnknown": "Správu Lynis sa nepodarilo overiť",
+        "vmMissingShutdown": "Zaznamenaný štart bez záznamu o vypnutí",
+        "vmShutdownUnknown": "Predchádzajúci štart nie je dostupný",
+        "vmTlsExpired": "Platnosť TLS skončila · {date}",
+        "vmTlsSoon": "Platnosť TLS skončí do 30 dní · {date}",
+        "vmTlsUnknown": "Platnosť TLS nie je známa",
         "lxcOomKilled": "Proces bol ukončený pre nedostatok pamäte",
         "lxcOomUnknown": "Počítadlo procesov ukončených pre nedostatok pamäte sa nepodarilo načítať",
         "lxcStopped": "Kontajner je zastavený. Kontrola sa nevykonala.",
@@ -7675,8 +7777,8 @@
         "thinDataPressure": "Zapísané dáta blízko kapacity poolu",
         "thinMetadataPressure": "Metadáta takmer plné, čo prepne pool len na čítanie",
         "unitFailed": "systemd prestal o ňu pokúšať",
-        "verificationFailedOnly": "Overenie načítalo najnovšiu zálohu a tá nebola v poriadku; žiadna iná záloha tohto VM/LXC nebola overená",
-        "verificationFailedWithFallback": "Overenie prečítalo najnovšiu kópiu a nebola neporušená; staršia kópia overená bola",
+        "verificationFailedOnly": "Najnovšia záloha neprešla overením. V tomto úložisku sa nenašla staršia overená záloha toho istého virtuálneho počítača alebo kontajnera LXC.",
+        "verificationFailedWithFallback": "Najnovšia záloha neprešla overením. Staršia záloha v tomto úložisku overením prešla.",
         "verificationNotRun": "Túto kópiu nespätne neprečítala žiadna overovacia úloha"
       },
       "fail2banJails": "Jaily",
@@ -7697,7 +7799,10 @@
       "lynisOpt": "Prečítať existujúcu správu Lynis vo VM {id} bez spustenia Lynis",
       "run": "Vyhodnotiť aj s kontrolou VM",
       "title": "Kontroly VM",
-      "description": "Len pri tomto hodnotení hosťovský agent QEMU vo vybraných VM s Linuxom načíta /etc/os-release na kontrolu štandardnej podpory Debianu a Ubuntu a zistí, či niektorá služba systemd zlyhala alebo sa opakovane automaticky reštartuje. Ak chýbajú údaje, výsledok príslušnej kontroly zostane neoverený.",
+      "description": "Len pri tomto hodnotení hosťovský agent QEMU vo vybraných VM s Linuxom načíta /etc/os-release na kontrolu štandardnej podpory Debianu a Ubuntu a zistí, či niektorá služba systemd zlyhala alebo sa opakovane automaticky reštartuje. Ak chýbajú údaje, výsledok príslušnej kontroly zostane neoverený. Overuje, či jadro od spustenia VM ukončilo procesy pre nedostatok pamäte. Hľadá začiatok vypnutia v denníku systemd pri predchádzajúcom štarte. Záznam môže chýbať aj pri neúplnom denníku. Potvrdzuje len začiatok vypínania.",
+      "tlsOpt": "Skontrolovať predvolený certifikát TLS na 127.0.0.1:443 v VM {id}",
+      "sshRootOpt": "Overiť globálne nastavenie prihlásenia používateľa root cez SSH na VM {id} (Debian alebo Ubuntu)",
+      "sshFailuresOpt": "Spočítať správy o zlyhaní overenia cez SSH v denníku VM {id} (Debian alebo Ubuntu)",
       "select": "Vyberte najviac {limit} VM",
       "empty": "Na tomto uzle nie sú spustené žiadne VM s Linuxom a povoleným hosťovským agentom.",
       "unavailable": "Zoznam VM sa nepodarilo načítať."
@@ -7718,7 +7823,7 @@
       "unavailable": "Zoznam kontajnerov sa nepodarilo načítať."
     },
     "readOnlyNotice": "Kontrola iba číta údaje zo servera. Nič nemení.",
-    "unverifiedChecks": "Nepodarilo sa overiť: {checks}. Pri každej kontrole je uvedené, ktoré údaje sa nepodarilo prečítať.",
+    "unverifiedChecks": "Kontroly s neúplným alebo neovereným výsledkom · {checks}",
     "noFindings": "Aktuálnemu filtru nezodpovedajú žiadne zistenia.",
     "affectedCount": "ovplyvnené: {count}",
     "acceptedNotice": "Na tomto serveri je zaznamenaných {count} prijatých rizík.",
@@ -7823,7 +7928,7 @@
           "title": "Overenie záloh",
           "rationale": "Výsledok overenia, ktorý Proxmox Backup Server zaznamenáva pri najnovšej zálohe každého VM a LXC, a informácia, či bola overená aj staršia záloha. Overenie len číta uloženú zálohu; nejde o obnovu.",
           "summary": {
-            "allVerified": "Najnovšia záloha všetkých {total} VM a LXC bola overená ako neporušená",
+            "allVerified": "{total} z {total} najnovších kópií bolo overených ako neporušené",
             "failed": "{failed} najnovších kópií neprešlo overením, z {total} preskúmaných",
             "notVerified": "{pending} z {total} najnovších kópií nebolo overených",
             "evaluationFailed": "Stav overenia sa nepodarilo prečítať"
@@ -8079,6 +8184,14 @@
             "evaluationFailed": "Kontrolu sa nepodarilo vyhodnotiť"
           }
         },
+        "vm_empty_passwords": {
+          "title": "Prázdne heslá vo VM",
+          "rationale": "Spočíta účty, ktoré príkaz passwd vo VM označí ako NP. Zamknuté heslá sa nezapočítajú. Názvy účtov sa nezobrazujú a prihlásenie sa neskúša.",
+          "summary": {
+            "result": "VM {selected} · Počet s prázdnymi heslami {found} · Bez zhody vo VM {none} · Neoverené {unread}",
+            "evaluationFailed": "Kontrolu sa nepodarilo vyhodnotiť"
+          }
+        },
         "vm_wildcard_tcp": {
           "title": "Služby TCP na všetkých rozhraniach VM",
           "rationale": "Overuje lokálne sokety TCP pomocou ss. Počúvanie na všetkých rozhraniach neznamená dostupnosť zvonku. Adresy a porty sa neukladajú.",
@@ -8151,6 +8264,22 @@
             "evaluationFailed": "Kontrolu sa nepodarilo vyhodnotiť"
           }
         },
+        "vm_ssh_root": {
+          "title": "Prihlásenie používateľa root cez SSH na VM",
+          "rationale": "Ak je nainštalovaný server OpenSSH, príkaz sshd -T načíta globálnu hodnotu PermitRootLogin. Možnosť prihlásenia závisí aj od blokov Match, spôsobov overenia a stavu služby.",
+          "summary": {
+            "result": "VM {selected} · Áno (spolu) {found} · Obmedzené {restricted} · Nie {disabled} · Balík chýba {absent} · Neoverené (spolu) {unread}",
+            "evaluationFailed": "Kontrolu sa nepodarilo vyhodnotiť"
+          }
+        },
+        "vm_ssh_failures": {
+          "title": "Správy o zlyhaní overenia cez SSH vo VM",
+          "rationale": "Kontroluje sa najviac 200 najnovších záznamov denníka označených ako OpenSSH od spustenia VM za posledných 24 hodín. Označenie nepotvrdzuje pôvod správy. Samotná správa o zlyhaní nedokazuje útok.",
+          "summary": {
+            "result": "VM {selected} · VM so správami o zlyhaní {found} · VMID (správy/skontrolované záznamy) {counts} · VM s čiastočným alebo neovereným výsledkom {unread}",
+            "evaluationFailed": "Kontrolu sa nepodarilo vyhodnotiť"
+          }
+        },
         "vm_lynis_report": {
           "title": "Správy Lynis vo VM",
           "rationale": "Zobrazuje index zabezpečenia, počet upozornení a vek správy. Platí rovnaký vekový limit ako na hostiteľovi. Ak správy chýbajú, kontrola sa neuplatní.",
@@ -8164,6 +8293,30 @@
           "rationale": "Zobrazuje index zabezpečenia, počet upozornení a vek správy. Platí rovnaký vekový limit ako na hostiteľovi. Ak správy chýbajú, kontrola sa neuplatní.",
           "summary": {
             "result": "LXC {selected} · Index/upozornenia/vek v dňoch podľa LXC {reports} · LXC s aktuálnymi upozorneniami {found} · Neoverené {unread}",
+            "evaluationFailed": "Kontrolu sa nepodarilo vyhodnotiť"
+          }
+        },
+        "vm_previous_shutdown": {
+          "title": "Predchádzajúce vypnutie VM",
+          "rationale": "Hľadá začiatok vypnutia v denníku systemd pri predchádzajúcom štarte. Záznam môže chýbať aj pri neúplnom denníku. Potvrdzuje len začiatok vypínania.",
+          "summary": {
+            "result": "VM {selected} · Na kontrolu {found} · Neoverené {unread}",
+            "evaluationFailed": "Kontrolu sa nepodarilo vyhodnotiť"
+          }
+        },
+        "vm_tls": {
+          "title": "Platnosť TLS vo VM",
+          "rationale": "Voliteľné pre každú VM. Overí, či predvolenému certifikátu na 127.0.0.1:443 vyprší platnosť do 30 dní. Neoveruje dôveryhodnosť ani pomenované lokality.",
+          "summary": {
+            "result": "VM {selected} · Na kontrolu {found} · Neoverené {unread}",
+            "evaluationFailed": "Kontrolu sa nepodarilo vyhodnotiť"
+          }
+        },
+        "vm_oom_kills": {
+          "title": "Procesy ukončené pre nedostatok pamäte vo VM",
+          "rationale": "Overuje, či jadro od spustenia VM ukončilo procesy pre nedostatok pamäte. Agent VM číta počítadlo oom_kill v /proc/vmstat. Kladná hodnota neuvádza, kedy sa to stalo ani či pamäť stále chýba.",
+          "summary": {
+            "result": "VM {selected} · S procesmi ukončenými pre nedostatok pamäte {found} · Neoverené {unread}",
             "evaluationFailed": "Kontrolu sa nepodarilo vyhodnotiť"
           }
         },
@@ -8828,6 +8981,7 @@
       "started": "Odhadovaný čas spustenia {date}",
       "vzstart": "Úloha spustenia v PVE",
       "vzreboot": "Úloha reštartu v PVE",
+      "journalNoStop": "Pri predchádzajúcom štarte chýba záznam o zastavení denníka. Môže sa to stať aj po vynútenom zastavení.",
       "nodeBoot": "Uzol sa reštartoval",
       "note": "Počítadlo OOM sa vzťahuje na aktuálnu cgroup. Zmeny sa porovnávajú s rovnakým VMID v referenčnom audite. Časová zhoda s úlohou nedokazuje príčinu spustenia."
     },
@@ -8914,6 +9068,21 @@
           "title": "{hostname}: LXC {ct_name} ({vmid}) aktualizácia {result}",
           "body": "{details}",
           "label": "Aktualizácia LXC použitá"
+        },
+        "oci_queue_started": {
+          "title": "{hostname} · Front OCI bol spustený",
+          "body": "{app_name}",
+          "label": "Front OCI bol spustený"
+        },
+        "oci_queue_completed": {
+          "title": "{hostname} · Aplikácia OCI z frontu bola nainštalovaná",
+          "body": "{app_name}",
+          "label": "Aplikácia OCI z frontu bola nainštalovaná"
+        },
+        "oci_queue_failed": {
+          "title": "{hostname} · Inštalácia aplikácie OCI z frontu zlyhala",
+          "body": "{app_name}",
+          "label": "Inštalácia aplikácie OCI z frontu zlyhala"
         },
         "oci_update_completed": {
           "title": "{hostname}: {app_name} aktualizovaná",
@@ -9209,6 +9378,36 @@
           "title": "{hostname}: {reason}",
           "body": "{summary}",
           "label": "Súhrn po spustení systému"
+        },
+        "ups_onbatt": {
+          "title": "{hostname}: UPS je napájaný z batérie",
+          "body": "Zariadenie · {ups}{battery}",
+          "label": "UPS je napájaný z batérie"
+        },
+        "ups_online": {
+          "title": "{hostname}: UPS je opäť napájaný zo siete",
+          "body": "Zariadenie · {ups}{battery}",
+          "label": "UPS je opäť napájaný zo siete"
+        },
+        "ups_lowbatt": {
+          "title": "{hostname}: Slabá batéria UPS",
+          "body": "Zariadenie · {ups}{battery}",
+          "label": "Slabá batéria UPS"
+        },
+        "ups_commbad": {
+          "title": "{hostname}: Strata komunikácie s UPS",
+          "body": "Zariadenie · {ups}{battery}",
+          "label": "Strata komunikácie s UPS"
+        },
+        "ups_replbatt": {
+          "title": "{hostname}: Batériu UPS je potrebné vymeniť",
+          "body": "Zariadenie · {ups}{battery}",
+          "label": "Batériu UPS je potrebné vymeniť"
+        },
+        "ups_fsd": {
+          "title": "{hostname}: UPS hlási prebiehajúce nútené vypnutie",
+          "body": "Zariadenie · {ups}{battery}",
+          "label": "UPS hlási prebiehajúce nútené vypnutie"
         },
         "system_shutdown": {
           "title": "{hostname}: Systém sa vypína",
@@ -9667,6 +9866,10 @@
       "temperature": {
         "sampleSpan": "Vysoké vzorky pokrývajú interval {duration}."
       },
+      "ups": {
+        "charge": "Nabitie batérie: {percent} %",
+        "runtime": "Odhadovaná výdrž: {minutes} min"
+      },
       "backup": {
         "unconfirmedTitle": "{hostname}: Výsledok zálohovania nepotvrdený",
         "confirmedTitle": "{hostname}: Zálohovanie je dokončené",
@@ -9876,6 +10079,7 @@
     "moreDatastores": "+{count} ďalších dátových úložísk",
     "estimatedFull": "Odhadované zaplnenie",
     "estimatedFullUnknown": "Zatiaľ sa nedá odhadnúť",
+    "lastGcDedup": "Deduplikácia (posledná GC)",
     "duration": "Trvanie",
     "noJobs": "Nie sú nastavené žiadne plány synchronizácie, overovania ani odstraňovania starých záloh.",
     "removeFailed": "Nepodarilo sa odstrániť pripojenie PBS.",
@@ -9953,6 +10157,38 @@
     }
   },
   "monitorLinks": {
+    "openMonitor": "Otvoriť Monitor",
+    "readers": "Povoliť aj prihláseným používateľom prezeranie sekcií, ku ktorým majú prístup",
+    "pairing": "Spárovať monitory",
+    "share": "Zdieľajte údaje so všetkými správcami druhého monitora. Vyberte jedinečný názov oprávnenia.",
+    "scopeLabel": "Zdieľané údaje",
+    "metrics": "Metriky uzla",
+    "inventory": "Inventár VM a LXC",
+    "both": "Oboje",
+    "issue": "Vytvoriť kód",
+    "once": "Zobrazí sa iba raz. Pošlite kód súkromne druhému správcovi. Platí 5 minút.",
+    "pending": "Čaká sa",
+    "revoke": "Odvolať",
+    "confirmRevoke": "Odvolať prístup na čítanie pre {name}?",
+    "receive": "Na čítanie údajov z iného monitora ho musí root najprv povoliť v /etc/proxmenux/infrastructure.json. Potom ho tu vyberte a zadajte jeho kód.",
+    "target": "Vybrať monitor",
+    "code": "Párovací kód",
+    "pair": "Spárovať",
+    "unlink": "Odpojiť",
+    "confirmUnlink": "Prestať čítať údaje z {name}? Odvolajte prístup samostatne na vzdialenom monitore.",
+    "pairFailed": "Zmenu sa nepodarilo potvrdiť. Pred ďalším pokusom obnovte zobrazenie a overte prístup.",
+    "infrastructure": "Infraštruktúra",
+    "scope": "Lokálny klaster PVE a výslovne povolené samostatné uzly. OCI označuje štítok.",
+    "sourceLabel": "Zdroj údajov o infraštruktúre",
+    "allSources": "Všetky zdroje",
+    "localPve": "Lokálne PVE",
+    "sourceUnavailable": "Zdroj nie je dostupný",
+    "reporting": "Vzdialené monitory, ktoré odpovedali",
+    "searchInventory": "Hľadať podľa uzla, názvu, typu alebo ID",
+    "readAt": "Načítané: {time}",
+    "incomplete": "Neúplný inventár",
+    "noMatches": "Žiadne zhody",
+    "onlineCount": "Online",
     "groups": {
       "cluster": "Klaster",
       "standalone": "Samostatné uzly",
@@ -9988,7 +10224,7 @@
     "knownBody": "Uzol {name} má prepojené tieto uzly. Vyberte tie, ktoré chcete pridať aj sem.",
     "addSelected": "Pridať vybrané",
     "pbsWebInterface": "Webové rozhranie PBS",
-    "changeAddress": "Zmeniť adresu",
+    "changeAddress": "Upraviť uzol",
     "cancel": "Zrušiť",
     "errors": {
       "addressRequired": "Zadajte adresu Monitora.",
@@ -10063,6 +10299,13 @@
       },
       "app_watch": {
         "adopted": "Registrácie aplikácií prevzaté z kontajnera"
+      },
+      "monitor": {
+        "issue": "Párovací kód monitora vytvorený",
+        "pair": "Monitor spárovaný",
+        "revoke": "Prístup monitora odvolaný",
+        "unlink": "Monitor odpojený",
+        "redeem": "Párovací kód monitora použitý"
       }
     },
     "methods": {
@@ -10079,7 +10322,10 @@
     },
     "scopes": {
       "read_only": "len na čítanie",
-      "full_admin": "úplný prístup"
+      "full_admin": "úplný prístup",
+      "metrics": "Metriky uzla",
+      "inventory": "Inventár VM a LXC",
+      "both": "Oboje"
     },
     "permissions": {
       "admin": "spravovať",

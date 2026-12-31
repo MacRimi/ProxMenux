@@ -178,7 +178,7 @@
       {
         "endpoint": "/api/proxmenux/self-update/run",
         "method": "POST",
-        "use": "Potvrďte nainštalovanú aj cieľovú verziu. Zmena kanála vyžaduje ďalšie potvrdenie. Úloha pokračuje aj počas reštartu Monitora. Po odpovedi HTTP 202 skontrolujte stav úlohy. <code>confirm=true, installed, expected_channel, channel, expected_version, confirm_channel_change</code>"
+        "use": "Potvrďte nainštalovanú aj cieľovú verziu. Zmena kanála vyžaduje administrátora a ďalšie potvrdenie. Úloha pokračuje aj počas reštartu Monitora. Po odpovedi HTTP 202 skontrolujte stav úlohy. <code>confirm=true, installed, expected_channel, channel, expected_version, confirm_channel_change</code>"
       },
       {
         "endpoint": "/api/proxmenux/self-update/status",
@@ -385,6 +385,16 @@
         "use": "Len pre prihlásených správcov. Získajte token inštancie z hostiteľa a použite ho v <code>?key=journal&instance=TOKEN</code> na čítanie denníka VM s Linuxom cez hosťovského agenta QEMU."
       },
       {
+        "endpoint": "/api/lxc/<vmid>/files",
+        "method": "GET",
+        "use": "Len pre prihlásených správcov. Vráti zoznam podporovaných súborov v spustenom lokálnom LXC a token <code>instance</code>. Pomocou <code>?key=KEY&instance=TOKEN</code> zobrazíte náhľad súboru zo zoznamu. Po reštarte LXC obnovte zoznam."
+      },
+      {
+        "endpoint": "/api/lxc/<vmid>/log-files",
+        "method": "POST",
+        "use": "Prístup iba na čítanie pre prihlásených správcov. Vyžaduje sa spustený neprivilegovaný LXC bez OCI s nainštalovaným jazykom Python 3. Odošlite <code>instance</code>, <code>action</code> a <code>path</code> vo formáte JSON. Začnite akciou <code>list</code> v adresári <code>/var/log</code>. Akcia <code>read</code> vráti najviac 200 riadkov z posledných 64 KiB bežného súboru <code>.log</code> v kódovaní UTF-8. Odkazy a samostatné body pripojenia sú vylúčené."
+      },
+      {
         "endpoint": "/api/vms/<vmid>/logs",
         "method": "GET",
         "use": "Protokoly nedávnych úloh tohto hosťa."
@@ -397,7 +407,7 @@
       {
         "endpoint": "/api/vms/<vmid>/backups/packages",
         "method": "GET",
-        "use": "Vyžaduje sa prihlásenie správcu. Zadajte storage a volid zálohy patriacej k LXC. Vráti nedávne operácie dpkg po zálohe."
+        "use": "Prihláste sa ako správca. Na tomto uzle musí byť spustený LXC alebo VM so systémom Debian alebo Ubuntu. Zadajte <code>storage</code> a <code>volid</code> príslušnej zálohy. Iba pre VM pridajte <code>kind=qemu</code>. VM musí používať typ OS <code>l26</code> a QEMU Guest Agent musí byť povolený, spustený a musí povoľovať <code>guest-exec</code>. Vráti najviac 200 posledných operácií s balíkmi zaznamenaných v aktuálnom súbore <code>dpkg.log</code> po vytvorení zálohy."
       },
       {
         "endpoint": "/api/vms/<vmid>/backups/compare",
@@ -442,6 +452,11 @@
         "endpoint": "/api/backups",
         "method": "GET",
         "use": "Zálohy nájdené na úložiskách dir, NFS, CIFS a PBS zisťovaných cez lokálny uzol. Nejde o úplnú kontrolu všetkých uzlov klastra."
+      },
+      {
+        "endpoint": "/api/backups?scope=guests",
+        "method": "GET",
+        "use": "Vráti zoznam záloh VM a LXC dostupných z tohto uzla vrátane záloh na PBS. Odpoveď obsahuje <code>scope</code> s hodnotou <code>guests</code>, <code>backups</code> a <code>total</code>. Každý riadok obsahuje <code>type</code> (<code>qemu</code> alebo <code>lxc</code>), <code>vmid</code> ako text, <code>storage</code>, <code>volid</code>, <code>size</code>, <code>size_human</code>, <code>created</code> a <code>timestamp</code>. Pri <code>incomplete: true</code> môže nulový počet alebo nulová veľkosť znamenať, že chýbajú údaje."
       },
       {
         "endpoint": "/api/backup-storages",

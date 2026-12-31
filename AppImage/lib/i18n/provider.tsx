@@ -112,7 +112,7 @@ export function useT() {
 
 const countRules = new Map<LanguageCode, Intl.PluralRules>()
 
-function selectCountKey(
+export function selectCountKey(
   language: LanguageCode,
   count: number,
   keys: { one: string; few: string; other: string; base?: string },
@@ -140,6 +140,14 @@ export function getCountFormKey(language: LanguageCode, key: string, count: numb
     few: `${key}Few`,
     other: `${key}Many`,
     base: key,
+  })
+}
+
+export function getNestedCountKey(language: LanguageCode, key: string, count: number): string {
+  return selectCountKey(language, count, {
+    one: `${key}.one`,
+    few: `${key}.few`,
+    other: `${key}.many`,
   })
 }
 

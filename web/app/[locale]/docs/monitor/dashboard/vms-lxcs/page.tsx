@@ -169,6 +169,7 @@ export default async function VmsLxcsTabPage({
         ))}
       </ul>
       <p className="mb-6 text-gray-800 leading-relaxed">{t("inventory.clickHint")}</p>
+      <p className="mb-6 text-gray-800 leading-relaxed">{t.rich("inventory.journals", { strong, code })}</p>
 
       <h3 className="text-lg font-semibold mt-8 mb-2 text-gray-900">{t("inventory.columnsTitle")}</h3>
       <p className="mb-4 text-gray-800 leading-relaxed">
@@ -406,7 +407,7 @@ export default async function VmsLxcsTabPage({
               <tr key={row.section} className={idx < dataRows.length - 1 ? "border-b border-gray-100" : ""}>
                 <td className="px-3 py-2 align-top">{row.section}</td>
                 <td className="px-3 py-2 align-top font-mono text-xs">{row.endpoint}</td>
-                <td className="px-3 py-2 align-top">{t.rich(`dataCollected.rows.${idx}.source`, { code })}</td>
+                <td className="px-3 py-2 align-top">{t.rich(`dataCollected.rows.${idx}.source`, { code, strong })}</td>
               </tr>
             ))}
           </tbody>

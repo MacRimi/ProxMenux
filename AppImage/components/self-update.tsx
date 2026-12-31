@@ -89,6 +89,7 @@ export function SelfUpdate({ value, getApiUrl, busy, onBusyChange }: {
   const t = useT()
   const { mode, capabilities } = useAccess()
   const allowed = capabilities.update && mode !== "read_only" && mode !== "undecided"
+  const canSwitch = allowed && capabilities.admin
   const [dialog, setDialog] = useState<Versions | null>(null)
   const [channel, setChannel] = useState<Channel>("stable")
   const [accepted, setAccepted] = useState(false)
@@ -138,14 +139,14 @@ export function SelfUpdate({ value, getApiUrl, busy, onBusyChange }: {
   const other = value?.channel === "beta" ? "stable" : "beta"
   const options: Channel[] = dialog ? [dialog.channel] : []
   const showOther = (v: Versions) => v.channels && (v.channel === "beta" || v.show_all_channels === true)
-  if (dialog && showOther(dialog)) options.push(dialog.channel === "stable" ? "beta" : "stable")
-  const canChoose = value && (targetPlan(value, value.channel) || targetPlan(value, other))
+  if (dialog && canSwitch && showOther(dialog)) options.push(dialog.channel === "stable" ? "beta" : "stable")
+  const canChoose = value && (targetPlan(value, value.channel) || (canSwitch && targetPlan(value, other)))
   const plan = targetPlan(dialog, channel)
   const switching = dialog?.channel !== channel
   const changed = !value || !dialog || value.channel !== dialog.channel || value.installed !== dialog.installed ||
     (!!plan && plan.expected_version !== targetPlan(value, channel)?.expected_version)
   const locked = busy || following
-  const canSend = allowed && !locked && !changed && !!plan && (!switching || accepted)
+  const canSend = allowed && !locked && !changed && !!plan && (!switching || (canSwitch && accepted))
   const submit = async () => {
     if (sending.current || !canSend || !plan) return
     sending.current = true

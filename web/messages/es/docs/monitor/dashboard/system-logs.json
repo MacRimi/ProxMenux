@@ -1,42 +1,42 @@
 {
   "meta": {
     "title": "ProxMenux Monitor — Panel: Logs del sistema | Documentación de ProxMenux",
-    "description": "La pestaña Logs del sistema reúne tres fuentes en una sola pantalla: journalctl en vivo con filtros y descarga, historial de tareas de Proxmox (UPIDs) y log de notificaciones — todo buscable, filtrable por severidad / rango temporal y descargable como paquetes de texto."
+    "description": "Filtra el diario del sistema y los eventos de Proxmox, exporta los resultados y consulta los backups y las notificaciones."
   },
   "header": {
     "title": "Panel: pestaña Logs del sistema",
-    "description": "Tres subpestañas en una pantalla: journal del sistema (journalctl con filtros), historial de tareas de Proxmox y registro de notificaciones. Las tres permiten buscar, filtrar y descargar los datos como paquetes de texto.",
+    "description": "Filtra el diario del sistema y los eventos de Proxmox, exporta los resultados y consulta los backups y las notificaciones.",
     "section": "ProxMenux Monitor · Panel"
   },
   "readOnly": {
     "title": "Solo lectura por diseño",
-    "body": "Esta pestaña no modifica los archivos de log. Los filtros se mantienen en la URL o en el estado de la interfaz y las descargas se generan en el servidor. El panel nunca borra entradas; para su mantenimiento usa <code>journalctl --vacuum-time=&lt;N&gt;</code> o <code>logrotate</code> en el host."
+    "body": "Esta pestaña no modifica los archivos de log. El panel nunca borra entradas. Para su mantenimiento usa <code>journalctl --vacuum-time=&lt;N&gt;</code> o <code>logrotate</code> en el host."
   },
   "topRow": {
     "heading": "Fila superior: cuatro contadores",
     "items": [
-      "<strong>Entradas totales</strong>: número de registros dentro del intervalo del filtro activo.",
+      "<strong>Entradas totales</strong> — Las tres primeras tarjetas cuentan todas las entradas del diario del periodo elegido tras aplicar las exclusiones. Cada mensaje cuenta una vez, aunque ocupe varias líneas. La raya (—) indica que el recuento no está disponible.",
       "<strong>Errores</strong>: número de entradas con severidad ≤ 3 (<code>err</code> / <code>crit</code> / <code>alert</code> / <code>emerg</code>).",
       "<strong>Advertencias</strong>: número de entradas con severidad 4 (<code>warning</code>).",
-      "<strong>Backups</strong>: número de archivos de backup en los almacenamientos de backup configurados."
+      "<strong>Backups</strong> — Cantidad y tamaño total de los backups de las VM y los LXC que se han encontrado. Una raya (—) indica que no se pudo obtener el recuento."
     ]
   },
   "subtabs": {
     "heading": "Tres sub-pestañas",
     "logsTitle": "Registros",
-    "logsIntro": "El journal del sistema, obtenido en el servidor con <code>journalctl</code>. La barra de herramientas ofrece estos filtros:",
+    "logsIntro": "La tabla reúne hasta 10.000 entradas recientes del diario y hasta 50 eventos de Proxmox. La búsqueda y los filtros de nivel y servicio se aplican en el navegador sin alterar los recuentos.",
     "logsFilters": [
       "<strong>Nivel</strong>: Todos los niveles, Error, Advertencia o Info.",
       "<strong>Rango temporal</strong>: 1 día / 3 días / 1 semana / 2 semanas / 1 mes, o un número personalizado de días (hasta 90).",
       "<strong>Búsqueda de texto libre</strong>: subcadena sin distinguir mayúsculas de minúsculas sobre mensaje, servicio, PID, hostname y unidad, aplicada en el navegador.",
-      "<strong>Filtro de servicio</strong>: restringe a un servicio (el <code>SYSLOG_IDENTIFIER</code> del journal).",
-      "<strong>Ocultar entradas</strong>: textos cuyas entradas quedan fuera de la lista y de los contadores, como un mensaje que inunda el journal. Se añaden en el campo bajo los filtros o desde el modal <strong>Log Details</strong>; cada uno aparece como una etiqueta que, al quitarla, vuelve a mostrar sus entradas. Los aplica <code>journalctl</code> en el servidor, sin distinguir mayúsculas, y se guardan en este navegador."
+      "<strong>Filtrar por servicio</strong> — El nombre del servicio se toma de <code>SYSLOG_IDENTIFIER</code> o, en su defecto, de <code>_SYSTEMD_UNIT</code>. Si faltan ambos, se usa <code>system</code>.",
+      "<strong>Ocultar entradas que contengan…</strong> — Escribe un texto aquí o en los detalles del registro para ocultar los mensajes que lo contengan, sin distinguir mayúsculas de minúsculas. El navegador recuerda cada exclusión hasta que quitas su etiqueta."
     ],
-    "logsRowsAfter": "Cada fila muestra timestamp, insignia de severidad, unidad de origen y el mensaje. Los mensajes largos se colapsan con un conmutador \"mostrar más\". La acción <strong>Download</strong> empaqueta el filtro actual en un único archivo <code>.txt</code> vía <code>GET /api/logs/download</code> — útil cuando quieres compartir un trozo del journal con alguien.",
+    "logsRowsAfter": "Con <strong>Exportar registros</strong>, el navegador genera un TXT con todas las filas filtradas, aunque aún no estén visibles.",
     "logDetailsModalTitle": "Modal Log Details",
-    "logDetailsBody": "Al pulsar una fila se abre <strong>Detalles del log</strong> con todos los campos estructurados que journald capturó para esa entrada, como al ejecutar <code>journalctl --output=verbose</code> en el host.",
+    "logDetailsBody": "Pulsa una entrada del diario para ver los campos que devuelve <code>/api/logs</code>. Las tareas de Proxmox abren otra ventana con los detalles del evento.",
     "logDetailsShotAlt": "Modal Log details: nivel, servicio, fecha y hora, origen, ID de proceso, nombre del host, el mensaje completo y el campo para ocultar las entradas que contienen un texto",
-    "logDetailsImageCaption": "Detalles del log: todos los campos estructurados de journald para la entrada, con el mensaje completo sin truncar al final. Útil para logs de cron y servicios donde importa la línea de comando ejecutada.",
+    "logDetailsImageCaption": "Entrada del diario con el mensaje completo y el campo para ocultar entradas similares.",
     "fieldsIntro": "Campos mostrados:",
     "fields": [
       "<strong>Level</strong> — insignia de severidad coloreada (INFO / WARNING / ERROR / CRITICAL).",
@@ -51,7 +51,7 @@
     "maxLevelStoreTitle": "MaxLevelStore de journald",
     "maxLevelStoreBody": "En una instalación nueva de Proxmox, journald usa por defecto <code>MaxLevelStore=warning</code>, que descarta los mensajes info. Monitor lo detecta al arrancar y añade un archivo de configuración complementario (<code>/etc/systemd/journald.conf.d/proxmenux-loglevel.conf</code>) con el umbral <code>info</code> para conservar los mensajes informativos y los de mayor gravedad. Esto no incluye debug.",
     "backupsTitle": "Backups",
-    "backupsBody": "Los archivos de backup de cada almacenamiento con capacidad de backup (dir, NFS, CIFS, PBS), leídos con <code>pvesh get /nodes/localhost/storage/&lt;id&gt;/content</code>. Las tarjetas de arriba muestran el número de VMs y LXC y el tamaño total; debajo, una fila por archivo con tipo, almacenamiento, tamaño y fecha. La restauración se hace en la interfaz web de Proxmox.",
+    "backupsBody": "Las tarjetas cuentan por separado los backups de las VM y los LXC. El total suma el tamaño de los archivos de backup y el tamaño lógico de los backups de PBS antes de la deduplicación. Como los backups de PBS comparten datos, la suma de sus tamaños lógicos puede superar la capacidad del datastore. Selecciona un backup para consultar el VMID, el almacenamiento, el volumen, la fecha y el tamaño, también en PBS. Puede haber backups de una VM o un LXC que ya no existe o de otro nodo si comparte almacenamiento. Un aviso indica que la lista o los totales pueden estar incompletos. Pulsa <em>Recargar</em> para volver a intentarlo. Los backups se restauran desde Proxmox.",
     "notificationsTitle": "Notificaciones",
     "notificationsBody1": "Actividad de notificaciones de Proxmox: líneas del journal de servicios de Proxmox que mencionan notificaciones, correo, webhooks o alertas, los destinos de /etc/pve/notifications.cfg y las tareas de backup de la lista de tareas del cluster. Las filas de tareas de backup permiten descargar el log completo de la tarea. El historial de lo que el propio Monitor envió está en Ajustes → Notificaciones → Historial de notificaciones.",
     "notificationsBody2": "Usa esta pestaña para comprobar qué está haciendo el propio sistema de notificaciones de Proxmox. Los canales del Monitor se configuran en la página detallada de <link>Notificaciones</link>."
@@ -63,19 +63,29 @@
     "headerSource": "Fuente",
     "rows": [
       {
-        "subtab": "Logs (filtro en vivo)",
+        "subtab": "Diario",
         "endpoint": "/api/logs",
-        "source": "La pestaña pide <code>/api/logs?since_days=N</code>; los filtros de nivel, servicio y texto se aplican en el navegador. La API también acepta <code>priority</code> y <code>service</code>, que la pestaña todavía no usa."
+        "source": "Entradas más recientes del periodo elegido tras aplicar las exclusiones."
       },
       {
-        "subtab": "Descargar",
+        "subtab": "Recuentos del diario",
+        "endpoint": "/api/logs/counts",
+        "source": "Periodo completo con las mismas exclusiones. Los eventos de Proxmox quedan fuera del recuento."
+      },
+      {
+        "subtab": "Eventos de Proxmox",
+        "endpoint": "/api/events",
+        "source": "Tareas recientes del periodo elegido."
+      },
+      {
+        "subtab": "Descarga directa",
         "endpoint": "/api/logs/download",
-        "source": "La misma consulta, devuelta como texto plano para grep / less."
+        "source": "Descarga independiente del diario en texto plano. La tabla se exporta desde el navegador."
       },
       {
         "subtab": "Backups",
-        "endpoint": "/api/backups",
-        "source": "Archivos de backup listados desde cada almacenamiento de backup con <code>pvesh get /nodes/localhost/storage/&lt;id&gt;/content</code>."
+        "endpoint": "/api/backups?scope=guests",
+        "source": "Backups de las VM y los LXC en los almacenamientos accesibles desde este nodo. Se excluyen los backups del host. Monitor no consulta todos los nodos del clúster."
       },
       {
         "subtab": "Log de tareas de backup (Notificaciones)",
@@ -88,9 +98,9 @@
         "source": "<code>journalctl --grep</code> sobre unidades de Proxmox, <code>/etc/pve/notifications.cfg</code> y tareas de backup de <code>pvesh get /cluster/tasks</code>."
       }
     ],
-    "apiIntro": "Tanto el filtro en vivo como las descargas también son accesibles vía API:",
-    "codeComment1": "# Última hora de errores y peores, con una keyword",
-    "codeComment2": "# Descargar el journal completo de las últimas 6 horas como texto plano",
+    "apiIntro": "Ejemplos de consultas directas a la API",
+    "codeComment1": "# Errores y mensajes más graves del último día",
+    "codeComment2": "# Descargar el diario de las últimas seis horas en texto plano",
     "codeComment3": "# Consultar la salida completa de una tarea concreta por UPID"
   },
   "whereNext": {

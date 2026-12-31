@@ -178,7 +178,7 @@
       {
         "endpoint": "/api/proxmenux/self-update/run",
         "method": "POST",
-        "use": "Confirm the installed and target versions. A channel switch needs separate consent. The job survives the Monitor restart. Poll the status endpoint after HTTP 202. <code>confirm=true, installed, expected_channel, channel, expected_version, confirm_channel_change</code>"
+        "use": "Confirm the installed and target versions. A channel switch needs an administrator and separate consent. The job survives the Monitor restart. Poll the status endpoint after HTTP 202. <code>confirm=true, installed, expected_channel, channel, expected_version, confirm_channel_change</code>"
       },
       {
         "endpoint": "/api/proxmenux/self-update/status",
@@ -385,6 +385,16 @@
         "use": "Signed-in administrators only. Get the instance token from the host, then use <code>?key=journal&instance=TOKEN</code> with that token to read the Linux VM journal via QEMU Guest Agent."
       },
       {
+        "endpoint": "/api/lxc/<vmid>/files",
+        "method": "GET",
+        "use": "Signed-in administrators only. Lists supported files on a running local LXC and returns <code>instance</code>. Use <code>?key=KEY&instance=TOKEN</code> to preview a listed file. Refresh the list after a restart."
+      },
+      {
+        "endpoint": "/api/lxc/<vmid>/log-files",
+        "method": "POST",
+        "use": "Read-only access for signed-in administrators on a running, unprivileged, non-OCI LXC with Python 3. Send <code>instance</code>, <code>action</code> and <code>path</code> as JSON. Start with <code>list</code> at <code>/var/log</code>. Use <code>read</code> on a regular UTF-8 <code>.log</code> file to get up to 200 lines from the last 64 KiB. Links and separate mounts are excluded."
+      },
+      {
         "endpoint": "/api/vms/<vmid>/logs",
         "method": "GET",
         "use": "Recent task logs scoped to that guest."
@@ -397,7 +407,7 @@
       {
         "endpoint": "/api/vms/<vmid>/backups/packages",
         "method": "GET",
-        "use": "Administrator sign-in required. Pass storage and volid for a verified LXC backup. Returns recent dpkg actions after the backup time."
+        "use": "Sign in as an administrator. The local LXC or VM must be running Debian or Ubuntu. Pass <code>storage</code> and <code>volid</code> for its backup. For a VM only, add <code>kind=qemu</code>. The VM must use <code>l26</code> with QEMU Guest Agent enabled, running and allowing <code>guest-exec</code>. Returns up to 200 recent package actions recorded in the current <code>dpkg.log</code> after the backup."
       },
       {
         "endpoint": "/api/vms/<vmid>/backups/compare",
@@ -442,6 +452,11 @@
         "endpoint": "/api/backups",
         "method": "GET",
         "use": "Backups found in dir, NFS, CIFS and PBS storages queried through the local node. This is not an exhaustive scan of every cluster node."
+      },
+      {
+        "endpoint": "/api/backups?scope=guests",
+        "method": "GET",
+        "use": "Lists VM and LXC backups visible from this node, including PBS. Returns <code>scope</code> set to <code>guests</code>, <code>backups</code> and <code>total</code>. Each row includes <code>type</code> (<code>qemu</code> or <code>lxc</code>), <code>vmid</code> as text, <code>storage</code>, <code>volid</code>, <code>size</code>, <code>size_human</code>, <code>created</code> and <code>timestamp</code>. With <code>incomplete: true</code>, a zero count or size can mean missing data."
       },
       {
         "endpoint": "/api/backup-storages",

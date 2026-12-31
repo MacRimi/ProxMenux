@@ -20,7 +20,22 @@ export interface PBSDatastore {
   error_code?: string
   "backend-type"?: string
   "estimated-full-date"?: number
-  "gc-status"?: { upid?: string | null; "removed-bytes"?: number; "pending-bytes"?: number }
+  "gc-status"?: {
+    upid?: string | null
+    "removed-bytes"?: number
+    "pending-bytes"?: number
+    "index-data-bytes"?: number
+    "disk-bytes"?: number
+  } | null
+}
+
+// Like PBS, compare the index and chunk sizes from the same garbage collection.
+// The live datastore usage includes other data and cannot stand in for either.
+function lastGcFactor(store: PBSDatastore) {
+  const indexed = store["gc-status"]?.["index-data-bytes"] ?? 0
+  const disk = store["gc-status"]?.["disk-bytes"] ?? 0
+  if (!Number.isInteger(indexed) || !Number.isInteger(disk) || indexed <= 0 || disk <= 0) return null
+  return indexed / disk
 }
 
 export function datastorePercent(store: PBSDatastore): number | null {
@@ -82,6 +97,7 @@ export function PBSDatastoreCard({ store }: { store: PBSDatastore }) {
   const t = useT()
   const { language } = useI18n()
   const percent = datastorePercent(store)
+  const factor = percent == null || store.error || store.error_code ? null : lastGcFactor(store)
   const color = percent == null ? "blue" : percent > 90 ? "red" : percent > 75 ? "yellow" : "blue"
   const tone = color === "red" ? "text-red-400" : color === "yellow" ? "text-yellow-400" : "text-blue-400"
   const fullDate = store["estimated-full-date"]
@@ -117,8 +133,11 @@ export function PBSDatastoreCard({ store }: { store: PBSDatastore }) {
         <PBSProblemMessage className="col-span-2 text-muted-foreground md:col-span-3" problem={{ code: store.error_code }} raw={store.error} fallback="pbs.capacityUnavailable" />
       )}
     </div>
-    {(store.path || fullDate !== undefined) && <div className="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+    {(store.path || fullDate !== undefined || factor != null) && <div className="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
       {store.path && <span className="truncate font-mono" title={store.path}>{store.path}</span>}
+      {factor != null && <span>
+        {t("pbs.lastGcDedup")} <span className="font-medium tabular-nums text-foreground">{factor.toLocaleString(language, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}×</span>
+      </span>}
       {fullDate !== undefined && <span className="flex items-center">
         <CalendarClock className="mr-1.5 h-3.5 w-3.5" />{t("pbs.estimatedFull")}:
         <span className="ml-1 font-medium text-foreground">{fullDateText}</span>

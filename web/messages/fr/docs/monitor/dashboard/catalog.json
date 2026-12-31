@@ -130,7 +130,7 @@
           "p": "<strong>Enregistrées</strong> est la collection par défaut. Les autres collections vous appartiennent : vous pouvez les créer, les renommer et les supprimer. Elles appartiennent au compte connecté et sont conservées dans la base de données du Monitor, donc elles suivent le compte d’un navigateur à l’autre et ne sont pas partagées avec d’autres comptes."
         },
         {
-          "p": "Ouvrez le signet d’une carte OCI compatible et choisissez <strong>Installer plus tard</strong> pour personnaliser l’installation. La fiche propose aussi l’installation sans intervention si elle est prise en charge. La file apparaît dès que votre compte y ajoute une application sur ce nœud. Vous devez avoir le droit d’installer des applications. Chaque section conserve l’ordre d’ajout, avec une limite de 50 applications au total. Lancez une section ou choisissez <strong>Tout installer</strong>. Configurez d’abord toutes les applications personnalisées. Après confirmation, elles s’installent une par une, puis les installations sans intervention démarrent. La file ne conserve pas les réponses. Seules les installations vérifiées en sont retirées automatiquement. En cas d’annulation ou d’échec, vérifiez la file et réessayez ou retirez l’application."
+          "p": "Dans une collection, cliquez sur <strong>Choisir les applications OCI à mettre en file</strong>. Si vous souhaitez utiliser le mode <strong>Installation sans intervention</strong>, activez-le avant de sélectionner les applications. Changer de mode efface la sélection. Les applications sont ajoutées à la file dans l’ordre où vous les avez enregistrées. Ouvrez le signet d’une carte OCI compatible et choisissez <strong>Installer plus tard</strong> pour personnaliser l’installation. La fiche propose aussi l’installation sans intervention si elle est prise en charge. La file apparaît dès que votre compte y ajoute une application sur ce nœud. Vous devez avoir le droit d’installer des applications. Utilisez les flèches pour modifier l’ordre dans chaque section, avec une limite de 50 applications au total. Lancez une section ou choisissez <strong>Tout installer</strong>. Configurez d’abord toutes les applications personnalisées. Après confirmation, elles s’installent une par une, puis les installations sans intervention démarrent. La file ne conserve pas les réponses. Seules les installations vérifiées en sont retirées automatiquement. En cas d’annulation ou d’échec, vérifiez la file et réessayez ou retirez l’application."
         },
         {
           "list": {
@@ -141,6 +141,21 @@
               "<strong>Monitor en lecture seule et portées en lecture seule</strong> (comme un jeton API read_only) : les collections sont visibles, mais les marque-pages et les actions qui les modifient sont désactivés. Seul un compte connecté dont la portée autorise l’écriture peut gérer ses propres collections ; une portée read_only ne le peut pas. Un Observateur local disposant d’une portée complète le peut."
             ]
           }
+        },
+        {
+          "p": "L’en-tête du terminal indique quelle application attend votre réponse et à quel moment vous devez confirmer l’installation. Si vous annulez avant de confirmer, aucune tentative d’installation ne figure dans l’historique."
+        },
+        {
+          "p": "Avec le moteur OCI à jour, suspendez la file dans le terminal après l’application en cours. Après une pause ou une interruption, vérifiez les installations, reprenez la vérification et lancez les applications restantes manuellement. Saisissez de nouveau les paramètres. L’historique affiche les 50 dernières tentatives sans la sortie du terminal. Activez les notifications dans les paramètres."
+        },
+        {
+          "p": "L’historique affiche le code de sortie de l’installateur pour chaque application, s’il est disponible. Un code nul ne garantit pas que l’application est prête. Vérifiez le résultat de l’installation."
+        },
+        {
+          "p": "Votre compte peut mémoriser le démarrage des applications installées sans intervention avec Proxmox et leur redémarrage par le watchdog après un échec. Pour effacer ces préférences, choisissez la valeur par défaut de l’application pour les deux options et enregistrez. Les anciens moteurs OCI refusent les réglages enregistrés. Mettez le moteur à jour ou effacez ces réglages."
+        },
+        {
+          "p": "Chaque application de la file sans assistance a son propre profil. Ses options de démarrage priment sur celles du compte. Pour supprimer le profil, sélectionnez les réglages du compte pour les deux options, videz les champs CPU et RAM et enregistrez. Le profil reste disponible lorsque vous retirez l’application de la file. Il ne contient aucun identifiant de connexion."
         },
         {
           "p": "Sous À la une, la grille comporte 1, 2, 3 ou 4 colonnes selon la largeur disponible, et les vignettes passent sur des lignes supplémentaires si nécessaire. Elle liste les collections du compte ; <strong>Nouvelles des 30 derniers jours</strong> n’apparaît que si le catalogue indique <code>newDays &gt; 0</code>, et <strong>Nouvelle collection</strong> uniquement si la portée du compte autorise l’écriture."

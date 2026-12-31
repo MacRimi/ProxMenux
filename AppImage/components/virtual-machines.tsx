@@ -39,6 +39,7 @@ import { GuestBackupList } from "./guest-backup-list"
 import { GuestSnapshotList, type GuestSnapshot } from "./guest-snapshot-list"
 import { GuestFirewallPanel } from "./guest-firewall-panel"
 import type { GuestBackup } from "../lib/guest-backup-archives"
+import { GuestJournals } from "./guest-journals"
 import { LxcFilesPanel } from "./lxc-files-panel"
 import { OciConsoleLogPanel } from "./oci-console-log-panel"
 import { OciPipelineStatus, type PipelineReport } from "./oci-pipeline-status"
@@ -55,7 +56,7 @@ import { guestImageOs, isOciGuest, type GuestTypeSource } from "../lib/guest-typ
 import { refreshCheckLxcUpdates, getLxcOsUpdateState, isLxcUpdateStale } from "../lib/lxc-update-observation"
 import DOMPurify from "dompurify"
 import { marked } from "marked"
-import { getCountFormKey, useI18n, useT } from "@/lib/i18n/provider"
+import { getCountFormKey, getNestedCountKey, selectCountKey, useI18n, useT } from "@/lib/i18n/provider"
 
 // A schedule record predating the structured reason code still contains one
 // of these exact diagnostic messages. Recognise only those known historical
@@ -119,6 +120,7 @@ interface OciInstanceInfo {
   // when its start check ran out of time can be checked again.
   incomplete?: boolean
   check_again?: boolean
+  registration_interrupted?: boolean
   // Its snapshots in Proxmox, newest first: replacing it deletes them.
   snapshots?: { name: string; time: number | null }[]
 }
@@ -1077,8 +1079,8 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
   // Tab state for modal
   const [activeModalTab, setActiveModalTab] = useState<"status" | "mounts" | "backups" | "app" | "updates" | "firewall" | "logs" | "files">("status")
   const vmJournal = selectedVM?.type === "qemu"
-  const canPreviewFiles = capabilities.admin && !isPbs && (accessMode === "password" || accessMode === "proxmox")
-    && guestStillPresent && selectedVM?.status === "running"
+  const canBrowseFiles = capabilities.admin && !isPbs && (accessMode === "password" || accessMode === "proxmox")
+  const canPreviewFiles = canBrowseFiles && guestStillPresent && selectedVM?.status === "running"
     && (selectedVM.type === "lxc" || (vmJournal && vmDetails?.vmid === selectedVM.vmid && vmDetails.config?.ostype === "l26"
       && agentEnabled(vmDetails.config.agent)))
   const previewTitle = t(vmJournal ? "vmLxc.files.vmTitle" : "vmLxc.files.title")
@@ -1116,7 +1118,7 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
   // The container whose OCI state was asked last: an earlier answer for
   // another one is dropped.
   const ociRequestRef = useRef<number | null>(null)
-  const [ociAction, setOciAction] = useState<{ vmid: number; action: "update" | "modify" | "recover" | "remove" | "check"; recoverPrevious?: boolean } | null>(null)
+  const [ociAction, setOciAction] = useState<{ vmid: number; action: "update" | "modify" | "recover" | "remove" | "check"; recoverPrevious?: boolean; registration?: boolean } | null>(null)
   const ociCompletionCodeRef = useRef<number | undefined>(undefined)
   useEffect(() => { ociCompletionCodeRef.current = undefined }, [ociAction])
 
@@ -3183,10 +3185,12 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
   }
 
   const formatCoreCount = (count: number) => {
-    const key = count === 1 ? "one" : count >= 2 && count <= 4 ? "few" : "many"
-    return t(`vmLxc.coreCount.${key}`, { count })
+    return t(getNestedCountKey(language, "vmLxc.coreCount", count), { count })
   }
 
+  const formatUpdateCount = (count: number, one: string, other: string) => {
+    return t(selectCountKey(language, count, { one, few: `${one}Few`, other }), { count })
+  }
 
   if (isLoading) {
     return (
@@ -3600,6 +3604,10 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
               <LxcCheckNow onFinished={() => void mutate()} />
             </div>
             {capabilities.admin && !isPbs && <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+              {canBrowseFiles && <Button asChild variant="outline">
+                <a href="/?view=lxc-files"><FolderOpen className="mr-2 h-4 w-4" />{t("vmLxc.files.explorer")}</a>
+              </Button>}
+              {(accessMode === "password" || accessMode === "proxmox") && <GuestJournals guests={safeVMData} />}
               <CloudVmCreate onCreated={() => void mutate()} />
               <PlainLxcCreate onCreated={() => void mutate()}
                 onOpenTerminal={capabilities.terminal ? openLxcTerminal : undefined} />
@@ -5726,7 +5734,7 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
                                 </div>
                                 {others > 0 && (
                                   <div className="text-[11px] text-muted-foreground">
-                                    {t(others === 1 ? "vmLxc.updates.otherPackagePending" : "vmLxc.updates.otherPackagesPending", { count: others })}
+                                    {formatUpdateCount(others, "vmLxc.updates.otherPackagePending", "vmLxc.updates.otherPackagesPending")}
                                   </div>
                                 )}
                               </>
@@ -5885,10 +5893,11 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
                               {ociInstance.incomplete ? (
                               <>
                                 <div className="text-xs text-amber-400 mt-3 leading-relaxed">
-                                  {t(ociInstance.check_again ? "vmLxc.ociUpdates.incompleteCheckNote" : "vmLxc.ociUpdates.incompleteNote")}
+                                  {t(ociInstance.registration_interrupted ? "vmLxc.ociUpdates.registrationNote"
+                                    : ociInstance.check_again ? "vmLxc.ociUpdates.incompleteCheckNote" : "vmLxc.ociUpdates.incompleteNote")}
                                 </div>
                                 <div className="mt-4 pt-4 border-t border-border/50 flex flex-wrap justify-end gap-2">
-                                  {capabilities.admin && (
+                                  {capabilities.admin && !ociInstance.registration_interrupted && (
                                     <Button
                                       size="sm"
                                       className={neutralBtnCls}
@@ -5898,14 +5907,14 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
                                       {t("vmLxc.ociUpdates.remove")}
                                     </Button>
                                   )}
-                                  {ociInstance.check_again && capabilities.execute && (
+                                  {(ociInstance.check_again || ociInstance.registration_interrupted) && capabilities.execute && (
                                     <Button
                                       size="sm"
                                       className={updateBtnCls}
-                                      onClick={() => setOciAction({ vmid: selectedVM.vmid, action: "check" })}
+                                      onClick={() => setOciAction({ vmid: selectedVM.vmid, action: "check", registration: ociInstance.registration_interrupted })}
                                     >
                                       <RefreshCw className="h-4 w-4 mr-1.5" />
-                                      {t("vmLxc.ociUpdates.checkAgain")}
+                                      {t(ociInstance.registration_interrupted ? "vmLxc.ociUpdates.finishRegistration" : "vmLxc.ociUpdates.checkAgain")}
                                     </Button>
                                   )}
                                 </div>
@@ -6582,12 +6591,12 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
                                       <div className="space-y-2 text-sm">
                                         <div className="flex items-center gap-2">
                                           <Package className="h-4 w-4 text-purple-300 flex-shrink-0" />
-                                          <span><span className="font-semibold">{total}</span> {t(total === 1 ? "vmLxc.updates.packagePendingLabel" : "vmLxc.updates.packagesPendingLabel")}</span>
+                                          <span><span className="font-semibold">{total}</span> {formatUpdateCount(total, "vmLxc.updates.packagePendingLabel", "vmLxc.updates.packagesPendingLabel")}</span>
                                         </div>
                                         {sec > 0 && (
                                           <div className="flex items-center gap-2">
                                             <Shield className="h-4 w-4 text-green-500 flex-shrink-0" />
-                                            <span><span className="font-semibold">{sec}</span> {t(sec === 1 ? "vmLxc.updates.securityUpdateLabel" : "vmLxc.updates.securityUpdatesLabel")}</span>
+                                            <span><span className="font-semibold">{sec}</span> {formatUpdateCount(sec, "vmLxc.updates.securityUpdateLabel", "vmLxc.updates.securityUpdatesLabel")}</span>
                                           </div>
                                         )}
                                       </div>
@@ -8450,7 +8459,7 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
             ? "vmLxc.ociUpdates.terminalTitleRecoverPrevious" : "vmLxc.ociUpdates.terminalTitleUpdate")
             : ociAction.action === "recover" ? t("vmLxc.ociUpdates.terminalTitleRecover")
             : ociAction.action === "remove" ? t("vmLxc.ociUpdates.terminalTitleRemove")
-            : ociAction.action === "check" ? t("vmLxc.ociUpdates.terminalTitleCheck")
+            : ociAction.action === "check" ? t(ociAction.registration ? "vmLxc.ociUpdates.finishRegistration" : "vmLxc.ociUpdates.terminalTitleCheck")
             : t("vmLxc.ociUpdates.terminalTitleModify")}
           description={t("vmLxc.ociUpdates.terminalDescription")}
           params={{

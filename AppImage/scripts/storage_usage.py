@@ -377,6 +377,16 @@ def _zfs_usage(pool, text):
     return usage
 
 
+def _available_bytes(storage, text):
+    """The space `pvesm status` gives as available. It is not the total less
+    the used: the filesystem of a datastore can keep part of it reserved."""
+    for line in text.splitlines()[1:]:
+        fields = line.split()
+        if len(fields) >= 6 and fields[0] == storage and fields[2] == "active" and fields[5].isdigit():
+            return int(fields[5]) * 1024
+    return None
+
+
 def contents(storage):
     """Return a short error key or what the storage holds."""
     if not isinstance(storage, str) or not _STORAGE_NAME.fullmatch(storage):
@@ -398,7 +408,7 @@ def contents(storage):
         except Unavailable:
             return {"error": "unavailable"}
         kind = config["type"]
-        thin, thin_snapshots, zfs = {}, {}, {}
+        thin, thin_snapshots, zfs, available = {}, {}, {}, None
         try:
             if kind == "lvmthin" and config.get("vgname") and config.get("thinpool"):
                 thin, thin_snapshots = _thin_usage(config["vgname"], config["thinpool"], _run(
@@ -409,6 +419,9 @@ def contents(storage):
                 zfs = _zfs_usage(config["pool"], _run(
                     0, ["zfs", "list", "-Hp", "-t", "filesystem,volume", "-o", "name,used,usedbysnapshots",
                         "-r", config["pool"]], min(deadline, time.monotonic() + 15), limit=8 * 1024 * 1024))
+            elif kind == "pbs":
+                available = _available_bytes(storage, _run(
+                    0, ["pvesm", "status", "--storage", storage], min(deadline, time.monotonic() + 15)))
         except Unavailable:
             pass  # Allocated sizes are still shown.
 
@@ -459,6 +472,7 @@ def contents(storage):
         result.sort(key=lambda g: -((g["used"] if g["used"] is not None else g["allocated"])
                                     + (g["snapshots"] or 0) + g["backup_bytes"]))
         return {"storage": storage, "type": kind, "guests": result, "content": other,
-                "thin": kind == "lvmthin", "zfs": kind == "zfspool"}
+                "thin": kind == "lvmthin", "zfs": kind == "zfspool",
+                **({"available": available} if available is not None else {})}
     finally:
         _contents_lock.release()

@@ -359,7 +359,7 @@
               ],
               [
                 "Datenspeicher",
-                "Kapazität, belegten und verfügbaren Platz jedes Datenspeichers, mit <strong>Voraussichtlich voll</strong>."
+                "Kapazität, belegten und verfügbaren Platz jedes Datenspeichers, mit <strong>Voraussichtlich voll</strong>. Wenn der entfernte PBS beide Werte meldet, zeigt der Deduplizierungsfaktor das Verhältnis der logischen Datenmenge zur Größe der gespeicherten Chunks bei der letzten Garbage Collection (GC)."
               ],
               [
                 "Letzte Aufgaben",

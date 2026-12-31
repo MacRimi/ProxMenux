@@ -496,6 +496,26 @@ class ArmOptionsTests(unittest.TestCase):
         self.assertNotIn("TrueNAS SCALE", arm)
         self.assertIn("Create VM from cloud image", arm)
 
+    def test_post_install_search_and_catalog_match_the_arm_checklist(self):
+        x86_only = {"post:AMDFIXES", "post:VFIO_IOMMU"}
+        listed = {row["id"]: row for row in json.loads(self.printed(False, "--list"))}
+        arm = {row["id"]: row for row in json.loads(self.printed(True, "--list"))}
+        settings = {key for key in listed if key.startswith("post:")}
+        self.assertTrue(x86_only < settings)
+        self.assertEqual({key for key in arm if key.startswith("post:")}, settings - x86_only)
+        for rows, expected in ((listed, settings), (arm, settings - x86_only)):
+            groups = next(row["includes"] for row in rows.values() if row["docs"] == "post-install/customizable")
+            self.assertEqual({title for group in groups for title in group["items"]},
+                             {listed[key]["title"] for key in expected})
+
+    def test_an_arm_host_rejects_stale_x86_post_install_links(self):
+        search = load()
+        with unittest.mock.patch.dict(os.environ), \
+                unittest.mock.patch.object(search.os, "execvp", side_effect=AssertionError("unexpected launch")):
+            for token in ("post:AMDFIXES", "post:VFIO_IOMMU"):
+                with self.subTest(token=token), self.assertRaisesRegex(SystemExit, "No matches"):
+                    self.printed(True, "--run", search.option_key(token), search=search)
+
     def run_bash(self, script, unsupported):
         with tempfile.TemporaryDirectory() as directory:
             listed = Path(directory) / "unsupported"

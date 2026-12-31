@@ -359,7 +359,7 @@
               ],
               [
                 "Datastores",
-                "Capacidad, espacio usado y disponible de cada datastore, con <strong>Lleno previsto</strong>."
+                "Capacidad, espacio usado y disponible de cada datastore, con <strong>Lleno previsto</strong>. Si el PBS remoto aporta los datos, el factor de deduplicación es el tamaño lógico del datastore dividido por el espacio que ocupaban sus bloques en la última recolección de basura (GC)."
               ],
               [
                 "Tareas recientes",

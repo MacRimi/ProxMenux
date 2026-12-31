@@ -22,10 +22,19 @@
           "p": "<strong>Esegui valutazione</strong> avvia un'esecuzione con il profilo selezionato in <strong>Rapporto</strong>. La vista mostra la data dell'ultima esecuzione e il tempo trascorso."
         },
         {
+          "p": "<strong>Strumenti LXC</strong> · Fail2ban — La vista in tempo reale conta ogni indirizzo una sola volta per LXC. Espandi <strong>Protezioni</strong> per vedere gli indirizzi bloccati da ogni jail. Un indirizzo può comparire in più jail. Il rapporto non conserva nomi né indirizzi."
+        },
+        {
           "p": "In Audit completo o Diagnosi rapida, scegli <strong>Valuta con i controlli LXC</strong> per cercare immagini del kernel, installazioni di pacchetti incomplete, pacchetti Docker Engine nei container privilegiati, servizi systemd in errore o in riavvio ripetuto, processi terminati per mancanza di memoria, listener TCP su tutte le interfacce, password vuote, catene di input di nftables, la policy SSH globale per root, i messaggi di errore nelle voci contrassegnate come OpenSSH, Fail2ban e rapporti Lynis esistenti. Solo gli amministratori possono scegliere fino a otto container Debian o Ubuntu per ogni valutazione. I container arrestati o inaccessibili risultano non verificati. Il rapporto segnala le versioni per cui il supporto standard è scaduto o in scadenza nei prossimi 90 giorni. Se la data non è disponibile, controlla il pacchetto distro-info-data sull’host. Espandi il risultato di Fail2ban per confrontare lo stato del servizio, le jail e i blocchi attivi di ciascun container selezionato al momento della verifica. Ogni blocco viene conteggiato una volta per jail."
         },
         {
+          "p": "<strong>Strumenti LXC</strong> · Fail2ban su più LXC — Seleziona gli LXC e scegli <strong>Verifica stato</strong>. Controlla l’elenco prima di confermare. Le richieste vengono inviate una alla volta. Verifica di nuovo lo stato per controllare ogni installazione."
+        },
+        {
           "p": "<strong>Strumenti LXC</strong> · Gli amministratori autenticati possono verificare ogni LXC Debian o Ubuntu separatamente. Solo le azioni confermate apportano modifiche. Aggiorna ogni riga per vedere i risultati attuali. Le modifiche richiedono un container LXC non privilegiato con systemd. Installa e attiva Fail2ban — Questa azione può installare Fail2ban e nftables e bloccare anche la tua connessione. Mantieni disponibile l’accesso alla console. Attiva il timer di Lynis / Disattiva il timer di Lynis — La modifica di lynis.timer vale subito e all’avvio. La pianificazione è definita nel container. Disattivare il timer non interrompe le analisi in corso."
+        },
+        {
+          "p": "<strong>Esegui Lynis ora</strong> · Avvia lynis.service una sola volta senza modificarne il timer. L’analisi può richiedere diversi minuti e sostituisce il report locale. Aggiorna lo stato del container LXC. Al termine dell’analisi, seleziona il container in una nuova valutazione per leggere il report."
         }
       ]
     },
@@ -70,6 +79,12 @@
         },
         {
           "p": "In Audit completo o Diagnosi rapida, gli amministratori possono scegliere <strong>Valuta con i controlli sulle VM</strong> al posto dei controlli LXC. Si possono selezionare fino a otto VM Linux in esecuzione con guest agent QEMU abilitato. La selezione vale per una sola valutazione. I controlli delle VM esaminano anche i servizi TCP in ascolto su tutte le interfacce e le catene di ingresso di nftables."
+        },
+        {
+          "p": "Per verificare l’impostazione globale per l’accesso SSH come root, spunta la casella di ogni VM Debian o Ubuntu selezionata. La casella è deselezionata per impostazione predefinita. La VM richiede Perl, <code>GNU timeout</code> e <code>dpkg-query</code>. Invia solo il risultato. Se <code>sshd -T</code> non riesce, l’impostazione resta non verificata. Su Ubuntu con attivazione tramite socket può accadere prima che la prima connessione SSH avvii il servizio."
+        },
+        {
+          "p": "Per contare i messaggi di autenticazione SSH non riuscita, spunta la casella corrispondente per ogni VM Debian o Ubuntu selezionata. La casella è deselezionata per impostazione predefinita. Nella VM servono Perl, GNU timeout e journalctl. La VM esamina fino a 200 delle voci più recenti con l’etichetta OpenSSH dall’ultimo avvio, limitandosi alle ultime 24 ore. Al Monitor vengono inviati solo i conteggi. Se le voci mancano o sono illeggibili, il risultato resta non verificato. Se ci sono più di 200 voci, il risultato è parziale e vengono segnalati gli errori rilevati."
         },
         {
           "p": "Il contenuto di ogni documento è descritto in <reportsLink>Rapporti e confronti</reportsLink>."

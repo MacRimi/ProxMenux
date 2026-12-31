@@ -1,6 +1,9 @@
 {
   "catalog": {
     "later": {
+      "selectApps": "Seleziona app OCI per la coda",
+      "selectAll": "Seleziona tutte",
+      "noneEligible": "Non ci sono altre app compatibili con questa modalità di installazione.",
       "title": "Installa più tardi",
       "help": "Se installi tutto, le installazioni personalizzate hanno la precedenza. In caso di annullamento o errore, le app in attesa restano in coda.",
       "custom": "Installazione personalizzata",
@@ -8,7 +11,26 @@
       "addCustom": "Aggiungi alla coda personalizzata",
       "addUnattended": "Aggiungi alla coda automatica",
       "customHelp": "Configura tutte le app di questa sezione prima di avviare la prima installazione.",
-      "unattendedHelp": "Dopo la conferma, queste app vengono installate con le impostazioni predefinite senza altre richieste.",
+      "startup": "Avvio delle app installate automaticamente",
+      "recipeDefault": "Valore predefinito dell’app",
+      "profile": "Profilo dell’app",
+      "inherit": "Usa impostazioni dell’account",
+      "profileHelp": "Salva queste impostazioni per le prossime installazioni automatiche di questa app sul nodo. Lascia vuoti i campi CPU e RAM per usare i valori predefiniti dell’app.",
+      "startupHelp": "Queste scelte valgono per tutte le installazioni automatiche del tuo account su questo nodo. Verifica i valori finali nel terminale prima di installare.",
+      "startupReload": "Le impostazioni potrebbero essere cambiate. Ricaricale prima di modificarle.",
+      "unattendedHelp": "Dopo la conferma vengono usati i valori predefiniti delle app e le impostazioni di avvio salvate.",
+      "waitingInput": "{app} è in attesa di una risposta",
+      "waitingReview": "In attesa della conferma finale",
+      "installerExit": "Codice di uscita del programma di installazione {code}",
+      "history": "Cronologia della coda",
+      "pause": "Pausa dopo questa app",
+      "paused": "In pausa. Controlla le app rimanenti prima di ripartire.",
+      "resume": "Riprendi per verificare",
+      "running": "In corso",
+      "completed": "Completata",
+      "failure": "Non riuscita",
+      "cancelled": "Annullata",
+      "interrupted": "Interrotta",
       "installSection": "Installa questa sezione",
       "installAll": "Installa tutto",
       "changed": "La coda è cambiata. Controllala prima di riprovare.",
@@ -413,7 +435,10 @@
     "otherContent": "Altri contenuti",
     "empty": "Questo storage non contiene ancora nulla.",
     "thinNote": "I dischi mostrano lo spazio che occupano realmente rispetto a quello assegnato; un thin pool si riempie man mano che cresce lo spazio occupato. Proxmox non fornisce questo dato per i dischi delle VM e dei container LXC arrestati, che mostrano lo spazio assegnato.",
-    "pbsNote": "Le dimensioni dei backup sono calcolate prima della deduplicazione: sul server di backup occupano meno spazio.",
+    "datastoreUsed": "In uso nel datastore",
+    "datastoreAvailable": "Disponibile nel datastore",
+    "logicalSize": "Dimensione logica",
+    "pbsNote": "La dimensione logica è quella prima della deduplicazione. I backup condividono dati, quindi la somma delle loro dimensioni può superare lo spazio che occupano nel datastore e persino la sua capacità.",
     "allocated": "assegnato",
     "cleanup": {
       "title": "Libera spazio",
@@ -1493,7 +1518,19 @@
       "title": "File",
       "vmTitle": "Registro della VM",
       "vmHint": "Seleziona journalctl per leggere il registro di sistema Linux tramite l’agente guest QEMU. I registri possono contenere dati sensibili.",
+      "board": "Registri di VM e LXC",
+      "boardHint": "Seleziona fino a quattro LXC o VM Linux in esecuzione. Le VM richiedono il guest agent QEMU. Vengono letti solo i registri selezionati. Possono contenere dati sensibili.",
       "vmSelect": "Non è stato ancora letto alcun registro della VM.",
+      "ioError": "Errore di I/O",
+      "ioHint": "Le righe contrassegnate segnalano errori di I/O su un dispositivo a blocchi. Da sole non confermano un guasto del disco fisico.",
+      "byActivity": "Filtra per attività",
+      "allActivity": "Tutte le attività",
+      "sshAndSudo": "SSH e sudo",
+      "sshAccepted": "SSH accettato",
+      "sudoCommand": "Comando sudo",
+      "activityHint": "Le etichette si basano sul registro della VM o del container LXC. Non confermano chi ha agito né se il comando è riuscito.",
+      "nearbyTasks": "Attività PVE vicine nel tempo",
+      "nearbyHint": "Fino a 16 attività locali concluse di recente con lo stesso VMID. Il simbolo # indica la riga visibile del registro più vicina durante l’attività o nei 5 minuti precedenti o successivi. La vicinanza temporale non prova un nesso causale. Gli orologi possono differire e i VMID possono essere riutilizzati.",
       "vmError": "Registro non disponibile. Verifica che la VM sia in esecuzione, che l’agente guest QEMU consenta guest-exec e che journalctl sia installato. Aggiorna per riprovare.",
       "hint": "Anteprima in sola lettura di alcuni file di sistema e registri.",
       "select": "Seleziona un file per visualizzarne il contenuto. Puoi comprimere le cartelle.",
@@ -1508,12 +1545,33 @@
       "next": "Risultato successivo",
       "editCopy": "Modifica copia",
       "browse": "Esplora /etc",
+      "browseLogs": "Esplora /var/log",
+      "logHint": "File .log in sola lettura. Fino alle ultime 200 righe di ogni file, per un massimo di 64 KiB.",
+      "history": "Versioni precedenti",
+      "historyHint": "Scegli uno degli ultimi 10 backup associati al file per confrontarlo. Il file viene sostituito solo al salvataggio. I vecchi backup senza percorso non sono elencati.",
       "configHint": "Solo LXC non privilegiati con Python 3. File UTF-8 completi fino a 64 KiB (.conf, .cfg, .ini, .toml). Ogni salvataggio crea un backup in /root senza riavviare i servizi.",
+      "filterFolder": "Filtra i nomi in questa cartella",
       "configError": "Impossibile aprire il percorso. Verifica il container, Python 3, il tipo di file e i permessi.",
+      "configTimeout": "Nessuna risposta entro {seconds} secondi. Riprova ad aprire il file o la cartella.",
       "confirmSave": "Sostituire {path} come root nel CT {vmid}?",
       "saved": "Salvato. La versione precedente si trova in {backup}.",
       "saveError": "Salvataggio non confermato. Controlla il file e i backup in /root prima di riprovare.",
+      "pbs": "Confronta con PBS",
+      "pbsCurrent": "File aperto",
+      "pbsPair": "Scegli un altro backup per confrontare il file senza modificare la bozza.",
+      "pbsEqual": "I due backup contengono lo stesso testo.",
+      "pbsHint": "Scegli uno snapshot per caricare il file come bozza. Controllala prima di confermare il salvataggio. Il container LXC resta in esecuzione.",
+      "pbsEmpty": "Nessun backup PBS compatibile per questo LXC.",
+      "pbsError": "Impossibile leggere il backup. Verifica l’accesso a PBS, l’identità del container LXC e il percorso del file nell’archivio della radice.",
+      "pbsSame": "Il file corrisponde alla versione aperta.",
       "copyHint": "Puoi modificare fino alle prime 200 righe senza filtri. Il container LXC rimane invariato. Scarica la copia prima di uscire.",
+      "explorer": "Esplora file LXC",
+      "choose": "Scegli un LXC in esecuzione",
+      "refreshGuests": "Aggiorna container",
+      "noContainers": "Nessun LXC in esecuzione.",
+      "pageHint": "Scegli un container per visualizzare i file e i registri disponibili. Chiudi le schede dell’editor prima di cambiare container.",
+      "inventoryError": "Impossibile caricare l’elenco dei container.",
+      "goLine": "Vai alla riga",
       "exact": "Cerca testo esatto",
       "with": "Sostituisci con",
       "replaceOne": "Sostituisci selezione",
@@ -1527,6 +1585,7 @@
       "download": "Scarica le righe visibili",
       "noLines": "Nessuna riga da mostrare.",
       "first": "Al massimo le prime 200 righe",
+      "confirmExport": "Scaricare le voci visibili del registro in formato JSON? Prima di condividere il file, verifica che non contenga dati sensibili.",
       "journal": "Registro di sistema · al massimo le ultime 200 voci",
       "last": "Al massimo le ultime 200 righe"
     },
@@ -1581,7 +1640,14 @@
       "comparePairHint": "Confronta questo backup con le impostazioni attuali o con un altro backup. Il confronto riguarda solo alcune impostazioni di Proxmox ed esclude i file e il contenuto dei dischi.",
       "compareSame": "Nessuna differenza tra le impostazioni confrontate.",
       "compareChanged": "La selezione è cambiata o appartiene a un’altra macchina. Aggiorna l’elenco e riprova.",
+      "fileHistory": "Verifica le date in /etc",
+      "fileHint": "Richiede un LXC Debian o Ubuntu non privilegiato in esecuzione con Python 3. Mostra fino a 100 file .conf, .cfg, .ini e .toml di root sul filesystem principale modificati dopo questo backup. Controlla solo le date. Non rileva le eliminazioni o le modifiche che conservano la data.",
+      "fileError": "Impossibile controllare /etc. Verifica il backup, il tipo e lo stato del LXC e la presenza di Python 3.",
+      "fileEmpty": "Nessuna data più recente tra i file controllati.",
+      "fileLimit": "Risultati parziali. È stato raggiunto un limite o sono state ignorate alcune voci.",
       "packageHistory": "Leggi le modifiche ai pacchetti",
+      "vmPackageHint": "Su una VM Debian o Ubuntu in esecuzione, usa QEMU Guest Agent per leggere da dpkg.log fino alle ultime 200 operazioni sui pacchetti successive a questo backup. Il registro può essere incompleto.",
+      "vmPackageError": "Cronologia non disponibile. Controlla che il backup appartenga a questa VM, che dpkg.log sia leggibile e che QEMU Guest Agent consenta guest-exec.",
       "packageHint": "Su un LXC Debian o Ubuntu in esecuzione, leggi da dpkg.log fino alle ultime 200 operazioni sui pacchetti successive a questo backup. Il registro può essere incompleto.",
       "packageError": "Cronologia non disponibile. Controlla il tipo di LXC, l’identità del backup e la disponibilità del registro.",
       "packageEmpty": "Il file dpkg.log attuale non contiene operazioni sui pacchetti successive a questo backup.",
@@ -1804,6 +1870,7 @@
       "guestChanged": "Il guest è stato spostato o modificato. Chiudi i dettagli e riaprili dall'elenco.",
       "denied": "Non hai l'autorizzazione per leggere questi dati del firewall.",
       "readError": "Impossibile leggere i dati del firewall da Proxmox.",
+      "readTimeout": "Tempo scaduto durante la lettura dei dati del firewall. Fai clic su «Aggiorna» per riprovare.",
       "stale": "È visualizzata l'ultima lettura riuscita.",
       "configurationHint": "La copertura riflette le impostazioni Proxmox e il servizio del nodo. Un test di rete verifica il filtraggio dei pacchetti.",
       "cluster": "Firewall nel cluster",
@@ -1973,6 +2040,8 @@
       "snapshotsNote": "Snapshot di questo container in Proxmox: {names}. Aggiorna e Modifica sostituiscono il container: elencano questi snapshot e li rimuovono solo con il tuo consenso, dopo il backup dell'operazione. Gli aggiornamenti pianificati saltano questa applicazione.",
       "incompleteNote": "L'installazione di questa applicazione non è stata completata; il suo container è stato conservato. Può essere rimosso.",
       "incompleteCheckNote": "L'installazione si è interrotta perché l'applicazione non ha risposto in tempo. Il container è stato conservato. Scegli «Verifica di nuovo»: l'installazione si completa quando l'applicazione risponde.",
+      "registrationNote": "L'applicazione è installata e i suoi container sono conservati, ma l'installazione è terminata prima di salvarne i dati di registrazione. Completa la registrazione per gestirla e aggiornarla; nessun container viene modificato.",
+      "finishRegistration": "Completa la registrazione",
       "checkAgain": "Verifica di nuovo",
       "remove": "Rimuovi",
       "terminalTitleCheck": "Verifica di nuovo l'installazione OCI"
@@ -2142,8 +2211,10 @@
       "noOsUpdatesPending": "Nessun aggiornamento del sistema operativo in sospeso",
       "securityUpdateAria": "Aggiornamento di sicurezza",
       "packagePendingLabel": "pacchetto in sospeso",
+      "packagePendingLabelFew": "pacchetti in sospeso",
       "packagesPendingLabel": "pacchetti in sospeso",
       "securityUpdateLabel": "aggiornamento di sicurezza",
+      "securityUpdateLabelFew": "aggiornamenti di sicurezza",
       "securityUpdatesLabel": "aggiornamenti di sicurezza",
       "applicationDefaultName": "Applicazione",
       "installedLabel": "installato",
@@ -2182,6 +2253,7 @@
       "tailscaleAvailable": "Tailscale v{version} disponibile",
       "updateToVersion": "Aggiorna a v{version}",
       "otherPackagePending": "+{count} altro pacchetto in sospeso nel container",
+      "otherPackagePendingFew": "+{count} altri pacchetti in sospeso nel container",
       "otherPackagesPending": "+{count} altri pacchetti in sospeso nel container",
       "noManagedUpdateInfo": "Nessuna informazione di aggiornamento ancora: controlla da Sicurezza → Secure Gateway.",
       "ociTitle": "Container da immagine OCI",
@@ -3064,6 +3136,12 @@
         "node_disconnect": "Contatto con un nodo perso",
         "node_reconnect": "Contatto con un nodo ripristinato",
         "system_startup": "Rapporto avvio sistema",
+        "ups_onbatt": "UPS alimentato a batteria",
+        "ups_online": "UPS di nuovo alimentato dalla rete",
+        "ups_lowbatt": "Batteria UPS scarica",
+        "ups_commbad": "Comunicazione con UPS persa",
+        "ups_replbatt": "Batteria UPS da sostituire",
+        "ups_fsd": "Spegnimento forzato segnalato da UPS",
         "system_shutdown": "Spegnimento sistema",
         "system_reboot": "Riavvio sistema",
         "system_restore_completed": "Ripristino host completato",
@@ -3098,6 +3176,9 @@
         "secure_gateway_update_available": "Aggiornamento Secure Gateway disponibile",
         "nvidia_driver_update_available": "Aggiornamento driver NVIDIA disponibile",
         "coral_driver_update_available": "Aggiornamento driver Coral TPU disponibile",
+        "oci_queue_started": "Coda OCI avviata",
+        "oci_queue_completed": "App OCI in coda installata",
+        "oci_queue_failed": "Installazione di un’app OCI in coda non riuscita",
         "oci_update_completed": "App OCI aggiornata",
         "oci_update_failed": "Aggiornamento app OCI non riuscito",
         "oci_recreate_completed": "App OCI ricreata",
@@ -4087,6 +4168,7 @@
       "rulesOne": "Regole: {count}",
       "backendUnusableTitle": "Il firewall non può applicare regole con questo kernel",
       "backendUnusableDescription": "Il firewall è configurato per usare la variante legacy di {tools}, che il kernel in esecuzione non supporta. Le regole vengono salvate ma non applicate. Installa proxmox-firewall e abilita nftables nelle opzioni del firewall dell'host, oppure seleziona le varianti -nft per iptables, ip6tables ed ebtables.",
+      "hostNeedsCluster": "Abilitato, ma le sue regole non vengono applicate finché il firewall del cluster è disabilitato.",
       "enabledNotApplied": "Abilitato, ma con questo kernel non viene applicata alcuna regola."
     },
     "fail2ban": {
@@ -4742,6 +4824,7 @@
     "errors": {
       "connectFailed": "Impossibile connettersi al server.",
       "loadFailed": "Impossibile caricare i log. Riprova.",
+      "notificationsFailed": "Impossibile caricare le notifiche. Riprova.",
       "eventsFailed": "Impossibile caricare gli eventi di Proxmox. I log di sistema vengono mostrati senza di essi."
     },
     "cards": {
@@ -4833,7 +4916,10 @@
     "backups": {
       "vm": "Backup VM",
       "lxc": "Backup LXC",
-      "totalSize": "Dimensione totale"
+      "totalSize": "Dimensione totale",
+      "mixedSize": "Dimensione degli archivi + dimensione logica dei backup PBS",
+      "partial": "L’elenco dei backup è incompleto.",
+      "unavailable": "Impossibile caricare i backup."
     },
     "modals": {
       "logTitle": "Dettagli log",
@@ -7325,6 +7411,11 @@
     "customLinkBindingHelp": "Associa questo collegamento a una VM o a un CT per aggiungerne ID e nome alla scheda e accedere al guest con un clic."
   },
   "audit": {
+    "batch": {
+      "title": "Fail2ban su più LXC",
+      "notice": "Verifica prima lo stato. La richiesta di installazione sarà inviata solo agli LXC elencati alla conferma.",
+      "readOnly": "Sola lettura. Le modifiche richiedono un LXC non privilegiato."
+    },
     "tools": {
       "title": "Strumenti LXC",
       "notice": "Gli amministratori autenticati possono verificare ogni LXC Debian o Ubuntu separatamente. Solo le azioni confermate apportano modifiche. Aggiorna ogni riga per vedere i risultati attuali. Le modifiche richiedono un container LXC non privilegiato con systemd.",
@@ -7334,6 +7425,12 @@
       "enable": "Attiva il timer di Lynis",
       "disable": "Disattiva il timer di Lynis",
       "schedule": "La modifica di lynis.timer vale subito e all’avvio. La pianificazione è definita nel container. Disattivare il timer non interrompe le analisi in corso.",
+      "scan": "Esegui Lynis ora",
+      "scanHint": "Avvia lynis.service una sola volta senza modificarne il timer. L’analisi può richiedere diversi minuti e sostituisce il report locale.",
+      "scanning": "Analisi in corso",
+      "idle": "In attesa",
+      "noService": "Servizio Lynis non disponibile",
+      "scanFailed": "Controlla journalctl -u lynis.service nel container LXC.",
       "active": "Attivo e abilitato",
       "inactive": "Inattivo e disabilitato",
       "partial": "Verifica le impostazioni di avvio",
@@ -7512,6 +7609,11 @@
         "lxcLynisMissing": "Nessun rapporto Lynis trovato",
         "lxcLynisOld": "Il rapporto Lynis è obsoleto",
         "lxcLynisUnknown": "Impossibile verificare il rapporto Lynis",
+        "vmMissingShutdown": "Avvio registrato senza segnale di arresto",
+        "vmShutdownUnknown": "Avvio precedente non disponibile",
+        "vmTlsExpired": "TLS scaduto · {date}",
+        "vmTlsSoon": "TLS in scadenza entro 30 giorni · {date}",
+        "vmTlsUnknown": "Scadenza TLS sconosciuta",
         "lxcOomKilled": "Un processo è stato terminato per memoria insufficiente",
         "lxcOomUnknown": "Impossibile leggere il contatore dei processi terminati per memoria insufficiente",
         "lxcStopped": "Container arrestato. Non valutato.",
@@ -7523,8 +7625,8 @@
         "thinDataPressure": "Dati scritti vicini alla capacità del pool",
         "thinMetadataPressure": "Metadati quasi pieni, il che rende il pool di sola lettura",
         "unitFailed": "systemd ha smesso di ritentare l’avvio",
-        "verificationFailedOnly": "La verifica ha letto la copia più recente e non era integra; nessun’altra copia di questo guest è stata verificata",
-        "verificationFailedWithFallback": "La verifica ha letto la copia più recente e non era integra; una copia precedente è stata verificata",
+        "verificationFailedOnly": "Il backup più recente non ha superato la verifica. Su questo storage non risulta alcun backup precedente verificato della stessa VM o dello stesso container LXC.",
+        "verificationFailedWithFallback": "Il backup più recente non ha superato la verifica. Un backup precedente su questo storage ha superato la verifica.",
         "verificationNotRun": "Nessuna attività di verifica ha riletto questa copia"
       },
       "fail2banJails": "Jail",
@@ -7540,7 +7642,7 @@
     "running": "Valutazione in corso…",
     "lastRun": "Ultima valutazione: {when}",
     "stale": "{days} giorni fa",
-    "unverifiedChecks": "Non effettuate: {checks}. Le evidenze di ciascuna indicano cosa non è stato possibile leggere.",
+    "unverifiedChecks": "Controlli incompleti o non verificati · {checks}",
     "affectedCount": "Elementi interessati: {count}",
     "reviewOn": "Da rivedere il: {when}",
     "reviewDue": "Da rivedere — la decisione resta valida",
@@ -7643,7 +7745,7 @@
           "title": "Verifica backup",
           "rationale": "Il risultato registrato da Proxmox Backup Server per la copia più recente di ogni guest e l’eventuale verifica di una copia precedente dello stesso guest. La verifica rilegge una copia archiviata; non è un ripristino.",
           "summary": {
-            "allVerified": "La copia più recente di tutti i {total} guest è stata verificata integra",
+            "allVerified": "{total} copie più recenti su {total} sono state verificate integre",
             "failed": "{failed} copie più recenti non hanno superato la verifica, su {total} esaminate",
             "notVerified": "{pending} copie più recenti su {total} non sono state verificate",
             "evaluationFailed": "Non è stato possibile leggere lo stato di verifica"
@@ -7899,6 +8001,14 @@
             "evaluationFailed": "Non è stato possibile valutare il controllo"
           }
         },
+        "vm_empty_passwords": {
+          "title": "Password vuote nelle VM",
+          "rationale": "Conta gli account contrassegnati con NP da passwd nella VM. Esclude le password bloccate. Non mostra i nomi degli account e non tenta alcun accesso.",
+          "summary": {
+            "result": "VM {selected} · Totale con password vuote {found} · Nessun risultato nelle VM {none} · Non verificate {unread}",
+            "evaluationFailed": "Non è stato possibile valutare il controllo"
+          }
+        },
         "vm_wildcard_tcp": {
           "title": "Servizi TCP in ascolto su tutte le interfacce delle VM",
           "rationale": "Controlla i socket TCP locali con ss. L’ascolto su tutte le interfacce non garantisce l’accesso dall’esterno. Gli indirizzi e le porte non vengono salvati.",
@@ -7971,6 +8081,22 @@
             "evaluationFailed": "Non è stato possibile valutare il controllo"
           }
         },
+        "vm_ssh_root": {
+          "title": "Accesso SSH come root nelle VM",
+          "rationale": "Legge il valore globale di PermitRootLogin con sshd -T se è installato il server OpenSSH. L’accesso dipende anche dai blocchi Match, dai metodi di autenticazione e dallo stato del servizio.",
+          "summary": {
+            "result": "VM {selected} · Sì (totale) {found} · Limitato {restricted} · No {disabled} · Pacchetto assente {absent} · Non verificato (totale) {unread}",
+            "evaluationFailed": "Non è stato possibile valutare il controllo"
+          }
+        },
+        "vm_ssh_failures": {
+          "title": "Messaggi di autenticazione SSH non riuscita nelle VM",
+          "rationale": "Esamina fino a 200 delle voci più recenti del registro con l’etichetta OpenSSH dall’ultimo avvio, limitandosi alle ultime 24 ore. L’etichetta non conferma l’origine. Un singolo messaggio di errore non dimostra che ci sia stato un attacco.",
+          "summary": {
+            "result": "VM {selected} · VM con messaggi di errore {found} · VMID (messaggi/voci esaminate) {counts} · VM con risultato parziale o non verificato {unread}",
+            "evaluationFailed": "Non è stato possibile valutare il controllo"
+          }
+        },
         "vm_lynis_report": {
           "title": "Rapporti Lynis nelle VM",
           "rationale": "Vengono mostrati l’indice di sicurezza, il numero di avvisi e l’età del rapporto. Si applica lo stesso limite di età dell’host. Senza rapporti il controllo non si applica.",
@@ -7984,6 +8110,30 @@
           "rationale": "Vengono mostrati l’indice di sicurezza, il numero di avvisi e l’età del rapporto. Si applica lo stesso limite di età dell’host. Senza rapporti il controllo non si applica.",
           "summary": {
             "result": "LXC {selected} · Indice/avvisi/età in giorni per LXC {reports} · LXC con avvisi recenti {found} · Non verificati {unread}",
+            "evaluationFailed": "Non è stato possibile valutare il controllo"
+          }
+        },
+        "vm_previous_shutdown": {
+          "title": "Ultimo arresto delle VM",
+          "rationale": "Cerca nel registro systemd del precedente avvio il segnale di arresto. Può mancare se il registro è incompleto. Conferma solo l’inizio dell’arresto.",
+          "summary": {
+            "result": "VM {selected} · Da controllare {found} · Non verificate {unread}",
+            "evaluationFailed": "Non è stato possibile valutare il controllo"
+          }
+        },
+        "vm_tls": {
+          "title": "Scadenza TLS nelle VM",
+          "rationale": "Facoltativo per ogni VM. Controlla se il certificato predefinito su 127.0.0.1:443 scade entro 30 giorni, senza verificare l’attendibilità o i siti con nome.",
+          "summary": {
+            "result": "VM {selected} · Da controllare {found} · Non verificate {unread}",
+            "evaluationFailed": "Non è stato possibile valutare il controllo"
+          }
+        },
+        "vm_oom_kills": {
+          "title": "Processi terminati per memoria insufficiente nelle VM",
+          "rationale": "Verifica se il kernel ha terminato processi per memoria insufficiente dall’avvio della VM. L’agente della VM legge il contatore oom_kill in /proc/vmstat. Un valore positivo non indica quando è successo o se la memoria è ancora insufficiente.",
+          "summary": {
+            "result": "VM {selected} · Con processi terminati per memoria insufficiente {found} · Non verificate {unread}",
             "evaluationFailed": "Non è stato possibile valutare il controllo"
           }
         },
@@ -8647,6 +8797,7 @@
       "started": "Avvio stimato il {date}",
       "vzstart": "Attività di avvio PVE",
       "vzreboot": "Attività di riavvio PVE",
+      "journalNoStop": "Manca il marcatore di arresto del journal nella sessione precedente. Può succedere anche dopo un arresto forzato.",
       "nodeBoot": "Host riavviato",
       "note": "Il contatore OOM riguarda il cgroup attuale. Le modifiche sono riferite allo stesso VMID nella verifica di riferimento. La coincidenza con un’attività non dimostra la causa dell’avvio."
     },
@@ -8691,7 +8842,10 @@
       "lynisOpt": "Leggi il rapporto Lynis esistente nella VM {id} senza avviare Lynis",
       "run": "Valuta con i controlli sulle VM",
       "title": "Controlli delle VM",
-      "description": "Solo per questa valutazione, sulle VM Linux selezionate il guest agent di QEMU legge /etc/os-release per verificare il supporto standard di Debian e Ubuntu e interroga systemd sui servizi in errore e sui riavvii automatici ripetuti. Se mancano dati, il relativo controllo resta non verificato.",
+      "description": "Solo per questa valutazione, sulle VM Linux selezionate il guest agent di QEMU legge /etc/os-release per verificare il supporto standard di Debian e Ubuntu e interroga systemd sui servizi in errore e sui riavvii automatici ripetuti. Se mancano dati, il relativo controllo resta non verificato. Verifica se il kernel ha terminato processi per memoria insufficiente dall’avvio della VM. Cerca nel registro systemd del precedente avvio il segnale di arresto. Può mancare se il registro è incompleto. Conferma solo l’inizio dell’arresto.",
+      "tlsOpt": "Verifica il certificato TLS predefinito di 127.0.0.1:443 nella VM {id}",
+      "sshRootOpt": "Verifica l’impostazione globale per l’accesso SSH come root sulla VM {id} (Debian o Ubuntu)",
+      "sshFailuresOpt": "Conta i messaggi di autenticazione SSH non riuscita nel registro della VM {id} (Debian o Ubuntu)",
       "select": "Seleziona fino a {limit} VM",
       "empty": "Nessuna VM Linux in esecuzione con guest agent abilitato su questo nodo.",
       "unavailable": "Impossibile caricare l’elenco delle VM."
@@ -8763,6 +8917,21 @@
           "title": "{hostname}: aggiornamento LXC {ct_name} ({vmid}): {result}",
           "body": "{details}",
           "label": "Aggiornamento LXC applicato"
+        },
+        "oci_queue_started": {
+          "title": "{hostname} · Coda OCI avviata",
+          "body": "{app_name}",
+          "label": "Coda OCI avviata"
+        },
+        "oci_queue_completed": {
+          "title": "{hostname} · App OCI in coda installata",
+          "body": "{app_name}",
+          "label": "App OCI in coda installata"
+        },
+        "oci_queue_failed": {
+          "title": "{hostname} · Installazione di un’app OCI in coda non riuscita",
+          "body": "{app_name}",
+          "label": "Installazione di un’app OCI in coda non riuscita"
         },
         "oci_update_completed": {
           "title": "{hostname}: aggiornamento di {app_name} completato",
@@ -9058,6 +9227,36 @@
           "title": "{hostname}: {reason}",
           "body": "{summary}",
           "label": "Report avvio sistema"
+        },
+        "ups_onbatt": {
+          "title": "{hostname}: UPS alimentato a batteria",
+          "body": "Dispositivo · {ups}{battery}",
+          "label": "UPS alimentato a batteria"
+        },
+        "ups_online": {
+          "title": "{hostname}: UPS di nuovo alimentato dalla rete",
+          "body": "Dispositivo · {ups}{battery}",
+          "label": "UPS di nuovo alimentato dalla rete"
+        },
+        "ups_lowbatt": {
+          "title": "{hostname}: Batteria UPS scarica",
+          "body": "Dispositivo · {ups}{battery}",
+          "label": "Batteria UPS scarica"
+        },
+        "ups_commbad": {
+          "title": "{hostname}: Comunicazione con UPS persa",
+          "body": "Dispositivo · {ups}{battery}",
+          "label": "Comunicazione con UPS persa"
+        },
+        "ups_replbatt": {
+          "title": "{hostname}: Batteria UPS da sostituire",
+          "body": "Dispositivo · {ups}{battery}",
+          "label": "Batteria UPS da sostituire"
+        },
+        "ups_fsd": {
+          "title": "{hostname}: Spegnimento forzato segnalato da UPS",
+          "body": "Dispositivo · {ups}{battery}",
+          "label": "Spegnimento forzato segnalato da UPS"
         },
         "system_shutdown": {
           "title": "{hostname}: sistema in spegnimento",
@@ -9516,6 +9715,10 @@
       "temperature": {
         "sampleSpan": "Intervallo dei campioni sopra soglia: {duration}."
       },
+      "ups": {
+        "charge": "Carica della batteria: {percent}%",
+        "runtime": "Autonomia stimata: {minutes} min"
+      },
       "backup": {
         "unconfirmedTitle": "{hostname}: esito backup non confermato",
         "confirmedTitle": "{hostname}: backup completato",
@@ -9720,6 +9923,7 @@
     "moreDatastores": "Altri datastore: +{count}",
     "estimatedFull": "Esaurimento previsto dello spazio",
     "estimatedFullUnknown": "dati non ancora sufficienti",
+    "lastGcDedup": "Deduplicazione (ultima GC)",
     "duration": "Durata",
     "noJobs": "non è configurata alcuna pianificazione di sincronizzazione, verifica o eliminazione.",
     "errors": {
@@ -9802,6 +10006,38 @@
     "datastoreType": "Datastore"
   },
   "monitorLinks": {
+    "openMonitor": "Apri Monitor",
+    "readers": "Consenti anche agli utenti autenticati di consultare le sezioni autorizzate",
+    "pairing": "Abbina Monitor",
+    "share": "Condividi i dati con tutti gli amministratori dell’altro Monitor. Scegli un nome univoco per il permesso.",
+    "scopeLabel": "Dati condivisi",
+    "metrics": "Metriche del nodo",
+    "inventory": "Inventario di VM e LXC",
+    "both": "Entrambi",
+    "issue": "Crea codice",
+    "once": "Mostrato una sola volta. Invia il codice in privato all’altro amministratore. Scade tra 5 minuti.",
+    "pending": "In attesa",
+    "revoke": "Revoca",
+    "confirmRevoke": "Revocare l’accesso in lettura di {name}?",
+    "receive": "Per leggere i dati di un altro Monitor, root deve prima autorizzarlo in /etc/proxmenux/infrastructure.json. Poi sceglilo qui e inserisci il suo codice.",
+    "target": "Scegli Monitor",
+    "code": "Codice di abbinamento",
+    "pair": "Abbina",
+    "unlink": "Scollega",
+    "confirmUnlink": "Interrompere la lettura da {name}? Revoca separatamente l’accesso sul Monitor remoto.",
+    "pairFailed": "Modifica non confermata. Aggiorna e verifica l’accesso prima di riprovare.",
+    "infrastructure": "Infrastruttura",
+    "scope": "Cluster PVE locale e nodi indipendenti autorizzati esplicitamente. OCI indica un tag.",
+    "sourceLabel": "Origine dei dati dell’infrastruttura",
+    "allSources": "Tutte le origini",
+    "localPve": "PVE locale",
+    "sourceUnavailable": "Origine non disponibile",
+    "reporting": "Monitor remoti che rispondono",
+    "searchInventory": "Cerca per nodo, nome, tipo o ID",
+    "readAt": "Dati letti: {time}",
+    "incomplete": "Inventario incompleto",
+    "noMatches": "Nessun risultato",
+    "onlineCount": "Online",
     "groups": {
       "cluster": "Cluster",
       "standalone": "Nodi autonomi",
@@ -9837,7 +10073,7 @@
     "knownBody": "{name} collega questi monitor. Scegli quelli da aggiungere a questo monitor.",
     "addSelected": "Aggiungi selezionati",
     "pbsWebInterface": "Interfaccia web di PBS",
-    "changeAddress": "Cambia indirizzo",
+    "changeAddress": "Modifica nodo",
     "cancel": "Annulla",
     "errors": {
       "addressRequired": "Inserisci l'indirizzo del Monitor.",
@@ -9912,6 +10148,13 @@
       },
       "app_watch": {
         "adopted": "Registrazioni delle app riprese dal container"
+      },
+      "monitor": {
+        "issue": "Codice di abbinamento del Monitor creato",
+        "pair": "Monitor abbinato",
+        "revoke": "Accesso del Monitor revocato",
+        "unlink": "Monitor scollegato",
+        "redeem": "Codice di abbinamento del Monitor usato"
       }
     },
     "methods": {
@@ -9928,7 +10171,10 @@
     },
     "scopes": {
       "read_only": "sola lettura",
-      "full_admin": "accesso completo"
+      "full_admin": "accesso completo",
+      "metrics": "Metriche del nodo",
+      "inventory": "Inventario di VM e LXC",
+      "both": "Entrambi"
     },
     "permissions": {
       "admin": "amministrare",

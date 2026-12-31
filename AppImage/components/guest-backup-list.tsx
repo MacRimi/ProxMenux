@@ -9,7 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { OptionSelect } from "./option-select"
 import { useT } from "@/lib/i18n/provider"
 import { useAccess } from "../lib/access"
-import { packageHistory, type PackageEvent, compareGuestBackup, deleteGuestBackups, type BackupChanges, type GuestBackup } from "../lib/guest-backup-archives"
+import { changedFiles, type FileHistory, packageHistory, type PackageEvent, compareGuestBackup, deleteGuestBackups, type BackupChanges, type GuestBackup } from "../lib/guest-backup-archives"
 
 function ComparisonResult({ vmid, backup, target }: { vmid: number; backup: GuestBackup; target?: GuestBackup }) {
   const t = useT()
@@ -53,9 +53,10 @@ function backupOption(item: GuestBackup) {
 
 // Opening Compare must not read anything inside the LXC. A new selection,
 // closing the dialog or losing file access discards the previous result.
-function PackageHistory({ vmid, backup }: { vmid: number; backup: GuestBackup }) {
+function GuestHistory({ vmid, backup, files }: { vmid: number; backup: GuestBackup; files?: boolean }) {
   const t = useT()
-  const [events, setEvents] = useState<PackageEvent[]>()
+  const vm = backup.type === "qemu"
+  const [result, setResult] = useState<PackageEvent[] | FileHistory>()
   const [state, setState] = useState<"idle" | "loading" | "error">("idle")
   const request = useRef<AbortController | null>(null)
   useEffect(() => () => { request.current?.abort(); request.current = null }, [])
@@ -63,13 +64,13 @@ function PackageHistory({ vmid, backup }: { vmid: number; backup: GuestBackup })
     if (request.current) return
     const controller = new AbortController()
     request.current = controller
-    setEvents(undefined)
+    setResult(undefined)
     setState("loading")
     const timer = window.setTimeout(() => controller.abort(), 60_000)
     try {
-      const rows = await packageHistory(vmid, backup, controller.signal)
+      const rows = await (files ? changedFiles : packageHistory)(vmid, backup, controller.signal)
       if (request.current === controller) {
-        setEvents(rows)
+        setResult(rows)
         setState("idle")
       }
     } catch {
@@ -80,17 +81,21 @@ function PackageHistory({ vmid, backup }: { vmid: number; backup: GuestBackup })
     }
   }
   return <section className="space-y-2 border-t pt-3 text-sm">
-    <p className="text-muted-foreground">{t("vmLxc.backups.packageHint")}</p>
+    <p className="text-muted-foreground">{t(files ? "vmLxc.backups.fileHint" : vm ? "vmLxc.backups.vmPackageHint" : "vmLxc.backups.packageHint")}</p>
     <Button size="sm" variant="outline" disabled={state === "loading"} onClick={load}>
       {state === "loading" && <Loader2 className="mr-1 h-3 w-3 animate-spin" />}
-      {t("vmLxc.backups.packageHistory")}
+      {t(files ? "vmLxc.backups.fileHistory" : "vmLxc.backups.packageHistory")}
     </Button>
-    {state === "error" && <p role="alert" className="text-destructive">{t("vmLxc.backups.packageError")}</p>}
-    {events && (events.length === 0
-      ? <p role="status">{t("vmLxc.backups.packageEmpty")}</p>
+    {state === "error" && <p role="alert" className="text-destructive">{t(files ? "vmLxc.backups.fileError" : vm ? "vmLxc.backups.vmPackageError" : "vmLxc.backups.packageError")}</p>}
+    {result && !Array.isArray(result) && result.limited &&
+      <p role="status" className="text-amber-700 dark:text-amber-400">{t("vmLxc.backups.fileLimit")}</p>}
+    {result && ((Array.isArray(result) ? result : result.files).length === 0
+      ? <p role="status">{t(files ? "vmLxc.backups.fileEmpty" : "vmLxc.backups.packageEmpty")}</p>
       : <ol className="max-h-56 overflow-y-auto font-mono text-xs break-all" aria-live="polite">
-          {events.map((event, index) => <li key={index} className="py-1">
+          {Array.isArray(result) ? result.map((event, index) => <li key={index} className="py-1">
             <time className="text-muted-foreground">{event.time}</time> {event.action} <strong>{event.package}</strong>
+          </li>) : result.files.map(file => <li key={file.path} className="py-1">
+            <time className="text-muted-foreground">{new Date(file.modified * 1000).toISOString()}</time> {file.path}
           </li>)}
         </ol>)}
   </section>
@@ -134,8 +139,11 @@ function BackupComparison({ vmid, backups, disabled, canReadFiles }: {
         </div>}
         <ComparisonResult key={JSON.stringify([vmid, selection.from, selection.to])}
           vmid={vmid} backup={backup} target={target} />
-        {canReadFiles && !target && backup.type === "lxc" &&
-          <PackageHistory key={JSON.stringify([vmid, backup.volid, backup.timestamp])} vmid={vmid} backup={backup} />}
+        {canReadFiles && !target &&
+          <div className="space-y-3" key={JSON.stringify([vmid, backup.volid, backup.timestamp])}>
+            <GuestHistory vmid={vmid} backup={backup} />
+            {backup.type === "lxc" && <GuestHistory vmid={vmid} backup={backup} files />}
+          </div>}
       </>}
     </DialogContent>
   </Dialog>

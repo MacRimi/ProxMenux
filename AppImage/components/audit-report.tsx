@@ -337,6 +337,11 @@ export function AuditReport() {
   // that could not be evaluated has nothing to act on either.
   const nextStepOf = (f: Finding) => {
     if (f.classification === "not_applicable") return null
+    // A partial assessment can still contain verified results. Let the per-guest
+    // results explain them without declaring success or dismissing the evidence.
+    if ((f.check_id === "guests.lxc_ssh_failures" || f.check_id === "guests.vm_ssh_failures"
+          || f.check_id === "guests.vm_ssh_root")
+        && typeof f.summary_params?.found === "number" && (f.incomplete || f.summary_params.found > 0)) return null
     if (f.classification === "unverified" || f.incomplete) return t("audit.couldNotEvaluate")
     if (f.classification !== "critical" && f.classification !== "warning") {
       return t("audit.noActionNeeded")

@@ -130,6 +130,7 @@ _READING = {
     "/api/vms/<int:vmid>/backups/delete-status": "backup",
     "/api/vms/<int:vmid>/backups/compare": "backup",
     "/api/vms/<int:vmid>/backups/packages": "admin",
+    "/api/vms/<int:vmid>/backups/changed-files": "admin",
     # What an application prints may include its passwords, or a login link.
     "/api/lxc/<int:vmid>/files": "admin",
     "/api/qemu/<int:vmid>/journal": "admin",
@@ -154,6 +155,7 @@ _AREA = {
     "/api/platform": BASE,
     "/api/system": BASE,
     "/api/monitor-links": BASE,
+    "/api/monitor-links/infrastructure": ("node", "guests"),
     # Each plugin tab is filtered by the area of its plugin.
     "/api/plugins/pages/": BASE,
     "/api/plugins/blocks/": BASE,
@@ -262,6 +264,7 @@ _ACTION = {
     "/api/vms/<int:vmid>/": "guests",
     "/api/lxc/<int:vmid>/": "guests",
     "/api/lxc/<int:vmid>/config-files": "admin",
+    "/api/lxc/<int:vmid>/log-files": "admin",
     # Restoring the mark rewrites the Notes, as editing them does.
     "/api/lxc/<int:vmid>/oci-mark": "guests",
     "/api/oci/installed/": "guests",

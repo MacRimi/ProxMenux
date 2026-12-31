@@ -39,12 +39,30 @@ export interface PackageEvent { time: string; action: string; package: string }
 
 export async function packageHistory(vmid: number, backup: GuestBackup, signal: AbortSignal) {
   const query = new URLSearchParams({ storage: backup.storage, volid: backup.volid })
+  if (backup.type === "qemu") query.set("kind", "qemu")
   const data = await fetchApi<{ timestamp: number; events: PackageEvent[] }>(
     `/api/vms/${vmid}/backups/packages?${query}`, { signal })
   if (data.timestamp !== backup.timestamp || !Array.isArray(data.events) || data.events.length > 200 ||
       data.events.some(event => !event || typeof event.time !== "string" || typeof event.package !== "string" ||
         !["install", "upgrade", "remove", "purge"].includes(event.action))) throw new Error("historyUnavailable")
   return data.events
+}
+
+export interface FileHistory {
+  timestamp: number
+  limited: boolean
+  files: { path: string; modified: number }[]
+}
+
+export async function changedFiles(vmid: number, backup: GuestBackup, signal: AbortSignal) {
+  const query = new URLSearchParams({ storage: backup.storage, volid: backup.volid })
+  const data = await fetchApi<FileHistory>(`/api/vms/${vmid}/backups/changed-files?${query}`, { signal })
+  if (data.timestamp !== backup.timestamp || typeof data.limited !== "boolean" ||
+      !Array.isArray(data.files) || data.files.length > 100 ||
+      data.files.some(item => !item || typeof item.path !== "string" || !item.path.startsWith("/etc/") ||
+        !Number.isSafeInteger(item.modified) || item.modified <= backup.timestamp ||
+        !Number.isFinite(new Date(item.modified * 1000).getTime()))) throw new Error("historyUnavailable")
+  return data
 }
 
 export interface BackupDeletionResult {

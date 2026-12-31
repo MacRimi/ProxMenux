@@ -7548,6 +7548,38 @@
       "added": "2026-09-22"
     },
     {
+      "id": "hwencoderx",
+      "provider": "MacRimi",
+      "template_family": "curated-profile",
+      "title": "HWEncoderX",
+      "repository": "https://github.com/MacRimi/HWEncoderX",
+      "description": "GPU video encoding with perceptual quality control",
+      "website": "https://macrimi.github.io/HWEncoderX/en/",
+      "icon": "https://raw.githubusercontent.com/MacRimi/HWEncoderX/602e7a5be7382ae9f8deb4cab7e0421828bb9ad7/images/logo-v4.svg",
+      "architectures": [
+        "amd64"
+      ],
+      "updated_at": "2026-12-31",
+      "main_image": "ghcr.io/macrimi/hwencoderx:latest",
+      "category": "media",
+      "category_label": "Media & Streaming",
+      "replaces_discovered_ids": [],
+      "curated_path": "catalog/curated/hwencoderx.json",
+      "template": "apps/hwencoderx.json",
+      "template_status": "generated-unvalidated",
+      "automatic_install_candidate": true,
+      "untranslated_blockers": [],
+      "requires_privileged_lxc": false,
+      "optional_privileged_lxc": false,
+      "requires_host_pid_namespace": false,
+      "requires_relaxed_confinement": false,
+      "optional_relaxed_confinement": false,
+      "requires_security_confirmation": false,
+      "hidden": false,
+      "template_id": "image-hwencoderx",
+      "added": "2026-12-31"
+    },
+    {
       "id": "icecast",
       "provider": "libretime",
       "template_family": "curated-profile",

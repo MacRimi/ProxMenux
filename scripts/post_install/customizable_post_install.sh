@@ -188,11 +188,10 @@ $(translate "Do you want to continue anyway?")" 13 70
 
 
 enable_kexec() {
-    local FUNC_VERSION="1.1"
+    local FUNC_VERSION="1.2"
     pmx_journal_context "enable_kexec" "$FUNC_VERSION"
     # description: Install kexec-tools and prepare a systemd unit plus the reboot-quick alias for fast reboots that skip BIOS/POST.
     msg_info2 "$(translate "Configuring kexec for quick reboots...")"
-    NECESSARY_REBOOT=1
 
     # Set default answers for debconf
     pmx_apply_setting "kexec-tools/load_kexec" \
@@ -208,47 +207,45 @@ enable_kexec() {
         msg_ok "$(translate "kexec-tools is already installed")"
     fi
 
-    # Create systemd service file
+    # A plain `reboot` also starts a kernel that is loaded in memory, so the
+    # unit is never enabled: only reboot-quick loads one, the newest installed.
     local service_file="/etc/systemd/system/kexec-pve.service"
-    if [ ! -f "$service_file" ]; then
-        pmx_write_file "$service_file" <<'EOF'
+    # `is-enabled` also succeeds for the unit without [Install], as "static".
+    if [[ "$(systemctl is-enabled kexec-pve.service 2>/dev/null)" == "enabled" ]] \
+            || systemctl is-active --quiet kexec-pve.service; then
+        pmx_disable_service kexec-pve.service
+        kexec -u > /dev/null 2>&1
+        msg_ok "$(translate "The kernel is no longer loaded at boot: a normal reboot starts the newest one")"
+    fi
+
+    local unit
+    unit=$(cat <<'EOF'
 [Unit]
-Description=Loading new kernel into memory
+Description=Load the newest Proxmox kernel for a quick reboot
 Documentation=man:kexec(8)
-DefaultDependencies=no
-Before=reboot.target
 RequiresMountsFor=/boot
-#Before=shutdown.target umount.target final.target
 
 [Service]
 Type=oneshot
-RemainAfterExit=yes
-ExecStart=/sbin/kexec -d -l /boot/pve/vmlinuz --initrd=/boot/pve/initrd.img --reuse-cmdline
-
-[Install]
-WantedBy=default.target
+ExecStart=/sbin/kexec -l /boot/pve/vmlinuz --initrd=/boot/pve/initrd.img --reuse-cmdline
 EOF
+)
+    if [[ "$(cat "$service_file" 2>/dev/null)" != "$unit" ]]; then
+        printf '%s\n' "$unit" | pmx_write_file "$service_file"
+        systemctl daemon-reload > /dev/null 2>&1
         msg_ok "$(translate "kexec-pve service file created")"
     else
         msg_ok "$(translate "kexec-pve service file is already configured")"
     fi
 
-    # Enable the service
-    if ! systemctl is-enabled kexec-pve.service > /dev/null 2>&1; then
-        pmx_apply_setting "kexec-pve.service enablement" \
-            "systemctl is-enabled kexec-pve.service 2>/dev/null" \
-            systemctl enable kexec-pve.service
-        msg_ok "$(translate "kexec-pve service enabled")"
-    else
-        msg_ok "$(translate "kexec-pve service is already enabled")"
-    fi
-    
     if [ ! -f /root/.bash_profile ]; then
-    pmx_write_file /root/.bash_profile < /dev/null
+        pmx_write_file /root/.bash_profile < /dev/null
     fi
-    
-    if ! grep -q "alias reboot-quick='systemctl kexec'" /root/.bash_profile; then
-        echo "alias reboot-quick='systemctl kexec'" | pmx_append_file /root/.bash_profile
+
+    local quick_alias="alias reboot-quick='systemctl start kexec-pve.service && systemctl kexec'"
+    if ! grep -qxF "$quick_alias" /root/.bash_profile; then
+        pmx_edit_file /root/.bash_profile "/^alias reboot-quick='systemctl kexec'$/d"
+        echo "$quick_alias" | pmx_append_file /root/.bash_profile
         msg_ok "$(translate "reboot-quick alias added")"
     else
         msg_ok "$(translate "reboot-quick alias is already configured")"

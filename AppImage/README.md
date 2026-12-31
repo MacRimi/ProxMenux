@@ -153,6 +153,12 @@ A separate fixed `systemctl show` request checks for failed system services on e
 
 For each selected VM, a separate unchecked option reads an existing `/var/log/lynis-report.dat` for this assessment. The same fixed Perl reader as in LXC returns only the report timestamp, hardening index and warning count. The VM needs Perl, and missing Perl or an unreadable report leaves the result unverified. If all selected reports are absent, this check is omitted. Neither this option nor the separate host scan starts Lynis in a VM.
 
+On a Debian or Ubuntu VM, **Check the global SSH root login policy** is a separate, one-run choice. A fixed Perl reader under GNU `timeout` checks the OpenSSH server package with `dpkg-query` and reads the global `PermitRootLogin` setting with `sshd -T`. Only the category returns to Monitor. A failed read leaves the check unverified. On Ubuntu with socket activation this can happen before the first SSH connection starts the service. The check neither attempts a login nor determines whether one would succeed.
+
+On Debian and Ubuntu VMs, tick **Count SSH authentication failure messages** separately for each VM you want to check. The option starts unchecked on every assessment. A fixed reader inside the VM uses Perl, GNU `timeout` and `journalctl` to count failure messages in up to 200 of the latest entries tagged as OpenSSH during the current boot, going back at most 24 hours. Only counts return to the Monitor. The journal text, usernames and addresses stay in the VM.
+
+An empty or unreadable sample leaves the result unverified. A further entry marks the sample as partial. Any failure messages found in that sample are reported as an observation. A partial sample with no matches remains unverified. The tags cannot establish the source of a message or prove an attack.
+
 ## Technology Stack
 
 - **Frontend**: Next.js 15, React 19, TypeScript
@@ -473,6 +479,7 @@ Below is a complete list of all API endpoints with descriptions and example resp
 | `/api/storage/summary` | GET | Yes | Optimized storage summary (without SMART) |
 | `/api/proxmox-storage` | GET | Yes | Proxmox storage pools information |
 | `/api/backups` | GET | Yes | List of all backup files |
+| `/api/backups?scope=guests` | GET | Yes | VM and LXC backups visible from this node. When `incomplete` is true, counts or sizes may be partial even if the list is empty. |
 
 **Example `/api/storage/summary` Response:**
 ```json
@@ -521,8 +528,11 @@ Below is a complete list of all API endpoints with descriptions and example resp
 
 System files show their first 200 lines: `/usr/lib/os-release`, `/etc/hostname`, `/etc/hosts`, `/etc/resolv.conf`, `/etc/timezone`, `/etc/debian_version`, `/etc/alpine-release`, `/etc/locale.conf` and `/etc/shells`. Logs show their last 200 lines: `/var/log/syslog`, `/var/log/messages`, `/var/log/daemon.log`, `/var/log/kern.log`, `/var/log/apk.log`, `/var/log/pacman.log`, `/var/log/apt/term.log`, `/var/log/dpkg.log`, `/var/log/apt/history.log` and the last 200 journal entries. Only sources present in the container are listed. Previews over 64 KiB are rejected. Logs can contain sensitive data.
 
+**Service logs** — Send the current `instance` from the files endpoint, `action` (`list` or `read`) and `path` as JSON. Start at `/var/log` and choose a regular `.log` file from the list. The viewer reads up to 200 lines from the last 64 KiB of UTF-8 text. It skips symbolic links, hard links and separate mounts. It cannot edit or restore logs. If a log rotates during a read, reopen the directory and select the new file.
+
 | Endpoint | Method | Auth Required | Description |
 |----------|--------|---------------|-------------|
+| `/api/lxc/<vmid>/log-files` | POST | Signed-in admin | List or read service logs on a running, unprivileged, non-OCI LXC with Python 3 |
 | `/api/vms` | GET | Yes | List of all VMs and LXC containers |
 | `/api/vms/<vmid>` | GET | Yes | Detailed configuration for specific VM/LXC |
 | `/api/vms/<vmid>/metrics` | GET | Yes | Historical metrics (RRD) for specific VM/LXC |

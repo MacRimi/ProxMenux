@@ -479,12 +479,52 @@ def _move_legacy_seccomp(project):
         pass
 
 
+def finish_registrations(project, wait=0):
+    """Register the stacks whose installation was interrupted while their
+    records were being saved. Their containers are not touched. Returns the
+    VMIDs registered."""
+    sys.path.insert(0, str(project / 'remote'))
+    import oci_instances as instances
+    if not instances.ROOT.is_dir() or not any(instances.ROOT.glob('*/stack-assembly.json')):
+        return []
+    with instances.locked(instances.ROOT, timeout=wait):
+        return instances.resume_assemblies(instances.ROOT)
+
+
+def _finish_registration(project, ui, vmid):
+    """The registration ProxMenux Monitor asks for. True when it is done;
+    None when no registration of this container was interrupted."""
+    sys.path.insert(0, str(project / 'remote'))
+    import oci_instances as instances
+    if instances.interrupted_assembly(instances.ROOT, vmid) is None:
+        return None
+    try:
+        with instances.locked(instances.ROOT, timeout=instances.OPERATION_WAIT):
+            # It can have been finished while this waited for the registry.
+            primary = instances.interrupted_assembly(instances.ROOT, vmid)
+            if primary is not None:
+                instances.resume_assembly(instances.ROOT, primary)
+    except BlockingIOError:
+        raise
+    except (OSError, ValueError, KeyError, TypeError, StopIteration, RuntimeError, subprocess.SubprocessError) as error:
+        ui.message(f"{translate('The registration of this application could not be finished; its containers were not modified.')}"
+                   f"\n\n{error}", translate('OCI management'))
+        return False
+    carry_records(project, mount_stopped=False)
+    ui.message(translate('Stack records saved; no container was reinstalled.'), translate('OCI management'))
+    return True
+
+
 def _interactive_management(project, ui):
     if os.geteuid() != 0 or not shutil.which('pct'):
         ui.message(translate('This interface runs on the Proxmox node as root. Open OCI manager Apps from the ProxMenux menu on the Proxmox host.'), translate('OCI management'))
         return
     _clean_orphans(project, ui)
     recover_automatically(project)
+    try:
+        finish_registrations(project)
+    except (OSError, ValueError):
+        pass
     _move_legacy_seccomp(project)
     offer_recovery(project, ui)
     carry_records(project, mount_stopped=False, shown=_records_unread(project),
@@ -719,11 +759,16 @@ def _manage_incomplete(project, ui, row, action=None, runner=None):
     """An installation that did not complete keeps its container, which still
     carries its mark: it can be removed, with the checks of any removal, and
     one kept when its start check ran out of time can be checked again. Only
-    a person does either. A stack child cannot complete on its own."""
+    a person does either. A stack child cannot complete on its own, but the
+    interrupted registration of its stack can be finished."""
     if runner is None and not getattr(ui, 'unattended', False) and action in (None, 'remove', 'check'):
         sys.path.insert(0, str(project / 'remote'))
         import oci_instances as instances
         token = row.get('incomplete')
+        if token and action != 'remove':
+            finished = _finish_registration(project, ui, row['vmid'])
+            if finished is not None:
+                return finished
         resumable = not token and instances.resume_state(instances.ROOT, row['vmid']) is not None
         if action is None:
             options = [('check', translate('Check again: whether the application answers now, and finish the installation'))] \
@@ -1402,15 +1447,50 @@ EXIT_UPDATES_BLOCKED = 15  # Still report the available image; leave the schedul
 RELEASE_DELAY_FILE = 'release-delay.json'
 
 
-def _interrupted_operation(project, vmid):
+def _interrupted_operation(project, vmid, *, check_local=False):
     """Whether an update or recovery of the instance, or of its stack, was
-    left halfway: its journal waits for a person to recover it."""
+    left halfway: its journal waits for a person to recover it. Return None
+    for an incomplete or replaced stack, before resolving any images."""
     sys.path.insert(0, str(project / 'remote'))
     import oci_instances as instances
     record = instances.read(instances.ROOT, vmid)
-    primary = instances.stack_primary(instances.ROOT, record) or record
-    return any(item.get('pending_transaction') or item.get('pending_stack_transaction')
-               for item in (record, primary))
+    primary = instances.stack_primary(instances.ROOT, record)
+    if primary is None:
+        return None
+    try:
+        members = instances.stack_members_by_vmid(primary)
+        if vmid != primary['vmid'] and not instances.stack_member_matches(primary, members[vmid], record):
+            return None
+        if instances.operation_pending(record) or instances.operation_pending(primary):
+            return True
+        records = {vmid: record, primary['vmid']: primary}
+        for child, member in members.items():
+            if child in records:
+                continue
+            current = instances.read(instances.ROOT, child)
+            if not instances.stack_member_matches(primary, member, current):
+                return None
+            if instances.operation_pending(current):
+                return True
+            records[child] = current
+        # A pending replacement can legitimately have no local config yet.
+        # Check ownership only after reading every member's recovery state.
+        if check_local:
+            for member, item in records.items():
+                if item.get('status') in instances.ACTIVE:
+                    raise BlockingIOError
+                if item.get('status') != 'installed':
+                    return None
+                config = (instances.PVE / 'lxc' / f'{member}.conf').read_bytes()
+                mark = instances.native_identity(config)
+                # Edited Notes lose the mark. The update puts it back on the
+                # container it manages when its configuration confirms it.
+                if mark != item['installation_id'] and not (
+                        mark is None and member == vmid and instances.lost_mark(item, config)):
+                    return None
+    except (FileNotFoundError, ValueError, KeyError, TypeError, AttributeError):
+        return None
+    return False
 
 
 def _first_seen(instances, vmid, record):
@@ -1418,13 +1498,19 @@ def _first_seen(instances, vmid, record):
     since its installed image was installed."""
     path = instances.location(instances.ROOT, vmid).parent / RELEASE_DELAY_FILE
     installed = ((record.get('observed') or {}).get('image') or {}).get('manifest_digest')
+    # A tag change can return to the same installed digest between runs.
+    # Bind the delay to the installed reference, not the next release it follows.
+    reference = record['template']['container_contract']['image'].get('reference')
     try:
         saved = json.loads(path.read_text())
     except (OSError, ValueError):
         saved = None
     if (not isinstance(saved, dict) or not isinstance(saved.get('seen'), dict)
-            or saved.get('installation_id') != record.get('installation_id') or saved.get('installed') != installed):
-        saved = {'installation_id': record.get('installation_id'), 'installed': installed, 'seen': {}}
+            or saved.get('installation_id') != record.get('installation_id') or saved.get('installed') != installed
+            or not reference or saved.get('reference') != reference
+            or any(not isinstance(item, dict) for item in saved['seen'].values())):
+        saved = {'installation_id': record.get('installation_id'), 'installed': installed,
+                 'reference': reference, 'seen': {}}
     return path, saved
 
 
@@ -1616,17 +1702,39 @@ def direct_management(project, vmid, action, lifecycle_args=(), unattended=False
                   else translate('Image updates are allowed again.'))
             return EXIT_DONE
         recover_automatically(project)
+        if action == 'check':
+            finished = _finish_registration(project, ui, vmid)
+            if finished is not None:
+                return EXIT_DONE if finished else EXIT_FAILED
         _move_legacy_seccomp(project)
-        row = next((r for r in saved_inventory(project) if r['vmid'] == vmid), None)
-        if row is None:
-            ui.message(translate('This container is not a registered OCI instance.'), translate('OCI management'))
-            return EXIT_NOT_OCI
         # A scheduled run never recovers: restoring the backups would undo
         # what the user did with the containers since the interruption.
-        if unattended and _interrupted_operation(project, vmid):
+        try:
+            row = next((r for r in saved_inventory(project) if r['vmid'] == vmid), None)
+            interrupted = _interrupted_operation(project, vmid, check_local=True) if unattended else False
+        except BlockingIOError:
+            raise
+        except FileNotFoundError:
+            if not unattended:
+                raise
+            row, interrupted = None, False
+        except OSError:
+            if not unattended:
+                raise
+            ui.message(translate('The container could not be checked against its record. Try again later; the container was not modified.'),
+                       translate('OCI management'))
+            return EXIT_FAILED
+        if interrupted is None:
+            ui.message(translate('The selected CT does not match its OCI record. Its configuration will not be modified or deleted.'),
+                       translate('OCI management'))
+            return EXIT_NOT_MATCHED
+        if interrupted:
             ui.message(translate('An interrupted operation of this application needs recovery. Open it in OCI management and recover it; a scheduled update does not recover it, and nothing was changed.'),
                        translate('OCI management'))
             return EXIT_PENDING
+        if row is None:
+            ui.message(translate('This container is not a registered OCI instance.'), translate('OCI management'))
+            return EXIT_NOT_OCI
         if (action == 'update' and row.get('updates_blocked')
                 and not (row.get('pending') or row.get('stack_pending'))):
             ui.message(translate('Image updates are blocked for this application.'), translate('OCI management'))

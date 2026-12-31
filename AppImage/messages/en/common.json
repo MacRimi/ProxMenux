@@ -311,6 +311,9 @@
   },
   "catalog": {
     "later": {
+      "selectApps": "Select OCI apps to queue",
+      "selectAll": "Select all",
+      "noneEligible": "No more apps can be queued in this mode.",
       "title": "Install later",
       "help": "Install all runs custom installations first. Cancelled or failed apps stay in the queue.",
       "custom": "Custom installation",
@@ -318,7 +321,26 @@
       "addCustom": "Add to custom queue",
       "addUnattended": "Add to unattended queue",
       "customHelp": "Set up every custom app before the first installation starts.",
-      "unattendedHelp": "After confirmation, these apps use their defaults without asking for input.",
+      "startup": "Unattended startup settings",
+      "recipeDefault": "Application default",
+      "profile": "App profile",
+      "inherit": "Use account settings",
+      "profileHelp": "Save these choices for future unattended installations of this app on this node. Leave CPU and RAM blank to use the application defaults.",
+      "startupHelp": "Save these choices for every unattended app in your account on this node. Review the final values in the terminal before installing.",
+      "startupReload": "Settings may have changed. Reload them before editing.",
+      "unattendedHelp": "After confirmation, these apps use their defaults and any saved startup settings.",
+      "waitingInput": "{app} is waiting for input",
+      "waitingReview": "Waiting for final confirmation",
+      "installerExit": "Installer exit code {code}",
+      "history": "Queue history",
+      "pause": "Pause after this app",
+      "paused": "Paused. Review the remaining apps before starting again.",
+      "resume": "Resume for review",
+      "running": "Running",
+      "completed": "Completed",
+      "failure": "Failed",
+      "cancelled": "Cancelled",
+      "interrupted": "Interrupted",
       "installSection": "Install this section",
       "installAll": "Install all",
       "changed": "The queue changed. Review it before starting again.",
@@ -566,6 +588,7 @@
     "moreDatastores": "+{count} more datastores",
     "estimatedFull": "Estimated full",
     "estimatedFullUnknown": "Not enough data yet",
+    "lastGcDedup": "Deduplication (last GC)",
     "duration": "Duration",
     "noJobs": "No sync, verification or prune schedules are configured.",
     "removeFailed": "Could not remove the PBS connection.",
@@ -875,7 +898,10 @@
     },
     "empty": "This storage holds nothing yet.",
     "thinNote": "Disks show the space they really take up out of the space assigned to them; a thin pool fills up as that space grows. Proxmox gives no reading for the disks of stopped guests, which show the space assigned.",
-    "pbsNote": "Backup sizes are before deduplication: the space they take up on the backup server is smaller.",
+    "datastoreUsed": "Used in the datastore",
+    "datastoreAvailable": "Available in the datastore",
+    "logicalSize": "Logical size",
+    "pbsNote": "The logical size is before deduplication. Backups share data, so their sizes added together can exceed the space they take up in the datastore and even its capacity.",
     "allocated": "assigned",
     "cleanup": {
       "title": "Free up space",
@@ -2025,7 +2051,19 @@
       "title": "Files",
       "vmTitle": "VM journal",
       "vmHint": "Select journalctl to read the Linux system journal through the QEMU guest agent. Logs may contain sensitive data.",
+      "board": "Guest journals",
+      "boardHint": "Select up to four running LXCs or Linux VMs with the QEMU guest agent. Only selected journals are read. Logs may contain secrets.",
       "vmSelect": "No VM logs have been read.",
+      "ioError": "Block I/O error",
+      "ioHint": "The marked lines report I/O errors on a block device. They do not prove that a physical disk has failed.",
+      "byActivity": "Filter by activity",
+      "allActivity": "All activity",
+      "sshAndSudo": "SSH and sudo",
+      "sshAccepted": "SSH accepted",
+      "sudoCommand": "sudo command",
+      "activityHint": "These labels reflect the guest journal. They do not verify who acted or whether a command succeeded.",
+      "nearbyTasks": "Nearby PVE tasks",
+      "nearbyHint": "Up to 16 recently completed local tasks with the same VMID. # marks the nearest visible journal line during or within 5 minutes of a task. Timing alone does not establish a cause. Clocks may differ and VMIDs can be reused.",
       "vmError": "Journal unavailable. Check that the VM is running, the QEMU guest agent allows guest-exec and journalctl is installed. Refresh to try again.",
       "hint": "Read-only previews of selected system files and logs.",
       "select": "Select a file to preview it. You can collapse folders.",
@@ -2040,12 +2078,33 @@
       "next": "Next match",
       "editCopy": "Edit copy",
       "browse": "Browse /etc",
+      "browseLogs": "Browse /var/log",
+      "logHint": "Read-only .log files. Up to 200 lines from the end of each file, limited to 64 KiB.",
+      "history": "Previous versions",
+      "historyHint": "Select one of the last 10 backups linked to this file to compare it. Only Save replaces the file. Older backups without a path are not listed.",
       "configHint": "Unprivileged Linux containers with Python 3 only. Edit complete UTF-8 files up to 64 KiB (.conf, .cfg, .ini, .toml). Each save keeps a backup in /root. Services are not restarted.",
+      "filterFolder": "Filter names in this folder",
       "configError": "Cannot open this path. Check the container, Python 3, file type and permissions.",
+      "configTimeout": "No response within {seconds} seconds. Try opening the file or folder again.",
       "confirmSave": "Replace {path} as root in CT {vmid}?",
       "saved": "Saved. The previous version is in {backup}.",
       "saveError": "Save not confirmed. Check the file and backups in /root before trying again.",
+      "pbs": "Compare with PBS",
+      "pbsCurrent": "Open file",
+      "pbsPair": "Select a second backup to compare this file without changing the draft.",
+      "pbsEqual": "Both backups contain the same text.",
+      "pbsHint": "Choose a snapshot to load this file as a draft. Review it before confirming Save. The LXC keeps running.",
+      "pbsEmpty": "No eligible PBS backups for this LXC.",
+      "pbsError": "Could not read the backup. Check PBS access, guest identity and whether the same file exists in the root archive.",
+      "pbsSame": "The file matches the open version.",
       "copyHint": "Edit the first 200 lines at most, without filters. The LXC stays unchanged. Download your copy before leaving.",
+      "explorer": "LXC file explorer",
+      "choose": "Choose a running LXC",
+      "refreshGuests": "Refresh containers",
+      "noContainers": "No running LXCs.",
+      "pageHint": "Choose a container to view its supported files and logs. Close all editor tabs before switching containers.",
+      "inventoryError": "Could not load the container list.",
+      "goLine": "Go to line",
       "exact": "Find exact text",
       "with": "Replace with",
       "replaceOne": "Replace selection",
@@ -2059,6 +2118,7 @@
       "download": "Download visible lines",
       "noLines": "No lines to show.",
       "first": "First 200 lines at most",
+      "confirmExport": "Download the visible journal entries as JSON? Check for sensitive data before sharing the file.",
       "journal": "System journal · up to 200 latest entries",
       "last": "Last 200 lines at most"
     },
@@ -2181,7 +2241,14 @@
       "comparePairHint": "See what changed from this backup to the current settings or another backup. Only selected Proxmox settings are compared, excluding files and disk contents.",
       "compareSame": "No differences in the settings compared.",
       "compareChanged": "The selection changed or belongs to a different machine. Refresh the list and try again.",
+      "fileHistory": "Check /etc timestamps",
+      "fileHint": "Running unprivileged Debian or Ubuntu LXC with Python 3. Lists up to 100 root-owned .conf, .cfg, .ini and .toml files on the root mount modified after this backup. Checks timestamps only. Deleted files and preserved timestamps are not detected.",
+      "fileError": "Cannot check /etc. Verify the backup, LXC type, running state and Python 3.",
+      "fileEmpty": "No newer timestamps found among the files checked.",
+      "fileLimit": "Partial results. The scan reached a limit or skipped some entries.",
       "packageHistory": "Read package changes",
+      "vmPackageHint": "On a running Debian or Ubuntu VM, use QEMU Guest Agent to read up to the last 200 package actions in dpkg.log after this backup. The log may be incomplete.",
+      "vmPackageError": "Cannot read package history. Check that the backup belongs to this VM, dpkg.log is readable and QEMU Guest Agent allows guest-exec.",
       "packageHint": "On a running Debian or Ubuntu LXC, read up to the last 200 package actions in dpkg.log after this backup. The log may be incomplete.",
       "packageError": "Cannot read package history. Check the LXC type, backup identity and log availability.",
       "packageEmpty": "No package actions after this backup in the current dpkg.log.",
@@ -2293,6 +2360,7 @@
       "guestChanged": "This guest moved or changed. Close its details and open it again from the list.",
       "denied": "You do not have permission to read these firewall data.",
       "readError": "Could not read firewall data from Proxmox.",
+      "readTimeout": "Firewall data did not arrive in time. Refresh to try again.",
       "stale": "Showing the last successful reading.",
       "configurationHint": "Coverage reflects Proxmox settings and the node service. A network test verifies packet filtering.",
       "cluster": "Firewall in the cluster",
@@ -2573,6 +2641,8 @@
       "snapshotsNote": "Snapshots of this container in Proxmox: {names}. Update and Modify replace the container: they list these snapshots and remove them only once you agree, after the backup of the operation. Scheduled updates skip this application.",
       "incompleteNote": "The installation of this application did not complete; its container was kept. It can be removed.",
       "incompleteCheckNote": "The installation stopped because the application did not answer in time; its container was kept. Check again finishes the installation once the application answers.",
+      "registrationNote": "The application is installed and its containers are kept, but the installation ended before its records were saved. Finish the registration to manage and update it; no container is modified.",
+      "finishRegistration": "Finish registration",
       "checkAgain": "Check again",
       "remove": "Remove",
       "terminalTitleCheck": "Check the OCI installation again"
@@ -2763,8 +2833,10 @@
       "noOsUpdatesPending": "No OS updates pending",
       "securityUpdateAria": "Security update",
       "packagePendingLabel": "package pending",
+      "packagePendingLabelFew": "packages pending",
       "packagesPendingLabel": "packages pending",
       "securityUpdateLabel": "security update",
+      "securityUpdateLabelFew": "security updates",
       "securityUpdatesLabel": "security updates",
       "applicationDefaultName": "Application",
       "installedLabel": "installed",
@@ -2803,6 +2875,7 @@
       "tailscaleAvailable": "Tailscale v{version} available",
       "updateToVersion": "Update to v{version}",
       "otherPackagePending": "+{count} other package pending in the container",
+      "otherPackagePendingFew": "+{count} other packages pending in the container",
       "otherPackagesPending": "+{count} other packages pending in the container",
       "noManagedUpdateInfo": "No update information yet — check from Security → Secure Gateway.",
       "ociTitle": "OCI image container",
@@ -3545,6 +3618,12 @@
         "node_disconnect": "Node contact lost",
         "node_reconnect": "Node contact restored",
         "system_startup": "System startup report",
+        "ups_onbatt": "UPS on battery",
+        "ups_online": "UPS back on line power",
+        "ups_lowbatt": "UPS battery low",
+        "ups_commbad": "UPS communication lost",
+        "ups_replbatt": "UPS battery replacement needed",
+        "ups_fsd": "UPS forced shutdown in progress",
         "system_shutdown": "System shutting down",
         "system_reboot": "System rebooting",
         "system_restore_completed": "Host restore completed",
@@ -3565,6 +3644,9 @@
         "update_summary": "Host package updates",
         "pve_update": "Proxmox VE update available",
         "update_complete": "Host update completed",
+        "oci_queue_started": "OCI queue started",
+        "oci_queue_completed": "Queued OCI app installed",
+        "oci_queue_failed": "Queued OCI installation failed",
         "oci_update_completed": "OCI application updated",
         "oci_update_failed": "OCI application update failed",
         "oci_recreate_completed": "OCI application recreated",
@@ -4481,6 +4563,7 @@
       "clusterRequiredHint": "Enable the cluster firewall first, then enable the host firewall.",
       "backendUnusableTitle": "The firewall cannot apply rules with this kernel",
       "backendUnusableDescription": "The firewall applies its rules with the legacy variant of {tools}, which the running kernel does not support. Rules are saved but not applied. Install proxmox-firewall and enable nftables in the host firewall options, or switch the iptables, ip6tables and ebtables alternatives to their -nft variants.",
+      "hostNeedsCluster": "Enabled, but its rules are not applied while the cluster firewall is disabled.",
       "enabledNotApplied": "Enabled, but no rules are applied with this kernel.",
       "quickAccessRules": "Quick access rules",
       "port8008": "Monitor port 8008",
@@ -5204,6 +5287,7 @@
     "errors": {
       "connectFailed": "Could not connect to the server.",
       "loadFailed": "Could not load the logs. Please try again.",
+      "notificationsFailed": "Could not load notifications. Please try again.",
       "eventsFailed": "Could not load Proxmox events. The system logs are shown without them."
     },
     "cards": {
@@ -5295,7 +5379,10 @@
     "backups": {
       "vm": "VM backups",
       "lxc": "LXC backups",
-      "totalSize": "Total size"
+      "totalSize": "Total size",
+      "mixedSize": "Archive sizes + logical PBS sizes",
+      "partial": "The backup list is incomplete.",
+      "unavailable": "Could not load backups."
     },
     "modals": {
       "logTitle": "Log details",
@@ -7787,6 +7874,11 @@
     }
   },
   "audit": {
+    "batch": {
+      "title": "Fail2ban for multiple LXCs",
+      "notice": "Check status first. Only the containers listed at confirmation will be targeted.",
+      "readOnly": "Read only. Changes require an unprivileged LXC."
+    },
     "tools": {
       "title": "LXC tools",
       "notice": "Signed-in administrators can check each Debian or Ubuntu LXC separately. Only confirmed actions make changes. Refresh each row to see current results. Changes require an unprivileged LXC with systemd.",
@@ -7796,6 +7888,12 @@
       "enable": "Enable Lynis timer",
       "disable": "Disable Lynis timer",
       "schedule": "This changes the installed lynis.timer now and at boot. Its schedule is defined inside the container. Disabling it does not stop a running scan.",
+      "scan": "Run Lynis now",
+      "scanHint": "This starts the installed lynis.service once without changing its timer. The scan can take several minutes and replaces the local report.",
+      "scanning": "Scan in progress",
+      "idle": "Idle",
+      "noService": "Lynis service unavailable",
+      "scanFailed": "Check journalctl -u lynis.service inside the LXC.",
       "active": "Active and enabled",
       "inactive": "Inactive and disabled",
       "partial": "Check startup settings",
@@ -7975,6 +8073,11 @@
         "lxcLynisMissing": "No Lynis report found",
         "lxcLynisOld": "The Lynis report is stale",
         "lxcLynisUnknown": "Could not verify the Lynis report",
+        "vmMissingShutdown": "Startup recorded without a shutdown marker",
+        "vmShutdownUnknown": "Previous boot unavailable",
+        "vmTlsExpired": "TLS expired · {date}",
+        "vmTlsSoon": "TLS expires within 30 days · {date}",
+        "vmTlsUnknown": "TLS expiry unknown",
         "lxcOomKilled": "A process was killed due to a lack of memory",
         "lxcOomUnknown": "Could not read the OOM kill counter",
         "lxcStopped": "Container stopped. Not assessed.",
@@ -7986,8 +8089,8 @@
         "thinDataPressure": "Written data close to the pool's capacity",
         "thinMetadataPressure": "Metadata close to full, which takes the pool read-only",
         "unitFailed": "systemd stopped retrying it",
-        "verificationFailedOnly": "Verification read the newest copy and it was not intact; no other copy of this guest has verified",
-        "verificationFailedWithFallback": "Verification read the newest copy and it was not intact; an earlier copy did verify",
+        "verificationFailedOnly": "The newest backup failed verification. No earlier verified copy of this VM or LXC was found on this storage.",
+        "verificationFailedWithFallback": "The newest backup failed verification. An earlier copy on this storage passed.",
         "verificationNotRun": "No verification job has read this copy back"
       },
       "fail2banJails": "Jails",
@@ -8008,7 +8111,10 @@
       "lynisOpt": "Read the existing Lynis report on VM {id} without running Lynis",
       "run": "Assess with VM checks",
       "title": "VM checks",
-      "description": "For this assessment only, the QEMU guest agent reads /etc/os-release to check standard support for Debian and Ubuntu and queries systemd for failed services and repeated automatic restarts on the selected Linux VMs. Each check is marked unverified if its data is unavailable.",
+      "description": "For this assessment only, the QEMU guest agent reads /etc/os-release to check standard support for Debian and Ubuntu and queries systemd for failed services and repeated automatic restarts on the selected Linux VMs. Each check is marked unverified if its data is unavailable. Checks whether the kernel has killed any processes due to low memory since the VM booted. Checks the previous recorded boot for a systemd shutdown marker. Missing entries can also indicate incomplete logs. A marker only confirms that shutdown began.",
+      "tlsOpt": "Check the default TLS certificate on 127.0.0.1:443 inside VM {id}",
+      "sshRootOpt": "Check the global SSH root login policy on VM {id} (Debian or Ubuntu)",
+      "sshFailuresOpt": "Count SSH authentication failure messages in the journal of VM {id} (Debian or Ubuntu)",
       "select": "Select up to {limit} VMs",
       "empty": "No running Linux VMs with the guest agent enabled on this node.",
       "unavailable": "Could not load the VM list."
@@ -8029,7 +8135,7 @@
       "unavailable": "Could not load the container list."
     },
     "readOnlyNotice": "The assessment inspects host settings and health. It can write reports and logs; boot status checks can temporarily mount EFI system partitions.",
-    "unverifiedChecks": "Not taken: {checks}. Each says in its own evidence what it could not read.",
+    "unverifiedChecks": "Incomplete or unverified checks · {checks}",
     "noFindings": "No findings match the current filter.",
     "affectedCount": "{count} affected",
     "acceptedNotice": "{count} accepted risk(s) recorded on this host.",
@@ -8141,7 +8247,7 @@
           },
           "rationale": "The verification result Proxmox Backup Server records for each guest's newest copy, and whether an earlier copy of the same guest verified. Verification reads a stored copy back; it is not a restore.",
           "summary": {
-            "allVerified": "The newest copy of all {total} guests has been verified intact",
+            "allVerified": "{total} of {total} newest copies have been verified intact",
             "failed": "{failed} newest copies failed verification, of {total} examined",
             "notVerified": "{pending} of {total} newest copies have not been verified",
             "evaluationFailed": "The verification state could not be read"
@@ -8392,6 +8498,14 @@
             "evaluationFailed": "The check could not be evaluated"
           }
         },
+        "vm_empty_passwords": {
+          "title": "Empty passwords in VMs",
+          "rationale": "Counts accounts marked NP by passwd inside the VM. Locked passwords are excluded. No account names are reported and no sign-in is attempted.",
+          "summary": {
+            "result": "VM {selected} · VMs with empty passwords {found} · None detected on VM {none} · Unverified {unread}",
+            "evaluationFailed": "The check could not be evaluated"
+          }
+        },
         "vm_wildcard_tcp": {
           "title": "TCP listeners on all VM interfaces",
           "rationale": "Checks local TCP sockets with ss. A wildcard address does not establish external reachability. Addresses and ports are not stored.",
@@ -8464,6 +8578,22 @@
             "evaluationFailed": "The check could not be evaluated"
           }
         },
+        "vm_ssh_root": {
+          "title": "SSH root login in VMs",
+          "rationale": "Reads the global PermitRootLogin setting with sshd -T when the OpenSSH server is installed. Actual access also depends on Match blocks, authentication methods and whether the service is running.",
+          "summary": {
+            "result": "VM {selected} · Yes (count) {found} · Restricted {restricted} · No {disabled} · Package absent {absent} · Unverified (count) {unread}",
+            "evaluationFailed": "The check could not be evaluated"
+          }
+        },
+        "vm_ssh_failures": {
+          "title": "SSH authentication failure messages in VMs",
+          "rationale": "Checks up to 200 of the latest journal entries tagged as OpenSSH from the current boot, going back at most 24 hours. Tags do not verify the source. A failure message alone does not establish an attack.",
+          "summary": {
+            "result": "VM {selected} · VMs with failure messages {found} · VMID (messages/entries checked) {counts} · VMs with partial or unverified results {unread}",
+            "evaluationFailed": "The check could not be evaluated"
+          }
+        },
         "vm_lynis_report": {
           "title": "Lynis reports in VMs",
           "rationale": "Reports the hardening index, warning count and report age. Stale reports use the same age limit as the host. If no reports exist, this check does not apply.",
@@ -8477,6 +8607,30 @@
           "rationale": "Reports the hardening index, warning count and report age. Stale reports use the same age limit as the host. If no reports exist, this check does not apply.",
           "summary": {
             "result": "LXC {selected} · Index/warnings/age in days by LXC {reports} · LXC with current warnings {found} · Unverified {unread}",
+            "evaluationFailed": "The check could not be evaluated"
+          }
+        },
+        "vm_previous_shutdown": {
+          "title": "Previous VM shutdown",
+          "rationale": "Checks the previous recorded boot for a systemd shutdown marker. Missing entries can also indicate incomplete logs. A marker only confirms that shutdown began.",
+          "summary": {
+            "result": "VM {selected} · Review {found} · Unverified {unread}",
+            "evaluationFailed": "The check could not be evaluated"
+          }
+        },
+        "vm_tls": {
+          "title": "TLS expiry in VMs",
+          "rationale": "Optional per VM. Checks the default certificate on 127.0.0.1:443 for expiry within 30 days, without checking trust or named sites.",
+          "summary": {
+            "result": "VM {selected} · Review {found} · Unverified {unread}",
+            "evaluationFailed": "The check could not be evaluated"
+          }
+        },
+        "vm_oom_kills": {
+          "title": "Out-of-memory kills in VMs",
+          "rationale": "Checks whether the kernel has killed any processes due to low memory since the VM booted. The guest agent reads the oom_kill counter in /proc/vmstat. A positive value does not indicate when the event occurred or whether memory is still low.",
+          "summary": {
+            "result": "VM {selected} · With OOM kills {found} · Unverified {unread}",
             "evaluationFailed": "The check could not be evaluated"
           }
         },
@@ -9141,6 +9295,7 @@
       "started": "Estimated start {date}",
       "vzstart": "PVE start task",
       "vzreboot": "PVE reboot task",
+      "journalNoStop": "Previous boot without a journal stop marker. A forced stop can also cause this.",
       "nodeBoot": "Host restarted",
       "note": "OOM counts cover the current cgroup. Changes compare the same VMID to the baseline. Recent tasks can coincide with a start without explaining its cause."
     },
@@ -9272,6 +9427,13 @@
       },
       "app_watch": {
         "adopted": "App registrations taken from the container"
+      },
+      "monitor": {
+        "issue": "Monitor pairing code created",
+        "pair": "Monitor paired",
+        "revoke": "Monitor access revoked",
+        "unlink": "Monitor unlinked",
+        "redeem": "Monitor pairing code used"
       }
     },
     "methods": {
@@ -9288,7 +9450,10 @@
     },
     "scopes": {
       "read_only": "read-only",
-      "full_admin": "full access"
+      "full_admin": "full access",
+      "metrics": "Node metrics",
+      "inventory": "VM and LXC inventory",
+      "both": "Both"
     },
     "permissions": {
       "admin": "administer",
@@ -9456,6 +9621,21 @@
           "title": "{hostname}: LXC {ct_name} ({vmid}) update {result}",
           "body": "{details}",
           "label": "LXC update applied"
+        },
+        "oci_queue_started": {
+          "title": "{hostname} · OCI queue started",
+          "body": "{app_name}",
+          "label": "OCI queue started"
+        },
+        "oci_queue_completed": {
+          "title": "{hostname} · Queued OCI app installed",
+          "body": "{app_name}",
+          "label": "Queued OCI app installed"
+        },
+        "oci_queue_failed": {
+          "title": "{hostname} · Queued OCI installation failed",
+          "body": "{app_name}",
+          "label": "Queued OCI installation failed"
         },
         "oci_update_completed": {
           "title": "{hostname}: {app_name} updated",
@@ -9751,6 +9931,36 @@
           "title": "{hostname}: {reason}",
           "body": "{summary}",
           "label": "System startup report"
+        },
+        "ups_onbatt": {
+          "title": "{hostname}: UPS on battery",
+          "body": "Device · {ups}{battery}",
+          "label": "UPS on battery"
+        },
+        "ups_online": {
+          "title": "{hostname}: UPS back on line power",
+          "body": "Device · {ups}{battery}",
+          "label": "UPS back on line power"
+        },
+        "ups_lowbatt": {
+          "title": "{hostname}: UPS battery low",
+          "body": "Device · {ups}{battery}",
+          "label": "UPS battery low"
+        },
+        "ups_commbad": {
+          "title": "{hostname}: UPS communication lost",
+          "body": "Device · {ups}{battery}",
+          "label": "UPS communication lost"
+        },
+        "ups_replbatt": {
+          "title": "{hostname}: UPS battery replacement needed",
+          "body": "Device · {ups}{battery}",
+          "label": "UPS battery replacement needed"
+        },
+        "ups_fsd": {
+          "title": "{hostname}: UPS forced shutdown in progress",
+          "body": "Device · {ups}{battery}",
+          "label": "UPS forced shutdown in progress"
         },
         "system_shutdown": {
           "title": "{hostname}: System shutting down",
@@ -10209,6 +10419,10 @@
       "temperature": {
         "sampleSpan": "High samples span {duration}."
       },
+      "ups": {
+        "charge": "Battery charge: {percent}%",
+        "runtime": "Estimated runtime: {minutes} min"
+      },
       "backup": {
         "unconfirmedTitle": "{hostname}: Backup outcome unconfirmed",
         "confirmedTitle": "{hostname}: Backup complete",
@@ -10227,6 +10441,38 @@
     }
   },
   "monitorLinks": {
+    "openMonitor": "Open Monitor",
+    "readers": "Also allow signed-in viewers within their permitted areas",
+    "pairing": "Pair Monitors",
+    "share": "Share data with all administrators of the other Monitor. Choose a unique name for the grant.",
+    "scopeLabel": "Shared data",
+    "metrics": "Node metrics",
+    "inventory": "VM and LXC inventory",
+    "both": "Both",
+    "issue": "Create code",
+    "once": "Shown once. Share this code privately with the other administrator. It expires in 5 minutes.",
+    "pending": "Pending",
+    "revoke": "Revoke",
+    "confirmRevoke": "Revoke read access for {name}?",
+    "receive": "To read data from another Monitor, root must first approve it in /etc/proxmenux/infrastructure.json. Then select it here and enter its code.",
+    "target": "Select Monitor",
+    "code": "Pairing code",
+    "pair": "Pair",
+    "unlink": "Unlink",
+    "confirmUnlink": "Stop reading {name}? Revoke access separately on the remote Monitor.",
+    "pairFailed": "Could not confirm the change. Refresh and check access before retrying.",
+    "infrastructure": "Infrastructure",
+    "scope": "Local PVE cluster and explicitly authorized standalone hosts. OCI indicates a tag.",
+    "sourceLabel": "Infrastructure source",
+    "allSources": "All sources",
+    "localPve": "Local PVE",
+    "sourceUnavailable": "Source unavailable",
+    "reporting": "Remote Monitors reporting",
+    "searchInventory": "Search by node, name, type or ID",
+    "readAt": "Read at {time}",
+    "incomplete": "Incomplete inventory",
+    "noMatches": "No matches",
+    "onlineCount": "Online",
     "thisNode": "This node",
     "checking": "Checking nodes…",
     "loadFailed": "Could not load the node list.",
@@ -10262,7 +10508,7 @@
     "knownBody": "{name} links these Monitors. Choose the ones to add to this Monitor.",
     "addSelected": "Add selected",
     "pbsWebInterface": "PBS web interface",
-    "changeAddress": "Change address",
+    "changeAddress": "Edit node",
     "cancel": "Cancel",
     "errors": {
       "addressRequired": "Enter the address of the Monitor.",

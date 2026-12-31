@@ -310,6 +310,15 @@ class CheckTests(unittest.TestCase):
         ctx = Context(files={"/etc/pve/firewall/cluster.fw": "[OPTIONS]\nenable: 1\n"})
         self.assertEqual(evaluate(checks._host_firewall, ctx)["classification"], "conformant")
 
+    def test_firewall_timed_preview_and_node_override(self):
+        ctx = Context(files={"/etc/pve/firewall/cluster.fw": "[OPTIONS]\nenable: 940\n"})
+        with patch("time.time", return_value=1000.9):
+            self.assertEqual(evaluate(checks._host_firewall, ctx)["summary_key"], "bothEnabled")
+            ctx.files["/etc/pve/nodes/fixture/host.fw"] = "[OPTIONS]\nenable: 1\nENABLE: 0\n"
+            self.assertEqual(evaluate(checks._host_firewall, ctx)["summary_key"], "nodeOff")
+        with patch("time.time", return_value=1001):
+            self.assertEqual(evaluate(checks._host_firewall, ctx)["summary_key"], "datacenterOff")
+
     def test_firewall_that_cannot_apply_rules_is_not_conformant(self):
         backend = {"backend": "iptables-legacy", "usable": False, "issue": "missing_kernel_modules",
                    "tools": ["iptables", "ip6tables"], "modules": ["ip_tables", "ip6_tables"]}
@@ -522,6 +531,43 @@ class StoreTests(unittest.TestCase):
             self.assertNotIn("lxc_activity", store.get_run(without)["metadata"])
             self.assertEqual(probe.call_count, 2)
 
+    def test_vm_ssh_policy_only_returns_a_category_and_agrees_with_lxc(self):
+        import subprocess
+        *command, script = engine.audit_vm._SSH_ROOT
+        with tempfile.TemporaryDirectory() as root:
+            for name in ("/usr/bin/dpkg-query", "/usr/sbin/sshd"):
+                self.assertIn(name, script)
+                tool = Path(root) / Path(name).name
+                tool.write_text("#!/bin/sh\necho 'private diagnostic' >&2\ncat " + tool.name
+                                + ".out || exit 1\ntest ! -f " + tool.name + ".failed\n")
+                tool.chmod(0o700)
+                script = script.replace(name, "./" + tool.name)
+
+            def probe(packages, config="", expected=None):
+                (Path(root) / "dpkg-query.out").write_text(packages)
+                (Path(root) / "sshd.out").write_text("banner private\n" + config)
+                result = subprocess.run([*command, script], cwd=root, capture_output=True, text=True, timeout=3)
+                self.assertFalse(result.stderr)
+                self.assertEqual(result.returncode == 0, expected is not None)
+                self.assertEqual(result.stdout, expected + "\n" if expected else "")
+
+            dpkg = "installed dpkg\n"
+            installed = dpkg + "installed openssh-server\n"
+            for value in ("yes", "no", "without-password", "prohibit-password", "forced-commands-only"):
+                text = "permitrootlogin " + value + "\n"
+                state = engine.audit_lxc._ssh_root(text)
+                probe(installed, text, "enabled" if state == "lxcSshRootYes" else state)
+            for text in ("", "permitrootlogin yes", "permitrootlogin invalid\n", "permitrootlogin no\n" * 2):
+                probe(installed, text)
+            (Path(root) / "sshd.failed").touch()
+            probe(installed, "permitrootlogin no\n")
+            probe(dpkg, expected="absent")
+            probe(dpkg + "config-files openssh-server\n", expected="absent")
+            for packages in ("", "broken\n", dpkg + "half-installed openssh-server\n", dpkg + "invalid apt\n"):
+                probe(packages)
+            (Path(root) / "dpkg-query.failed").touch()
+            probe(dpkg)
+
     def test_guest_ssh_summary_counts_only_openssh_failure_records(self):
         import subprocess
         *command, script = engine.audit_lxc._SSH_FAILURES
@@ -679,6 +725,96 @@ esac
                 engine.AuditContext, "monitor_snapshot", {}), patch.object(
                 engine.AuditContext, "policy", audit_policy.Policy()), patch.object(
                 audit, "_read", side_effect=[f"{now} 80 {n}\n" for n in (1, 0, 0, 0)]) as read:
+            self.assertEqual(store.get_findings(run(None)), [])
+            read.assert_not_called()
+            warning, clean, replacement, different = run(200), run(200), run(200, "b"), run(201)
+            self.assertEqual([call.args[1] for call in read.call_args_list], [200, 200, 200, 201])
+            self.assertEqual(len(engine.compare_runs(warning, clean)["resolved"]), 1)
+            for other in (replacement, different):
+                diff = engine.compare_runs(warning, other)
+                self.assertFalse(diff["resolved"])
+                self.assertEqual(len(diff["unverified"]), 1)
+
+    def test_vm_ssh_policy_opt_in_and_comparisons_are_bound_to_the_run_and_vm(self):
+        audit = engine.audit_vm
+        selected = [c for c in engine.registered_checks() if c.check_id == "guests.vm_ssh_root"]
+        self.assertEqual([(c.severity, c.budget) for c in selected], [("INFO", engine.audit_lxc.BUDGET)])
+
+        def run(opted_in, identity="a"):
+            return engine.run_assessment("diagnostic", vm_targets=[
+                {"vmid": i, "identity": identity * 64, "ssh_root": i == opted_in} for i in (200, 201)])
+
+        with patch.object(engine, "registered_checks", return_value=selected), patch.object(
+                engine.AuditContext, "run", return_value=(0, "")), patch.object(
+                engine.AuditContext, "node", "fixture"), patch.object(Path, "read_text", return_value="{}"), patch.object(
+                engine.AuditContext, "monitor_snapshot", {}), patch.object(
+                engine.AuditContext, "policy", audit_policy.Policy()), patch.object(
+                audit, "_release", return_value=("debian", "13")), patch.object(
+                audit, "_read", side_effect=["enabled\n", "private\n", "restricted\n", "absent\n", "disabled\n"]) as read:
+            self.assertEqual(store.get_findings(run(None)), [])
+            read.assert_not_called()
+            observed = run(200)
+            omitted = engine.run_assessment("full", vm_targets=[{"vmid": 200, "identity": "a" * 64}])
+            self.assertEqual(store.get_findings(omitted), [])
+            self.assertNotIn("vm_ssh_root_targets", store.get_run(omitted)["metadata"])
+            bad, clean, different, replaced = run(200), run(200), run(201), run(200, "b")
+        self.assertEqual([call.args[1] for call in read.call_args_list], [200, 200, 200, 201, 200])
+        self.assertEqual(store.get_findings(observed)[0]["classification"], "observation")
+        self.assertNotIn("private", json.dumps(store.get_findings(bad)) + json.dumps(store.get_run(bad)))
+        for key, target, run_id in (("restricted", "200", clean), ("absent", "201", different), ("disabled", "200", replaced)):
+            self.assertEqual(store.get_findings(run_id)[0]["summary_params"][key], target)
+        for other in (bad, different, replaced):
+            self.assertEqual(len(engine.compare_runs(clean, other)["unverified"]), 1)
+
+    def test_vm_ssh_counts_are_single_run_and_only_comparable_for_the_same_opt_in(self):
+        audit = engine.audit_vm
+        selected = [c for c in engine.registered_checks() if c.check_id == "guests.vm_ssh_failures"]
+        self.assertEqual([(c.severity, c.budget) for c in selected], [("INFO", engine.audit_lxc.BUDGET)])
+
+        def run(opted_in, identity="a"):
+            return engine.run_assessment("full", vm_targets=[
+                {"vmid": i, "identity": identity * 64, "ssh_failures": i == opted_in} for i in (200, 201)])
+
+        with patch.object(engine, "registered_checks", return_value=selected), patch.object(
+                engine.AuditContext, "run", return_value=(0, "")), patch.object(
+                engine.AuditContext, "node", "fixture"), patch.object(Path, "read_text", return_value="{}"), patch.object(
+                engine.AuditContext, "monitor_snapshot", {}), patch.object(
+                engine.AuditContext, "policy", audit_policy.Policy()), patch.object(
+                audit, "_release", return_value=("ubuntu", "24.04")) as release, patch.object(
+                audit, "_read", side_effect=["1 201\n", "0 1\nprivate\n", "0 3\n", "0 3\n", "0 3\n", "0 3\n"]) as read:
+            self.assertEqual(store.get_findings(run(None)), [])
+            release.assert_not_called()
+            partial, malformed = run(200), run(200)
+            omitted = engine.run_assessment("full", vm_targets=[{"vmid": 200, "identity": "a" * 64}])
+            self.assertNotIn("vm_ssh_failures_targets", store.get_run(omitted)["metadata"])
+            self.assertEqual(store.get_findings(omitted), [])
+            clean, same, replaced, different = run(200), run(200), run(200, "b"), run(201)
+        self.assertEqual([call.args[1] for call in read.call_args_list], [200] * 5 + [201])
+        self.assertEqual(release.call_count, 6)
+        finding, = store.get_findings(partial)
+        self.assertEqual(finding["classification"], "unverified")
+        self.assertEqual(finding["affected"][0]["classification"], "observation")
+        self.assertEqual(finding["summary_params"]["counts"], "200 (1/200)")
+        self.assertNotIn("private", json.dumps(store.get_findings(malformed)) + json.dumps(store.get_run(malformed)))
+        self.assertEqual(store.get_findings(clean)[0]["classification"], "conformant")
+        self.assertEqual(len(engine.compare_runs(clean, same)["unchanged"]), 1)
+        for other in (malformed, replaced, different):
+            self.assertEqual(len(engine.compare_runs(clean, other)["unverified"]), 1)
+
+    def test_vm_tls_comparison_requires_the_same_opted_in_instances(self):
+        audit = engine.audit_vm
+        selected = [c for c in engine.registered_checks() if c.check_id == audit.TLS]
+
+        def run(opted_in, identity="a"):
+            return engine.run_assessment("full", vm_targets=[
+                {"vmid": i, "identity": identity * 64, "tls": i == opted_in} for i in (200, 201)])
+
+        with patch.object(engine, "registered_checks", return_value=selected), patch.object(
+                engine.AuditContext, "run", return_value=(0, "")), patch.object(
+                engine.AuditContext, "monitor_snapshot", {}), patch.object(
+                engine.AuditContext, "policy", audit_policy.Policy()), patch.object(
+                audit, "_read", side_effect=[f"notAfter=Feb  1 00:00:00 {year} GMT\n"
+                                          for year in (2001, 2099, 2099, 2099)]) as read:
             self.assertEqual(store.get_findings(run(None)), [])
             read.assert_not_called()
             warning, clean, replacement, different = run(200), run(200), run(200, "b"), run(201)

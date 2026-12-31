@@ -311,6 +311,14 @@ class NodeAndClusterStatusTests(MirrorFixture):
         self.assertEqual((rows['pve2']['status'], rows['pve2']['maxmem']), ('offline', 8000000000))
         self.assertNotIn('cpu', rows['pve2'])
 
+    def test_node_unknowns_are_opt_in_and_keep_real_zero(self):
+        self.host("pve-node-9.0/amd:314::0:0:2:0:0:U:U\n", {})
+        self.assertEqual(pve_mirror.cluster_resources_node()[0]["mem"], 0)
+        node = pve_mirror.cluster_resources_node(preserve_unknown=True)[0]
+        self.assertEqual(node["cpu"], 0)
+        self.assertIsNone(node["mem"])
+        self.assertIsNone(node["maxmem"])
+
     def test_node_rows_fall_back_with_the_mirror(self):
         self.assertIsNone(pve_mirror.cluster_resources_node())
         self.host(RRD_PVE9.replace('pve-node-9.0', 'pve-node-10.0'), {})

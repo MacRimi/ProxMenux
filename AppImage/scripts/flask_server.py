@@ -131,8 +131,8 @@ from flask_cloud_vm_routes import cloud_vm_bp  # noqa: E402
 from flask_zfs_boot_routes import zfs_boot_bp  # noqa: E402
 from flask_lxc_removal_routes import lxc_removal_bp, reconcile_link_detachments  # noqa: E402
 from flask_vm_backup_routes import active_vzdump  # noqa: E402
-from guest_backup_archives import (BUILTIN_BACKUP_TYPES, BackupArchiveError, compare_guest_backup, delete_guest_backups,
-                                   guest_backup_deletion_status, package_history)  # noqa: E402
+from guest_backup_archives import (BUILTIN_BACKUP_TYPES, BackupArchiveError, backup_guest, compare_guest_backup,
+                                   delete_guest_backups, guest_backup_deletion_status, package_history, changed_files)  # noqa: E402
 from notification_manager import notification_manager, resolve_notification_hostname  # noqa: E402
 from notification_templates import health_linked_event  # noqa: E402
 import post_install_versions  # noqa: E402  — Sprint 12A: detect post-install function updates
@@ -7985,18 +7985,15 @@ def _parse_sensor_fans(sensors_output):
         return hardware_sysfs.fan_readings()
     fans = []
     for current_chip, current_adapter, sensor_name, value_part in hardware_sysfs.iter_sensor_readings(sensors_output):
-        if 'RPM' in value_part:
-            rpm_match = re.search(r'([\d.]+)\s*RPM', value_part)
-            if rpm_match:
-                fan_speed = int(float(rpm_match.group(1)))
-                identified_name = identify_fan(sensor_name, current_adapter, current_chip)
-                fans.append({
-                    'name': identified_name,
-                    'original_name': sensor_name,
-                    'speed': fan_speed,
-                    'unit': 'RPM',
-                    'adapter': current_adapter
-                })
+        fan_speed = hardware_sysfs.sensor_fan_rpm(value_part)
+        if fan_speed is not None:
+            fans.append({
+                'name': identify_fan(sensor_name, current_adapter, current_chip),
+                'original_name': sensor_name,
+                'speed': fan_speed,
+                'unit': 'RPM',
+                'adapter': current_adapter
+            })
     return fans
 
 
@@ -8188,9 +8185,8 @@ def get_temperature_info():
                             continue
 
                         # Extract temperature value
-                        temp_match = re.search(r'([+-]?[\d.]+)\s*°?C', value_part)
-                        if temp_match:
-                            temp_value = float(temp_match.group(1))
+                        temp_value = hardware_sysfs.sensor_temperature_c(value_part)
+                        if temp_value is not None:
 
                             # Extract high and critical values if present
                             high_match = re.search(r'high\s*=\s*([+-]?[\d.]+)', value_part)
@@ -9477,60 +9473,28 @@ def get_gpu_info():
     
     try:
         sensors_output = get_cached_sensors_output()
-        if sensors_output:
-            current_adapter = None
-            current_chip = ''
-            previous_line = ''
-            
-            for line in sensors_output.split('\n'):
-                line = line.strip()
-                if not line:
-                    continue
-                
-                # Detect adapter line; the line before it names the chip
-                # after its driver (i915-pci-0010, xe-pci-0300).
-                if line.startswith('Adapter:'):
-                    current_adapter = line.replace('Adapter:', '').strip()
-                    current_chip = previous_line
-                    continue
-                previous_line = line
-                
-                # Look for GPU-related sensors (nouveau, amdgpu, radeon, i915)
-                if ':' in line and not line.startswith(' '):
-                    parts = line.split(':', 1)
-                    sensor_name = parts[0].strip()
-                    value_part = parts[1].strip()
-                    
-                    # Check if this is a GPU sensor
-                    sensor_vendor = hardware_sysfs.gpu_hwmon_vendor(current_chip, current_adapter)
-                    
-                    if sensor_vendor:
-                        # The chip name carries the PCI address (xe-pci-0300
-                        # -> 0000:03:00.0): it picks the GPU when the host
-                        # has more than one of the same vendor.
-                        chip_address = hardware_sysfs.sensor_chip_pci_address(current_chip)
-                        candidates = [g for g in gpus if g.get('vendor') == sensor_vendor]
-                        if chip_address and len(candidates) > 1:
-                            candidates = [g for g in candidates
-                                          if hardware_sysfs.full_pci_address(g.get('slot', '')) == chip_address]
-                        for gpu in candidates:
-                            # Parse temperature (only if not already set by nvidia-smi)
-                            if 'temperature' not in gpu or gpu['temperature'] is None:
-                                if '°C' in value_part or 'C' in value_part:
-                                    temp_match = re.search(r'([+-]?[\d.]+)\s*°?C', value_part)
-                                    if temp_match:
-                                        gpu['temperature'] = float(temp_match.group(1))
-                                        # print(f"[v0] GPU {gpu['name']}: Temperature = {gpu['temperature']}°C")
-                                        pass
-                            
-                            # Parse fan speed
-                            elif 'RPM' in value_part:
-                                rpm_match = re.search(r'([\d.]+)\s*RPM', value_part)
-                                if rpm_match:
-                                    gpu['fan_speed'] = int(float(rpm_match.group(1)))
-                                    gpu['fan_unit'] = 'RPM'
-                                    # print(f"[v0] GPU {gpu['name']}: Fan = {gpu['fan_speed']} RPM")
-                                    pass
+        for chip, adapter, _, value in hardware_sysfs.iter_sensor_readings(sensors_output or ""):
+            vendor = hardware_sysfs.gpu_hwmon_vendor(chip, adapter)
+            if not vendor:
+                continue
+            candidates = [gpu for gpu in gpus if gpu.get('vendor') == vendor]
+            # Do not assign a different card's reading by vendor alone.
+            address = hardware_sysfs.sensor_chip_pci_address(chip)
+            if address:
+                candidates = [gpu for gpu in candidates
+                              if hardware_sysfs.full_pci_address(gpu.get('slot', '')) == address]
+            if len(candidates) != 1:
+                continue
+            gpu = candidates[0]
+            if gpu.get('temperature') is None:
+                temperature = hardware_sysfs.sensor_temperature_c(value)
+                if temperature is not None:
+                    gpu['temperature'] = temperature
+            # The fan may precede the temperature or be the only reading.
+            fan_speed = hardware_sysfs.sensor_fan_rpm(value)
+            if fan_speed is not None:
+                gpu['fan_speed'] = fan_speed
+                gpu['fan_unit'] = 'RPM'
     except Exception as e:
         # print(f"[v0] Error enriching GPU data from sensors: {e}")
         pass
@@ -13033,62 +12997,20 @@ def api_node_metrics():
 @app.route('/api/logs/counts', methods=['GET'])
 @require_auth
 def api_logs_counts():
-    """Return exact total / errors / warnings / info counts for a
-    date range, without loading the actual log entries.
+    """Count the full range, independently of the 10,000-entry viewer limit."""
+    import log_exclusions
 
-    Used by the dashboard so the "Total Entries / Errors / Warnings"
-    cards reflect the REAL counts on the host even when /api/logs
-    only loads the first 10 000 entries (cap-for-performance).
-
-    Implementation: three `journalctl --quiet ... | wc -l` calls, one
-    per priority bucket. Each runs in well under a second even on a
-    busy host because there's no JSON output and no per-entry parsing.
-    """
+    days = log_exclusions.range_days(request.args.get('since_days', '1'))
+    # Short output wraps multiline messages. JSON emits one record per entry.
+    excluded = log_exclusions.grep_arguments(request.args.getlist('exclude'))
+    command = ['journalctl', '--quiet', '--no-pager', '--since', f'{days} days ago',
+               '--output=json', '--output-fields=PRIORITY'] + excluded
     try:
-        since_days = request.args.get('since_days', '1')
-        try:
-            days = max(1, min(int(since_days), 90))
-        except (TypeError, ValueError):
-            days = 1
-
-        import log_exclusions
-        excluded = log_exclusions.grep_arguments(request.args.getlist('exclude'))
-
-        def _count(extra_args):
-            cmd = ['journalctl', '--quiet', '--no-pager',
-                   '--since', f'{days} days ago'] + extra_args + excluded
-            try:
-                out = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
-                if out.returncode != 0:
-                    return 0
-                # `journalctl --quiet` emits one line per entry; the
-                # trailing newline produces an extra empty split, so
-                # filter it.
-                return sum(1 for ln in out.stdout.split('\n') if ln)
-            except (subprocess.TimeoutExpired, OSError):
-                return 0
-
-        total = _count([])
-        errors = _count(['-p', '0..3'])      # emerg..err
-        warnings = _count(['-p', '4..4'])    # warning only
-        info = max(0, total - errors - warnings)
-
-        return jsonify({
-            'since_days': days,
-            'total': total,
-            'errors': errors,
-            'warnings': warnings,
-            'info': info,
-        })
-    except Exception as e:
-        return jsonify({
-            'error': f'Unable to compute log counts: {str(e)}',
-            'since_days': 1,
-            'total': 0,
-            'errors': 0,
-            'warnings': 0,
-            'info': 0,
-        })
+        counts = log_exclusions.count_entries(command)
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return jsonify({'error': 'Unable to compute log counts', 'since_days': days,
+                        'total': 0, 'errors': 0, 'warnings': 0, 'info': 0})
+    return jsonify({'since_days': days, **counts})
 
 
 @app.route('/api/logs', methods=['GET'])
@@ -13105,6 +13027,8 @@ def api_logs():
     to show accurate Total/Errors/Warnings cards and a "Load more"
     button when the user reaches the bottom of the loaded slice.
     """
+    import log_exclusions
+
     MAX_ENTRIES = 10000
     try:
         limit = request.args.get('limit', '200')
@@ -13112,21 +13036,11 @@ def api_logs():
         service = request.args.get('service', None)
         since_days = request.args.get('since_days', None)
 
-        if since_days:
-            try:
-                days = int(since_days)
-                # Cap at 90 days to prevent excessive queries
-                days = min(days, 90)
-                # Both `--since` AND `-n MAX_ENTRIES`: the date range
-                # bounds the query, and -n caps how many of those are
-                # actually returned to the client. journalctl applies
-                # -n to the END of the matching range, so we get the
-                # most-recent entries within the window. Without -n a
-                # 438k-entry day produced a 50 MB JSON response.
-                cmd = ['journalctl', '--since', f'{days} days ago', '-n', str(MAX_ENTRIES),
-                       '--output', 'json', '--no-pager']
-            except ValueError:
-                cmd = ['journalctl', '-n', limit, '--output', 'json', '--no-pager']
+        if since_days is not None:
+            days = log_exclusions.range_days(since_days)
+            # Bound the range and return the most recent slice to the client.
+            cmd = ['journalctl', '--since', f'{days} days ago', '-n', str(MAX_ENTRIES),
+                   '--output', 'json', '--no-pager']
         else:
             # Cap the user-supplied limit too — a misbehaving client
             # could ask for limit=1000000 otherwise.
@@ -13145,11 +13059,10 @@ def api_logs():
         service_filter = service
 
         # Longer timeout for date-range queries which may return many entries
-        query_timeout = 120 if since_days else 30
+        query_timeout = 120 if since_days is not None else 30
 
         # Messages the viewer excludes are left out by journalctl, so the
         # entries returned are the newest of the ones shown (#781).
-        import log_exclusions
         excluded = log_exclusions.grep_arguments(request.args.getlist('exclude'))
         if excluded and '--since' in cmd:
             # journalctl gives nothing for --since with -n and --grep: the
@@ -13180,22 +13093,15 @@ def api_logs():
                         priority_num = str(log_entry.get('PRIORITY', '6'))
                         level = priority_map.get(priority_num, 'info')
 
-                        syslog_id = log_entry.get('SYSLOG_IDENTIFIER', '')
-                        systemd_unit = log_entry.get('_SYSTEMD_UNIT', '')
-                        service_name = syslog_id or systemd_unit or 'system'
-
-                        if service_filter and service_name != service_filter:
+                        fields = log_exclusions.journal_fields(log_entry)
+                        if service_filter and fields['service'] != service_filter:
                             continue
 
                         logs.append({
                             'timestamp': timestamp,
                             'level': level,
-                            'service': service_name,
-                            'unit': systemd_unit,
-                            'message': log_entry.get('MESSAGE', ''),
                             'source': 'journal',
-                            'pid': log_entry.get('_PID', ''),
-                            'hostname': log_entry.get('_HOSTNAME', '')
+                            **fields,
                         })
                     except (json.JSONDecodeError, ValueError):
                         continue
@@ -13285,6 +13191,7 @@ def api_logs_download():
 @require_auth
 def api_notifications():
     """Get Proxmox notification history"""
+    import log_exclusions
     try:
         notifications = []
         
@@ -13312,7 +13219,8 @@ def api_notifications():
                             timestamp_us = int(log_entry.get('__REALTIME_TIMESTAMP', '0'))
                             timestamp = datetime.fromtimestamp(timestamp_us / 1000000).strftime('%Y-%m-%d %H:%M:%S')
                             
-                            message = log_entry.get('MESSAGE', '')
+                            fields = log_exclusions.journal_fields(log_entry, 'proxmox')
+                            message = fields['message']
                             
                             # Determine notification type from message
                             notif_type = 'info'
@@ -13328,7 +13236,7 @@ def api_notifications():
                             notifications.append({
                                 'timestamp': timestamp,
                                 'type': notif_type,
-                                'service': log_entry.get('SYSLOG_IDENTIFIER', log_entry.get('_SYSTEMD_UNIT', 'proxmox')),
+                                'service': fields['service'],
                                 'message': message,
                                 'source': 'journal'
                             })
@@ -13454,6 +13362,42 @@ def api_notifications_download():
 @require_auth
 def api_backups():
     """Get list of all backup files from Proxmox storage"""
+    if 'scope' in request.args:
+        if request.args.getlist('scope') != ['guests']:
+            return jsonify(error="Invalid backup scope"), 400
+        # A Proxmox Backup Server has no guests of its own to list.
+        if is_pbs_host():
+            return jsonify(scope='guests', backups=[], total=0)
+        # The Logs view needs the same identity checks as a single guest.
+        # Keep older archives even if a VMID was reused or no longer exists.
+        rows = []
+        try:
+            found = _scan_backup_storages()
+            incomplete = found.incomplete
+            for vmid in found:
+                group = _guest_backups_payload(vmid, found, 'all')
+                if group.get('incomplete'):
+                    incomplete = True
+                for item in group['backups']:
+                    if item['size'] is None:
+                        incomplete = True
+                    stamp = item['timestamp']
+                    # Never expose notes, verification tasks or guest-only fields here.
+                    rows.append({
+                        'storage': item['storage'], 'volid': item['volid'],
+                        'vmid': str(vmid), 'type': item['type'],
+                        'size': item['size'] or 0, 'size_human': item['size_human'],
+                        'timestamp': stamp, 'created': datetime.fromtimestamp(stamp).strftime('%Y-%m-%d %H:%M:%S'),
+                    })
+        except Exception:
+            incomplete = True
+        rows.sort(key=lambda row: row['timestamp'], reverse=True)
+        payload = {'scope': 'guests', 'backups': rows, 'total': len(rows)}
+        if incomplete:
+            payload['incomplete'] = True
+        return jsonify(payload)
+
+    # Compatibility for integrations listing all backup files, including host archives.
     try:
         backups = []
 
@@ -13845,14 +13789,27 @@ def api_compare_vm_backup(vmid):
 @app.route('/api/vms/<int:vmid>/backups/packages', methods=['GET'])
 @require_admin_scope
 def api_backup_packages(vmid):
+    return _backup_history(vmid, package_history, allow_vm=True)
+
+
+@app.route('/api/vms/<int:vmid>/backups/changed-files', methods=['GET'])
+@require_admin_scope
+def api_backup_changed_files(vmid):
+    return _backup_history(vmid, changed_files)
+
+
+def _backup_history(vmid, read, *, allow_vm=False):
     """Use the same signed-in administrator requirement as the LXC Files tab."""
     if not (getattr(g, 'identity', None) or {}).get('username'):
         return jsonify({'error': 'Sign in as an administrator'}), 403
     try:
         args = request.args
-        if request.method != 'GET' or set(args) != {'storage', 'volid'} or any(len(args.getlist(k)) != 1 for k in args):
+        required = {'storage', 'volid'}
+        if allow_vm and args.get('kind') == 'qemu':
+            required.add('kind')
+        if request.method != 'GET' or set(args) != required or any(len(args.getlist(k)) != 1 for k in args):
             raise BackupArchiveError("Invalid backup selection")
-        response = jsonify(package_history(vmid, **args.to_dict()))
+        response = jsonify(read(vmid, **args.to_dict()))
     except BackupArchiveError as error:
         response = jsonify({'error': str(error)})
         response.status_code = error.code
@@ -13888,19 +13845,13 @@ def api_vm_backup_deletion_status(vmid):
 
 def _backup_entry(item, storage_id, storage_type):
     """One backup of `pvesh get .../content`, as the backups tab shows it."""
-    backup_type = item.get('subtype', '')
-    if not backup_type:
-        volid = item.get('volid', '')
-        if 'vzdump-qemu-' in volid:
-            backup_type = 'qemu'
-        elif 'vzdump-lxc-' in volid:
-            backup_type = 'lxc'
-    size = item.get('size', 0)
+    # A missing size is unknown, whereas an explicit zero is a valid measurement.
+    size = item.get('size')
     ctime = item.get('ctime', 0)
     entry = {
         'volid': item.get('volid', ''),
         'storage': storage_id,
-        'type': backup_type,
+        'type': item.get('subtype', ''),
         'size': size,
         'size_human': format_bytes(size),
         'timestamp': ctime,
@@ -14016,24 +13967,13 @@ def _guest_backups_payload(vmid, found, kind):
     for entry in found.get(int(vmid), []):
         # A VMID can have been reused. Check the volume against its storage,
         # owner and subtype before showing either a bulk or a single-guest read.
-        storage, volume = entry['storage'], entry['volid']
-        prefix = f'{storage}:backup/'
-        name = volume[len(prefix):] if isinstance(volume, str) and volume.startswith(prefix) else ''
-        if storage in found.pbs:
-            match = re.fullmatch(r'(ct|vm)/(\d+)/[^/]+', name)
-        else:
-            match = re.fullmatch(r'vzdump-(lxc|openvz|qemu)-(\d+)-.+\.(?:tgz|(tar|vma)(?:\.(?:gz|lzo|zst|bz2))?)', name)
-            if match and (match[1] == 'qemu') != (match[3] == 'vma'):
-                match = None
-        if not match or match[2] != str(vmid) or entry['timestamp'] <= 0:
+        storage = entry['storage']
+        identity = backup_guest(entry['volid'], storage, pbs=storage in found.pbs, subtype=entry['type'])
+        if not identity or identity[1] != int(vmid) or entry['timestamp'] <= 0:
             incomplete = True
             continue
-        source_kind = 'qemu' if match[1] in ('qemu', 'vm') else 'lxc'
-        if entry['type'] and entry['type'] not in (source_kind, match[1]):
-            incomplete = True
-            continue
-        if kind == source_kind:
-            rows.append(dict(entry, type=kind))
+        if kind == 'all' or kind == identity[0]:
+            rows.append(dict(entry, type=identity[0]))
     rows.sort(key=lambda x: x['timestamp'], reverse=True)
     payload = {'backups': rows, 'vmid': vmid, 'total': len(rows)}
     if incomplete:
@@ -15033,6 +14973,56 @@ def api_catalog_collections():
     import catalog_collections
     try:
         return jsonify({'collections': catalog_collections.list_collections(_catalog_collections_owner())})
+    except catalog_collections.CollectionError as e:
+        return _catalog_collections_error(e)
+    except Exception:
+        return _catalog_collections_internal_error()
+
+
+@app.route('/api/catalog/collections/queue-startup', methods=['GET', 'PUT'])
+@require_auth
+def api_catalog_queue_startup():
+    from jwt_middleware import permission_error
+    import catalog_collections
+    import catalog_queue_history
+    for need, areas in [('view', ('menux',)), ('execute', ())]:
+        error = permission_error(need, areas)
+        if error is not None:
+            return error
+    try:
+        action = _catalog_collections_payload() if request.method == 'PUT' else None
+        owner = _catalog_collections_owner()
+        if not request.args:
+            choices = catalog_queue_history.startup(owner, action)
+        elif set(request.args) == {"entry"} and len(request.args.getlist("entry")) == 1:
+            choices = catalog_queue_history.app_profile(owner, request.args["entry"], action)
+        else:
+            raise catalog_collections.CollectionError("invalid_body")
+        response = jsonify({'startup': choices})
+        response.headers['Cache-Control'] = 'no-store'
+        return response
+    except catalog_collections.CollectionError as e:
+        return _catalog_collections_error(e)
+    except Exception:
+        return _catalog_collections_internal_error()
+
+
+@app.route('/api/catalog/collections/queue-history', methods=['GET', 'PUT'])
+@require_auth
+def api_catalog_queue_history():
+    from jwt_middleware import permission_error
+    import catalog_collections
+    import catalog_queue_history
+    for need, areas in [('view', ('menux',)), ('execute', ())]:
+        error = permission_error(need, areas)
+        if error is not None:
+            return error
+    try:
+        action = _catalog_collections_payload() if request.method == 'PUT' else None
+        rows = catalog_queue_history.history(_catalog_collections_owner(), action)
+        response = jsonify({'history': rows})
+        response.headers['Cache-Control'] = 'no-store'
+        return response
     except catalog_collections.CollectionError as e:
         return _catalog_collections_error(e)
     except Exception:
@@ -16662,6 +16652,16 @@ def api_lxc_files(vmid):
 @app.route('/api/lxc/<int:vmid>/config-files', methods=['POST'])
 @require_admin_scope
 def api_lxc_config_files(vmid):
+    return _lxc_file_request(vmid, logs=False)
+
+
+@app.route('/api/lxc/<int:vmid>/log-files', methods=['POST'])
+@require_admin_scope
+def api_lxc_log_files(vmid):
+    return _lxc_file_request(vmid, logs=True)
+
+
+def _lxc_file_request(vmid, *, logs):
     """Use a JSON body for paths and drafts so neither appears in access URLs."""
     import access_log
     import lxc_files
@@ -16673,14 +16673,14 @@ def api_lxc_config_files(vmid):
         return jsonify(error="Invalid file request"), 400
     data = request.get_json(silent=True)
     try:
-        response = jsonify(lxc_files.config_file(vmid, data))
+        response = jsonify(lxc_files.log_file(vmid, data) if logs else lxc_files.config_file(vmid, data))
     except ValueError:
         response = jsonify(error="Invalid file request")
         response.status_code = 400
     except lxc_files.Unavailable:
         response = jsonify(error="Check the file and reopen the directory")
         response.status_code = 409
-    if isinstance(data, dict) and data.get('action') == 'save':
+    if not logs and isinstance(data, dict) and data.get('action') == 'save':
         access_log.record('lxc_config_save', actor=actor, target=str(vmid), ok=response.status_code == 200)
     response.headers['Cache-Control'] = 'no-store'
     return response
@@ -24888,8 +24888,11 @@ def api_system_pve_update_cancel():
 @app.route('/api/proxmenux/self-update/run', methods=['POST'])
 @require_admin_scope
 def api_proxmenux_self_update_run():
+    from jwt_middleware import has_full_access
     from proxmenux_release import start
-    result, status = start(request.get_json(silent=True), _action_run, _action_state)
+    # Updating takes the `update` permission; changing the channel, administering.
+    result, status = start(request.get_json(silent=True), _action_run, _action_state,
+                           can_switch=has_full_access())
     return jsonify(result), status
 
 

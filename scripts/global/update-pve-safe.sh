@@ -261,6 +261,7 @@ update_pve_safe() {
     fi
 
     msg_ok "$(translate "System upgrade completed")"
+    pmx_release_preloaded_kernel
 
     # ── 8. LVM header repair (only touches VGs actually flagged as stale) ──
     if declare -f lvm_repair_check >/dev/null 2>&1; then

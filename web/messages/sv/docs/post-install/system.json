@@ -86,10 +86,10 @@
     "installsTitle": "Vad ProxMenux installerar",
     "installsItems": [
       "Paketet <code>kexec-tools</code> (debconf förinställt med <code>kexec-tools/load_kexec boolean false</code> så att apt inte frågar och automatisk laddning vid avstängning förblir avstängd).",
-      "Systemd-enhet <code>/etc/systemd/system/kexec-pve.service</code> - laddar Proxmox-kärnan och initrd till minne vid start, återanvändning av den nuvarande cmdline.",
-      "Ett alias i <code>/root/.bash_profile</code>: <code>reboot-quick</code> → <code>systemctl kexec</code>."
+      "Systemd-enhet <code>/etc/systemd/system/kexec-pve.service</code> — läser in den senaste installerade Proxmox-kärnan och dess initrd i minnet och återanvänder nuvarande cmdline. Den är inte aktiverad vid uppstart: bara <code>reboot-quick</code> kör den, så en vanlig <code>reboot</code> går alltid via firmware.",
+      "Ett alias i <code>/root/.bash_profile</code>: <code>reboot-quick</code> → <code>systemctl start kexec-pve.service && systemctl kexec</code>."
     ],
-    "usageIntro": "Användning efter nästa omstart (eller manuell <code>systemctl start kexec-pve</code>):",
+    "usageIntro": "Användning, från en ny root-session:",
     "warnTitle": "När du inte använder kexec",
     "warnBody": "kexec hoppar över firmware-nivå init. Om du litar på BIOS/UEFI för att återställa hårdvarutillstånd - till exempel en GPU gör genomgång som bara återställs rent på full POST, eller en besvärlig HBA firmware - kexec omstarter kan lämna dessa enheter i ett halvinitialiserat tillstånd. Använd en normal <code>reboot</code> efter kerneluppgraderingar eller när du behöver BIOS/UEFI ändringar för att träda i kraft. <code>reboot-quick</code> är för vardagliga omstarter."
   },

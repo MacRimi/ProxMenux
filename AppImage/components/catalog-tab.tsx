@@ -10,7 +10,7 @@
 // of the signed-in account (catalog_collections.py keeps them).
 
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react"
-import { ArrowLeft, BadgeCheck, Bookmark, Check, ChevronLeft, Container, Server, ChevronRight, ExternalLink, Loader2, Pencil, Plus, Search, Settings2, Trash2, X } from "lucide-react"
+import { ArrowDown, ArrowLeft, ArrowUp, BadgeCheck, Bookmark, Check, ChevronLeft, Container, Server, ChevronRight, ExternalLink, Loader2, Pencil, Plus, Search, Settings2, Trash2, X } from "lucide-react"
 import { fetchApi } from "../lib/api-config"
 import { useI18n, useT } from "../lib/i18n/provider"
 import { useAccess, type Capabilities } from "../lib/access"
@@ -18,14 +18,17 @@ import { categoryChipStyle, hueForCategory, useIsLightTheme } from "../lib/categ
 import { getCategoryLabel } from "../lib/category-label"
 import { ThemeAwareLogo, followIconThemes } from "./lxc-app-panel"
 import { CategoryIcon, CategoryTile, SymbolIcon, hasSymbol } from "./category-icons"
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "./ui/dialog"
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "./ui/dialog"
 import { OciVerifiedMark, type Verification } from "./oci-verification-mark"
 import { Button } from "./ui/button"
+import { Checkbox } from "./ui/checkbox"
 import { Input } from "./ui/input"
 import { Label } from "./ui/label"
 import { cancelButtonClass } from "../lib/utils"
 import { Switch } from "./ui/switch"
 import { ScriptTerminalModal } from "./script-terminal-modal"
+import { QueueStartup } from "./catalog-queue-startup"
+import { QueueHistory, useQueueHistory } from "./catalog-queue-history"
 import { PlainLxcCreate } from "./plain-lxc-wizard"
 import { CloudVmCreate } from "./cloud-vm-wizard"
 import { CatalogPlugins } from "./catalog-plugins"
@@ -198,7 +201,8 @@ const canRun = (item: CatalogItem, capabilities: Capabilities) =>
   item.kind === "pmx" ? capabilities.admin : capabilities.execute
 const SETTINGS_KEY = "proxmenux-catalog-settings"
 
-const itemsCache = new Map<string, { items: CatalogItem[]; sections: Section[]; catalog?: string; newDays?: number }>()
+type CatalogList = { items: CatalogItem[]; sections: Section[]; catalog?: string; newDays?: number }
+const itemsCache = new Map<string, CatalogList>()
 
 // Installation state belongs to this node and session, not to the catalog
 // revision or language. Match recipe IDs, never the name shared across sources.
@@ -296,7 +300,7 @@ interface QueueEntry {
   status?: "needs_input" | "unavailable" | "duplicate"
 }
 
-type QueueAction = { add: string; mode: QueueMode } | { remove: number } | { check: true }
+type QueueAction = { swap: [number, number] } | { add_many: string[]; mode?: QueueMode } | { add: string; mode: QueueMode } | { remove: number } | { check: true }
 
 function useInstallLater(enabled: boolean, reviewing: boolean, inTerminal: boolean) {
   const [entries, setEntries] = useState<QueueEntry[]>([])
@@ -320,16 +324,16 @@ function useInstallLater(enabled: boolean, reviewing: boolean, inTerminal: boole
       })
       if (pending.current !== operation) return null
       if (operation.signal.aborted || !Array.isArray(result.entries)) throw Error()
-      // Removal does not need a healthy inventory. Keep the last checked
+      // Removing or reordering does not need a healthy inventory. Keep the last checked
       // status for identical rows only. Starting always runs another check.
-      setEntries(previous => action && "remove" in action
+      setEntries(previous => action && ("remove" in action || "swap" in action)
         ? result.entries.map(row => previous.find(old => old.id === row.id && old.item_key === row.item_key && old.mode === row.mode) ?? row)
         : result.entries)
       return result.entries
     } catch (reason) {
       if (pending.current !== operation) return null
       const code = (reason as { body?: { error?: string } })?.body?.error
-      setError(code === "not_installable" ? "unavailable" : code === "too_many_items" ? "full" : "failed")
+      setError(code === "queue_changed" ? "changed" : code === "not_installable" ? "unavailable" : code === "too_many_items" ? "full" : "failed")
       // A mutation may have succeeded despite a lost response. Resync the
       // list without retrying the write or opening an installer.
       if (action && !operation.signal.aborted) {
@@ -384,10 +388,130 @@ function QueueError({ queue }: { queue: InstallQueue }) {
   if (!queue.error) return null
   return (
     <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-destructive">
-      {t(queue.error === "full" ? "catalog.later.full" : queue.error === "unavailable" ? "catalog.later.unavailable" : "catalog.later.failed")}
+      {t(queue.error === "changed" ? "catalog.later.changed" : queue.error === "full" ? "catalog.later.full" : queue.error === "unavailable" ? "catalog.later.unavailable" : "catalog.later.failed")}
       <Button type="button" size="sm" variant="outline" disabled={queue.busy}
         onClick={() => void queue.request({ check: true })}>{t("actions.retry")}</Button>
     </div>
+  )
+}
+
+type PlanItem = { key: string; status: string; queue_modes?: QueueMode[] }
+
+async function queueModes(keys: string[], signal: AbortSignal) {
+  const modes = new Map<string, QueueMode[]>()
+  // Collections can contain 200 items. Preview at most 50 per host lookup.
+  for (let i = 0; i < keys.length; i += 50) {
+    const query = new URLSearchParams()
+    const batch = keys.slice(i, i + 50)
+    for (const key of batch) query.append("item", key)
+    const data = await fetchApi<{ items: PlanItem[] }>(`/api/catalog/oci-install-plan?${query}`, { signal })
+    batch.forEach((key, index) => {
+      const plan = data.items[index]
+      if (plan?.key !== key) throw Error()
+      modes.set(key, plan.status === "needs_input" && Array.isArray(plan.queue_modes)
+        ? plan.queue_modes.filter(mode => mode === "custom" || mode === "unattended") : [])
+    })
+  }
+  return modes
+}
+
+function QueueCollection({ items, queue, onAdded }: {
+  items: CatalogItem[]; queue: InstallQueue; onAdded: () => void
+}) {
+  const t = useT()
+  const status = useContext(InstalledOciContext)?.status
+  const [open, setOpen] = useState(false)
+  const [eligible, setEligible] = useState<Map<string, QueueMode[]> | null>()
+  const [unattended, setUnattended] = useState(false)
+  const [selected, setSelected] = useState<string[]>([])
+  const [attempt, setAttempt] = useState(0)
+  const candidates = useMemo(() => items.filter(item => item.kind === "oci"
+    && status && typeof status !== "string" && !status.has(item.id)
+    && !queue.entries.some(row => row.item_key === item.key)), [items, status, queue.entries])
+
+  useEffect(() => {
+    setEligible(undefined)
+    if (!open) return
+    const controller = new AbortController()
+    const timeout = window.setTimeout(() => { controller.abort(); setEligible(null) }, 60000)
+    const keys = candidates.map(item => item.key)
+    queueModes(keys, controller.signal)
+      .then(modes => {
+        if (!controller.signal.aborted) setEligible(modes)
+      })
+      .catch(() => { if (!controller.signal.aborted) setEligible(null) })
+      .finally(() => window.clearTimeout(timeout))
+    return () => { window.clearTimeout(timeout); controller.abort() }
+  }, [open, candidates, attempt])
+
+  if (!open && !candidates.length) return null
+  const mode = unattended ? "unattended" : "custom"
+  const choices = candidates.filter(item => eligible?.get(item.key)?.includes(mode))
+  const keys = choices.map(item => item.key)
+  const additions = keys.filter(key => selected.includes(key))
+  const full = queue.entries.length + additions.length > 50
+  async function submit() {
+    if (!additions.length || full || queue.busy) return
+    // Keep the original payload for custom installs on older Monitors.
+    if (await queue.request(unattended ? { add_many: additions, mode } : { add_many: additions })) onAdded()
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={value => {
+      if (queue.busy) return
+      if (value) { setSelected([]); setUnattended(false) }
+      setOpen(value)
+    }}>
+      <DialogTrigger asChild>
+        <Button size="sm" variant="outline" className="h-auto whitespace-normal" disabled={queue.busy}>
+          {t("catalog.later.selectApps")}
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto" hideClose={queue.busy}>
+        <DialogHeader><DialogTitle className="pr-5">{t("catalog.later.selectApps")}</DialogTitle></DialogHeader>
+        <QueueError queue={queue} />
+        {eligible && (unattended || candidates.some(item => eligible.get(item.key)?.includes("unattended"))) && (
+          <div className="flex items-start justify-between gap-4">
+            <Label htmlFor="collection-unattended" className="grid gap-1">
+              {t("catalog.later.unattended")}
+              <span className="text-sm font-normal text-muted-foreground">{t("catalog.later.unattendedHelp")}</span>
+            </Label>
+            <Switch id="collection-unattended" checked={unattended} disabled={queue.busy}
+              onCheckedChange={value => { setSelected([]); setUnattended(value) }} />
+          </div>
+        )}
+        {eligible === undefined ? <p role="status">{t("catalog.sheet.checkingInstalled")}</p>
+          : eligible === null ? <div role="alert" className="grid gap-2">
+            {t("catalog.later.failed")}
+            <Button variant="outline" onClick={() => setAttempt(n => n + 1)}>{t("catalog.later.check")}</Button>
+          </div> : !keys.length ? <p role="status">{t("catalog.later.noneEligible")}</p> : (
+            <>
+              <label className="flex items-center gap-2 text-sm font-medium">
+                <Checkbox checked={additions.length === keys.length} disabled={queue.busy}
+                  onCheckedChange={checked => setSelected(checked ? keys : [])} />
+                {t("catalog.later.selectAll")} ({additions.length}/{keys.length})
+              </label>
+              <div className="grid gap-1 max-h-[42dvh] overflow-y-auto">
+                {choices.map(item => (
+                  <label key={item.key} className="flex items-center gap-2 cursor-pointer rounded p-2 text-sm hover:bg-muted">
+                    <Checkbox checked={selected.includes(item.key)} disabled={queue.busy}
+                      onCheckedChange={checked => setSelected(prev => checked
+                        ? [...prev, item.key] : prev.filter(key => key !== item.key))} />
+                    <span className="break-all">{item.name}</span>
+                  </label>
+                ))}
+              </div>
+              {full && <p role="alert">{t("catalog.later.full")}</p>}
+            </>
+          )}
+        <DialogFooter className="gap-2">
+          <Button variant="outline" className={cancelButtonClass} disabled={queue.busy}
+            onClick={() => setOpen(false)}>{t("actions.cancel")}</Button>
+          <Button className="h-auto whitespace-normal" disabled={queue.busy || !additions.length || full}
+            onClick={() => void submit()}>{t(unattended ? "catalog.later.addUnattended" : "catalog.later.addCustom")}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }
 
@@ -412,15 +536,8 @@ function QueueToggle({ queue, item, sheet = false }: {
       controller.abort()
       setModes(null)
     }, 30000)
-    const url = `/api/catalog/oci-install-plan?item=${encodeURIComponent(item.key)}`
-    fetchApi<{ items: { key: string; status: string; queue_modes?: QueueMode[] }[] }>(url, { signal })
-      .then(data => {
-        if (signal.aborted) return
-        const plan = data.items[0]
-        if (plan?.key !== item.key) throw Error()
-        setModes(plan.status === "needs_input" && Array.isArray(plan.queue_modes)
-          ? plan.queue_modes.filter(mode => mode === "custom" || mode === "unattended") : [])
-      })
+    queueModes([item.key], signal)
+      .then(result => { if (!signal.aborted) setModes(result.get(item.key)) })
       .catch(() => { if (!signal.aborted) setModes(null) })
       .finally(() => window.clearTimeout(timeout))
     return () => { window.clearTimeout(timeout); controller.abort() }
@@ -467,10 +584,12 @@ function QueueToggle({ queue, item, sheet = false }: {
   )
 }
 
-function InstallerQueue({ queue, items, onRun }: {
+function InstallerQueue({ queue, items, onRun, blocked, attempts = [] }: {
+  attempts?: ReturnType<typeof useQueueHistory>["rows"]
+  blocked?: boolean
   queue: InstallQueue
   items: CatalogItem[]
-  onRun: (item: CatalogItem, batch: string) => void
+  onRun: (item: CatalogItem, batch: string, queueIds: number[]) => void
 }) {
   const t = useT()
   const byKey = new Map(items.filter(item => item.kind === "oci").map(item => [item.key, item]))
@@ -489,12 +608,14 @@ function InstallerQueue({ queue, items, onRun }: {
     return row.status === "needs_input" && !!item && row.item_key === "oci:" + item.id
       && item.id.toLowerCase() !== "tailscale-gateway" && /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(item.id)
   }
-  const select = (rows: QueueEntry[], mode?: QueueMode) =>
-    modes.flatMap(group => mode && mode !== group ? [] : rows.filter(row => row.mode === group))
-  async function start(mode?: QueueMode) {
-    const expected = select(queue.entries, mode)
+  function select(rows: QueueEntry[], mode?: QueueMode, retryId?: number) {
+    if (retryId !== undefined) return rows.filter(row => row.mode === mode && row.id === retryId)
+    return modes.flatMap(group => mode && mode !== group ? [] : rows.filter(row => row.mode === group))
+  }
+  async function start(mode?: QueueMode, retryId?: number) {
+    const expected = select(queue.entries, mode, retryId)
     if (!mode && expected.length !== queue.entries.length) return
-    if (!expected.length || busy || queue.error || !expected.every(ready)) return
+    if (!expected.length || blocked || busy || queue.error || !expected.every(ready)) return
     setChecking(true)
     setChanged(false)
     const current = await queue.request({ check: true })
@@ -503,7 +624,7 @@ function InstallerQueue({ queue, items, onRun }: {
     if (!current) return
     // Recheck identity, order and mode. Never start a newly added entry or
     // silently shrink a batch the user selected in another tab.
-    const rows = select(current, mode)
+    const rows = select(current, mode, retryId)
     if ((!mode && current.length !== rows.length) || rows.length !== expected.length || rows.some((row, i) =>
       row.id !== expected[i].id || row.item_key !== expected[i].item_key || !ready(row)
       || row.mode !== expected[i].mode)) {
@@ -511,7 +632,7 @@ function InstallerQueue({ queue, items, onRun }: {
       return
     }
     const first = byKey.get(rows[0].item_key)
-    if (first) onRun(first, rows.map(row => `${row.mode}:${row.item_key.slice(4)}`).join(","))
+    if (first) onRun(first, rows.map(row => `${row.mode}:${row.item_key.slice(4)}`).join(","), rows.map(row => row.id))
   }
 
   return (
@@ -532,31 +653,54 @@ function InstallerQueue({ queue, items, onRun }: {
           <section key={mode} className="grid gap-3 rounded-xl border border-border bg-card p-4">
             <h3 className="m-0 font-semibold">{t(`catalog.later.${mode}`)}</h3>
             <p className="m-0 text-sm text-muted-foreground">{t(`catalog.later.${mode}Help`)}</p>
+            {mode === "unattended" && <QueueStartup disabled={busy || !!blocked} />}
             {rows.map((entry, index) => {
               const item = byKey.get(entry.item_key)
+              // History only suggests an action. Always launch from the current
+              // queue entry after a fresh inventory and identity check.
+              const last = attempts.find(attempt => "oci:" + attempt.app === entry.item_key)
+              const retry = last?.mode === mode && ["failed", "cancelled", "interrupted"].includes(last.result)
               return (
                 <div key={entry.id} className="flex flex-wrap items-center gap-3 border-t border-border pt-3">
                   <span className="text-sm tabular-nums text-muted-foreground">{index + 1}</span>
                   {item && <ItemIcon item={item} size="card" />}
-                  <div className="min-w-0 flex-1 break-words">
+                  <div className="min-w-28 flex-1 break-words">
                     <strong>{item?.name ?? entry.item_key}</strong>
                     {!ready(entry) && !busy && !queue.error &&
                       <p className="m-0 text-xs text-muted-foreground">{t("catalog.later.unavailable")}</p>}
                   </div>
+                  {rows.length > 1 && <div className="flex">
+                    <Button type="button" size="icon" variant="ghost" disabled={busy || index === 0}
+                      aria-label={`${t("pveAccounts.moveUp")} · ${item?.name ?? entry.item_key}`}
+                      onClick={() => void queue.request({ swap: [rows[index - 1].id, entry.id] })}>
+                      <ArrowUp className="h-4 w-4" />
+                    </Button>
+                    <Button type="button" size="icon" variant="ghost" disabled={busy || index === rows.length - 1}
+                      aria-label={`${t("pveAccounts.moveDown")} · ${item?.name ?? entry.item_key}`}
+                      onClick={() => void queue.request({ swap: [entry.id, rows[index + 1].id] })}>
+                      <ArrowDown className="h-4 w-4" />
+                    </Button>
+                  </div>}
                   <Button type="button" size="sm" variant="ghost" disabled={busy}
                     onClick={() => void queue.request({ remove: entry.id })}>{t("catalog.later.remove")}</Button>
+                  {mode === "unattended" && <QueueStartup disabled={busy || !!blocked || !!queue.error}
+                    entry={entry.id} name={item?.name ?? entry.item_key} />}
+                  {retry && <Button type="button" size="sm" variant="outline"
+                    aria-label={`${t("actions.retry")} · ${item?.name ?? entry.item_key}`}
+                    disabled={!!blocked || busy || !!queue.error || !ready(entry)}
+                    onClick={() => void start(mode, entry.id)}>{t("actions.retry")}</Button>}
                 </div>
               )
             })}
             <Button type="button" variant="outline" className="justify-self-start"
-              disabled={busy || !!queue.error || !rows.every(ready)} onClick={() => void start(mode)}>
+              disabled={blocked || busy || !!queue.error || !rows.every(ready)} onClick={() => void start(mode)}>
               {t("catalog.later.installSection")}
             </Button>
           </section>
         )
       })}
       {!!queue.entries.length && <Button type="button" className="justify-self-end"
-        disabled={busy || !!queue.error || !queue.entries.every(ready)} onClick={() => void start()}>
+        disabled={blocked || busy || !!queue.error || !queue.entries.every(ready)} onClick={() => void start()}>
         {t("catalog.later.installAll")}
       </Button>}
     </div>
@@ -1015,9 +1159,11 @@ function Sheet({ item, saved, queue, canSaveCollections, onBookmark, onClose, on
       .then(d => { if (active) setDetail(d) })
       .catch(() => { if (active) setFailed(true) })
     return () => { active = false }
-  }, [item.kind, item.id, language, attempt])
+  }, [item, language, attempt])
 
   const d = detail
+  // The detail can already belong to a newer catalog than the card.
+  const record = d ?? item
   const r = d?.resources || {}
   const specs: [string, string][] = []
   if (r.cores) specs.push([String(r.cores), t("catalog.sheet.cores")])
@@ -1067,7 +1213,7 @@ function Sheet({ item, saved, queue, canSaveCollections, onBookmark, onClose, on
       {item.architectures.length > 0 && (
         <span className="rounded-full border border-indigo-500/30 bg-indigo-500/10 px-2.5 py-0.5 text-xs font-mono text-indigo-400">{item.architectures.join(" · ")}</span>
       )}
-      {item.kind === "oci" && <OciVerifiedMark name={item.name} tested={item.tested} verification={item.verification} size="header" />}
+      {item.kind === "oci" && <OciVerifiedMark name={record.name} tested={record.tested} verification={record.verification} size="header" />}
     </>
   )
 
@@ -1566,7 +1712,7 @@ export function CatalogTab() {
   const [query, setQuery] = useState("")
   const [view, setView] = useState<View | null>(null)
   const [open, setOpen] = useState<CatalogItem | null>(null)
-  const [run, setRun] = useState<{ item: CatalogItem; advanced: boolean; batch?: string } | null>(null)
+  const [run, setRun] = useState<{ item: CatalogItem; advanced: boolean; batch?: string; queueIds?: number[] } | null>(null)
   const [lxcWizard, setLxcWizard] = useState(false)
   const [vmWizard, setVmWizard] = useState<"image" | "template" | null>(null)
   const [pluginCount, setPluginCount] = useState(0)
@@ -1605,6 +1751,8 @@ export function CatalogTab() {
     view?.type === "later" && !query.trim(), run?.item.kind === "oci",
   )
 
+  const history = useQueueHistory(!!queue, view?.type === "later", !!run?.batch)
+
   // A menu option that is itself a menu opens at once, as in the console; the
   // LXC wizard opens the Monitor's own. Without the rights to run either,
   // its sheet still describes it.
@@ -1621,33 +1769,55 @@ export function CatalogTab() {
   const updateSettings = (next: Settings) => { setSettings(next); writeSettings(next) }
 
   useEffect(() => {
+    const show = (list: CatalogList) => {
+      setItems(list.items)
+      setSections(list.sections)
+      setNewDays(list.newDays || 0)
+      setFailed(false)
+      // Re-read an open recipe on replacement, including a cached language
+      // change. A removed recipe must not stay available to install.
+      setOpen(current => current?.kind === "oci" ? list.items.find(item => item.key === current.key) ?? null : current)
+    }
     const cached = itemsCache.get(language)
-    if (cached) { setItems(cached.items); setSections(cached.sections); setNewDays(cached.newDays || 0) } else { setItems(null) }
-    setFailed(false)
+    if (cached) show(cached)
+    else { setItems(null); setFailed(false) }
     let active = true
     const timers: ReturnType<typeof setTimeout>[] = []
-    const load = (quiet: boolean) => {
+    let requested = 0, applied = 0
+    const load = (quiet: boolean, followRefresh = true) => {
+      const request = ++requested
       // A quiet check names the catalog already shown, so an unchanged one
       // answers in a few bytes instead of the whole list.
       const known = quiet ? itemsCache.get(language)?.catalog : undefined
       const query = known ? `&known=${encodeURIComponent(known)}` : ""
       return fetchApi<{ items?: CatalogItem[]; sections?: Section[]; catalog?: string; new_days?: number; refreshing?: boolean; unchanged?: boolean }>(`/api/catalog/items?lang=${language}${query}`)
         .then(data => {
-          if (!active || data.unchanged) return
-          followIconThemes(data.catalog)
+          if (!active) return
+          // Even an unchanged reply can start a background refresh. Check
+          // twice, without letting either follow-up schedule another pair.
+          if (followRefresh && data.refreshing && !timers.length) {
+            timers.push(setTimeout(() => load(true, false), 45000))
+            timers.push(setTimeout(() => {
+              timers.length = 0
+              return load(true, false)
+            }, 120000))
+          }
+          // A visibility check can finish after a later refresh.
+          if (request < applied) return
           const previous = itemsCache.get(language)
-          // A quiet reload only replaces the cards when a newer catalog arrived.
-          if (quiet && previous?.catalog === data.catalog) return
+          if (data.unchanged) {
+            if (known && known === previous?.catalog) applied = request
+            return
+          }
+          applied = request
+          followIconThemes(data.catalog)
+          // PBS has no catalog revision. A quiet reply can be its first list.
+          if (quiet && previous && previous.catalog === data.catalog) return
           const loaded = { items: data.items || [], sections: data.sections || [], catalog: data.catalog, newDays: data.new_days || 0 }
           itemsCache.set(language, loaded)
-          setItems(loaded.items)
-          setSections(loaded.sections)
-          setNewDays(loaded.newDays)
-          // The catalog is being refreshed in the background: look again
-          // later, without telling the user anything.
-          if (!quiet && data.refreshing) timers.push(setTimeout(() => load(true), 45000), setTimeout(() => load(true), 120000))
+          show(loaded)
         })
-        .catch(() => { if (active && !quiet) setFailed(true) })
+        .catch(() => { if (active && !quiet && request > applied) setFailed(true) })
     }
     // Shown at once from memory, the list is still checked quietly: the
     // catalog may have been refreshed from the OCI menu since it was loaded.
@@ -2107,6 +2277,7 @@ export function CatalogTab() {
           <section aria-label={t("catalog.collections.title")} className="grid gap-3">
             <h2 className="m-0 text-lg font-semibold">{t("catalog.collections.title")}</h2>
             {queue && !picker && !open && <QueueError queue={queue} />}
+            {queue && !queue.entries.length && <QueueHistory state={history} />}
             <div className="grid gap-3 grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {newDays > 0 && (
                 <Tile className="h-full" icon="__new" label={t("catalog.newApps", { days: newDays })}
@@ -2172,6 +2343,9 @@ export function CatalogTab() {
             <CategoryTile category={viewIcon} size="sm" />
             <h2 className="m-0 text-lg font-semibold">{viewTitle}</h2>
             <span className="text-sm text-muted-foreground tabular-nums">{t("catalog.itemsCount", { count: viewCount })}</span>
+            {view.type === "collection" && queue && (
+              <QueueCollection key={view.id} items={listed} queue={queue} onAdded={() => setView({ type: "later" })} />
+            )}
             {/* The user's own collections are renamed and deleted here;
                 Saved keeps its name and stays. */}
             {view.type === "collection" && activeCollection && !activeCollection.is_default && canSaveCollections && (
@@ -2191,7 +2365,11 @@ export function CatalogTab() {
           {view.type === "plugins" ? (
             <CatalogPlugins key={pluginsVersion} onCount={setPluginCount} />
           ) : view.type === "later" ? (
-            queue && <InstallerQueue queue={queue} items={items} onRun={(item, batch) => setRun({ item, advanced: false, batch })} />
+            queue && <>
+              <QueueHistory state={history} />
+              <InstallerQueue queue={queue} items={items} blocked={history.blocked} attempts={history.rows}
+                onRun={(item, batch, queueIds) => setRun({ item, advanced: false, batch, queueIds })} />
+            </>
           ) : sectionView ? (
             <>
               {sectionView.own.length > 0 && grid(sectionView.own)}
@@ -2285,6 +2463,8 @@ export function CatalogTab() {
             : t("catalog.terminalOpen", { name: run.item.name })}
           description={t("catalog.terminalDescription")}
           params={run.batch ? { KIND: "oci-queue", ITEM: run.batch } : { KIND: run.item.kind, ITEM: run.item.id, ADVANCED: run.advanced ? "1" : "0" }}
+          queueIds={run.queueIds}
+          headerAction={run.batch && <QueueHistory state={history} terminal />}
           cancelledExitCode={130}
         />
       )}

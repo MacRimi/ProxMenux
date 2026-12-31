@@ -723,13 +723,399 @@ class InstallQueueTests(CollectionTestCase):
             self.assertEqual(collections.install_queue(ALICE), before)
 
 
+class QueueHistoryTests(CollectionTestCase):
+    def setUp(self):
+        super().setUp()
+        import catalog_queue_history as log
+
+        # A closed socket precedes the final inventory read. Join the
+        # background workers before restoring the planner and database.
+        planner = mock.patch("catalog_tab.oci_install_plan", side_effect=RuntimeError("offline"))
+        self.plan = planner.start()
+        self.addCleanup(planner.stop)
+        workers = []
+
+        def thread(**kwargs):
+            worker = threading.Thread(**kwargs)
+            workers.append(worker)
+            return worker
+
+        def join():
+            for worker in workers:
+                worker.join(3)
+                self.assertFalse(worker.is_alive())
+
+        threads = mock.patch.object(log, "threading", Thread=thread)
+        threads.start()
+        self.addCleanup(threads.stop)
+        self.addCleanup(join)
+
+    def queue(self, batch, owner=ALICE):
+        import catalog_queue_history as log
+        with collections._connection() as db:
+            db.executemany("INSERT INTO catalog_install_later(owner, mode, item_key) VALUES (?, ?, ?)",
+                           [(owner, mode, "oci:" + app) for mode, app in
+                            (pair.split(":") for pair in batch.split(","))])
+        return log.queue_snapshot(owner, batch)
+
+    def finish_batch(self, entries, *outcomes, disconnect=False):
+        import catalog_queue_history as log
+        import socket
+
+        detached = threading.Event()
+        monitor, worker = socket.socketpair()
+        with worker, mock.patch.object(log, "_notify"):
+            worker.settimeout(3)
+            watch = threading.Thread(target=log._watch_batch, args=(monitor, ALICE, entries, detached, None))
+            watch.start()
+            for frame in outcomes:
+                worker.sendall(b"B")
+                self.assertEqual(worker.recv(1), b"Y")
+                if disconnect:
+                    detached.set()
+                worker.sendall(frame)
+            worker.shutdown(socket.SHUT_WR)
+            watch.join(3)
+            self.assertFalse(watch.is_alive())
+
+    def test_completed_step_leaves_the_queue_even_after_disconnect(self):
+        import catalog_queue_history as log
+        entries = self.queue("custom:first,unattended:other")
+        self.queue("custom:first", BOB)
+        self.plan.side_effect = None
+        self.plan.return_value = {"items": [{"key": "oci:first", "status": "installed"}]}
+        self.finish_batch(entries, b"s\x00", disconnect=True)
+        self.assertEqual([r["result"] for r in log.history(ALICE)], ["completed"])
+        self.assertEqual([r["item_key"] for r in collections.install_queue(ALICE)], ["oci:other"])
+        self.plan.assert_called_once_with(["oci:first"])
+        self.assertEqual([r["item_key"] for r in collections.install_queue(BOB)], ["oci:first"])
+        self.plan.reset_mock()
+        self.finish_batch(entries[1:], b"f\x00")
+        self.plan.assert_not_called()
+        self.assertEqual([r["item_key"] for r in collections.install_queue(ALICE)], ["oci:other"])
+
+    def test_one_review_after_a_batch_preserves_requeued_and_unverified_items(self):
+        entries = self.queue("custom:first,custom:second,unattended:third,unattended:last")
+
+        def recheck(keys):
+            # A second tab replaces the same app while inventory is being read.
+            collections.update_install_queue(ALICE, {"remove": entries[1][2]})
+            self.queue("custom:second")
+            return {"items": [{"key": key, "status": "duplicate" if key == "oci:third" else "installed"}
+                              for key in keys]}
+
+        self.plan.side_effect = recheck
+        self.finish_batch(entries, b"S", b"s\x00", b"S", b"C")
+        self.plan.assert_called_once_with(["oci:first", "oci:second", "oci:third"])
+        after = collections.install_queue(ALICE)
+        self.assertEqual([r["item_key"] for r in after], ["oci:third", "oci:last", "oci:second"])
+        self.assertNotEqual(after[-1]["id"], entries[1][2])
+
+    def test_inventory_failure_cannot_change_history_or_prune_an_unrelated_item(self):
+        import catalog_queue_history as log
+        entries = self.queue("custom:first")
+        self.queue("custom:other")
+        before = collections.install_queue(ALICE)
+        for reply in [RuntimeError(), {"items": [{"key": "oci:other", "status": "installed"}]},
+                      {"items": [{"key": "oci:first", "status": "unavailable"}]}]:
+            self.plan.side_effect = [reply]
+            self.finish_batch(entries, b"S")
+            self.assertEqual(log.history(ALICE)[0]["result"], "completed")
+            self.assertEqual(collections.install_queue(ALICE), before)
+
+    def test_manual_check_accepts_only_the_same_concurrent_removal(self):
+        first, second = self.queue("custom:first,custom:second")
+
+        def recheck(keys):
+            collections.update_install_queue(ALICE, {"remove": first[2]})
+            return {"items": [{"key": "oci:first", "status": "installed"},
+                              {"key": "oci:second", "status": "needs_input", "queue_modes": ["custom"]}]}
+
+        self.plan.side_effect = recheck
+        rows = collections.update_install_queue(ALICE, {"check": True})
+        self.assertEqual([(r["item_key"], r["status"]) for r in rows], [("oci:second", "needs_input")])
+
+        def removed_pending(keys):
+            collections.update_install_queue(ALICE, {"remove": second[2]})
+            return {"items": [{"key": "oci:second", "status": "needs_input", "queue_modes": ["custom"]}]}
+
+        self.plan.side_effect = removed_pending
+        with self.assertRaisesRegex(collections.CollectionError, "queue_changed"):
+            collections.update_install_queue(ALICE, {"check": True})
+
+    def test_prompts_stay_on_their_own_socket_and_out_of_history(self):
+        import catalog_queue_history as log
+        import queue
+        import socket
+
+        entries = self.queue("unattended:third,custom:first,custom:second")
+        for cancelled in (True, False):
+            prompts = queue.SimpleQueue()
+            env = {}
+            done = threading.Event()
+            with mock.patch.object(log, "_notify", side_effect=lambda event, app: event == "failed" and done.set()), \
+                    log.checkpoints(ALICE, entries, env, prompts=prompts) as fds:
+                self.assertEqual(env["PROXMENUX_QUEUE_PROMPTS"], "1")
+                with socket.socket(fileno=os.dup(fds[0])) as worker:
+                    worker.settimeout(3)
+                    for position in (1, 2, 3):
+                        worker.sendall(b"W")
+                        self.assertEqual(prompts.get(timeout=3), position)
+                        self.assertEqual(log.history(ALICE), [])
+                        self.assertEqual(log.history(BOB), [])
+                        if cancelled and position == 2:
+                            break
+                        worker.sendall(b"D")
+                        self.assertEqual(prompts.get(timeout=3), 0)
+                    else:
+                        worker.sendall(b"B")
+                        self.assertEqual(worker.recv(1), b"Y")
+                        worker.sendall(b"F")
+                        self.assertTrue(done.wait(3))
+            if cancelled:
+                self.assertEqual(prompts.get(timeout=3), 0)
+                self.assertEqual(log.history(ALICE), [])
+                self.assertEqual(log.queue_snapshot(ALICE, "unattended:third,custom:first,custom:second"), entries)
+        self.assertEqual([(r["app"], r["result"]) for r in log.history(ALICE)], [("first", "failed")])
+
+    def test_unfinished_prompt_cannot_start_an_install(self):
+        import catalog_queue_history as log
+        import queue
+        import socket
+
+        steps = self.queue("unattended:first")
+        for frames, approval, events in ((b"WB", b"", [1, 0]), (b"WDW", b"", [1, 0]),
+                                         (b"WD", b"", [1, 0]), (b"B", b"Y", [])):
+            with self.subTest(frames=frames):
+                prompts = queue.SimpleQueue()
+                server, worker = socket.socketpair()
+                watch = threading.Thread(target=log._watch, args=(server, ALICE, steps, None, mock.Mock(), prompts))
+                watch.start()
+                with worker:
+                    worker.settimeout(3)
+                    worker.sendall(frames)
+                    worker.shutdown(socket.SHUT_WR)
+                    self.assertEqual(worker.recv(1), approval)
+                watch.join(3)
+                self.assertFalse(watch.is_alive())
+                self.assertEqual([prompts.get_nowait() for _ in events], events)
+                self.assertTrue(prompts.empty())
+                self.assertEqual(len(log.history(ALICE)), int(bool(approval)))
+
+    def test_replaced_entry_during_review_cannot_start(self):
+        import catalog_queue_history as log
+        import socket
+
+        batch = "custom:first"
+        original = self.queue(batch)
+        with mock.patch.object(log, "_notify"), log.checkpoints(ALICE, original, {}) as fds:
+            with socket.socket(fileno=os.dup(fds[0])) as worker:
+                worker.settimeout(3)
+                with collections._connection() as db:
+                    db.execute("DELETE FROM catalog_install_later WHERE owner=?", (ALICE,))
+                replacement = self.queue(batch)
+                self.assertNotEqual(original, replacement)
+                worker.sendall(b"B")
+                self.assertEqual(worker.recv(1), b"R")
+        self.assertEqual(log.history(ALICE), [])
+        with self.assertRaisesRegex(collections.CollectionError, "queue_changed"):
+            log.queue_snapshot(ALICE, "unattended:first")
+        with self.assertRaisesRegex(collections.CollectionError, "queue_changed"):
+            log.queue_snapshot(BOB, batch)
+
+    def test_pending_order_checked_again_between_installations(self):
+        import catalog_queue_history as log
+        import socket
+
+        batch = "custom:first,custom:second,custom:third"
+        entries = self.queue(batch)
+        read = collections._queue_rows
+        with mock.patch.object(log, "_notify"), log.checkpoints(ALICE, entries, {}) as fds:
+            with socket.socket(fileno=os.dup(fds[0])) as worker:
+                worker.settimeout(3)
+                worker.sendall(b"B")
+                self.assertEqual(worker.recv(1), b"Y")
+                # A second client reordered the remaining apps, preserving their IDs.
+                with mock.patch.object(collections, "_queue_rows", lambda db, owner: read(db, owner)[::-1]):
+                    worker.sendall(b"SB")
+                    self.assertEqual(worker.recv(1), b"R")
+                    with self.assertRaisesRegex(collections.CollectionError, "queue_changed"):
+                        log.queue_snapshot(ALICE, batch)
+        self.assertEqual([(r["app"], r["result"]) for r in log.history(ALICE)], [("first", "completed")])
+
+        # An explicit retry is a subset. Pruning completed entries, unrelated
+        # additions and a different account should not block it.
+        retry = log.queue_snapshot(ALICE, "custom:second")
+        with collections._connection() as db:
+            db.execute("DELETE FROM catalog_install_later WHERE item_key='oci:first'")
+        self.queue("custom:extra")
+        self.queue(batch, BOB)
+        step = log._begin(ALICE, retry)
+        self.assertIsNotNone(step)
+        self.assertIsNone(log._begin(ALICE, retry))
+
+    def test_worker_outcomes_and_pause_between_applications(self):
+        import catalog_queue_history as log
+        import socket
+        import types
+        entries = self.queue("custom:example,unattended:next")
+        manager = mock.Mock()
+        manager.emit_event.side_effect = RuntimeError("private delivery details")
+        with mock.patch.dict(sys.modules, {"notification_manager": types.SimpleNamespace(notification_manager=manager)}):
+            for outcome, result in [(b"F", "failed"), (b"C", "cancelled"), (b"S", "completed"),
+                                    (b"", "interrupted")]:
+                server, client = socket.socketpair()
+                worker = threading.Thread(target=log._watch, args=(server, ALICE, entries))
+                with client:
+                    client.settimeout(3)
+                    worker.start()
+                    client.sendall(b"B")
+                    self.assertEqual(client.recv(1), b"Y")
+                    active = log.history(ALICE)[0]
+                    self.assertEqual(active["result"], "running")
+                    self.assertIsNone(log._begin(ALICE, entries))
+                    if outcome == b"S":
+                        log.history(ALICE, {"id": active["id"], "paused": True})
+                    client.sendall(outcome)
+                    client.shutdown(socket.SHUT_WR)
+                    worker.join(timeout=3)
+                    self.assertFalse(worker.is_alive())
+                row = log.history(ALICE)[0]
+                self.assertEqual(row["result"], result)
+                self.assertIsNotNone(row["seconds"])
+                self.assertEqual(bool(row["paused"]), outcome in (b"", b"S"))
+                if row["paused"]:
+                    self.assertIsNone(log._begin(ALICE, entries[1:]))
+                    log.history(ALICE, {"id": row["id"], "paused": False})
+            self.assertEqual(log.history(BOB), [])
+            self.assertNotIn("private", json.dumps(log.history(ALICE)))
+            self.assertEqual([call.kwargs["event_type"] for call in manager.emit_event.call_args_list],
+                             ["oci_queue_started", "oci_queue_failed", "oci_queue_started",
+                              "oci_queue_started", "oci_queue_completed", "oci_queue_started"])
+
+    def test_installer_exit_is_not_the_application_outcome(self):
+        import catalog_queue_history as log
+        import socket
+        import types
+        manager = types.SimpleNamespace(notification_manager=mock.Mock())
+        with mock.patch.dict(sys.modules, {"notification_manager": manager}):
+            env = {}
+            with log.checkpoints(ALICE, self.queue("unattended:third,custom:first,custom:second"), env) as fds:
+                self.assertEqual(env["PROXMENUX_QUEUE_EXIT_CODES"], "1")
+                with socket.socket(fileno=os.dup(fds[0])) as worker:
+                    worker.settimeout(3)
+                    worker.sendall(b"B")
+                    self.assertEqual(worker.recv(1), b"Y")
+                    # An installer can exit successfully without confirming
+                    # the application is ready. Preserve the engine's failure.
+                    worker.sendall(b"s\x00B")
+                    self.assertEqual(worker.recv(1), b"Y")
+                    worker.sendall(b"f\x00")
+                    self.assertEqual(worker.recv(1), b"")
+            self.assertEqual([(r["app"], r["result"], r["installer_exit"]) for r in log.history(ALICE)],
+                             [("second", "failed", 0), ("first", "completed", 0)])
+            self.assertEqual(log.history(BOB), [])
+
+    def test_old_engine_and_truncated_exit_do_not_invent_a_code(self):
+        import catalog_queue_history as log
+        import socket
+        entries = self.queue("custom:demo")
+        for frame, outcome, expected in ((b"S", "completed", None), (b"f\xff", "failed", 255),
+                                         (b"s", "interrupted", None)):
+            server, client = socket.socketpair()
+            watcher = threading.Thread(target=log._watch, args=(server, ALICE, entries, None, mock.Mock()))
+            with client:
+                client.settimeout(3)
+                watcher.start()
+                client.sendall(b"B")
+                self.assertEqual(client.recv(1), b"Y")
+                client.sendall(frame)
+                client.shutdown(socket.SHUT_WR)
+                watcher.join(timeout=3)
+                self.assertFalse(watcher.is_alive())
+            row = log.history(ALICE)[0]
+            self.assertEqual((row["result"], row["installer_exit"]), (outcome, expected))
+            self.assertEqual(bool(row["paused"]), outcome == "interrupted")
+
+    def test_optional_exit_storage_failure_keeps_the_engine_outcome(self):
+        import catalog_queue_history as log
+        import time
+
+        step = log._begin(ALICE, self.queue("unattended:app"))
+        with log._history(write=True) as db:
+            db.execute("""CREATE TRIGGER reject_code BEFORE INSERT ON catalog_queue_exits
+                          BEGIN SELECT RAISE(ABORT, 'fixture'); END""")
+        log._finish(ALICE, step, "completed", time.monotonic(), 0)
+        row = log.history(ALICE)[0]
+        self.assertEqual((row["result"], row["installer_exit"]), ("completed", None))
+
+    def test_slow_notification_does_not_block_the_next_checkpoint(self):
+        import catalog_queue_history as log
+        import socket
+        entered, release, done = threading.Event(), threading.Event(), threading.Event()
+
+        def slow(event, app):
+            entered.set()
+            release.wait(timeout=5)
+            if app == "second" and event == "completed":
+                done.set()
+
+        with mock.patch.object(log, "_notify", side_effect=slow):
+            env = {}
+            with log.checkpoints(ALICE, self.queue("unattended:second,custom:first"), env) as fds:
+                with socket.socket(fileno=os.dup(fds[0])) as worker:
+                    worker.settimeout(2)
+                    try:
+                        worker.sendall(b"B")
+                        self.assertEqual(worker.recv(1), b"Y")
+                        self.assertTrue(entered.wait(timeout=2))
+                        self.assertEqual(log.history(ALICE)[0]["app"], "first")
+                        worker.sendall(b"SB")
+                        self.assertEqual(worker.recv(1), b"Y")
+                        worker.sendall(b"S")
+                    finally:
+                        release.set()
+                    self.assertTrue(done.wait(timeout=2))
+
+    def test_disconnected_terminal_cannot_approve_another_app(self):
+        import catalog_queue_history as log
+        import socket
+        detached = threading.Event()
+        server, client = socket.socketpair()
+        with client:
+            client.settimeout(2)
+            steps = self.queue("custom:first,custom:second")
+            watcher = threading.Thread(target=log._watch, args=(server, ALICE, steps, detached, mock.Mock()))
+            watcher.start()
+            client.sendall(b"B")
+            self.assertEqual(client.recv(1), b"Y")
+            detached.set()
+            client.sendall(b"SB")
+            self.assertEqual(client.recv(1), b"N")
+            watcher.join(timeout=2)
+            self.assertFalse(watcher.is_alive())
+            self.assertEqual([row["app"] for row in log.history(ALICE)], ["first"])
+
+    def test_log_is_bounded_per_account(self):
+        import catalog_queue_history as log
+        import time
+        log._begin(BOB, self.queue("custom:other", BOB))
+        for i in range(51):
+            step = log._begin(ALICE, self.queue(f"custom:{i}"))
+            log._finish(ALICE, step, "completed", time.monotonic(), 0)
+        self.assertEqual([r["app"] for r in log.history(ALICE)], [str(i) for i in range(50, 0, -1)])
+        self.assertEqual(len(log.history(BOB)), 1)
+        with log._history() as db:
+            self.assertEqual(db.execute("SELECT count(*) FROM catalog_queue_exits").fetchone()[0], 50)
+
+
 class CollectionSchemaTests(unittest.TestCase):
     """The tables are part of the user state the health persistence starts,
     and catalog_collections creates them too, so either can be used first.
     The two initializers must produce the same columns, types, keys and
     indexes, not merely mention the same table names."""
 
-    TABLES = ("catalog_collections", "catalog_collection_items", "catalog_install_later")
+    TABLES = ("catalog_collections", "catalog_collection_items", "catalog_install_later", "catalog_install_order")
 
     @staticmethod
     def schema_of(db_path):

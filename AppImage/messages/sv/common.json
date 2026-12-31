@@ -1,6 +1,9 @@
 {
   "catalog": {
     "later": {
+      "selectApps": "Välj OCI-appar för kön",
+      "selectAll": "Markera alla",
+      "noneEligible": "Inga fler appar kan köas i det här installationsläget.",
       "title": "Installera senare",
       "help": "När du installerar alla appar körs anpassade installationer först. Vid avbrott eller fel ligger återstående appar kvar i kön.",
       "custom": "Anpassad installation",
@@ -8,7 +11,26 @@
       "addCustom": "Lägg i kön för anpassad installation",
       "addUnattended": "Lägg i kön för obevakad installation",
       "customHelp": "Ställ in alla appar i det här avsnittet innan den första installationen startar.",
-      "unattendedHelp": "När du har bekräftat installeras apparna med standardinställningarna utan fler frågor.",
+      "startup": "Startval för obevakade installationer",
+      "recipeDefault": "Appens standardvärde",
+      "profile": "Appens profil",
+      "inherit": "Använd kontots inställningar",
+      "profileHelp": "Spara inställningarna för kommande obevakade installationer av den här appen på noden. Lämna CPU och RAM tomma för att använda appens standardvärden.",
+      "startupHelp": "Valen gäller alla obevakade installationer för ditt konto på den här noden. Kontrollera de slutliga värdena i terminalen före installationen.",
+      "startupReload": "Inställningarna kan ha ändrats. Läs in dem igen innan du redigerar.",
+      "unattendedHelp": "Efter bekräftelsen används apparnas standardvärden och sparade startval.",
+      "waitingInput": "{app} väntar på svar",
+      "waitingReview": "Väntar på slutlig bekräftelse",
+      "installerExit": "Installationsprogrammets avslutningskod {code}",
+      "history": "Köhistorik",
+      "pause": "Pausa efter den här appen",
+      "paused": "Pausad. Granska återstående appar innan du startar igen.",
+      "resume": "Återuppta för granskning",
+      "running": "Körs",
+      "completed": "Klar",
+      "failure": "Misslyckades",
+      "cancelled": "Avbruten",
+      "interrupted": "Avbruten körning",
       "installSection": "Installera det här avsnittet",
       "installAll": "Installera alla",
       "changed": "Kön har ändrats. Kontrollera den innan du startar igen.",
@@ -413,7 +435,10 @@
     "otherContent": "Annat innehåll",
     "empty": "Denna lagring innehåller ingenting ännu.",
     "thinNote": "Diskarna visar hur mycket utrymme de faktiskt använder av det som tilldelats dem; en thin pool fylls i takt med att det använda utrymmet växer. Proxmox rapporterar inte detta för diskar i stoppade VM och LXC; de visar det tilldelade utrymmet.",
-    "pbsNote": "Säkerhetskopiornas storlek anges före deduplicering: på backupservern tar de mindre plats.",
+    "datastoreUsed": "Använt i datalagret",
+    "datastoreAvailable": "Tillgängligt i datalagret",
+    "logicalSize": "Logisk storlek",
+    "pbsNote": "Den logiska storleken anges före deduplicering. Säkerhetskopior delar data, så summan av deras storlekar kan överstiga det utrymme de tar upp i datalagret och till och med dess kapacitet.",
     "allocated": "tilldelat",
     "cleanup": {
       "title": "Frigör utrymme",
@@ -1493,7 +1518,19 @@
       "title": "Filer",
       "vmTitle": "VM-logg",
       "vmHint": "Välj journalctl för att läsa systemloggen i Linux via QEMU:s gästagent. Loggarna kan innehålla känsliga uppgifter.",
+      "board": "Loggar för VM och LXC",
+      "boardHint": "Välj upp till fyra aktiva LXC eller virtuella Linux-maskiner med QEMU-gästagent. Endast valda loggar läses. De kan innehålla känsliga uppgifter.",
       "vmSelect": "Inga loggar från VM:n har lästs ännu.",
+      "ioError": "I/O-fel",
+      "ioHint": "De markerade raderna visar I/O-fel på en blockenhet. De räcker inte för att fastställa att en fysisk disk är trasig.",
+      "byActivity": "Filtrera efter aktivitet",
+      "allActivity": "Alla aktiviteter",
+      "sshAndSudo": "SSH och sudo",
+      "sshAccepted": "SSH godkänt",
+      "sudoCommand": "sudo-kommando",
+      "activityHint": "Etiketterna bygger på loggen från VM:n eller LXC-containern. De bekräftar varken vem som agerade eller om kommandot lyckades.",
+      "nearbyTasks": "Närliggande PVE-uppgifter",
+      "nearbyHint": "Upp till 16 nyligen avslutade lokala uppgifter med samma VMID. Tecknet # markerar den närmaste synliga journalraden under uppgiften eller inom 5 minuter före eller efter. Närhet i tid bevisar inget orsakssamband. Klockorna kan skilja sig och VMID kan återanvändas.",
       "vmError": "Loggen är inte tillgänglig. Kontrollera att VM:n körs, att QEMU:s gästagent tillåter guest-exec och att journalctl är installerat. Uppdatera för att försöka igen.",
       "hint": "Vissa systemfiler och loggar kan förhandsvisas i skrivskyddat läge.",
       "select": "Välj en fil för att förhandsvisa den. Du kan fälla ihop mapparna.",
@@ -1508,12 +1545,33 @@
       "next": "Nästa träff",
       "editCopy": "Redigera kopia",
       "browse": "Bläddra i /etc",
+      "browseLogs": "Bläddra i /var/log",
+      "logHint": "Skrivskyddad förhandsvisning av .log-filer. Upp till 200 rader från slutet av varje fil, högst 64 KiB.",
+      "history": "Tidigare versioner",
+      "historyHint": "Välj en av de 10 senaste säkerhetskopiorna för den här filen för att jämföra. Filen ersätts först när du sparar. Äldre kopior utan sökväg visas inte.",
       "configHint": "Endast för oprivilegierade LXC med Python 3. Hela UTF-8-filer upp till 64 KiB (.conf, .cfg, .ini, .toml). Varje gång du sparar skapas en säkerhetskopia i /root. Tjänsterna startas inte om.",
+      "filterFolder": "Filtrera namn i den här mappen",
       "configError": "Kan inte öppna sökvägen. Kontrollera containern, Python 3, filtypen och behörigheterna.",
+      "configTimeout": "Inget svar inom {seconds} sekunder. Försök öppna filen eller mappen igen.",
       "confirmSave": "Ersätt {path} som root i CT {vmid}?",
       "saved": "Sparat. Den tidigare versionen finns i {backup}.",
       "saveError": "Det gick inte att bekräfta att filen sparades. Kontrollera filen och säkerhetskopiorna i /root innan du försöker igen.",
+      "pbs": "Jämför med PBS",
+      "pbsCurrent": "Öppen fil",
+      "pbsPair": "Välj en andra säkerhetskopia för att jämföra filen utan att ändra utkastet.",
+      "pbsEqual": "Båda säkerhetskopiorna innehåller samma text.",
+      "pbsHint": "Välj en ögonblicksbild för att läsa in filen som ett utkast. Granska det innan du bekräftar att du vill spara. LXC-containern fortsätter att köras.",
+      "pbsEmpty": "Inga lämpliga PBS-säkerhetskopior för denna LXC.",
+      "pbsError": "Kunde inte läsa säkerhetskopian. Kontrollera åtkomsten till PBS, LXC-containerns identitet och filens sökväg i rotarkivet.",
+      "pbsSame": "Filen matchar den öppna versionen.",
       "copyHint": "Du kan redigera högst de första 200 raderna utan filter. LXC-behållaren ändras inte. Ladda ned kopian innan du lämnar sidan.",
+      "explorer": "Filutforskare för LXC",
+      "choose": "Välj en aktiv LXC",
+      "refreshGuests": "Uppdatera containrar",
+      "noContainers": "Inga aktiva LXC-containrar.",
+      "pageHint": "Välj en container för att se tillgängliga filer och loggar. Stäng alla redigeringsflikar innan du byter container.",
+      "inventoryError": "Det gick inte att läsa in listan över containrar.",
+      "goLine": "Gå till rad",
       "exact": "Sök exakt text",
       "with": "Ersätt med",
       "replaceOne": "Ersätt markering",
@@ -1527,6 +1585,7 @@
       "download": "Hämta synliga rader",
       "noLines": "Inga rader att visa.",
       "first": "Högst de första 200 raderna",
+      "confirmExport": "Hämta de synliga journalposterna som JSON? Kontrollera att filen inte innehåller känsliga uppgifter innan du delar den.",
       "journal": "Systemjournal · högst de 200 senaste posterna",
       "last": "Högst de sista 200 raderna"
     },
@@ -1581,7 +1640,14 @@
       "comparePairHint": "Jämför säkerhetskopian med aktuella inställningar eller en annan säkerhetskopia. Bara utvalda Proxmox-inställningar jämförs. Filer och diskinnehåll ingår inte.",
       "compareSame": "Inga skillnader i de jämförda inställningarna.",
       "compareChanged": "Urvalet har ändrats eller tillhör en annan maskin. Uppdatera listan och försök igen.",
+      "fileHistory": "Kontrollera tidsstämplar i /etc",
+      "fileHint": "Kräver en körande oprivilegierad LXC med Debian eller Ubuntu och Python 3. Visar upp till 100 filer med ändelserna .conf, .cfg, .ini och .toml som ägs av root på rotfilsystemet och ändrats efter säkerhetskopian. Endast tidsstämplar kontrolleras. Raderade filer och ändringar med bevarad tidsstämpel upptäcks inte.",
+      "fileError": "Det gick inte att kontrollera /etc. Kontrollera säkerhetskopian, typ och status för LXC samt Python 3.",
+      "fileEmpty": "Inga nyare tidsstämplar hittades bland de kontrollerade filerna.",
+      "fileLimit": "Ofullständigt resultat. En gräns nåddes eller så hoppades vissa poster över.",
       "packageHistory": "Visa paketändringar",
+      "vmPackageHint": "På en aktiv VM med Debian eller Ubuntu kan du använda QEMU Guest Agent för att läsa upp till de 200 senaste paketåtgärderna i dpkg.log sedan denna säkerhetskopia. Loggen kan vara ofullständig.",
+      "vmPackageError": "Historiken är inte tillgänglig. Kontrollera att säkerhetskopian tillhör denna VM, att dpkg.log går att läsa och att QEMU Guest Agent tillåter guest-exec.",
       "packageHint": "Läs upp till de 200 senaste paketåtgärderna sedan denna säkerhetskopia från dpkg.log på en aktiv LXC med Debian eller Ubuntu. Loggen kan vara ofullständig.",
       "packageError": "Historiken är inte tillgänglig. Kontrollera typen av LXC, säkerhetskopians identitet och att loggen går att läsa.",
       "packageEmpty": "Aktuell dpkg.log innehåller inga paketåtgärder sedan denna säkerhetskopia.",
@@ -1804,6 +1870,7 @@
       "guestChanged": "Den här virtuella maskinen eller LXC-containern har flyttats eller ändrats. Stäng detaljvyn och öppna den igen från listan.",
       "denied": "Du har inte behörighet att läsa dessa brandväggsdata.",
       "readError": "Kunde inte läsa brandväggsdata från Proxmox.",
+      "readTimeout": "Tidsgränsen för att hämta brandväggsdata överskreds. Klicka på ”Uppdatera” för att försöka igen.",
       "stale": "Visar den senaste lyckade läsningen.",
       "configurationHint": "Täckningen återspeglar Proxmox-inställningarna och nodtjänsten. Ett nätverkstest verifierar paketfiltrering.",
       "cluster": "Brandvägg i klustret",
@@ -1973,6 +2040,8 @@
       "snapshotsNote": "Ögonblicksbilder av denna container i Proxmox: {names}. Uppdatera och Ändra ersätter containern: de visar dessa ögonblicksbilder och tar bort dem först när du godkänner det, efter operationens säkerhetskopia. Schemalagda uppdateringar hoppar över denna applikation.",
       "incompleteNote": "Installationen av denna applikation slutfördes inte; dess container behölls. Den kan tas bort.",
       "incompleteCheckNote": "Installationen stoppades eftersom applikationen inte svarade i tid; dess container behölls. Kontrollera igen slutför installationen så snart applikationen svarar.",
+      "registrationNote": "Applikationen är installerad och dess containrar finns kvar, men installationen avslutades innan dess poster sparades. Slutför registreringen för att hantera och uppdatera den; ingen container ändras.",
+      "finishRegistration": "Slutför registreringen",
       "checkAgain": "Kontrollera igen",
       "remove": "Ta bort",
       "terminalTitleCheck": "Kontrollera OCI-installationen igen"
@@ -2142,8 +2211,10 @@
       "noOsUpdatesPending": "Inga väntande OS-uppdateringar",
       "securityUpdateAria": "Säkerhetsuppdatering",
       "packagePendingLabel": "paket väntande",
+      "packagePendingLabelFew": "väntande paket",
       "packagesPendingLabel": "väntande paket",
       "securityUpdateLabel": "säkerhetsuppdatering",
+      "securityUpdateLabelFew": "säkerhetsuppdateringar",
       "securityUpdatesLabel": "säkerhetsuppdateringar",
       "applicationDefaultName": "Tillämpningen",
       "installedLabel": "installerat",
@@ -2182,6 +2253,7 @@
       "tailscaleAvailable": "Tailscale v{version} tillgänglig",
       "updateToVersion": "Uppdatera till v{version}",
       "otherPackagePending": "+{count} annat paket som väntar i behållaren",
+      "otherPackagePendingFew": "+{count} andra paket som väntar i behållaren",
       "otherPackagesPending": "+{count} andra paket som väntar i behållaren",
       "noManagedUpdateInfo": "Ingen uppdateringsinformation ännu — kolla från Säkerhet → Secure Gateway.",
       "ociTitle": "OCI-bildbehållare",
@@ -3064,6 +3136,12 @@
         "node_disconnect": "Kontakt med nod förlorad",
         "node_reconnect": "Kontakt med nod återställd",
         "system_startup": "Systemstartrapport",
+        "ups_onbatt": "UPS på batteridrift",
+        "ups_online": "UPS åter på nätdrift",
+        "ups_lowbatt": "Låg batterinivå i UPS",
+        "ups_commbad": "Förlorad kontakt med UPS",
+        "ups_replbatt": "UPS-batteriet behöver bytas",
+        "ups_fsd": "UPS rapporterar pågående tvångsavstängning",
         "system_shutdown": "Systemet stängs av",
         "system_reboot": "Systemet startar om",
         "system_restore_completed": "Värdåterställning slutförd",
@@ -3098,6 +3176,9 @@
         "secure_gateway_update_available": "Secure Gateway uppdatering tillgänglig",
         "nvidia_driver_update_available": "NVIDIA drivrutinsuppdatering tillgänglig",
         "coral_driver_update_available": "Coral TPU drivrutinsuppdatering tillgänglig",
+        "oci_queue_started": "OCI-kön startade",
+        "oci_queue_completed": "OCI-app i kön installerad",
+        "oci_queue_failed": "Installationen av en OCI-app i kön misslyckades",
         "oci_update_completed": "OCI-applikation uppdaterad",
         "oci_update_failed": "Uppdatering av OCI-applikation misslyckades",
         "oci_recreate_completed": "OCI-applikation återskapad",
@@ -4087,6 +4168,7 @@
       "rulesOne": "{count} regel",
       "backendUnusableTitle": "Brandväggen kan inte tillämpa regler med denna kärna",
       "backendUnusableDescription": "Brandväggen tillämpar sina regler med den äldre varianten av {tools}, som den körande kärnan inte stöder. Regler sparas men tillämpas inte. Installera proxmox-brandväggen och aktivera nftables i värdbrandväggsalternativen, eller byt alternativen för iptables, ip6tables och ebtables till deras -nft-varianter.",
+      "hostNeedsCluster": "Aktiverad, men dess regler tillämpas inte så länge klustrets brandvägg är inaktiverad.",
       "enabledNotApplied": "Aktiverad, men inga regler tillämpas med denna kärna."
     },
     "fail2ban": {
@@ -4742,6 +4824,7 @@
     "errors": {
       "connectFailed": "Kunde inte ansluta till servern.",
       "loadFailed": "Det gick inte att ladda loggarna. Försök igen.",
+      "notificationsFailed": "Det gick inte att läsa in aviseringarna. Försök igen.",
       "eventsFailed": "Det gick inte att ladda Proxmox-händelserna. Systemloggarna visas utan dem."
     },
     "cards": {
@@ -4833,7 +4916,10 @@
     "backups": {
       "vm": "VM säkerhetskopior",
       "lxc": "LXC-säkerhetskopior",
-      "totalSize": "Total storlek"
+      "totalSize": "Total storlek",
+      "mixedSize": "Arkivstorlek + logisk storlek i PBS",
+      "partial": "Listan över säkerhetskopior är ofullständig.",
+      "unavailable": "Det gick inte att läsa in säkerhetskopiorna."
     },
     "modals": {
       "logTitle": "Loggdetaljer",
@@ -7325,6 +7411,11 @@
     "customLinkBindingHelp": "Bind denna länk till en VM eller CT för att lägga till sitt ID +-namn till kortet och hoppa till gästen med ett klick."
   },
   "audit": {
+    "batch": {
+      "title": "Fail2ban i flera LXC",
+      "notice": "Kontrollera status först. Installationsbegäran skickas endast till de containrar som visas vid bekräftelsen.",
+      "readOnly": "Skrivskyddad. Ändringar kräver en oprivilegierad LXC."
+    },
     "tools": {
       "title": "LXC-verktyg",
       "notice": "Inloggade administratörer kan kontrollera varje LXC med Debian eller Ubuntu separat. Bara bekräftade åtgärder gör ändringar. Uppdatera varje rad för att se aktuella resultat. Ändringar kräver en oprivilegierad LXC med systemd.",
@@ -7334,6 +7425,12 @@
       "enable": "Aktivera Lynis-timern",
       "disable": "Inaktivera Lynis-timern",
       "schedule": "Ändringen av lynis.timer gäller direkt och vid uppstart. Schemat anges i containern. En pågående kontroll fortsätter även om timern inaktiveras.",
+      "scan": "Kör Lynis nu",
+      "scanHint": "Startar lynis.service en gång utan att ändra timern. Kontrollen kan ta flera minuter och ersätter den lokala rapporten.",
+      "scanning": "Kontroll pågår",
+      "idle": "Vilande",
+      "noService": "Lynis-tjänsten är inte tillgänglig",
+      "scanFailed": "Kontrollera journalctl -u lynis.service i LXC-containern.",
       "active": "Aktiv och aktiverad",
       "inactive": "Inaktiv och inaktiverad",
       "partial": "Kontrollera startinställningar",
@@ -7512,6 +7609,11 @@
         "lxcLynisMissing": "Ingen Lynis-rapport hittades",
         "lxcLynisOld": "Lynis-rapporten är för gammal",
         "lxcLynisUnknown": "Det gick inte att verifiera Lynis-rapporten",
+        "vmMissingShutdown": "Start registrerad utan markering för avstängning",
+        "vmShutdownUnknown": "Föregående start är inte tillgänglig",
+        "vmTlsExpired": "TLS har gått ut · {date}",
+        "vmTlsSoon": "TLS går ut inom 30 dagar · {date}",
+        "vmTlsUnknown": "Okänt utgångsdatum för TLS",
         "lxcOomKilled": "En process avslutades på grund av minnesbrist",
         "lxcOomUnknown": "Det gick inte att läsa räknaren för processer som avslutats på grund av minnesbrist",
         "lxcStopped": "Containern är stoppad. Ingen kontroll gjordes.",
@@ -7523,8 +7625,8 @@
         "thinDataPressure": "Skriven data nära poolens kapacitet",
         "thinMetadataPressure": "Metadata nästan fulla, vilket gör poolen skrivskyddad",
         "unitFailed": "systemd slutade försöka igen",
-        "verificationFailedOnly": "Verifieringen läste den senaste kopian och den var inte intakt; ingen annan kopia av gästen har verifierats",
-        "verificationFailedWithFallback": "Verifieringen läste den senaste kopian och den var inte intakt; en tidigare kopia verifierades",
+        "verificationFailedOnly": "Den senaste säkerhetskopian klarade inte verifieringen. Ingen äldre verifierad kopia av samma VM eller LXC hittades på den här lagringsplatsen.",
+        "verificationFailedWithFallback": "Den senaste säkerhetskopian klarade inte verifieringen. En äldre kopia på den här lagringsplatsen klarade verifieringen.",
         "verificationNotRun": "Inget verifieringsjobb har läst tillbaka den här kopian"
       },
       "fail2banJails": "Jails",
@@ -7540,7 +7642,7 @@
     "running": "Assessing…",
     "lastRun": "Last assessed on {when}",
     "stale": "{days} days ago",
-    "unverifiedChecks": "Ej gjorda: {checks}. Var och en anger i sina belägg vad den inte kunde läsa.",
+    "unverifiedChecks": "Kontroller med ofullständigt eller ej verifierat resultat · {checks}",
     "affectedCount": "{count} affected",
     "reviewOn": "Granska den: {when}",
     "reviewDue": "Dags att granska — beslutet gäller fortfarande",
@@ -7643,7 +7745,7 @@
           "title": "Verifiering av säkerhetskopior",
           "rationale": "Verifieringsresultatet som Proxmox Backup Server registrerar för varje gästs senaste kopia, och om en tidigare kopia av samma gäst verifierades. Verifieringen läser tillbaka en lagrad kopia; det är ingen återställning.",
           "summary": {
-            "allVerified": "Den senaste kopian av alla {total} gäster har verifierats hel",
+            "allVerified": "{total} av {total} senaste kopior har verifierats hela",
             "failed": "{failed} senaste kopior klarade inte verifieringen, av {total} granskade",
             "notVerified": "{pending} av {total} senaste kopior har inte verifierats",
             "evaluationFailed": "Verifieringsstatus kunde inte läsas"
@@ -7899,6 +8001,14 @@
             "evaluationFailed": "Kontrollen kunde inte utvärderas"
           }
         },
+        "vm_empty_passwords": {
+          "title": "Tomma lösenord i VM",
+          "rationale": "Räknar konton som passwd markerar med NP i den virtuella maskinen. Låsta lösenord räknas inte. Inga kontonamn visas och inga inloggningsförsök görs.",
+          "summary": {
+            "result": "VM {selected} · Antal med tomma lösenord {found} · Inga träffar i VM {none} · Ej verifierade {unread}",
+            "evaluationFailed": "Kontrollen kunde inte utvärderas"
+          }
+        },
         "vm_wildcard_tcp": {
           "title": "TCP-tjänster på alla VM-gränssnitt",
           "rationale": "Kontrollerar lokala TCP-uttag med ss. Att en tjänst lyssnar på alla gränssnitt innebär inte att den kan nås utifrån. Adresser och portar sparas inte.",
@@ -7971,6 +8081,22 @@
             "evaluationFailed": "Kontrollen kunde inte utvärderas"
           }
         },
+        "vm_ssh_root": {
+          "title": "SSH-inloggning som root på virtuella maskiner",
+          "rationale": "Läser det globala värdet för PermitRootLogin med sshd -T om OpenSSH-servern är installerad. Inloggning beror också på Match-block, autentiseringsmetoder och tjänstens status.",
+          "summary": {
+            "result": "VM {selected} · Ja (antal) {found} · Begränsad {restricted} · Nej {disabled} · Paket saknas {absent} · Ej verifierat (antal) {unread}",
+            "evaluationFailed": "Kontrollen kunde inte utvärderas"
+          }
+        },
+        "vm_ssh_failures": {
+          "title": "Meddelanden om misslyckade SSH-inloggningar i virtuella maskiner",
+          "rationale": "Granskar upp till 200 av de senaste journalposterna märkta med OpenSSH sedan senaste start, högst 24 timmar bakåt. Märkningen bekräftar inte ursprunget. Ett enstaka felmeddelande är inget bevis för en attack.",
+          "summary": {
+            "result": "VM {selected} · VM med felmeddelanden {found} · VMID (meddelanden/granskade poster) {counts} · VM med ofullständigt eller ej verifierat resultat {unread}",
+            "evaluationFailed": "Kontrollen kunde inte utvärderas"
+          }
+        },
         "vm_lynis_report": {
           "title": "Lynis-rapporter i virtuella maskiner",
           "rationale": "Visar härdningsindex, antal varningar och rapportens ålder. Samma åldersgräns gäller som på värden. Kontrollen gäller inte om rapporter saknas.",
@@ -7984,6 +8110,30 @@
           "rationale": "Visar härdningsindex, antal varningar och rapportens ålder. Samma åldersgräns gäller som på värden. Kontrollen gäller inte om rapporter saknas.",
           "summary": {
             "result": "LXC {selected} · Index/varningar/ålder i dagar per LXC {reports} · LXC med aktuella varningar {found} · Ej verifierade {unread}",
+            "evaluationFailed": "Kontrollen kunde inte utvärderas"
+          }
+        },
+        "vm_previous_shutdown": {
+          "title": "Föregående avstängning av virtuella maskiner",
+          "rationale": "Söker efter en markering för avstängning i systemd-loggen från föregående start. Den kan saknas om loggen är ofullständig. Den visar bara att avstängningen påbörjades.",
+          "summary": {
+            "result": "VM {selected} · Att granska {found} · Ej verifierade {unread}",
+            "evaluationFailed": "Kontrollen kunde inte utvärderas"
+          }
+        },
+        "vm_tls": {
+          "title": "TLS-giltighet i virtuella maskiner",
+          "rationale": "Valfritt per virtuell maskin. Kontrollerar om standardcertifikatet på 127.0.0.1:443 löper ut inom 30 dagar. Tillit och namngivna webbplatser kontrolleras inte.",
+          "summary": {
+            "result": "VM {selected} · Att granska {found} · Ej verifierade {unread}",
+            "evaluationFailed": "Kontrollen kunde inte utvärderas"
+          }
+        },
+        "vm_oom_kills": {
+          "title": "Processer avslutade på grund av minnesbrist i virtuella maskiner",
+          "rationale": "Kontrollerar om kärnan har avslutat processer på grund av minnesbrist sedan den virtuella maskinen startade. Gästagenten läser räknaren oom_kill i /proc/vmstat. Ett positivt värde visar inte när det hände eller om det fortfarande råder minnesbrist.",
+          "summary": {
+            "result": "VM {selected} · Med avslutade processer på grund av minnesbrist {found} · Ej verifierade {unread}",
             "evaluationFailed": "Kontrollen kunde inte utvärderas"
           }
         },
@@ -8647,6 +8797,7 @@
       "started": "Beräknad starttid {date}",
       "vzstart": "Startuppgift i PVE",
       "vzreboot": "Omstartsuppgift i PVE",
+      "journalNoStop": "Journalen saknar en stoppmarkering för föregående uppstart. Det kan även bero på ett framtvingat stopp.",
       "nodeBoot": "Värden har startats om",
       "note": "OOM-räknaren gäller aktuell cgroup. Ändringar jämförs med samma VMID i referensgranskningen. Att en uppgift sammanfaller med starten visar inte orsaken."
     },
@@ -8691,7 +8842,10 @@
       "lynisOpt": "Läs den befintliga Lynis-rapporten på VM {id} utan att starta Lynis",
       "run": "Utvärdera med VM-kontroll",
       "title": "VM-kontroller",
-      "description": "Bara för den här granskningen läser QEMU:s gästagent /etc/os-release för att kontrollera ordinarie support för Debian och Ubuntu och frågar systemd om misslyckade tjänster och upprepade automatiska omstarter i valda Linux-VM:ar. Om uppgifter saknas för en kontroll markeras den som ej verifierad.",
+      "description": "Bara för den här granskningen läser QEMU:s gästagent /etc/os-release för att kontrollera ordinarie support för Debian och Ubuntu och frågar systemd om misslyckade tjänster och upprepade automatiska omstarter i valda Linux-VM:ar. Om uppgifter saknas för en kontroll markeras den som ej verifierad. Kontrollerar om kärnan har avslutat processer på grund av minnesbrist sedan den virtuella maskinen startade. Söker efter en markering för avstängning i systemd-loggen från föregående start. Den kan saknas om loggen är ofullständig. Den visar bara att avstängningen påbörjades.",
+      "tlsOpt": "Kontrollera standardcertifikatet för TLS på 127.0.0.1:443 i VM {id}",
+      "sshRootOpt": "Kontrollera den globala inställningen för SSH-inloggning som root på VM {id} (Debian eller Ubuntu)",
+      "sshFailuresOpt": "Räkna meddelanden om misslyckade SSH-inloggningar i journalen för VM {id} (Debian eller Ubuntu)",
       "select": "Välj upp till {limit} virtuella maskiner",
       "empty": "Inga Linux-maskiner med aktiverad gästagent körs på den här noden.",
       "unavailable": "Kunde inte läsa in listan över virtuella maskiner."
@@ -8763,6 +8917,21 @@
           "title": "{hostname}: LXC {ct_name} ({vmid}) uppdatera {result}",
           "body": "{details}",
           "label": "LXC uppdatering tillämpad"
+        },
+        "oci_queue_started": {
+          "title": "{hostname} · OCI-kön startade",
+          "body": "{app_name}",
+          "label": "OCI-kön startade"
+        },
+        "oci_queue_completed": {
+          "title": "{hostname} · OCI-app i kön installerad",
+          "body": "{app_name}",
+          "label": "OCI-app i kön installerad"
+        },
+        "oci_queue_failed": {
+          "title": "{hostname} · Installationen av en OCI-app i kön misslyckades",
+          "body": "{app_name}",
+          "label": "Installationen av en OCI-app i kön misslyckades"
         },
         "oci_update_completed": {
           "title": "{hostname}: {app_name} uppdaterad",
@@ -9058,6 +9227,36 @@
           "title": "{hostname}: {reason}",
           "body": "{summary}",
           "label": "Systemstartrapport"
+        },
+        "ups_onbatt": {
+          "title": "{hostname}: UPS på batteridrift",
+          "body": "Enhet · {ups}{battery}",
+          "label": "UPS på batteridrift"
+        },
+        "ups_online": {
+          "title": "{hostname}: UPS åter på nätdrift",
+          "body": "Enhet · {ups}{battery}",
+          "label": "UPS åter på nätdrift"
+        },
+        "ups_lowbatt": {
+          "title": "{hostname}: Låg batterinivå i UPS",
+          "body": "Enhet · {ups}{battery}",
+          "label": "Låg batterinivå i UPS"
+        },
+        "ups_commbad": {
+          "title": "{hostname}: Förlorad kontakt med UPS",
+          "body": "Enhet · {ups}{battery}",
+          "label": "Förlorad kontakt med UPS"
+        },
+        "ups_replbatt": {
+          "title": "{hostname}: UPS-batteriet behöver bytas",
+          "body": "Enhet · {ups}{battery}",
+          "label": "UPS-batteriet behöver bytas"
+        },
+        "ups_fsd": {
+          "title": "{hostname}: UPS rapporterar pågående tvångsavstängning",
+          "body": "Enhet · {ups}{battery}",
+          "label": "UPS rapporterar pågående tvångsavstängning"
         },
         "system_shutdown": {
           "title": "{hostname}: Systemet stängs av",
@@ -9516,6 +9715,10 @@
       "temperature": {
         "sampleSpan": "De höga mätvärdena sträcker sig över {duration}."
       },
+      "ups": {
+        "charge": "Batteriladdning: {percent} %",
+        "runtime": "Beräknad drifttid: {minutes} min"
+      },
       "backup": {
         "unconfirmedTitle": "{hostname}: säkerhetskopians resultat obekräftat",
         "confirmedTitle": "{hostname}: säkerhetskopiering klar",
@@ -9720,6 +9923,7 @@
     "moreDatastores": "+{count} fler databutiker",
     "estimatedFull": "Beräknad full",
     "estimatedFullUnknown": "Inte tillräckligt med data ännu",
+    "lastGcDedup": "Deduplicering (senaste GC)",
     "duration": "Varaktighet",
     "noJobs": "Inga synkroniserings-, verifierings- eller beskärningsscheman är konfigurerade.",
     "errors": {
@@ -9802,6 +10006,38 @@
     "datastoreType": "Datalager"
   },
   "monitorLinks": {
+    "openMonitor": "Öppna Monitor",
+    "readers": "Låt även inloggade användare läsa de avsnitt som de har behörighet till",
+    "pairing": "Parkoppla Monitorer",
+    "share": "Dela data med alla administratörer i den andra Monitorn. Välj ett unikt namn för behörigheten.",
+    "scopeLabel": "Delade data",
+    "metrics": "Nodmätvärden",
+    "inventory": "Inventering av VM och LXC",
+    "both": "Båda",
+    "issue": "Skapa kod",
+    "once": "Visas bara en gång. Skicka koden privat till den andra administratören. Den gäller i 5 minuter.",
+    "pending": "Väntar",
+    "revoke": "Återkalla",
+    "confirmRevoke": "Återkalla läsåtkomst för {name}?",
+    "receive": "För att läsa data från en annan Monitor måste root först godkänna den i /etc/proxmenux/infrastructure.json. Välj den sedan här och ange dess kod.",
+    "target": "Välj Monitor",
+    "code": "Parkopplingskod",
+    "pair": "Parkoppla",
+    "unlink": "Koppla från",
+    "confirmUnlink": "Sluta läsa från {name}? Återkalla åtkomsten separat på fjärrmonitorn.",
+    "pairFailed": "Det gick inte att bekräfta ändringen. Uppdatera och kontrollera åtkomsten innan du försöker igen.",
+    "infrastructure": "Infrastruktur",
+    "scope": "Lokalt PVE-kluster och uttryckligen godkända fristående noder. OCI anger en tagg.",
+    "sourceLabel": "Datakälla för infrastruktur",
+    "allSources": "Alla källor",
+    "localPve": "Lokal PVE",
+    "sourceUnavailable": "Källan är inte tillgänglig",
+    "reporting": "Fjärrmonitorer som svarar",
+    "searchInventory": "Sök efter nod, namn, typ eller ID",
+    "readAt": "Hämtat: {time}",
+    "incomplete": "Ofullständig inventering",
+    "noMatches": "Inga träffar",
+    "onlineCount": "Online",
     "groups": {
       "cluster": "Kluster",
       "standalone": "Fristående noder",
@@ -9837,7 +10073,7 @@
     "knownBody": "{name} länkar dessa monitorer. Välj vilka du vill lägga till på denna monitor.",
     "addSelected": "Lägg till valda",
     "pbsWebInterface": "PBS webbgränssnitt",
-    "changeAddress": "Ändra adress",
+    "changeAddress": "Redigera nod",
     "cancel": "Avbryt",
     "errors": {
       "addressRequired": "Ange adressen till Monitor.",
@@ -9912,6 +10148,13 @@
       },
       "app_watch": {
         "adopted": "Appregistreringar hämtade från containern"
+      },
+      "monitor": {
+        "issue": "Parkopplingskod för Monitor skapad",
+        "pair": "Monitor parkopplad",
+        "revoke": "Monitor-åtkomst återkallad",
+        "unlink": "Monitor frånkopplad",
+        "redeem": "Parkopplingskod för Monitor använd"
       }
     },
     "methods": {
@@ -9928,7 +10171,10 @@
     },
     "scopes": {
       "read_only": "skrivskyddat",
-      "full_admin": "full åtkomst"
+      "full_admin": "full åtkomst",
+      "metrics": "Nodmätvärden",
+      "inventory": "Inventering av VM och LXC",
+      "both": "Båda"
     },
     "permissions": {
       "admin": "administrera",

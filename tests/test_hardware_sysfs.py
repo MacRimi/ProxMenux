@@ -611,6 +611,62 @@ class HwmonFanTests(Fixture):
         self.assertEqual([(f["name"], f["speed"]) for f in self.parse(output)], [("CPU", 1200)])
         self.assertEqual(self.parse(X86_SENSORS), [])
 
+    def test_fan_limits_are_not_readings_and_do_not_hide_other_channels(self):
+        output = ("it8613-isa-0290\nAdapter: ISA adapter\n"
+                  "fan1: FAULT  (min = 900 RPM, max = 4200 RPM)\n"
+                  "fan2: N/A  (max = 4500 RPM)\n"
+                  "fan3: 0 RPM  (min = 600 RPM) ALARM\n"
+                  "fan4: 1200 RPM  (min = 700 RPM)\n")
+        self.assertEqual([(f["name"], f["speed"]) for f in self.parse(output)],
+                         [("fan3", 0), ("fan4", 1200)])
+        for invalid in ("-10 RPM", "1.2.3 RPM", "100 RPMs", "min = 2100 RPM"):
+            with self.subTest(value=invalid):
+                reread = f"it8613-isa-0290\nAdapter: ISA adapter\nbad: {invalid}\nfan2: 965 RPM\n"
+                self.assertEqual([f["speed"] for f in self.parse(reread)], [965])
+
+    def test_temperature_limits_are_not_readings(self):
+        ns = flask_functions("get_temperature_info")
+        ns.update(get_storage_temperatures=lambda: ([], set()),
+                  _number_processors=lambda rows: None, _sensor_chip_facts=lambda chip: {},
+                  _name_temperature=lambda label, *args: (label, "other"), _SENSOR_NAME_KEYS={},
+                  get_cached_sensors_output=lambda: "it8613-isa-0290\nAdapter: ISA adapter\n"
+                  "temp1: FAULT  (crit = +90.0°C)\ntemp2: N/A  (high = +65.0°C)\n"
+                  "temp3: -2.0°C  (high = +70.0°C, crit = +95.0°C)\n")
+        readings = ns["get_temperature_info"]()["temperatures"]
+        self.assertEqual([(r["current"], r["high"], r["critical"]) for r in readings], [(-2, 70, 95)])
+
+    def test_gpu_fan_reading_is_independent_of_temperature_order(self):
+        ns = flask_functions("get_gpu_info")
+        ns.update(get_cached_lspci=lambda: "03:00.0 VGA compatible controller: AMD Radeon",
+                  identify_gpu_type=lambda _: "discrete", get_pci_device_info=lambda _: {},
+                  _get_sriov_info=lambda _: {})
+        for values, expected in (("edge: +33.0°C\nfan1: FAULT  (min = 900 RPM)", None),
+                                 ("fan1: 0 RPM  (min = 900 RPM)\nedge: +33.0°C", 0),
+                                 ("fan1: 1275 RPM", 1275),
+                                 ("edge: +33.0°C\nfan1: 650 RPM  (max = 2850 RPM)", 650)):
+            with self.subTest(values=values):
+                ns["get_cached_sensors_output"] = lambda: "amdgpu-pci-0300\nAdapter: PCI adapter\n" + values
+                gpu, = ns["get_gpu_info"]()
+                self.assertEqual(gpu.get("fan_speed"), expected)
+                self.assertEqual(gpu.get("fan_unit"), "RPM" if expected is not None else None)
+                if "edge:" in values:
+                    self.assertEqual(gpu.get("temperature"), 33.0)
+
+        # A stale reading from another slot or an ambiguous vendor cannot
+        # identify the GPU, even if a fan is the only value reported.
+        ns["get_cached_sensors_output"] = lambda: "amdgpu-pci-0400\nAdapter: PCI adapter\nfan1: 810 RPM\n"
+        self.assertNotIn("fan_speed", ns["get_gpu_info"]()[0])
+        ns["get_cached_lspci"] = lambda: ("03:00.0 VGA compatible controller: AMD Radeon\n"
+                                           "04:00.0 VGA compatible controller: AMD Radeon")
+        self.assertEqual([gpu.get("fan_speed") for gpu in ns["get_gpu_info"]()], [None, 810])
+        ns["get_cached_sensors_output"] = lambda: "amdgpu\nAdapter: PCI adapter\nfan1: 900 RPM\n"
+        self.assertEqual([gpu.get("fan_speed") for gpu in ns["get_gpu_info"]()], [None, None])
+        ns["get_cached_sensors_output"] = lambda: ("amdgpu-pci-0400\nAdapter: PCI adapter\n"
+                                                   "edge: FAULT  (crit = +90.0°C)\nfan1: N/A  (min = 800 RPM)")
+        for gpu in ns["get_gpu_info"]():
+            self.assertNotIn("fan_speed", gpu)
+            self.assertNotIn("temperature", gpu)
+
 
 class FlaskSensorRuleTests(unittest.TestCase):
     def test_the_super_io_rule_stays_on_x86_only(self):

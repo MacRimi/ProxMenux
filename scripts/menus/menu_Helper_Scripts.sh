@@ -132,7 +132,7 @@ get_type_label() {
 # Download and execute a script URL, with optional mirror fallback
 # ---------------------------------------------------------------------------
 download_script() {
-  local url="$1" script_content
+  local url="$1" script_content status=0
 
   # The script is downloaded whole before anything runs: a download that
   # fails or comes back empty runs nothing, on the host or in a container.
@@ -143,10 +143,16 @@ download_script() {
   clear
   if [[ -n "${HELPER_LXC_TARGET:-}" ]]; then
     pct exec "$HELPER_LXC_TARGET" --keep-env 0 -- \
-      env TERM="${TERM:-xterm}" bash -c "$script_content"
+      env TERM="${TERM:-xterm}" bash -c "$script_content" || status=$?
   else
-    bash -c "$script_content"
+    bash -c "$script_content" || status=$?
   fi
+  if (( status != 0 && status != 130 )); then
+    msg_error "$(translate "The installation ended with exit code") $status"
+    msg_success "$(translate "Press ENTER to continue...")"
+    read -r _
+  fi
+  return "$status"
 }
 
 # ---------------------------------------------------------------------------
@@ -184,7 +190,7 @@ helper_lxc_rows() {
 }
 
 # Asks where to run an addon and leaves the container in HELPER_LXC_TARGET,
-# empty for the host. Returns 1 when nothing has to run.
+# empty for the host. Monitor distinguishes cancellation (130) from failure.
 #   $1 name of the addon   $2 host, lxc or ask
 select_helper_target() {
   HELPER_LXC_TARGET=""
@@ -194,7 +200,7 @@ select_helper_target() {
     target=$(dialog --clear --backtitle "ProxMenux" --title "$title" \
       --menu "$(translate "Where do you want to run this addon?")" 12 75 2 \
       lxc "$(translate "In an LXC")" \
-      host "$(translate "On the host")" 3>&1 1>&2 2>&3) || return 1
+      host "$(translate "On the host")" 3>&1 1>&2 2>&3) || return 130
     [[ "$target" == host ]] && return 0
   fi
   [[ "$target" == lxc ]] || return 1
@@ -208,13 +214,13 @@ select_helper_target() {
   fi
   ctid=$(dialog --clear --backtitle "ProxMenux" --title "$title · LXC" \
     --menu "$(translate "Select the LXC. OCI containers are not included.")" "$MENU_HEIGHT" 75 "$MENU_ROWS" \
-    "${containers[@]}" 3>&1 1>&2 2>&3) || return 1
+    "${containers[@]}" 3>&1 1>&2 2>&3) || return 130
   [[ "$ctid" =~ ^[0-9]+$ && -f "/etc/pve/lxc/$ctid.conf" ]] || return 1
   pmx_lxc_is_oci "$ctid" && return 1
   state=$(pct status "$ctid") || return 1
   if [[ "$state" != "status: running" ]]; then
     dialog --backtitle "ProxMenux" --title "$title · LXC $ctid" \
-      --yesno "\n$(translate "The LXC is stopped. Do you want to start it to run the addon?")" 10 75 || return 1
+      --yesno "\n$(translate "The LXC is stopped. Do you want to start it to run the addon?")" 10 75 || return 130
     if ! pct start "$ctid"; then
       dialog --title "$title · LXC $ctid" --msgbox "$(translate "The LXC could not be started.")" 8 75
       return 1
@@ -273,7 +279,7 @@ run_script_by_slug() {
   if [[ ${#script_infos[@]} -eq 0 ]]; then
     dialog --title "Community Scripts" \
       --msgbox "$(translate "Error: No script data found for slug:") $slug" 8 60
-    return
+    return 1
   fi
 
   decode() { echo "$1" | base64 --decode | jq -r "$2"; }
@@ -371,7 +377,7 @@ run_script_by_slug() {
 
   if [[ $? -ne 0 || -z "$choice" ]]; then
     RETURN_TO_MAIN=false
-    return
+    return 130
   fi
 
   local sel_idx sel_src
@@ -387,16 +393,13 @@ run_script_by_slug() {
     "$(decode "$selected" '.type // empty')" "$(decode "$selected" '.execute_in // [] | join(" ")')")" || return
 
   if [[ "$sel_src" == "GH" ]]; then
-    download_script "$gh_url"
-  elif [[ "$sel_src" == "MR" ]]; then
-    if [[ -n "$mirror_url" ]]; then
-      download_script "$mirror_url"
-    else
-      dialog --title "Community Scripts" \
-        --msgbox "$(translate "Mirror URL not available for this script.")" 8 60
-      RETURN_TO_MAIN=false
-      return
-    fi
+    download_script "$gh_url" || return
+  elif [[ "$sel_src" == "MR" && -n "$mirror_url" ]]; then
+    download_script "$mirror_url" || return
+  else
+    dialog --title "Community Scripts" \
+      --msgbox "$(translate "Mirror URL not available for this script.")" 8 60
+    return 1
   fi
 
   echo
@@ -534,7 +537,7 @@ search_and_filter_scripts() {
 # A script given as argument, as the menu search does, is opened on its own.
 if [[ -n "${1:-}" ]]; then
   run_script_by_slug "$1"
-  exit 0
+  exit $?
 fi
 
 # ---------------------------------------------------------------------------

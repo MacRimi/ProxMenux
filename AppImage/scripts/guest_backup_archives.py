@@ -35,6 +35,28 @@ _tasks = {}
 _lock = threading.Lock()
 
 
+def backup_guest(volid, sid, *, pbs=False, subtype=None):
+    """Match the queried storage, VMID and archive kind for inventory reads."""
+    prefix = f"{sid}:backup/"
+    if not isinstance(volid, str) or not volid.startswith(prefix):
+        return None
+    name = volid[len(prefix):]
+    if pbs:
+        match = re.fullmatch(r"(ct|vm)/([1-9][0-9]{0,8})/([^/\x00-\x1f\x7f]+)", name)
+        if not match or match[3] in (".", ".."):
+            return None
+    else:
+        match = re.fullmatch(
+            r"vzdump-(lxc|openvz|qemu)-([1-9][0-9]{0,8})-[^/\x00-\x1f\x7f]+"
+            r"\.(?:tgz|(tar|vma)(?:\.(?:gz|lzo|zst|bz2))?)", name)
+        if not match or (match[1] == "qemu") != (match[3] == "vma"):
+            return None
+    kind = "qemu" if match[1] in ("qemu", "vm") else "lxc"
+    if subtype not in (None, "", kind, match[1]):
+        return None
+    return kind, int(match[2])
+
+
 class BackupArchiveError(Exception):
     def __init__(self, message, code=400):
         super().__init__(message)
@@ -159,7 +181,7 @@ def compare_guest_backup(vmid, kind, storage, volid, *, target_storage=None, tar
             "modified": sorted(k for k in before.keys() & after.keys() if before[k] != after[k])}
 
 
-def _checked_settings(vmid, kind, storage, volid, target_storage=None, target_volid=None):
+def _checked_settings(vmid, kind, storage, volid, target_storage=None, target_volid=None, *, for_restore=False):
     if not 100 <= vmid <= 999999999 or kind not in ("lxc", "qemu"):
         raise BackupArchiveError("Invalid guest")
     selected = [(storage, volid)]
@@ -185,6 +207,9 @@ def _checked_settings(vmid, kind, storage, volid, target_storage=None, target_vo
             if (len(matches) != 1 or str(matches[0].get("vmid")) != str(vmid)
                     or matches[0].get("subtype") != kind):
                 raise BackupArchiveError("Backup no longer matches the guest", 409)
+            verified = matches[0].get("verification")
+            if for_restore and isinstance(verified, dict) and str(verified.get("state")).lower() == "failed":
+                raise BackupArchiveError("Backup verification failed", 409)
         archived = [_pvesh(["get", f"/nodes/{node}/vzdump/extractconfig", "--volume", volume])
                     for _, volume in selected]
         if path.read_text(encoding="utf-8") != current:
@@ -197,6 +222,8 @@ def _checked_settings(vmid, kind, storage, volid, target_storage=None, target_vo
         raise BackupArchiveError("Cannot read backup or current guest configuration", 502) from None
     before_id, before = _settings(archived[0])
     current_id, after = _settings(current)
+    if for_restore and ("uid" in before_id) != ("uid" in current_id):
+        raise BackupArchiveError("Cannot establish guest identity", 409)
     _same_guest(before_id, current_id)
     if len(archived) == 2:
         after_id, after = _settings(archived[1])
@@ -207,21 +234,148 @@ def _checked_settings(vmid, kind, storage, volid, target_storage=None, target_vo
     return before, after, current, matches[0].get("ctime")
 
 
-def package_history(vmid, storage, volid):
-    """The same archive and guest checks as Compare, before any read inside a container."""
-    import lxc_files
-
-    _, _, config, stamp = _checked_settings(vmid, "lxc", storage, volid)
+def _history_source(vmid, storage, volid, kind="lxc"):
+    """The same archive and guest checks as Compare, before any read inside a guest."""
+    _, _, config, stamp = _checked_settings(vmid, kind, storage, volid)
     if type(stamp) is not int or not 0 < stamp <= time.time():
         raise BackupArchiveError("Backup time unavailable", 422)
+    if kind == "qemu":
+        return config, stamp  # vm_journal checks Linux, QGA and the running instance.
     active = config.split("\n[", 1)[0]
     if (re.findall(r"^ostype:[ \t]*(\S+)[ \t]*$", active, re.M) not in (["debian"], ["ubuntu"])
             or re.search(r"^(?:entrypoint:|lxc\.environment\.runtime:|#.*proxmenux-instance=)", active, re.M)):
         raise BackupArchiveError("Requires a Debian or Ubuntu system container", 422)
+    return config, stamp
+
+
+def package_history(vmid, storage, volid, kind="lxc"):
+    import lxc_files
+
+    config, stamp = _history_source(vmid, storage, volid, kind)
+    if kind == "qemu":
+        import vm_journal
+        read = vm_journal.dpkg_since
+    else:
+        read = lxc_files.dpkg_since
     try:
-        return {"timestamp": stamp, "events": lxc_files.dpkg_since(vmid, config, stamp)}
+        return {"timestamp": stamp, "events": read(vmid, config, stamp)}
     except lxc_files.Unavailable:
         raise BackupArchiveError("Package history unavailable", 409) from None
+
+
+# The guest enumerates metadata on its root mount only. It never follows
+# symlinks, reads a configuration file or receives a path from the browser.
+_MODIFIED_CONFIGS = r"""
+import json, os, re, stat, sys, time
+
+def mount(fd):
+    with open('/proc/self/fdinfo/%d' % fd) as info:
+        return next(line for line in info if line.startswith('mnt_id:'))
+
+def scan(directory, path, depth):
+    global remaining, limited
+    with os.scandir(directory) as entries:
+        for entry in entries:
+            if not remaining:
+                limited = True
+                break
+            remaining -= 1
+            if not re.fullmatch(r'[a-zA-Z0-9_][a-zA-Z0-9_.+@-]{0,127}', entry.name):
+                continue
+            name = path + '/' + entry.name
+            try:
+                fd = os.open(entry.name, os.O_PATH | os.O_NOFOLLOW, dir_fd=directory)
+                try:
+                    info = os.fstat(fd)
+                    if stat.S_ISLNK(info.st_mode) or info.st_uid != 0 or mount(fd) != root_mount:
+                        continue
+                    if info.st_mode & 0o022:
+                        # Skip entries others can write. Report folders and newer configuration files.
+                        if stat.S_ISDIR(info.st_mode) or (stat.S_ISREG(info.st_mode)
+                                and name.endswith(('.conf', '.cfg', '.ini', '.toml')) and int(info.st_mtime) > stamp):
+                            limited = True
+                        continue
+                    if stat.S_ISDIR(info.st_mode):
+                        if depth >= 12:
+                            limited = True
+                            continue
+                        sub = os.open('.', os.O_DIRECTORY | os.O_RDONLY, dir_fd=fd)
+                        try:
+                            scan(sub, name, depth + 1)
+                        finally:
+                            os.close(sub)
+                    elif (stat.S_ISREG(info.st_mode) and info.st_nlink == 1
+                          and name.endswith(('.conf', '.cfg', '.ini', '.toml'))
+                          and int(info.st_mtime) > stamp):
+                        if len(name) > 480 or info.st_mtime > now:
+                            limited = True
+                        else:
+                            rows.append([int(info.st_mtime), name])
+                finally:
+                    os.close(fd)
+            except OSError:
+                limited = True
+
+stamp = int(sys.argv[1])
+now = time.time()
+remaining, limited, rows = 4096, False, []
+root_mount = mount(os.open('/', os.O_DIRECTORY))
+folder = os.open('/etc', os.O_DIRECTORY | os.O_NOFOLLOW)
+info = os.fstat(folder)
+if (info.st_uid != 0 or info.st_mode & 0o022 or mount(folder) != root_mount
+        or os.stat('/proc/self/ns/pid').st_ino != int(sys.argv[2])):
+    sys.exit(1)
+scan(folder, '/etc', 1)
+rows.sort(reverse=True)
+print(json.dumps({'files': rows[:100], 'limited': limited or len(rows) > 100}))
+"""
+
+
+def _validate_files(output, stamp):
+    data = json.loads(output)
+    if (not isinstance(data, dict) or type(data.get("limited")) is not bool
+            or not isinstance(data.get("files"), list) or len(data["files"]) > 100):
+        raise ValueError
+    paths = set()
+    files = []
+    for row in data["files"]:
+        if not isinstance(row, list) or len(row) != 2:
+            raise ValueError
+        modified, path = row
+        if (type(modified) is not int or not stamp < modified <= time.time()
+                or not isinstance(path, str) or len(path) > 480 or path in paths
+                or not re.fullmatch(r"/etc(?:/[a-zA-Z0-9_][a-zA-Z0-9_.+@-]{0,127}){1,12}", path)
+                or not path.endswith((".conf", ".cfg", ".ini", ".toml"))):
+            raise ValueError
+        paths.add(path)
+        files.append({"path": path, "modified": modified})
+    return {"timestamp": stamp, "files": files, "limited": data["limited"]}
+
+
+def changed_files(vmid, storage, volid):
+    """Report newer mtimes only. No backup contents or file bodies are read."""
+    import lxc_files
+
+    config, stamp = _history_source(vmid, storage, volid)
+    try:
+        if not lxc_files._editable(vmid):
+            raise lxc_files.Unavailable
+        instance = lxc_files._instance(vmid)
+        running, pid = lxc_files.guest_exec.status(vmid, timeout=1)
+        if not running or not pid.isdecimal():
+            raise lxc_files.Unavailable
+        namespace = Path(f"/proc/{pid}/ns/pid").stat().st_ino
+        if (lxc_files._instance(vmid) != instance or
+                (_LOCAL / "lxc" / f"{vmid}.conf").read_text(encoding="utf-8") != config):
+            raise lxc_files.Unavailable
+        output = lxc_files.bounded_run([lxc_files.guest_exec.LXC_ATTACH, "-n", str(vmid), "--clear-env", "--",
+                                        "/usr/bin/python3", "-ISB", "-c", _MODIFIED_CONFIGS,
+                                        str(stamp), str(namespace)], time.monotonic() + 3)
+        if lxc_files._instance(vmid) != instance:
+            raise lxc_files.Unavailable
+        return _validate_files(output, stamp)
+    except (OSError, ValueError, IndexError, RecursionError, lxc_files.ProbeError, lxc_files.Unavailable):
+        raise BackupArchiveError("File metadata unavailable", 409) from None
 
 
 def _protected(value):
