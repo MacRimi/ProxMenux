@@ -166,3 +166,21 @@ export function configLines(text: string) {
     return { tone: "key", prefix, rest: line.slice(prefix.length) }
   })
 }
+
+// Navigation is local to one open browser. Remember filters, never listings
+// or file contents. A return visit must list the folder again.
+type FolderVisit = { path: string, filter: string }
+export type FolderTrail = FolderVisit & { back: FolderVisit[], forward: FolderVisit[] }
+export const closedFolder: FolderTrail = { path: "", filter: "", back: [], forward: [] }
+
+export function visitFolder(current: FolderTrail, target: string | -1 | 1): FolderTrail {
+  const { path, filter, back, forward } = current
+  const visit = { path, filter }
+  if (target === -1) return back.length
+    ? { ...back[0], back: back.slice(1), forward: [visit, ...forward] } : current
+  if (target === 1) return forward.length
+    ? { ...forward[0], forward: forward.slice(1), back: [visit, ...back] } : current
+  if (!target) return closedFolder
+  if (target === path) return current
+  return { path: target, filter: "", back: path ? [visit, ...back].slice(0, 20) : [], forward: [] }
+}

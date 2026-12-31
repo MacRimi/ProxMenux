@@ -131,3 +131,30 @@ assert.equal(colored[2].tone, 'comment')
 assert.equal(colored[3].prefix, '"emoji"')
 assert.equal(colored[5].prefix, '')
 assert.equal(configLines('\n'.repeat(1500)), undefined)
+
+// Folder history stays in the current browser and never remembers a file or
+// a listing. Returning to a folder restores only the local name filter.
+const { closedFolder, visitFolder } = loadTypeScript('lib/lxc-file-search.ts')
+for (const root of ['/etc', '/var/log']) {
+  const parent = { ...visitFolder(closedFolder, root), filter: 'service' }
+  const child = visitFolder(parent, root + '/service')
+  assert.equal(child.filter, '')
+  assert.equal(visitFolder(child, child.path), child)
+  const back = visitFolder({ ...child, filter: 'sub' }, -1)
+  assert.equal(back.path, root)
+  assert.equal(back.filter, 'service')
+  assert.equal(visitFolder(back, -1), back)
+  assert.equal(visitFolder(back, root), back)
+  const forward = visitFolder(back, 1)
+  assert.equal(forward.path, child.path)
+  assert.equal(forward.filter, 'sub')
+  assert.equal(visitFolder(forward, 1), forward)
+  assert.equal(visitFolder(back, root + '/other').forward.length, 0)
+  assert.equal(visitFolder(back, ''), closedFolder)
+  let current = parent
+  for (let i = 0; i < 30; i++) current = visitFolder(current, root + '/' + i)
+  assert.equal(current.back.length, 20)
+  for (let i = 0; i < 30; i++) current = visitFolder(current, -1)
+  assert.equal(current.path, root + '/9')
+  assert.equal(current.forward.length, 20)
+}

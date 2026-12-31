@@ -1550,6 +1550,8 @@
       "history": "Versões anteriores",
       "historyHint": "Escolha um dos últimos 10 backups vinculados ao arquivo para comparar. O arquivo só é substituído ao salvar. Backups antigos sem caminho não aparecem.",
       "configHint": "Apenas LXC sem privilégios com Python 3. Arquivos UTF-8 completos de até 64 KiB (.conf, .cfg, .ini, .toml). Cada alteração salva cria um backup em /root sem reiniciar os serviços.",
+      "backFolder": "Voltar à pasta anterior",
+      "forwardFolder": "Avançar para a próxima pasta",
       "filterFolder": "Filtrar nomes nesta pasta",
       "configError": "Não foi possível abrir o caminho. Verifique o contêiner, o Python 3, o tipo de arquivo e as permissões.",
       "configTimeout": "Nenhuma resposta em {seconds} segundos. Tente abrir o arquivo ou a pasta novamente.",
