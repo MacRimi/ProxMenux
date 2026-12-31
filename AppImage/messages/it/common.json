@@ -1519,6 +1519,8 @@
       "vmTitle": "Registro della VM",
       "vmHint": "Seleziona journalctl per leggere il registro di sistema Linux tramite l’agente guest QEMU. I registri possono contenere dati sensibili.",
       "board": "Registri di VM e LXC",
+      "timeline": "Cronologia degli accessi e delle attività PVE",
+      "timelineHint": "Accessi SSH e richieste sudo visibili con le attività PVE vicine nel tempo, in UTC. # indica la riga del registro. Gli orologi possono essere sfalsati.",
       "boardHint": "Seleziona fino a quattro LXC o VM Linux in esecuzione. Le VM richiedono il guest agent QEMU. Vengono letti solo i registri selezionati. Possono contenere dati sensibili.",
       "vmSelect": "Non è stato ancora letto alcun registro della VM.",
       "ioError": "Errore di I/O",

@@ -1519,6 +1519,8 @@
       "vmTitle": "Journal de la VM",
       "vmHint": "Sélectionnez journalctl pour lire le journal système Linux via l’agent invité QEMU. Les journaux peuvent contenir des données sensibles.",
       "board": "Journaux des VM et LXC",
+      "timeline": "Chronologie des accès et des tâches PVE",
+      "timelineHint": "Connexions SSH et demandes sudo visibles, ainsi que les tâches PVE proches dans le temps, en UTC. # indique la ligne du journal. Les horloges peuvent être décalées.",
       "boardHint": "Sélectionnez jusqu’à quatre LXC ou VM Linux en cours d’exécution. Les VM nécessitent l’agent invité QEMU. Seuls les journaux sélectionnés sont lus. Ils peuvent contenir des données sensibles.",
       "vmSelect": "Aucun journal de la VM n’a encore été lu.",
       "ioError": "Erreur d’E/S",

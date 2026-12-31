@@ -159,9 +159,10 @@ def journal_preview(output, vmid, *, vm=False):
     tasks = pve_task_context.nearby(vmid, vm, timestamps)
     if tasks:
         result["pveTasks"] = tasks
-        for entry, seconds in zip(journal, timestamps):
-            if seconds is not None:
-                entry["timestamp"] = seconds
+    # Access events can be compared across guests even without a local task.
+    for entry, seconds in zip(journal, timestamps):
+        if seconds is not None and (tasks or "activity" in entry):
+            entry["timestamp"] = seconds
     return result
 
 

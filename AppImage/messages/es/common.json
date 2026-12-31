@@ -1673,6 +1673,8 @@
       "vmTitle": "Diario de la VM",
       "vmHint": "Selecciona journalctl para leer el diario de Linux mediante el agente QEMU. Los registros pueden contener datos sensibles.",
       "board": "Registros de las VM y los LXC",
+      "timeline": "Cronología de accesos y tareas de PVE",
+      "timelineHint": "Inicios de sesión SSH, solicitudes de sudo y tareas de PVE próximas a las líneas visibles, en UTC. # indica la línea del registro. Los relojes pueden diferir.",
       "boardHint": "Selecciona hasta cuatro LXC o VM Linux en ejecución. Las VM necesitan el agente QEMU. Solo se leen los registros seleccionados. Pueden contener datos sensibles.",
       "vmSelect": "Aún no se han leído registros de la VM.",
       "ioError": "Error de E/S",

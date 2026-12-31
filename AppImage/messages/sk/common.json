@@ -1740,6 +1740,8 @@
       "vmTitle": "Denník VM",
       "vmHint": "Vyberte journalctl na čítanie systémového denníka Linuxu cez hosťovského agenta QEMU. Záznamy môžu obsahovať citlivé údaje.",
       "board": "Denníky VM a LXC",
+      "timeline": "Časová os prístupov a úloh PVE",
+      "timelineHint": "Viditeľné prihlásenia cez SSH, požiadavky sudo a časovo blízke úlohy PVE v UTC. # označuje riadok denníka. Hodiny sa môžu líšiť.",
       "boardHint": "Vyberte najviac štyri spustené LXC alebo VM so systémom Linux a agentom QEMU. Načítajú sa len vybrané denníky. Môžu obsahovať citlivé údaje.",
       "vmSelect": "Denník VM sa ešte nečítal.",
       "ioError": "Chyba vstupu a výstupu",
