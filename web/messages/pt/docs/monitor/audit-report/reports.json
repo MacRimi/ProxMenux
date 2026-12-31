@@ -237,6 +237,9 @@
           }
         },
         {
+          "p": "Selecione a VM nas duas auditorias. A comparação lista as configurações adicionadas, removidas e alteradas de armazenamento, dispositivos, interfaces de rede, recursos e inicialização. Omite valores, alterações pendentes e snapshots. Se o nó ou o processo QEMU reiniciar, escolha uma nova auditoria de referência."
+        },
+        {
           "calloutWarning": {
             "title": "Um relatório descreve um momento",
             "body": "Uma avaliação não certifica um período inteiro. Os resultados antigos deixam de descrever o estado atual; a vista mostra a antiguidade da última execução e cada fonte conserva a hora da recolha."

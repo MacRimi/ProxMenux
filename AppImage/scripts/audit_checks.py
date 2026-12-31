@@ -562,6 +562,9 @@ class AuditContext:
             if self.vm_lynis:
                 result["scope"] += ", optional existing VM Lynis report summaries"
                 result["vm_lynis_targets"] = {str(k): self.vm_targets[k] for k in self.vm_lynis}
+            result["scope"] += ", active PVE setting fingerprints for selected VMs"
+            result["vm_activity"] = {str(k): audit_vm.config_sample(self.node, k, v)
+                                     for k, v in self.vm_targets.items()}
         return result
 
 

@@ -237,6 +237,9 @@
           }
         },
         {
+          "p": "Seleziona la VM in entrambe le verifiche. Il confronto elenca le impostazioni aggiunte, rimosse e modificate per archiviazione, dispositivi, interfacce di rete, risorse e avvio. Esclude i valori, le modifiche in sospeso e gli snapshot. Dopo un riavvio del nodo o del processo QEMU, scegli una nuova verifica di riferimento."
+        },
+        {
           "calloutWarning": {
             "title": "Un rapporto descrive un momento",
             "body": "Una valutazione non certifica un intero periodo. I risultati vecchi non descrivono più lo stato attuale; la vista mostra l'età dell'ultima esecuzione e ogni fonte conserva il momento della raccolta."

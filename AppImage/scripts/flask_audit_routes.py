@@ -324,11 +324,13 @@ def compare():
                 "reason": "insufficient_runs",
                 "message": "Two runs are required to compare",
             }), 400
+        runs = tuple(audit_store.get_run(i, for_comparison=True) for i in (base, other))
         return jsonify({
             "success": True,
             "from": base,
             "to": other,
-            **audit_lxc_activity.compare(audit_store.get_run(base), audit_store.get_run(other)),
+            **audit_lxc_activity.compare(*runs),
+            "vm_keys": audit_vm.compare_config(*runs),
             **audit_checks.compare_runs(base, other),
         })
     except Exception as e:

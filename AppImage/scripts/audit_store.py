@@ -342,7 +342,7 @@ def finish_run(run_id: str, *, checks_total: int,
         conn.close()
 
 
-def get_run(run_id: str) -> Optional[dict[str, Any]]:
+def get_run(run_id: str, *, for_comparison=False) -> Optional[dict[str, Any]]:
     init_db()
     conn = _connect()
     try:
@@ -350,7 +350,7 @@ def get_run(run_id: str) -> Optional[dict[str, Any]]:
         row = conn.execute(
             "SELECT * FROM audit_runs WHERE run_id = ?", (run_id,)
         ).fetchone()
-        return _run_row(row) if row else None
+        return _run_row(row, for_comparison=for_comparison) if row else None
     finally:
         conn.close()
 
@@ -369,7 +369,7 @@ def list_runs(limit: int = 20) -> list[dict[str, Any]]:
         conn.close()
 
 
-def _run_row(row) -> dict[str, Any]:
+def _run_row(row, *, for_comparison=False) -> dict[str, Any]:
     """A run as its consumers need it, with metadata as an object.
 
     The column holds JSON text; handing that to an interface means every
@@ -381,6 +381,10 @@ def _run_row(row) -> dict[str, Any]:
         run["metadata"] = json.loads(run.get("metadata") or "{}")
     except (TypeError, ValueError):
         run["metadata"] = {}
+    if not isinstance(run["metadata"], dict):
+        run["metadata"] = {}
+    if not for_comparison:
+        run["metadata"].pop("vm_activity", None)
     return run
 
 
@@ -706,7 +710,7 @@ def get_baseline() -> Optional[dict[str, Any]]:
         row = conn.execute(
             "SELECT * FROM audit_runs WHERE is_baseline = 1 LIMIT 1"
         ).fetchone()
-        return dict(row) if row else None
+        return _run_row(row) if row else None
     finally:
         conn.close()
 

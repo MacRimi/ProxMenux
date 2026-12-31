@@ -59,13 +59,20 @@ def _config(config):
 
 def _key_changes(old, now):
     """Old reports only have group fingerprints. Never infer removals from missing data."""
+    def valid_key(key):
+        return any(re.fullmatch(pattern, key) for pattern in _GROUPS.values())
+    return setting_changes(old, now, valid_key) or {}
+
+
+def setting_changes(old, now, valid_key):
+    """None means missing or malformed data. An empty dict means no changes."""
     before, after = old.get("keys"), now.get("keys")
     for fields in (before, after):
         if not isinstance(fields, dict) or not all(
-                isinstance(key, str) and any(re.fullmatch(pattern, key) for pattern in _GROUPS.values())
+                isinstance(key, str) and valid_key(key)
                 and isinstance(value, str) and re.fullmatch(r"[a-f0-9]{64}", value)
                 for key, value in fields.items()):
-            return {}
+            return None
     modified = sorted(key for key in before.keys() & after.keys() if before[key] != after[key])
     changes = {"added": sorted(after.keys() - before.keys()),
                "removed": sorted(before.keys() - after.keys()), "modified": modified}

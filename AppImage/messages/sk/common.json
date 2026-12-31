@@ -8992,6 +8992,7 @@
       "notice": "Správa ukladá odtlačky konfigurácie, identifikátor aktuálnej inštancie kontajnera a počet procesov ukončených pre nedostatok pamäte. Ukladá aj odhadovaný čas spustenia a v prípade časovej zhody typ úlohy spustenia alebo reštartu. Kontrolu TLS môžete zapnúť pre každý LXC zvlášť.",
       "tlsOpt": "Skontrolovať predvolený certifikát TLS na 127.0.0.1:443 v LXC {id}",
       "oom": "Ukončené pre nedostatok pamäte · {count}",
+      "vmNotice": "Správa ukladá odtlačky vybraných nastavení PVE pre každý virtuálny stroj. Porovnanie vyžaduje rovnaký proces QEMU pri oboch kontrolách.",
       "oomIncrease": "Ukončené pre nedostatok pamäte od referenčnej kontroly · +{count}",
       "unread": "Aktivita nie je dostupná",
       "expired": "Platnosť TLS skončila · {date}",

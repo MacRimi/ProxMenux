@@ -56,9 +56,12 @@ export type LxcActivity = Record<string, {
 
 const KEY_CHANGES = ["added", "removed", "modified", "firewallOn", "firewallOff"] as const
 
+type SettingDelta = Partial<Record<typeof KEY_CHANGES[number], string[]>>
+
 interface Comparison {
+  vm_keys?: Record<string, SettingDelta | null>
   backup_exclusions?: { type: "lxc" | "qemu"; vmid: number; volume: string }[]
-  lxc_keys?: Record<string, Partial<Record<typeof KEY_CHANGES[number], string[]>>>
+  lxc_keys?: Record<string, SettingDelta>
   lxc_changes?: Record<string, string[]>
   lxc_oom_increases?: Record<string, number>
   from: string
@@ -94,6 +97,23 @@ const GROUPS = [
   { key: "accepted", Icon: ShieldOff, tone: "text-indigo-400" },
   { key: "retired", Icon: Flag, tone: "text-muted-foreground" },
 ] as const
+
+function SettingChanges({ details }: { details: SettingDelta }) {
+  const t = useT()
+  return (
+    <dl className="w-full space-y-0.5 text-xs">
+      {KEY_CHANGES.map(action => {
+        const keys = details[action]
+        return keys?.length ? (
+          <div key={action} className="flex flex-wrap gap-x-2">
+            <dt className="text-muted-foreground">{t(`audit.activity.${action}`)}</dt>
+            <dd className="break-all font-mono">{keys.join(", ")}</dd>
+          </div>
+        ) : null
+      })}
+    </dl>
+  )
+}
 
 export function LxcObservations({ activity, changes, details, increases }: {
   activity: LxcActivity
@@ -135,17 +155,7 @@ export function LxcObservations({ activity, changes, details, increases }: {
             <Badge variant="outline" key={key}>{t(`audit.activity.${key}`)}</Badge>
           ))}
           {changes?.[id] && details?.[id] && (
-            <dl className="w-full space-y-0.5 text-xs">
-              {KEY_CHANGES.map(action => {
-                const keys = details[id][action]
-                return keys?.length ? (
-                  <div key={action} className="flex flex-wrap gap-x-2">
-                    <dt className="text-muted-foreground">{t(`audit.activity.${action}`)}</dt>
-                    <dd className="break-all font-mono">{keys.join(", ")}</dd>
-                  </div>
-                ) : null
-              })}
-            </dl>
+            <SettingChanges details={details[id]} />
           )}
         </div>
       ))}
@@ -251,6 +261,7 @@ export function AuditComparison({ runId, isBaseline, onBaselineSet, activity }: 
   const comparable = comparison && comparison.from !== comparison.to
   const current = comparable && comparison.to === runId ? comparison : undefined
   const changes = current?.lxc_changes
+  const vmChanges = Object.entries(current?.vm_keys ?? {})
   const exclusions = current?.backup_exclusions ?? []
   const increases = current?.lxc_oom_increases
   const changedGuests = new Set([...Object.keys(changes ?? {}), ...Object.keys(increases ?? {})]).size
@@ -260,6 +271,14 @@ export function AuditComparison({ runId, isBaseline, onBaselineSet, activity }: 
       {error && <p className="text-xs text-red-400">{error}</p>}
 
       {activity && <LxcObservations activity={activity} changes={changes} details={current?.lxc_keys} increases={increases} />}
+      {vmChanges.map(([id, details]) => (
+        <div key={id} className="rounded-md border px-3 py-2 text-sm">
+          <span className="font-mono">VM {id}</span>
+          {details ? <SettingChanges details={details} /> : (
+            <span className="ml-2 text-muted-foreground">{t("audit.activity.unread")}</span>
+          )}
+        </div>
+      ))}
       {exclusions.length > 0 && (
         <div className="space-y-1 text-sm">
           <p className="font-medium">{t("audit.comparison.exclusions")}</p>
@@ -297,7 +316,7 @@ export function AuditComparison({ runId, isBaseline, onBaselineSet, activity }: 
               })}
             </span>
             {changedGuests > 0 && <Badge variant="outline">{t("audit.activity.changed")} · {changedGuests}</Badge>}
-            {counts.length === 0 && !changedGuests && !exclusions.length ? (
+            {counts.length === 0 && !changedGuests && !vmChanges.length && !exclusions.length ? (
               <Badge variant="outline" className="text-sm">
                 {t("audit.comparison.noChange")}
               </Badge>

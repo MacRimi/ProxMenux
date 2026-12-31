@@ -237,6 +237,9 @@
           }
         },
         {
+          "p": "Sélectionnez la VM dans les deux audits. La comparaison indique les paramètres ajoutés, supprimés ou modifiés pour le stockage, les périphériques, les interfaces réseau, les ressources et le démarrage. Elle exclut les valeurs, les modifications en attente et les instantanés. Si l’hôte ou le processus QEMU redémarre, choisissez un nouvel audit de référence."
+        },
+        {
           "calloutWarning": {
             "title": "Un rapport décrit un moment",
             "body": "Une évaluation ne certifie pas une période entière. Les anciens résultats cessent de décrire l'état actuel ; la vue indique l'ancienneté de la dernière exécution et chaque source conserve son heure de collecte."

@@ -237,6 +237,9 @@
           }
         },
         {
+          "p": "Välj den virtuella maskinen vid båda granskningarna. Jämförelsen visar tillagda, borttagna och ändrade inställningar för lagring, enheter, nätverksgränssnitt, resurser och start. Värden, väntande ändringar och ögonblicksbilder utelämnas. Om värden eller QEMU-processen startas om behöver du välja en ny referensgranskning."
+        },
+        {
           "calloutWarning": {
             "title": "En rapport beskriver ett ögonblick",
             "body": "En bedömning certifierar inte en hel period. Äldre resultat slutar beskriva aktuellt tillstånd; vyn visar senaste körningens ålder och varje källa behåller sin insamlingstid."
