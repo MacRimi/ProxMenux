@@ -4,7 +4,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState } from 
 import { ArrowLeft, ArrowRight, ChevronDown, ChevronUp, Download, FolderOpen, Pause, Play, RefreshCw, X } from "lucide-react"
 import { useT } from "@/lib/i18n/provider"
 import { fetchApi } from "../lib/api-config"
-import { configLines, copyChanges, copyMatches, keepTabs, replaceInCopy, previewPrefix, previewTone, searchPreview, stepMatch, type FileTabs } from "../lib/lxc-file-search"
+import { folderPath, configLines, copyChanges, copyMatches, keepTabs, replaceInCopy, previewPrefix, previewTone, searchPreview, stepMatch, type FileTabs } from "../lib/lxc-file-search"
 import { OptionSelect } from "./option-select"
 import { Button } from "./ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "./ui/dialog"
@@ -73,6 +73,34 @@ async function configRequest<T>(endpoint: string, body: string, request: AbortCo
   } finally {
     window.clearTimeout(timeout)
   }
+}
+
+function FolderLocation({ root, folder, busy, onOpen }: {
+  root: "/etc" | "/var/log", folder: string, busy: boolean, onOpen: (path: string) => void
+}) {
+  const t = useT()
+  const [value, setValue] = useState(folder)
+  const target = folderPath(root, value)
+  return <form className="my-2 flex items-center gap-2" onSubmit={event => {
+    event.preventDefault()
+    if (!busy && target && target !== folder) onOpen(target)
+  }}>
+    <Input className="h-8 min-w-0 font-mono text-xs" autoComplete="off" spellCheck={false}
+      aria-label={t("vmLxc.files.folderPath", { root })} placeholder={root} aria-invalid={!target}
+      disabled={busy} value={value} onChange={event => setValue(event.target.value)} />
+    <Button size="sm" type="submit" variant="outline" disabled={busy || !target || target === folder}>
+      {t("vmLxc.files.openFolder")}
+    </Button>
+  </form>
+}
+
+function saveLocal(contents: string, mime: string, filename: string) {
+  const blob = new Blob([contents], { type: `${mime};charset=utf-8` })
+  const link = document.createElement("a")
+  link.href = URL.createObjectURL(blob)
+  link.download = filename
+  link.click()
+  window.setTimeout(() => URL.revokeObjectURL(link.href), 1000)
 }
 
 // Read a backup into a clean draft only. It never replaces the live revision
@@ -226,6 +254,7 @@ function LogBrowser({ vmid, instance }: { vmid: number, instance: string }) {
             if (!selected.toLowerCase().includes(event.target.value.toLowerCase())) setSelected("")
           }} aria-label={t("vmLxc.files.filterFolder")} placeholder={t("vmLxc.files.filterFolder")} />
       </div>
+      <FolderLocation key={"location:" + folder} root="/var/log" folder={folder} busy={listing === undefined} onOpen={navigate} />
       {listing === null ? <p role="alert" className="text-sm text-destructive">{t("vmLxc.files.error")}</p>
         : !entries ? <p role="status">{t("app.loading")}</p>
         : !entries.length ? <p role="status">{t(listing?.length ? "vmLxc.files.noMatches" : "vmLxc.files.empty")}</p>
@@ -338,6 +367,7 @@ function ConfigBrowser({ vmid, instance }: { vmid: number, instance: string }) {
             className="h-8 sm:ml-auto sm:w-64" value={filter} onChange={event => setTrail({ ...trail, filter: event.target.value })}
             aria-label={t("vmLxc.files.filterFolder")} placeholder={t("vmLxc.files.filterFolder")} />
         </div>
+        <FolderLocation key={"location:" + folder} root="/etc" folder={folder} busy={busy} onOpen={path => load(path, true)} />
         {noMatches && <span role="status" className="text-sm">{t("vmLxc.files.noMatches")}</span>}
         <div key={folder} className={noMatches ? "hidden" : "grid max-h-56 gap-1 overflow-auto sm:grid-cols-2 lg:grid-cols-3"}>
           {!entries.length && <span className="text-sm">{t("vmLxc.files.empty")}</span>}
@@ -355,6 +385,11 @@ function ConfigBrowser({ vmid, instance }: { vmid: number, instance: string }) {
       {toggle}
       {folder && !active && browser}
       {files.map(file => <CopyEditor key={file.path} text={file.text} path={file.path}
+        download={copy => {
+          if (window.confirm(t("vmLxc.files.confirmCopy", { path: file.path }))) {
+            saveLocal(copy, "text/plain", `ct-${vmid}-${file.path.split("/").pop()}-copy.txt`)
+          }
+        }}
         tabs={{ active: active === file.path, busy, controls: <>
           <div className="flex flex-wrap gap-1">
             {files.map(tab => <Button key={tab.path} size="sm" variant="outline"
@@ -654,7 +689,7 @@ function CopyEditor({ text, path, download, config, tabs }: {
           <Button variant="outline" disabled={copy === text} onClick={() => setComparing(!comparing)}>
             {t(comparing ? "vmLxc.files.editCopy" : "vmLxc.files.compare")}
           </Button>
-          {download && <Button onClick={() => { if (copy !== undefined) download(copy) }}>{t("vmLxc.files.saveCopy")}</Button>}
+          {download && <Button variant={config ? "outline" : "default"} disabled={saving} onClick={() => { if (copy !== undefined) download(copy) }}>{t("vmLxc.files.saveCopy")}</Button>}
           {config && <Button disabled={saving || tabs?.busy || saveError || copy === text} onClick={save}>{t("actions.save")}</Button>}
         </div>
         </div>
@@ -813,19 +848,11 @@ function Preview({ endpoint, file, vmid, vmJournal, readBody }: {
   const guest = vmJournal ? "vm" : "ct"
   const filename = `${guest}-${vmid}-${file.key.replace(/[^a-z0-9_-]/gi, "")}`
   function download(copy?: string) {
-    saveLocal(copy ?? visible.map(row => row.line).join("\n"), "text/plain", copy === undefined ? "preview.txt" : "copy.txt")
+    saveLocal(copy ?? visible.map(row => row.line).join("\n"), "text/plain", `${filename}-${copy === undefined ? "preview" : "copy"}.txt`)
   }
   function exportJournal() {
     if (!entries || !visible.length || !window.confirm(t("vmLxc.files.confirmExport"))) return
-    saveLocal(journalExport(guest, vmid, visible, entries), "application/json", "preview.json")
-  }
-  function saveLocal(contents: string, mime: string, suffix: string) {
-    const blob = new Blob([contents], { type: `${mime};charset=utf-8` })
-    const link = document.createElement("a")
-    link.href = URL.createObjectURL(blob)
-    link.download = `${filename}-${suffix}`
-    link.click()
-    window.setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+    saveLocal(journalExport(guest, vmid, visible, entries), "application/json", `${filename}-preview.json`)
   }
   const label = t(context ? "vmLxc.files.find" : "vmLxc.files.filter")
   return (

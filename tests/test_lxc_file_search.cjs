@@ -1,7 +1,21 @@
 // The qualified offline lane runs the same helpers as the read-only Files panel.
 const assert = require('node:assert/strict')
 const { loadTypeScript } = require('./ts-fixture.cjs')
-const { journalExport, searchPreview, keepTabs } = loadTypeScript('lib/lxc-file-search.ts')
+const { folderPath, journalExport, searchPreview, keepTabs } = loadTypeScript('lib/lxc-file-search.ts')
+
+for (const [root, depth] of [['/etc', 12], ['/var/log', 11]]) {
+  assert.equal(folderPath(root, root + '/'), root)
+  const nested = root + '/app.d/v2+test'
+  assert.equal(folderPath(root, nested + '/'), nested)
+  const deepest = root + '/a'.repeat(depth)
+  assert.equal(folderPath(root, deepest), deepest)
+  for (const invalid of ['', '/tmp', root + '2', root + '/../x', root + '/.hidden', root + '//',
+    root + '/a b', root + '/a%2fb', root + '/' + 'x'.repeat(129), deepest + '/extra']) {
+    assert.equal(folderPath(root, invalid), undefined)
+  }
+}
+assert.equal(folderPath('/etc', '/var/log'), undefined)
+assert.equal(folderPath('/var/log', '/etc'), undefined)
 
 const filtered = searchPreview('private\n<b>literal</b>\nsecret', 'literal', i => i === 1)
 const report = JSON.parse(journalExport('vm', 42, filtered.rows, [

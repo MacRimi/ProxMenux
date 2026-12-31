@@ -1,3 +1,13 @@
+// Match the existing list actions. The guest still checks every directory.
+export function folderPath(root: "/etc" | "/var/log", value: string) {
+  const path = value.replace(/\/$/, "")
+  if (path === root) return path
+  if (!path.startsWith(root + "/")) return
+  const parts = path.slice(root.length + 1).split("/")
+  if (parts.length <= (root === "/etc" ? 12 : 11) &&
+      parts.every(part => /^[a-zA-Z0-9_][a-zA-Z0-9_.+-]{0,127}$/.test(part))) return path
+}
+
 // Use original preview positions even after filtering. Never serialize the
 // raw response, the search string or the guest identity token.
 export function journalExport(guest: "ct" | "vm", vmid: number,
