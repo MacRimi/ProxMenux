@@ -146,7 +146,9 @@ installing that stack. Check the queue and choose free IDs on retry.
 DHCP and managed volumes. The queue applies CPU and RAM overrides to the main
 container and startup preferences to the whole stack. Review all service IDs
 and resources together before confirming. Dedicated installers and stacks
-with extra prompts still require **Custom installation**.
+with extra prompts still require **Custom installation**. Stacks built from
+the Compose file of the project, such as Authentik or Zabbix, are not queued:
+install them directly.
 Suite Arr installs independent applications and stays outside the queue.
 
 ## Update, modify, recreate and remove
