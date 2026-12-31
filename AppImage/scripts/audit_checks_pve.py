@@ -650,22 +650,16 @@ def _qemu_without_agent(ctx):
 @register("security.host_firewall_enabled", AREA_SECURITY, "WARNING")
 def _host_firewall(ctx):
     """Effective enable options; this does not prove every traffic path is filtered."""
-    def option(path, default):
-        text = ctx.read(path, optional=True)
-        section = ""
-        value = default
-        for line in text.splitlines():
-            if line.strip().startswith("["):
-                section = line.strip().upper()
-            m = re.match(r"^\s*enable:\s*([01])\s*$", line)
-            if section == "[OPTIONS]" and m:
-                value = m.group(1) == "1"
-        return value
+    from security_manager import firewall_enabled
+
+    def read(path):
+        return ctx.read(path, optional=True)
+
     def has_rules(path):
         # A `[RULES]` heading with something under it. Proxmox ships the
         # node switch on and the datacenter switch off, so the switch
         # alone says nothing about whether anyone wrote a rule.
-        text = ctx.read(path, optional=True)
+        text = read(path)
         section, rules = "", 0
         for line in text.splitlines():
             stripped = line.strip()
@@ -678,10 +672,11 @@ def _host_firewall(ctx):
                 rules += 1
         return rules
 
-    dc_on = option("/etc/pve/firewall/cluster.fw", False)
-    node_on = option(f"/etc/pve/nodes/{ctx.node}/host.fw", True)
-    written = (has_rules("/etc/pve/firewall/cluster.fw")
-               + has_rules(f"/etc/pve/nodes/{ctx.node}/host.fw"))
+    cluster = "/etc/pve/firewall/cluster.fw"
+    host = f"/etc/pve/nodes/{ctx.node}/host.fw"
+    dc_on = firewall_enabled(cluster, host=False, read=read)
+    node_on = firewall_enabled(host, host=True, read=read)
+    written = has_rules(cluster) + has_rules(host)
     evidence = (f"datacenter enable: {dc_on} (default false)\n"
                 f"host enable: {node_on} (default true)\n"
                 f"rules written: {written}\n"

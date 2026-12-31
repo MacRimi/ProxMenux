@@ -40,6 +40,29 @@ class FirewallSwitchTests(unittest.TestCase):
         other = "[OPTIONS]\nnftables: 1\n[RULES]\nenable: 0\n"
         self.assertEqual(self.status(other.replace("0", "1"), other), (False, True))
 
+    def test_timed_cluster_preview_expires_without_a_configuration_change(self):
+        preview = "[OPTIONS]\nenable: 940\n"
+        for now, expected in ((999, True), (1000.9, True), (1001, False)):
+            with self.subTest(now=now), mock.patch("time.time", return_value=now):
+                self.assertEqual(self.status(preview), (expected, True))
+
+    def test_last_valid_enable_in_options_wins(self):
+        cluster = "[OPTIONS]\nenable: 1\nEnable: 0\nenable: 1bad\n"
+        host = "[OPTIONS]\nenable: 1\nenable: 0\nenable: 940\n"
+        self.assertEqual(self.status(cluster, host), (False, False))
+        self.assertEqual(self.status("[OPTIONS]\nenable: 1bad\n", "[OPTIONS]\nenable: 0bad\n"),
+                         (False, True))
+
+    def test_cluster_accepts_leading_zeroes_but_host_expects_one_digit(self):
+        padded = "[OPTIONS]\nenable: " + "0" * 80 + "1\n"
+        self.assertEqual(self.status(padded, "[OPTIONS]\nenable: 0\nenable: 01\n"),
+                         (True, False))
+
+    def test_unreadable_files_keep_the_defaults(self):
+        for error in (PermissionError(), UnicodeDecodeError("utf-8", b"\xff", 0, 1, "invalid byte")):
+            with self.subTest(error=type(error)), mock.patch("builtins.open", side_effect=error):
+                self.assertEqual(self.status(), (False, True))
+
 
 if __name__ == "__main__":
     unittest.main()
