@@ -90,7 +90,8 @@ def _backup_exclusions(ctx):
                 for field in value.strip().split(","):
                     key, sep, val = field.partition("=")
                     if sep and not field.startswith("/"):
-                        options[key] = val
+                        # For a VM drive, volume= is an alias of file=.
+                        options[default if key == "volume" else key] = val
                     else:
                         options[default] = field
                 source = options.get(default)

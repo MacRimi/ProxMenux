@@ -267,7 +267,7 @@ class CheckTests(unittest.TestCase):
                                          "mp2: mp=/docs,backup=1,volume=local:docs\n"
                                          "mp3: mp=/test,/srv/test,backup=1\n"},
                       qemu_configs={102: "bios: seabios\nefidisk0: local:efi\n"
-                                          "scsi1: backup=no,file=local:data\n[snapshot]\nbios: ovmf\n",
+                                          "scsi1: backup=no,volume=local:data\n[snapshot]\nbios: ovmf\n",
                                     103: "efidisk0: local:efi2\n",
                                     104: "bios: ovmf\nefidisk0: local:efi3\n[PENDING]\nbios: seabios\n"})
         result = evaluate(checks._guest_coverage, ctx)
