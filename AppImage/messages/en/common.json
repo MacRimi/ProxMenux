@@ -8105,6 +8105,7 @@
       "title": "VM checks",
       "description": "For this assessment only, the QEMU guest agent reads /etc/os-release to check standard support for Debian and Ubuntu and queries systemd for failed services and repeated automatic restarts on the selected Linux VMs. Each check is marked unverified if its data is unavailable. Checks whether the kernel has killed any processes due to low memory since the VM booted. Checks the previous recorded boot for a systemd shutdown marker. Missing entries can also indicate incomplete logs. A marker only confirms that shutdown began.",
       "tlsOpt": "Check the default TLS certificate on 127.0.0.1:443 inside VM {id}",
+      "sshRootOpt": "Check the global SSH root login policy on VM {id} (Debian or Ubuntu)",
       "sshFailuresOpt": "Count SSH authentication failure messages in the journal of VM {id} (Debian or Ubuntu)",
       "select": "Select up to {limit} VMs",
       "empty": "No running Linux VMs with the guest agent enabled on this node.",
@@ -8566,6 +8567,14 @@
           "rationale": "Looks for services awaiting another automatic restart after a failure with at least three automatic restarts recorded. This snapshot cannot prove a continuous loop.",
           "summary": {
             "result": "LXC {selected} · Containers retrying {found} · Unverified {unread}",
+            "evaluationFailed": "The check could not be evaluated"
+          }
+        },
+        "vm_ssh_root": {
+          "title": "SSH root login in VMs",
+          "rationale": "Reads the global PermitRootLogin setting with sshd -T when the OpenSSH server is installed. Actual access also depends on Match blocks, authentication methods and whether the service is running.",
+          "summary": {
+            "result": "VM {selected} · Yes (count) {found} · Restricted {restricted} · No {disabled} · Package absent {absent} · Unverified (count) {unread}",
             "evaluationFailed": "The check could not be evaluated"
           }
         },

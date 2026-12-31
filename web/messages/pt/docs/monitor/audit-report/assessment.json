@@ -81,6 +81,9 @@
           "p": "Em Auditoria completa ou Diagnóstico rápido, os administradores podem escolher <strong>Avaliar com verificações nas VM</strong> em vez das verificações dos LXC. Selecione até oito VM Linux em execução com o agente QEMU ativado. A seleção só se aplica a esta avaliação. As verificações das VM também analisam os serviços TCP à escuta em todas as interfaces e as cadeias de entrada do nftables."
         },
         {
+          "p": "Para verificar a configuração global de acesso SSH como root, marque a caixa de cada VM Debian ou Ubuntu selecionada. Por padrão, ela fica desmarcada. A VM precisa de Perl, <code>GNU timeout</code> e <code>dpkg-query</code>. Ela envia apenas o resultado. Se <code>sshd -T</code> falhar, a configuração fica sem verificação. No Ubuntu com ativação por socket, isso pode acontecer antes que a primeira conexão SSH inicie o serviço."
+        },
+        {
           "p": "Para contar as mensagens de falha de autenticação SSH, marque a caixa correspondente em cada VM Debian ou Ubuntu selecionada. Por padrão, ela fica desmarcada. A VM precisa de Perl, GNU timeout e journalctl. Ela verifica até 200 das entradas mais recentes identificadas como OpenSSH desde a última inicialização, considerando apenas as últimas 24 horas. O Monitor recebe apenas as contagens. Se não houver entradas ou não for possível lê-las, o resultado fica sem verificação. Se houver mais de 200 entradas, o resultado será parcial e as falhas encontradas serão indicadas."
         },
         {

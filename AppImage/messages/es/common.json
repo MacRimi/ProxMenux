@@ -8232,6 +8232,14 @@
             "evaluationFailed": "No se pudo evaluar la comprobación"
           }
         },
+        "vm_ssh_root": {
+          "title": "Acceso SSH como root en las VM",
+          "rationale": "Consulta el valor global de PermitRootLogin con sshd -T si está instalado el servidor OpenSSH. El acceso real depende también de los bloques Match, los métodos de autenticación y el estado del servicio.",
+          "summary": {
+            "result": "VM {selected} · Sí (total) {found} · Restringido {restricted} · No {disabled} · Sin paquete {absent} · Sin verificar (total) {unread}",
+            "evaluationFailed": "No se pudo evaluar la comprobación"
+          }
+        },
         "vm_ssh_failures": {
           "title": "Mensajes de fallo de autenticación SSH en las VM",
           "rationale": "Se revisan hasta 200 de las entradas más recientes del diario con la etiqueta OpenSSH. Se limita la consulta al arranque actual y a las últimas 24 horas. La etiqueta no confirma el origen. Un mensaje de fallo por sí solo no demuestra que haya habido un ataque.",
@@ -8988,6 +8996,7 @@
       "title": "Comprobaciones de las VM",
       "description": "Solo para esta evaluación, el agente de QEMU lee /etc/os-release para comprobar el soporte estándar de Debian y Ubuntu y consulta si hay servicios de systemd en estado de fallo o con reinicios automáticos repetidos en las VM Linux seleccionadas. Si faltan datos para una comprobación, queda sin verificar. Comprueba si el kernel ha terminado procesos por falta de memoria desde el arranque de la VM. Busca el inicio del apagado en el arranque anterior registrado por systemd. Puede faltar si el registro está incompleto. La marca solo confirma que comenzó el apagado.",
       "tlsOpt": "Comprobar el certificado TLS predeterminado de 127.0.0.1:443 dentro de la VM {id}",
+      "sshRootOpt": "Comprobar el ajuste global de acceso SSH como root en la VM {id} (Debian o Ubuntu)",
       "sshFailuresOpt": "Contar los mensajes de fallo de autenticación SSH en el diario de la VM {id} (Debian o Ubuntu)",
       "select": "Selecciona hasta {limit} VM",
       "empty": "En este nodo no hay VM Linux en ejecución con el agente de QEMU habilitado.",

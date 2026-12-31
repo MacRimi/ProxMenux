@@ -136,6 +136,20 @@ for (const locale of ['en', 'es', 'de', 'fr', 'it', 'pt', 'ru', 'sk', 'sv']) {
   const sshPanel = render(locale, [ssh], 'complete', 'diagnostic').html;
   assert(sshPanel.includes(esc(t('audit.presentation.reasons.lxcSshRootYes'))));
   assert(sshPanel.includes(esc(t('audit.checks.guests.lxc_ssh_root.summary.result', ssh.summary_params))));
+  const vmRoot = {...ssh, check_id:'guests.vm_ssh_root', affected:[{...ssh.affected[0], type:'qemu'}]};
+  assert(t('audit.vm.sshRootOpt', {id:'101'}).includes('101'));
+  for (const profile of ['full', 'diagnostic']) {
+    const policy = render(locale, [vmRoot], 'complete', profile).html;
+    assert(policy.includes(esc(t('audit.checks.guests.vm_ssh_root.summary.result', vmRoot.summary_params))));
+    assert(policy.includes('PermitRootLogin'));
+    assert(!policy.includes(esc(t('audit.noActionNeeded'))));
+    const partial = render(locale, [{...vmRoot, classification:'unverified', incomplete:true,
+      summary_params:{...vmRoot.summary_params, unread:1}, affected:[...vmRoot.affected,
+        {type:'qemu', vmid:104, classification:'unverified', reason_key:'lxcSshUnknown'}]}], 'partial', profile).html;
+    for (const key of ['lxcSshUnknown', 'lxcSshRootYes']) assert(partial.includes(esc(t('audit.presentation.reasons.'+key))));
+    assert(!partial.includes(esc(t('audit.couldNotEvaluate'))));
+    assert(!partial.includes('audit.checks.guests.vm_ssh_root'));
+  }
   const failures = {...finding('guests.lxc_ssh_failures', 'unknown', 'INFO', true),
     summary_key: 'result', summary_params: {
       selected: '101, 102, 103, 104, 105', found: 1, counts: '101 (2/53), 102 (0/12), 103 (0/200)', unread: 3},

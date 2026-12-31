@@ -18,14 +18,15 @@ TCP = "guests.vm_wildcard_tcp"
 NFT = "guests.vm_nft_input"
 OOM = "guests.vm_oom_kills"
 TLS = "guests.vm_tls"
+SSH_ROOT = "guests.vm_ssh_root"
 SSH_FAILURES = "guests.vm_ssh_failures"
 SHUTDOWN = "guests.vm_previous_shutdown"
 EMPTY = "guests.vm_empty_passwords"
-CHECKS = frozenset((SUPPORT, FAILED, RESTART, LYNIS, TCP, NFT, OOM, TLS, SSH_FAILURES, SHUTDOWN, EMPTY))
+CHECKS = frozenset((SUPPORT, FAILED, RESTART, LYNIS, TCP, NFT, OOM, TLS, SSH_ROOT, SSH_FAILURES, SHUTDOWN, EMPTY))
 
 
 def selection(items, profile, areas):
-    return audit_lxc.selection(items, profile, areas, options=("lynis_report", "tls", "ssh_failures"))
+    return audit_lxc.selection(items, profile, areas, options=("lynis_report", "tls", "ssh_root", "ssh_failures"))
 
 
 def _target(node, vmid, config):
@@ -124,9 +125,61 @@ def _release(ctx, vmid, identity):
 
 def _shared_release(ctx, vmid, identity):
     # Share only the parsed OS identity, never guest-provided text.
-    if vmid in getattr(ctx, "vm_ssh_failures", ()):
+    if vmid in getattr(ctx, "vm_ssh_failures", ()) or vmid in getattr(ctx, "vm_ssh_root", ()):
         return ctx._once(f"vm:{vmid}:{identity}:release", lambda: _release(ctx, vmid, identity))
     return _release(ctx, vmid, identity)
+
+
+# As in LXC, a valid package database must include dpkg itself. Reduce both
+# reads inside the VM: neither its package list nor sshd -T output crosses QGA.
+_SSH_ROOT = ("/usr/bin/perl", "-T", "-e", r"""
+use strict;
+%ENV = (PATH => '/usr/bin:/bin', LC_ALL => 'C');
+open STDERR, '>', '/dev/null' or exit 1;
+open my $packages, '-|', '/usr/bin/dpkg-query', '-W', '-f=${db:Status-Status} ${Package}\n' or exit 1;
+my ($dpkg, $server);
+while (<$packages>) {
+    /\A(installed|not-installed|config-files|half-installed|unpacked|half-configured|triggers-awaited|triggers-pending)
+       \x20([a-z0-9][a-z0-9+.-]{0,254})\n\z/x or exit 1;
+    $dpkg = 1 if $1 eq 'installed' && $2 eq 'dpkg';
+    if ($2 eq 'openssh-server') {
+        exit 1 if defined $server;
+        $server = $1;
+    }
+}
+close $packages && $dpkg or exit 1;
+if (!defined $server || $server eq 'not-installed' || $server eq 'config-files') {
+    print "absent\n";
+    exit 0;
+}
+$server eq 'installed' or exit 1;
+open my $sshd, '-|', '/usr/sbin/sshd', '-T' or exit 1;
+my $policy;
+while (<$sshd>) {
+    next unless /^\s*permitrootlogin/i;
+    exit 1 if defined $policy;
+    /\Apermitrootlogin (yes|no|without-password|prohibit-password|forced-commands-only)\n\z/ or exit 1;
+    $policy = $1 eq 'yes' ? 'enabled' : $1 eq 'no' ? 'disabled' : 'restricted';
+}
+close $sshd && defined $policy or exit 1;
+print "$policy\n";
+""")
+
+
+def ssh_root(ctx):
+    selected = {i: identity for i, identity in getattr(ctx, "vm_targets", {}).items()
+                if i in getattr(ctx, "vm_ssh_root", ())}
+    command = ("/usr/bin/timeout", "-k", "0.2", "1.5", *_SSH_ROOT)
+
+    def read(vmid, identity):
+        if not _shared_release(ctx, vmid, identity):
+            return None
+        data = _read(ctx, vmid, identity, command, output_bytes=1024)
+        return {"enabled\n": "lxcSshRootYes", "disabled\n": "disabled", "restricted\n": "restricted",
+                "absent\n": "absent"}.get(data)
+
+    return audit_lxc.policy_summary(selected, "qemu", read, ("absent", "disabled", "restricted"),
+                                    "lxcSshRootYes", "lxcSshUnknown")
 
 
 def ssh_failures(ctx):

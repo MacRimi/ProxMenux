@@ -81,6 +81,9 @@
           "p": "Im vollständigen Audit oder in der Schnelldiagnose können Administratoren statt der LXC-Prüfungen <strong>Mit VM-Prüfung auswerten</strong> wählen. Die Auswahl von bis zu acht laufenden Linux-VMs mit aktiviertem QEMU-Gastagenten gilt nur für diesen Durchlauf. Die VM-Prüfungen erfassen auch TCP-Dienste an allen Schnittstellen und die nftables-Eingangsketten."
         },
         {
+          "p": "Aktiviere für jede ausgewählte Debian- oder Ubuntu-VM das separate Kontrollkästchen für die SSH-Anmeldung als root. Es ist standardmäßig deaktiviert. Die VM benötigt Perl, <code>GNU timeout</code> und <code>dpkg-query</code>. Sie übermittelt nur das Ergebnis. Schlägt <code>sshd -T</code> fehl, bleibt die Einstellung ungeprüft. Unter Ubuntu mit Socket-Aktivierung kann das passieren, bevor die erste SSH-Verbindung den Dienst startet."
+        },
+        {
           "p": "Um Meldungen über fehlgeschlagene SSH-Anmeldungen zu zählen, aktivieren Sie das separate Kontrollkästchen für jede ausgewählte Debian- oder Ubuntu-VM. Es ist standardmäßig deaktiviert. Die VM benötigt Perl, GNU timeout und journalctl. Sie prüft bis zu 200 der neuesten als OpenSSH gekennzeichneten Einträge seit dem letzten Start, höchstens für die letzten 24 Stunden. Der Monitor erhält nur die Zählerstände. Fehlen die Einträge oder sind sie nicht lesbar, bleibt das Ergebnis ungeprüft. Bei mehr als 200 Einträgen ist das Ergebnis unvollständig. Erkannte Fehler werden dennoch gemeldet."
         },
         {

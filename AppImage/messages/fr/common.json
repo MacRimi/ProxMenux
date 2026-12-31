@@ -8074,6 +8074,14 @@
             "evaluationFailed": "La vérification n'a pas pu être évaluée"
           }
         },
+        "vm_ssh_root": {
+          "title": "Connexion SSH en tant que root dans les VM",
+          "rationale": "Lit la valeur globale de PermitRootLogin avec sshd -T si le serveur OpenSSH est installé. La connexion dépend aussi des blocs Match, des méthodes d’authentification et de l’état du service.",
+          "summary": {
+            "result": "VM {selected} · Oui (total) {found} · Restreint {restricted} · Non {disabled} · Paquet absent {absent} · Non vérifié (total) {unread}",
+            "evaluationFailed": "La vérification n'a pas pu être évaluée"
+          }
+        },
         "vm_ssh_failures": {
           "title": "Messages d’échec d’authentification SSH dans les VM",
           "rationale": "Le contrôle porte sur les 200 dernières entrées du journal portant l’étiquette OpenSSH depuis le démarrage, dans la limite des dernières 24 heures. Cette étiquette ne garantit pas l’origine du message. Un message d’échec ne suffit pas à prouver une attaque.",
@@ -8829,6 +8837,7 @@
       "title": "Vérifications des VM",
       "description": "Pour cette évaluation uniquement, l’agent invité QEMU lit /etc/os-release afin de vérifier le support standard de Debian et Ubuntu et interroge systemd sur les services en échec et les redémarrages automatiques répétés dans les VM Linux sélectionnées. Un contrôle sans données exploitables reste non vérifié. Vérifie si le noyau a arrêté des processus par manque de mémoire depuis le démarrage de la VM. Recherche le début de l’arrêt dans le journal systemd du démarrage précédent. Son absence peut aussi indiquer un journal incomplet. Seul le début de l’arrêt est attesté.",
       "tlsOpt": "Vérifier le certificat TLS par défaut de 127.0.0.1:443 dans la VM {id}",
+      "sshRootOpt": "Vérifier le réglage global de connexion SSH en tant que root sur la VM {id} (Debian ou Ubuntu)",
       "sshFailuresOpt": "Compter les messages d’échec d’authentification SSH dans le journal de la VM {id} (Debian ou Ubuntu)",
       "select": "Sélectionnez jusqu’à {limit} VM",
       "empty": "Aucune VM Linux en cours d’exécution avec l’agent invité activé sur ce nœud.",

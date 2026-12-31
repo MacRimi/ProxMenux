@@ -81,6 +81,9 @@
           "p": "Vid fullständig granskning eller snabbdiagnos kan administratörer välja <strong>Utvärdera med VM-kontroll</strong> i stället för LXC-kontroller. Välj upp till åtta Linux-maskiner som körs med QEMU:s gästagent aktiverad. Valet gäller bara för den här granskningen. VM-kontrollerna omfattar även TCP-tjänster som lyssnar på alla gränssnitt och ingångskedjor i nftables."
         },
         {
+          "p": "Markera den separata rutan för varje vald VM med Debian eller Ubuntu för att kontrollera den globala inställningen för SSH-inloggning som root. Rutan är avmarkerad som standard. VM:n behöver Perl, <code>GNU timeout</code> och <code>dpkg-query</code>. Bara resultatet skickas. Om <code>sshd -T</code> misslyckas förblir inställningen overifierad. På Ubuntu med socketaktivering kan detta hända innan den första SSH-anslutningen startar tjänsten."
+        },
+        {
           "p": "Markera kryssrutan för varje vald VM med Debian eller Ubuntu om du vill räkna meddelanden om misslyckade SSH-inloggningar. Rutan är avmarkerad som standard. Perl, GNU timeout och journalctl behöver finnas i den virtuella maskinen. Den granskar upp till 200 av de senaste posterna märkta med OpenSSH sedan senaste start, högst 24 timmar bakåt. Endast antalen skickas till Monitor. Om poster saknas eller inte kan läsas förblir resultatet overifierat. Vid fler än 200 poster är resultatet ofullständigt, men upptäckta fel redovisas ändå."
         },
         {

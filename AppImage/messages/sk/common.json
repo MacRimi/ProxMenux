@@ -7794,6 +7794,7 @@
       "title": "Kontroly VM",
       "description": "Len pri tomto hodnotení hosťovský agent QEMU vo vybraných VM s Linuxom načíta /etc/os-release na kontrolu štandardnej podpory Debianu a Ubuntu a zistí, či niektorá služba systemd zlyhala alebo sa opakovane automaticky reštartuje. Ak chýbajú údaje, výsledok príslušnej kontroly zostane neoverený. Overuje, či jadro od spustenia VM ukončilo procesy pre nedostatok pamäte. Hľadá začiatok vypnutia v denníku systemd pri predchádzajúcom štarte. Záznam môže chýbať aj pri neúplnom denníku. Potvrdzuje len začiatok vypínania.",
       "tlsOpt": "Skontrolovať predvolený certifikát TLS na 127.0.0.1:443 v VM {id}",
+      "sshRootOpt": "Overiť globálne nastavenie prihlásenia používateľa root cez SSH na VM {id} (Debian alebo Ubuntu)",
       "sshFailuresOpt": "Spočítať správy o zlyhaní overenia cez SSH v denníku VM {id} (Debian alebo Ubuntu)",
       "select": "Vyberte najviac {limit} VM",
       "empty": "Na tomto uzle nie sú spustené žiadne VM s Linuxom a povoleným hosťovským agentom.",
@@ -8253,6 +8254,14 @@
           "rationale": "Hľadá služby, ktoré po zlyhaní čakajú na ďalší automatický reštart a už majú zaznamenané aspoň tri automatické reštarty. Jedna kontrola nepotvrdzuje nepretržitú slučku.",
           "summary": {
             "result": "LXC {selected} · Kontajnery s opakovanými pokusmi {found} · Neoverené {unread}",
+            "evaluationFailed": "Kontrolu sa nepodarilo vyhodnotiť"
+          }
+        },
+        "vm_ssh_root": {
+          "title": "Prihlásenie používateľa root cez SSH na VM",
+          "rationale": "Ak je nainštalovaný server OpenSSH, príkaz sshd -T načíta globálnu hodnotu PermitRootLogin. Možnosť prihlásenia závisí aj od blokov Match, spôsobov overenia a stavu služby.",
+          "summary": {
+            "result": "VM {selected} · Áno (spolu) {found} · Obmedzené {restricted} · Nie {disabled} · Balík chýba {absent} · Neoverené (spolu) {unread}",
             "evaluationFailed": "Kontrolu sa nepodarilo vyhodnotiť"
           }
         },
