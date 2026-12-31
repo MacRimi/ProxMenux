@@ -454,6 +454,39 @@ def install_queue(owner):
         return _queue_rows(conn, owner)
 
 
+def _queue_plan(keys):
+    import catalog_tab
+
+    plan = catalog_tab.oci_install_plan(keys)["items"]
+    if [item["key"] for item in plan] != keys:
+        raise ValueError("Unexpected OCI installation plan")
+    return plan
+
+
+def _remove_installed(conn, owner, rows, plan):
+    # A removal and re-add during the lookup has a new ID, even in the same mode.
+    conn.executemany("""
+        DELETE FROM catalog_install_later
+        WHERE owner = ? AND id = ? AND item_key = ? AND mode = ?
+    """, [(owner, row["id"], row["item_key"], row["mode"])
+          for row, item in zip(rows, plan) if item["status"] == "installed"])
+
+
+def review_completed(owner, entries):
+    """Recheck only completed selections, even if the browser has gone away."""
+    rows = [{"mode": mode, "item_key": "oci:" + app, "id": entry} for mode, app, entry in entries]
+    try:
+        plan = _queue_plan([row["item_key"] for row in rows])
+    except Exception:
+        return  # Keep the rows for the normal manual review.
+    try:
+        with _connection() as conn:
+            _remove_installed(conn, owner, rows, plan)
+    except sqlite3.Error:
+        # History is already committed. A later check can retry the removal.
+        pass
+
+
 def update_install_queue(owner, payload):
     """Review only this account's OCI selections on the local node. Never run
     a command or store wizard answers here. The terminal starts separately."""
@@ -508,9 +541,7 @@ def update_install_queue(owner, payload):
         raise CollectionError("too_many_items")
     # Keep the database writable throughout the potentially slow host lookup.
     try:
-        plan = catalog_tab.oci_install_plan(keys)["items"]
-        if [item["key"] for item in plan] != keys:
-            raise ValueError("Unexpected OCI installation plan")
+        plan = _queue_plan(keys)
         states = {}
         for index, item in enumerate(plan):
             # An older engine can still report installed apps, but cannot
@@ -531,14 +562,17 @@ def update_install_queue(owner, payload):
 
     with _connection() as conn:
         conn.execute("BEGIN IMMEDIATE")
-        if _queue_rows(conn, owner) != before:
-            raise CollectionError("queue_changed", 409)
+        current = _queue_rows(conn, owner)
+        if current != before:
+            # The batch may have just removed entries that this same check
+            # confirms installed. Reject any other concurrent change.
+            if "check" not in payload or current != [
+                row for row in before if row in current or states[row["item_key"]] != "installed"
+            ]:
+                raise CollectionError("queue_changed", 409)
         # A terminal closing never proves success. Keep incomplete, missing,
         # failed or ambiguous items until the engine confirms installation.
-        for row, item in zip(before, plan):
-            if item["status"] == "installed":
-                conn.execute("DELETE FROM catalog_install_later WHERE owner = ? AND id = ?",
-                             (owner, row["id"]))
+        _remove_installed(conn, owner, before, plan)
         for key in additions:
             conn.execute("INSERT INTO catalog_install_later(owner, item_key, mode) VALUES (?, ?, ?)",
                          (owner, key, mode))
