@@ -894,9 +894,16 @@ def _validate_ports(ports_in: Any) -> tuple[bool, Any]:
         raw_port = item.get("port")
         if raw_port in (None, "", 0):
             return _err(f"ports[{i}].port is required")
-        try:
+        # Older registrations can contain decimal strings. Never truncate a
+        # fractional JSON number or save a boolean as a different endpoint.
+        if type(raw_port) is int or (type(raw_port) is float and raw_port.is_integer()):
             p = int(raw_port)
-        except (TypeError, ValueError):
+        elif isinstance(raw_port, str) and re.fullmatch(r"[0-9]+", raw_port.strip()):
+            try:
+                p = int(raw_port)
+            except ValueError:
+                return _err(f"ports[{i}].port must be 1-65535")
+        else:
             return _err(f"ports[{i}].port must be an integer")
         if not (1 <= p <= 65535):
             return _err(f"ports[{i}].port must be 1-65535")
