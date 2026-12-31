@@ -218,6 +218,13 @@ def _format_lxc_update_details(data: Dict[str, Any], language: str) -> str:
 
 # ─── vzdump message parser ───────────────────────────────────────
 
+_VZDUMP_CLOCK = r'([0-9]{1,10}):([0-5][0-9]):([0-5][0-9])'
+_VZDUMP_DURATION = r'(?:' + _VZDUMP_CLOCK + r'|(?:\d+[yMwdhms]\s*)+)'
+_VZDUMP_SIZE = r'\d+(?:\.\d+)?\s*(?:[KMGTPE]i?B?|B)'
+_VZDUMP_TOTAL_TIME = re.compile(r'Total running time:\s*(' + _VZDUMP_DURATION + ')', re.ASCII | re.IGNORECASE)
+_VZDUMP_TOTAL_SIZE = re.compile(r'Total size:\s*(' + _VZDUMP_SIZE + ')', re.ASCII | re.IGNORECASE)
+
+
 def _parse_vzdump_table(message: str) -> Optional[Dict[str, Any]]:
     """Read the bounded fixed-column summary for both outcomes and guest details."""
     lines = message.splitlines()
@@ -237,7 +244,7 @@ def _parse_vzdump_table(message: str) -> Optional[Dict[str, Any]]:
         for line in lines[index + 1:]:
             if not line.strip():
                 continue
-            if re.match(r'\s*Total running time:\s*\S', line, re.IGNORECASE):
+            if _VZDUMP_TOTAL_TIME.fullmatch(line.strip()):
                 complete = valid and bool(rows)
                 break
             # Blanks are allowed, but no unrelated section can extend the table.
@@ -250,8 +257,8 @@ def _parse_vzdump_table(message: str) -> Optional[Dict[str, Any]]:
                 valid = False
                 break
             valid = bool(valid and all(values)
-                         and re.fullmatch(r'(?:\d+:\d{2}:\d{2}|(?:\d+[yMwdhms]\s*)+)', duration)
-                         and re.fullmatch(r'\d+(?:\.\d+)?\s*(?:[KMGTPE]i?B?|B)', size, re.IGNORECASE))
+                         and re.fullmatch(_VZDUMP_DURATION, duration)
+                         and re.fullmatch(_VZDUMP_SIZE, size, re.IGNORECASE))
             if status.lower() in ('err', 'error'):
                 status = 'error'
             kind = ('lxc' if 'lxc' in filename or filename.startswith('ct/') else
@@ -416,14 +423,20 @@ def _parse_vzdump_message(message: str) -> Optional[Dict[str, Any]]:
                 if vm['vmid'] == vmid:
                     vm['status'] = 'error'
 
-    # ── Extract totals ──
+    # PVE prints standalone fields before Logs. A hook or diagnostic can
+    # repeat either label and must not supply or replace the job totals.
     for line in lines:
-        m_time = re.search(r'Total running time:\s*(.+)', line)
+        line = line.strip()
+        if line == 'Logs':
+            break
+        if line == 'Details':
+            total_time = total_size = ''
+        m_time = _VZDUMP_TOTAL_TIME.fullmatch(line)
         if m_time:
-            total_time = m_time.group(1).strip()
-        m_size = re.search(r'Total size:\s*(.+)', line)
+            total_time = m_time[1]
+        m_size = _VZDUMP_TOTAL_SIZE.fullmatch(line)
         if m_size:
-            total_size = m_size.group(1).strip()
+            total_size = m_size[1]
     
     # Keep the native summary. In log-only reports pxar source sizes
     # and QEMU transfers measure different things and cannot be combined.
@@ -432,15 +445,17 @@ def _parse_vzdump_message(message: str) -> Optional[Dict[str, Any]]:
         if comparable:
             total_size = _vzdump_size_total(vms)
 
-    # For PBS: calculate total time if not stated
-    if not total_time and vms:
+    # A truncated table is not a log-only report. Sum guest durations for
+    # display only when every log entry has a complete HH:MM:SS value.
+    reported_time = total_time
+    if not total_time and vms and table is None:
         total_secs = 0
         for vm in vms:
-            t = vm.get('time', '')
-            # Parse HH:MM:SS format
-            m = re.match(r'(\d+):(\d+):(\d+)', t)
-            if m:
-                total_secs += int(m.group(1)) * 3600 + int(m.group(2)) * 60 + int(m.group(3))
+            m = re.fullmatch(_VZDUMP_CLOCK, vm['time'])
+            if not m:
+                total_secs = 0
+                break
+            total_secs += int(m[1]) * 3600 + int(m[2]) * 60 + int(m[3])
         if total_secs > 0:
             hours = total_secs // 3600
             mins = (total_secs % 3600) // 60
@@ -465,12 +480,13 @@ def _parse_vzdump_message(message: str) -> Optional[Dict[str, Any]]:
             storage_name = m_storage.group(1).strip()
             break
 
-    if not vms and not total_size:
+    if not vms and not total_size and not total_time:
         return None
 
     return {
         'vms': vms,
         'total_time': total_time,
+        'reported_time': reported_time,
         'total_size': total_size,
         'vm_count': len(vms),
         'storage_name': storage_name,
@@ -2386,7 +2402,7 @@ def render_template(event_type: str, data: Dict[str, Any],
         body_text = '\n'.join(template['body'].format_map(_SafeDict(row)) for row in rows)
     elif event_type in ('backup_complete', 'backup_fail') and pve_message:
         parsed = _parse_vzdump_message(pve_message)
-        if parsed:
+        if parsed and (parsed['vms'] or parsed['total_size']):
             parsed_backup = parsed
             is_success = (event_type == 'backup_complete')
             body_text = _format_vzdump_body(parsed, is_success, language=language)

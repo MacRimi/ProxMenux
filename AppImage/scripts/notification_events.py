@@ -4829,14 +4829,11 @@ class ProxmoxHookWatcher:
             else:
                 # Do not make one successful guest the subject of a batch failure.
                 data.pop('vmid', None)
-            # Extract size from "Total size: X"
-            size_m = re.search(r'Total size:\s*(.+?)(?:\n|$)', message)
-            if size_m:
-                data['size'] = size_m.group(1).strip()
-            # Extract duration from "Total running time: X"
-            dur_m = re.search(r'Total running time:\s*(.+?)(?:\n|$)', message)
-            if dur_m:
-                data['duration'] = dur_m.group(1).strip()
+            # A sum of guest times is not the measured job duration.
+            if parsed.get('total_size'):
+                data['size'] = parsed['total_size']
+            if parsed.get('reported_time'):
+                data['duration'] = parsed['reported_time']
             # Extract storage / destination from the "starting new backup job" line
             # so the notification (email HTML, Telegram title) can show which
             # PBS / storage the backup landed on. Operators with multiple PBS
