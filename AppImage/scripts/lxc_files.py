@@ -633,10 +633,8 @@ def _guest_file(vmid, data, *, logs):
             if (not isinstance(text, str) or "\x00" in text or text.count("\n") >= 200
                     or len(text.encode()) > OUTPUT_BYTES):
                 raise Unavailable
-            text = _plain(text)
-            if len(text.encode()) > OUTPUT_BYTES:
-                raise Unavailable
-            return {"text": text}
+            # A replaced control character takes more bytes: only the text read is limited.
+            return {"text": _plain(text)}
         if action == "history":
             versions = result.get("versions")
             if not isinstance(versions, list) or len(versions) > 10 or not all(

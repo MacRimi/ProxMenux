@@ -603,9 +603,12 @@ class ConfigTests(unittest.TestCase):
             for body, result in ((folder, {"entries": [{"name": "other.ini", "directory": False}]}),
                                  (folder, {"entries": [{"name": "../x.log", "directory": True}]}),
                                  (data, {"text": "a" * 65537}), (data, {"text": "x\n" * 201}),
-                                 (data, {"text": "\x1b" * 23000}), (data, {"text": "x\x00"})):
+                                 (data, {"text": "x\x00"})):
                 probe.return_value = json.dumps(result)
                 self.assertEqual(self.client.post(self.logs, json=body).status_code, 409)
+            # A log with colour codes opens like any other.
+            probe.return_value = json.dumps({"text": "\x1b" * 23000})
+            self.assertEqual(self.client.post(self.logs, json=data).json, {"text": "\ufffd" * 23000})
             probe.return_value = json.dumps({"text": "private"})
             self.instance.side_effect = ("token", "token", "changed")
             response = self.client.post(self.logs, json=data)
