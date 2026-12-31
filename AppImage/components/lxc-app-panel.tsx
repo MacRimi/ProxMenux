@@ -50,7 +50,7 @@ type InstalledVia = "" | "dpkg" | "apk" | "file" | "binary" |
 type GithubSource = "releases" | "tags"
 
 interface PortEntry {
-  port: number | ""
+  port: number | string
   description?: string
   scheme?: "http" | "https"
   web_path?: string
@@ -559,8 +559,17 @@ export function ThemeAwareLogo({ src, className }: { src: string; className: str
 // pre-select the dropdown. The user always has the final say via
 // the http/https selector next to the port input.
 const HTTPS_HINT_PORTS = new Set([443, 4443, 8443, 9443])
-const defaultSchemeFor = (port: number | ""): "http" | "https" =>
+const defaultSchemeFor = (port: PortEntry["port"]): "http" | "https" =>
   HTTPS_HINT_PORTS.has(Number(port)) ? "https" : "http"
+
+// Keep invalid input editable. A number input can silently turn "0x10" into "010".
+const draftPort = (value: PortEntry["port"]) => {
+  const text = String(value).trim()
+  return /^[0-9]+$/.test(text) && Number(text) <= 65535 ? Number(text) : value
+}
+
+const validPort = ({ port }: PortEntry) =>
+  typeof port === "number" && Number.isInteger(port) && port > 0 && port <= 65535
 
 // The Apps dashboard and the LXC App tab open the same saved registration.
 export function buildWebUrl(
@@ -1108,7 +1117,7 @@ export function LxcAppPanel({ vmid, ctIp, onChange, managed, initialData, oci, c
         upstream_json_path: existing.upstream_json_path || "",
         docker_image: existing.docker_image || "",
         tag_regex: existing.tag_regex || "v?(\\d+\\.\\d+\\.\\d+)",
-        ports: existing.ports?.length ? existing.ports.map((p) => ({ ...p })) : [],
+        ports: existing.ports?.length ? existing.ports.map((p) => ({ ...p, port: draftPort(p.port) })) : [],
         health_path: existing.health_path || "",
         logo_url: existing.logo_url || "",
         helper_slug: existing.helper_slug || "",
@@ -1593,7 +1602,12 @@ export function LxcAppPanel({ vmid, ctIp, onChange, managed, initialData, oci, c
     const setField = (patch: Partial<AppConfig>) => {
       setEditing({ ...editing, draft: { ...draft, ...patch } })
     }
-    const iconPorts = draft.ports.filter(entry => typeof entry.port === "number" && entry.port > 0 && entry.port <= 65535)
+    const iconPorts = draft.ports.filter(validPort)
+    const badPort = draft.ports.findIndex(entry => !validPort(entry))
+    const portError = badPort < 0 ? null
+      : draft.ports[badPort].port === "" ? t("vmLxc.appEditor.errors.portRequired", { index: badPort })
+      : /^[0-9]+$/.test(String(draft.ports[badPort].port).trim()) ? t("vmLxc.appEditor.errors.portRange", { index: badPort })
+      : t("vmLxc.appEditor.errors.portInteger", { index: badPort })
     const endpointKey = (entry: PortEntry) => `${entry.scheme || defaultSchemeFor(entry.port)}:${entry.port}`
     const selectedIconPort = iconPorts.find(entry => endpointKey(entry) === iconEndpoint) || iconPorts[0]
     const discoverLocalLogo = async () => {
@@ -2007,12 +2021,12 @@ export function LxcAppPanel({ vmid, ctIp, onChange, managed, initialData, oci, c
                       </SelectContent>
                     </Select>
                     <Input
-                      type="number"
+                      type="text"
+                      inputMode="numeric"
                       value={entry.port}
-                      onChange={(e) => setPort(i, { port: e.target.value ? Number(e.target.value) : "" })}
+                      aria-invalid={i === badPort}
+                      onChange={(e) => setPort(i, { port: draftPort(e.target.value) })}
                       placeholder={t("vmLxc.appEditor.portPortPlaceholder")}
-                      min={1}
-                      max={65535}
                       className="text-sm"
                     />
                     <Input
@@ -2721,10 +2735,10 @@ export function LxcAppPanel({ vmid, ctIp, onChange, managed, initialData, oci, c
               </div>
             )}
 
-            {error && (
+            {(portError || error) && (
               <div className="text-xs text-red-400 flex items-start gap-1.5">
                 <AlertTriangle className="h-3.5 w-3.5 flex-shrink-0 mt-0.5" />
-                <span>{localizeAppEditorError(error, t)}</span>
+                <span>{portError || localizeAppEditorError(error, t)}</span>
               </div>
             )}
 
@@ -2734,7 +2748,7 @@ export function LxcAppPanel({ vmid, ctIp, onChange, managed, initialData, oci, c
                   type="button"
                   variant="outline"
                   onClick={testDetector}
-                  disabled={saving || testingDetector || !draft.name.trim()}
+                  disabled={saving || testingDetector || !draft.name.trim() || badPort >= 0}
                   className="sm:mr-auto"
                 >
                   {testingDetector ? <Loader2 className="h-4 w-4 mr-1.5 animate-spin" /> : <ShieldCheck className="h-4 w-4 mr-1.5" />}
@@ -2744,7 +2758,7 @@ export function LxcAppPanel({ vmid, ctIp, onChange, managed, initialData, oci, c
               <Button variant="ghost" onClick={closeEditor} disabled={saving || testingDetector}>{t("vmLxc.appEditor.cancelButton")}</Button>
               <Button
                 onClick={save}
-                disabled={saving || testingDetector || !draft.name.trim()}
+                disabled={saving || testingDetector || !draft.name.trim() || badPort >= 0}
                 className="bg-blue-500 hover:bg-blue-600 text-white"
               >
                 {saving ? <Loader2 className="h-4 w-4 mr-1.5 animate-spin" /> : <Save className="h-4 w-4 mr-1.5" />}

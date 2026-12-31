@@ -141,6 +141,38 @@ class Icons(unittest.TestCase):
         with self.assertRaises(icons.IconError):
             icons.normalize(('<svg>' + image * 2 + '</svg>').encode(), 'image/svg+xml')
 
+    def test_registration_never_saves_a_different_port_from_the_draft(self):
+        def link(port):
+            return {'name': 'Web', 'ports': [{'port': port, 'scheme': 'https'}]}
+
+        with patch.object(lxc_apps, '_sync_copies') as sync, patch.object(lxc_apps, 'check_app') as check:
+            for port in (8443.5, 65535.5, True, '8_443', '8e3', '0x10', '0o10', '8443.0', float('inf')):
+                with self.subTest(port=port):
+                    self.assertEqual(lxc_apps.add_app(101, link(port)),
+                                     (False, 'ports[0].port must be an integer'))
+            sync.assert_not_called()
+            check.assert_not_called()
+            self.assertFalse((self.apps / '101.json').exists())
+
+            for port, expected in ((8443.0, 8443), (' 080 ', 80), ('010', 10)):
+                ok, cfg = lxc_apps.validate_config(link(port))
+                self.assertTrue(ok, cfg)
+                self.assertIs(type(cfg['ports'][0]['port']), int)
+                self.assertEqual(cfg['ports'][0]['port'], expected)
+
+            ok, saved = lxc_apps.add_app(101, link('8443'))
+            self.assertTrue(ok, saved)
+            app = saved['apps'][0]
+            self.assertEqual(app['ports'][0]['port'], 8443)
+            original = (self.apps / '101.json').read_bytes()
+            self.assertFalse(lxc_apps.update_app(101, app['id'], link(443.5))[0])
+            self.assertEqual((self.apps / '101.json').read_bytes(), original)
+            sync.assert_called_once()
+            check.assert_called_once()
+            ok, updated = lxc_apps.update_app(101, app['id'], link(443))
+            self.assertTrue(ok, updated)
+            self.assertEqual([(a['id'], a['ports'][0]['port']) for a in updated['apps']], [(app['id'], 443)])
+
     def test_explicit_lookup_derives_address_rechecks_and_never_writes_apps(self):
         with patch.object(icons, '_run', side_effect=self.resolve) as run, patch.object(icons, '_worker', return_value=(self.png, 'image/png')) as worker:
             result = icons.discover(101, self.payload)
