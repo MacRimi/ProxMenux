@@ -1795,6 +1795,8 @@
       "compareSame": "No hay diferencias en las opciones comparadas.",
       "compareChanged": "La selección ha cambiado o pertenece a otra máquina. Actualiza la lista y vuelve a intentarlo.",
       "fileHistory": "Consultar fechas de /etc",
+      "vmFileHint": "Requiere una VM Linux en ejecución con Python 3, timeout y QEMU Guest Agent. Muestra hasta 100 archivos .conf, .cfg, .ini y .toml de root modificados tras este backup en el montaje raíz. Solo compara fechas. No detecta archivos borrados ni cambios que conserven la fecha.",
+      "vmFileError": "No se pudo consultar /etc. Comprueba el backup, que la VM Linux esté encendida y que disponga de Python 3, timeout y QEMU Guest Agent.",
       "fileHint": "Requiere un LXC Debian o Ubuntu sin privilegios, en ejecución y con Python 3. Muestra hasta 100 archivos .conf, .cfg, .ini y .toml de root modificados tras este backup en el montaje raíz. Solo compara fechas. No detecta archivos borrados ni cambios que conserven la fecha.",
       "fileError": "No se pudo consultar /etc. Comprueba el backup, el tipo y el estado del LXC y la instalación de Python 3.",
       "fileEmpty": "No se encontraron fechas posteriores entre los archivos revisados.",

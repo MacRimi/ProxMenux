@@ -51,11 +51,13 @@ function backupOption(item: GuestBackup) {
   return { value: item.volid, label: `${item.date}${seconds} · ${item.storage}` }
 }
 
-// Opening Compare must not read anything inside the LXC. A new selection,
+// Opening Compare must not read anything inside the guest. A new selection,
 // closing the dialog or losing file access discards the previous result.
 function GuestHistory({ vmid, backup, files }: { vmid: number; backup: GuestBackup; files?: boolean }) {
   const t = useT()
   const vm = backup.type === "qemu"
+  const hint = files ? (vm ? "vmFileHint" : "fileHint") : (vm ? "vmPackageHint" : "packageHint")
+  const error = files ? (vm ? "vmFileError" : "fileError") : (vm ? "vmPackageError" : "packageError")
   const [result, setResult] = useState<PackageEvent[] | FileHistory>()
   const [state, setState] = useState<"idle" | "loading" | "error">("idle")
   const request = useRef<AbortController | null>(null)
@@ -81,12 +83,12 @@ function GuestHistory({ vmid, backup, files }: { vmid: number; backup: GuestBack
     }
   }
   return <section className="space-y-2 border-t pt-3 text-sm">
-    <p className="text-muted-foreground">{t(files ? "vmLxc.backups.fileHint" : vm ? "vmLxc.backups.vmPackageHint" : "vmLxc.backups.packageHint")}</p>
+    <p className="text-muted-foreground">{t(`vmLxc.backups.${hint}`)}</p>
     <Button size="sm" variant="outline" disabled={state === "loading"} onClick={load}>
       {state === "loading" && <Loader2 className="mr-1 h-3 w-3 animate-spin" />}
       {t(files ? "vmLxc.backups.fileHistory" : "vmLxc.backups.packageHistory")}
     </Button>
-    {state === "error" && <p role="alert" className="text-destructive">{t(files ? "vmLxc.backups.fileError" : vm ? "vmLxc.backups.vmPackageError" : "vmLxc.backups.packageError")}</p>}
+    {state === "error" && <p role="alert" className="text-destructive">{t(`vmLxc.backups.${error}`)}</p>}
     {result && !Array.isArray(result) && result.limited &&
       <p role="status" className="text-amber-700 dark:text-amber-400">{t("vmLxc.backups.fileLimit")}</p>}
     {result && ((Array.isArray(result) ? result : result.files).length === 0
@@ -142,7 +144,7 @@ function BackupComparison({ vmid, backups, disabled, canReadFiles }: {
         {canReadFiles && !target &&
           <div className="space-y-3" key={JSON.stringify([vmid, backup.volid, backup.timestamp])}>
             <GuestHistory vmid={vmid} backup={backup} />
-            {backup.type === "lxc" && <GuestHistory vmid={vmid} backup={backup} files />}
+            <GuestHistory vmid={vmid} backup={backup} files />
           </div>}
       </>}
     </DialogContent>

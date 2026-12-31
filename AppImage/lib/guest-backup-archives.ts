@@ -56,6 +56,7 @@ export interface FileHistory {
 
 export async function changedFiles(vmid: number, backup: GuestBackup, signal: AbortSignal) {
   const query = new URLSearchParams({ storage: backup.storage, volid: backup.volid })
+  if (backup.type === "qemu") query.set("kind", "qemu")
   const data = await fetchApi<FileHistory>(`/api/vms/${vmid}/backups/changed-files?${query}`, { signal })
   if (data.timestamp !== backup.timestamp || typeof data.limited !== "boolean" ||
       !Array.isArray(data.files) || data.files.length > 100 ||

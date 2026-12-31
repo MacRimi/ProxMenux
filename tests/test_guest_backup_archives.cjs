@@ -23,7 +23,7 @@ async function run(responses, compare = false, target) {
   let results, error;
   try {
     const response = compare === 'files'
-      ? await context.exports.changedFiles(100, { ...backup, type: 'lxc', timestamp: 123 }, AbortSignal.timeout(1000))
+      ? await context.exports.changedFiles(100, { ...backup, type: 'lxc', ...target, timestamp: 123 }, AbortSignal.timeout(1000))
       : compare === 'history'
       ? await context.exports.packageHistory(100, { ...backup, type: 'lxc', ...target, timestamp: 123 }, AbortSignal.timeout(1000))
       : compare
@@ -84,6 +84,10 @@ process.exitCode = 1;
   assert.equal(historyUrl.pathname, '/api/vms/100/backups/packages');
   assert.deepEqual(Object.fromEntries(historyUrl.searchParams), backup);
   const vmBackup = { ...backup, type: 'qemu', volid: 'local:backup/vzdump-qemu-100-fixture.vma.zst' };
+  const vmFiles = await run([files], 'files', vmBackup);
+  assert.deepEqual(vmFiles.results, files);
+  assert.deepEqual(Object.fromEntries(new URL(vmFiles.calls[0].path, 'https://fixture.invalid').searchParams),
+    { storage: 'local', volid: vmBackup.volid, kind: 'qemu' });
   const vmHistory = await run([{ timestamp: 123, events: [] }], 'history', vmBackup);
   assert.deepEqual(Object.fromEntries(new URL(vmHistory.calls[0].path, 'https://fixture.invalid').searchParams),
     { storage: 'local', volid: vmBackup.volid, kind: 'qemu' });

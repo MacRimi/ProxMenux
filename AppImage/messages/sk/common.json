@@ -1930,6 +1930,8 @@
       "compareSame": "Porovnané nastavenia sa nelíšia.",
       "compareChanged": "Výber sa zmenil alebo patrí inému stroju. Obnovte zoznam a skúste to znova.",
       "fileHistory": "Skontrolovať dátumy v /etc",
+      "vmFileHint": "Vyžaduje sa spustená VM s Linuxom, Pythonom 3, nástrojom timeout a službou QEMU Guest Agent. Zobrazí najviac 100 súborov .conf, .cfg, .ini a .toml používateľa root v koreňovom súborovom systéme zmenených po tejto zálohe. Kontrolujú sa len dátumy. Odstránené súbory ani zmeny so zachovaným dátumom sa nezistia.",
+      "vmFileError": "Kontrola /etc zlyhala. Skontrolujte zálohu, stav VM s Linuxom, Python 3, timeout a službu QEMU Guest Agent.",
       "fileHint": "Vyžaduje sa spustený neprivilegovaný LXC so systémom Debian alebo Ubuntu a Pythonom 3. Zobrazí najviac 100 súborov .conf, .cfg, .ini a .toml používateľa root v koreňovom súborovom systéme zmenených po tejto zálohe. Kontrolujú sa len dátumy. Odstránené súbory ani zmeny so zachovaným dátumom sa nezistia.",
       "fileError": "Kontrola /etc zlyhala. Skontrolujte zálohu, typ a stav LXC a dostupnosť Pythonu 3.",
       "fileEmpty": "Medzi skontrolovanými súbormi sa nenašli novšie dátumy.",

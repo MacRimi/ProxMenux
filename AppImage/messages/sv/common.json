@@ -1641,6 +1641,8 @@
       "compareSame": "Inga skillnader i de jämförda inställningarna.",
       "compareChanged": "Urvalet har ändrats eller tillhör en annan maskin. Uppdatera listan och försök igen.",
       "fileHistory": "Kontrollera tidsstämplar i /etc",
+      "vmFileHint": "Kräver en Linux-VM som körs med Python 3, timeout och QEMU Guest Agent. Visar upp till 100 filer med ändelserna .conf, .cfg, .ini och .toml som ägs av root på rotfilsystemet och ändrats efter säkerhetskopian. Endast tidsstämplar kontrolleras. Raderade filer och ändringar med bevarad tidsstämpel upptäcks inte.",
+      "vmFileError": "Det gick inte att kontrollera /etc. Kontrollera säkerhetskopian, att din Linux-VM körs och att Python 3, timeout och QEMU Guest Agent finns.",
       "fileHint": "Kräver en körande oprivilegierad LXC med Debian eller Ubuntu och Python 3. Visar upp till 100 filer med ändelserna .conf, .cfg, .ini och .toml som ägs av root på rotfilsystemet och ändrats efter säkerhetskopian. Endast tidsstämplar kontrolleras. Raderade filer och ändringar med bevarad tidsstämpel upptäcks inte.",
       "fileError": "Det gick inte att kontrollera /etc. Kontrollera säkerhetskopian, typ och status för LXC samt Python 3.",
       "fileEmpty": "Inga nyare tidsstämplar hittades bland de kontrollerade filerna.",

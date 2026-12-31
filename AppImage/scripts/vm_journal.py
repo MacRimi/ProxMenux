@@ -28,8 +28,7 @@ def _instance(vmid, expected=None):
     return hashlib.sha256(f"{vmid}:{pid}:{config}".encode() + b":" + ticks).hexdigest()
 
 
-def _read(vmid, current, *, timestamp=None):
-    command = JOURNAL if timestamp is None else dpkg_command(timestamp, vm=True)
+def _read(vmid, current, command):
     # Never forward stderr, job IDs, unfinished jobs or a partial response.
     raw = bounded_run(["/usr/sbin/qm", "guest", "exec", str(vmid), "--timeout", "4", "--", *command],
                       time.monotonic() + 6, max_seconds=6, output_bytes=384 * 1024)
@@ -55,7 +54,7 @@ def _read(vmid, current, *, timestamp=None):
 def dpkg_since(vmid, config, timestamp):
     try:
         current = _instance(vmid, config)
-        output = _read(vmid, current, timestamp=timestamp)
+        output = _read(vmid, current, dpkg_command(timestamp, vm=True))
         if not output.endswith("\n"):
             raise Unavailable
         return dpkg_actions(output)
@@ -74,6 +73,6 @@ def preview(vmid, key=None, instance=None):
             return {"instance": current, "files": [{"key": "journal", "path": "journalctl"}]}
         if instance != current:
             raise Unavailable
-        return journal_preview(_read(vmid, current), vmid, vm=True)
+        return journal_preview(_read(vmid, current, JOURNAL), vmid, vm=True)
     except (OSError, ProbeError, IndexError, ValueError, RecursionError):
         raise Unavailable from None

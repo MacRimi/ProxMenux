@@ -323,7 +323,7 @@ root_mount = mount(os.open('/', os.O_DIRECTORY))
 folder = os.open('/etc', os.O_DIRECTORY | os.O_NOFOLLOW)
 info = os.fstat(folder)
 if (info.st_uid != 0 or info.st_mode & 0o022 or mount(folder) != root_mount
-        or os.stat('/proc/self/ns/pid').st_ino != int(sys.argv[2])):
+        or (sys.argv[2] != 'qemu' and os.stat('/proc/self/ns/pid').st_ino != int(sys.argv[2]))):
     sys.exit(1)
 scan(folder, '/etc', 1)
 rows.sort(reverse=True)
@@ -352,12 +352,21 @@ def _validate_files(output, stamp):
     return {"timestamp": stamp, "files": files, "limited": data["limited"]}
 
 
-def changed_files(vmid, storage, volid):
+def changed_files(vmid, storage, volid, kind="lxc"):
     """Report newer mtimes only. No backup contents or file bodies are read."""
     import lxc_files
 
-    config, stamp = _history_source(vmid, storage, volid)
+    config, stamp = _history_source(vmid, storage, volid, kind)
     try:
+        if kind == "qemu":
+            import vm_journal
+
+            # QEMU identity replaces the LXC PID namespace check. Bound the
+            # guest process too, since qm can stop waiting before it exits.
+            instance = vm_journal._instance(vmid, config)
+            command = ("/usr/bin/timeout", "-k", "1", "2", "/usr/bin/python3", "-ISB", "-c",
+                       _MODIFIED_CONFIGS, str(stamp), "qemu")
+            return _validate_files(vm_journal._read(vmid, instance, command), stamp)
         if not lxc_files._editable(vmid):
             raise lxc_files.Unavailable
         instance = lxc_files._instance(vmid)

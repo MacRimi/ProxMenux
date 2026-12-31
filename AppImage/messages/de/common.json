@@ -1641,6 +1641,8 @@
       "compareSame": "Keine Unterschiede bei den verglichenen Einstellungen.",
       "compareChanged": "Die Auswahl hat sich geändert oder gehört zu einer anderen Maschine. Aktualisiere die Liste und versuche es erneut.",
       "fileHistory": "Zeitstempel in /etc prüfen",
+      "vmFileHint": "Erfordert eine laufende Linux-VM mit Python 3, timeout und QEMU Guest Agent. Zeigt bis zu 100 seit dem Backup geänderte .conf-, .cfg-, .ini- und .toml-Dateien von root auf dem Root-Dateisystem. Nur Zeitstempel werden geprüft. Gelöschte Dateien und Änderungen mit unverändertem Zeitstempel bleiben unerkannt.",
+      "vmFileError": "Prüfung von /etc fehlgeschlagen. Prüfe das Backup, den Betriebszustand der Linux-VM, Python 3, timeout und den QEMU Guest Agent.",
       "fileHint": "Erfordert einen laufenden, unprivilegierten Debian- oder Ubuntu-LXC mit Python 3. Zeigt bis zu 100 seit dem Backup geänderte .conf-, .cfg-, .ini- und .toml-Dateien von root auf dem Root-Dateisystem. Nur Zeitstempel werden geprüft. Gelöschte Dateien und Änderungen mit unverändertem Zeitstempel bleiben unerkannt.",
       "fileError": "Prüfung von /etc fehlgeschlagen. Prüfe Backup, LXC-Typ, Betriebszustand und Python 3.",
       "fileEmpty": "Keine neueren Zeitstempel unter den geprüften Dateien gefunden.",

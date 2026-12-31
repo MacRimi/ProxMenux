@@ -410,6 +410,11 @@
         "use": "Connectez-vous en tant qu’administrateur. Le LXC ou la VM doit être en cours d’exécution sur ce nœud sous Debian ou Ubuntu. Indiquez <code>storage</code> et <code>volid</code> de sa sauvegarde. Ajoutez <code>kind=qemu</code> uniquement pour une VM. La VM doit utiliser <code>l26</code> et QEMU Guest Agent doit être activé, en cours d’exécution et autoriser <code>guest-exec</code>. Renvoie jusqu’aux 200 dernières opérations sur les paquets enregistrées dans le fichier <code>dpkg.log</code> actuel après la sauvegarde."
       },
       {
+        "endpoint": "/api/vms/<vmid>/backups/changed-files",
+        "method": "GET",
+        "use": "Connectez-vous en tant qu’administrateur. Indiquez <code>storage</code> et <code>volid</code> pour un LXC Debian ou Ubuntu non privilégié ou une VM Linux en cours d’exécution. Python 3 est requis dans les deux cas. Pour une VM, ajoutez <code>kind=qemu</code>. Elle doit disposer de <code>timeout</code> et de QEMU Guest Agent avec <code>guest-exec</code> activé. Renvoie les chemins et les dates de modification de 100 fichiers de configuration au maximum dans <code>/etc</code>, modifiés depuis la sauvegarde. Le contenu des fichiers reste privé."
+      },
+      {
         "endpoint": "/api/vms/<vmid>/backups/compare",
         "method": "GET",
         "use": "Compare une sauvegarde aux paramètres actuels ou à une autre sauvegarde. Nécessite le droit de sauvegarde et les paramètres kind (lxc ou qemu), storage et volid. Pour comparer avec une seconde sauvegarde plutôt qu’avec les paramètres actuels, renseignez à la fois target_storage et target_volid. Renvoie uniquement les noms des paramètres ajoutés, modifiés et supprimés. L’identité est vérifiée avec meta.uid ou, sur les anciens systèmes, avec la date de création (meta.ctime), moins fiable. Sans ces informations, la comparaison est indisponible."

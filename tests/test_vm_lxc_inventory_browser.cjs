@@ -173,13 +173,14 @@ async function respond({ requestId, request }) {
     }
     if (accessMode === "read_only") assert.equal(request.method, "GET")
   }
-  if (url.origin === origin && url.pathname === "/api/vms/100/backups/changed-files") {
+  if (url.origin === origin && /^\/api\/vms\/(100|202)\/backups\/changed-files$/.test(url.pathname)) {
     assert.equal(request.method, "GET")
-    assert.deepEqual(Object.fromEntries(url.searchParams), { storage: "store", volid: "store:backup/recent" })
+    const vm = url.pathname.includes("/202/")
+    assert.deepEqual(Object.fromEntries(url.searchParams), { storage: "store", volid: "store:backup/recent", ...(vm ? { kind: "qemu" } : {}) })
     fileChecks++
-    if (fileChecks === 2) return reply(409, '{"error":"private detail"}', "application/json")
-    return reply(200, JSON.stringify({ timestamp: 1798329635, limited: fileChecks === 1,
-      files: fileChecks === 1 ? [{ path: "/etc/example.ini", modified: 1798329640 }] : [] }), "application/json")
+    if (fileChecks % 3 === 2) return reply(409, '{"error":"private detail"}', "application/json")
+    return reply(200, JSON.stringify({ timestamp: 1798329635, limited: fileChecks % 3 === 1,
+      files: fileChecks % 3 === 1 ? [{ path: "/etc/example.ini", modified: 1798329640 }] : [] }), "application/json")
   }
   if (url.origin === origin && /^\/api\/vms\/(100|202)\/backups\/packages$/.test(url.pathname)) {
     assert.equal(request.method, "GET")
@@ -973,19 +974,15 @@ async function verifyBackupComparison() {
     await waitFor(`${dialog}?.textContent.includes(${JSON.stringify(expected)})`)
     const read = `[...${dialog}.querySelectorAll('button')].find(el => el.textContent.trim() === 'Read package changes')`
     const check = `[...${dialog}.querySelectorAll('button')].find(el => el.textContent.trim() === 'Check /etc timestamps')`
-    if (name.startsWith("demo-container")) {
-      assert.equal(fileChecks, 0)
-      await click(check)
-      await waitFor(`${dialog}.textContent.includes("/etc/example.ini") && ${dialog}.textContent.includes("Partial results")`)
-      await click(check)
-      await waitFor(`${dialog}.textContent.includes("Cannot check /etc")`)
-      assert.equal(await evaluate(`${dialog}.textContent.includes("private detail") || ${dialog}.textContent.includes("example.ini")`), false)
-      await click(check)
-      await waitFor(`${dialog}.textContent.includes("No newer timestamps")`)
-    } else {
-      assert.equal(await evaluate(`Boolean(${check})`), false)
-      assert.ok(await evaluate(`${dialog}.textContent.includes("QEMU Guest Agent")`))
-    }
+    assert.equal(fileChecks, name.startsWith("demo-container") ? 0 : 3)
+    if (!name.startsWith("demo-container")) assert.ok(await evaluate(`${dialog}.textContent.includes("QEMU Guest Agent")`))
+    await click(check)
+    await waitFor(`${dialog}.textContent.includes("/etc/example.ini") && ${dialog}.textContent.includes("Partial results")`)
+    await click(check)
+    await waitFor(`${dialog}.textContent.includes("Cannot check /etc")`)
+    assert.equal(await evaluate(`${dialog}.textContent.includes("private detail") || ${dialog}.textContent.includes("example.ini")`), false)
+    await click(check)
+    await waitFor(`${dialog}.textContent.includes("No newer timestamps")`)
     assert.equal(packageReads.length, name.startsWith("demo-container") ? 0 : 3)
     await click(read)
     await waitFor(`${dialog}.textContent.includes("upgrade fixture:amd64")`)
@@ -1012,9 +1009,9 @@ async function verifyBackupComparison() {
     await escape()
     await waitFor(`!${firewallDialog}`)
   }
-  assert.equal(fileChecks, 3)
+  assert.equal(fileChecks, 6)
   assert.deepEqual(packageReads, ["lxc", "lxc", "lxc", "qemu", "qemu", "qemu"])
-  console.log("LXC and VM package history: explicit read, failure, retry and hidden for archive pairs")
+  console.log("LXC and VM package history and /etc timestamps: explicit read, failure, retry and hidden for archive pairs")
   console.log("Backups: VM and LXC, current or protected target, same-minute snapshots, stale selection and Escape")
 }
 
