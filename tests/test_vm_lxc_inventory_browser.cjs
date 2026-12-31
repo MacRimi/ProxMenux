@@ -161,12 +161,15 @@ async function respond({ requestId, request }) {
     return reply(200, JSON.stringify({ timestamp: 1798329635, limited: fileChecks === 1,
       files: fileChecks === 1 ? [{ path: "/etc/example.ini", modified: 1798329640 }] : [] }), "application/json")
   }
-  if (url.origin === origin && url.pathname === "/api/vms/100/backups/packages") {
+  if (url.origin === origin && /^\/api\/vms\/(100|202)\/backups\/packages$/.test(url.pathname)) {
     assert.equal(request.method, "GET")
-    assert.deepEqual(Object.fromEntries(url.searchParams), { storage: "store", volid: "store:backup/recent" })
-    packageReads.push("recent")
-    if (packageReads.length === 2) return reply(409, '{"error":"private detail"}', "application/json")
-    return reply(200, JSON.stringify({ timestamp: 1798329635, events: packageReads.length === 1 ?
+    const vm = url.pathname.includes("/202/")
+    assert.deepEqual(Object.fromEntries(url.searchParams), { storage: "store", volid: "store:backup/recent", ...(vm ? { kind: "qemu" } : {}) })
+    const type = vm ? "qemu" : "lxc"
+    packageReads.push(type)
+    const attempt = packageReads.filter(value => value === type).length
+    if (attempt === 2) return reply(409, '{"error":"private detail"}', "application/json")
+    return reply(200, JSON.stringify({ timestamp: 1798329635, events: attempt === 1 ?
       [{ time: "2026-12-27 00:01:00", action: "upgrade", package: "fixture:amd64" }] : [] }), "application/json")
   }
   const archive = /^\/api\/vms\/(100|202)\/backups(\/compare)?$/.exec(url.pathname)
@@ -959,15 +962,18 @@ async function verifyBackupComparison() {
       assert.equal(await evaluate(`${dialog}.textContent.includes("private detail") || ${dialog}.textContent.includes("example.ini")`), false)
       await click(check)
       await waitFor(`${dialog}.textContent.includes("No newer timestamps")`)
-      assert.deepEqual(packageReads, [])
-      await click(read)
-      await waitFor(`${dialog}.textContent.includes("upgrade fixture:amd64")`)
-      await click(read)
-      await waitFor(`${dialog}.textContent.includes("Cannot read package history")`)
-      assert.equal(await evaluate(`${dialog}.textContent.includes("private detail") || ${dialog}.textContent.includes("fixture:amd64")`), false)
-      await click(read)
-      await waitFor(`${dialog}.textContent.includes("No package actions after this backup")`)
-    } else assert.equal(await evaluate(`Boolean(${read} || ${check})`), false)
+    } else {
+      assert.equal(await evaluate(`Boolean(${check})`), false)
+      assert.ok(await evaluate(`${dialog}.textContent.includes("QEMU Guest Agent")`))
+    }
+    assert.equal(packageReads.length, name.startsWith("demo-container") ? 0 : 3)
+    await click(read)
+    await waitFor(`${dialog}.textContent.includes("upgrade fixture:amd64")`)
+    await click(read)
+    await waitFor(`${dialog}.textContent.includes("Cannot read package history")`)
+    assert.equal(await evaluate(`${dialog}.textContent.includes("private detail") || ${dialog}.textContent.includes("fixture:amd64")`), false)
+    await click(read)
+    await waitFor(`${dialog}.textContent.includes("No package actions after this backup")`)
     await choose(0, "00:00:15")
     await waitFor(`${dialog}.querySelector('[role=alert]')?.textContent.includes("Refresh the list")`)
     assert.equal(await evaluate(`${dialog}.textContent.includes("private detail") || ${dialog}.textContent.includes(${JSON.stringify(expected)})`), false)
@@ -987,8 +993,8 @@ async function verifyBackupComparison() {
     await waitFor(`!${firewallDialog}`)
   }
   assert.equal(fileChecks, 3)
-  assert.deepEqual(packageReads, ["recent", "recent", "recent"])
-  console.log("LXC package history: explicit read, failure, retry and hidden for archive pairs and VMs")
+  assert.deepEqual(packageReads, ["lxc", "lxc", "lxc", "qemu", "qemu", "qemu"])
+  console.log("LXC and VM package history: explicit read, failure, retry and hidden for archive pairs")
   console.log("Backups: VM and LXC, current or protected target, same-minute snapshots, stale selection and Escape")
 }
 

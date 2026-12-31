@@ -407,7 +407,7 @@
       {
         "endpoint": "/api/vms/<vmid>/backups/packages",
         "method": "GET",
-        "use": "Requiere iniciar sesión como administrador. Indica storage y volid de un backup que corresponda al LXC. Devuelve las operaciones recientes de dpkg posteriores al backup."
+        "use": "Inicia sesión como administrador. La VM o el LXC debe estar en ejecución en este nodo con Debian o Ubuntu. Indica <code>storage</code> y <code>volid</code> de su backup. Solo para una VM, añade <code>kind=qemu</code>. La VM debe usar <code>l26</code> y tener QEMU Guest Agent habilitado, en ejecución y con permiso para <code>guest-exec</code>. Devuelve hasta las últimas 200 operaciones de paquetes registradas en el <code>dpkg.log</code> actual tras el backup."
       },
       {
         "endpoint": "/api/vms/<vmid>/backups/compare",

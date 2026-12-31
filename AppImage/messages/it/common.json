@@ -1645,6 +1645,8 @@
       "fileEmpty": "Nessuna data più recente tra i file controllati.",
       "fileLimit": "Risultati parziali. È stato raggiunto un limite o sono state ignorate alcune voci.",
       "packageHistory": "Leggi le modifiche ai pacchetti",
+      "vmPackageHint": "Su una VM Debian o Ubuntu in esecuzione, usa QEMU Guest Agent per leggere da dpkg.log fino alle ultime 200 operazioni sui pacchetti successive a questo backup. Il registro può essere incompleto.",
+      "vmPackageError": "Cronologia non disponibile. Controlla che il backup appartenga a questa VM, che dpkg.log sia leggibile e che QEMU Guest Agent consenta guest-exec.",
       "packageHint": "Su un LXC Debian o Ubuntu in esecuzione, leggi da dpkg.log fino alle ultime 200 operazioni sui pacchetti successive a questo backup. Il registro può essere incompleto.",
       "packageError": "Cronologia non disponibile. Controlla il tipo di LXC, l’identità del backup e la disponibilità del registro.",
       "packageEmpty": "Il file dpkg.log attuale non contiene operazioni sui pacchetti successive a questo backup.",

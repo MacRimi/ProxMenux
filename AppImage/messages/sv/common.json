@@ -1645,6 +1645,8 @@
       "fileEmpty": "Inga nyare tidsstämplar hittades bland de kontrollerade filerna.",
       "fileLimit": "Ofullständigt resultat. En gräns nåddes eller så hoppades vissa poster över.",
       "packageHistory": "Visa paketändringar",
+      "vmPackageHint": "På en aktiv VM med Debian eller Ubuntu kan du använda QEMU Guest Agent för att läsa upp till de 200 senaste paketåtgärderna i dpkg.log sedan denna säkerhetskopia. Loggen kan vara ofullständig.",
+      "vmPackageError": "Historiken är inte tillgänglig. Kontrollera att säkerhetskopian tillhör denna VM, att dpkg.log går att läsa och att QEMU Guest Agent tillåter guest-exec.",
       "packageHint": "Läs upp till de 200 senaste paketåtgärderna sedan denna säkerhetskopia från dpkg.log på en aktiv LXC med Debian eller Ubuntu. Loggen kan vara ofullständig.",
       "packageError": "Historiken är inte tillgänglig. Kontrollera typen av LXC, säkerhetskopians identitet och att loggen går att läsa.",
       "packageEmpty": "Aktuell dpkg.log innehåller inga paketåtgärder sedan denna säkerhetskopia.",

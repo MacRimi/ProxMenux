@@ -1645,6 +1645,8 @@
       "fileEmpty": "Aucune date plus récente parmi les fichiers vérifiés.",
       "fileLimit": "Résultats partiels. Une limite a été atteinte ou certaines entrées ont été ignorées.",
       "packageHistory": "Consulter les changements de paquets",
+      "vmPackageHint": "Sur une VM Debian ou Ubuntu en cours d’exécution, consulter via QEMU Guest Agent jusqu’aux 200 dernières opérations sur les paquets enregistrées dans dpkg.log après cette sauvegarde. Le journal peut être incomplet.",
+      "vmPackageError": "Historique indisponible. Vérifiez que la sauvegarde correspond à cette VM, que dpkg.log est lisible et que QEMU Guest Agent autorise guest-exec.",
       "packageHint": "Sur un LXC Debian ou Ubuntu en cours d’exécution, consulter dans dpkg.log jusqu’aux 200 dernières opérations sur les paquets postérieures à cette sauvegarde. Le journal peut être incomplet.",
       "packageError": "Historique indisponible. Vérifiez le type de LXC, l’identité de la sauvegarde et la disponibilité du journal.",
       "packageEmpty": "Le fichier dpkg.log actuel ne contient aucune opération sur les paquets postérieure à cette sauvegarde.",

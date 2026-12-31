@@ -180,7 +180,7 @@ def _instance(vmid):
 
 
 # dpkg logs local wall time, so convert the server-validated archive timestamp
-# inside the same CT. Never send a caller-supplied path, command or date.
+# inside the same guest. Never send a caller-supplied path, command or date.
 # Status and configure lines would push older actions out of a plain tail.
 _DPKG = _CHECK + """
 date -d "@$2" '+%F %T' || exit 1
@@ -193,29 +193,47 @@ _ACTION = re.compile(r"(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) (install|upgrade|remove|
                      r"([a-z0-9][a-z0-9+.-]{0,254}(?::[a-z0-9-]{1,32})?) ", re.ASCII)
 
 
-def dpkg_since(vmid, config, timestamp):
+def dpkg_command(timestamp, *, vm=False):
+    # Proxmox identifies a Linux VM, not its distribution. Never source guest files.
+    check = """
+release=$(PATH=/usr/bin:/bin grep '^ID=' /etc/os-release) || exit 1
+case "$release" in
+    ID=debian|ID=ubuntu|'ID="debian"'|'ID="ubuntu"') ;;
+    *) exit 1 ;;
+esac
+""" if vm else ""
+    return ["/bin/sh", "-c", check + _DPKG, "read", _FILES["dpkg"], str(timestamp)]
+
+
+def dpkg_actions(output):
     """Return bounded action records, never raw log text or versions."""
+    if "\x00" in output or len(output.encode()) > OUTPUT_BYTES:
+        raise Unavailable
+    start, end, *lines = output.splitlines()
+    if (len(lines) > 200 or "!" in lines
+            or not all(re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9:]{8}", s) for s in (start, end)) or
+            datetime.fromisoformat(start) > datetime.fromisoformat(end)):
+        raise Unavailable
+    events = []
+    for line in lines:
+        match = _ACTION.match(line)
+        if match and start < match[1] <= end:
+            datetime.fromisoformat(match[1])
+            events.append({"time": match[1], "action": match[2], "package": match[3]})
+    return events
+
+
+def dpkg_since(vmid, config, timestamp):
     try:
         instance = _instance(vmid)
         if (_CONFIG / f"{vmid}.conf").read_text(encoding="utf-8") != config:
             raise Unavailable
         output = bounded_run([guest_exec.LXC_ATTACH, "-n", str(vmid), "--clear-env", "--",
-                              "/bin/sh", "-c", _DPKG, "read", _FILES["dpkg"], str(timestamp)],
+                              *dpkg_command(timestamp)],
                              time.monotonic() + 3, output_bytes=OUTPUT_BYTES)
-        if _instance(vmid) != instance or "\x00" in output:
+        if _instance(vmid) != instance:
             raise Unavailable
-        start, end, *lines = output.splitlines()
-        if (len(lines) > 200 or "!" in lines
-                or not all(re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9:]{8}", s) for s in (start, end)) or
-                datetime.fromisoformat(start) > datetime.fromisoformat(end)):
-            raise Unavailable
-        events = []
-        for line in lines:
-            match = _ACTION.match(line)
-            if match and start < match[1] <= end:
-                datetime.fromisoformat(match[1])
-                events.append({"time": match[1], "action": match[2], "package": match[3]})
-        return events
+        return dpkg_actions(output)
     except (OSError, ProbeError, IndexError, ValueError):
         raise Unavailable from None
 

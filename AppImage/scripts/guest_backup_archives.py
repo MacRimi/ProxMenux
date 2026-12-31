@@ -212,11 +212,13 @@ def _checked_settings(vmid, kind, storage, volid, target_storage=None, target_vo
     return before, after, current, matches[0].get("ctime")
 
 
-def _history_source(vmid, storage, volid):
-    """The same archive and guest checks as Compare, before any read inside a container."""
-    _, _, config, stamp = _checked_settings(vmid, "lxc", storage, volid)
+def _history_source(vmid, storage, volid, kind="lxc"):
+    """The same archive and guest checks as Compare, before any read inside a guest."""
+    _, _, config, stamp = _checked_settings(vmid, kind, storage, volid)
     if type(stamp) is not int or not 0 < stamp <= time.time():
         raise BackupArchiveError("Backup time unavailable", 422)
+    if kind == "qemu":
+        return config, stamp  # vm_journal checks Linux, QGA and the running instance.
     active = config.split("\n[", 1)[0]
     if (re.findall(r"^ostype:[ \t]*(\S+)[ \t]*$", active, re.M) not in (["debian"], ["ubuntu"])
             or re.search(r"^(?:entrypoint:|lxc\.environment\.runtime:|#.*proxmenux-instance=)", active, re.M)):
@@ -224,12 +226,17 @@ def _history_source(vmid, storage, volid):
     return config, stamp
 
 
-def package_history(vmid, storage, volid):
+def package_history(vmid, storage, volid, kind="lxc"):
     import lxc_files
 
-    config, stamp = _history_source(vmid, storage, volid)
+    config, stamp = _history_source(vmid, storage, volid, kind)
+    if kind == "qemu":
+        import vm_journal
+        read = vm_journal.dpkg_since
+    else:
+        read = lxc_files.dpkg_since
     try:
-        return {"timestamp": stamp, "events": lxc_files.dpkg_since(vmid, config, stamp)}
+        return {"timestamp": stamp, "events": read(vmid, config, stamp)}
     except lxc_files.Unavailable:
         raise BackupArchiveError("Package history unavailable", 409) from None
 

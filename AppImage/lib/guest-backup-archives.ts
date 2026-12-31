@@ -39,6 +39,7 @@ export interface PackageEvent { time: string; action: string; package: string }
 
 export async function packageHistory(vmid: number, backup: GuestBackup, signal: AbortSignal) {
   const query = new URLSearchParams({ storage: backup.storage, volid: backup.volid })
+  if (backup.type === "qemu") query.set("kind", "qemu")
   const data = await fetchApi<{ timestamp: number; events: PackageEvent[] }>(
     `/api/vms/${vmid}/backups/packages?${query}`, { signal })
   if (data.timestamp !== backup.timestamp || !Array.isArray(data.events) || data.events.length > 200 ||

@@ -1934,6 +1934,8 @@
       "fileEmpty": "Medzi skontrolovanými súbormi sa nenašli novšie dátumy.",
       "fileLimit": "Čiastočné výsledky. Dosiahol sa limit alebo sa preskočili niektoré položky.",
       "packageHistory": "Zobraziť zmeny balíkov",
+      "vmPackageHint": "V spustenej VM so systémom Debian alebo Ubuntu prečítať cez QEMU Guest Agent z dpkg.log najviac 200 posledných operácií s balíkmi po tejto zálohe. Záznam môže byť neúplný.",
+      "vmPackageError": "História nie je dostupná. Skontrolujte, či záloha patrí tejto VM, či sa dá čítať súbor dpkg.log a či QEMU Guest Agent povoľuje guest-exec.",
       "packageHint": "V spustenom LXC so systémom Debian alebo Ubuntu prečítať z dpkg.log najviac 200 posledných operácií s balíkmi po tejto zálohe. Záznam môže byť neúplný.",
       "packageError": "História nie je dostupná. Skontrolujte typ LXC, príslušnosť zálohy a dostupnosť záznamu.",
       "packageEmpty": "Aktuálny dpkg.log neobsahuje žiadne operácie s balíkmi po tejto zálohe.",
