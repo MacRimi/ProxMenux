@@ -142,7 +142,11 @@ catalog stacks as one queue entry. Complete each wizard, then review the VMID fo
 every service before starting the batch. Explicit choices take priority over
 automatic blocks. If a VMID is taken after review, the queue stops before
 installing that stack. Check the queue and choose free IDs on retry.
-Stacks require interactive settings, so unattended installation is unavailable.
+**Unattended installation** also accepts self-contained generic stacks with
+DHCP and managed volumes. The queue applies CPU and RAM overrides to the main
+container and startup preferences to the whole stack. Review all service IDs
+and resources together before confirming. Dedicated installers and stacks
+with extra prompts still require **Custom installation**.
 Suite Arr installs independent applications and stays outside the queue.
 
 ## Update, modify, recreate and remove

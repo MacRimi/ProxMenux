@@ -11,7 +11,7 @@ from . import cli, host, stack_vmids
 from .catalog import is_multi_container
 from .i18n import translate
 from .installer import ADVANCED_MODE, DEFAULT_MODE, InstallError, build_deployment, checked_vmid, observe_installer_exits
-from .stack import DefaultsUI
+from .stack import DefaultsUI, build_stack
 from .ui import UserCancelled
 
 
@@ -26,17 +26,24 @@ def modes(template):
             or any(pve.get("security_profile", {}).get(key) for key in
                    ("requires_privileged_lxc", "requires_relaxed_confinement", "requires_host_pid_namespace"))):
         return []
-    if is_multi_container(template):
-        # Independent Arr members do not register as one installed recipe.
-        if profile.get("stack_driver") == "arr-suite" or pve.get("custom_compose_stack") or pve.get("custom_definition"):
-            return []
-        return ["custom"]
-    contract = template["container_contract"]
+    stack = is_multi_container(template)
+    # Independent Arr members do not register as one installed recipe.
+    if stack and (profile.get("stack_driver") == "arr-suite" or pve.get("custom_compose_stack")
+                  or pve.get("custom_definition")):
+        return []
+    security = pve.get("security_profile") or {}
     if (any(profile.get(key) for key in ("image_choices", "security", "shared_directories",
                                         "external_services", "device_requests", "object_detector", "hardware_acceleration"))
-            or pve.get("security_profile", {}).get("optional_privileged_lxc")
-            or defaults.get("ipv4") != "dhcp"
-            or any(v["default"] not in ("managed-volume", "skip") for v in contract["volumes"])
+            or security.get("optional_privileged_lxc") or defaults.get("ipv4") != "dhcp"):
+        return ["custom"]
+    if stack:
+        # Only the generic driver has a uniform default plan for all members.
+        if (profile.get("stack_driver") != "generic-multi-lxc-stack" or pve.get("stack_optional_environment")
+                or security.get("optional_relaxed_confinement") or security.get("confirmation_required")):
+            return ["custom"]
+        return ["custom", "unattended"]
+    contract = template["container_contract"]
+    if (any(v["default"] not in ("managed-volume", "skip") for v in contract["volumes"])
             or any(e.get("sensitive") or e.get("choices") or e.get("enable_prompt")
                    or (e["required"] and not e.get("container_address"))
                    for e in contract["environment"])):
@@ -152,9 +159,12 @@ def _plans(catalog, ui, raw, inventory, prompts):
     startup, raw = _startup(raw)
     plans = []
     used = set()
-    occupied = None
+    cluster_checked = False
     for mode, slug, original, profile in _selection(catalog, raw):
         _check(inventory, original["id"])
+        if is_multi_container(original) and not cluster_checked:
+            used.update(oci_instances.cluster_vmids() | oci_instances.held_vmids(oci_instances.ROOT))
+            cluster_checked = True
         if mode == "custom":
             _prompt(prompts, b"W")
             notice = cli.external_services_notice(original)
@@ -167,9 +177,6 @@ def _plans(catalog, ui, raw, inventory, prompts):
                 template, plan = prepared
                 # Ask this application again and keep the answers of the others.
                 if is_multi_container(template):
-                    if occupied is None:
-                        occupied = oci_instances.cluster_vmids() | oci_instances.held_vmids(oci_instances.ROOT)
-                        used.update(occupied)
                     if "service_vmids" in plan or plan.get("base_vmid") is not None:
                         try:
                             _stack_ids(template, plan, used, None)
@@ -187,10 +194,29 @@ def _plans(catalog, ui, raw, inventory, prompts):
         else:
             template = copy.deepcopy(original)
             resources = {k: profile.pop(k) for k in ("cores", "memory_mb") if k in profile}
-            plan = build_deployment(template, _Defaults(), DEFAULT_MODE, queue_resources=resources)
+            if is_multi_container(template):
+                onboot = profile.get("onboot", startup.get("onboot", False))
+                plan = build_stack(template, _Defaults(), DEFAULT_MODE, queue_onboot=onboot,
+                                   queue_resources=resources)
+                # Unattended stacks must go through the shared allocation and
+                # security checks below, never trust IDs supplied by a recipe.
+                if (plan.get("deployment_kind") != "generic-multi-lxc-stack"
+                        or plan.get("vmid") is not None or plan.get("base_vmid") is not None
+                        or "service_vmids" in plan):
+                    raise InstallError(f"{slug}: {translate('Invalid installation queue')}")
+                for member in plan["services"]:
+                    child = member["deployment"]
+                    if (member.get("frontend_ipv4", "dhcp") != "dhcp"
+                            or any(m["type"] != "managed-volume" for m in child["mounts"])
+                            or child.get("execution_mode") == "one-shot"):
+                        raise InstallError(f"{slug}: {translate('Invalid installation queue')}")
+                actual = next(s["deployment"]["resources"] for s in plan["services"] if s["main"])
+            else:
+                plan = build_deployment(template, _Defaults(), DEFAULT_MODE, queue_resources=resources)
+                actual = plan.get("resources", {})
             plan["watchdog"] = cli.watchdog_default(template)
             if ((startup or profile or resources) and plan.get("execution_mode") == "one-shot"
-                    or any(plan.get("resources", {}).get(key) != value for key, value in resources.items())):
+                    or any(actual.get(key) != value for key, value in resources.items())):
                 raise InstallError(f"{slug}: {translate('Invalid installation queue')}")
             plan.update(startup)
             plan.update(profile)

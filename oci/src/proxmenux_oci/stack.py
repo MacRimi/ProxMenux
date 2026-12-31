@@ -624,7 +624,7 @@ def _service_plan(template, service):
     return single, build_deployment(single, DefaultsUI(), DEFAULT_MODE)
 
 
-def build_stack(template, ui, mode='advanced'):
+def build_stack(template, ui, mode='advanced', *, queue_onboot=None, queue_resources=None):
     from .installer import _hostname_default, DEFAULT_MODE
     problems = assess(template)
     if problems:
@@ -657,7 +657,8 @@ def build_stack(template, ui, mode='advanced'):
     volumes = root
     draft_envs = resolve_environments(copy.deepcopy(services), host.timezone(), generators, literal=literal)
     drafts = []
-    selected_resources = {}
+    # Match the advanced wizard: a per-app override is for the main CT only.
+    selected_resources = {template['compose_stack']['main_service']: queue_resources} if queue_resources else {}
     for s in services:
         draft = copy.deepcopy(s)
         draft['compose']['environment'] = draft_envs[s['name']]
@@ -856,7 +857,7 @@ def build_stack(template, ui, mode='advanced'):
         ask_stack_extra_devices(ui, plans)
     from .stack_vmids import ask_service_vmids
     selection = ask_service_vmids(ui, template, int(vmid) if vmid else None, mode, plans)
-    onboot = ui.confirm(translate('Start the stack with Proxmox'), False)
+    onboot = queue_onboot if queue_onboot is not None else ui.confirm(translate('Start the stack with Proxmox'), False)
     for plan in plans:
         plan['deployment']['onboot'] = onboot and plan['name'] not in jobs
     return {**selection,'deployment_kind':'generic-multi-lxc-stack','stack_name':name,'base_vmid':int(vmid) if vmid else None,

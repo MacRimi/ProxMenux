@@ -241,8 +241,8 @@ class InstallQueueTests(unittest.TestCase):
         self.assertEqual(self.events, [('plan', n) for n in names] +
                          [('run', n, v) for n, v in zip(names, [101, 103, 104, 105])])
 
-    def test_stack_modes_only_allow_custom_for_native_grouped_recipes(self):
-        for slug in ("immich", "nextcloud-stack", "paperless-ngx", "tandoor", "umami"):
+    def test_stack_modes_require_review_for_dedicated_installers(self):
+        for slug in ("immich", "nextcloud-stack", "paperless-ngx", "tandoor", "romm"):
             with self.subTest(slug=slug):
                 template = self.catalog.compose(slug)
                 self.assertEqual(queue.modes(template), ["custom"])
@@ -253,6 +253,81 @@ class InstallQueueTests(unittest.TestCase):
             template = self.catalog.compose("umami")
             template["proxmox"][key] = True
             self.assertEqual(queue.modes(template), [])
+
+    def test_only_self_contained_catalog_stacks_offer_unattended(self):
+        for slug in ("umami", "blinko", "linkwarden"):
+            self.assertEqual(queue.modes(self.catalog.compose(slug)), ["custom", "unattended"])
+        for key in ("security", "device_requests", "shared_directories", "external_services"):
+            template = self.catalog.compose("umami")
+            template["proxmox"]["installer_profile"][key] = True
+            self.assertEqual(queue.modes(template), ["custom"])
+        for slug in ("immich", "romm", "suite-arr"):
+            with self.assertRaises(InstallError):
+                queue.run(self.catalog, self.ui, "unattended:" + slug)
+        self.install.assert_not_called()
+
+    def test_real_default_stack_shares_a_queue_with_other_installations(self):
+        self.replace(queue.host, "storages", side_effect=lambda content: [
+            {"storage": "cache" if content == "vztmpl" else "data"}])
+        self.replace(queue.host, "bridges", return_value=[{"iface": "vmbr2"}])
+        self.replace(queue.host, "memory_total_mb", return_value=8192)
+        self.replace(queue.host, "cpu_count", return_value=4)
+        self.replace(queue.host, "timezone", return_value="UTC")
+        self.install.side_effect = None
+        self.install.return_value = {"vmid": 103}
+        cli._deployment_summary_text.side_effect = self.summary
+        self.ui.review.return_value = False
+        raw = "startup:01,unattended:umami:1:0:3:1536"
+        with self.assertRaises(queue.UserCancelled):
+            queue.run(self.catalog, self.ui, raw)
+        self.install.assert_not_called()
+        summary = self.ui.review.call_args.args[0]
+        self.assertIn("umami: CT 103", summary)
+        self.assertIn("db: CT 104", summary)
+        self.assertIn("umami: 3 CPU, 1536 MB RAM", summary)
+        cli._deployment_summary_text.side_effect = lambda t, plan: self.summary(t, plan) if "services" in plan else "summary"
+        self.ui.review.return_value = True
+        self.assertEqual(queue.run(self.catalog, self.ui, raw + ",unattended:it-tools"), 0)
+        summary = self.ui.review.call_args.args[0]
+        self.assertEqual(self.install.call_count, 2)
+        plan = self.install.call_args_list[0].args[2]
+        self.assertEqual(plan["service_vmids"], {"umami": 103, "db": 104})
+        self.assertEqual(self.install.call_args.args[2]["vmid"], 101)
+        self.assertFalse(plan["watchdog"])
+        self.assertTrue(plan["onboot"])
+        self.assertEqual(plan["network"]["frontend_bridge"], "vmbr2")
+        services = {s["name"]: s for s in plan["services"]}
+        self.assertEqual(services["umami"]["frontend_ipv4"], "dhcp")
+        for service in services.values():
+            child = service["deployment"]
+            self.assertTrue(child["onboot"])
+            self.assertTrue(child["security"]["unprivileged"])
+            self.assertTrue(all(m["type"] == "managed-volume" for m in child["mounts"]))
+        self.assertNotEqual(services["db"]["deployment"]["resources"]["memory_mb"], 1536)
+        env = {e["name"]: e["value"] for e in services["umami"]["deployment"]["environment"]}
+        self.assertTrue(env["APP_SECRET"])
+        self.assertNotIn(env["APP_SECRET"], summary)
+        cli._prepare_template.assert_not_called()
+
+    def test_unattended_rechecks_each_child_before_review(self):
+        for change, selection in (({"mounts": [{"type": "host-bind"}]}, {}),
+                                  ({"security": {"unprivileged": False}}, {}),
+                                  ({"execution_mode": "one-shot"}, {}),
+                                  ({}, {"vmid": 210}),
+                                  ({}, {"base_vmid": 210}),
+                                  ({}, {"service_vmids": {"umami": 210, "db": 211}})):
+            plan = self.stack()
+            plan.update(selection)
+            for service in plan["services"]:
+                service["deployment"]["mounts"] = []
+            plan["services"][-1]["deployment"].update(change)
+            plan["services"][0].update(main=True)
+            plan["services"][0]["deployment"]["resources"] = {}
+            with self.subTest(change=change, selection=selection), patch.object(queue, "build_stack", return_value=plan):
+                with self.assertRaises(InstallError):
+                    queue.run(self.catalog, self.ui, "unattended:umami")
+                self.ui.review.assert_not_called()
+                self.install.assert_not_called()
 
     def stack(self, base=None):
         return {"deployment_kind": "generic-multi-lxc-stack", "base_vmid": base,
