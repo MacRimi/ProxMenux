@@ -1927,6 +1927,9 @@ ${(report.sections && report.sections.length > 0) ? `
     }
   }
 
+  // Proxmox applies the rules of the node only while the cluster firewall is on.
+  const hostFirewallApplied = !!firewallData?.cluster_fw_enabled && firewallData.backend_usable
+
   return (
     <div className="space-y-6">
       <div>
@@ -3070,14 +3073,14 @@ ${(report.sections && report.sections.length > 0) ? `
                 {/* Host Firewall */}
                 <div className="flex items-center justify-between p-4 bg-muted/50 rounded-lg border border-border">
                   <div className="flex items-center gap-3">
-                    <div className={`w-10 h-10 rounded-full flex items-center justify-center ${firewallData.host_fw_enabled ? (firewallData.backend_usable ? "bg-green-500/10" : "bg-yellow-500/10") : "bg-gray-500/10"}`}>
-                      <Shield className={`h-5 w-5 ${firewallData.host_fw_enabled ? (firewallData.backend_usable ? "text-green-500" : "text-yellow-500") : "text-gray-500"}`} />
+                    <div className={`w-10 h-10 rounded-full flex items-center justify-center ${firewallData.host_fw_enabled ? (hostFirewallApplied ? "bg-green-500/10" : "bg-yellow-500/10") : "bg-gray-500/10"}`}>
+                      <Shield className={`h-5 w-5 ${firewallData.host_fw_enabled ? (hostFirewallApplied ? "text-green-500" : "text-yellow-500") : "text-gray-500"}`} />
                     </div>
                     <div>
                       <p className="font-medium text-sm">{st("firewall.hostTitle")}</p>
                       <p className="text-xs text-muted-foreground">
                         {firewallData.host_fw_enabled
-                          ? (firewallData.backend_usable ? st("firewall.hostActive") : st("firewall.enabledNotApplied"))
+                          ? (hostFirewallApplied ? st("firewall.hostActive") : !firewallData.backend_usable ? st("firewall.enabledNotApplied") : st("firewall.hostNeedsCluster"))
                           : st("values.disabled")}
                       </p>
                     </div>
@@ -3101,7 +3104,7 @@ ${(report.sections && report.sections.length > 0) ? `
                 </div>
               </div>
 
-              {!firewallData.cluster_fw_enabled && (
+              {!firewallData.cluster_fw_enabled && !firewallData.host_fw_enabled && (
                 <div className="bg-blue-500/10 border border-blue-500/20 rounded-lg p-3 flex items-start gap-2">
                   <Info className="h-5 w-5 text-blue-500 flex-shrink-0 mt-0.5" />
                   <p className="text-sm text-blue-500">
@@ -3150,7 +3153,7 @@ ${(report.sections && report.sections.length > 0) ? `
                   </div>
                 </div>
 
-                {!firewallData.monitor_port_open && (firewallData.cluster_fw_enabled || firewallData.host_fw_enabled) && (
+                {!firewallData.monitor_port_open && firewallData.cluster_fw_enabled && (
                   <div className="bg-yellow-500/10 border border-yellow-500/20 rounded-lg p-3 flex items-start gap-2">
                     <AlertTriangle className="h-5 w-5 text-yellow-500 flex-shrink-0 mt-0.5" />
                     <p className="text-sm text-yellow-500">

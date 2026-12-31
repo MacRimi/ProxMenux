@@ -586,7 +586,10 @@
     "otherContent": "Iný obsah",
     "empty": "V tomto úložisku sa zatiaľ nič nenachádza.",
     "thinNote": "Disky zobrazujú, koľko miesta skutočne zaberajú z miesta, ktoré majú pridelené; thin pool sa zapĺňa s rastom obsadeného miesta. Pri diskoch zastavených VM a LXC Proxmox tento údaj neposkytuje, preto sa pri nich zobrazuje pridelené miesto.",
-    "pbsNote": "Veľkosti záloh sú uvedené pred deduplikáciou: na zálohovacom serveri zaberajú menej miesta.",
+    "datastoreUsed": "Obsadené v datastore",
+    "datastoreAvailable": "Dostupné v datastore",
+    "logicalSize": "Logická veľkosť",
+    "pbsNote": "Logická veľkosť je uvedená pred deduplikáciou. Zálohy zdieľajú údaje, preto súčet ich veľkostí môže presiahnuť miesto, ktoré zaberajú v datastore, a dokonca aj jeho kapacitu.",
     "allocated": "pridelené",
     "cleanup": {
       "title": "Uvoľniť miesto",
@@ -4299,6 +4302,7 @@
       "rulesOne": "{count} pravidlo",
       "backendUnusableTitle": "Firewall nemôže použiť pravidlá s týmto jadrom",
       "backendUnusableDescription": "Firewall uplatňuje svoje pravidlá so starším variantom {tools}, ktorý bežiace jadro nepodporuje. Pravidlá sa uložia, ale nepoužijú. Nainštalujte proxmox-firewall a povoľte nftables v možnostiach hostiteľského firewallu alebo prepnite alternatívy iptables, ip6tables a ebtables na ich varianty -nft.",
+      "hostNeedsCluster": "Zapnutý, ale jeho pravidlá sa nepoužijú, kým je firewall klastra vypnutý.",
       "enabledNotApplied": "Enabled, but no rules are applied with this kernel."
     },
     "fail2ban": {
@@ -7901,7 +7905,7 @@
           "title": "Overenie záloh",
           "rationale": "Výsledok overenia, ktorý Proxmox Backup Server zaznamenáva pri najnovšej zálohe každého VM a LXC, a informácia, či bola overená aj staršia záloha. Overenie len číta uloženú zálohu; nejde o obnovu.",
           "summary": {
-            "allVerified": "Najnovšia záloha všetkých {total} VM a LXC bola overená ako neporušená",
+            "allVerified": "{total} z {total} najnovších kópií bolo overených ako neporušené",
             "failed": "{failed} najnovších kópií neprešlo overením, z {total} preskúmaných",
             "notVerified": "{pending} z {total} najnovších kópií nebolo overených",
             "evaluationFailed": "Stav overenia sa nepodarilo prečítať"

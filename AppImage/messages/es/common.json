@@ -588,7 +588,10 @@
     },
     "empty": "Este almacenamiento todavía no contiene nada.",
     "thinNote": "Los discos muestran lo que ocupan de verdad frente a lo que tienen asignado; un thin pool se llena según crece lo ocupado. Proxmox no da esa lectura para los discos de las VM y los LXC parados, que muestran lo asignado.",
-    "pbsNote": "El tamaño de los backups es antes de deduplicar: en el servidor de backups ocupan menos.",
+    "datastoreUsed": "En uso en el datastore",
+    "datastoreAvailable": "Disponible en el datastore",
+    "logicalSize": "Tamaño lógico",
+    "pbsNote": "El tamaño lógico es el de antes de deduplicar. Los backups comparten datos, así que la suma de sus tamaños puede superar el espacio que ocupan en el datastore e incluso su capacidad.",
     "allocated": "asignado",
     "cleanup": {
       "title": "Liberar espacio",
@@ -4233,6 +4236,7 @@
       "clusterRequiredHint": "Activa primero el cortafuegos del clúster y después el del host.",
       "backendUnusableTitle": "El cortafuegos no puede aplicar reglas con este kernel",
       "backendUnusableDescription": "El cortafuegos aplica sus reglas con la variante legacy de {tools}, que el kernel en uso no admite. Las reglas se guardan, pero no se aplican. Instala proxmox-firewall y activa nftables en las opciones del cortafuegos del host, o cambia las alternativas de iptables, ip6tables y ebtables a sus variantes -nft.",
+      "hostNeedsCluster": "Activado, pero sus reglas no se aplican mientras el cortafuegos del clúster esté deshabilitado.",
       "enabledNotApplied": "Activado, pero con este kernel no se aplica ninguna regla.",
       "quickAccessRules": "Reglas de acceso rápido",
       "port8008": "Puerto 8008 del Monitor",
@@ -7883,7 +7887,7 @@
           },
           "rationale": "El resultado de verificación que Proxmox Backup Server registra para el backup más reciente de cada VM y LXC, y si se verificó un backup anterior de la misma VM o del mismo LXC. La verificación vuelve a leer un backup almacenado; no es una restauración.",
           "summary": {
-            "allVerified": "El backup más reciente de las {total} VM y LXC se ha verificado íntegro",
+            "allVerified": "{total} de {total} backups más recientes se han verificado íntegros",
             "failed": "{failed} copias recientes no superan la verificación, de {total} examinadas",
             "notVerified": "{pending} de {total} copias recientes no se han verificado",
             "evaluationFailed": "No se ha podido leer el estado de verificación"

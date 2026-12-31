@@ -435,7 +435,10 @@
     "otherContent": "Altri contenuti",
     "empty": "Questo storage non contiene ancora nulla.",
     "thinNote": "I dischi mostrano lo spazio che occupano realmente rispetto a quello assegnato; un thin pool si riempie man mano che cresce lo spazio occupato. Proxmox non fornisce questo dato per i dischi delle VM e dei container LXC arrestati, che mostrano lo spazio assegnato.",
-    "pbsNote": "Le dimensioni dei backup sono calcolate prima della deduplicazione: sul server di backup occupano meno spazio.",
+    "datastoreUsed": "In uso nel datastore",
+    "datastoreAvailable": "Disponibile nel datastore",
+    "logicalSize": "Dimensione logica",
+    "pbsNote": "La dimensione logica è quella prima della deduplicazione. I backup condividono dati, quindi la somma delle loro dimensioni può superare lo spazio che occupano nel datastore e persino la sua capacità.",
     "allocated": "assegnato",
     "cleanup": {
       "title": "Libera spazio",
@@ -4148,6 +4151,7 @@
       "rulesOne": "Regole: {count}",
       "backendUnusableTitle": "Il firewall non può applicare regole con questo kernel",
       "backendUnusableDescription": "Il firewall è configurato per usare la variante legacy di {tools}, che il kernel in esecuzione non supporta. Le regole vengono salvate ma non applicate. Installa proxmox-firewall e abilita nftables nelle opzioni del firewall dell'host, oppure seleziona le varianti -nft per iptables, ip6tables ed ebtables.",
+      "hostNeedsCluster": "Abilitato, ma le sue regole non vengono applicate finché il firewall del cluster è disabilitato.",
       "enabledNotApplied": "Abilitato, ma con questo kernel non viene applicata alcuna regola."
     },
     "fail2ban": {
@@ -7720,7 +7724,7 @@
           "title": "Verifica backup",
           "rationale": "Il risultato registrato da Proxmox Backup Server per la copia più recente di ogni guest e l’eventuale verifica di una copia precedente dello stesso guest. La verifica rilegge una copia archiviata; non è un ripristino.",
           "summary": {
-            "allVerified": "La copia più recente di tutti i {total} guest è stata verificata integra",
+            "allVerified": "{total} copie più recenti su {total} sono state verificate integre",
             "failed": "{failed} copie più recenti non hanno superato la verifica, su {total} esaminate",
             "notVerified": "{pending} copie più recenti su {total} non sono state verificate",
             "evaluationFailed": "Non è stato possibile leggere lo stato di verifica"

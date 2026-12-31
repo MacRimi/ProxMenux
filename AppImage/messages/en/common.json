@@ -897,7 +897,10 @@
     },
     "empty": "This storage holds nothing yet.",
     "thinNote": "Disks show the space they really take up out of the space assigned to them; a thin pool fills up as that space grows. Proxmox gives no reading for the disks of stopped guests, which show the space assigned.",
-    "pbsNote": "Backup sizes are before deduplication: the space they take up on the backup server is smaller.",
+    "datastoreUsed": "Used in the datastore",
+    "datastoreAvailable": "Available in the datastore",
+    "logicalSize": "Logical size",
+    "pbsNote": "The logical size is before deduplication. Backups share data, so their sizes added together can exceed the space they take up in the datastore and even its capacity.",
     "allocated": "assigned",
     "cleanup": {
       "title": "Free up space",
@@ -4542,6 +4545,7 @@
       "clusterRequiredHint": "Enable the cluster firewall first, then enable the host firewall.",
       "backendUnusableTitle": "The firewall cannot apply rules with this kernel",
       "backendUnusableDescription": "The firewall applies its rules with the legacy variant of {tools}, which the running kernel does not support. Rules are saved but not applied. Install proxmox-firewall and enable nftables in the host firewall options, or switch the iptables, ip6tables and ebtables alternatives to their -nft variants.",
+      "hostNeedsCluster": "Enabled, but its rules are not applied while the cluster firewall is disabled.",
       "enabledNotApplied": "Enabled, but no rules are applied with this kernel.",
       "quickAccessRules": "Quick access rules",
       "port8008": "Monitor port 8008",
@@ -8219,7 +8223,7 @@
           },
           "rationale": "The verification result Proxmox Backup Server records for each guest's newest copy, and whether an earlier copy of the same guest verified. Verification reads a stored copy back; it is not a restore.",
           "summary": {
-            "allVerified": "The newest copy of all {total} guests has been verified intact",
+            "allVerified": "{total} of {total} newest copies have been verified intact",
             "failed": "{failed} newest copies failed verification, of {total} examined",
             "notVerified": "{pending} of {total} newest copies have not been verified",
             "evaluationFailed": "The verification state could not be read"

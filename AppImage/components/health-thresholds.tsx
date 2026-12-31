@@ -601,7 +601,9 @@ export function HealthThresholds() {
   // pair (only Memory's swap_critical today). Same visual language as
   // the dual-handle: red handle, value above, OK / CRIT zones below
   // — so the operator doesn't read it as a different control.
-  const renderSingleThresholdSlider = (path: string[], severity: "warning" | "critical" = "critical") => {
+  // `below`: the alert is for values under the threshold, so its zone is
+  // the one on the left.
+  const renderSingleThresholdSlider = (path: string[], severity: "warning" | "critical" = "critical", below = false) => {
     const leaf = getLeaf(tree, path)
     if (!leaf) return null
     const key = pathKey(path)
@@ -626,6 +628,7 @@ export function HealthThresholds() {
         ? "text-red-500"
         : "text-amber-500"
     const fillColor = severity === "critical" ? "bg-red-500/30" : "bg-amber-500/30"
+    const alertLabel = severity === "critical" ? t("settings.healthThresholds.crit") : t("settings.healthThresholds.warn")
 
     return (
       <div className="px-1 py-3">
@@ -640,8 +643,8 @@ export function HealthThresholds() {
         <div className="relative h-9 sm:h-6">
           <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 h-1.5 rounded-full bg-muted" />
           <div
-            className={`absolute top-1/2 -translate-y-1/2 h-1.5 rounded-r-full ${fillColor}`}
-            style={{ left: `${pct}%`, right: 0 }}
+            className={`absolute top-1/2 -translate-y-1/2 h-1.5 ${below ? "rounded-l-full" : "rounded-r-full"} ${fillColor}`}
+            style={below ? { left: 0, right: `${100 - pct}%` } : { left: `${pct}%`, right: 0 }}
           />
           <input
             type="range"
@@ -656,8 +659,8 @@ export function HealthThresholds() {
           />
         </div>
         <div className="grid grid-cols-2 gap-2 mt-1.5 text-[10px] uppercase tracking-wider text-muted-foreground">
-          <span>{t("settings.healthThresholds.ok")} &lt; {val}{unit}</span>
-          <span className="text-right">{severity === "critical" ? t("settings.healthThresholds.crit") : t("settings.healthThresholds.warn")} &gt; {val}{unit}</span>
+          <span>{below ? alertLabel : t("settings.healthThresholds.ok")} &lt; {val}{unit}</span>
+          <span className="text-right">{below ? <>{t("settings.healthThresholds.ok")} &ge;</> : <>{alertLabel} &gt;</>} {val}{unit}</span>
         </div>
       </div>
     )
@@ -953,7 +956,7 @@ export function HealthThresholds() {
                             <div className="text-[10px] uppercase tracking-wider text-muted-foreground/80 px-1">
                               {t("settings.healthThresholds.availableMinLabel")}
                             </div>
-                            {renderSingleThresholdSlider(["memory", "available_min"], "warning")}
+                            {renderSingleThresholdSlider(["memory", "available_min"], "warning", true)}
                           </div>
                         </div>
                       </>

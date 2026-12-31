@@ -741,6 +741,18 @@ class CatalogTests(unittest.TestCase):
         self.assertEqual(result['classification'], 'warning')
         self.assertTrue(result['incomplete'])
 
+    def test_verified_copies_of_one_guest_are_not_counted_as_guests(self):
+        self.ctx.storages.append({'id': 'second', 'type': 'pbs'})
+        second = {**self.snapshot('ok'), 'volid': self.snapshot('ok')['volid'].replace('pbs:', 'second:', 1)}
+        self.ctx.responses[PBS_CMD] = (0, json.dumps([self.snapshot('ok')]))
+        self.ctx.responses[tuple(x.replace('/pbs/', '/second/') for x in PBS_CMD)] = (0, json.dumps([second]))
+        result = self.result(checks._backup_verification)
+        self.assertEqual((result['summary_key'], result['summary_params']), ('allVerified', {'total': '2'}))
+        messages = Path(__file__).resolve().parents[1] / 'AppImage/messages'
+        text = json.loads((messages / 'en/common.json').read_text())['audit']['checks']['backup']['verification_state']
+        self.assertEqual(text['summary']['allVerified'].replace('{total}', '2'),
+                         '2 of 2 newest copies have been verified intact')
+
     def test_verification_empty_missing_unknown_and_malformed(self):
         for body in ('{}', 'null', 'invalid', '[3]'):
             self.ctx.responses[PBS_CMD]=(0,body)

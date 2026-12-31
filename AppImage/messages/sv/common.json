@@ -435,7 +435,10 @@
     "otherContent": "Annat innehåll",
     "empty": "Denna lagring innehåller ingenting ännu.",
     "thinNote": "Diskarna visar hur mycket utrymme de faktiskt använder av det som tilldelats dem; en thin pool fylls i takt med att det använda utrymmet växer. Proxmox rapporterar inte detta för diskar i stoppade VM och LXC; de visar det tilldelade utrymmet.",
-    "pbsNote": "Säkerhetskopiornas storlek anges före deduplicering: på backupservern tar de mindre plats.",
+    "datastoreUsed": "Använt i datalagret",
+    "datastoreAvailable": "Tillgängligt i datalagret",
+    "logicalSize": "Logisk storlek",
+    "pbsNote": "Den logiska storleken anges före deduplicering. Säkerhetskopior delar data, så summan av deras storlekar kan överstiga det utrymme de tar upp i datalagret och till och med dess kapacitet.",
     "allocated": "tilldelat",
     "cleanup": {
       "title": "Frigör utrymme",
@@ -4148,6 +4151,7 @@
       "rulesOne": "{count} regel",
       "backendUnusableTitle": "Brandväggen kan inte tillämpa regler med denna kärna",
       "backendUnusableDescription": "Brandväggen tillämpar sina regler med den äldre varianten av {tools}, som den körande kärnan inte stöder. Regler sparas men tillämpas inte. Installera proxmox-brandväggen och aktivera nftables i värdbrandväggsalternativen, eller byt alternativen för iptables, ip6tables och ebtables till deras -nft-varianter.",
+      "hostNeedsCluster": "Aktiverad, men dess regler tillämpas inte så länge klustrets brandvägg är inaktiverad.",
       "enabledNotApplied": "Aktiverad, men inga regler tillämpas med denna kärna."
     },
     "fail2ban": {
@@ -7720,7 +7724,7 @@
           "title": "Verifiering av säkerhetskopior",
           "rationale": "Verifieringsresultatet som Proxmox Backup Server registrerar för varje gästs senaste kopia, och om en tidigare kopia av samma gäst verifierades. Verifieringen läser tillbaka en lagrad kopia; det är ingen återställning.",
           "summary": {
-            "allVerified": "Den senaste kopian av alla {total} gäster har verifierats hel",
+            "allVerified": "{total} av {total} senaste kopior har verifierats hela",
             "failed": "{failed} senaste kopior klarade inte verifieringen, av {total} granskade",
             "notVerified": "{pending} av {total} senaste kopior har inte verifierats",
             "evaluationFailed": "Verifieringsstatus kunde inte läsas"

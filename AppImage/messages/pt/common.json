@@ -435,7 +435,10 @@
     "otherContent": "Outro conteúdo",
     "empty": "Este armazenamento ainda não contém nada.",
     "thinNote": "Os discos mostram o espaço que realmente ocupam em relação ao espaço atribuído; um thin pool se enche à medida que o espaço ocupado cresce. O Proxmox não fornece essa leitura para os discos de VMs e LXCs parados, que mostram o espaço atribuído.",
-    "pbsNote": "Os tamanhos dos backups são anteriores à desduplicação: o espaço que eles ocupam no servidor de backup é menor.",
+    "datastoreUsed": "Em uso no datastore",
+    "datastoreAvailable": "Disponível no datastore",
+    "logicalSize": "Tamanho lógico",
+    "pbsNote": "O tamanho lógico é anterior à desduplicação. Os backups compartilham dados, por isso a soma dos seus tamanhos pode superar o espaço que eles ocupam no datastore e até a sua capacidade.",
     "allocated": "atribuído",
     "cleanup": {
       "title": "Liberar espaço",
@@ -4148,6 +4151,7 @@
       "rulesOne": "{count} regra",
       "backendUnusableTitle": "O firewall não pode aplicar regras com este kernel",
       "backendUnusableDescription": "O firewall aplica suas regras com a variante herdada do {tools}, que o kernel em execução não suporta. As regras são salvas, mas não aplicadas. Instale o firewall proxmox e habilite nftables nas opções do firewall do host ou troque as alternativas iptables, ip6tables e ebtables para suas variantes -nft.",
+      "hostNeedsCluster": "Habilitado, mas suas regras não são aplicadas enquanto o firewall do cluster estiver desabilitado.",
       "enabledNotApplied": "Habilitado, mas nenhuma regra é aplicada com este kernel."
     },
     "fail2ban": {
@@ -7720,7 +7724,7 @@
           "title": "Verificação dos backups",
           "rationale": "O resultado de verificação que o Proxmox Backup Server registra para a cópia mais recente de cada convidado, e se uma cópia anterior do mesmo convidado foi verificada. A verificação lê uma cópia armazenada; não é uma restauração.",
           "summary": {
-            "allVerified": "A cópia mais recente dos {total} convidados foi verificada íntegra",
+            "allVerified": "{total} de {total} cópias recentes foram verificadas íntegras",
             "failed": "{failed} cópias recentes falharam a verificação, de {total} examinadas",
             "notVerified": "{pending} de {total} cópias recentes não foram verificadas",
             "evaluationFailed": "Não foi possível ler o estado de verificação"

@@ -126,6 +126,18 @@ class StorageContents(unittest.TestCase):
             self.assertEqual(result, {"error": "target"}, name)
             self.assertEqual(calls, [])
 
+    def test_a_datastore_gives_the_space_its_server_reports_as_available(self):
+        listing = "Volid Format Type Size VMID\nPBS-Cloud:backup/ct/101/2026-10-03T15:07:31Z pbs-ct backup 305253918 101\n"
+        head = "Name Type Status Total (KiB) Used (KiB) Available (KiB) %\n"
+        status = (["pvesm", "status", "--storage", "PBS-Cloud"], head + "PBS-Cloud pbs active 65739288 2631400 59736116 4.00%\n")
+        result, _ = self.contents("PBS-Cloud", [(["pvesm", "list"], listing), status])
+        self.assertEqual(result["available"], 59736116 * 1024)
+        # Without that reading the backups are still listed.
+        for outputs in ([], [(status[0], head + "PBS-Cloud pbs inactive 0 0 0 0.00%\n")]):
+            result, _ = self.contents("PBS-Cloud", [(["pvesm", "list"], listing), *outputs])
+            self.assertEqual(result["guests"][0]["backups"], 1)
+            self.assertNotIn("available", result)
+
     def test_a_listing_that_fails_says_so(self):
         result, _ = self.contents("PBS-Cloud", [])
         self.assertEqual(result, {"error": "unavailable"})

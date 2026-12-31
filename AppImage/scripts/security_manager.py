@@ -242,6 +242,25 @@ def get_firewall_backend(read=None, exists=os.path.exists,
     return result
 
 
+def _firewall_switch(path, default):
+    """The `enable` option of a firewall file. Proxmox takes its own default when
+    it is not written: off for the datacenter, on for the node."""
+    section = ""
+    try:
+        with open(path, 'r') as f:
+            for line in f:
+                line = line.strip()
+                if line.startswith("["):
+                    section = line.upper()
+                elif section == "[OPTIONS]":
+                    match = re.match(r"enable:\s*(\d+)", line, re.IGNORECASE)
+                    if match:
+                        return int(match.group(1)) != 0
+    except (OSError, UnicodeDecodeError):
+        pass
+    return default
+
+
 def get_firewall_status():
     """
     Get the overall Proxmox firewall status.
@@ -271,35 +290,8 @@ def get_firewall_status():
         rc2, _, _ = _run_cmd(["systemctl", "cat", "pve-firewall"])
         result["pve_firewall_installed"] = rc2 == 0
 
-    # Parse cluster firewall config
-    if os.path.isfile(CLUSTER_FW):
-        try:
-            with open(CLUSTER_FW, 'r') as f:
-                content = f.read()
-            # Check if firewall is enabled at cluster level
-            for line in content.splitlines():
-                line = line.strip()
-                if line.lower().startswith("enable:"):
-                    val = line.split(":", 1)[1].strip()
-                    result["cluster_fw_enabled"] = val == "1"
-                    break
-        except Exception:
-            pass
-
-    # Parse host firewall config
-    host_fw = os.path.join(HOST_FW_DIR, "host.fw")
-    if os.path.isfile(host_fw):
-        try:
-            with open(host_fw, 'r') as f:
-                content = f.read()
-            for line in content.splitlines():
-                line = line.strip()
-                if line.lower().startswith("enable:"):
-                    val = line.split(":", 1)[1].strip()
-                    result["host_fw_enabled"] = val == "1"
-                    break
-        except Exception:
-            pass
+    result["cluster_fw_enabled"] = _firewall_switch(CLUSTER_FW, False)
+    result["host_fw_enabled"] = _firewall_switch(os.path.join(HOST_FW_DIR, "host.fw"), True)
 
     if result["pve_firewall_installed"]:
         backend = get_firewall_backend()

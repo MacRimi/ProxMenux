@@ -435,7 +435,10 @@
     "otherContent": "Autre contenu",
     "empty": "Ce stockage ne contient encore rien.",
     "thinNote": "Les disques affichent l'espace qu'ils occupent réellement par rapport à l'espace qui leur est alloué ; un thin pool se remplit à mesure que l'espace occupé augmente. Proxmox ne fournit pas cette mesure pour les disques des VM et LXC arrêtés, qui affichent l'espace alloué.",
-    "pbsNote": "La taille des sauvegardes est calculée avant déduplication : sur le serveur de sauvegarde, elles occupent moins d'espace.",
+    "datastoreUsed": "Espace utilisé dans le datastore",
+    "datastoreAvailable": "Espace disponible dans le datastore",
+    "logicalSize": "Taille logique",
+    "pbsNote": "La taille logique est calculée avant déduplication. Les sauvegardes partagent des données : la somme de leurs tailles peut dépasser l'espace qu'elles occupent dans le datastore, et même sa capacité.",
     "allocated": "alloués",
     "cleanup": {
       "title": "Libérer de l’espace",
@@ -4148,6 +4151,7 @@
       "rulesOne": "{count} règle",
       "backendUnusableTitle": "Le pare-feu ne peut pas appliquer de règles avec ce noyau",
       "backendUnusableDescription": "Le pare-feu applique ses règles avec la variante héritée de {tools}, que le noyau en cours d'exécution ne prend pas en charge. Les règles sont enregistrées mais ne sont pas appliquées. Installez proxmox-firewall et activez nftables dans les options du pare-feu hôte, ou remplacez les alternatives iptables, ip6tables et ebtables par leurs variantes -nft.",
+      "hostNeedsCluster": "Activé, mais ses règles ne sont pas appliquées tant que le pare-feu du cluster est désactivé.",
       "enabledNotApplied": "Activé, mais aucune règle n'est appliquée avec ce noyau."
     },
     "fail2ban": {
@@ -7720,7 +7724,7 @@
           "title": "Vérification des sauvegardes",
           "rationale": "Le résultat de vérification que Proxmox Backup Server enregistre pour la copie la plus récente de chaque invité, et si une copie antérieure du même invité a été vérifiée. La vérification relit une copie stockée ; ce n'est pas une restauration.",
           "summary": {
-            "allVerified": "La copie la plus récente des {total} invités a été vérifiée intègre",
+            "allVerified": "{total} des {total} copies les plus récentes ont été vérifiées intègres",
             "failed": "{failed} copies les plus récentes ont échoué à la vérification, sur {total} examinées",
             "notVerified": "{pending} des {total} copies les plus récentes n'ont pas été vérifiées",
             "evaluationFailed": "L'état de vérification n'a pas pu être lu"

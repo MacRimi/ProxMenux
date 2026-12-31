@@ -435,7 +435,10 @@
     "otherContent": "Weitere Inhalte",
     "empty": "Dieser Speicher enthält noch nichts.",
     "thinNote": "Festplatten zeigen den tatsächlich belegten Platz im Verhältnis zum zugewiesenen Platz; ein Thin-Pool füllt sich, während der belegte Platz wächst. Für Festplatten angehaltener VMs und LXC liefert Proxmox diesen Wert nicht; sie zeigen den zugewiesenen Platz.",
-    "pbsNote": "Backup-Größen gelten vor der Deduplizierung: Der Platz, den sie auf dem Backup-Server beanspruchen, ist kleiner.",
+    "datastoreUsed": "Im Datastore belegt",
+    "datastoreAvailable": "Im Datastore verfügbar",
+    "logicalSize": "Logische Größe",
+    "pbsNote": "Die logische Größe gilt vor der Deduplizierung. Backups teilen sich Daten, daher kann die Summe ihrer Größen den im Datastore belegten Platz und sogar dessen Kapazität übersteigen.",
     "allocated": "zugewiesen",
     "cleanup": {
       "title": "Speicherplatz freigeben",
@@ -4148,6 +4151,7 @@
       "rulesOne": "{count} Regel",
       "backendUnusableTitle": "Die Firewall kann mit diesem Kernel keine Regeln anwenden",
       "backendUnusableDescription": "Die Firewall wendet ihre Regeln mit der Legacy-Variante von {tools} an, die der laufende Kernel nicht unterstützt. Regeln werden gespeichert, aber nicht angewendet. Installieren Sie proxmox-firewall und aktivieren Sie nftables in den Host-Firewall-Optionen oder wechseln Sie die Alternativen iptables, ip6tables und ebtables zu ihren -nft-Varianten.",
+      "hostNeedsCluster": "Aktiviert, aber seine Regeln werden nicht angewendet, solange die Cluster-Firewall deaktiviert ist.",
       "enabledNotApplied": "Aktiviert, aber bei diesem Kernel werden keine Regeln angewendet."
     },
     "fail2ban": {
@@ -7720,7 +7724,7 @@
           "title": "Sicherungsprüfung",
           "rationale": "Das Prüfergebnis, das Proxmox Backup Server für die neueste Kopie jedes Gasts festhält, und ob eine frühere Kopie desselben Gasts geprüft wurde. Die Prüfung liest eine gespeicherte Kopie zurück; sie ist keine Wiederherstellung.",
           "summary": {
-            "allVerified": "Die neueste Kopie aller {total} Gäste wurde als unversehrt geprüft",
+            "allVerified": "{total} von {total} neuesten Kopien wurden als unversehrt geprüft",
             "failed": "{failed} neueste Kopien bestanden die Prüfung nicht, von {total} untersuchten",
             "notVerified": "{pending} von {total} neuesten Kopien wurden nicht geprüft",
             "evaluationFailed": "Der Prüfstatus war nicht lesbar"

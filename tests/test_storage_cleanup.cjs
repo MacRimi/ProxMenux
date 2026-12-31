@@ -137,5 +137,58 @@ async function exercise(scenario) {
   assert.match(result, expected[scenario])
 }
 
+// The sizes of a backup server are logical: its own usage is shown beside them.
+async function usage(type) {
+  const code = ts.transpileModule(fs.readFileSync(path.join(__dirname, '../AppImage/components/storage-usage.tsx'), 'utf8'), {
+    compilerOptions: { jsx: ts.JsxEmit.React, target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.CommonJS },
+  }).outputText
+  const slots = []
+  let index, buttons
+  const state = initial => {
+    const i = index++
+    if (i === slots.length) slots.push(initial)
+    return [slots[i], value => { slots[i] = typeof value === 'function' ? value(slots[i]) : value }]
+  }
+  const React = {
+    useState: state, useRef: current => state({ current })[0], useEffect() {},
+    createElement(tag, props, ...children) {
+      const text = children.flat(Infinity).filter(x => x !== false && x != null).join(' ')
+      if (tag === 'button') buttons[text.split('.').pop().trim()] = props
+      return text
+    },
+  }
+  const ui = new Proxy({}, { get: (_, name) => name === 'Button' ? 'button' : 'i' })
+  const dependencies = {
+    react: React, 'lucide-react': ui, './ui/button': ui, './ui/dialog': ui, './ui/progress': ui, './storage-cleanup': ui,
+    '../lib/utils': { formatBytes: n => n / 1024 ** 3 + 'G' }, '../lib/i18n/provider': { useT: () => key => key },
+    '../lib/access': { useAccess: () => ({ capabilities: { admin: true } }) },
+    '../lib/api-config': { async fetchApi(url) {
+      if (url === '/api/proxmox-storage') return { storage: [{ name: 'copies', type, status: 'active', total: 2000, used: 1200, available: 800 }] }
+      if (url === '/api/storage/contents/copies') return { content: {}, available: type === 'pbs' ? 700 * 1024 ** 3 : undefined, guests: [{ vmid: 101, name: 'demo', type: 'lxc', disks: 0,
+        allocated: 0, used: null, snapshots: null, backups: 9, backup_bytes: 2730 * 1024 ** 3 }] }
+      return {}
+    } },
+  }
+  const component = {}
+  new Function('exports', 'require', 'React', code)(component, id => dependencies[id], React)
+  const render = () => { index = 0; buttons = {}; return component.StorageUsage({}) }
+  render()
+  buttons.open.onClick()
+  await new Promise(setImmediate)
+  render()
+  buttons.copies.onClick()
+  await new Promise(setImmediate)
+  const screen = render().replaceAll('storageAnalysis.', '')
+  assert.match(screen, /1200G +\/ +2000G/)
+  assert.match(screen, /2730G/)
+  if (type === 'pbs') {
+    assert.match(screen, /datastoreUsed.*datastoreAvailable +700G.*pbsNote.*logicalSize/)
+  } else {
+    assert.match(screen, /used.*backups/)
+    assert.doesNotMatch(screen, /datastore|logicalSize|pbsNote/)
+  }
+}
+
+Promise.all(['pbs', 'nfs'].map(usage)).catch(error => { console.error(error); process.exitCode = 1 })
 Promise.all(['success', 'partial', 'none', 'edit', 'cancel', 'journal', 'incomplete', 'locked-preview', 'locked-confirm', 'stale', 'lost'].map(exercise))
   .then(() => console.log('PASS storage cleanup availability, single-use confirmation, locks, skipped actions and lost replies'))
