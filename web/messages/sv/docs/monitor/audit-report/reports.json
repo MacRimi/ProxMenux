@@ -1,11 +1,11 @@
 {
   "meta": {
     "title": "Rapporter och jämförelser | Granskning och rapporter",
-    "description": "De sex dokumenten i Granskning och rapporter, hur de skrivs ut eller sparas som PDF och hur körningar jämförs med en referenskörning."
+    "description": "De sju dokumenten i Granskning och rapporter, hur de skrivs ut eller sparas som PDF och hur körningar jämförs med en referenskörning."
   },
   "header": {
     "title": "Rapporter och jämförelser",
-    "description": "Sex dokument för olika frågor och jämförelse av varje körning med en referenskörning.",
+    "description": "Sju dokument för olika frågor och jämförelse av varje körning med en referenskörning.",
     "section": "Granskning och rapporter"
   },
   "sections": [
@@ -14,7 +14,7 @@
       "blocks": [
         {
           "calloutInfo": {
-            "title": "Sex dokument, inte sex stilar",
+            "title": "Välj en rapport",
             "body": "Motorn väljer kontroller och avsnitt innan dokumentet skapas. En snabbdiagnos är inte en fullständig granskning med färre sidor, och en inventering visar inga bedömningsresultat. Exempeldokumenten nedan använder fiktiva data."
           }
         }
@@ -22,7 +22,7 @@
     },
     {
       "id": "documents",
-      "title": "De sex dokumenten",
+      "title": "De sju dokumenten",
       "blocks": [
         {
           "downloads": {
@@ -66,6 +66,20 @@
                   {
                     "label": "Innehåll",
                     "value": "Identitet; kluster; CPU och minne; moderkort, BIOS och styrenheter; nätverk; lagring; virtuella maskiner och LXC; passthrough; applikationer och delar som hanteras av ProxMenux."
+                  }
+                ]
+              },
+              {
+                "title": "Granskning av VM och LXC",
+                "body": "Inställningar för VM och LXC. Interna kontroller gäller bara de maskiner som valts för den här körningen.",
+                "facts": [
+                  {
+                    "label": "kontroller",
+                    "value": "Konfiguration på noden och valfria kontroller i de valda maskinerna."
+                  },
+                  {
+                    "label": "Innehåll",
+                    "value": "Resultat, omfattning och underlag."
                   }
                 ]
               },
@@ -221,6 +235,9 @@
               ]
             ]
           }
+        },
+        {
+          "p": "Välj den virtuella maskinen vid båda granskningarna. Jämförelsen visar tillagda, borttagna och ändrade inställningar för lagring, enheter, nätverksgränssnitt, resurser och start. Värden, väntande ändringar och ögonblicksbilder utelämnas. Om värden eller QEMU-processen startas om behöver du välja en ny referensgranskning."
         },
         {
           "calloutWarning": {

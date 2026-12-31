@@ -10,9 +10,11 @@ the previous choice.
 from __future__ import annotations
 
 import argparse
+import json
 import os
 from pathlib import Path
 import re
+import shlex
 import subprocess
 import sys
 
@@ -101,8 +103,9 @@ def add_device(vmid, path):
         f'path={path},gid={info.st_gid},mode=0660')
 
 
-def configure(vmid, acceleration, render_device, gfx_override, previous=None):
-    """Give the stopped container what the new choice needs."""
+def configure(vmid, acceleration, render_device, gfx_override, previous=None, nvidia=None):
+    """Give the stopped container what the new choice needs. `nvidia` is the
+    NVIDIA device of its record, with the cards the user took out."""
     ram = memory(acceleration, int(settings(vmid).get('memory') or 0), previous)
     strip_gpu(vmid)
     if acceleration in ('openvino', 'rocm'):
@@ -121,7 +124,8 @@ def configure(vmid, acceleration, render_device, gfx_override, previous=None):
         run('bash', '-c', f'set -e; SCRIPT_DIR="{ENGINE}"; source "$SCRIPT_DIR/oci_ui.sh"; '
             'die() { msg_error "$*"; exit 1; }; oci_log() { :; }; '
             'source "$SCRIPT_DIR/oci_nvidia_setup.sh"; source "$SCRIPT_DIR/oci_immich_ml.sh"; '
-            f'configure_immich_nvidia {int(vmid)} {NVIDIA_CAPABILITIES}')
+            f'configure_immich_nvidia {int(vmid)} {NVIDIA_CAPABILITIES} '
+            + shlex.quote(json.dumps(nvidia) if nvidia else ''))
     run('pct', 'set', str(vmid), '--memory', str(ram))
     values = settings(vmid)
     limited = 'cpulimit' in values and 'cores' not in values
@@ -215,6 +219,13 @@ def chosen(record):
     return saved.get('acceleration', 'cpu'), saved.get('render_device'), saved.get('gfx_override')
 
 
+def nvidia_device(record):
+    """The NVIDIA device of a record, which keeps the cards taken out of the
+    container in Proxmox; None when it has none."""
+    return next((device for device in record['deployment'].get('devices') or []
+                 if device.get('kind') == 'nvidia-runtime'), None)
+
+
 def stop(vmid):
     try:
         run('pct', 'shutdown', str(vmid), '--timeout', '60')
@@ -222,13 +233,17 @@ def stop(vmid):
         run('pct', 'stop', str(vmid))
 
 
-def apply(root, primary_id, vmid, images, acceleration, render_device, gfx_override):
-    """Give the stopped container and the records one choice."""
-    configure(vmid, acceleration, render_device, gfx_override, chosen(instances.read(root, vmid))[0])
+def apply(root, primary_id, vmid, images, acceleration, render_device, gfx_override, nvidia=None):
+    """Give the stopped container and the records one choice. A new one gets
+    every NVIDIA card; `nvidia` is the device of a choice that is put back."""
+    configure(vmid, acceleration, render_device, gfx_override, chosen(instances.read(root, vmid))[0], nvidia)
     ram = int(settings(vmid).get('memory') or 0) or None
     learning = instances.read(root, vmid)
     learning['template']['container_contract']['image']['reference'] = images[acceleration]
     learning['deployment']['machine_learning'] = recorded(learning, acceleration, render_device, gfx_override, ram)
+    if learning['deployment'].get('devices') or nvidia:
+        learning['deployment']['devices'] = [device for device in learning['deployment'].get('devices') or []
+                                             if device.get('kind') != 'nvidia-runtime'] + ([nvidia] if nvidia else [])
     declare(learning, acceleration, gfx_override, ram)
     instances.write(instances.location(root, vmid), learning)
     primary = instances.read(root, primary_id)
@@ -282,6 +297,7 @@ def change(root, primary_id, acceleration, render_device=None, gfx_override=None
             oci_instance_reconcile.refuse_pending(record['vmid'])
         for record in found.values():
             oci_stack_modify.adopt(root, record['vmid'])
+        previous = (*previous, nvidia_device(instances.read(root, vmid)))
         was_running = oci_stack_modify.is_running(vmid)
         try:
             if was_running:

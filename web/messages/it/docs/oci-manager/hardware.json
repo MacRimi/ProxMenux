@@ -328,6 +328,9 @@
         },
         {
           "p": "Passare solo <code>/dev/nvidia0</code> non è sufficiente. I componenti user-space del driver caricato sono montati in sola lettura e <code>nvidia-smi</code> poi funziona all'interno del LXC per confrontare GPU, UUID, PCI bus e versione con l'inventario host."
+        },
+        {
+          "p": "Su un host con più schede NVIDIA, un'applicazione le riceve tutte. Per toglierne una, rimuovi il suo dispositivo <code>/dev/nvidiaN</code> dalle risorse dell'LXC in Proxmox VE e riavvia il container. Gli aggiornamenti, Modifica e i cambi di driver mantengono questa scelta, e la scheda può essere assegnata a una VM."
         }
       ]
     },

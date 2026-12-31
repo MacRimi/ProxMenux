@@ -269,7 +269,7 @@ def ups_paths(item: dict[str, Any], advanced: bool, ui, attached) -> list[str]:
         chosen = ui.checklist(translate("UPS monitored by the NUT server"),
                               [(row["path"], row["name"]) for row in found], [row["path"] for row in found])
         if not chosen:
-            raise UserCancelled(translate("Choose at least one UPS"))
+            raise AnswerError(translate("Choose at least one UPS"))
         return list(chosen)
     from .extra_devices import choose_usb_device
     return [choose_usb_device(ui, translate(item["path_prompt"]), item.get("host_path_default") or None, attached)]
@@ -2025,7 +2025,7 @@ def _run_remote_install(
             shutil.copy2(project_root / 'remote' / 'oci_installation_state.py', temporary / 'oci_installation_state.py')
             shutil.copy2(project_root / 'remote' / 'oci_instances.py', temporary / 'oci_instances.py')
             shutil.copy2(project_root / 'remote' / 'oci_image_mountpoints.py', temporary / 'oci_image_mountpoints.py')
-            for helper in ('oci_layer_paths.py', 'oci_rootfs_carry.py', 'oci_volume_files.py', 'oci_layer_cache.py', 'oci_zfs_recovery.py', 'oci_native_reads.py', 'oci_native_reads.pl', 'oci_carried_record.py', 'oci_compose_jobs.py', 'oci_stack_public_routes.py', 'oci_ui.sh', 'oci_ui.py', 'oci_native_import.py', 'oci_description.py', 'oci_console.py', 'oci_native_stack.py', 'oci_native_stack.sh', 'oci_remove.py', 'oci_extra_network.py', 'oci_instance_transaction.py', 'oci_managed_volumes.py', 'oci_network_files.py', 'oci_rootfs_paths.py', 'oci_uncaught_log.py', 'oci_halt_relay.py', 'oci_operation_notice.py', 'oci_host_mounts.py', 'oci_mount_idmap.py', 'oci_nested_mounts.py', 'oci_usb_passthrough.py', 'oci_acl_snapshot.py', 'oci_nut_config.py', 'oci_mount_lock.py', 'oci_work_backup.py', 'oci_stack_adapters.py', 'oci_runtime_settings.py', 'oci_gpu_devices.py', 'oci_accelerators.py', 'oci_nvidia_runtime.py', 'oci_nvidia_refresh.py', 'oci_nvidia_dynamic.py', 'oci_update_current.py', 'oci_resource_modify.py', 'oci_native_modify.py', 'oci_stack_replay.py', 'oci_stack_plan.py', 'oci_stack_transaction.py', 'oci_stack_native.py', 'oci_stack_modify.py', 'oci_instance_reconcile.py', 'oci_image_cache.py', 'oci_image_names.py', 'lxc_hardware.py', 'lxc_nvidia_setup.sh', 'nvidia_lxc_mount_lab.sh', 'oci_nvidia_setup.sh', 'oci_immich_ml.sh', 'oci_rocm_check.py'):
+            for helper in ('oci_layer_paths.py', 'oci_rootfs_carry.py', 'oci_volume_files.py', 'oci_layer_cache.py', 'oci_zfs_recovery.py', 'oci_native_reads.py', 'oci_native_reads.pl', 'oci_carried_record.py', 'oci_compose_jobs.py', 'oci_stack_public_routes.py', 'oci_ui.sh', 'oci_ui.py', 'oci_native_import.py', 'oci_description.py', 'oci_console.py', 'oci_native_stack.py', 'oci_native_stack.sh', 'oci_remove.py', 'oci_extra_network.py', 'oci_instance_transaction.py', 'oci_managed_volumes.py', 'oci_network_files.py', 'oci_rootfs_paths.py', 'oci_uncaught_log.py', 'oci_halt_relay.py', 'oci_operation_notice.py', 'oci_host_mounts.py', 'oci_mount_idmap.py', 'oci_nested_mounts.py', 'oci_usb_passthrough.py', 'oci_acl_snapshot.py', 'oci_nut_config.py', 'oci_mount_lock.py', 'oci_work_backup.py', 'oci_stack_adapters.py', 'oci_database_upgrade.py', 'oci_copy_progress.py', 'oci_runtime_settings.py', 'oci_gpu_devices.py', 'oci_accelerators.py', 'oci_nvidia_runtime.py', 'oci_nvidia_refresh.py', 'oci_nvidia_dynamic.py', 'oci_update_current.py', 'oci_resource_modify.py', 'oci_native_modify.py', 'oci_stack_replay.py', 'oci_stack_plan.py', 'oci_stack_transaction.py', 'oci_stack_native.py', 'oci_stack_modify.py', 'oci_instance_reconcile.py', 'oci_image_cache.py', 'oci_image_names.py', 'lxc_hardware.py', 'lxc_nvidia_setup.sh', 'nvidia_lxc_mount_lab.sh', 'oci_nvidia_setup.sh', 'oci_immich_ml.sh', 'oci_rocm_check.py'):
                 shutil.copy2(project_root / 'remote' / helper, temporary / helper)
             if deployment_kind in stack_installers:
                 shutil.copy2(project_root / "remote" / "oci_stack_vmids.py", temporary / "oci_stack_vmids.py")
@@ -2064,7 +2064,7 @@ def _run_remote_install(
             archive.add(project_root / 'remote' / 'haos_healthcheck.py', arcname='haos_healthcheck.py')
             archive.add(project_root / 'remote' / 'oci_installation_state.py', arcname='oci_installation_state.py')
             archive.add(project_root / 'remote' / 'oci_instances.py', arcname='oci_instances.py')
-            for helper in ('oci_layer_paths.py', 'oci_rootfs_carry.py', 'oci_volume_files.py', 'oci_layer_cache.py', 'oci_zfs_recovery.py', 'oci_native_reads.py', 'oci_native_reads.pl', 'oci_carried_record.py', 'oci_compose_jobs.py', 'oci_stack_public_routes.py', 'oci_ui.sh', 'oci_ui.py', 'oci_native_import.py', 'oci_description.py', 'oci_console.py', 'oci_native_stack.py', 'oci_native_stack.sh', 'oci_remove.py', 'oci_extra_network.py', 'oci_instance_transaction.py', 'oci_managed_volumes.py', 'oci_network_files.py', 'oci_rootfs_paths.py', 'oci_uncaught_log.py', 'oci_halt_relay.py', 'oci_operation_notice.py', 'oci_image_mountpoints.py', 'oci_host_mounts.py', 'oci_mount_idmap.py', 'oci_nested_mounts.py', 'oci_usb_passthrough.py', 'oci_acl_snapshot.py', 'oci_nut_config.py', 'oci_mount_lock.py', 'oci_work_backup.py', 'oci_stack_adapters.py', 'oci_runtime_settings.py', 'oci_gpu_devices.py', 'oci_accelerators.py', 'oci_nvidia_runtime.py', 'oci_nvidia_refresh.py', 'oci_nvidia_dynamic.py', 'oci_update_current.py', 'oci_resource_modify.py', 'oci_native_modify.py', 'oci_stack_replay.py', 'oci_stack_plan.py', 'oci_stack_transaction.py', 'oci_stack_native.py', 'oci_stack_modify.py', 'oci_instance_reconcile.py', 'oci_image_cache.py', 'oci_image_names.py', 'lxc_hardware.py', 'lxc_nvidia_setup.sh', 'nvidia_lxc_mount_lab.sh', 'oci_nvidia_setup.sh', 'oci_immich_ml.sh', 'oci_rocm_check.py'):
+            for helper in ('oci_layer_paths.py', 'oci_rootfs_carry.py', 'oci_volume_files.py', 'oci_layer_cache.py', 'oci_zfs_recovery.py', 'oci_native_reads.py', 'oci_native_reads.pl', 'oci_carried_record.py', 'oci_compose_jobs.py', 'oci_stack_public_routes.py', 'oci_ui.sh', 'oci_ui.py', 'oci_native_import.py', 'oci_description.py', 'oci_console.py', 'oci_native_stack.py', 'oci_native_stack.sh', 'oci_remove.py', 'oci_extra_network.py', 'oci_instance_transaction.py', 'oci_managed_volumes.py', 'oci_network_files.py', 'oci_rootfs_paths.py', 'oci_uncaught_log.py', 'oci_halt_relay.py', 'oci_operation_notice.py', 'oci_image_mountpoints.py', 'oci_host_mounts.py', 'oci_mount_idmap.py', 'oci_nested_mounts.py', 'oci_usb_passthrough.py', 'oci_acl_snapshot.py', 'oci_nut_config.py', 'oci_mount_lock.py', 'oci_work_backup.py', 'oci_stack_adapters.py', 'oci_database_upgrade.py', 'oci_copy_progress.py', 'oci_runtime_settings.py', 'oci_gpu_devices.py', 'oci_accelerators.py', 'oci_nvidia_runtime.py', 'oci_nvidia_refresh.py', 'oci_nvidia_dynamic.py', 'oci_update_current.py', 'oci_resource_modify.py', 'oci_native_modify.py', 'oci_stack_replay.py', 'oci_stack_plan.py', 'oci_stack_transaction.py', 'oci_stack_native.py', 'oci_stack_modify.py', 'oci_instance_reconcile.py', 'oci_image_cache.py', 'oci_image_names.py', 'lxc_hardware.py', 'lxc_nvidia_setup.sh', 'nvidia_lxc_mount_lab.sh', 'oci_nvidia_setup.sh', 'oci_immich_ml.sh', 'oci_rocm_check.py'):
                 archive.add(project_root / 'remote' / helper, arcname=helper)
             if deployment_kind in stack_installers:
                 archive.add(project_root / "remote" / "oci_stack_vmids.py", arcname="oci_stack_vmids.py")
@@ -2169,9 +2169,11 @@ _observed_exits = ContextVar("installer_exits", default=None)
 
 
 @contextmanager
-def observe_installer_exits():
+def observe_installer_exits(interruptions: list | None = None):
+    """The signals received while the installer runs are added to
+    `interruptions`, also when it finishes in spite of them."""
     exits = []
-    token = _observed_exits.set(exits)
+    token = _observed_exits.set((exits, [] if interruptions is None else interruptions))
     try:
         yield exits
     finally:
@@ -2212,9 +2214,10 @@ def _stream_process(command: list[str], standard_input: bytes | None = None) -> 
     try:
         result = _relay_process(process, standard_input)
         return_code = process.wait()
-        exits = _observed_exits.get()
-        if exits is not None:
-            exits.append(return_code)
+        observed = _observed_exits.get()
+        if observed is not None:
+            observed[0].append(return_code)
+            observed[1].extend(interrupted)
     finally:
         for number, handler in previous.items():
             signal.signal(number, handler)
@@ -2460,21 +2463,46 @@ def confirm_experimental_rocm(ui) -> bool:
         + "\n\n" + translate("Use the GPU with ROCm anyway?"), False)
 
 
-def configure_acceleration(installer_profile, environment, unprivileged, ui, mode=ADVANCED_MODE):
+def drm_nodes(request: dict[str, Any], found: dict[str, Any]) -> list[str]:
+    """The render nodes of the host a request accepts, by the vendor of their
+    GPU or by what the GPU of a SoC can do."""
+    if request.get("gpu_capability"):
+        return _soc_nodes(request, found)
+    return [node for vendor_id, vendor in (("0x8086", "intel"), ("0x1002", "amd"))
+            if vendor_id in request.get("drm_vendor_ids", []) for node in found[vendor]]
+
+
+def choose_render_nodes(item, available, attached_nodes, found, ui) -> list[str]:
+    """The GPUs an application gets, chosen among those of the host: the ones
+    it has now, or all of them when it has none."""
+    names = host.drm_gpu_labels(available)
+    options = ReadableTags((node, names.get(node) or ("Intel" if node in found["intel"] else "AMD"))
+                           for node in available)
+    chosen = ui.checklist(translate(item["path_prompt"]), options,
+                          [node for node in available if node in attached_nodes] or available)
+    if not chosen:
+        raise AnswerError(translate("Choose at least one GPU"))
+    return chosen
+
+
+def configure_acceleration(installer_profile, environment, unprivileged, ui, mode=ADVANCED_MODE,
+                           found=None, attached_nodes=()):
+    """The devices and variables of the acceleration the user chooses. A
+    container that already exists passes the GPUs of the host it was compared
+    with and the render nodes it has, which are the ones proposed."""
     advanced = mode != DEFAULT_MODE
     devices: list[dict[str, Any]] = []
     selected_hardware_profile: str | None = None
     selected_profile: dict[str, Any] | None = None
     profile_device_requests: list[dict[str, Any]] = []
     post_start_configurations: list[dict[str, Any]] = []
-    found: dict[str, Any] | None = None
     hardware = installer_profile.get("hardware_acceleration")
     if hardware:
         profiles = hardware.get("profiles", [])
         default_profile = hardware.get("default", profiles[0]["id"] if profiles else None)
         # Only what this host can run is offered; the profile already in use
         # stays in the list so a recreation never loses it.
-        found = host.gpus()
+        found = host.gpus() if found is None else found
         # A recipe can ask to come with the GPU of the host already chosen,
         # the first of its list the host can run, instead of the CPU.
         for wanted in hardware.get("preselect_detected", []):
@@ -2612,22 +2640,22 @@ def configure_acceleration(installer_profile, environment, unprivileged, ui, mod
             # renderD128 is not always it on a host with two GPUs.
             if found is None and (item.get("drm_vendor_ids") or item.get("gpu_capability")):
                 found = host.gpus()
-            nodes = [node for vendor_id, vendor in (("0x8086", "intel"), ("0x1002", "amd"))
-                     if vendor_id in item.get("drm_vendor_ids", []) for node in found[vendor]]
-            if item.get("gpu_capability"):
-                nodes = _soc_nodes(item, found)
+            nodes = drm_nodes(item, found) if found else []
+            if str(item.get("host_path_default", "")).startswith("/dev/dri/renderD"):
+                current = next((node for node in attached_nodes if node in nodes or not nodes), None)
+                if current:
+                    item = {**item, "host_path_default": current}
             if nodes and item["host_path_default"] not in nodes:
                 item = {**item, "host_path_default": nodes[0]}
             from .extra_devices import by_identity, choose_usb_device, device_node
             attached = {device_node(device) for device in devices}
             if item.get("select_render_nodes"):
                 available = sorted(set(nodes) - attached)
-                host_paths = available
-                if advanced and len(available) > 1:
-                    host_paths = ui.checklist(translate(item["path_prompt"]),
-                                              [(node, node) for node in available], available)
-                if not host_paths:
-                    raise UserCancelled(translate("Acceleration configuration cancelled"))
+                if not available:
+                    raise ValueError(translate("No Intel or AMD GPU was found on this host. Choose another "
+                                               "acceleration option."))
+                host_paths = (choose_render_nodes(item, available, attached_nodes, found, ui)
+                              if advanced and len(available) > 1 else available)
                 if not set(host_paths) <= set(available):
                     raise InstallError(translate("Invalid acceleration profile"))
             elif item.get("purpose") == "ups":

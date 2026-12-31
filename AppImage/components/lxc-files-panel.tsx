@@ -1,16 +1,16 @@
 "use client"
 
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react"
-import { ChevronDown, ChevronUp, Download, FolderOpen, Pause, Play, RefreshCw, X } from "lucide-react"
+import { ArrowLeft, ArrowRight, ChevronDown, ChevronUp, Download, FolderOpen, Pause, Play, RefreshCw, X } from "lucide-react"
 import { useT } from "@/lib/i18n/provider"
 import { fetchApi } from "../lib/api-config"
-import { configLines, copyChanges, copyMatches, keepTabs, replaceInCopy, previewPrefix, previewTone, searchPreview, stepMatch, type FileTabs } from "../lib/lxc-file-search"
+import { folderPath, configLines, copyChanges, copyMatches, keepTabs, replaceInCopy, previewPrefix, previewTone, searchPreview, stepMatch, type FileTabs } from "../lib/lxc-file-search"
 import { OptionSelect } from "./option-select"
 import { Button } from "./ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "./ui/dialog"
 import { PbsInstance, PbsPreview } from "./lxc-pbs-preview"
 import { Input } from "./ui/input"
-import { journalExport } from "../lib/lxc-file-search"
+import { closedFolder, journalExport, visitFolder, type FolderTrail } from "../lib/lxc-file-search"
 
 type GuestFile = { key: string, path: string }
 type Listing = { instance: string, files: GuestFile[], configEditor?: boolean, created?: number }
@@ -75,6 +75,34 @@ async function configRequest<T>(endpoint: string, body: string, request: AbortCo
   }
 }
 
+function FolderLocation({ root, folder, busy, onOpen }: {
+  root: "/etc" | "/var/log", folder: string, busy: boolean, onOpen: (path: string) => void
+}) {
+  const t = useT()
+  const [value, setValue] = useState(folder)
+  const target = folderPath(root, value)
+  return <form className="my-2 flex items-center gap-2" onSubmit={event => {
+    event.preventDefault()
+    if (!busy && target && target !== folder) onOpen(target)
+  }}>
+    <Input className="h-8 min-w-0 font-mono text-xs" autoComplete="off" spellCheck={false}
+      aria-label={t("vmLxc.files.folderPath", { root })} placeholder={root} aria-invalid={!target}
+      disabled={busy} value={value} onChange={event => setValue(event.target.value)} />
+    <Button size="sm" type="submit" variant="outline" disabled={busy || !target || target === folder}>
+      {t("vmLxc.files.openFolder")}
+    </Button>
+  </form>
+}
+
+function saveLocal(contents: string, mime: string, filename: string) {
+  const blob = new Blob([contents], { type: `${mime};charset=utf-8` })
+  const link = document.createElement("a")
+  link.href = URL.createObjectURL(blob)
+  link.download = filename
+  link.click()
+  window.setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+}
+
 // Read a backup into a clean draft only. It never replaces the live revision
 // used by Save. Closing or editing the draft cancels an outstanding request.
 function ConfigHistory({ vmid, path, onLoad }: {
@@ -131,6 +159,18 @@ function ConfigHistory({ vmid, path, onLoad }: {
 type ConfigFile = { path: string, text: string, revision: string }
 type ConfigFolder = { name: string, directory: boolean }
 
+function FolderArrows({ trail, busy, onMove }: {
+  trail: FolderTrail, busy: boolean, onMove: (step: -1 | 1) => void
+}) {
+  const t = useT()
+  return <>
+    <Button size="sm" variant="outline" aria-label={t("vmLxc.files.backFolder")}
+      disabled={busy || !trail.back.length} onClick={() => onMove(-1)}><ArrowLeft className="h-4 w-4" /></Button>
+    <Button size="sm" variant="outline" aria-label={t("vmLxc.files.forwardFolder")}
+      disabled={busy || !trail.forward.length} onClick={() => onMove(1)}><ArrowRight className="h-4 w-4" /></Button>
+  </>
+}
+
 function FolderPane({ children, count }: { children: React.ReactNode, count: number }) {
   const t = useT()
   const pane = useRef<HTMLDetailsElement>(null)
@@ -156,18 +196,19 @@ function LogBrowser({ vmid, instance }: { vmid: number, instance: string }) {
   const endpoint = `/api/lxc/${vmid}/log-files`
   const [request, setRequest] = useState<{ path: string }>()
   const [listing, setListing] = useState<ConfigFolder[] | null>()
-  const [filter, setFilter] = useState("")
+  const [trail, setTrail] = useState(closedFolder)
+  const { path: folder, filter } = trail
   const [selected, setSelected] = useState("")
-  const folder = request?.path ?? ""
   const parts = ["var/log", ...folder.split("/").slice(3)]
   const entries = listing?.filter(entry => entry.name.toLowerCase().includes(filter.toLowerCase()))
   const path = folder + "/" + selected
 
-  function navigate(next: string) {
+  function navigate(target: string | -1 | 1) {
+    const next = visitFolder(trail, target)
     setSelected("")
     setListing(undefined)
-    if (next !== folder) setFilter("")
-    setRequest(next ? { path: next } : undefined)
+    setTrail(next)
+    setRequest(next.path ? { path: next.path } : undefined)
   }
 
   useEffect(() => {
@@ -196,6 +237,7 @@ function LogBrowser({ vmid, instance }: { vmid: number, instance: string }) {
       <DialogTitle className="pr-6">{t("vmLxc.files.browseLogs")}</DialogTitle>
       <DialogDescription>{t("vmLxc.files.logHint")}</DialogDescription>
       <div className="flex flex-wrap items-center gap-2">
+        <FolderArrows trail={trail} busy={listing === undefined} onMove={navigate} />
         {parts.map((part, i) => {
           const ancestor = "/" + parts.slice(0, i + 1).join("/")
           return ancestor === folder
@@ -208,10 +250,11 @@ function LogBrowser({ vmid, instance }: { vmid: number, instance: string }) {
           disabled={listing === undefined} onClick={() => navigate(folder)}><RefreshCw className="h-4 w-4" /></Button>
         <Input type="search" autoComplete="off" spellCheck={false} maxLength={128}
           className="h-8 sm:ml-auto sm:w-64" value={filter} onChange={event => {
-            setFilter(event.target.value)
+            setTrail({ ...trail, filter: event.target.value })
             if (!selected.toLowerCase().includes(event.target.value.toLowerCase())) setSelected("")
           }} aria-label={t("vmLxc.files.filterFolder")} placeholder={t("vmLxc.files.filterFolder")} />
       </div>
+      <FolderLocation key={"location:" + folder} root="/var/log" folder={folder} busy={listing === undefined} onOpen={navigate} />
       {listing === null ? <p role="alert" className="text-sm text-destructive">{t("vmLxc.files.error")}</p>
         : !entries ? <p role="status">{t("app.loading")}</p>
         : !entries.length ? <p role="status">{t(listing?.length ? "vmLxc.files.noMatches" : "vmLxc.files.empty")}</p>
@@ -236,8 +279,8 @@ function LogBrowser({ vmid, instance }: { vmid: number, instance: string }) {
 
 function ConfigBrowser({ vmid, instance }: { vmid: number, instance: string }) {
   const t = useT()
-  const [folder, setFolder] = useState("")
-  const [filter, setFilter] = useState("")
+  const [trail, setTrail] = useState(closedFolder)
+  const { path: folder, filter } = trail
   const [listing, setEntries] = useState<ConfigFolder[]>([])
   const query = filter.toLowerCase()
   const entries = listing.filter(entry => entry.name.toLowerCase().includes(query))
@@ -252,8 +295,9 @@ function ConfigBrowser({ vmid, instance }: { vmid: number, instance: string }) {
   const pending = useRef<AbortController | null>(null)
   useEffect(() => () => pending.current?.abort(), [])
 
-  async function load(path: string, directory: boolean) {
+  async function load(target: string | -1 | 1, directory: boolean) {
     if (pending.current) return
+    const path = typeof target === "string" ? target : visitFolder(trail, target).path
     setError(undefined)
     const existing = files.find(item => item.path === path)
     if (!directory && existing) {
@@ -269,8 +313,7 @@ function ConfigBrowser({ vmid, instance }: { vmid: number, instance: string }) {
         const { entries } = await configRequest<{ entries: ConfigFolder[] }>(endpoint, body, request)
         if (request.signal.aborted) return
         setEntries(entries.sort((a, b) => Number(b.directory) - Number(a.directory) || a.name.localeCompare(b.name)))
-        if (path !== folder) setFilter("")
-        setFolder(path)
+        setTrail(current => visitFolder(current, target))
       } else {
         const { text, revision } = await configRequest<ConfigFile>(endpoint, body, request)
         if (request.signal.aborted) return
@@ -293,7 +336,8 @@ function ConfigBrowser({ vmid, instance }: { vmid: number, instance: string }) {
       <Button size="sm" variant="outline" disabled={busy} aria-expanded={!!folder}
         onClick={() => {
           if (!folder) return void load("/etc", true)
-          setFolder("")
+          setTrail(closedFolder)
+          setEntries([])
           setError(undefined)
         }}>
         <FolderOpen className="mr-2 h-4 w-4" />{t("vmLxc.files.browse")}
@@ -306,6 +350,7 @@ function ConfigBrowser({ vmid, instance }: { vmid: number, instance: string }) {
   const browser = <div className="rounded border bg-card p-3">
         <p className="text-xs text-muted-foreground">{t("vmLxc.files.configHint")}</p>
         <div className="my-2 flex flex-wrap items-center gap-2">
+          <FolderArrows trail={trail} busy={busy} onMove={step => load(step, true)} />
           {folder !== "/etc" && <Button size="sm" variant="outline" disabled={busy}
             onClick={() => load(folder.slice(0, folder.lastIndexOf("/")), true)}>..</Button>}
           {parts.map((part, i) => {
@@ -319,9 +364,10 @@ function ConfigBrowser({ vmid, instance }: { vmid: number, instance: string }) {
           <Button size="sm" variant="outline" disabled={busy} aria-label={t("actions.refresh") + " " + folder}
             onClick={() => load(folder, true)}><RefreshCw className="h-4 w-4" /></Button>
           <Input type="search" autoComplete="off" spellCheck={false} maxLength={128}
-            className="h-8 sm:ml-auto sm:w-64" value={filter} onChange={event => setFilter(event.target.value)}
+            className="h-8 sm:ml-auto sm:w-64" value={filter} onChange={event => setTrail({ ...trail, filter: event.target.value })}
             aria-label={t("vmLxc.files.filterFolder")} placeholder={t("vmLxc.files.filterFolder")} />
         </div>
+        <FolderLocation key={"location:" + folder} root="/etc" folder={folder} busy={busy} onOpen={path => load(path, true)} />
         {noMatches && <span role="status" className="text-sm">{t("vmLxc.files.noMatches")}</span>}
         <div key={folder} className={noMatches ? "hidden" : "grid max-h-56 gap-1 overflow-auto sm:grid-cols-2 lg:grid-cols-3"}>
           {!entries.length && <span className="text-sm">{t("vmLxc.files.empty")}</span>}
@@ -339,6 +385,11 @@ function ConfigBrowser({ vmid, instance }: { vmid: number, instance: string }) {
       {toggle}
       {folder && !active && browser}
       {files.map(file => <CopyEditor key={file.path} text={file.text} path={file.path}
+        download={copy => {
+          if (window.confirm(t("vmLxc.files.confirmCopy", { path: file.path }))) {
+            saveLocal(copy, "text/plain", `ct-${vmid}-${file.path.split("/").pop()}-copy.txt`)
+          }
+        }}
         tabs={{ active: active === file.path, busy, controls: <>
           <div className="flex flex-wrap gap-1">
             {files.map(tab => <Button key={tab.path} size="sm" variant="outline"
@@ -638,7 +689,7 @@ function CopyEditor({ text, path, download, config, tabs }: {
           <Button variant="outline" disabled={copy === text} onClick={() => setComparing(!comparing)}>
             {t(comparing ? "vmLxc.files.editCopy" : "vmLxc.files.compare")}
           </Button>
-          {download && <Button onClick={() => { if (copy !== undefined) download(copy) }}>{t("vmLxc.files.saveCopy")}</Button>}
+          {download && <Button variant={config ? "outline" : "default"} disabled={saving} onClick={() => { if (copy !== undefined) download(copy) }}>{t("vmLxc.files.saveCopy")}</Button>}
           {config && <Button disabled={saving || tabs?.busy || saveError || copy === text} onClick={save}>{t("actions.save")}</Button>}
         </div>
         </div>
@@ -663,14 +714,18 @@ type Snapshot = {
 
 // Use trusted field positions, never timestamps parsed from message text.
 // Filtering or a new follow snapshot can remove the last matching line.
-function TaskContext({ tasks, visible, entries }: {
+export type JournalEvent = { start: number, line: number } & (
+  { activity: "ssh" | "sudo" } | { type: string, end: number }
+)
+
+export const utc = (seconds: number) => new Date(seconds * 1000).toISOString().slice(0, 19).replace("T", " ")
+
+function nearbyTasks({ tasks, visible, entries }: {
   tasks: NonNullable<Snapshot["pveTasks"]>
   visible: { number: number }[]
   entries: NonNullable<Snapshot["journal"]>
 }) {
-  const t = useT()
-  const utc = (seconds: number) => new Date(seconds * 1000).toISOString().slice(0, 19).replace("T", " ")
-  const nearby = tasks.flatMap(task => {
+  return tasks.flatMap(task => {
     let line = 0
     let distance = 301
     for (const { number } of visible) {
@@ -684,6 +739,10 @@ function TaskContext({ tasks, visible, entries }: {
     }
     return line ? [{ ...task, line }] : []
   })
+}
+
+function TaskContext({ nearby }: { nearby: ReturnType<typeof nearbyTasks> }) {
+  const t = useT()
   if (!nearby.length) return null
   return <details className="mx-3 mb-2 rounded border p-2 text-xs">
     <summary className="cursor-pointer font-medium">{t("vmLxc.files.nearbyTasks")} ({nearby.length})</summary>
@@ -699,8 +758,8 @@ const levels = ["emergency", "alert", "critical", "error", "warning", "notice", 
 const journalTones = ["error", "error", "error", "error", "warning", "info", "info", "muted"] as const
 
 // Never retain file contents across tabs, refreshes or guest changes.
-function Preview({ endpoint, file, vmid, vmJournal, readBody }: {
-  endpoint: string, file: GuestFile, vmid: number, vmJournal: boolean, readBody?: string
+function Preview({ endpoint, file, vmid, vmJournal, readBody, onTimeline }: {
+  endpoint: string, file: GuestFile, vmid: number, vmJournal: boolean, readBody?: string, onTimeline?: (events: JournalEvent[]) => void
 }) {
   const t = useT()
   const [snapshot, setSnapshot] = useState<Snapshot>()
@@ -791,25 +850,35 @@ function Preview({ endpoint, file, vmid, vmJournal, readBody }: {
     }
   }, [endpoint, readBody, following, state])
 
+  const visible = useMemo(() => query && !context ? rows.filter(row => row.offsets.length) : rows, [query, context, rows])
+  const nearby = useMemo(() => entries && snapshot?.pveTasks
+    ? nearbyTasks({ tasks: snapshot.pveTasks, visible, entries }) : [], [snapshot, visible, entries])
+
+  // Only share labels and positions with the board. A filter, rotation,
+  // failed follow or unmount must also remove the old activity.
+  useEffect(() => {
+    if (!onTimeline || !entries) return
+    const events: JournalEvent[] = [...nearby]
+    for (const { number } of visible) {
+      const entry = entries[number - 1]
+      if (entry?.activity && entry.timestamp !== undefined) {
+        events.push({ activity: entry.activity, start: entry.timestamp, line: number })
+      }
+    }
+    onTimeline(events)
+    return () => onTimeline([])
+  }, [onTimeline, entries, nearby, visible])
+
   if (state === "failed") return <p role="alert" className="p-4 text-sm text-destructive">{t(vmJournal ? "vmLxc.files.vmError" : "vmLxc.files.error")}</p>
   if (text === undefined) return <p role="status" className="p-4 text-sm">{t("app.loading")}</p>
-  const visible = query && !context ? rows.filter(row => row.offsets.length) : rows
   const guest = vmJournal ? "vm" : "ct"
   const filename = `${guest}-${vmid}-${file.key.replace(/[^a-z0-9_-]/gi, "")}`
   function download(copy?: string) {
-    saveLocal(copy ?? visible.map(row => row.line).join("\n"), "text/plain", copy === undefined ? "preview.txt" : "copy.txt")
+    saveLocal(copy ?? visible.map(row => row.line).join("\n"), "text/plain", `${filename}-${copy === undefined ? "preview" : "copy"}.txt`)
   }
   function exportJournal() {
     if (!entries || !visible.length || !window.confirm(t("vmLxc.files.confirmExport"))) return
-    saveLocal(journalExport(guest, vmid, visible, entries), "application/json", "preview.json")
-  }
-  function saveLocal(contents: string, mime: string, suffix: string) {
-    const blob = new Blob([contents], { type: `${mime};charset=utf-8` })
-    const link = document.createElement("a")
-    link.href = URL.createObjectURL(blob)
-    link.download = `${filename}-${suffix}`
-    link.click()
-    window.setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+    saveLocal(journalExport(guest, vmid, visible, entries), "application/json", `${filename}-preview.json`)
   }
   const label = t(context ? "vmLxc.files.find" : "vmLxc.files.filter")
   return (
@@ -885,9 +954,7 @@ function Preview({ endpoint, file, vmid, vmJournal, readBody }: {
           </Button>
         </div>
       )}
-      {journal && entries && snapshot?.pveTasks && (
-        <TaskContext tasks={snapshot.pveTasks} visible={visible} entries={entries} />
-      )}
+      {journal && <TaskContext nearby={nearby} />}
       {journal && visible.some(row => entries?.[row.number - 1]?.ioError) && (
         <p className="px-3 pb-2 text-xs text-muted-foreground">{t("vmLxc.files.ioHint")}</p>
       )}

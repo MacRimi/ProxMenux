@@ -175,11 +175,12 @@ def next_version(desired, after=None, published=None):
 
 
 def resolve_archive(desired, config, current=None, check=None, required_digest=None, local_archives=(),
-                    reference=None):
+                    reference=None, transition=None):
     # Shared by individual and coordinated operations; no guest mutation here.
     # When the registry still serves the current digest nothing is downloaded.
     # Stack members reach here with their saved record, not a candidate contract.
     # `reference` is the next release of an image that follows its versions.
+    # `transition` is the PostgreSQL major change an upgrade of the data makes.
     reference = reference or moved_reference(desired['template']['container_contract']['image']['reference'])
     architecture = transaction.parse_config(config)['arch']
     if required_digest is not None and not re.fullmatch(r'sha256:[a-f0-9]{64}', required_digest):
@@ -266,7 +267,7 @@ def resolve_archive(desired, config, current=None, check=None, required_digest=N
     # Without the tag of its major version, the data is never given another one.
     installed = current or desired.get('observed', {}).get('image')
     if installed:
-        validate_database_transition(installed, candidate)
+        validate_database_transition(installed, candidate, transition)
     digest = candidate['manifest_digest']
     if not re.fullmatch(r'sha256:[a-f0-9]{64}', digest):
         raise ValueError(translate('Invalid registry digest'))
@@ -400,7 +401,7 @@ def backup_native_settings(vmid, storage):
         import oci_keep_backup
         oci_keep_backup.validate(storage)
         transaction.run('vzdump', str(vmid), '--storage', storage, '--mode', 'snapshot',
-                        '--compress', 'zstd', '--notes-template',
+                        '--lockwait', '30', '--compress', 'zstd', '--notes-template',
                         'ProxMenux OCI: before modifying container settings')
 
 
@@ -583,6 +584,9 @@ def update(vmid, acknowledge_external_data=False, proposal=None, keep_backup=Non
         if found:
             msg_info2(f"{translate('Snapshots of the container that are removed after its backup:')} "
                       f"{', '.join(snapshot['name'] for snapshot in found)}")
+        # The transaction checks them again; here, before a kept backup.
+        transaction.freeze_host_sources(record, desired, acknowledge_external_data,
+                                        transaction.runtime_settings.file_binds(config))
         report_own_address(record, desired)
         file_storage = None
         if keep_backup:
@@ -649,9 +653,10 @@ def main():
         journal = transaction.pending_journal()
         if journal and not transaction.recover_failed_update(instances.ROOT, journal):
             transaction.recovery_hint()
-        # Skipped for its snapshots only when nothing was stopped or changed.
-        if transaction.failure_result() == 'not-modified' and isinstance(error, transaction.SnapshotsPresent):
-            transaction.report_result('snapshots')
+        # Skipped for its snapshots, or for a shared directory a person has to
+        # accept, only when nothing was stopped or changed.
+        if transaction.failure_result() == 'not-modified':
+            transaction.report_skipped(error)
         return 1
 
 

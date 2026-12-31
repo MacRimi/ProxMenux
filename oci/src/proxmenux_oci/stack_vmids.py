@@ -15,11 +15,16 @@ def backend():
     return oci_stack_vmids
 
 
+def stack_services(template, deployment):
+    """Use the same service names and offsets in the wizard and the queue."""
+    return (deployment['services'] if deployment['deployment_kind'] == 'generic-multi-lxc-stack'
+            else [dict(s, offset=s['vmid_offset']) for s in template['compose_stack']['services']])
+
+
 def configure(ui, template, deployment):
     if not ui.confirm(translate('Choose a VMID for each service?'), False):
         return
-    services = (deployment['services'] if deployment['deployment_kind'] == 'generic-multi-lxc-stack'
-                else [dict(s, offset=s['vmid_offset']) for s in template['compose_stack']['services']])
+    services = stack_services(template, deployment)
     services = sorted(services, key=lambda s: s['offset'])
     allocator = backend()
     # Find a free consecutive proposal only after the user opts in. This does

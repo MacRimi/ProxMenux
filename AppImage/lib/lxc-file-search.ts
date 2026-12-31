@@ -1,3 +1,13 @@
+// Match the existing list actions. The guest still checks every directory.
+export function folderPath(root: "/etc" | "/var/log", value: string) {
+  const path = value.replace(/\/$/, "")
+  if (path === root) return path
+  if (!path.startsWith(root + "/")) return
+  const parts = path.slice(root.length + 1).split("/")
+  if (parts.length <= (root === "/etc" ? 12 : 11) &&
+      parts.every(part => /^[a-zA-Z0-9_][a-zA-Z0-9_.+-]{0,127}$/.test(part))) return path
+}
+
 // Use original preview positions even after filtering. Never serialize the
 // raw response, the search string or the guest identity token.
 export function journalExport(guest: "ct" | "vm", vmid: number,
@@ -165,4 +175,22 @@ export function configLines(text: string) {
     const prefix = line.match(/^\s*(?:"[^"]+"|[\w.-]+)(?=\s*[:=])/)?.[0] ?? ""
     return { tone: "key", prefix, rest: line.slice(prefix.length) }
   })
+}
+
+// Navigation is local to one open browser. Remember filters, never listings
+// or file contents. A return visit must list the folder again.
+type FolderVisit = { path: string, filter: string }
+export type FolderTrail = FolderVisit & { back: FolderVisit[], forward: FolderVisit[] }
+export const closedFolder: FolderTrail = { path: "", filter: "", back: [], forward: [] }
+
+export function visitFolder(current: FolderTrail, target: string | -1 | 1): FolderTrail {
+  const { path, filter, back, forward } = current
+  const visit = { path, filter }
+  if (target === -1) return back.length
+    ? { ...back[0], back: back.slice(1), forward: [visit, ...forward] } : current
+  if (target === 1) return forward.length
+    ? { ...forward[0], forward: forward.slice(1), back: [visit, ...back] } : current
+  if (!target) return closedFolder
+  if (target === path) return current
+  return { path: target, filter: "", back: path ? [visit, ...back].slice(0, 20) : [], forward: [] }
 }

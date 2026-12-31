@@ -1,11 +1,11 @@
 {
   "meta": {
     "title": "Berichte und Vergleiche | Prüfung und Bericht",
-    "description": "Die sechs Dokumente von Prüfung und Bericht, ihr Druck oder Speichern als PDF und der Vergleich von Durchläufen mit einem Referenzlauf."
+    "description": "Die sieben Dokumente von Prüfung und Bericht, ihr Druck oder Speichern als PDF und der Vergleich von Durchläufen mit einem Referenzlauf."
   },
   "header": {
     "title": "Berichte und Vergleiche",
-    "description": "Sechs Dokumente für unterschiedliche Fragen und der Vergleich jedes Durchlaufs mit einem Referenzlauf.",
+    "description": "Sieben Dokumente für unterschiedliche Fragen und der Vergleich jedes Durchlaufs mit einem Referenzlauf.",
     "section": "Prüfung und Bericht"
   },
   "sections": [
@@ -14,7 +14,7 @@
       "blocks": [
         {
           "calloutInfo": {
-            "title": "Sechs Dokumente, nicht sechs Stile",
+            "title": "Bericht auswählen",
             "body": "Die Engine wählt Prüfungen und Abschnitte aus, bevor sie das Dokument erstellt. Eine schnelle Diagnose ist kein vollständiges Audit mit weniger Seiten, und ein Inventar zeigt keine Bewertungsergebnisse. Die folgenden Beispieldokumente verwenden fiktive Daten."
           }
         }
@@ -22,7 +22,7 @@
     },
     {
       "id": "documents",
-      "title": "Die sechs Dokumente",
+      "title": "Die sieben Dokumente",
       "blocks": [
         {
           "downloads": {
@@ -66,6 +66,20 @@
                   {
                     "label": "Inhalt",
                     "value": "Identität; Cluster; CPU und Speicher; Board, BIOS und Controller; Netzwerk; Storage; VMs und LXCs; Passthrough; Anwendungen und Elemente, die von ProxMenux verwaltet werden."
+                  }
+                ]
+              },
+              {
+                "title": "VM- und LXC-Prüfung",
+                "body": "Einstellungen der VMs und LXC-Container. Interne Prüfungen betreffen nur die für diesen Lauf ausgewählten Systeme.",
+                "facts": [
+                  {
+                    "label": "Kontrollen",
+                    "value": "Konfiguration auf dem Knoten und optionale Prüfungen in den ausgewählten Systemen."
+                  },
+                  {
+                    "label": "Inhalt",
+                    "value": "Ergebnisse, Prüfumfang und Nachweise."
                   }
                 ]
               },
@@ -221,6 +235,9 @@
               ]
             ]
           }
+        },
+        {
+          "p": "Wähle die VM in beiden Prüfungen aus. Der Vergleich zeigt hinzugefügte, entfernte und geänderte Einstellungen für Speicher, Geräte, Netzwerkschnittstellen, Ressourcen und Start. Werte, ausstehende Änderungen und Snapshots bleiben außen vor. Wähle nach einem Neustart des Hosts oder des QEMU-Prozesses eine neue Referenzprüfung."
         },
         {
           "calloutWarning": {

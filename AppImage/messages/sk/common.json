@@ -1740,6 +1740,8 @@
       "vmTitle": "Denník VM",
       "vmHint": "Vyberte journalctl na čítanie systémového denníka Linuxu cez hosťovského agenta QEMU. Záznamy môžu obsahovať citlivé údaje.",
       "board": "Denníky VM a LXC",
+      "timeline": "Časová os prístupov a úloh PVE",
+      "timelineHint": "Viditeľné prihlásenia cez SSH, požiadavky sudo a časovo blízke úlohy PVE v UTC. # označuje riadok denníka. Hodiny sa môžu líšiť.",
       "boardHint": "Vyberte najviac štyri spustené LXC alebo VM so systémom Linux a agentom QEMU. Načítajú sa len vybrané denníky. Môžu obsahovať citlivé údaje.",
       "vmSelect": "Denník VM sa ešte nečítal.",
       "ioError": "Chyba vstupu a výstupu",
@@ -1771,6 +1773,8 @@
       "history": "Predchádzajúce verzie",
       "historyHint": "Na porovnanie vyberte jednu z posledných 10 záloh tohto súboru. Súbor sa nahradí až pri uložení. Staršie zálohy bez cesty sa nezobrazujú.",
       "configHint": "Len pre neprivilegované LXC s Pythonom 3. Celé súbory UTF-8 do 64 KiB (.conf, .cfg, .ini, .toml). Pri každom uložení sa vytvorí záloha v /root. Služby sa nereštartujú.",
+      "backFolder": "Späť na predchádzajúci priečinok",
+      "forwardFolder": "Dopredu na nasledujúci priečinok",
       "filterFolder": "Filtrovať názvy v tomto priečinku",
       "configError": "Cestu nemožno otvoriť. Skontrolujte kontajner, Python 3, typ súboru a oprávnenia.",
       "configTimeout": "Bez odpovede po {seconds} sekundách. Skúste súbor alebo priečinok otvoriť znova.",
@@ -1800,6 +1804,9 @@
       "compare": "Porovnať zmeny",
       "compareHint": "− Riadok pôvodného náhľadu · + Riadok upravenej kópie",
       "compareLimit": "Porovnať možno najviac 1 000 riadkov na verziu. Kópiu si môžete aj tak stiahnuť.",
+      "folderPath": "Cesta k priečinku v {root}",
+      "openFolder": "Prejsť do priečinka",
+      "confirmCopy": "Stiahnuť text súboru {path} aj s neuloženými zmenami? Kópia môže obsahovať citlivé údaje.",
       "saveCopy": "Stiahnuť kópiu",
       "discard": "Zahodiť zmeny v kópii?",
       "tooLong": "Výsledok presahuje 65 536 znakov.",
@@ -1930,6 +1937,8 @@
       "compareSame": "Porovnané nastavenia sa nelíšia.",
       "compareChanged": "Výber sa zmenil alebo patrí inému stroju. Obnovte zoznam a skúste to znova.",
       "fileHistory": "Skontrolovať dátumy v /etc",
+      "vmFileHint": "Vyžaduje sa spustená VM s Linuxom, Pythonom 3, nástrojom timeout a službou QEMU Guest Agent. Zobrazí najviac 100 súborov .conf, .cfg, .ini a .toml používateľa root v koreňovom súborovom systéme zmenených po tejto zálohe. Kontrolujú sa len dátumy. Odstránené súbory ani zmeny so zachovaným dátumom sa nezistia.",
+      "vmFileError": "Kontrola /etc zlyhala. Skontrolujte zálohu, stav VM s Linuxom, Python 3, timeout a službu QEMU Guest Agent.",
       "fileHint": "Vyžaduje sa spustený neprivilegovaný LXC so systémom Debian alebo Ubuntu a Pythonom 3. Zobrazí najviac 100 súborov .conf, .cfg, .ini a .toml používateľa root v koreňovom súborovom systéme zmenených po tejto zálohe. Kontrolujú sa len dátumy. Odstránené súbory ani zmeny so zachovaným dátumom sa nezistia.",
       "fileError": "Kontrola /etc zlyhala. Skontrolujte zálohu, typ a stav LXC a dostupnosť Pythonu 3.",
       "fileEmpty": "Medzi skontrolovanými súbormi sa nenašli novšie dátumy.",
@@ -2327,6 +2336,8 @@
       "scheduleHelp": "Aktualizuje sa iba obraz, a to len keď jeho register zverejní nový.",
       "releaseDelayHelp": "Nový obraz sa nainštaluje až vtedy, keď od jeho prvého zistenia v ProxMenux uplynie aspoň tento čas.",
       "snapshotsNote": "Snapshoty tohto kontajnera v Proxmoxe: {names}. Aktualizácia a úprava nahrádzajú kontajner: zobrazia tieto snapshoty a odstránia ich len s vaším súhlasom, po zálohe operácie. Plánované aktualizácie túto aplikáciu preskočia.",
+      "databaseUpgradeNote": "Databáza tejto aplikácie používa PostgreSQL {from} a môže prejsť na PostgreSQL {to}. Aktualizácie to nerobia: je to samostatná akcia so zálohou všetkých kontajnerov.",
+      "upgradeDatabase": "Aktualizovať databázu",
       "incompleteNote": "Inštalácia tejto aplikácie sa nedokončila; jej kontajner sa zachoval. Môže sa odstrániť.",
       "incompleteCheckNote": "Inštalácia sa zastavila, pretože aplikácia neodpovedala včas; jej kontajner sa zachoval. Skontrolovať znova dokončí inštaláciu, keď aplikácia odpovie.",
       "registrationNote": "Aplikácia je nainštalovaná a jej kontajnery sú zachované, ale inštalácia sa skončila skôr, než sa uložili jej záznamy. Dokončite registráciu, aby ste ju mohli spravovať a aktualizovať; žiadny kontajner sa nezmení.",
@@ -3320,6 +3331,7 @@
         "mount_stale": "Vzdialené pripojenie neodpovedá",
         "mount_readonly": "Vzdialené pripojenie je iba na čítanie",
         "lxc_disk_low": "Rootfs LXC je takmer plný",
+        "guest_audit_weekly": "Týždenný audit VM a LXC (pondelok 09:00)",
         "guest_snapshot_old": "Snímka prekročila vekový limit",
         "vm_disk_low": "Súborové systémy VM sú takmer plné",
         "lxc_mount_low": "Pripojenie LXC je takmer plné",
@@ -7567,7 +7579,18 @@
       "notice": "Najprv skontrolujte stav. Žiadosť o inštaláciu sa odošle iba do kontajnerov uvedených pri potvrdení.",
       "readOnly": "Iba na čítanie. Zmeny vyžadujú neprivilegovaný LXC."
     },
+    "vmTools": {
+      "title": "Nástroje VM",
+      "notice": "Vyberte VM s Debianom alebo Ubuntu, systemd a agentom QEMU. Zmeny sa vykonajú až po potvrdení. Obnovte údaje a overte výsledok.",
+      "batch": "Fail2ban pre viacero VM",
+      "bansUnavailable": "VM bez údajov o blokovaní",
+      "unknown": "Pred ďalším pokusom skontrolujte VM a jej agenta a obnovte údaje.",
+      "schedule": "Plán je nastavený vo VM. Zmena lynis.timer platí ihneď aj pri štarte a nepreruší prebiehajúcu kontrolu.",
+      "scanFailed": "Vo VM skontrolujte journalctl -u lynis.service",
+      "jobFailed": "Vo VM skontrolujte journalctl -u proxmenux-install-fail2ban.service"
+    },
     "tools": {
+      "noReply": "Služba je aktívna, ale odpoveď Fail2ban sa nepodarilo overiť.",
       "title": "Nástroje LXC",
       "notice": "Prihlásení správcovia môžu skontrolovať každý LXC s Debianom alebo Ubuntu samostatne. Zmeny vykonajú len potvrdené akcie. Aktuálne výsledky získate obnovením každého riadka. Zmeny vyžadujú neprivilegovaný LXC so systemd.",
       "inspect": "Skontrolovať stav",
@@ -7595,6 +7618,7 @@
       "unchanged": "Už nastavené",
       "done": "Zmena overená",
       "unknown": "Overenie zlyhalo. Pred ďalším pokusom skontrolujte stav LXC a obnovte údaje.",
+      "bansUnavailable": "LXC bez údajov o blokovaní",
       "bans": "Blokované adresy"
     },
     "presentation": {
@@ -8119,6 +8143,14 @@
         }
       },
       "guests": {
+        "vm_fail2ban": {
+          "title": "Fail2ban vo VM",
+          "rationale": "Kontroluje voliteľný balík Fail2ban a jeho službu. Keď je služba spustená, každé blokovanie sa započíta raz pre každé pravidlo jail. IP adresy sa neukladajú.",
+          "summary": {
+            "counts": "VM {selected} · Spustená (pravidlá jail/blokovania) {running} · Bez balíka {absent} · Neaktívna alebo zlyhala {found} · Neoverené {unread}",
+            "evaluationFailed": "Kontrolu sa nepodarilo vyhodnotiť"
+          }
+        },
         "lxc_fail2ban": {
           "title": "Fail2ban v LXC",
           "rationale": "Kontroluje voliteľný balík Fail2ban a jeho službu. Keď je služba spustená, každé blokovanie sa započíta raz pre každé pravidlo jail. IP adresy sa neukladajú.",
@@ -8656,6 +8688,7 @@
       }
     },
     "profile": {
+      "guests": "Audit VM a LXC",
       "label": "Správa",
       "full": "Úplný audit",
       "inventory": "Inventár",
@@ -8826,6 +8859,7 @@
       "structureSubtitle": "Ako je {node} postavený a nakonfigurovaný",
       "postureTitle": "Prehľad stavu",
       "posture": {
+        "guests": "Nastavenia VM a LXC. Vnútorné kontroly sa vykonajú iba na strojoch vybraných pre tento audit.",
         "security": "Zabezpečenie servera a prístup k nemu.",
         "backup": "Ochrana hostí a to, či naozaj funguje.",
         "capacity": "Priestor na rast a opotrebenie diskov."
@@ -8961,6 +8995,7 @@
       "notice": "Správa ukladá odtlačky konfigurácie, identifikátor aktuálnej inštancie kontajnera a počet procesov ukončených pre nedostatok pamäte. Ukladá aj odhadovaný čas spustenia a v prípade časovej zhody typ úlohy spustenia alebo reštartu. Kontrolu TLS môžete zapnúť pre každý LXC zvlášť.",
       "tlsOpt": "Skontrolovať predvolený certifikát TLS na 127.0.0.1:443 v LXC {id}",
       "oom": "Ukončené pre nedostatok pamäte · {count}",
+      "vmNotice": "Správa ukladá odtlačky vybraných nastavení PVE pre každý virtuálny stroj. Porovnanie vyžaduje rovnaký proces QEMU pri oboch kontrolách.",
       "oomIncrease": "Ukončené pre nedostatok pamäte od referenčnej kontroly · +{count}",
       "unread": "Aktivita nie je dostupná",
       "expired": "Platnosť TLS skončila · {date}",
@@ -9533,6 +9568,11 @@
           "title": "{hostname}: CT {vmid} koreňový systém na {usage_percent}%",
           "body": "Koreňový súborový systém CT {vmid} ({name}) je zaplnený na {usage_percent}% ({disk_bytes_human} / {maxdisk_bytes_human}).\n\nPlný rootfs LXC bráni korektnému spusteniu kontajnera. Zväčšite rootfs (pct resize {vmid} rootfs +1G) alebo uvoľnite miesto v kontajneri.",
           "label": "Rootfs LXC je takmer plný"
+        },
+        "guest_audit_weekly": {
+          "title": "{hostname}: Týždenný audit VM a LXC",
+          "body": "Nové {new} · Zhoršené {worse} · Zlepšené {better} · Vyriešené {resolved}\nPrijaté {accepted} · Neoverené {unverified} · Bez zmeny {unchanged}",
+          "label": "Týždenný audit VM a LXC (pondelok 09:00)"
         },
         "guest_snapshot_old": {
           "title": "{hostname}: stará snímka na {guest}",
@@ -10188,6 +10228,8 @@
     "readAt": "Načítané: {time}",
     "incomplete": "Neúplný inventár",
     "noMatches": "Žiadne zhody",
+    "highestCpu": "Najvyššie využitie CPU spomedzi uzlov",
+    "notOnline": "Offline alebo neznámy stav",
     "onlineCount": "Online",
     "groups": {
       "cluster": "Klaster",

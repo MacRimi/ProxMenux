@@ -173,13 +173,14 @@ async function respond({ requestId, request }) {
     }
     if (accessMode === "read_only") assert.equal(request.method, "GET")
   }
-  if (url.origin === origin && url.pathname === "/api/vms/100/backups/changed-files") {
+  if (url.origin === origin && /^\/api\/vms\/(100|202)\/backups\/changed-files$/.test(url.pathname)) {
     assert.equal(request.method, "GET")
-    assert.deepEqual(Object.fromEntries(url.searchParams), { storage: "store", volid: "store:backup/recent" })
+    const vm = url.pathname.includes("/202/")
+    assert.deepEqual(Object.fromEntries(url.searchParams), { storage: "store", volid: "store:backup/recent", ...(vm ? { kind: "qemu" } : {}) })
     fileChecks++
-    if (fileChecks === 2) return reply(409, '{"error":"private detail"}', "application/json")
-    return reply(200, JSON.stringify({ timestamp: 1798329635, limited: fileChecks === 1,
-      files: fileChecks === 1 ? [{ path: "/etc/example.ini", modified: 1798329640 }] : [] }), "application/json")
+    if (fileChecks % 3 === 2) return reply(409, '{"error":"private detail"}', "application/json")
+    return reply(200, JSON.stringify({ timestamp: 1798329635, limited: fileChecks % 3 === 1,
+      files: fileChecks % 3 === 1 ? [{ path: "/etc/example.ini", modified: 1798329640 }] : [] }), "application/json")
   }
   if (url.origin === origin && /^\/api\/vms\/(100|202)\/backups\/packages$/.test(url.pathname)) {
     assert.equal(request.method, "GET")
@@ -255,6 +256,11 @@ async function respond({ requestId, request }) {
       instance: "vm-session", files: [{ key: "journal", path: "journalctl" }],
     }), "application/json")
     assert.deepEqual(Object.fromEntries(url.searchParams), { key: "journal", instance: "vm-session" })
+    if (vmJournalReads.length === 5) return reply(200, JSON.stringify({
+      text: "ssh.service: accepted\nssh.service: 1970-01-01T00:00:00Z fake",
+      journal: [{ service: "ssh.service", priority: "6", activity: "ssh", timestamp: 1700000220 },
+        { service: "ssh.service", priority: "6", activity: "ssh" }],
+    }), "application/json")
     if (vmJournalReads.length > 2) return reply(409, '{"error":"private detail"}', "application/json")
     return reply(200, JSON.stringify({
       text: "job: <b>vm-literal</b>\nkernel: I/O error, dev vda, sector 128\nssh.service: Accepted password for demo from ::1 port 22 ssh2",
@@ -667,7 +673,8 @@ async function respond({ requestId, request }) {
       peers: infrastructureState === "paired" ? ["west", "missing", "empty", "inventory"] : [],
       nodes: infrastructureState === "partial" ? null : [
         { name: "node-a", status: "online", cpu: 0.15, mem: 2 ** 31, maxmem: 2 ** 33 },
-        { name: "node-b", status: "online", cpu: 0, mem: 0, maxmem: 2 ** 32 },
+        { name: "node-b", status: "online", cpu: infrastructureState === "migrated" ? null : 0,
+          mem: infrastructureState === "migrated" ? null : 0, maxmem: 2 ** 32 },
         { name: "node-c", status: "offline", cpu: null, mem: null, maxmem: null },
       ],
       guests: [
@@ -973,19 +980,15 @@ async function verifyBackupComparison() {
     await waitFor(`${dialog}?.textContent.includes(${JSON.stringify(expected)})`)
     const read = `[...${dialog}.querySelectorAll('button')].find(el => el.textContent.trim() === 'Read package changes')`
     const check = `[...${dialog}.querySelectorAll('button')].find(el => el.textContent.trim() === 'Check /etc timestamps')`
-    if (name.startsWith("demo-container")) {
-      assert.equal(fileChecks, 0)
-      await click(check)
-      await waitFor(`${dialog}.textContent.includes("/etc/example.ini") && ${dialog}.textContent.includes("Partial results")`)
-      await click(check)
-      await waitFor(`${dialog}.textContent.includes("Cannot check /etc")`)
-      assert.equal(await evaluate(`${dialog}.textContent.includes("private detail") || ${dialog}.textContent.includes("example.ini")`), false)
-      await click(check)
-      await waitFor(`${dialog}.textContent.includes("No newer timestamps")`)
-    } else {
-      assert.equal(await evaluate(`Boolean(${check})`), false)
-      assert.ok(await evaluate(`${dialog}.textContent.includes("QEMU Guest Agent")`))
-    }
+    assert.equal(fileChecks, name.startsWith("demo-container") ? 0 : 3)
+    if (!name.startsWith("demo-container")) assert.ok(await evaluate(`${dialog}.textContent.includes("QEMU Guest Agent")`))
+    await click(check)
+    await waitFor(`${dialog}.textContent.includes("/etc/example.ini") && ${dialog}.textContent.includes("Partial results")`)
+    await click(check)
+    await waitFor(`${dialog}.textContent.includes("Cannot check /etc")`)
+    assert.equal(await evaluate(`${dialog}.textContent.includes("private detail") || ${dialog}.textContent.includes("example.ini")`), false)
+    await click(check)
+    await waitFor(`${dialog}.textContent.includes("No newer timestamps")`)
     assert.equal(packageReads.length, name.startsWith("demo-container") ? 0 : 3)
     await click(read)
     await waitFor(`${dialog}.textContent.includes("upgrade fixture:amd64")`)
@@ -1012,9 +1015,9 @@ async function verifyBackupComparison() {
     await escape()
     await waitFor(`!${firewallDialog}`)
   }
-  assert.equal(fileChecks, 3)
+  assert.equal(fileChecks, 6)
   assert.deepEqual(packageReads, ["lxc", "lxc", "lxc", "qemu", "qemu", "qemu"])
-  console.log("LXC and VM package history: explicit read, failure, retry and hidden for archive pairs")
+  console.log("LXC and VM package history and /etc timestamps: explicit read, failure, retry and hidden for archive pairs")
   console.log("Backups: VM and LXC, current or protected target, same-minute snapshots, stale selection and Escape")
 }
 
@@ -1041,12 +1044,39 @@ async function verifyBoard() {
   await waitFor('document.body.innerText.includes("service: <b>literal</b>")')
   assert.equal(await evaluate('document.body.innerText.includes("Block I/O error")'), true)
   assert.equal(vmJournalReads.length, before[1])
+  const timeline = `[...document.querySelectorAll("summary")].find(el => el.textContent.includes("Access and PVE timeline"))`
+  await waitFor(`Boolean(${timeline})`)
+  await click(timeline)
+  const items = `[...${timeline}.parentElement.querySelectorAll("li")].map(el => el.textContent)`
+  const lxcEvents = [
+    "2023-11-14 22:13:20 – 2023-11-14 22:13:25 UTC · LXC 100 · vzdump · #2",
+    "2023-11-14 22:16:40 UTC · LXC 100 · SSH accepted · #5",
+    "2023-11-14 22:17:30 UTC · LXC 100 · sudo command · #6",
+  ]
+  assert.deepEqual(await evaluate(items), lxcEvents)
   await click(vm)
+  const vmRow = "2023-11-14 22:17:00 UTC · VM 202 · SSH accepted · #1"
+  await waitFor(`${items}.includes(${JSON.stringify(vmRow)})`)
+  assert.deepEqual(await evaluate(items), [...lxcEvents.slice(0, 2), vmRow, lxcEvents[2]])
+  const filter = value => evaluate(`(() => {
+    const field = ${firewallDialog}.querySelector('section input[type=search]')
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(field, ${JSON.stringify(value)})
+    field.dispatchEvent(new Event('input', { bubbles: true }))
+  })()`)
+  await filter("no results")
+  await waitFor(`${items}.length === 1`)
+  assert.deepEqual(await evaluate(items), [vmRow])
+  await filter("")
+  await waitFor(`${items}.length === 4`)
+  assert.deepEqual([fileReads.length, vmJournalReads.length], before.map(n => n + 2))
+  await click(`[...${firewallDialog}.querySelectorAll('section button')].filter(el => el.textContent.trim() === 'Follow')[1]`)
   await waitFor('document.body.innerText.includes("Journal unavailable.")')
+  assert.deepEqual(await evaluate(items), lxcEvents)
   assert.equal(await evaluate('document.body.innerText.includes("service: <b>literal</b>")'), true)
   await click(lxc)
   await waitFor('!document.body.innerText.includes("service: <b>literal</b>")')
   assert.equal(await evaluate('document.body.innerText.includes("Block I/O error")'), false)
+  assert.equal(await evaluate(`Boolean(${timeline})`), false)
   await send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 })
   await waitFor(`!${firewallDialog}`)
   await click(board)
@@ -1054,7 +1084,7 @@ async function verifyBoard() {
   assert.equal(await evaluate(`${lxc}.getAttribute("aria-pressed")`), "false")
   await send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 })
   await waitFor(`!${firewallDialog}`)
-  console.log("Guest journals: explicit selection, stopped guest, isolated failure, deselect and close")
+  console.log("Guest journals: merged timeline, filtering, explicit selection, stopped guest, isolated failure, deselect and close")
 }
 
 // Hold one listing across a retry or a close, even if its signal was aborted.
@@ -1152,6 +1182,14 @@ async function verifyServiceLogs(trigger, captureDownload) {
   await click(`${modal}.querySelector('[aria-label="Download visible lines"]')`)
   await waitFor('typeof window.previewText === "string"')
   assert.equal(await evaluate("window.previewText"), "ERROR <b>literal</b>")
+  await click(labelled("Back to previous folder"))
+  await waitFor(`Boolean(${folder}) && !${preview}`)
+  await click(labelled("Forward to next folder"))
+  await waitFor(`Boolean(${entry})`)
+  assert.equal(await evaluate(`Boolean(${preview})`), false)
+  assert.deepEqual(serviceLogs.slice(-2), ["/var/log", "/var/log/web"])
+  await click(entry)
+  await waitFor(`Boolean(${preview})`)
   logFailure = 409
   await click(`[...${modal}.querySelectorAll('button')].find(el => el.textContent.trim() === 'Follow')`)
   await waitFor(`${modal}.textContent.includes("Preview unavailable")`)
@@ -1341,6 +1379,17 @@ async function verifyFilePreview() {
   const folderFilter = "Filter names in this folder"
   await click(button("Browse /etc"))
   await waitFor(`Boolean(${button("example/")})`)
+  const folderPath = "Folder path under /etc"
+  await setDraftField(folderPath, "/etc/../var/log")
+  assert.equal(await evaluate(`${button("Go to folder")}.disabled`), true)
+  assert.deepEqual(configRequests, ["list"])
+  await setDraftField(folderPath, "/etc/example/")
+  await click(button("Go to folder"))
+  await waitFor(`Boolean(${button("app.conf")})`)
+  assert.equal(await evaluate(`${labelled(folderPath)}.value`), "/etc/example")
+  assert.deepEqual(configRequests.splice(0), ["list", "list"])
+  await click(button("/etc"))
+  await waitFor(`Boolean(${button("example/")})`)
   await setDraftField(folderFilter, ".*")
   await waitFor("document.body.innerText.includes('No matches')")
   assert.equal(await evaluate(`Boolean(${button("example/")})`), false)
@@ -1365,15 +1414,30 @@ async function verifyFilePreview() {
   await click(button("example/"))
   await waitFor(`Boolean(${button("app.conf")})`)
   assert.equal(await evaluate(`${labelled(folderFilter)}.value`), "")
+  const backFolder = labelled("Back to previous folder")
+  const forwardFolder = labelled("Forward to next folder")
+  folderState = "unavailable"
+  await click(backFolder)
+  await waitFor("document.body.innerText.includes('Cannot open this path')")
+  assert.equal(await evaluate(`Boolean(${button("app.conf")}) && ${forwardFolder}.disabled`), true)
+  folderState = "initial"
+  await click(backFolder)
+  await waitFor(`Boolean(${button("example/")})`)
+  assert.equal(await evaluate(`${labelled(folderFilter)}.value`), "MP")
+  assert.equal(await evaluate(`Boolean(${button("sample.conf")})`), false)
+  await click(forwardFolder)
+  await waitFor(`Boolean(${button("app.conf")})`)
+  assert.equal(await evaluate(`${labelled(folderFilter)}.value`), "")
   await click(button("/etc"))
   await waitFor(`Boolean(${button("other.cfg")})`)
   await click(button("Browse /etc"))
   folderState = "initial"
-  assert.deepEqual(configRequests.splice(0), Array(5).fill("list"))
+  assert.deepEqual(configRequests.splice(0), Array(8).fill("list"))
   console.log("LXC config: local name filter, refresh failure and retry, ancestor navigation")
   assert.deepEqual(configRequests, [])
   await click(button("Browse /etc"))
   await waitFor(`Boolean(${button("example/")})`)
+  assert.equal(await evaluate(`${backFolder}.disabled && ${forwardFolder}.disabled`), true)
   await click(button("example/"))
   await waitFor(`Boolean(${button("app.conf")})`)
   await click(button("app.conf"))
@@ -1488,6 +1552,19 @@ async function verifyFilePreview() {
   await waitFor(`${draft}.selectionStart === 8`)
   assert.equal(await evaluate(`${copyButton("Save")}.disabled`), true)
   await setDraftField("Edit copy", "first draft")
+  const beforeDownload = [...configRequests]
+  await captureDownload()
+  await evaluate("window.confirm = text => { window.promptText = text; return false }")
+  await click(copyButton("Download copy"))
+  assert.match(await evaluate("window.promptText"), /app\.conf.*unsaved changes/)
+  assert.equal(await evaluate("typeof window.previewText"), "undefined")
+  await evaluate("window.confirm = () => true")
+  await click(copyButton("Download copy"))
+  await waitFor('typeof window.previewText === "string"')
+  assert.equal(await evaluate("window.previewFile"), "ct-100-app.conf-copy.txt")
+  assert.equal(await evaluate("window.previewText"), "first draft")
+  assert.deepEqual(configRequests, beforeDownload)
+  await evaluate("delete window.confirm")
   assert.equal(await evaluate(`${jump}.disabled`), true)
   const pane = `${draft}.closest('[role=dialog]').querySelector('details')`
   await waitFor(`${pane}.open && ${pane}.getBoundingClientRect().right <= ${draft}.getBoundingClientRect().left`)
@@ -2249,6 +2326,8 @@ async function verifyInfrastructure(allowed) {
     return
   }
   assert.equal(await evaluate(`Boolean(${source})`), false)
+  const summary = `${dialog}.querySelector('div[role=status]')?.textContent`
+  assert.match(await evaluate(summary), /Local PVE · Online 2\/3.*Highest node CPU 15% · RAM 2 \/ 12 GiB.*Offline or unknown · node-c/)
   assert.match(await evaluate(row("node-a")), /CPU 15%.*RAM 2 \/ 8 GiB/)
   assert.match(await evaluate(row("node-c")), /offline.*CPU —.*RAM — \/ — GiB/i)
   assert.match(await evaluate(row("demo-cloud")), /node-a.*OCI 811/)
@@ -2264,6 +2343,7 @@ async function verifyInfrastructure(allowed) {
   infrastructureState = "migrated"
   await click(refresh)
   await waitFor(`${dialog}?.textContent.includes("No matches")`)
+  assert.match(await evaluate(summary), /Highest node CPU — · RAM —/)
   assert.equal(await evaluate(`(${search}).value`), "node-a")
   await evaluate(`(${search}).focus(); (${search}).select()`)
   await send("Input.insertText", { text: "811" })
@@ -2273,6 +2353,8 @@ async function verifyInfrastructure(allowed) {
   await waitFor(`${row("remote-cloud")}?.includes("west / node-b") && ${row("demo-cloud")}?.includes("node-b")`)
   await waitFor(`${dialog}?.textContent.includes("missing · No response")`)
   await waitFor(`${dialog}?.textContent.includes("Remote Monitors reporting · 2/4")`)
+  assert.match(await evaluate(summary), /RAM 2 \/ 12 GiB.*west · Online 1\/1.*Highest node CPU 0% · RAM 0 \/ 4 GiB/)
+  assert.doesNotMatch(await evaluate(summary), /inventory|missing|empty/)
   const sourceLine = alias => `[...${dialog}.querySelectorAll('p')].find(el => el.textContent.startsWith(${JSON.stringify(alias + " · ")}))?.textContent`
   await waitFor(`${sourceLine("empty")}?.includes("Incomplete inventory")`)
   assert.deepEqual(await evaluate(`[...${dialog}.querySelectorAll('a')].map(a => [a.href, a.target, a.rel])`),
@@ -2298,6 +2380,7 @@ async function verifyInfrastructure(allowed) {
   assert.deepEqual(peerReads, [])
   await choose("west")
   await waitFor(`${row("remote-cloud")} && !${row("demo-cloud")}`)
+  assert.doesNotMatch(await evaluate(summary), /Local PVE|node-c/)
   assert.deepEqual(peerReads, ["west"])
   assert.ok(!await evaluate(row("node-b")))
   assert.ok(await evaluate(row("west / node-b")))

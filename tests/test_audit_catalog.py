@@ -64,6 +64,7 @@ EXPECTED = {
     "guests.vm_wildcard_tcp": "unverified",
     "guests.vm_nft_input": "unverified",
     "guests.vm_release_support": "conformant",
+    "guests.vm_fail2ban": "unverified",
     "guests.vm_lynis_report": "conformant",
     "guests.vm_failed_services": "conformant",
     "guests.vm_ssh_failures": "unverified",
@@ -639,6 +640,18 @@ class CatalogTests(unittest.TestCase):
                 result = self.result(checks._lynis_warnings)
                 self.assertNotIn('Stale', str(result.get('summary_key')))
 
+    def test_guests_profile_limits_checks_and_requires_one_run_selection(self):
+        selected = audit_profiles.selected_checks("guests", engine.registered_checks())
+        self.assertEqual({check.area for check in selected}, {"guests"})
+        self.assertTrue({"guests.privileged_containers", "guests.qemu_without_agent",
+                         engine.audit_lxc.CHECK, engine.audit_vm.SUPPORT} <= {c.check_id for c in selected})
+        self.assertEqual(audit_profiles.sections("guests"), ("identity", "guests"))
+        for guest in (engine.audit_lxc, engine.audit_vm):
+            item = {"vmid": 101, "identity": "a" * 64}
+            self.assertEqual(guest.selection([item], "guests", None), {101: "a" * 64})
+            with self.assertRaises(ValueError):
+                guest.selection([item], "guests", {"security"})
+
     def test_profiles_cover_their_declared_scope(self):
         all_checks = engine.registered_checks()
         for name, spec in audit_profiles.PROFILES.items():
@@ -945,6 +958,35 @@ class VmReleaseTests(unittest.TestCase):
         self.row, = audit_vm.choices(self.ctx)
         self.ctx.vm_targets = {200: self.row["identity"]}
 
+    def test_selected_vm_config_changes_require_the_same_qemu_process_and_node_boot(self):
+        def sample(extra, identity=None):
+            self.ctx.qemu_configs[200] = self.text + extra
+            self.config.write_text(self.ctx.qemu_configs[200])
+            self.ctx.vm_targets = {200: identity or audit_vm.choices(self.ctx)[0]["identity"]}
+            self.ctx.vm_activity = {"200": audit_vm.config_sample(self.ctx.node, 200, self.ctx.vm_targets[200])}
+            return {"metadata": {"host": self.ctx.node, "boot_id": "boot",
+                "vm_targets": {"200": self.ctx.vm_targets[200]}, "vm_activity": self.ctx.vm_activity}}
+
+        before = sample("memory: 1024\nnet0: virtio,bridge=private\ncipassword: password\n")
+        after = sample("memory: 2048\nscsi0: hidden:disk\n[PENDING]\nnet1: virtio\n[snap]\nusb0: host=1\n")
+        self.run.assert_not_called()
+        for value in ("private", "password", "1024", "2048", "hidden", "net1", "usb0"):
+            self.assertNotIn(value, json.dumps([before, after]))
+        compare = audit_vm.compare_config
+        self.assertEqual(compare(before, after),
+                         {"200": {"added": ["scsi0"], "removed": ["net0"], "modified": ["memory"]}})
+        self.assertEqual(compare(after, before)["200"]["added"], ["net0"])
+        self.assertFalse(compare(before, before))
+        self.assertFalse(compare(None, after))
+        for key in ("host", "boot_id", "vm_targets", "vm_activity"):
+            old = {"metadata": {**before["metadata"], key: None}}
+            self.assertEqual(compare(old, after), {"200": None} if key != "vm_targets" else {})
+        invalid = sample("memory: 3072\n", identity=before["metadata"]["vm_targets"]["200"])
+        self.assertEqual(invalid["metadata"]["vm_activity"], {"200": None})
+        self.assertEqual(compare(before, invalid), {"200": None})
+        self.stat.write_text("123 (kvm) S " + "0 " * 18 + "101")
+        self.assertEqual(compare(before, sample("memory: 3072\n")), {"200": None})
+
     def check(self, data, **extra):
         self.run.return_value = json.dumps({"exited": 1, "exitcode": 0, "out-data": data, **extra})
         return audit_vm.release_support(self.ctx)
@@ -985,6 +1027,46 @@ class VmReleaseTests(unittest.TestCase):
         self.run.reset_mock()
         self.pid.unlink()
         self.assertEqual(self.services("ActiveState=active\n")["classification"], "unverified")
+        self.run.assert_not_called()
+
+    def test_vm_fail2ban_separates_package_service_and_counts(self):
+        check = checks._vm_fail2ban
+        self.assertIsNone(check(Context()))
+        self.run.assert_not_called()
+        def reply(data):
+            return json.dumps({"exited": 1, "exitcode": 0, "out-data": data})
+        release = reply("ID=debian\nVERSION_ID=13\n")
+        active = "LoadState=loaded\nActiveState=active\nSubState=running\n"
+        counts = "[{'private': ['192.0.2.3']}, {'other': ['192.0.2.3']}]\n"
+        for state, bans, reason, classification in (
+            ("absent\n", None, "lxcFail2banAbsent", "conformant"),
+            (active.replace("active", "inactive").replace("running", "dead"), None,
+             "lxcFail2banInactive", "observation"),
+            (active.replace("active", "failed").replace("running", "failed"), None,
+             "lxcFail2banFailed", "observation"),
+            (active.replace("loaded", "not-found"), None, "lxcFail2banUnknown", "unverified"),
+            ("absent\nprivate\n", None, "lxcFail2banUnknown", "unverified"),
+            (active, counts, "lxcFail2banRunning", "conformant"),
+            (active, counts[:-2] + "\n", "lxcFail2banCountsUnknown", "unverified"),
+        ):
+            self.run.reset_mock()
+            self.run.side_effect = [release, reply(state)] + ([reply(bans)] if bans else [])
+            result = check(self.ctx)
+            self.assertEqual(self.run.call_count, 3 if bans else 2)
+            self.assertEqual(result["classification"], classification)
+            row, = json.loads(result["evidence"])
+            self.assertEqual(row["reason_key"], reason)
+            if result["affected"]:
+                self.assertEqual(result["affected"][0]["type"], "qemu")
+            if bans == counts:
+                self.assertEqual((row["jails"], row["bans"]), (2, 2))
+            self.assertNotIn("192.0.2", str(result))
+            self.assertNotIn("private", str(result))
+        self.run.side_effect = [reply("ID=fedora\n")]
+        self.assertTrue(check(self.ctx)["incomplete"])
+        self.pid.unlink()
+        self.run.reset_mock()
+        self.assertTrue(check(self.ctx)["incomplete"])
         self.run.assert_not_called()
 
     def test_vm_network_uses_fixed_reads_and_keeps_only_the_verdict(self):

@@ -1,7 +1,21 @@
 // The qualified offline lane runs the same helpers as the read-only Files panel.
 const assert = require('node:assert/strict')
 const { loadTypeScript } = require('./ts-fixture.cjs')
-const { journalExport, searchPreview, keepTabs } = loadTypeScript('lib/lxc-file-search.ts')
+const { folderPath, journalExport, searchPreview, keepTabs } = loadTypeScript('lib/lxc-file-search.ts')
+
+for (const [root, depth] of [['/etc', 12], ['/var/log', 11]]) {
+  assert.equal(folderPath(root, root + '/'), root)
+  const nested = root + '/app.d/v2+test'
+  assert.equal(folderPath(root, nested + '/'), nested)
+  const deepest = root + '/a'.repeat(depth)
+  assert.equal(folderPath(root, deepest), deepest)
+  for (const invalid of ['', '/tmp', root + '2', root + '/../x', root + '/.hidden', root + '//',
+    root + '/a b', root + '/a%2fb', root + '/' + 'x'.repeat(129), deepest + '/extra']) {
+    assert.equal(folderPath(root, invalid), undefined)
+  }
+}
+assert.equal(folderPath('/etc', '/var/log'), undefined)
+assert.equal(folderPath('/var/log', '/etc'), undefined)
 
 const filtered = searchPreview('private\n<b>literal</b>\nsecret', 'literal', i => i === 1)
 const report = JSON.parse(journalExport('vm', 42, filtered.rows, [
@@ -131,3 +145,30 @@ assert.equal(colored[2].tone, 'comment')
 assert.equal(colored[3].prefix, '"emoji"')
 assert.equal(colored[5].prefix, '')
 assert.equal(configLines('\n'.repeat(1500)), undefined)
+
+// Folder history stays in the current browser and never remembers a file or
+// a listing. Returning to a folder restores only the local name filter.
+const { closedFolder, visitFolder } = loadTypeScript('lib/lxc-file-search.ts')
+for (const root of ['/etc', '/var/log']) {
+  const parent = { ...visitFolder(closedFolder, root), filter: 'service' }
+  const child = visitFolder(parent, root + '/service')
+  assert.equal(child.filter, '')
+  assert.equal(visitFolder(child, child.path), child)
+  const back = visitFolder({ ...child, filter: 'sub' }, -1)
+  assert.equal(back.path, root)
+  assert.equal(back.filter, 'service')
+  assert.equal(visitFolder(back, -1), back)
+  assert.equal(visitFolder(back, root), back)
+  const forward = visitFolder(back, 1)
+  assert.equal(forward.path, child.path)
+  assert.equal(forward.filter, 'sub')
+  assert.equal(visitFolder(forward, 1), forward)
+  assert.equal(visitFolder(back, root + '/other').forward.length, 0)
+  assert.equal(visitFolder(back, ''), closedFolder)
+  let current = parent
+  for (let i = 0; i < 30; i++) current = visitFolder(current, root + '/' + i)
+  assert.equal(current.back.length, 20)
+  for (let i = 0; i < 30; i++) current = visitFolder(current, -1)
+  assert.equal(current.path, root + '/9')
+  assert.equal(current.forward.length, 20)
+}

@@ -57,8 +57,21 @@ def add_soc_gpu_profile(template):
             allowed.append('render')
 
 
+RENDER_NODE = re.compile(r'/dev/dri/renderD[0-9]+')
+
+
+def _keep_added_settings(devices, added):
+    """A node added in Proxmox keeps the permissions it was given there."""
+    before = {d['host_path']: d for d in added if d.get('host_path')}
+    for device in devices:
+        old = before.get(device.get('host_path'), {})
+        device.update({key: old[key] for key in ('uid', 'mode', 'deny_write', 'container_gid')
+                       if old.get(key) and (key, old[key]) != ('mode', '0660')})
+
+
 def edit_acceleration(candidate, ui, confirm=True):
-    from .installer import configure_acceleration
+    from . import host
+    from .installer import configure_acceleration, drm_nodes
     deployment = candidate['deployment']
     template = candidate.get('template', {})
     add_soc_gpu_profile(template)
@@ -100,15 +113,38 @@ def edit_acceleration(candidate, ui, confirm=True):
     profile['hardware_acceleration']['default'] = deployment.get('hardware_profile') or hardware.get('default')
     # The profile in use stays chosen; detecting the GPU is for installations.
     profile['hardware_acceleration'].pop('preselect_detected', None)
+    found = host.gpus()
+    current = deployment.get('devices', [])
+    # The nodes of the recipe first: they are what a recipe with one GPU proposes.
+    attached_nodes = [d['host_path'] for d in sorted(current, key=lambda d: d.get('id') not in owned_ids)
+                      if RENDER_NODE.fullmatch(str(d.get('host_path') or ''))]
     devices, selected, configurations, environment = configure_acceleration(
-        profile, environment, deployment.get('security', {}).get('unprivileged', True), ui)
+        profile, environment, deployment.get('security', {}).get('unprivileged', True), ui,
+        found=found, attached_nodes=attached_nodes)
+    added = [d for d in current if d.get('id') not in owned_ids]
+    _keep_added_settings(devices, added)
+    # A GPU added in Proxmox or by hand is part of the list of GPUs: one left
+    # out of it goes, and one that stays is not attached twice.
+    new_profile = next((p for p in profiles if p['id'] == selected), {})
+    replaced = {d['host_path'] for d in devices if d.get('host_path')}
+    for request in (*old_profile.get('device_requests', []), *new_profile.get('device_requests', [])):
+        if request.get('select_render_nodes'):
+            replaced |= set(drm_nodes(request, found)) | {n for n in attached_nodes if not os.path.exists(n)}
     new_mods = next((e for e in environment if e['name'] == 'DOCKER_MODS'), None)
     if custom_mods:
         if new_mods:
             new_mods['value'] = '|'.join(dict.fromkeys(custom_mods + str(new_mods['value']).split('|')))
         else:
             environment.append(dict(mods, value='|'.join(custom_mods)))
-    deployment['devices'] = [d for d in deployment.get('devices', []) if d.get('id') not in owned_ids] + devices
+    if any(d.get('kind') == 'nvidia-runtime' for d in devices):
+        added = [d for d in added if d.get('kind') != 'nvidia-runtime']
+        # The cards taken out in Proxmox stay out, unless none was left.
+        removed = next((d['removed_cards'] for d in current if d.get('removed_cards')), None)
+        if isinstance(removed, list):
+            for device in devices:
+                if device.get('kind') == 'nvidia-runtime':
+                    device['removed_cards'] = removed
+    deployment['devices'] = [d for d in added if d.get('host_path') not in replaced] + devices
     from .gpu import apply_profile_image
     apply_profile_image(template, selected)
     deployment['hardware_profile'] = selected

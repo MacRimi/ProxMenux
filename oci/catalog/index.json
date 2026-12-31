@@ -7554,7 +7554,7 @@
       "title": "HWEncoderX",
       "repository": "https://github.com/MacRimi/HWEncoderX",
       "description": "GPU video encoding with perceptual quality control",
-      "website": "https://macrimi.github.io/HWEncoderX/en/",
+      "website": null,
       "icon": "https://raw.githubusercontent.com/MacRimi/HWEncoderX/602e7a5be7382ae9f8deb4cab7e0421828bb9ad7/images/logo-v4.svg",
       "architectures": [
         "amd64"

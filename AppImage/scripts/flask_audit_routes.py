@@ -148,6 +148,16 @@ def lxc_targets():
 @audit_bp.route('/api/audit/lxc-tools', methods=['POST'])
 @require_admin_scope
 def lxc_tools():
+    return _guest_tools(False)
+
+
+@audit_bp.route('/api/audit/vm-tools', methods=['POST'])
+@require_admin_scope
+def vm_tools():
+    return _guest_tools(True)
+
+
+def _guest_tools(vm):
     """Require a signed-in admin even when local access is open."""
     if not audit_checks or _startup_error:
         return _unavailable()
@@ -158,10 +168,12 @@ def lxc_tools():
         vmid, identity = audit_lxc_tools.validate(body)
     except ValueError:
         return jsonify(success=False), 400
-    result = audit_lxc_tools.run(audit_checks.AuditContext().node, vmid, identity, body["action"])
+    execute = audit_lxc_tools.run_vm if vm else audit_lxc_tools.run
+    result = execute(audit_checks.AuditContext().node, vmid, identity, body["action"])
     if body["action"] != "inspect":
         status = result["result"]
-        access_log.record("lxc.tools", g.identity["username"], f"LXC {vmid}",
+        access_log.record("vm.tools" if vm else "lxc.tools", g.identity["username"],
+                          f"VM {vmid}" if vm else f"LXC {vmid}",
                           {"action": body["action"], "result": status},
                           ok=status in ("done", "submitted", "unchanged"))
     response = jsonify(success=True, **result)
@@ -312,11 +324,13 @@ def compare():
                 "reason": "insufficient_runs",
                 "message": "Two runs are required to compare",
             }), 400
+        runs = tuple(audit_store.get_run(i, for_comparison=True) for i in (base, other))
         return jsonify({
             "success": True,
             "from": base,
             "to": other,
-            **audit_lxc_activity.compare(audit_store.get_run(base), audit_store.get_run(other)),
+            **audit_lxc_activity.compare(*runs),
+            "vm_keys": audit_vm.compare_config(*runs),
             **audit_checks.compare_runs(base, other),
         })
     except Exception as e:

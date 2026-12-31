@@ -7,7 +7,7 @@ import socket
 import re
 import sys
 
-from . import cli, host
+from . import cli, host, stack_vmids
 from .catalog import is_multi_container
 from .i18n import translate
 from .installer import ADVANCED_MODE, DEFAULT_MODE, InstallError, build_deployment, checked_vmid, observe_installer_exits
@@ -21,11 +21,16 @@ def modes(template):
     profile = pve.get("installer_profile") or {}
     defaults = pve["defaults"]
     if (template["id"] in {"image-rclone", "image-tailscale-gateway", "tailscale-gateway"}
-            or is_multi_container(template) or not defaults.get("unprivileged", True)
+            or not defaults.get("unprivileged", True)
             or profile.get("host_monitor") or profile.get("haos_healthcheck")
             or any(pve.get("security_profile", {}).get(key) for key in
                    ("requires_privileged_lxc", "requires_relaxed_confinement", "requires_host_pid_namespace"))):
         return []
+    if is_multi_container(template):
+        # Independent Arr members do not register as one installed recipe.
+        if profile.get("stack_driver") == "arr-suite" or pve.get("custom_compose_stack") or pve.get("custom_definition"):
+            return []
+        return ["custom"]
     contract = template["container_contract"]
     if (any(profile.get(key) for key in ("image_choices", "security", "shared_directories",
                                         "external_services", "device_requests", "object_detector", "hardware_acceleration"))
@@ -125,12 +130,29 @@ def _prompt(channel, event):
             raise UserCancelled() from None
 
 
+def _safe(plan):
+    security = plan["security"]
+    return security["unprivileged"] and not security["relaxation_acknowledged"]
+
+
+def _stack_ids(template, plan, taken, next_id):
+    services = stack_vmids.stack_services(template, plan)
+    if not services or (plan["deployment_kind"] == "generic-multi-lxc-stack"
+                        and not all(_safe(service["deployment"]) for service in services)):
+        raise InstallError(translate("Use the advanced installation for this application."))
+    # Pin the complete mapping. The native installer checks it again under
+    # its allocation lock, without substituting a different block.
+    plan["service_vmids"] = stack_vmids.backend().resolve(plan, services, taken, next_id)
+    taken.update(plan["service_vmids"].values())
+
+
 def _plans(catalog, ui, raw, inventory, prompts):
     import oci_instances
 
     startup, raw = _startup(raw)
     plans = []
     used = set()
+    occupied = None
     for mode, slug, original, profile in _selection(catalog, raw):
         _check(inventory, original["id"])
         if mode == "custom":
@@ -144,7 +166,18 @@ def _plans(catalog, ui, raw, inventory, prompts):
                     raise UserCancelled()
                 template, plan = prepared
                 # Ask this application again and keep the answers of the others.
-                if not plan["security"]["unprivileged"] or plan["security"]["relaxation_acknowledged"]:
+                if is_multi_container(template):
+                    if occupied is None:
+                        occupied = oci_instances.cluster_vmids() | oci_instances.held_vmids(oci_instances.ROOT)
+                        used.update(occupied)
+                    if "service_vmids" in plan or plan.get("base_vmid") is not None:
+                        try:
+                            _stack_ids(template, plan, used, None)
+                        except ValueError as error:
+                            ui.message(str(error))
+                            continue
+                    break
+                if not _safe(plan):
                     ui.message(translate("Use the advanced installation for this application."))
                 elif plan["vmid"] is not None and plan["vmid"] in used:
                     ui.message(f"{translate('This VMID is already in use in the cluster.')} {plan['vmid']}")
@@ -161,21 +194,26 @@ def _plans(catalog, ui, raw, inventory, prompts):
                 raise InstallError(f"{slug}: {translate('Invalid installation queue')}")
             plan.update(startup)
             plan.update(profile)
-        if not plan["security"]["unprivileged"] or plan["security"]["relaxation_acknowledged"]:
+        plans.append((slug, template, plan))
+        if is_multi_container(template):
+            continue
+        if not _safe(plan):
             raise InstallError(f"{slug}: {translate('Invalid installation queue')}")
         if plan["vmid"] is not None:
             if plan["vmid"] in used:
                 raise InstallError(f"{slug}: {translate('Invalid installation queue')} (VMID {plan['vmid']})")
             used.add(plan["vmid"])
-        plans.append((slug, template, plan))
 
     # Allocate after all explicit VMIDs are known. Check again at installation
     # time because another terminal can still consume a free ID during review.
-    if any(plan["vmid"] is None for _, _, plan in plans):
+    if any(plan.get("vmid") is None and "service_vmids" not in plan for _, _, plan in plans):
         vmid = oci_instances.next_free(oci_instances.ROOT)
         taken = used | oci_instances.held_vmids(oci_instances.ROOT)
-        for _, _, plan in plans:
-            if plan["vmid"] is None:
+        for _, template, plan in plans:
+            if is_multi_container(template):
+                if "service_vmids" not in plan:
+                    _stack_ids(template, plan, taken, lambda: vmid)
+            elif plan["vmid"] is None:
                 while vmid in taken or oci_instances.guest_exists(vmid):
                     vmid += 1
                 plan["vmid"] = checked_vmid(vmid)
@@ -221,12 +259,17 @@ def run(catalog, ui, raw):
                     raise UserCancelled() from None
             print(f"[{index}/{len(plans)}] {slug}", flush=True)
             exits = []
+            interruptions = []
             result = b"F"
             try:
                 with inventory.installing(template["id"]):
                     _check(inventory, template["id"])
-                    checked_vmid(plan["vmid"])
-                    with observe_installer_exits() as exits:
+                    if is_multi_container(template):
+                        for vmid in plan["service_vmids"].values():
+                            checked_vmid(vmid)
+                    else:
+                        checked_vmid(plan["vmid"])
+                    with observe_installer_exits(interruptions) as exits:
                         if not cli._execute_template(ui, template, plan, slug, batch=True):
                             return 1
                 result = b"S"
@@ -246,6 +289,10 @@ def run(catalog, ui, raw):
                         # Keep the original outcome. No next item can start
                         # without another positive acknowledgment.
                         channel.close()
+            # A stop asked while an installation finishes keeps it, and the
+            # next one does not start.
+            if interruptions and index < len(plans):
+                raise KeyboardInterrupt()
         return 0
     finally:
         if channel is not None:

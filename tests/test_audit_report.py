@@ -358,6 +358,9 @@ class StoreTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.db_patch = patch.object(store, "DB_PATH", Path(self.temp.name) / "audit.db")
         self.db_patch.start()
+        pve = patch.object(engine.audit_vm.pve_mirror, "PVE_DIR", self.temp.name)
+        pve.start()
+        self.addCleanup(pve.stop)
         store._schema_ready = False
         self.addCleanup(self.temp.cleanup)
         self.addCleanup(self.db_patch.stop)
@@ -839,6 +842,8 @@ esac
             plain = engine.run_assessment("full")
             self.assertEqual(probe.call_count, 3)
             self.assertNotIn("vm_targets", store.get_run(plain)["metadata"])
+            self.assertNotIn("vm_activity", store.get_run(plain)["metadata"])
+            self.assertEqual(store.get_run(before, for_comparison=True)["metadata"]["vm_activity"], {"200": None})
             self.assertEqual(len(engine.compare_runs(before, after)["resolved"]), 1)
             diff = engine.compare_runs(before, replacement)
             self.assertFalse(diff["resolved"])

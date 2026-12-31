@@ -1,11 +1,11 @@
 {
   "meta": {
     "title": "Správy a porovnania | Audit a správy",
-    "description": "Šesť dokumentov funkcie Audit a správy, ich tlač alebo uloženie do PDF a porovnávanie spustení s referenčným spustením."
+    "description": "Sedem dokumentov funkcie Audit a správy, ich tlač alebo uloženie do PDF a porovnávanie spustení s referenčným spustením."
   },
   "header": {
     "title": "Správy a porovnania",
-    "description": "Šesť dokumentov pre rôzne otázky a porovnanie každého spustenia s referenčným spustením.",
+    "description": "Sedem dokumentov pre rôzne otázky a porovnanie každého spustenia s referenčným spustením.",
     "section": "Audit a správy"
   },
   "sections": [
@@ -14,7 +14,7 @@
       "blocks": [
         {
           "calloutInfo": {
-            "title": "Šesť dokumentov, nie šesť štýlov",
+            "title": "Výber správy",
             "body": "Motor vyberá kontroly a úseky pred komponovaním dokumentu. Rýchla diagnóza nie je úplný audit s menším počtom strán a inventár neobsahuje žiadne výsledky hodnotenia. Nižšie uvedené vzorové dokumenty používajú fiktívne údaje."
           }
         }
@@ -22,7 +22,7 @@
     },
     {
       "id": "documents",
-      "title": "Šesť dokumentov",
+      "title": "Sedem dokumentov",
       "blocks": [
         {
           "downloads": {
@@ -66,6 +66,20 @@
                   {
                     "label": "Obsah",
                     "value": "Identita; klaster; CPU a pamäť; základná doska, BIOS a radiče; sieť; úložisko; VM a LXC; passthrough; aplikácie a prvky spravované ProxMenux."
+                  }
+                ]
+              },
+              {
+                "title": "Audit VM a LXC",
+                "body": "Nastavenia VM a LXC. Vnútorné kontroly sa vykonajú iba na strojoch vybraných pre tento audit.",
+                "facts": [
+                  {
+                    "label": "Kontroly",
+                    "value": "Konfigurácia na uzle a voliteľné kontroly vo vybraných strojoch."
+                  },
+                  {
+                    "label": "Obsah",
+                    "value": "Zistenia, rozsah a podklady."
                   }
                 ]
               },
@@ -221,6 +235,9 @@
               ]
             ]
           }
+        },
+        {
+          "p": "Vyberte virtuálny stroj pri oboch kontrolách. Porovnanie zobrazí pridané, odstránené a zmenené nastavenia úložiska, zariadení, sieťových rozhraní, zdrojov a spúšťania. Vynechá hodnoty, čakajúce zmeny a snímky. Po reštarte uzla alebo procesu QEMU vyberte novú referenčnú kontrolu."
         },
         {
           "calloutWarning": {

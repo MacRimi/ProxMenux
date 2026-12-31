@@ -306,6 +306,29 @@ class DetachedLifecycle(unittest.TestCase):
             self.assertIn(b"stopping", output)
             self.assertEqual(front.returncode, 3)
 
+    def test_the_program_follows_the_width_of_the_terminal_that_shows_it(self):
+        import fcntl
+        import oci_ui
+        import pty
+        import struct
+        import termios
+        main, terminal = pty.openpty()
+        self.addCleanup(os.close, main)
+        self.addCleanup(os.close, terminal)
+        with patch.object(detached.sys, 'stdout', Mock(fileno=lambda: terminal)):
+            environment = detached._shown_on({'A': '1'})
+        self.assertEqual(environment, {'A': '1', 'OCI_TERMINAL': os.ttyname(terminal)})
+        with patch.dict(os.environ, environment):
+            for columns in (120, 48):
+                fcntl.ioctl(terminal, termios.TIOCSWINSZ, struct.pack('HHHH', 20, columns, 0, 0))
+                text = oci_ui.fit('x' * 200, ' 37%')
+                self.assertEqual(len(text), columns - 8)
+                self.assertTrue(text.endswith('… 37%'))
+        with patch.object(detached.sys, 'stdout', Mock(fileno=Mock(side_effect=OSError))):
+            self.assertEqual(detached._shown_on({'A': '1'}), {'A': '1'})
+        with patch.dict(os.environ, {'OCI_TERMINAL': '/nonexistent', 'COLUMNS': '60'}):
+            self.assertEqual(len(oci_ui.fit('x' * 200)), 52)
+
     def test_a_hang_up_is_reported_to_the_caller(self):
         with tempfile.TemporaryDirectory() as folder:
             code = textwrap.dedent(f"""\

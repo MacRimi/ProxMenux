@@ -29,7 +29,7 @@ def selection(items, profile, areas):
     return audit_lxc.selection(items, profile, areas, options=("lynis_report", "tls", "ssh_root", "ssh_failures"))
 
 
-def _target(node, vmid, config):
+def _target(node, vmid, config, *, with_session=False):
     props = pve_mirror.config_properties(config, ("ostype", "agent", "lock", "template", "name"))
     if ("lock" in props or props.get("template") == "1" or props.get("ostype") != "l26"
             or not pve_mirror.agent_enabled(props.get("agent")) or not pve_mirror.qemu_running(vmid)):
@@ -43,9 +43,70 @@ def _target(node, vmid, config):
     if not ticks.isdigit():
         return None
     identity = hashlib.sha256(f"{node}:{vmid}:{pid}:{config}".encode() + b":" + ticks).hexdigest()
+    if with_session:
+        session = hashlib.sha256(f"{node}:{vmid}:{pid}:".encode() + ticks).hexdigest()
+        return {"identity": identity, "session": session}
     name = props.get("name", "")
     return {"vmid": vmid, "name": name if re.fullmatch(r"[a-zA-Z0-9.-]{1,253}", name) else "",
             "os": "Linux", "identity": identity}
+
+
+# Deliberately omit credentials, cloud-init, free-form arguments and comments.
+_CONFIG_KEYS = re.compile(
+    r"(?:(?:ide|scsi|sata|virtio|hostpci|usb|net|serial|parallel|virtiofs)[0-9]+|"
+    r"efidisk0|tpmstate0|scsihw|vga|memory|balloon|cores|sockets|cpu|cpulimit|cpuunits|"
+    r"vcpus|numa|onboot|startup|protection|agent|bios|boot|machine|hotplug|watchdog)")
+
+
+def config_sample(node, vmid, identity):
+    """Fingerprint only the active PVE settings of the exact selected process."""
+    try:
+        text = (Path(pve_mirror.PVE_DIR) / "qemu-server" / f"{vmid}.conf").read_text()
+        target = _target(node, vmid, text, with_session=True)
+        if not target or target["identity"] != identity:
+            return None
+        keys = {}
+        for line in text.split("\n"):
+            if line.startswith("["):
+                break
+            key, sep, value = line.partition(":")
+            if sep and _CONFIG_KEYS.fullmatch(key):
+                if key in keys:
+                    return None
+                keys[key] = hashlib.sha256(f"{key}:{value.strip()}".encode()).hexdigest()
+        return {"session": target["session"], "keys": keys}
+    except (OSError, ValueError, IndexError):
+        return None
+
+
+def compare_config(base, other):
+    """A VMID alone is never evidence of continuity, even on the same host."""
+    before, after = [(run or {}).get("metadata") or {} for run in (base, other)]
+    targets = [meta.get("vm_targets") for meta in (before, after)]
+    if not all(isinstance(t, dict) for t in targets):
+        return {}
+    result = {}
+    for vmid in targets[0].keys() & targets[1].keys():
+        if not isinstance(vmid, str) or not re.fullmatch(r"[1-9][0-9]{2,8}", vmid):
+            continue
+        result[vmid] = None  # The UI must not describe a missing comparison as unchanged.
+        if not all(before.get(k) and before[k] == after.get(k) for k in ("host", "boot_id")):
+            continue
+        samples = [meta.get("vm_activity") for meta in (before, after)]
+        if not all(isinstance(s, dict) and isinstance(s.get(vmid), dict) for s in samples):
+            continue
+        old, now = (s[vmid] for s in samples)
+        if not all(isinstance(value, str) and re.fullmatch(r"[a-f0-9]{64}", value)
+                   for value in (old.get("session"), targets[0][vmid], targets[1][vmid])):
+            continue
+        if old["session"] != now.get("session") or not old.get("keys") or not now.get("keys"):
+            continue
+        changes = audit_lxc_activity.setting_changes(old, now, _CONFIG_KEYS.fullmatch)
+        if changes:
+            result[vmid] = changes
+        elif changes == {}:
+            del result[vmid]
+    return result
 
 
 def choices(ctx):
@@ -66,19 +127,28 @@ def _matches(node, vmid, identity):
 
 
 def _read(ctx, vmid, identity, command, output_bytes=16384):
+    return _agent(ctx.node, vmid, identity, command, min(ctx._check_deadline, ctx._run_deadline), output_bytes)
+
+
+def _agent(node, vmid, identity, command, deadline, output_bytes, *, empty_ok=False, tool=False):
+    """Fixed commands only. An explicit tool action can succeed with no stdout."""
     try:
-        if not _matches(ctx.node, vmid, identity):
+        if not _matches(node, vmid, identity):
             return None
+        # Leave time for qm startup on busy hosts. Explicit tools still share
+        # one 15 s deadline and never retry writes. Audit probes keep their limits.
         raw = native.bounded_run(
-            ["/usr/sbin/qm", "guest", "exec", str(vmid), "--timeout", "2", "--", *command],
-            min(ctx._check_deadline, ctx._run_deadline), output_bytes=output_bytes)
+            ["/usr/sbin/qm", "guest", "exec", str(vmid), "--timeout", "4" if tool else "2", "--", *command],
+            deadline, output_bytes=output_bytes, **({"max_seconds": 6} if tool else {}))
         reply = json.loads(raw)
         if (not isinstance(reply, dict) or type(reply.get("exited")) is not int or reply["exited"] != 1
                 or type(reply.get("exitcode")) is not int or reply["exitcode"] != 0
                 or reply.get("out-truncated") or reply.get("err-truncated") or reply.get("signal") or reply.get("err-data")
-                or not _matches(ctx.node, vmid, identity)):
+                or not _matches(node, vmid, identity)):
             return None
         text = reply.get("out-data")
+        if empty_ok and text in (None, ""):
+            return ""
         if not isinstance(text, str) or not text.endswith("\n") or "\0" in text:
             return None
         return text
@@ -130,9 +200,8 @@ def _shared_release(ctx, vmid, identity):
     return _release(ctx, vmid, identity)
 
 
-# As in LXC, a valid package database must include dpkg itself. Reduce both
-# reads inside the VM: neither its package list nor sshd -T output crosses QGA.
-_SSH_ROOT = ("/usr/bin/perl", "-T", "-e", r"""
+# Reduce package lookups inside the VM. Only fixed package names are used.
+_DPKG_CHECK = r"""
 use strict;
 %ENV = (PATH => '/usr/bin:/bin', LC_ALL => 'C');
 open STDERR, '>', '/dev/null' or exit 1;
@@ -142,7 +211,7 @@ while (<$packages>) {
     /\A(installed|not-installed|config-files|half-installed|unpacked|half-configured|triggers-awaited|triggers-pending)
        \x20([a-z0-9][a-z0-9+.-]{0,254})\n\z/x or exit 1;
     $dpkg = 1 if $1 eq 'installed' && $2 eq 'dpkg';
-    if ($2 eq 'openssh-server') {
+    if ($2 eq $package) {
         exit 1 if defined $server;
         $server = $1;
     }
@@ -153,6 +222,37 @@ if (!defined $server || $server eq 'not-installed' || $server eq 'config-files')
     exit 0;
 }
 $server eq 'installed' or exit 1;
+"""
+
+FAIL2BAN = "guests.vm_fail2ban"
+CHECKS |= {FAIL2BAN}
+_FAIL2BAN = ("/usr/bin/perl", "-T", "-e", "my $package = 'fail2ban';" + _DPKG_CHECK + r"""
+exec '/usr/bin/systemctl', 'show', '--no-pager',
+    '--property=LoadState,ActiveState,SubState', 'fail2ban.service';
+exit 1;
+""")
+
+
+def fail2ban(ctx):
+    def read(vmid, identity):
+        if not _shared_release(ctx, vmid, identity):
+            return None
+        command = ("/usr/bin/timeout", "-k", "0.2", "1.5", *_FAIL2BAN)
+        state = _read(ctx, vmid, identity, command, output_bytes=1024)
+        if state == "absent\n":
+            return "absent"
+
+        def counts():
+            raw = _read(ctx, vmid, identity, ("/usr/bin/timeout", "-k", "0.2", "1.5",
+                        "/usr/bin/fail2ban-client", "banned"), output_bytes=131072)
+            return audit_lxc._jail_counts(raw) if raw else None
+
+        return audit_lxc.fail2ban_state(state, counts) if state else None
+
+    return audit_lxc.fail2ban_summary(getattr(ctx, "vm_targets", {}), "qemu", read)
+
+
+_SSH_ROOT = ("/usr/bin/perl", "-T", "-e", "my $package = 'openssh-server';" + _DPKG_CHECK + r"""
 open my $sshd, '-|', '/usr/sbin/sshd', '-T' or exit 1;
 my $policy;
 while (<$sshd>) {

@@ -133,8 +133,9 @@ export function presentFinding(f: PresentedFinding, t: AuditTranslate, locale: s
   })
   // Older assessments have only a summary and affected items. Keep
   // their original presentation rather than parsing the summary.
-  if (f.check_id === "guests.lxc_fail2ban" && records.length) {
-    return [group(label("records"), ["LXC", t("audit.document.state"),
+  if ((f.check_id === "guests.lxc_fail2ban" || f.check_id === "guests.vm_fail2ban") && records.length) {
+    const kind = f.check_id === "guests.vm_fail2ban" ? "VM" : "LXC"
+    return [group(label("records"), [kind, t("audit.document.state"),
       label("fail2banJails"), label("fail2banBans")], records,
       o => [clean(o.vmid), reason(o), clean(o.jails) || "—", clean(o.bans) || "—"])]
   }

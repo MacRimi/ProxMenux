@@ -1,9 +1,9 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { useT } from "@/lib/i18n/provider"
 import { fetchApi } from "../lib/api-config"
-import { JournalPreview } from "./lxc-files-panel"
+import { JournalPreview, type JournalEvent, utc } from "./lxc-files-panel"
 import { Button } from "./ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "./ui/dialog"
 import { Input } from "./ui/input"
@@ -12,7 +12,18 @@ type Guest = { type: string, vmid: number, name: string, node?: string, status: 
 const keyOf = (g: Guest) => JSON.stringify([g.node, g.type, g.vmid, g.name])
 const label = (g: Guest) => `${g.type === "lxc" ? "LXC" : "VM"} ${g.vmid} · ${g.name}`
 
-function Journal({ guest }: { guest: Guest }) {
+type Timeline = Record<string, JournalEvent[]>
+
+function Journal({ guest, update }: { guest: Guest, update: React.Dispatch<React.SetStateAction<Timeline>> }) {
+  const key = keyOf(guest)
+  const onTimeline = useCallback((events: JournalEvent[]) => {
+    update(previous => {
+      const next = { ...previous }
+      if (events.length) next[key] = events
+      else delete next[key]
+      return next
+    })
+  }, [key, update])
   const t = useT()
   const vm = guest.type === "qemu"
   const base = vm ? `/api/qemu/${guest.vmid}/journal` : `/api/lxc/${guest.vmid}/files`
@@ -42,7 +53,7 @@ function Journal({ guest }: { guest: Guest }) {
     </div>
     {failed ? <p role="alert" className="p-3 text-destructive">{t(failed === "empty" ? "vmLxc.files.empty" : vm ? "vmLxc.files.vmError" : "vmLxc.files.error")}</p>
       : !instance ? <p role="status">{t("app.loading")}</p>
-      : <JournalPreview endpoint={`${base}?key=journal&instance=${encodeURIComponent(instance)}`}
+      : <JournalPreview onTimeline={onTimeline} endpoint={`${base}?key=journal&instance=${encodeURIComponent(instance)}`}
           file={{ key: "journal", path: "journalctl" }} vmid={guest.vmid} vmJournal={vm} />}
   </section>
 }
@@ -66,6 +77,7 @@ function Board({ guests }: { guests: Guest[] }) {
   const t = useT()
   const [selected, setSelected] = useState<string[]>([])
   const [query, setQuery] = useState("")
+  const [timeline, update] = useState<Timeline>({})
   const running = guests.filter(g => g.status === "running" && (g.type === "qemu" || g.type === "lxc"))
   const matches = new Set(running.filter(g => label(g).toLowerCase().includes(query.trim().toLowerCase())))
   useEffect(() => {
@@ -73,6 +85,8 @@ function Board({ guests }: { guests: Guest[] }) {
     setSelected(old => old.every(key => keys.has(key)) ? old : old.filter(key => keys.has(key)))
   }, [guests])
   const active = selected.map(key => running.find(g => keyOf(g) === key)).filter((g): g is Guest => !!g)
+  const events = active.flatMap(guest => (timeline[keyOf(guest)] ?? []).map(event => ({ guest, event })))
+    .sort((a, b) => a.event.start - b.event.start)
   return <>
     <Input aria-label={t("vmLxc.filters.searchAriaLabel")} placeholder={t("vmLxc.filters.searchAriaLabel")}
       value={query} onChange={event => setQuery(event.target.value)} />
@@ -87,8 +101,19 @@ function Board({ guests }: { guests: Guest[] }) {
           onClick={() => setSelected(old => checked ? old.filter(k => k !== key) : [...old, key])}>{label(g)}</Button>
       })}
     </div>
+    {events.length > 0 && <details className="min-w-0 rounded border p-2 text-xs">
+      <summary className="cursor-pointer font-medium">{t("vmLxc.files.timeline")} ({events.length})</summary>
+      <p className="my-1 text-muted-foreground">{t("vmLxc.files.timelineHint")}</p>
+      <ol className="max-h-48 overflow-auto font-mono">
+        {events.map(({ guest, event }, index) => <li key={index} className="break-words">
+          {utc(event.start)}{"end" in event && " – " + utc(event.end)} UTC · {guest.type === "lxc" ? "LXC" : "VM"} {guest.vmid}
+          {" · "}{"activity" in event ? t(event.activity === "ssh" ? "vmLxc.files.sshAccepted" : "vmLxc.files.sudoCommand") : event.type}
+          {" · #"}{event.line}
+        </li>)}
+      </ol>
+    </details>}
     <div className="grid min-w-0 gap-3 xl:grid-cols-2">
-      {active.map(guest => <Journal key={keyOf(guest)} guest={guest} />)}
+      {active.map(guest => <Journal key={keyOf(guest)} guest={guest} update={update} />)}
     </div>
   </>
 }

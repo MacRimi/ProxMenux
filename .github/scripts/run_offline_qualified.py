@@ -61,6 +61,7 @@ PYTHON_FILES = (
     "tests/test_cli_release_header.py",
     "tests/test_monitor_release.py",
     "tests/test_guest_snapshots.py",
+    "AppImage/scripts/tests/test_guest_audit_weekly.py",
     "AppImage/scripts/tests/test_guest_snapshot_delivery.py",
     "tests/test_security_health_notifications.py",
     "AppImage/scripts/tests/test_apprise_rich_messages.py",

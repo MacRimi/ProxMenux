@@ -1,11 +1,11 @@
 {
   "meta": {
     "title": "Rapporti e confronti | Audit e report",
-    "description": "I sei documenti di Audit e report, la stampa o il salvataggio in PDF e il confronto delle esecuzioni con un'esecuzione di riferimento."
+    "description": "I sette documenti di Audit e report, la stampa o il salvataggio in PDF e il confronto delle esecuzioni con un'esecuzione di riferimento."
   },
   "header": {
     "title": "Rapporti e confronti",
-    "description": "Sei documenti per domande diverse e il confronto di ogni esecuzione con un'esecuzione di riferimento.",
+    "description": "Sette documenti per domande diverse e il confronto di ogni esecuzione con un'esecuzione di riferimento.",
     "section": "Audit e report"
   },
   "sections": [
@@ -14,7 +14,7 @@
       "blocks": [
         {
           "calloutInfo": {
-            "title": "Sei documenti, non sei stili",
+            "title": "Scegliere un rapporto",
             "body": "Il motore seleziona i controlli e le sezioni prima di comporre il documento. Una diagnosi rapida non è un controllo completo con meno pagine, e un inventario non presenta risultati di valutazione. I documenti del campione qui sotto usano i dati fittizi."
           }
         }
@@ -22,7 +22,7 @@
     },
     {
       "id": "documents",
-      "title": "I sei documenti",
+      "title": "I sette documenti",
       "blocks": [
         {
           "downloads": {
@@ -66,6 +66,20 @@
                   {
                     "label": "Contenuto",
                     "value": "Identità; cluster; CPU e memoria; scheda, BIOS e controller; rete; storage; VM e LXC; passthrough; applicazioni ed elementi gestiti da ProxMenux."
+                  }
+                ]
+              },
+              {
+                "title": "Verifica di VM e LXC",
+                "body": "Configurazione di VM e LXC. I controlli interni riguardano solo le macchine selezionate per questa verifica.",
+                "facts": [
+                  {
+                    "label": "Controlli",
+                    "value": "Configurazione sul nodo e controlli facoltativi nelle macchine selezionate."
+                  },
+                  {
+                    "label": "Contenuto",
+                    "value": "Risultati, ambito e riscontri."
                   }
                 ]
               },
@@ -221,6 +235,9 @@
               ]
             ]
           }
+        },
+        {
+          "p": "Seleziona la VM in entrambe le verifiche. Il confronto elenca le impostazioni aggiunte, rimosse e modificate per archiviazione, dispositivi, interfacce di rete, risorse e avvio. Esclude i valori, le modifiche in sospeso e gli snapshot. Dopo un riavvio del nodo o del processo QEMU, scegli una nuova verifica di riferimento."
         },
         {
           "calloutWarning": {

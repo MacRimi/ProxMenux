@@ -55,6 +55,28 @@ class AuditApiTests(unittest.TestCase):
             "check_id": self.finding["check_id"], "reason": "intentional lab", "run_id": self.run,
             "accepted_by": "forged-author", **extra})
 
+    def test_vm_fingerprints_are_private_to_comparison(self):
+        def sample(keys):
+            run = store.start_run("full", metadata={"host": "node", "boot_id": "boot",
+                "vm_targets": {"200": "a" * 64},
+                "vm_activity": {"200": {"session": "e" * 64, "keys": keys}}})
+            store.finish_run(run, checks_total=0)
+            return run
+
+        base = sample({"memory": "b" * 64})
+        store.set_baseline(base)
+        other = sample({"memory": "d" * 64})
+        for path in ("status", "runs", "runs/" + base, "runs/" + other, "compare"):
+            result = self.client.get("/api/audit/" + path)
+            self.assertEqual(result.status_code, 200)
+            self.assertNotIn("vm_activity", result.text)
+            self.assertNotIn("e" * 64, result.text)
+        self.assertEqual(result.json["vm_keys"], {"200": {"modified": ["memory"]}})
+        for invalid in ({}, {"args": "d" * 64}, {"memory": "invalid"}):
+            a, b = sample(invalid), sample(invalid)
+            result = self.client.get(f"/api/audit/compare?from={a}&to={b}")
+            self.assertEqual(result.json["vm_keys"], {"200": None})
+
     def test_actor_is_from_authentication_and_live_view_updates(self):
         self.assertEqual(self.accept().status_code, 200)
         row = self.client.get(f"/api/audit/runs/{self.run}?effective=1").json["findings"][0]
@@ -161,6 +183,70 @@ class AuditApiTests(unittest.TestCase):
                 log.assert_called_with("lxc.tools", "fixture", "LXC 101",
                                        {"action": "scan", "result": result}, ok=False)
 
+    def test_vm_tools_require_a_signed_in_admin_and_fixed_actions(self):
+        from flask import g, request
+        path = "/api/audit/vm-tools"
+        body = {"action": "install", "confirm": True, "target": {"vmid": 101, "identity": "a" * 64}}
+
+        @self.app.before_request
+        def sign():
+            if "Authorization" in request.headers:
+                g.identity = {"username": "fixture"}
+
+        self.assertEqual(self.client.post(path, json=body).status_code, 403)
+        self.client.environ_base["HTTP_AUTHORIZATION"] = "Bearer fixture"
+        with patch.object(self.routes.audit_lxc_tools, "run_vm") as run, patch.object(
+                self.routes.access_log, "record") as log, patch.object(self.routes.audit_checks, "AuditContext") as ctx:
+            ctx.return_value.node = "fixture"
+            for bad in (dict(body, confirm=1), dict(body, confirm=False), dict(body, command="no"),
+                        dict(body, action="exec"), dict(body, action="inspect")):
+                self.assertEqual(self.client.post(path, json=bad).status_code, 400)
+            run.assert_not_called()
+            run.return_value = {"bans": []}
+            self.assertEqual(self.client.post(path, json=dict(body, action="inspect", confirm=False)).headers[
+                "Cache-Control"], "no-store")
+            log.assert_not_called()
+            run.return_value = {"result": "submitted"}
+            self.assertEqual(self.client.post(path, json=body).json["result"], "submitted")
+            log.assert_called_once_with("vm.tools", "fixture", "VM 101",
+                                        {"action": "install", "result": "submitted"}, ok=True)
+            run.assert_called_with("fixture", 101, "a" * 64, "install")
+
+    def test_vm_tools_recheck_identity_and_never_repeat_an_uncertain_action(self):
+        import json
+        tools = self.routes.audit_lxc_tools
+        vm = tools.audit_vm
+
+        def reply(data):
+            return json.dumps({"exited": 1, "exitcode": 0, "out-data": data})
+
+        release = reply("ID=debian\n")
+        absent = reply("LoadState=not-found\n")
+        for identities, responses, count, result in (
+                ([False], [], 0, "unknown"),
+                ([True] * 2, [reply("ID=other\n")], 1, "unknown"),
+                ([True] * 6 + [False], [release, absent, absent], 3, "unknown"),
+                ([True] * 7 + [False], [release, absent, absent, reply("")], 4, "unknown"),
+                ([True] * 9, [release, absent, absent, '{"pid":5}'], 4, "unknown"),
+                ([True] * 9, [release, absent, absent, reply("")], 4, "submitted")):
+            with patch.object(vm, "_matches", side_effect=identities), patch.object(
+                    vm.native, "bounded_run", side_effect=responses) as run:
+                self.assertEqual(tools.run_vm("local", 101, "a" * 64, "install"), {"result": result})
+                self.assertEqual(run.call_count, count)
+                if count == 4:
+                    self.assertEqual(run.call_args.kwargs["max_seconds"], 6)
+                    self.assertEqual(len({call.args[1] for call in run.call_args_list}), 1)
+                    self.assertEqual(tuple(run.call_args.args[0][7:]), tools._ACTIONS["install"])
+
+    def test_active_fail2ban_requires_a_reply_without_restarting_it(self):
+        from unittest.mock import Mock
+        tools = self.routes.audit_lxc_tools
+        for response, result in (("Server replied: pong\n", "unchanged"), ("error", "noReply")):
+            read = Mock(return_value=response)
+            with patch.object(tools, "_state", side_effect=["missing", "active", "active"]):
+                self.assertEqual(tools._execute(read, "install"), {"result": result})
+                read.assert_called_once_with(("/usr/bin/fail2ban-client", "ping"))
+
     def test_lxc_tools_lynis_scan_is_explicit_and_independent_of_timer(self):
         tools = self.routes.audit_lxc_tools
         writes = []
@@ -203,7 +289,7 @@ class AuditApiTests(unittest.TestCase):
         for state, action, result in (
                 (["pending"], "scan", "busy"),
                 (["unknown"], "scan", "busy"),
-                (["missing", "active", "active"], "install", "unchanged"),
+
                 (["pending", "missing", "inactive"], "install", "busy"),
                 (["missing", "inactive", "active"], "enable", "unchanged"),
                 (["missing", "inactive", "inactive"], "disable", "unchanged"),

@@ -1,11 +1,11 @@
 {
   "meta": {
     "title": "Reports and comparisons | Audit & Report",
-    "description": "The six Audit & Report documents, how they are printed or saved as PDF, and how runs are compared with a reference run."
+    "description": "The seven Audit & Report documents, how they are printed or saved as PDF, and how runs are compared with a reference run."
   },
   "header": {
     "title": "Reports and comparisons",
-    "description": "Six documents, each composed for a different question, and the comparison of every run with a reference run.",
+    "description": "Seven documents, each composed for a different question, and the comparison of every run with a reference run.",
     "section": "Audit & Report"
   },
   "sections": [
@@ -14,7 +14,7 @@
       "blocks": [
         {
           "calloutInfo": {
-            "title": "Six documents, not six styles",
+            "title": "Choose a report",
             "body": "The engine selects checks and sections before composing the document. A quick diagnosis is not a full audit with fewer pages, and an inventory presents no assessment results. The sample documents below use fictitious data."
           }
         }
@@ -22,7 +22,7 @@
     },
     {
       "id": "documents",
-      "title": "The six documents",
+      "title": "The seven documents",
       "blocks": [
         {
           "downloads": {
@@ -49,6 +49,20 @@
                 "facts": [
                   { "label": "Checks", "value": "None; no finding is classified." },
                   { "label": "Contents", "value": "Identity; cluster; CPU and memory; board, BIOS and controllers; network; storage; VMs and LXCs; passthrough; applications and elements managed by ProxMenux." }
+                ]
+              },
+              {
+                "title": "VM and LXC audit",
+                "body": "VM and LXC settings. Internal checks only cover machines selected for this run.",
+                "facts": [
+                  {
+                    "label": "Checks",
+                    "value": "Configuration on the node and optional checks inside the selected machines."
+                  },
+                  {
+                    "label": "Contents",
+                    "value": "Findings, scope and supporting evidence."
+                  }
                 ]
               },
               {
@@ -134,6 +148,9 @@
               ["Without a reference", "The view states that no reference run has been chosen yet, so there is nothing to compare against."]
             ]
           }
+        },
+        {
+          "p": "Select the VM in both assessments. The comparison lists added, removed and modified settings for storage, devices, network interfaces, resources and startup. It omits values, pending changes and snapshots. If the host or QEMU process restarts, select a new reference run."
         },
         {
           "calloutWarning": {

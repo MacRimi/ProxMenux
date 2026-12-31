@@ -1519,6 +1519,8 @@
       "vmTitle": "VM-logg",
       "vmHint": "Välj journalctl för att läsa systemloggen i Linux via QEMU:s gästagent. Loggarna kan innehålla känsliga uppgifter.",
       "board": "Loggar för VM och LXC",
+      "timeline": "Tidslinje för åtkomst och PVE-uppgifter",
+      "timelineHint": "Synliga SSH-inloggningar, sudo-förfrågningar och närliggande PVE-uppgifter i UTC. # anger raden i loggen. Klockorna kan gå olika.",
       "boardHint": "Välj upp till fyra aktiva LXC eller virtuella Linux-maskiner med QEMU-gästagent. Endast valda loggar läses. De kan innehålla känsliga uppgifter.",
       "vmSelect": "Inga loggar från VM:n har lästs ännu.",
       "ioError": "I/O-fel",
@@ -1550,6 +1552,8 @@
       "history": "Tidigare versioner",
       "historyHint": "Välj en av de 10 senaste säkerhetskopiorna för den här filen för att jämföra. Filen ersätts först när du sparar. Äldre kopior utan sökväg visas inte.",
       "configHint": "Endast för oprivilegierade LXC med Python 3. Hela UTF-8-filer upp till 64 KiB (.conf, .cfg, .ini, .toml). Varje gång du sparar skapas en säkerhetskopia i /root. Tjänsterna startas inte om.",
+      "backFolder": "Tillbaka till föregående mapp",
+      "forwardFolder": "Framåt till nästa mapp",
       "filterFolder": "Filtrera namn i den här mappen",
       "configError": "Kan inte öppna sökvägen. Kontrollera containern, Python 3, filtypen och behörigheterna.",
       "configTimeout": "Inget svar inom {seconds} sekunder. Försök öppna filen eller mappen igen.",
@@ -1579,6 +1583,9 @@
       "compare": "Jämför ändringar",
       "compareHint": "− Rad i den ursprungliga förhandsvisningen · + Rad i den redigerade kopian",
       "compareLimit": "Jämförelsen är begränsad till 1 000 rader per version. Du kan fortfarande ladda ned kopian.",
+      "folderPath": "Mappsökväg under {root}",
+      "openFolder": "Gå till mapp",
+      "confirmCopy": "Hämta texten i {path} med osparade ändringar? Kopian kan innehålla känsliga uppgifter.",
       "saveCopy": "Ladda ned kopia",
       "discard": "Kasta ändringarna i kopian?",
       "tooLong": "Resultatet överstiger 65 536 tecken.",
@@ -1641,6 +1648,8 @@
       "compareSame": "Inga skillnader i de jämförda inställningarna.",
       "compareChanged": "Urvalet har ändrats eller tillhör en annan maskin. Uppdatera listan och försök igen.",
       "fileHistory": "Kontrollera tidsstämplar i /etc",
+      "vmFileHint": "Kräver en Linux-VM som körs med Python 3, timeout och QEMU Guest Agent. Visar upp till 100 filer med ändelserna .conf, .cfg, .ini och .toml som ägs av root på rotfilsystemet och ändrats efter säkerhetskopian. Endast tidsstämplar kontrolleras. Raderade filer och ändringar med bevarad tidsstämpel upptäcks inte.",
+      "vmFileError": "Det gick inte att kontrollera /etc. Kontrollera säkerhetskopian, att din Linux-VM körs och att Python 3, timeout och QEMU Guest Agent finns.",
       "fileHint": "Kräver en körande oprivilegierad LXC med Debian eller Ubuntu och Python 3. Visar upp till 100 filer med ändelserna .conf, .cfg, .ini och .toml som ägs av root på rotfilsystemet och ändrats efter säkerhetskopian. Endast tidsstämplar kontrolleras. Raderade filer och ändringar med bevarad tidsstämpel upptäcks inte.",
       "fileError": "Det gick inte att kontrollera /etc. Kontrollera säkerhetskopian, typ och status för LXC samt Python 3.",
       "fileEmpty": "Inga nyare tidsstämplar hittades bland de kontrollerade filerna.",
@@ -2038,6 +2047,8 @@
       "scheduleHelp": "Endast avbilden uppdateras, och bara när dess register publicerar en ny.",
       "releaseDelayHelp": "En ny avbild installeras först när minst så här lång tid har gått sedan ProxMenux först upptäckte den.",
       "snapshotsNote": "Ögonblicksbilder av denna container i Proxmox: {names}. Uppdatera och Ändra ersätter containern: de visar dessa ögonblicksbilder och tar bort dem först när du godkänner det, efter operationens säkerhetskopia. Schemalagda uppdateringar hoppar över denna applikation.",
+      "databaseUpgradeNote": "Programmets databas använder PostgreSQL {from} och kan flyttas till PostgreSQL {to}. Uppdateringar gör det inte: det är en separat åtgärd med en säkerhetskopia av alla containrar.",
+      "upgradeDatabase": "Uppgradera databasen",
       "incompleteNote": "Installationen av denna applikation slutfördes inte; dess container behölls. Den kan tas bort.",
       "incompleteCheckNote": "Installationen stoppades eftersom applikationen inte svarade i tid; dess container behölls. Kontrollera igen slutför installationen så snart applikationen svarar.",
       "registrationNote": "Applikationen är installerad och dess containrar finns kvar, men installationen avslutades innan dess poster sparades. Slutför registreringen för att hantera och uppdatera den; ingen container ändras.",
@@ -3167,6 +3178,7 @@
         "mount_stale": "Fjärrmonteringen är gammalt",
         "mount_readonly": "Fjärrmontering är skrivskyddad",
         "lxc_disk_low": "LXC rootfs nästan full",
+        "guest_audit_weekly": "Veckogranskning av VM och LXC (mån 09:00)",
         "guest_snapshot_old": "Ögonblicksbilden har passerat åldersgränsen",
         "vm_disk_low": "VM-filsystemen är nästan fulla",
         "lxc_mount_low": "LXC-fäste nästan fullt",
@@ -7416,7 +7428,18 @@
       "notice": "Kontrollera status först. Installationsbegäran skickas endast till de containrar som visas vid bekräftelsen.",
       "readOnly": "Skrivskyddad. Ändringar kräver en oprivilegierad LXC."
     },
+    "vmTools": {
+      "title": "VM-verktyg",
+      "notice": "Välj en VM med Debian eller Ubuntu, systemd och QEMU-gästagenten. Endast bekräftade åtgärder gör ändringar. Uppdatera för att kontrollera resultatet.",
+      "batch": "Fail2ban för flera VM",
+      "bansUnavailable": "VM utan uppgifter om blockeringar",
+      "unknown": "Kontrollera VM och dess gästagent och uppdatera innan du försöker igen.",
+      "schedule": "Schemat anges i VM. Ändringen av lynis.timer gäller direkt och vid uppstart utan att avbryta en pågående kontroll.",
+      "scanFailed": "Kontrollera följande i VM journalctl -u lynis.service",
+      "jobFailed": "Kontrollera följande i VM journalctl -u proxmenux-install-fail2ban.service"
+    },
     "tools": {
+      "noReply": "Tjänsten är aktiv men svaret från Fail2ban kunde inte verifieras.",
       "title": "LXC-verktyg",
       "notice": "Inloggade administratörer kan kontrollera varje LXC med Debian eller Ubuntu separat. Bara bekräftade åtgärder gör ändringar. Uppdatera varje rad för att se aktuella resultat. Ändringar kräver en oprivilegierad LXC med systemd.",
       "inspect": "Kontrollera status",
@@ -7444,6 +7467,7 @@
       "unchanged": "Redan konfigurerad",
       "done": "Ändringen har verifierats",
       "unknown": "Kunde inte verifiera. Kontrollera LXC-status och uppdatera innan du försöker igen.",
+      "bansUnavailable": "LXC utan blockeringsuppgifter",
       "bans": "Blockerade adresser"
     },
     "presentation": {
@@ -7936,6 +7960,14 @@
         }
       },
       "guests": {
+        "vm_fail2ban": {
+          "title": "Fail2ban i virtuella maskiner",
+          "rationale": "Kontrollerar det valfria paketet Fail2ban och dess tjänst. När tjänsten körs räknas varje blockering en gång per jail. Inga IP-adresser sparas.",
+          "summary": {
+            "counts": "VM {selected} · Körs (jails/blockeringar) {running} · Paket saknas {absent} · Inaktiv eller misslyckad {found} · Ej verifierad {unread}",
+            "evaluationFailed": "Kontrollen kunde inte utvärderas"
+          }
+        },
         "lxc_fail2ban": {
           "title": "Fail2ban i LXC",
           "rationale": "Kontrollerar det valfria paketet Fail2ban och dess tjänst. När tjänsten körs räknas varje blockering en gång per jail. Inga IP-adresser sparas.",
@@ -8472,6 +8504,7 @@
       "sharedGroup": "{count} fler enheter (er) i samma grupp"
     },
     "profile": {
+      "guests": "Granskning av VM och LXC",
       "label": "Report",
       "full": "Full audit",
       "inventory": "Inventory",
@@ -8640,6 +8673,7 @@
       "structureSubtitle": "Hur {node} är byggd och konfigurerad",
       "postureTitle": "Posture",
       "posture": {
+        "guests": "Inställningar för VM och LXC. Interna kontroller gäller bara de maskiner som valts för den här körningen.",
         "security": "Värd exponering och åtkomst.",
         "backup": "Gästskydd och om det är verkligt.",
         "capacity": "Rum att växa och slitage på diskarna."
@@ -8777,6 +8811,7 @@
       "notice": "Rapporten sparar konfigurationens kontrollsummor, en identifierare för den aktuella containerinstansen och antalet processer som avslutats på grund av minnesbrist. Den sparar även beräknad starttid och typen av eventuell matchande start- eller omstartsuppgift. TLS-kontrollen är valfri för varje LXC.",
       "tlsOpt": "Kontrollera standardcertifikatet för TLS på 127.0.0.1:443 i LXC {id}",
       "oom": "Avslutade på grund av minnesbrist · {count}",
+      "vmNotice": "Rapporten sparar kontrollsummor för vissa PVE-inställningar per VM. Båda granskningarna måste avse samma QEMU-process för att kunna jämföras.",
       "oomIncrease": "Avslutade på grund av minnesbrist sedan referensgranskningen · +{count}",
       "unread": "Aktivitet saknas",
       "expired": "TLS har gått ut · {date}",
@@ -9382,6 +9417,11 @@
           "title": "{hostname}: CT {vmid} rootfs vid {usage_percent}%",
           "body": "CT {vmid} ({name}) rootfs är på {usage_percent}% ({disk_bytes_human} / {maxdisk_bytes_human}).\n\nEn fullständig LXC rootfs hindrar behållaren från att starta upp rent. Expandera antingen rootfs (pct resize {vmid} rootfs +1G) eller ledigt utrymme inuti behållaren.",
           "label": "LXC rootfs nästan full"
+        },
+        "guest_audit_weekly": {
+          "title": "{hostname}: Veckogranskning av VM och LXC",
+          "body": "Nya {new} · Försämrade {worse} · Förbättrade {better} · Åtgärdade {resolved}\nAccepterade {accepted} · Ej verifierade {unverified} · Oförändrade {unchanged}",
+          "label": "Veckogranskning av VM och LXC (mån 09:00)"
         },
         "guest_snapshot_old": {
           "title": "{hostname}: gammal ögonblicksbild på {guest}",
@@ -10037,6 +10077,8 @@
     "readAt": "Hämtat: {time}",
     "incomplete": "Ofullständig inventering",
     "noMatches": "Inga träffar",
+    "highestCpu": "Högsta CPU-belastning bland noderna",
+    "notOnline": "Frånkopplade eller med okänd status",
     "onlineCount": "Online",
     "groups": {
       "cluster": "Kluster",

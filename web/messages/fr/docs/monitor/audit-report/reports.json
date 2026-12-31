@@ -1,11 +1,11 @@
 {
   "meta": {
     "title": "Rapports et comparaisons | Audit et rapports",
-    "description": "Les six documents d'Audit et rapports, leur impression ou enregistrement en PDF et la comparaison des exécutions avec une référence."
+    "description": "Les sept documents d'Audit et rapports, leur impression ou enregistrement en PDF et la comparaison des exécutions avec une référence."
   },
   "header": {
     "title": "Rapports et comparaisons",
-    "description": "Six documents répondant à des questions différentes et la comparaison de chaque exécution avec une référence.",
+    "description": "Sept documents répondant à des questions différentes et la comparaison de chaque exécution avec une référence.",
     "section": "Audit et rapports"
   },
   "sections": [
@@ -14,7 +14,7 @@
       "blocks": [
         {
           "calloutInfo": {
-            "title": "Six documents, pas six styles",
+            "title": "Choisir un rapport",
             "body": "Le moteur sélectionne les vérifications et les sections avant de composer le document. Un diagnostic rapide n'est pas une vérification complète avec moins de pages, et un inventaire ne présente aucun résultat d'évaluation. Les échantillons ci-dessous utilisent des données fictives."
           }
         }
@@ -22,7 +22,7 @@
     },
     {
       "id": "documents",
-      "title": "Les six documents",
+      "title": "Les sept documents",
       "blocks": [
         {
           "downloads": {
@@ -66,6 +66,20 @@
                   {
                     "label": "Contenu",
                     "value": "Identité ; cluster ; CPU et mémoire ; carte mère, BIOS et contrôleurs ; réseau ; stockage ; VM et LXC ; passthrough ; applications et éléments gérés par ProxMenux."
+                  }
+                ]
+              },
+              {
+                "title": "Audit des VM et des LXC",
+                "body": "Configuration des VM et des LXC. Les contrôles internes concernent uniquement les machines sélectionnées pour cette analyse.",
+                "facts": [
+                  {
+                    "label": "Contrôles",
+                    "value": "Configuration sur le nœud et contrôles facultatifs dans les machines sélectionnées."
+                  },
+                  {
+                    "label": "Contenu",
+                    "value": "Résultats, périmètre et éléments de preuve."
                   }
                 ]
               },
@@ -221,6 +235,9 @@
               ]
             ]
           }
+        },
+        {
+          "p": "Sélectionnez la VM dans les deux audits. La comparaison indique les paramètres ajoutés, supprimés ou modifiés pour le stockage, les périphériques, les interfaces réseau, les ressources et le démarrage. Elle exclut les valeurs, les modifications en attente et les instantanés. Si l’hôte ou le processus QEMU redémarre, choisissez un nouvel audit de référence."
         },
         {
           "calloutWarning": {

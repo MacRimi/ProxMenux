@@ -91,6 +91,7 @@ class MonitorModifyContractTests(TestCase):
             'Path': Path,
             'modify_stack': modify_stack,
             '_run_lifecycle': run_lifecycle,
+            '_host_sources_consent': lambda project, ui, vmids, action: True,
         })
         ui = SimpleNamespace()
         with patch.dict(sys.modules, {'oci_instances': instances, 'oci_stack_adapters': adapters}):

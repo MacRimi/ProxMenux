@@ -138,7 +138,7 @@ for (const locale of ['en', 'es', 'de', 'fr', 'it', 'pt', 'ru', 'sk', 'sv']) {
   assert(sshPanel.includes(esc(t('audit.checks.guests.lxc_ssh_root.summary.result', ssh.summary_params))));
   const vmRoot = {...ssh, check_id:'guests.vm_ssh_root', affected:[{...ssh.affected[0], type:'qemu'}]};
   assert(t('audit.vm.sshRootOpt', {id:'101'}).includes('101'));
-  for (const profile of ['full', 'diagnostic']) {
+  for (const profile of ['full', 'diagnostic', 'guests']) {
     const policy = render(locale, [vmRoot], 'complete', profile).html;
     assert(policy.includes(esc(t('audit.checks.guests.vm_ssh_root.summary.result', vmRoot.summary_params))));
     assert(policy.includes('PermitRootLogin'));
@@ -329,6 +329,13 @@ for (const locale of ['en', 'es', 'de', 'fr', 'it', 'pt', 'ru', 'sk', 'sv']) {
       activity, runId, isBaseline: false, onBaselineSet: () => {},
     }));
   };
+  const vmDiff = {from: 'a', to: 'b', vm_keys: {200: {modified: ['scsi0']}, 201: null}};
+  const vmHtml = renderDelta(vmDiff);
+  assert(vmHtml.includes('VM 200') && vmHtml.includes('scsi0') && vmHtml.includes('VM 201'));
+  assert(!vmHtml.includes(esc(t('audit.comparison.noChange'))));
+  assert(!renderDelta(vmDiff, 'other').includes('scsi0'));
+  assert(!renderDelta({...vmDiff, from: 'b'}).includes('VM 201'));
+  assert(!renderDelta({...vmDiff, vm_keys: {201: null}}).includes(esc(t('audit.comparison.noChange'))));
   const oom = {from: 'a', to: 'b', lxc_oom_increases: {104: 2}};
   const label = esc(t('audit.activity.oomIncrease', {count: '2'}));
   const htmlWithIncrease = renderDelta(oom);

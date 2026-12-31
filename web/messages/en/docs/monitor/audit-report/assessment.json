@@ -22,10 +22,13 @@
           "p": "<strong>Run assessment</strong> starts a run with the profile selected in <strong>Report</strong>. The view shows the date of the last run and how long ago it was."
         },
         {
-          "p": "<strong>LXC tools</strong> · Fail2ban — The live view counts each address once per LXC. Expand <strong>Protections</strong> to see blocked addresses per jail. An address can appear in more than one jail. Names and addresses are kept out of the report."
+          "p": "<strong>VM tools</strong> · Select a Debian or Ubuntu VM with systemd and the QEMU guest agent. Only confirmed actions make changes. Refresh to verify the result. <strong>Fail2ban for multiple VMs</strong> — Check status → Install and enable Fail2ban. This can install Fail2ban and nftables and start blocking connections, including yours. Keep console access available. Run Lynis now — This starts the installed lynis.service once without changing its timer. The scan can take several minutes and replaces the local report."
         },
         {
-          "p": "In Full audit or Quick diagnosis, choose <strong>Assess with LXC checks</strong> to check up to eight Debian or Ubuntu containers for kernel images, incomplete packages, Docker Engine packages in privileged containers, failed or repeatedly restarting systemd services, out-of-memory kills, TCP listeners on all interfaces, empty passwords, nftables input chains, the global SSH root policy, failure messages in entries tagged as OpenSSH, Fail2ban and existing Lynis reports. Only administrators can select containers, for this run only. Stopped or unreadable containers are marked unverified. The report flags releases whose standard support has ended or will end within 90 days. If the date is unknown, check the host’s distro-info-data package. Expand the Fail2ban finding to compare the service state, jails and active bans for each selected container at the time of the assessment. Each ban counts once per jail."
+          "p": "<strong>LXC tools</strong> · Fail2ban — The live view counts each address once per LXC. Expand <strong>Protections</strong> to see blocked addresses per jail. An address can appear in more than one jail. Names and addresses are kept out of the report. The summary groups each address across the inspected LXCs and lists LXCs without ban data separately."
+        },
+        {
+          "p": "In Full audit, Quick diagnosis or VM and LXC audit, choose <strong>Assess with LXC checks</strong> to check up to eight Debian or Ubuntu containers for kernel images, incomplete packages, Docker Engine packages in privileged containers, failed or repeatedly restarting systemd services, out-of-memory kills, TCP listeners on all interfaces, empty passwords, nftables input chains, the global SSH root policy, failure messages in entries tagged as OpenSSH, Fail2ban and existing Lynis reports. Only administrators can select containers, for this run only. Stopped or unreadable containers are marked unverified. The report flags releases whose standard support has ended or will end within 90 days. If the date is unknown, check the host’s distro-info-data package. Expand the Fail2ban finding to compare the service state, jails and active bans for each selected container at the time of the assessment. Each ban counts once per jail."
         },
         {
           "p": "<strong>LXC tools</strong> · Fail2ban for multiple LXCs — Select containers and choose <strong>Check status</strong>. Review the list before confirming. Requests are sent one at a time. Check status again to verify each installation."
@@ -50,6 +53,7 @@
               ["Full audit", "Every check and all the structure available."],
               ["Quick diagnosis", "Every check; the result opens with the critical findings, the warnings and the readings that could not be verified."],
               ["Inventory", "A description of the node, with no checks and no classification."],
+              ["VM and LXC audit", "VM and LXC settings. Internal checks only cover machines selected for this run."],
               ["Security review", "Exposure, access, privileges, certificates, updates, repositories and Lynis."],
               ["Backup assurance", "Coverage, age, results, verification, retention and recovery of the backups."],
               ["Capacity and wear", "Growth margin, memory, space usage and the service life of the disks."]
@@ -57,13 +61,16 @@
           }
         },
         {
-          "p": "In Full audit or Quick diagnosis, administrators can choose <strong>Assess with VM checks</strong> instead of LXC checks. Select up to eight running Linux VMs with the QEMU guest agent enabled. The selection applies to one run only. The VM checks also examine TCP listeners on all interfaces and nftables input chains."
+          "p": "In Full audit, Quick diagnosis or VM and LXC audit, administrators can choose <strong>Assess with VM checks</strong> instead of LXC checks. Select up to eight running Linux VMs with the QEMU guest agent enabled. The selection applies to one run only. The VM checks also examine TCP listeners on all interfaces and nftables input chains."
         },
         {
           "p": "To check the global SSH root login policy, tick the separate box for each selected Debian or Ubuntu VM. The option starts unchecked. The VM uses Perl, <code>GNU timeout</code> and <code>dpkg-query</code>. Only the result leaves the VM. If <code>sshd -T</code> fails, the policy stays unverified. This can happen on Ubuntu before the first SSH connection starts the service through socket activation."
         },
         {
           "p": "To count SSH authentication failure messages, tick the separate box for each selected Debian or Ubuntu VM. It is off by default. The VM needs Perl, GNU timeout and journalctl. It checks up to 200 of the latest entries tagged as OpenSSH since boot, going back at most 24 hours. Only counts are sent to the Monitor. An empty or unreadable sample leaves the result unverified. If there are more than 200 entries, the result is partial and any failures found are still reported."
+        },
+        {
+          "p": "For each selected Debian or Ubuntu VM, the report distinguishes a missing Fail2ban package from an inactive or failed service. When the service is running, the report counts jails and active bans per jail. It stores neither IP addresses nor jail names. These checks require Perl. Missing counts appear as unverified."
         },
         {
           "p": "The contents of each document are described in <reportsLink>Reports and comparisons</reportsLink>."

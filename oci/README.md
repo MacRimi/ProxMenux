@@ -137,6 +137,14 @@ tags: media;oci;proxmenux
 
 An application made of several images is one entry of the catalog and one installation. It creates one LXC per service on a private bridge, with fixed addresses and the names the services use to find each other, and starts them in order.
 
+In the Monitor catalog, **Install later → Custom installation** accepts unprivileged
+catalog stacks as one queue entry. Complete each wizard, then review the VMID for
+every service before starting the batch. Explicit choices take priority over
+automatic blocks. If a VMID is taken after review, the queue stops before
+installing that stack. Check the queue and choose free IDs on retry.
+Stacks require interactive settings, so unattended installation is unavailable.
+Suite Arr installs independent applications and stays outside the queue.
+
 ## Update, modify, recreate and remove
 
 The OCI menu has a **Check for updates** entry. Checking changes that same
@@ -240,6 +248,10 @@ Disks, mounts and devices changed in Proxmox VE are kept the same way, by update
 A path the image declares as a volume that the installation left out (a `skip` choice) keeps its content in the rootfs: an update or a recreation carries that content into the new container, as Docker keeps the anonymous volumes of a container it recreates; an empty path is not carried. Only the paths of `non_persistent_image_volumes` stay out. The carried content is written next to the backup, and the room it takes is added to the room the backup needs before the container stops. A mount added later on such a path takes its place when the path is empty; when it holds data, which the mount would hide, the operation stops before the container is stopped, as it does for a path that cannot be read without following a link. A stack rebuilds its members without their rootfs, so it stops before stopping any member when such a path holds data.
 
 Coordinated updates compare each installed image with its resolved candidate. If all members are unchanged, they finish without stopping or recreating the stack. Otherwise only changed images are recreated (completion jobs are also replayed when the stack changes). Every member is still stopped and backed up coherently: a new application can migrate an unchanged database. A failed update restores the whole recovery point, including members whose LXC configuration did not change. Explicit Recreate continues to rebuild every member. A member of Immich, Nextcloud, Paperless or Tandoor keeps the arguments added in Proxmox VE after the start command its adapter declares; a start command that does not begin with that one stops the operation before the stack is stopped. A member that keeps the start command of its image runs the program of that image; a new image without it stops the operation before the stack is stopped.
+
+The main container of an adapter is given ten minutes to answer after an operation. An adapter that declares `start_timeout` (Immich, one hour) gives that limit to the start of the new version, which can rebuild the indexes of its database before it answers; it also applies to installations whose record keeps the ordinary limit. A container that stops ends the wait at once, and the start of a restored stack keeps the ordinary limit.
+
+An update never changes the major version of a PostgreSQL database. An adapter that declares `database_upgrade` (Immich, 14 to 19) offers it as a separate action, `oci_stack_native.py VMID --upgrade-database`, in the menu and in the Monitor. The conditions are checked while the application runs. The operation then follows a coordinated update, with one more step once every member is stopped and backed up: `oci_database_upgrade.py` creates a temporary container without network from the upgrade image of the project, converts the data in its own volume and compares the rows of every table. The database member is rebuilt with the new image and the first start has the longer limit of the adapter, because the application rebuilds its indexes. A failure restores the whole recovery point. The previous data stays in the volume until `oci_database_upgrade.py VMID --delete-previous`. An unattended run refuses the action.
 
 Before the stack is stopped, the web address of the main application, and of any member the dependency hook does not start, is asked the same way as for a single application, from inside the network of the member. The way it answers is kept in the stack journal for the checks after the update and after a rollback, and never in the records. The checks of the dependencies stay as the hook contract saves them. Web checks accept the certificate the image generated unless `verify_tls` is true, and TCP checks connect from inside the network of the member when it can be entered. A recovery that restored every member closes as rolled back even when a member does not answer its check, and says which one.
 

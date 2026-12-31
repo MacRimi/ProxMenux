@@ -530,14 +530,6 @@
         "stability_seconds": 4,
         "verify_tls": false
       },
-      "host_bind_policies": {
-        "/movies": {
-          "create_if_missing": false
-        },
-        "/tv": {
-          "create_if_missing": false
-        }
-      },
       "completion_notes": [
         "Subsyncarr writes the synced subtitles next to the original files. The application user (PUID and PGID) needs write access to the mounted media folders."
       ]

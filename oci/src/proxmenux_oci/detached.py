@@ -73,6 +73,15 @@ def _log(logs: Path | None) -> int:
         return fd
 
 
+def _shown_on(environment):
+    """The program writes to the log: it is told which terminal shows it, so
+    that a line it rewrites in place never takes two rows."""
+    try:
+        return {**environment, 'OCI_TERMINAL': os.ttyname(sys.stdout.fileno())}
+    except (OSError, ValueError, AttributeError):
+        return environment
+
+
 def _start(command, environment, fd):
     return subprocess.Popen(scope_prefix() + list(command), stdin=subprocess.DEVNULL,
                             stdout=fd, stderr=fd, env=environment, start_new_session=True)
@@ -93,7 +102,7 @@ def run(command, environment, logs: Path | None = None, interruptions: list | No
     asked to stop or that ended the relay are added to `interruptions`."""
     fd = _log(logs)
     try:
-        return _follow(lambda: _start(command, environment, fd), fd, interruptions)
+        return _follow(lambda: _start(command, _shown_on(environment), fd), fd, interruptions)
     finally:
         os.close(fd)
 

@@ -410,6 +410,11 @@
         "use": "Logga in som administratör. En LXC eller VM med Debian eller Ubuntu måste vara igång på den här noden. Ange <code>storage</code> och <code>volid</code> för dess säkerhetskopia. Lägg till <code>kind=qemu</code> endast för en VM. VM:n måste använda <code>l26</code> och QEMU Guest Agent måste vara aktiverad, köras och tillåta <code>guest-exec</code>. Returnerar upp till de 200 senaste paketåtgärderna i aktuell <code>dpkg.log</code> efter säkerhetskopieringen."
       },
       {
+        "endpoint": "/api/vms/<vmid>/backups/changed-files",
+        "method": "GET",
+        "use": "Logga in som administratör. Ange <code>storage</code> och <code>volid</code> för en oprivilegierad LXC med Debian eller Ubuntu eller en Linux-VM. Båda måste vara igång och ha Python 3. Lägg till <code>kind=qemu</code> för VM. VM:n behöver <code>timeout</code> och QEMU Guest Agent med <code>guest-exec</code> aktiverat. Returnerar sökvägar och tidsstämplar för upp till 100 konfigurationsfiler i <code>/etc</code> som ändrats efter säkerhetskopieringen. Filernas innehåll skickas inte."
+      },
+      {
         "endpoint": "/api/vms/<vmid>/backups/compare",
         "method": "GET",
         "use": "Jämför en säkerhetskopia med aktuella inställningar eller en annan säkerhetskopia. Kräver behörighet att säkerhetskopiera och parametrarna kind (lxc eller qemu), storage och volid. Ange både target_storage och target_volid för att jämföra med en andra säkerhetskopia i stället för aktuella inställningar. Returnerar bara namnen på inställningar som lagts till, ändrats eller tagits bort. Identiteten kontrolleras med meta.uid eller, på äldre system, med tidpunkten då maskinen skapades (meta.ctime), vilket är mindre tillförlitligt. Utan dessa uppgifter går det inte att jämföra."

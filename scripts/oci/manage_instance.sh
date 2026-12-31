@@ -18,7 +18,9 @@
 #                  "recover" (required); "remove" shows what is deleted and
 #                  asks first; "check" checks again an installation kept
 #                  when its start check ran out of time; "recover"
-#                  registers again the applications restored from a backup
+#                  registers again the applications restored from a backup;
+#                  "upgrade-database" moves the database of the application
+#                  to a newer major version and asks first
 #   KEEP_BACKUP  - storage where the backup taken before the
 #                  update is kept (optional)
 # ==========================================================
@@ -41,7 +43,7 @@ if [[ ! ${VMID:-} =~ ^[0-9]{1,9}$ ]]; then
     exit 1
 fi
 if [[ ${ACTION:-} != "update" && ${ACTION:-} != "modify" && ${ACTION:-} != "recreate" && ${ACTION:-} != "remove"
-      && ${ACTION:-} != "check" ]]; then
+      && ${ACTION:-} != "upgrade-database" && ${ACTION:-} != "check" ]]; then
     msg_error "$(translate "Invalid action")"
     exit 1
 fi

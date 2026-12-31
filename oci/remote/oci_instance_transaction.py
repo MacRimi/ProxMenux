@@ -18,7 +18,6 @@ import os
 from pathlib import Path
 import re
 import shlex
-import shutil
 import socket
 import subprocess
 import stat
@@ -57,6 +56,7 @@ import oci_uncaught_log as uncaught_log
 import oci_zfs_recovery as zfs_recovery
 import oci_runtime
 from oci_runtime import creatable_archive, USER_DATABASES
+import oci_copy_progress as copy_progress
 import oci_ui
 from oci_ui import translate, msg_info, msg_ok, msg_warn, msg_error, msg_info2
 import oci_mount_lock
@@ -259,7 +259,8 @@ def journal_phase():
 
 def report_result(outcome):
     """Tell the caller that asked for it (OCI_RESULT_FILE) how the run ended:
-    busy, updates-blocked, snapshots, up-to-date, not-modified or restored."""
+    busy, updates-blocked, snapshots, host-sources, up-to-date, not-modified
+    or restored."""
     path = os.environ.get('OCI_RESULT_FILE')
     if path:
         try:
@@ -276,6 +277,15 @@ def failure_result():
     if outcome:
         report_result(outcome)
     return outcome
+
+
+def report_skipped(error):
+    """The reason of an operation that changed nothing because it needs a
+    person, when it is one a scheduled run tells apart."""
+    if isinstance(error, SnapshotsPresent):
+        report_result('snapshots')
+    elif isinstance(error, host_mounts.SourceChanged):
+        report_result('host-sources')
 
 
 def recovery_hint(after_recovery=False):
@@ -337,8 +347,7 @@ def recover_failed_update(root, journal):
 
 def fit(text):
     """A step line that is rewritten in place must not wrap."""
-    width = max(shutil.get_terminal_size((80, 24)).columns - 8, 30)
-    return text if len(text) <= width else text[:width - 1] + '…'
+    return oci_ui.fit(text)
 
 
 def run(*args):
@@ -354,9 +363,14 @@ def run(*args):
     # traversal directories must not inherit a caller's restrictive umask.
     pve_creation = (args[:2] in (('pct', 'create'), ('pct', 'restore'))
                     or args[0] == 'vzdump')
+    umask = 0o022 if pve_creation else -1
+    copies = copy_progress.copies_data(args)
     try:
-        result = subprocess.run(args, capture_output=True, timeout=1800, close_fds=True,
-                                umask=0o022 if pve_creation else -1)
+        if copies and oci_ui.live():
+            result = copy_progress.run(args, data_to_archive, umask)
+        else:
+            result = subprocess.run(args, capture_output=True, timeout=None if copies else 1800,
+                                    close_fds=True, umask=umask)
     except subprocess.TimeoutExpired:
         log('  timeout')
         raise
@@ -397,8 +411,10 @@ def verified_backup(vmid, directory, compression, unidentified, show=False):
     operation gives up."""
     suffix = 'zst' if compression == 'zstd' else 'gz'
     for attempt in (1, 2):
+        # The application is stopped: another backup of the host is waited for
+        # half an hour, not the three of Proxmox.
         run('vzdump', str(vmid), '--mode', 'stop', '--compress', compression,
-            '--dumpdir', str(directory), '--tmpdir', '/var/tmp')
+            '--dumpdir', str(directory), '--tmpdir', '/var/tmp', '--lockwait', '30')
         backups = list(directory.glob(f'vzdump-lxc-*.tar.{suffix}'))
         if len(backups) != 1:
             raise ValueError(unidentified)
@@ -1120,7 +1136,11 @@ def with_recorded_start_at_boot(config, record):
 def as_found(state, config):
     """Whether the container is as the operation found it, but for the start
     at boot the operation turns off while the data of the container is moved
-    aside. Snapshots taken or removed meanwhile change no setting."""
+    aside. Snapshots taken or removed meanwhile change no setting. Once the
+    container is removed, the new one may have the very same settings: its
+    disks can take the names of the previous ones."""
+    if state.get('container_removed'):
+        return False
     before = without_latest_snapshot(state['before_config'].encode())
     config = without_latest_snapshot(config)
     if config == before:
@@ -1728,9 +1748,9 @@ def preflight(record, candidate, config, coordinated=None, in_place=False, basel
         raise ValueError(translate('Changing the rootfs or its storage requires a separate migration'))
     actual = mounts(config)
     gpu_devices.preserve_recorded_container_gids(record, candidate, config)
-    gpu_devices.check(config, deployment, *rendered_ids)
+    gpu_devices.check(config, deployment, *rendered_ids, rebuilt=False, recorded=record['observed'].get('config'))
     if baseline:
-        gpu_devices.verify_baseline(record['observed'].get('gpu_devices', {}), deployment)
+        gpu_devices.verify_baseline(record['observed'].get('gpu_devices', {}), deployment, config)
     recorded_files = {m['source']: bool(m.get('read_only')) for m in deployment.get('mounts', []) if is_file_bind(m, files)}
     if files != recorded_files:
         raise ValueError(translate('A container mount has a source, backup or permission different from the saved record'))
@@ -2110,9 +2130,18 @@ def freeze_host_sources(record, candidate, acknowledge_external_data, files=()):
         raise ValueError(translate('Host data is not restored by the backup; confirm it with --acknowledge-external-data'))
     baseline = record['observed'].get('host_bind_sources', {})
     original = {p: host_mounts.validate_source(p, declared=p in declared) for p in old}
+    # One the change takes away is not compared: it is how to leave a share
+    # that is no longer there.
+    changed = None
     for source, previous in baseline.items():
-        if source in original and not host_mounts.same_source(previous, original[source]):
-            raise ValueError(translate('A shared source does not match its recorded identity'))
+        if source in original and source in wanted:
+            try:
+                host_mounts.refuse_changed(source, previous, original[source])
+            except host_mounts.SourceChanged as error:
+                changed = changed or error
+    # Only once every other share is known to be mounted.
+    if changed:
+        raise changed
     desired = {p: original[p] if p in original else
                host_mounts.validate_source(p, allow_missing=m.get('create_if_missing') is True, declared=p in declared)
                for p, m in wanted.items()}
@@ -3058,7 +3087,33 @@ def volumes_in_use(vmid):
             continue
         match = re.fullmatch(r'([0-9.]+)([KMGTP]?)', fields[3]) if len(fields) > 3 else None
         used[fields[0]] = int(float(match.group(1)) * units[match.group(2)]) if match else None
+    _last_use[int(vmid)] = used
     return used
+
+
+# The last measure of each container: every operation takes one before the stop.
+_last_use = {}
+
+
+def data_to_archive(vmid):
+    """The data a backup of a container is about to read, to show how far it
+    is; 0 when it was not measured. Nothing is mounted to know it."""
+    used, total = _last_use.get(int(vmid)) or {}, 0
+    try:
+        cfg = parse_config(run('pct', 'config', str(vmid)))
+        for key, size in used.items():
+            volume, *options = cfg.get(key, '').split(',')
+            if not size or key != 'rootfs' and 'backup=1' not in options:
+                continue
+            if re.fullmatch(r'[^:/]+:(?:basevol-[^/]+/)?subvol-[^/]+', volume):
+                # ZFS reports the compressed size, and the backup reads it whole.
+                path = run('pvesm', 'path', volume).decode().strip()
+                size = max(size, int(run('zfs', 'get', '-Hp', '-o', 'value', 'logicalreferenced', path)))
+            total += size
+    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
+        log(f'size of the backup not known: {error}')
+        return 0
+    return total
 
 
 def storages_free():
@@ -3082,15 +3137,18 @@ def check_restore_room(vmid, config):
     check_restore_rooms({vmid: config})
 
 
-def check_restore_rooms(configs):
+def check_restore_rooms(configs, written=None, message=None):
     """The same for several containers restored together, such as the
-    members of a stack: what each writes on a storage is added up."""
+    members of a stack: what each writes on a storage is added up, with what
+    the operation itself writes there (`written`, bytes by storage)."""
     try:
         free = storages_free()
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
         log(f'room to restore the backup not checked: {error}')
         return
-    needed = {}
+    # A thick LVM volume already has all its room.
+    needed = {storage: amount for storage, amount in (written or {}).items()
+              if storage in free and free[storage][0] != 'lvm'}
     for vmid, config in configs.items():
         try:
             cfg = parse_config(config)
@@ -3099,7 +3157,7 @@ def check_restore_rooms(configs):
             log(f'room to restore the backup of {vmid} not checked: {error}')
             continue
         restore_needs(cfg, used, free, needed)
-    refuse_without_room(needed, free)
+    refuse_without_room(needed, free, message)
 
 
 def refuse_without_room(needed, free, message=None):
@@ -3132,8 +3190,9 @@ def restore_needs(cfg, used, free, needed):
 def check_recovery_room(vmid, state, current, storage, restore_args):
     """Before a recovery changes the container: each storage has room for the
     disks the restore of the backup writes, counted as check_restore_room
-    counts them. The data in use is that of the container now, path by path.
-    A storage that cannot be read is not checked."""
+    counts them. The data in use is that of the container now, path by path,
+    unless the operation noted it before writing more in its volumes. A
+    storage that cannot be read is not checked."""
     before = (state.get('before_config') or '').split('\n[', 1)[0].encode()
     cfg = parse_config(before)
     if not restore_args:
@@ -3144,9 +3203,11 @@ def check_recovery_room(vmid, state, current, storage, restore_args):
                for key, value in cfg.items()}
     try:
         free = storages_free()
-        in_use = volumes_in_use(vmid) if current is not None else {}
-        now = {target: in_use.get(mount['key']) for target, mount in mounts(current or b'').items()}
-        used = {mount['key']: now.get(target) for target, mount in mounts(before).items()}
+        used = state.get('volumes_in_use')
+        if not used:
+            in_use = volumes_in_use(vmid) if current is not None else {}
+            now = {target: in_use.get(mount['key']) for target, mount in mounts(current or b'').items()}
+            used = {mount['key']: now.get(target) for target, mount in mounts(before).items()}
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
         log(f'room to restore the backup not checked: {error}')
         return
@@ -3600,6 +3661,7 @@ def apply(root, vmid, archive, operation, proposal=None, registry_digest=None, i
     if state.get('protected'):
         run('pct', 'set', str(vmid), '--delete', 'protection')
     run('pct', 'destroy', str(vmid))
+    state['container_removed'] = True
     checkpoint(journal, state, 'installing-candidate')
     if show:
         progress = translate('Installing the new image:') if update else translate('Recreating the container:')
@@ -3817,8 +3879,8 @@ def complete_recovery(root, journal, state):
     show = not state.get('coordinated')
     if show:
         msg_info(translate('Checking the restored installation...'))
-    host_mounts.verify_sources(state.get('original_host_sources', {}))
-    gpu_devices.verify(state.get('original_gpu_devices', {}))
+    host_mounts.verify_sources(host_mounts.original_sources(state))
+    gpu_devices.verify(state.get('original_gpu_devices', {}), state['record'])
     config = owned(vmid, state['record']['installation_id'])
     record = restored_record(state, config)
     cleanup_restored_format_dirs(vmid, record['deployment'], record['installation_id'],
@@ -3832,7 +3894,8 @@ def complete_recovery(root, journal, state):
     usb_passthrough.write_rules(vmid, record['deployment'], record['installation_id'])
     restored_ids = runtime_settings.recovery_ids(state)
     check_runtime_mounts(config, record['deployment'], *restored_ids)
-    gpu_devices.check(config, record['deployment'], *restored_ids)
+    gpu_devices.check(config, record['deployment'], *restored_ids, rebuilt=False,
+                      recorded=record['observed'].get('config'))
     if show:
         msg_ok(translate('Restored installation checked'))
     started = True
@@ -3855,7 +3918,7 @@ def complete_recovery(root, journal, state):
             msg_warn(f"{translate('The previous installation was restored as it was, but the application does not respond:')} "
                      f"{error}")
         else:
-            gpu_devices.validate_runtime(vmid, record['deployment'])
+            gpu_devices.validate_runtime(vmid, record['deployment'], rebuilt=False)
             msg_ok(f"{translate('Application responding:')} {url}" if url
                    else translate('Container running steadily'))
     if not state['was_running']:
@@ -3864,9 +3927,10 @@ def complete_recovery(root, journal, state):
     restored['observed'] = instances.observe(vmid, restored['installation_id'],
         restored['observed']['archive_path'], restored['observed']['resolved_registry_digest'],
         restored['observed']['image'])
-    host_mounts.verify_sources(state.get('original_host_sources', {}))
-    host_mounts.verify_observation(state.get('original_host_sources', {}), restored['observed'])
-    gpu_devices.verify_observation(state.get('original_gpu_devices', {}), restored['observed'])
+    host_mounts.verify_sources(host_mounts.original_sources(state))
+    host_mounts.verify_observation(host_mounts.original_sources(state), restored['observed'])
+    host_mounts.keep_recorded(record['observed'], restored['observed'])
+    gpu_devices.verify_observation(state.get('original_gpu_devices', {}), restored['observed'], record)
     restored['recovered_transaction'] = state['id']
     instances.write(instances.location(root, vmid), restored)
     checkpoint(journal, state, 'rolled-back')
@@ -4161,8 +4225,8 @@ def recover(root, journal):
     if (record.get('transaction_id') != state['id'] or record.get('pending_transaction') != str(journal)
             or record['installation_id'] != state['record']['installation_id']):
         raise ValueError(translate('The record does not belong to this operation'))
-    host_mounts.verify_sources(state.get('original_host_sources', {}))
-    gpu_devices.verify(state.get('original_gpu_devices', {}))
+    host_mounts.verify_sources(host_mounts.original_sources(state))
+    gpu_devices.verify(state.get('original_gpu_devices', {}), state['record'])
     current_path = Path(f'/etc/pve/lxc/{vmid}.conf')
     resources = json.loads(run('pvesh', 'get', '/cluster/resources', '--type', 'vm', '--output-format', 'json'))
     if not isinstance(resources, list):
@@ -4300,7 +4364,7 @@ def recover(root, journal):
                 run('pct', 'move-volume', str(vmid), mount['key'], '--target-vmid', str(stage), '--target-volume', key)
                 used.add(key)
         checkpoint(journal, state, 'restoring-backup')
-        host_mounts.verify_sources(state.get('original_host_sources', {}))
+        host_mounts.verify_sources(host_mounts.original_sources(state))
         if current_path.exists():
             # The journal and the backup were verified above, and the container
             # still belongs to the installation being recovered.

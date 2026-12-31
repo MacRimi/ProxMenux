@@ -558,20 +558,24 @@ def current_mounts(vmid, plan, previous_config, config, declared):
     return mark_extra(plan.get('mounts', []), result, declared)
 
 
-def register(root, vmid):
+def register(root, vmid, restored=False):
     """Record the member as it is now, the way a stack update leaves it, and
-    refresh the copy its main container keeps."""
+    refresh the copy its main container keeps. A `restored` one can be on
+    another host, whose shared directories are its own."""
     record = instances.read(root, vmid)
-    refresh_member(record, vmid)
+    refresh_member(record, vmid, restored)
     instances.write(instances.location(root, vmid), record)
     snapshot(root, vmid)
 
 
-def refresh_member(record, vmid):
+def refresh_member(record, vmid, restored=False):
     """Observe and validate a member without publishing its new contract."""
     previous = record['observed']
     record['observed'] = instances.observe(vmid, record['installation_id'], previous['archive_path'],
                                            previous['resolved_registry_digest'], previous['image'])
+    if not restored:
+        host_mounts.keep_recorded(previous, record['observed'])
+        accelerators.keep_recorded(previous, record['observed'])
     plan = record['deployment']
     previous_mounts = copy.deepcopy(plan.get('mounts', []))
     declared = declared_paths(record)
@@ -610,6 +614,15 @@ def adopt(root, vmid):
     record = instances.read(root, vmid)
     config = instances.command('pct', 'config', str(vmid))
     details = []
+    if oci_nested_mounts.stale(config):
+        # A path changed in Proxmox leaves behind the line of its old directory.
+        if instances.identity(config) != record['installation_id']:
+            raise ValueError(translate('The container identity changed; nothing was adopted'))
+        reconcile.refuse_pending(vmid)
+        if oci_nested_mounts.idmapped_overlays(config):
+            raise ValueError(translate('An ID-mapped mount is shadowed by a recursive bind. Revert the manual mapping and apply it through OCI Modify.'))
+        oci_nested_mounts.follow(vmid)
+        config = instances.command('pct', 'config', str(vmid))
     if not instances.same_config_except_notes(record, config, ignore_tags=True):
         reconcile.refuse_pending(vmid)
         if (record['deployment'].get('replay_profile') or {}).get('adapter') in CONVERTERS:
@@ -689,6 +702,7 @@ def adopt_member_settings(record, config):
     """Adopt the common settings into `record`. Returns what was taken, or
     None when the member's adapter reads its own configuration instead."""
     plan = record['deployment']
+    cards = adopt_member_nvidia(record, config)
     # A member an adapter installed and no stack update has rebuilt yet is
     # read from its native configuration by the adapter itself. Any other is
     # rebuilt from its record, so what changed goes into it first.
@@ -699,8 +713,24 @@ def adopt_member_settings(record, config):
         details = reconcile.adopt_settings(record, config, plan,
                                            owned=[key for key in keys if reconcile.MOUNT_OR_DEVICE.fullmatch(key)])
         transaction.remember_application_ids(before, record)
-        return details
-    return None
+        return details + cards
+    return cards or None
+
+
+def adopt_member_nvidia(record, config):
+    """The NVIDIA cards taken out of a member or given back in Proxmox, which
+    its configuration alone does not tell from one the host got later. An
+    installation of an adapter has no device entry to keep them."""
+    plan = record['deployment']
+    before, now = (reconcile.nvidia_lines(transaction.settings(value))
+                   for value in (record['observed']['config'].encode(), config))
+    if before == now:
+        return []
+    if not accelerators.nvidia.enabled(plan):
+        if (plan.get('replay_profile') or {}).get('adapter') not in CONVERTERS or not before:
+            return []
+        plan.setdefault('devices', []).append({'kind': 'nvidia-runtime', 'runtime_mode': 'dynamic'})
+    return reconcile.adopt_nvidia(plan, before, now)
 
 
 def snapshot(root, vmid):

@@ -170,6 +170,7 @@ _SCRIPT_PARAM_MAX_LEN = 65536
 _OCI_ACTION_NEEDS = {
     'remove': 'admin',
     'update': 'update',
+    'upgrade-database': 'update',
     'recreate': 'update',
     'recover': 'update',
     'modify': 'guests',

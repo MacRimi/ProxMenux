@@ -1,11 +1,11 @@
 {
   "meta": {
     "title": "Relatórios e comparações | Auditoria e relatórios",
-    "description": "Os seis documentos de Auditoria e relatórios, a impressão ou gravação em PDF e a comparação das execuções com uma referência."
+    "description": "Os sete documentos de Auditoria e relatórios, a impressão ou gravação em PDF e a comparação das execuções com uma referência."
   },
   "header": {
     "title": "Relatórios e comparações",
-    "description": "Seis documentos para perguntas diferentes e a comparação de cada execução com uma referência.",
+    "description": "Sete documentos para perguntas diferentes e a comparação de cada execução com uma referência.",
     "section": "Auditoria e relatórios"
   },
   "sections": [
@@ -14,7 +14,7 @@
       "blocks": [
         {
           "calloutInfo": {
-            "title": "Seis documentos, não seis estilos",
+            "title": "Escolher um relatório",
             "body": "O motor seleciona as verificações e seções antes de compor o documento. Um diagnóstico rápido não é uma auditoria completa com menos páginas, e um inventário não apresenta resultados de avaliação. Os documentos da amostra abaixo utilizam dados fictícios."
           }
         }
@@ -22,7 +22,7 @@
     },
     {
       "id": "documents",
-      "title": "Os seis documentos",
+      "title": "Os sete documentos",
       "blocks": [
         {
           "downloads": {
@@ -66,6 +66,20 @@
                   {
                     "label": "Conteúdo",
                     "value": "Identidade; cluster; CPU e memória; placa, BIOS e controladores; rede; armazenamento; VMs e LXCs; passthrough; aplicações e elementos gerenciados pelo ProxMenux."
+                  }
+                ]
+              },
+              {
+                "title": "Auditoria de VM e LXC",
+                "body": "Configuração das VM e dos LXC. As verificações internas abrangem apenas as máquinas selecionadas para esta execução.",
+                "facts": [
+                  {
+                    "label": "Controles",
+                    "value": "Configuração no nó e verificações opcionais dentro das máquinas selecionadas."
+                  },
+                  {
+                    "label": "Conteúdo",
+                    "value": "Resultados, âmbito e evidências."
                   }
                 ]
               },
@@ -221,6 +235,9 @@
               ]
             ]
           }
+        },
+        {
+          "p": "Selecione a VM nas duas auditorias. A comparação lista as configurações adicionadas, removidas e alteradas de armazenamento, dispositivos, interfaces de rede, recursos e inicialização. Omite valores, alterações pendentes e snapshots. Se o nó ou o processo QEMU reiniciar, escolha uma nova auditoria de referência."
         },
         {
           "calloutWarning": {

@@ -2052,6 +2052,8 @@
       "vmTitle": "VM journal",
       "vmHint": "Select journalctl to read the Linux system journal through the QEMU guest agent. Logs may contain sensitive data.",
       "board": "Guest journals",
+      "timeline": "Access and PVE timeline",
+      "timelineHint": "Visible SSH logins, sudo requests and nearby PVE tasks in UTC. # points to the journal line. Guest clocks may differ.",
       "boardHint": "Select up to four running LXCs or Linux VMs with the QEMU guest agent. Only selected journals are read. Logs may contain secrets.",
       "vmSelect": "No VM logs have been read.",
       "ioError": "Block I/O error",
@@ -2083,6 +2085,8 @@
       "history": "Previous versions",
       "historyHint": "Select one of the last 10 backups linked to this file to compare it. Only Save replaces the file. Older backups without a path are not listed.",
       "configHint": "Unprivileged Linux containers with Python 3 only. Edit complete UTF-8 files up to 64 KiB (.conf, .cfg, .ini, .toml). Each save keeps a backup in /root. Services are not restarted.",
+      "backFolder": "Back to previous folder",
+      "forwardFolder": "Forward to next folder",
       "filterFolder": "Filter names in this folder",
       "configError": "Cannot open this path. Check the container, Python 3, file type and permissions.",
       "configTimeout": "No response within {seconds} seconds. Try opening the file or folder again.",
@@ -2112,6 +2116,9 @@
       "compare": "Compare changes",
       "compareHint": "− Original preview line · + Edited copy line",
       "compareLimit": "Comparison is limited to 1,000 lines per version. You can still download the copy.",
+      "folderPath": "Folder path under {root}",
+      "openFolder": "Go to folder",
+      "confirmCopy": "Download the editor text for {path}, including unsaved changes? The copy may contain secrets.",
       "saveCopy": "Download copy",
       "discard": "Discard your changes to the copy?",
       "tooLong": "The result exceeds 65,536 characters.",
@@ -2242,6 +2249,8 @@
       "compareSame": "No differences in the settings compared.",
       "compareChanged": "The selection changed or belongs to a different machine. Refresh the list and try again.",
       "fileHistory": "Check /etc timestamps",
+      "vmFileHint": "Running Linux VM with Python 3, timeout and QEMU Guest Agent. Lists up to 100 root-owned .conf, .cfg, .ini and .toml files on the root mount modified after this backup. Checks timestamps only. Deleted files and preserved timestamps are not detected.",
+      "vmFileError": "Cannot check /etc. Verify the backup, running Linux VM, Python 3, timeout and QEMU Guest Agent.",
       "fileHint": "Running unprivileged Debian or Ubuntu LXC with Python 3. Lists up to 100 root-owned .conf, .cfg, .ini and .toml files on the root mount modified after this backup. Checks timestamps only. Deleted files and preserved timestamps are not detected.",
       "fileError": "Cannot check /etc. Verify the backup, LXC type, running state and Python 3.",
       "fileEmpty": "No newer timestamps found among the files checked.",
@@ -2639,6 +2648,8 @@
       "scheduleHelp": "Only the image is updated, and only when its registry publishes a new one.",
       "releaseDelayHelp": "A new image is installed only once this much time has passed since ProxMenux first detected it.",
       "snapshotsNote": "Snapshots of this container in Proxmox: {names}. Update and Modify replace the container: they list these snapshots and remove them only once you agree, after the backup of the operation. Scheduled updates skip this application.",
+      "databaseUpgradeNote": "The database of this application uses PostgreSQL {from} and can move to PostgreSQL {to}. Updates do not do it: it is a separate action, with a backup of all its containers.",
+      "upgradeDatabase": "Upgrade the database",
       "incompleteNote": "The installation of this application did not complete; its container was kept. It can be removed.",
       "incompleteCheckNote": "The installation stopped because the application did not answer in time; its container was kept. Check again finishes the installation once the application answers.",
       "registrationNote": "The application is installed and its containers are kept, but the installation ended before its records were saved. Finish the registration to manage and update it; no container is modified.",
@@ -3661,6 +3672,7 @@
         "mount_stale": "Remote mount is stale",
         "mount_readonly": "Remote mount is read-only",
         "lxc_disk_low": "LXC rootfs nearly full",
+        "guest_audit_weekly": "Weekly VM and LXC audit (Mon 09:00)",
         "guest_snapshot_old": "Guest snapshot older than the limit",
         "vm_disk_low": "VM filesystems nearly full",
         "lxc_mount_low": "LXC mount nearly full",
@@ -7879,7 +7891,18 @@
       "notice": "Check status first. Only the containers listed at confirmation will be targeted.",
       "readOnly": "Read only. Changes require an unprivileged LXC."
     },
+    "vmTools": {
+      "title": "VM tools",
+      "notice": "Select a Debian or Ubuntu VM with systemd and the QEMU guest agent. Only confirmed actions make changes. Refresh to verify the result.",
+      "batch": "Fail2ban for multiple VMs",
+      "bansUnavailable": "VMs without ban data",
+      "unknown": "Check the VM and its agent, then refresh before retrying.",
+      "schedule": "The VM defines the schedule. Changing lynis.timer affects startup and takes effect immediately without stopping an ongoing scan.",
+      "scanFailed": "In the VM, check journalctl -u lynis.service",
+      "jobFailed": "In the VM, check journalctl -u proxmenux-install-fail2ban.service"
+    },
     "tools": {
+      "noReply": "The service is active but the Fail2ban response could not be verified.",
       "title": "LXC tools",
       "notice": "Signed-in administrators can check each Debian or Ubuntu LXC separately. Only confirmed actions make changes. Refresh each row to see current results. Changes require an unprivileged LXC with systemd.",
       "inspect": "Check status",
@@ -7907,6 +7930,7 @@
       "unchanged": "Already configured",
       "done": "Change verified",
       "unknown": "Unable to verify. Check the LXC status and refresh before retrying.",
+      "bansUnavailable": "LXCs without ban data",
       "bans": "Blocked addresses"
     },
     "presentation": {
@@ -8433,6 +8457,14 @@
         }
       },
       "guests": {
+        "vm_fail2ban": {
+          "title": "Fail2ban in VMs",
+          "rationale": "Checks the optional Fail2ban package and service. For running instances, each ban counts once per jail. No IP addresses are stored.",
+          "summary": {
+            "counts": "VM {selected} · Running (jails/bans) {running} · Package absent {absent} · Inactive or failed {found} · Unverified {unread}",
+            "evaluationFailed": "The check could not be evaluated"
+          }
+        },
         "lxc_fail2ban": {
           "title": "Fail2ban in LXC",
           "rationale": "Checks the optional Fail2ban package and service. For running instances, each ban counts once per jail. No IP addresses are stored.",
@@ -8970,6 +9002,7 @@
       }
     },
     "profile": {
+      "guests": "VM and LXC audit",
       "label": "Report",
       "full": "Full audit",
       "inventory": "Inventory",
@@ -9140,6 +9173,7 @@
       "structureSubtitle": "How {node} is built and configured",
       "postureTitle": "Posture",
       "posture": {
+        "guests": "VM and LXC settings. Internal checks only cover machines selected for this run.",
         "security": "Host exposure and access.",
         "backup": "Guest protection and whether it is real.",
         "capacity": "Room to grow and the wear on the disks."
@@ -9275,6 +9309,7 @@
       "notice": "The report stores configuration fingerprints, a marker for the current container instance and a count of processes killed for lack of memory. It also records the estimated start time and any matching start or reboot task type. TLS is optional for each LXC.",
       "tlsOpt": "Check the default TLS certificate on 127.0.0.1:443 inside LXC {id}",
       "oom": "OOM kills · {count}",
+      "vmNotice": "The report stores fingerprints of selected PVE settings for each VM. Comparisons require the same QEMU process in both runs.",
       "oomIncrease": "OOM kills since baseline · +{count}",
       "unread": "Activity unavailable",
       "expired": "TLS expired · {date}",
@@ -10087,6 +10122,11 @@
           "body": "CT {vmid} ({name}) rootfs is at {usage_percent}% ({disk_bytes_human} / {maxdisk_bytes_human}).\n\nA full LXC rootfs prevents the container from booting cleanly. Either expand the rootfs (pct resize {vmid} rootfs +1G) or free space inside the container.",
           "label": "LXC rootfs near full"
         },
+        "guest_audit_weekly": {
+          "title": "{hostname}: Weekly VM and LXC audit",
+          "body": "New {new} · Worse {worse} · Better {better} · Resolved {resolved}\nAccepted {accepted} · Unverified {unverified} · Unchanged {unchanged}",
+          "label": "Weekly VM and LXC audit (Mon 09:00)"
+        },
         "guest_snapshot_old": {
           "title": "{hostname}: old snapshot on {guest}",
           "body": "Snapshot {snapshot} on {guest} was created on {created}. The age limit is {days} d.",
@@ -10472,6 +10512,8 @@
     "readAt": "Read at {time}",
     "incomplete": "Incomplete inventory",
     "noMatches": "No matches",
+    "highestCpu": "Highest node CPU",
+    "notOnline": "Offline or unknown",
     "onlineCount": "Online",
     "thisNode": "This node",
     "checking": "Checking nodes…",

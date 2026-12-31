@@ -134,6 +134,11 @@ class InstallerTests(unittest.TestCase):
         with mock.patch.object(installer.host, 'usb_devices', return_value=self.ROWS):
             self.assertEqual(installer.ups_paths({'host_path_default': ''}, True, ui, set()), ['/dev/bus/usb/001/005'])
         self.assertEqual(ui.checklist.call_args.args[2], ['/dev/bus/usb/001/004', '/dev/bus/usb/001/005'])
+        # None chosen is asked again, not a cancelled installation.
+        ui.checklist.return_value = []
+        with mock.patch.object(installer.host, 'usb_devices', return_value=self.ROWS), \
+                self.assertRaises(installer.AnswerError):
+            installer.ups_paths({'host_path_default': ''}, True, ui, set())
 
     def test_the_driver_variable_shows_the_driver_of_the_first_ups(self):
         from proxmenux_oci import installer

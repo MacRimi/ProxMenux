@@ -30,13 +30,12 @@ def _instance(vmid, expected=None):
     return hashlib.sha256(f"{vmid}:{pid}:{config}".encode() + b":" + ticks).hexdigest()
 
 
-def _read(vmid, current, *, timestamp=None):
-    command = JOURNAL if timestamp is None else dpkg_command(timestamp, vm=True)
+def _read(vmid, current, command):
     # Never forward stderr, job IDs, unfinished jobs or a partial response.
     raw = bounded_run(["/usr/sbin/qm", "guest", "exec", str(vmid), "--timeout", "4", "--", *command],
                       time.monotonic() + 6, max_seconds=6, output_bytes=384 * 1024)
     result = json.loads(raw)
-    if timestamp is None and isinstance(result, dict) and result.get("out-truncated"):
+    if command is JOURNAL and isinstance(result, dict) and result.get("out-truncated"):
         raise JournalTooLarge
     if (not isinstance(result, dict) or result.get("exited") != 1
             or type(result.get("exitcode")) is not int or result["exitcode"] != 0
@@ -52,7 +51,7 @@ def _read(vmid, current, *, timestamp=None):
     except UnicodeError:
         pass
     if len(output.encode()) > 192 * 1024:
-        raise Unavailable if timestamp is not None else JournalTooLarge
+        raise JournalTooLarge if command is JOURNAL else Unavailable
     if _instance(vmid) != current:
         raise Unavailable
     return output
@@ -61,7 +60,7 @@ def _read(vmid, current, *, timestamp=None):
 def dpkg_since(vmid, config, timestamp):
     try:
         current = _instance(vmid, config)
-        output = _read(vmid, current, timestamp=timestamp)
+        output = _read(vmid, current, dpkg_command(timestamp, vm=True))
         if not output.endswith("\n"):
             raise Unavailable
         return dpkg_actions(output)
@@ -80,7 +79,7 @@ def preview(vmid, key=None, instance=None):
             return {"instance": current, "files": [{"key": "journal", "path": "journalctl"}]}
         if instance != current:
             raise Unavailable
-        return journal_preview(_read(vmid, current), vmid, vm=True)
+        return journal_preview(_read(vmid, current, JOURNAL), vmid, vm=True)
     except ProbeError as error:
         if error.args == ("output_limit",):
             raise JournalTooLarge from None

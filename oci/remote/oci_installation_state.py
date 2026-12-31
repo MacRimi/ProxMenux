@@ -943,10 +943,12 @@ def postgres_major(image):
                  if isinstance(value, str) and value.startswith('PG_MAJOR=')), None)
 
 
-def validate_database_transition(previous, candidate):
-    """The data of one PostgreSQL major version does not start on another."""
-    old = postgres_major(previous)
-    if old is not None and old != postgres_major(candidate):
+def validate_database_transition(previous, candidate, allowed=None):
+    """The data of one PostgreSQL major version does not start on another.
+    `allowed` is the one change, from and to, of an operation that converts
+    the data."""
+    old, new = postgres_major(previous), postgres_major(candidate)
+    if old is not None and old != new and (old, new) != allowed:
         raise ValueError(translate('The new image changes the PostgreSQL major version; the data must be migrated before updating'))
 
 

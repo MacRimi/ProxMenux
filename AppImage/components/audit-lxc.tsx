@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
-import { canChangeTools, canInstallFail2ban, Fail2banBatch } from "./fail2ban-batch"
+import { canChangeTools, canInstallFail2ban, BanSummary, Fail2banBatch } from "./fail2ban-batch"
 import { Loader2 } from "lucide-react"
 import { fetchApi } from "../lib/api-config"
 import { useT } from "../lib/i18n/provider"
@@ -41,14 +41,14 @@ export function AuditLxc({ vm, onClose, onRun }: { vm: boolean; onClose: () => v
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{vm ? t("audit.vm.title") : t("audit.lxc.title")}</DialogTitle>
-          <DialogDescription>{vm ? <>{t("audit.vm.description")} {t("audit.lxc.emptyPasswords")} {t("audit.lxc.wildcardTcp")} {t("audit.lxc.nftInput")}</> : <>{t("audit.lxc.description")} {t("audit.lxc.sshRoot")} {t("audit.lxc.sshFailures")} {t("audit.lxc.wildcardTcp")} {t("audit.lxc.emptyPasswords")} {t("audit.lxc.nftInput")} {t("audit.lxc.fail2ban")} {t("audit.lxc.lynisReport")}</>}</DialogDescription>
+          <DialogDescription>{vm ? <>{t("audit.vm.description")} {t("audit.lxc.fail2ban")} {t("audit.lxc.emptyPasswords")} {t("audit.lxc.wildcardTcp")} {t("audit.lxc.nftInput")}</> : <>{t("audit.lxc.description")} {t("audit.lxc.sshRoot")} {t("audit.lxc.sshFailures")} {t("audit.lxc.wildcardTcp")} {t("audit.lxc.emptyPasswords")} {t("audit.lxc.nftInput")} {t("audit.lxc.fail2ban")} {t("audit.lxc.lynisReport")}</>}</DialogDescription>
         </DialogHeader>
         {failed ? <p role="alert" className="text-sm text-destructive">{vm ? t("audit.vm.unavailable") : t("audit.lxc.unavailable")}</p>
           : !inventory ? <Loader2 className="h-5 w-5 animate-spin" />
           : !inventory.targets.length ? <p className="text-sm text-muted-foreground">{vm ? t("audit.vm.empty") : t("audit.lxc.empty")}</p>
           : <fieldset className="min-w-0 space-y-2">
               <legend className="text-sm font-medium">{t(vm ? "audit.vm.select" : "audit.lxc.select", { limit: String(inventory.limit) })}</legend>
-              {!vm && <p className="text-xs text-muted-foreground">{t("audit.activity.notice")}</p>}
+              <p className="text-xs text-muted-foreground">{t(vm ? "audit.activity.vmNotice" : "audit.activity.notice")}</p>
               <div className="max-h-[42vh] space-y-1 overflow-y-auto">
                 {inventory.targets.map(item => {
                   const checked = selected.includes(item)
@@ -123,15 +123,17 @@ export function AuditLxc({ vm, onClose, onRun }: { vm: boolean; onClose: () => v
 }
 
 type ToolAction = "install" | "enable" | "disable" | "scan"
-type Inspection = { writable: boolean; job: string; fail2ban: string; timer: string; lynis?: string; bans: string[] | null }
+type Inspection = { writable: boolean; job: string; fail2ban: string; timer: string; lynis?: string; bans: string[] | null; jails?: { name: string; bans: string[] }[] | null }
 type ToolResult = { result: string } | Inspection
 
 export type { Inspection, ToolResult }
 
 // The live view never enters the assessment, report or session cache.
-export function LxcTools({ onClose }: { onClose: () => void }) {
+export function LxcTools({ vm = false, onClose }: { vm?: boolean; onClose: () => void }) {
   const t = useT()
-  const label = (name: string) => t(`audit.tools.${name}`)
+  const kind = vm ? "VM" : "LXC"
+  const label = (name: string) => vm && ["title", "notice", "schedule", "scanFailed", "jobFailed", "unknown"].includes(name)
+    ? t(`audit.vmTools.${name}`) : t(`audit.tools.${name}`)
   const [inventory, setInventory] = useState<Choice[] | null>(null)
   const [limit, setLimit] = useState(0)
   const [batch, setBatch] = useState(false)
@@ -142,11 +144,11 @@ export function LxcTools({ onClose }: { onClose: () => void }) {
   const [confirm, setConfirm] = useState<{ item: Choice; action: ToolAction } | null>(null)
   useEffect(() => {
     let active = true
-    fetchApi<{ targets: Choice[]; limit: number }>("/api/audit/lxc-targets").then(data => {
+    fetchApi<{ targets: Choice[]; limit: number }>(vm ? "/api/audit/vm-targets" : "/api/audit/lxc-targets").then(data => {
       if (active) { setInventory(data.targets); setLimit(data.limit) }
     }).catch(() => { if (active) setFailed(true) })
     return () => { active = false }
-  }, [])
+  }, [vm])
 
   async function run({ vmid, identity }: Choice, action: ToolAction | "inspect") {
     if (inFlight.current) return
@@ -154,7 +156,7 @@ export function LxcTools({ onClose }: { onClose: () => void }) {
     setConfirm(null)
     setBusy(true)
     try {
-      const row = await fetchApi<ToolResult>("/api/audit/lxc-tools", {
+      const row = await fetchApi<ToolResult>(vm ? "/api/audit/vm-tools" : "/api/audit/lxc-tools", {
         method: "POST", body: JSON.stringify({ target: { vmid, identity }, action, confirm: action !== "inspect" }),
       })
       setRows(old => ({ ...old, [vmid]: row }))
@@ -163,16 +165,10 @@ export function LxcTools({ onClose }: { onClose: () => void }) {
     } finally { inFlight.current = false; setBusy(false) }
   }
 
-  if (batch && inventory) return <Fail2banBatch inventory={inventory} limit={limit}
+  if (batch && inventory) return <Fail2banBatch vm={vm} inventory={inventory} limit={limit}
     onResult={(id, row) => setRows(old => ({ ...old, [id]: row }))}
     onClose={() => setBatch(false)} />
 
-  const addresses = new Map<string, string[]>()
-  for (const [id, row] of Object.entries(rows)) {
-    if ("bans" in row) for (const address of row.bans ?? []) {
-      addresses.set(address, [...(addresses.get(address) ?? []), id])
-    }
-  }
   return <Dialog open onOpenChange={open => {
     if (!open && !busy) {
       if (confirm) setConfirm(null)
@@ -185,7 +181,7 @@ export function LxcTools({ onClose }: { onClose: () => void }) {
         <DialogDescription>{label("notice")}</DialogDescription>
       </DialogHeader>
       {confirm ? <>
-        <p className="text-sm break-words">LXC {confirm.item.vmid} · {confirm.item.name} — {label(confirm.action)}</p>
+        <p className="text-sm break-words">{kind} {confirm.item.vmid} · {confirm.item.name} — {label(confirm.action)}</p>
         <p className="text-sm text-muted-foreground">{label(confirm.action === "install" ? "risk" : confirm.action === "scan" ? "scanHint" : "schedule")}</p>
         <DialogFooter>
           <Button variant="outline" onClick={() => setConfirm(null)}>{t("actions.cancel")}</Button>
@@ -193,16 +189,16 @@ export function LxcTools({ onClose }: { onClose: () => void }) {
         </DialogFooter>
       </> : <>
         {!!inventory?.length && limit > 0 && <Button variant="outline" disabled={busy}
-          className="whitespace-normal h-auto" onClick={() => setBatch(true)}>{t("audit.batch.title")}</Button>}
+          className="whitespace-normal h-auto" onClick={() => setBatch(true)}>{t(vm ? "audit.vmTools.batch" : "audit.batch.title")}</Button>}
         {busy && <Loader2 role="status" aria-label={t("app.loading")} className="size-4 animate-spin" />}
-        {failed ? <p role="alert">{t("audit.lxc.unavailable")}</p> : !inventory ? t("app.loading") : !inventory.length ? t("audit.lxc.empty") :
+        {failed ? <p role="alert">{t(vm ? "audit.vm.unavailable" : "audit.lxc.unavailable")}</p> : !inventory ? t("app.loading") : !inventory.length ? t(vm ? "audit.vm.empty" : "audit.lxc.empty") :
           inventory.map(item => {
             const row = rows[item.vmid]
             const button = (action: ToolAction) => <Button variant="outline" size="sm" disabled={busy}
               className="h-auto whitespace-normal" onClick={() => setConfirm({ item, action })}>{label(action)}</Button>
             return <section key={item.vmid} className="space-y-2 rounded-md border p-3 text-sm">
               <div className="flex items-center justify-between flex-wrap gap-2">
-                <strong className="break-all">LXC {item.vmid} · {item.name || item.os}</strong>
+                <strong className="break-all">{kind} {item.vmid} · {item.name || item.os}</strong>
                 <Button variant="outline" size="sm" disabled={busy} onClick={() => run(item, "inspect")}>
                   {row ? t("actions.refresh") : label("inspect")}
                 </Button>
@@ -226,10 +222,7 @@ export function LxcTools({ onClose }: { onClose: () => void }) {
               </>)}
             </section>
           })}
-        {addresses.size > 0 && <section className="text-sm break-all">
-          <h3 className="font-semibold">{label("bans")}</h3>
-          {Array.from(addresses, ([address, ids]) => <p key={address}>{address} · LXC {ids.join(", ")}</p>)}
-        </section>}
+        {!busy && <BanSummary vm={vm} rows={rows} />}
         <DialogFooter><Button variant="outline" disabled={busy} onClick={onClose}>{t("actions.close")}</Button></DialogFooter>
       </>}
     </DialogContent>
@@ -238,16 +231,13 @@ export function LxcTools({ onClose }: { onClose: () => void }) {
 
 // Only the live tools view receives jail names and addresses. Older Monitor
 // versions return the unique addresses without a breakdown.
-export function Fail2banStatus({ fail2ban, bans, jails }: {
-  fail2ban: string
-  bans: string[] | null
-  jails?: { name: string; bans: string[] }[] | null
-}) {
+export function Fail2banStatus({ fail2ban, bans, jails }: Pick<Inspection, "fail2ban" | "bans" | "jails">) {
   const t = useT()
   const blocked = t("audit.tools.bans")
   const protections = t("securityPage.fail2ban.jails")
   return <>
     <p>Fail2ban · {t(`audit.tools.${fail2ban}`)} · {blocked} {bans?.length ?? "—"}</p>
+    {fail2ban === "active" && !bans && <p role="alert">{t("audit.tools.noReply")}</p>}
     {jails && (jails.length === 0 ? <p>{protections} 0</p> :
       <details>
         <summary className="cursor-pointer">{protections} ({jails.length})</summary>

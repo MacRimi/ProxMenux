@@ -328,6 +328,9 @@
         },
         {
           "p": "Att bara ge tillgång till <code>/dev/nvidia0</code> räcker inte. Den laddade drivrutinens användarkomponenter monteras skrivskyddat, och <code>nvidia-smi</code> körs sedan i LXC:n för att jämföra GPU, UUID, PCI-buss och version med värdens inventering."
+        },
+        {
+          "p": "På en värd med flera NVIDIA-kort får en applikation alla. För att ta bort ett kort tar du bort dess enhet <code>/dev/nvidiaN</code> från LXC:ns resurser i Proxmox VE och startar om containern. Uppdateringar, Ändra och drivrutinsbyten behåller valet, och kortet kan tilldelas en VM."
         }
       ]
     },

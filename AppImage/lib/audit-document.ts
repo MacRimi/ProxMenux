@@ -1005,7 +1005,7 @@ export function buildAuditDocument(input: DocumentInput): string {
     ]
     : input.profile === "diagnostic"
     ? [diagnosticSummary, actionsSection, unreadSection, scopeSection]
-    : input.profile === "security"
+    : input.profile === "security" || input.profile === "guests"
     ? [postureHeader, findingsSection, scopeSection, evidenceSection]
     : input.profile === "backup"
     ? [postureHeader, backupCoveragePanel, findingsSection, scopeSection, evidenceSection]

@@ -143,7 +143,7 @@ export function AuditReport() {
   }>(null)
   const [selector, setSelector] = useState<"lxc" | "vm" | null>(null)
   const [building, setBuilding] = useState(false)
-  const [tools, setTools] = useState(false)
+  const [tools, setTools] = useState<"lxc" | "vm" | null>(null)
 
   const loadRun = useCallback(async (runId: string) => {
     try {
@@ -569,7 +569,7 @@ export function AuditReport() {
 
           {capabilities.execute && (
             <div className="flex min-w-0 max-w-full flex-wrap gap-2 lg:max-w-[55%] [&>button]:h-auto [&>button]:max-w-full [&>button]:whitespace-normal">
-              {capabilities.admin && (profile === "full" || profile === "diagnostic") &&
+              {capabilities.admin && ["full", "diagnostic", "guests"].includes(profile) &&
                 <>
                   <Button variant="outline" disabled={running} onClick={() => setSelector("lxc")}>
                     {t("audit.lxc.run")}
@@ -579,9 +579,14 @@ export function AuditReport() {
                   </Button>
                 </>}
               {capabilities.admin && (mode === "password" || mode === "proxmox") && (
-                <Button variant="outline" disabled={running} onClick={() => setTools(true)}>
-                  {t("audit.tools.title")}
-                </Button>
+                <>
+                  <Button variant="outline" disabled={running} onClick={() => setTools("lxc")}>
+                    {t("audit.tools.title")}
+                  </Button>
+                  <Button variant="outline" disabled={running} onClick={() => setTools("vm")}>
+                    {t("audit.vmTools.title")}
+                  </Button>
+                </>
               )}
               <Button onClick={() => startRun()} disabled={running}
                 className="bg-blue-600 hover:bg-blue-700 text-white disabled:opacity-60">
@@ -853,7 +858,7 @@ export function AuditReport() {
         })}
       </div>
 
-      {tools && <LxcTools onClose={() => setTools(false)} />}
+      {tools && <LxcTools key={tools} vm={tools === "vm"} onClose={() => setTools(null)} />}
       {selector && <AuditLxc key={selector} vm={selector === "vm"} onClose={() => setSelector(null)}
         onRun={items => startRun(selector === "vm" ? { vm_targets: items } : { lxc_targets: items })} />}
       <Dialog open={lynisPrompt !== null} onOpenChange={(o) => !o && setLynisPrompt(null)}>

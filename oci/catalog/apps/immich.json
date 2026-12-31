@@ -180,12 +180,12 @@
       },
       {
         "name": "database",
-        "image": "ghcr.io/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0@sha256:bcf63357191b76a916ae5eb93464d65c07511da41e3bf7a8416db519b40b1c23"
+        "image": "ghcr.io/immich-app/postgres:19-vectorchord1.5.0@sha256:a1c18549fff597b92a7b7dbe25aac3f0a284195b2ca49d89a5fb15a1a226e0c3"
       }
     ],
     "restart": "always",
     "stop_grace_period": null,
-    "original_compose": "name: immich\nservices:\n  immich-server:\n    deploy:\n      resources:\n        reservations:\n          memory: 1024M\n    container_name: immich-server\n    hostname: immich-server\n    image: ghcr.io/immich-app/immich-server:release\n    volumes:\n    - /DATA/Gallery/immich:/usr/src/app/upload\n    - /etc/localtime:/etc/localtime:ro\n    environment:\n      DB_DATABASE_NAME: immich\n      DB_PASSWORD: ${GENERATED_DB_PASSWORD}\n      DB_USERNAME: postgres\n    ports:\n    - 2283:2283\n    depends_on:\n    - redis\n    - database\n    restart: unless-stopped\n    healthcheck:\n      disable: false\n    networks:\n    - immich\n  immich-machine-learning:\n    container_name: immich-machine-learning\n    hostname: immich-machine-learning\n    image: ghcr.io/immich-app/immich-machine-learning:release\n    environment:\n      DB_DATABASE_NAME: immich\n      DB_PASSWORD: ${GENERATED_DB_PASSWORD}\n      DB_USERNAME: postgres\n    restart: unless-stopped\n    volumes:\n    - /DATA/AppData/immich/model-cache:/cache\n    healthcheck:\n      disable: false\n    networks:\n    - immich\n  redis:\n    container_name: immich-redis\n    hostname: immich-redis\n    image: docker.io/valkey/valkey:9@sha256:70739f85ad2ee01a726a965584a0f94895f01b0c60b3cc8b0aeef11eaa6888cf\n    healthcheck:\n      test: redis-cli ping || exit 1\n    restart: unless-stopped\n    networks:\n    - immich\n  database:\n    container_name: immich-postgres\n    hostname: immich-postgres\n    image: ghcr.io/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0@sha256:bcf63357191b76a916ae5eb93464d65c07511da41e3bf7a8416db519b40b1c23\n    environment:\n      POSTGRES_PASSWORD: ${GENERATED_DB_PASSWORD}\n      POSTGRES_USER: postgres\n      POSTGRES_DB: immich\n      POSTGRES_INITDB_ARGS: --data-checksums\n    volumes:\n    - /DATA/AppData/immich/pgdata:/var/lib/postgresql/data\n    restart: unless-stopped\n    networks:\n    - immich\nnetworks:\n  immich:\n    driver: bridge\n"
+    "original_compose": "name: immich\nservices:\n  immich-server:\n    deploy:\n      resources:\n        reservations:\n          memory: 1024M\n    container_name: immich-server\n    hostname: immich-server\n    image: ghcr.io/immich-app/immich-server:release\n    volumes:\n    - /DATA/Gallery/immich:/usr/src/app/upload\n    - /etc/localtime:/etc/localtime:ro\n    environment:\n      DB_DATABASE_NAME: immich\n      DB_PASSWORD: ${GENERATED_DB_PASSWORD}\n      DB_USERNAME: postgres\n    ports:\n    - 2283:2283\n    depends_on:\n    - redis\n    - database\n    restart: unless-stopped\n    healthcheck:\n      disable: false\n    networks:\n    - immich\n  immich-machine-learning:\n    container_name: immich-machine-learning\n    hostname: immich-machine-learning\n    image: ghcr.io/immich-app/immich-machine-learning:release\n    environment:\n      DB_DATABASE_NAME: immich\n      DB_PASSWORD: ${GENERATED_DB_PASSWORD}\n      DB_USERNAME: postgres\n    restart: unless-stopped\n    volumes:\n    - /DATA/AppData/immich/model-cache:/cache\n    healthcheck:\n      disable: false\n    networks:\n    - immich\n  redis:\n    container_name: immich-redis\n    hostname: immich-redis\n    image: docker.io/valkey/valkey:9@sha256:70739f85ad2ee01a726a965584a0f94895f01b0c60b3cc8b0aeef11eaa6888cf\n    healthcheck:\n      test: redis-cli ping || exit 1\n    restart: unless-stopped\n    networks:\n    - immich\n  database:\n    container_name: immich-postgres\n    hostname: immich-postgres\n    image: ghcr.io/immich-app/postgres:19-vectorchord1.5.0@sha256:a1c18549fff597b92a7b7dbe25aac3f0a284195b2ca49d89a5fb15a1a226e0c3\n    environment:\n      POSTGRES_PASSWORD: ${GENERATED_DB_PASSWORD}\n      POSTGRES_USER: postgres\n      POSTGRES_DB: immich\n      POSTGRES_INITDB_ARGS: --data-checksums\n    volumes:\n    - /DATA/AppData/immich/pgdata:/var/lib/postgresql/data\n    restart: unless-stopped\n    networks:\n    - immich\nnetworks:\n  immich:\n    driver: bridge\n"
   },
   "compose_stack": {
     "project_name": "immich",
@@ -196,7 +196,7 @@
     "services": [
       {
         "name": "database",
-        "image": "ghcr.io/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0",
+        "image": "ghcr.io/immich-app/postgres:19-vectorchord1.5.0",
         "is_main": false,
         "role": "dependency",
         "vmid_offset": 2,
@@ -205,7 +205,7 @@
         "private_network": true,
         "compose": {
           "container_name": "immich_postgres",
-          "image": "ghcr.io/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0",
+          "image": "ghcr.io/immich-app/postgres:19-vectorchord1.5.0",
           "environment": {
             "POSTGRES_PASSWORD": "${GENERATED_DB_PASSWORD}",
             "POSTGRES_USER": "postgres",
@@ -1748,6 +1748,7 @@
       }
     },
     "installer_profile": {
+      "postgresql_major": 19,
       "volume_preparations": [
         {
           "container_path": "/data",

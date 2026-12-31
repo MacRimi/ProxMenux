@@ -143,9 +143,13 @@ A tour of the Monitor's main areas. See the [public documentation](https://proxm
 - **Responsive Design** — desktop, tablet and mobile layouts
 - **Release Notes** — automatic notification of new features on each Monitor upgrade
 
+### VM and LXC audit profile
+
+Select **VM and LXC audit** in **Audit & Report** to focus on guest settings. A normal run uses Proxmox metadata. To include internal readings, an administrator must select **Assess with LXC checks** or **Assess with VM checks** and choose the targets again for every run. Findings use the existing accepted-risk register.
+
 ### Read-only VM checks
 
-In **Audit & Report**, administrators can choose **Assess with VM checks** for one full or diagnostic assessment. Select up to eight running Linux VMs with the QEMU guest agent enabled. Opening the list reads only local configuration and process metadata. Cancelling leaves the guests untouched.
+In **Audit & Report**, administrators can choose **Assess with VM checks** for one full, diagnostic or VM and LXC assessment. Select up to eight running Linux VMs with the QEMU guest agent enabled. Opening the list reads only local configuration and process metadata. Cancelling leaves the guests untouched.
 
 Only the selected VMs receive a fixed `/bin/cat /etc/os-release` request through the agent. The Monitor checks Debian and Ubuntu against the host’s `distro-info-data` calendar and flags standard support ending within 90 days or already ended. Extended support is outside this check. A missing calendar, an unsupported distribution, an unavailable agent or a changed VM instance leaves the result unverified. If a VM restarted, select it again in a new assessment.
 
@@ -158,6 +162,12 @@ On a Debian or Ubuntu VM, **Check the global SSH root login policy** is a separa
 On Debian and Ubuntu VMs, tick **Count SSH authentication failure messages** separately for each VM you want to check. The option starts unchecked on every assessment. A fixed reader inside the VM uses Perl, GNU `timeout` and `journalctl` to count failure messages in up to 200 of the latest entries tagged as OpenSSH during the current boot, going back at most 24 hours. Only counts return to the Monitor. The journal text, usernames and addresses stay in the VM.
 
 An empty or unreadable sample leaves the result unverified. A further entry marks the sample as partial. Any failure messages found in that sample are reported as an observation. A partial sample with no matches remains unverified. The tags cannot establish the source of a message or prove an attack.
+
+### VM tools in Audit & Report
+
+Signed-in administrators can select a running Debian or Ubuntu VM with systemd and the QEMU guest agent. Listing targets reads local metadata only. **Check status** inspects Fail2ban, bans by jail and the installed Lynis units. Live addresses stay out of the audit report. For multiple VMs, inspect the selection and confirm the eligible machines before installing and enabling Fail2ban. Keep console access available because the rules may block your connection.
+
+`POST /api/audit/vm-tools` accepts a single `target` (VMID and current identity), an `action` and a boolean `confirm`. Use false for `inspect` and true for `install` (Fail2ban), `scan` (installed Lynis service), `enable` or `disable` (Lynis timer). A submitted job may still fail. Refresh before retrying. If a VM restarts, reopen VM tools to select its new instance. These operations are separate from read-only assessments.
 
 ## Technology Stack
 
