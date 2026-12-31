@@ -91,6 +91,9 @@
           "p": "Per contare i messaggi di autenticazione SSH non riuscita, spunta la casella corrispondente per ogni VM Debian o Ubuntu selezionata. La casella è deselezionata per impostazione predefinita. Nella VM servono Perl, GNU timeout e journalctl. La VM esamina fino a 200 delle voci più recenti con l’etichetta OpenSSH dall’ultimo avvio, limitandosi alle ultime 24 ore. Al Monitor vengono inviati solo i conteggi. Se le voci mancano o sono illeggibili, il risultato resta non verificato. Se ci sono più di 200 voci, il risultato è parziale e vengono segnalati gli errori rilevati."
         },
         {
+          "p": "Per ogni VM Debian o Ubuntu selezionata, il rapporto distingue il pacchetto Fail2ban assente dal servizio inattivo o in errore. Se il servizio è in esecuzione, vengono contate le jail e i blocchi attivi per jail. Non vengono memorizzati indirizzi IP né nomi di jail. È necessario Perl. Se mancano i conteggi, il risultato appare come non verificato."
+        },
+        {
           "p": "Il contenuto di ogni documento è descritto in <reportsLink>Rapporti e confronti</reportsLink>."
         }
       ]

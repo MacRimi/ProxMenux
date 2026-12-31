@@ -130,9 +130,8 @@ def _shared_release(ctx, vmid, identity):
     return _release(ctx, vmid, identity)
 
 
-# As in LXC, a valid package database must include dpkg itself. Reduce both
-# reads inside the VM: neither its package list nor sshd -T output crosses QGA.
-_SSH_ROOT = ("/usr/bin/perl", "-T", "-e", r"""
+# Reduce package lookups inside the VM. Only fixed package names are used.
+_DPKG_CHECK = r"""
 use strict;
 %ENV = (PATH => '/usr/bin:/bin', LC_ALL => 'C');
 open STDERR, '>', '/dev/null' or exit 1;
@@ -142,7 +141,7 @@ while (<$packages>) {
     /\A(installed|not-installed|config-files|half-installed|unpacked|half-configured|triggers-awaited|triggers-pending)
        \x20([a-z0-9][a-z0-9+.-]{0,254})\n\z/x or exit 1;
     $dpkg = 1 if $1 eq 'installed' && $2 eq 'dpkg';
-    if ($2 eq 'openssh-server') {
+    if ($2 eq $package) {
         exit 1 if defined $server;
         $server = $1;
     }
@@ -153,6 +152,37 @@ if (!defined $server || $server eq 'not-installed' || $server eq 'config-files')
     exit 0;
 }
 $server eq 'installed' or exit 1;
+"""
+
+FAIL2BAN = "guests.vm_fail2ban"
+CHECKS |= {FAIL2BAN}
+_FAIL2BAN = ("/usr/bin/perl", "-T", "-e", "my $package = 'fail2ban';" + _DPKG_CHECK + r"""
+exec '/usr/bin/systemctl', 'show', '--no-pager',
+    '--property=LoadState,ActiveState,SubState', 'fail2ban.service';
+exit 1;
+""")
+
+
+def fail2ban(ctx):
+    def read(vmid, identity):
+        if not _shared_release(ctx, vmid, identity):
+            return None
+        command = ("/usr/bin/timeout", "-k", "0.2", "1.5", *_FAIL2BAN)
+        state = _read(ctx, vmid, identity, command, output_bytes=1024)
+        if state == "absent\n":
+            return "absent"
+
+        def counts():
+            raw = _read(ctx, vmid, identity, ("/usr/bin/timeout", "-k", "0.2", "1.5",
+                        "/usr/bin/fail2ban-client", "banned"), output_bytes=131072)
+            return audit_lxc._jail_counts(raw) if raw else None
+
+        return audit_lxc.fail2ban_state(state, counts) if state else None
+
+    return audit_lxc.fail2ban_summary(getattr(ctx, "vm_targets", {}), "qemu", read)
+
+
+_SSH_ROOT = ("/usr/bin/perl", "-T", "-e", "my $package = 'openssh-server';" + _DPKG_CHECK + r"""
 open my $sshd, '-|', '/usr/sbin/sshd', '-T' or exit 1;
 my $policy;
 while (<$sshd>) {

@@ -7946,6 +7946,14 @@
         }
       },
       "guests": {
+        "vm_fail2ban": {
+          "title": "Fail2ban i virtuella maskiner",
+          "rationale": "Kontrollerar det valfria paketet Fail2ban och dess tjänst. När tjänsten körs räknas varje blockering en gång per jail. Inga IP-adresser sparas.",
+          "summary": {
+            "counts": "VM {selected} · Körs (jails/blockeringar) {running} · Paket saknas {absent} · Inaktiv eller misslyckad {found} · Ej verifierad {unread}",
+            "evaluationFailed": "Kontrollen kunde inte utvärderas"
+          }
+        },
         "lxc_fail2ban": {
           "title": "Fail2ban i LXC",
           "rationale": "Kontrollerar det valfria paketet Fail2ban och dess tjänst. När tjänsten körs räknas varje blockering en gång per jail. Inga IP-adresser sparas.",

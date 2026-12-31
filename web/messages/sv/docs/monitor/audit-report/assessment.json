@@ -91,6 +91,9 @@
           "p": "Markera kryssrutan för varje vald VM med Debian eller Ubuntu om du vill räkna meddelanden om misslyckade SSH-inloggningar. Rutan är avmarkerad som standard. Perl, GNU timeout och journalctl behöver finnas i den virtuella maskinen. Den granskar upp till 200 av de senaste posterna märkta med OpenSSH sedan senaste start, högst 24 timmar bakåt. Endast antalen skickas till Monitor. Om poster saknas eller inte kan läsas förblir resultatet overifierat. Vid fler än 200 poster är resultatet ofullständigt, men upptäckta fel redovisas ändå."
         },
         {
+          "p": "För varje vald virtuell maskin med Debian eller Ubuntu skiljer rapporten på ett saknat Fail2ban-paket och en inaktiv eller misslyckad tjänst. Om tjänsten körs räknas antalet jails och aktiva blockeringar per jail. Varken IP-adresser eller namn på jails sparas. Kontrollen kräver Perl. Om antalet saknas markeras resultatet som ej verifierat."
+        },
+        {
           "p": "Innehållet i varje dokument beskrivs i <reportsLink>Rapporter och jämförelser</reportsLink>."
         }
       ]

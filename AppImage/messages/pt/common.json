@@ -7946,6 +7946,14 @@
         }
       },
       "guests": {
+        "vm_fail2ban": {
+          "title": "Fail2ban nas VM",
+          "rationale": "Verifica o pacote opcional Fail2ban e o respetivo serviço. Quando está em execução, cada bloqueio é contado uma vez por jail. Os endereços IP não são guardados.",
+          "summary": {
+            "counts": "VM {selected} · Em execução (jails/bloqueios) {running} · Sem pacote {absent} · Inativo ou com falha {found} · Não verificado {unread}",
+            "evaluationFailed": "A verificação não pôde ser avaliada"
+          }
+        },
         "lxc_fail2ban": {
           "title": "Fail2ban nos LXC",
           "rationale": "Verifica o pacote opcional Fail2ban e o respetivo serviço. Quando está em execução, cada bloqueio é contado uma vez por jail. Os endereços IP não são guardados.",

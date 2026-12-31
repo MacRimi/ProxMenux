@@ -91,6 +91,9 @@
           "p": "Para contar as mensagens de falha de autenticação SSH, marque a caixa correspondente em cada VM Debian ou Ubuntu selecionada. Por padrão, ela fica desmarcada. A VM precisa de Perl, GNU timeout e journalctl. Ela verifica até 200 das entradas mais recentes identificadas como OpenSSH desde a última inicialização, considerando apenas as últimas 24 horas. O Monitor recebe apenas as contagens. Se não houver entradas ou não for possível lê-las, o resultado fica sem verificação. Se houver mais de 200 entradas, o resultado será parcial e as falhas encontradas serão indicadas."
         },
         {
+          "p": "Para cada VM Debian ou Ubuntu selecionada, o relatório distingue a ausência do pacote Fail2ban de um serviço inativo ou com falha. Se o serviço estiver em execução, são contadas as jails e os bloqueios ativos por jail. Não são guardados endereços IP nem nomes de jails. É necessário Perl. Se faltarem as contagens, o resultado fica por verificar."
+        },
+        {
           "p": "O conteúdo de cada documento está descrito em <reportsLink>Relatórios e comparações</reportsLink>."
         }
       ]

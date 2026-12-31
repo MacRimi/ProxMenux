@@ -774,13 +774,17 @@ def policy_summary(targets, guest_type, read, normal, observation, unknown):
 
 
 def _fail2ban_unit(ctx, vmid, identity, data, deadline):
+    return fail2ban_state(data, lambda: _probe(
+        ctx, vmid, identity, ("/usr/bin/fail2ban-client", "banned"), _jail_counts, deadline, None))
+
+
+def fail2ban_state(data, read_counts):
     # systemctl show returns the same machine-readable fields even for an
     # inactive unit. Reject missing units, transitions and unexpected output.
     lines = data.split("\n")
     if data.endswith("\n") and sorted(lines[:-1]) == [
             "ActiveState=active", "LoadState=loaded", "SubState=running"]:
-        counts = _probe(ctx, vmid, identity, ("/usr/bin/fail2ban-client", "banned"),
-                        _jail_counts, deadline, None)
+        counts = read_counts()
         return counts if counts is not None else "lxcFail2banCountsUnknown"
     if len(lines) == 4 and lines[-1] == "" and "LoadState=loaded" in lines:
         for active, sub, code in (("inactive", "dead", "lxcFail2banInactive"),
@@ -791,20 +795,24 @@ def _fail2ban_unit(ctx, vmid, identity, data, deadline):
 
 
 def fail2ban(ctx):
-    targets = getattr(ctx, "lxc_targets", {})
+    def read(vmid, identity):
+        results = ctx._once(f"lxc:{vmid}:packages", lambda: _findings(ctx, vmid, identity))
+        return (results or {}).get(FAIL2BAN)
+
+    return fail2ban_summary(getattr(ctx, "lxc_targets", {}), "lxc", read)
+
+
+def fail2ban_summary(targets, guest_type, read):
     if not targets:
         return None
-    # Reuse the package inventory. Only installed packages need the
-    # additional systemd read, taken in the same guarded window.
     affected = []
     readings = []
     running, absent = [], []
     found = unread = 0
     for vmid, identity in sorted(targets.items()):
-        results = ctx._once(f"lxc:{vmid}:packages", lambda: _findings(ctx, vmid, identity))
-        state = (results or {}).get(FAIL2BAN)
+        state = read(vmid, identity)
         # Keep the affected list and its risk semantics unchanged. Only
-        # normalized states and counts go into the per-container view.
+        # normalized states and counts go into the per-guest view.
         reading = {"vmid": vmid, "classification": audit_store.CLASS_CONFORMANT}
         readings.append(reading)
         if state == "absent":
@@ -826,7 +834,7 @@ def fail2ban(ctx):
             if state not in ("lxcStopped", "lxcFail2banCountsUnknown"):
                 state = "lxcFail2banUnknown"
         reading.update(reason_key=state, classification=level)
-        affected.append({"type": "lxc", "vmid": vmid, "guest_identity": identity,
+        affected.append({"type": guest_type, "vmid": vmid, "guest_identity": identity,
                          "classification": level, "reason_key": state})
     return {"classification": audit_store.CLASS_OBSERVATION if found else
             audit_store.CLASS_UNVERIFIED if unread else audit_store.CLASS_CONFORMANT,

@@ -8105,6 +8105,14 @@
         }
       },
       "guests": {
+        "vm_fail2ban": {
+          "title": "Fail2ban en las VM",
+          "rationale": "Comprueba el paquete opcional Fail2ban y su servicio. Si está en ejecución, cada bloqueo se cuenta una vez por jail. No se guardan las direcciones IP.",
+          "summary": {
+            "counts": "VM {selected} · En ejecución (jails/bloqueos) {running} · Sin paquete {absent} · Inactivo o con fallo {found} · Sin verificar {unread}",
+            "evaluationFailed": "No se pudo evaluar la comprobación"
+          }
+        },
         "lxc_fail2ban": {
           "title": "Fail2ban en los LXC",
           "rationale": "Comprueba el paquete opcional Fail2ban y su servicio. Si está en ejecución, cada bloqueo se cuenta una vez por jail. No se guardan las direcciones IP.",

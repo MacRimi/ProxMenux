@@ -8129,6 +8129,14 @@
         }
       },
       "guests": {
+        "vm_fail2ban": {
+          "title": "Fail2ban vo VM",
+          "rationale": "Kontroluje voliteľný balík Fail2ban a jeho službu. Keď je služba spustená, každé blokovanie sa započíta raz pre každé pravidlo jail. IP adresy sa neukladajú.",
+          "summary": {
+            "counts": "VM {selected} · Spustená (pravidlá jail/blokovania) {running} · Bez balíka {absent} · Neaktívna alebo zlyhala {found} · Neoverené {unread}",
+            "evaluationFailed": "Kontrolu sa nepodarilo vyhodnotiť"
+          }
+        },
         "lxc_fail2ban": {
           "title": "Fail2ban v LXC",
           "rationale": "Kontroluje voliteľný balík Fail2ban a jeho službu. Keď je služba spustená, každé blokovanie sa započíta raz pre každé pravidlo jail. IP adresy sa neukladajú.",

@@ -171,6 +171,13 @@ for (const locale of ['en','es','de','fr','it','pt','ru','sk','sv']) {
     ['103',t('audit.presentation.reasons.lxcFail2banCountsUnknown'),'—','—'],
   ]);
   assert(!JSON.stringify(services).includes('audit.'));
+  const vmBans = {...f2b, check_id:'guests.vm_fail2ban', affected:[{...partial,type:'qemu'}]};
+  const [vmServices] = presentation.presentFinding(vmBans,t,locale);
+  assert.equal(vmServices.columns[0], 'VM');
+  assert.deepEqual(vmServices.rows, services.rows);
+  const vmDocument = buildAuditDocument({profile:'full',run:null,findings:[vmBans],inventory:null,t,locale});
+  assert(vmDocument.includes(t('audit.presentation.fail2banBans')));
+  assert(!vmDocument.includes('audit.checks.guests.vm_fail2ban'));
   const document = buildAuditDocument({profile:'full',run:null,findings:[f2b],inventory:null,t,locale});
   assert(document.includes(t('audit.presentation.fail2banBans')));
   // Two retained copies of one VMID must stay distinguishable in the UI and export.

@@ -7946,6 +7946,14 @@
         }
       },
       "guests": {
+        "vm_fail2ban": {
+          "title": "Fail2ban dans les VM",
+          "rationale": "Vérifie le paquet facultatif Fail2ban et son service. Si le service fonctionne, chaque blocage est compté une fois par jail. Les adresses IP ne sont pas enregistrées.",
+          "summary": {
+            "counts": "VM {selected} · En cours (jails/blocages) {running} · Paquet absent {absent} · Inactif ou en échec {found} · Non vérifié {unread}",
+            "evaluationFailed": "La vérification n'a pas pu être évaluée"
+          }
+        },
         "lxc_fail2ban": {
           "title": "Fail2ban dans les LXC",
           "rationale": "Vérifie le paquet facultatif Fail2ban et son service. Si le service fonctionne, chaque blocage est compté une fois par jail. Les adresses IP ne sont pas enregistrées.",
