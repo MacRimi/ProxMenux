@@ -120,6 +120,7 @@ interface OciInstanceInfo {
   // when its start check ran out of time can be checked again.
   incomplete?: boolean
   check_again?: boolean
+  registration_interrupted?: boolean
   // Its snapshots in Proxmox, newest first: replacing it deletes them.
   snapshots?: { name: string; time: number | null }[]
 }
@@ -1117,7 +1118,7 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
   // The container whose OCI state was asked last: an earlier answer for
   // another one is dropped.
   const ociRequestRef = useRef<number | null>(null)
-  const [ociAction, setOciAction] = useState<{ vmid: number; action: "update" | "modify" | "recover" | "remove" | "check"; recoverPrevious?: boolean } | null>(null)
+  const [ociAction, setOciAction] = useState<{ vmid: number; action: "update" | "modify" | "recover" | "remove" | "check"; recoverPrevious?: boolean; registration?: boolean } | null>(null)
   const ociCompletionCodeRef = useRef<number | undefined>(undefined)
   useEffect(() => { ociCompletionCodeRef.current = undefined }, [ociAction])
 
@@ -5892,10 +5893,11 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
                               {ociInstance.incomplete ? (
                               <>
                                 <div className="text-xs text-amber-400 mt-3 leading-relaxed">
-                                  {t(ociInstance.check_again ? "vmLxc.ociUpdates.incompleteCheckNote" : "vmLxc.ociUpdates.incompleteNote")}
+                                  {t(ociInstance.registration_interrupted ? "vmLxc.ociUpdates.registrationNote"
+                                    : ociInstance.check_again ? "vmLxc.ociUpdates.incompleteCheckNote" : "vmLxc.ociUpdates.incompleteNote")}
                                 </div>
                                 <div className="mt-4 pt-4 border-t border-border/50 flex flex-wrap justify-end gap-2">
-                                  {capabilities.admin && (
+                                  {capabilities.admin && !ociInstance.registration_interrupted && (
                                     <Button
                                       size="sm"
                                       className={neutralBtnCls}
@@ -5905,14 +5907,14 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
                                       {t("vmLxc.ociUpdates.remove")}
                                     </Button>
                                   )}
-                                  {ociInstance.check_again && capabilities.execute && (
+                                  {(ociInstance.check_again || ociInstance.registration_interrupted) && capabilities.execute && (
                                     <Button
                                       size="sm"
                                       className={updateBtnCls}
-                                      onClick={() => setOciAction({ vmid: selectedVM.vmid, action: "check" })}
+                                      onClick={() => setOciAction({ vmid: selectedVM.vmid, action: "check", registration: ociInstance.registration_interrupted })}
                                     >
                                       <RefreshCw className="h-4 w-4 mr-1.5" />
-                                      {t("vmLxc.ociUpdates.checkAgain")}
+                                      {t(ociInstance.registration_interrupted ? "vmLxc.ociUpdates.finishRegistration" : "vmLxc.ociUpdates.checkAgain")}
                                     </Button>
                                   )}
                                 </div>
@@ -8457,7 +8459,7 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
             ? "vmLxc.ociUpdates.terminalTitleRecoverPrevious" : "vmLxc.ociUpdates.terminalTitleUpdate")
             : ociAction.action === "recover" ? t("vmLxc.ociUpdates.terminalTitleRecover")
             : ociAction.action === "remove" ? t("vmLxc.ociUpdates.terminalTitleRemove")
-            : ociAction.action === "check" ? t("vmLxc.ociUpdates.terminalTitleCheck")
+            : ociAction.action === "check" ? t(ociAction.registration ? "vmLxc.ociUpdates.finishRegistration" : "vmLxc.ociUpdates.terminalTitleCheck")
             : t("vmLxc.ociUpdates.terminalTitleModify")}
           description={t("vmLxc.ociUpdates.terminalDescription")}
           params={{

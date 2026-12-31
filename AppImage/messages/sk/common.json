@@ -2329,6 +2329,8 @@
       "snapshotsNote": "Snapshoty tohto kontajnera v Proxmoxe: {names}. Aktualizácia a úprava nahrádzajú kontajner: zobrazia tieto snapshoty a odstránia ich len s vaším súhlasom, po zálohe operácie. Plánované aktualizácie túto aplikáciu preskočia.",
       "incompleteNote": "Inštalácia tejto aplikácie sa nedokončila; jej kontajner sa zachoval. Môže sa odstrániť.",
       "incompleteCheckNote": "Inštalácia sa zastavila, pretože aplikácia neodpovedala včas; jej kontajner sa zachoval. Skontrolovať znova dokončí inštaláciu, keď aplikácia odpovie.",
+      "registrationNote": "Aplikácia je nainštalovaná a jej kontajnery sú zachované, ale inštalácia sa skončila skôr, než sa uložili jej záznamy. Dokončite registráciu, aby ste ju mohli spravovať a aktualizovať; žiadny kontajner sa nezmení.",
+      "finishRegistration": "Dokončiť registráciu",
       "checkAgain": "Skontrolovať znova",
       "remove": "Odstrániť",
       "terminalTitleCheck": "Znova skontrolovať inštaláciu OCI"

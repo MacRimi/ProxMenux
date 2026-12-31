@@ -479,12 +479,52 @@ def _move_legacy_seccomp(project):
         pass
 
 
+def finish_registrations(project, wait=0):
+    """Register the stacks whose installation was interrupted while their
+    records were being saved. Their containers are not touched. Returns the
+    VMIDs registered."""
+    sys.path.insert(0, str(project / 'remote'))
+    import oci_instances as instances
+    if not instances.ROOT.is_dir() or not any(instances.ROOT.glob('*/stack-assembly.json')):
+        return []
+    with instances.locked(instances.ROOT, timeout=wait):
+        return instances.resume_assemblies(instances.ROOT)
+
+
+def _finish_registration(project, ui, vmid):
+    """The registration ProxMenux Monitor asks for. True when it is done;
+    None when no registration of this container was interrupted."""
+    sys.path.insert(0, str(project / 'remote'))
+    import oci_instances as instances
+    if instances.interrupted_assembly(instances.ROOT, vmid) is None:
+        return None
+    try:
+        with instances.locked(instances.ROOT, timeout=instances.OPERATION_WAIT):
+            # It can have been finished while this waited for the registry.
+            primary = instances.interrupted_assembly(instances.ROOT, vmid)
+            if primary is not None:
+                instances.resume_assembly(instances.ROOT, primary)
+    except BlockingIOError:
+        raise
+    except (OSError, ValueError, KeyError, TypeError, StopIteration, RuntimeError, subprocess.SubprocessError) as error:
+        ui.message(f"{translate('The registration of this application could not be finished; its containers were not modified.')}"
+                   f"\n\n{error}", translate('OCI management'))
+        return False
+    carry_records(project, mount_stopped=False)
+    ui.message(translate('Stack records saved; no container was reinstalled.'), translate('OCI management'))
+    return True
+
+
 def _interactive_management(project, ui):
     if os.geteuid() != 0 or not shutil.which('pct'):
         ui.message(translate('This interface runs on the Proxmox node as root. Open OCI manager Apps from the ProxMenux menu on the Proxmox host.'), translate('OCI management'))
         return
     _clean_orphans(project, ui)
     recover_automatically(project)
+    try:
+        finish_registrations(project)
+    except (OSError, ValueError):
+        pass
     _move_legacy_seccomp(project)
     offer_recovery(project, ui)
     carry_records(project, mount_stopped=False, shown=_records_unread(project),
@@ -719,11 +759,16 @@ def _manage_incomplete(project, ui, row, action=None, runner=None):
     """An installation that did not complete keeps its container, which still
     carries its mark: it can be removed, with the checks of any removal, and
     one kept when its start check ran out of time can be checked again. Only
-    a person does either. A stack child cannot complete on its own."""
+    a person does either. A stack child cannot complete on its own, but the
+    interrupted registration of its stack can be finished."""
     if runner is None and not getattr(ui, 'unattended', False) and action in (None, 'remove', 'check'):
         sys.path.insert(0, str(project / 'remote'))
         import oci_instances as instances
         token = row.get('incomplete')
+        if token and action != 'remove':
+            finished = _finish_registration(project, ui, row['vmid'])
+            if finished is not None:
+                return finished
         resumable = not token and instances.resume_state(instances.ROOT, row['vmid']) is not None
         if action is None:
             options = [('check', translate('Check again: whether the application answers now, and finish the installation'))] \
@@ -1657,6 +1702,10 @@ def direct_management(project, vmid, action, lifecycle_args=(), unattended=False
                   else translate('Image updates are allowed again.'))
             return EXIT_DONE
         recover_automatically(project)
+        if action == 'check':
+            finished = _finish_registration(project, ui, vmid)
+            if finished is not None:
+                return EXIT_DONE if finished else EXIT_FAILED
         _move_legacy_seccomp(project)
         # A scheduled run never recovers: restoring the backups would undo
         # what the user did with the containers since the interruption.

@@ -254,6 +254,7 @@ update_pve8() {
         tput ed
         tput cnorm
         msg_ok "$(translate "System upgrade completed")"
+        pmx_release_preloaded_kernel
     else
         tput rc
         tput ed

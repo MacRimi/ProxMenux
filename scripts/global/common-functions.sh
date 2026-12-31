@@ -527,6 +527,19 @@ pmx_confirm_update() {
         "${text}$(translate "Packages to be upgraded"):\n${shown}\n\n${question}" "$height" 78
 }
 
+# Hosts whose kexec-pve service loads the kernel at boot keep the previous one
+# in memory after an update, and a plain `reboot` starts that one again.
+# Released, the next reboot starts the kernel just installed.
+pmx_release_preloaded_kernel() {
+    [[ "$(cat "${PMX_KEXEC_LOADED:-/sys/kernel/kexec_loaded}" 2>/dev/null)" == "1" ]] || return 0
+    systemctl is-active --quiet kexec-pve.service 2>/dev/null || return 0
+    [[ "$(readlink -f "${PMX_BOOT_KERNEL:-/boot/pve/vmlinuz}")" != */vmlinuz-"$(uname -r)" ]] || return 0
+    kexec -u >/dev/null 2>&1 || return 0
+    # Started again, the service loads the kernel installed now.
+    systemctl stop kexec-pve.service >/dev/null 2>&1
+    msg_ok "$(translate "The new kernel is installed: use a normal reboot this time to start it")"
+}
+
 # Writes what dpkg actually did since `$1` (a "YYYY-MM-DD HH:MM:SS"
 # stamp taken before the upgrade). dpkg's own log is the authoritative
 # record of the transaction — it carries both versions of every package

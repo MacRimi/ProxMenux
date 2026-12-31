@@ -2040,6 +2040,8 @@
       "snapshotsNote": "Snapshots deste contentor no Proxmox: {names}. Atualizar e Modificar substituem o contentor: mostram estes snapshots e só os removem com o seu acordo, depois do backup da operação. As atualizações agendadas ignoram esta aplicação.",
       "incompleteNote": "A instalação desta aplicação não foi concluída; o seu contentor foi mantido. Pode ser removido.",
       "incompleteCheckNote": "A instalação parou porque a aplicação não respondeu a tempo; o seu contentor foi mantido. Verificar novamente conclui a instalação assim que a aplicação responder.",
+      "registrationNote": "A aplicação está instalada e os seus contentores foram mantidos, mas a instalação terminou antes de guardar os seus registos. Conclua o registo para a gerir e atualizar; nenhum contentor é modificado.",
+      "finishRegistration": "Concluir o registo",
       "checkAgain": "Verificar novamente",
       "remove": "Remover",
       "terminalTitleCheck": "Verificar novamente a instalação OCI"

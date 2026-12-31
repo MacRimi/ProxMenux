@@ -2040,6 +2040,8 @@
       "snapshotsNote": "Snapshots dieses Containers in Proxmox: {names}. Aktualisieren und Ändern ersetzen den Container: Sie listen diese Snapshots auf und entfernen sie erst nach Ihrer Zustimmung, nach dem Backup des Vorgangs. Geplante Aktualisierungen überspringen diese Anwendung.",
       "incompleteNote": "Die Installation dieser Anwendung wurde nicht abgeschlossen; ihr Container wurde behalten. Er kann entfernt werden.",
       "incompleteCheckNote": "Die Installation wurde angehalten, weil die Anwendung nicht rechtzeitig antwortete; ihr Container wurde behalten. Erneut prüfen schließt die Installation ab, sobald die Anwendung antwortet.",
+      "registrationNote": "Die Anwendung ist installiert und ihre Container bleiben erhalten, aber die Installation endete, bevor ihre Einträge gespeichert wurden. Schließe die Registrierung ab, um sie zu verwalten und zu aktualisieren; kein Container wird verändert.",
+      "finishRegistration": "Registrierung abschließen",
       "checkAgain": "Erneut prüfen",
       "remove": "Entfernen",
       "terminalTitleCheck": "OCI-Installation erneut prüfen"

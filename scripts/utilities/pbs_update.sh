@@ -4,6 +4,7 @@ BASE_DIR="/usr/local/share/proxmenux"
 LOCAL_SCRIPTS="$BASE_DIR/scripts"
 source "$BASE_DIR/utils.sh"
 source "$LOCAL_SCRIPTS/global/platform-functions.sh"
+source "$LOCAL_SCRIPTS/global/common-functions.sh"
 load_language
 initialize_cache
 
@@ -31,6 +32,7 @@ dialog --backtitle "ProxMenux" --defaultno --title "$(translate 'Apply PBS packa
     --yesno "$(translate 'Apply the reviewed package upgrade now? Services may restart and packages listed for removal will be removed.')" 11 80 || exit 0
 if apt-get -y full-upgrade; then
     msg_ok "$(translate 'PBS package upgrade completed. Check whether a reboot is required before your next backup window.')"
+    pmx_release_preloaded_kernel
 else
     msg_error "$(translate 'PBS package upgrade failed. Review the APT output before retrying.')"
     msg_success "$(translate "Press Enter to continue...")"

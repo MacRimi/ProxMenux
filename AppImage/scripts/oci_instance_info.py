@@ -330,6 +330,15 @@ def _check_again(vmid: int) -> bool:
         return False
 
 
+def _registration_interrupted(vmid: int) -> bool:
+    """Whether the installation of the stack ended and only its records were
+    left to save."""
+    try:
+        return _engine().interrupted_assembly(Path(ROOT), int(vmid)) is not None
+    except Exception:
+        return False
+
+
 def _host_dirs(record: dict) -> bool:
     mounts = (record.get("deployment") or {}).get("mounts") or []
     return any(isinstance(m, dict) and m.get("type") == "host-bind" for m in mounts)
@@ -488,12 +497,13 @@ def info(vmid: int, *, with_pipeline: bool = False) -> dict:
     supported = os.path.isfile(update_protection_script())
     if supported:
         result["installation_id"] = installation
-    unpublished = False
+    unpublished = unregistered = False
     if record.get("status") in ("assembling", "installing", "failed"):
         try:
             unpublished = _engine().unpublished_member(record)
         except (ImportError, AttributeError):
             pass  # The host may still be running an older OCI engine.
+        unregistered = unpublished and _registration_interrupted(vmid)
     result.update(
         oci_instance=True,
         updates_blocked=_updates_blocked(record, primary, supported),
@@ -507,6 +517,8 @@ def info(vmid: int, *, with_pipeline: bool = False) -> dict:
         # An installation that did not complete keeps its container.
         incomplete=record.get("status") == "failed" or unpublished,
         check_again=record.get("status") == "failed" and not unpublished and _check_again(vmid),
+        # The application is installed; the same action saves its records.
+        registration_interrupted=unregistered,
         snapshots=_snapshots(vmid),
     )
     if not result["stack"] and unmanaged_network(record, _config(vmid)):

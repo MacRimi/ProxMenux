@@ -153,6 +153,7 @@ update_pbs() {
         return 1
     fi
 
+    pmx_release_preloaded_kernel
     pmx_record_execution "Remove unused packages" "apt-get -y autoremove"
     apt-get -y autoremove > /dev/null 2>&1 || true
     apt-get -y autoclean > /dev/null 2>&1 || true

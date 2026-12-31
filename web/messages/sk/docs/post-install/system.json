@@ -86,10 +86,10 @@
     "installsTitle": "Čo nainštaluje ProxMenux",
     "installsItems": [
       "Balík <code>kexec-tools</code> (debconf má vopred nastavené <code>kexec-tools/load_kexec boolean false</code>, aby sa apt nepýtal a automatické načítanie pri vypínaní zostalo vypnuté).",
-      "Jednotka Systemd <code>/etc/systemd/system/kexec-pve.service</code> — načíta jadro Proxmox a initrd do pamäte pri zavádzaní, pričom opätovne použije aktuálny cmdline.",
-      "Alias v <code>/root/.bash_profile</code>: <code>reboot-quick</code> → <code>systemctl kexec</code>."
+      "Jednotka systemd <code>/etc/systemd/system/kexec-pve.service</code> — načíta do pamäte najnovšie nainštalované jadro Proxmox a jeho initrd s aktuálnym cmdline. Pri štarte nie je povolená: spúšťa ju iba <code>reboot-quick</code>, takže bežný <code>reboot</code> vždy prejde firmvérom.",
+      "Alias v <code>/root/.bash_profile</code>: <code>reboot-quick</code> → <code>systemctl start kexec-pve.service && systemctl kexec</code>."
     ],
-    "usageIntro": "Použitie po ďalšom reštarte (alebo manuálnom <code>systemctl start kexec-pve</code>):",
+    "usageIntro": "Použitie v novej relácii používateľa root:",
     "warnTitle": "Kedy nepoužívať kexec",
     "warnBody": "kexec vynechá inicializáciu firmvéru. Ak BIOS/UEFI musí obnoviť stav hardvéru, napríklad GPU s passthrough vyžadujúca úplný POST alebo problémový firmvér HBA, reštart cez kexec môže nechať zariadenia čiastočne inicializované. Po aktualizácii jadra alebo pre zmeny BIOS/UEFI použite bežný <code>reboot</code>. <code>reboot-quick</code> je na každodenné reštarty."
   },

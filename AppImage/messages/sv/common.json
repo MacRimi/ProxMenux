@@ -2040,6 +2040,8 @@
       "snapshotsNote": "Ögonblicksbilder av denna container i Proxmox: {names}. Uppdatera och Ändra ersätter containern: de visar dessa ögonblicksbilder och tar bort dem först när du godkänner det, efter operationens säkerhetskopia. Schemalagda uppdateringar hoppar över denna applikation.",
       "incompleteNote": "Installationen av denna applikation slutfördes inte; dess container behölls. Den kan tas bort.",
       "incompleteCheckNote": "Installationen stoppades eftersom applikationen inte svarade i tid; dess container behölls. Kontrollera igen slutför installationen så snart applikationen svarar.",
+      "registrationNote": "Applikationen är installerad och dess containrar finns kvar, men installationen avslutades innan dess poster sparades. Slutför registreringen för att hantera och uppdatera den; ingen container ändras.",
+      "finishRegistration": "Slutför registreringen",
       "checkAgain": "Kontrollera igen",
       "remove": "Ta bort",
       "terminalTitleCheck": "Kontrollera OCI-installationen igen"

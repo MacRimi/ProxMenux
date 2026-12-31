@@ -169,9 +169,9 @@ vm.compaction_proactiveness = 20 # Only on kernels that support it
         {t.rich("kexec.usageIntro", { code })}
       </p>
       <CopyableCode
-        code={`reboot-quick           # kexec into the already-loaded kernel
+        code={`reboot-quick           # load the newest installed kernel and kexec into it
 # Equivalent:
-systemctl kexec`}
+systemctl start kexec-pve.service && systemctl kexec`}
         className="my-4"
       />
 
@@ -214,8 +214,8 @@ logrotate -d /etc/logrotate.conf 2>&1 | head -20
 sysctl fs.inotify.max_user_watches fs.aio-max-nr vm.swappiness vm.dirty_ratio
 ulimit -n     # inside a new root shell
 
-# kexec: service enabled
-systemctl is-enabled kexec-pve
+# kexec: unit installed (it only runs with reboot-quick)
+systemctl cat kexec-pve.service
 
 # kernel panic config
 sysctl kernel.panic kernel.panic_on_oops kernel.hardlockup_panic`}

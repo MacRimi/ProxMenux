@@ -24,6 +24,7 @@ on:
       - 'tests/test_vm_backup_jobs_api.py'
       - 'tests/test_backup_storage_retention.cjs'
       - 'tests/test_figurine_installation.py'
+      - 'tests/test_kexec_quick_reboot.py'
       - 'scripts/gpu_tpu/nvidia_installer.sh'
       - 'tests/test_nvidia*.py'
       - 'AppImage/scripts/managed_installs.py'
@@ -108,6 +109,7 @@ on:
       - 'tests/test_vm_backup_jobs_api.py'
       - 'tests/test_backup_storage_retention.cjs'
       - 'tests/test_figurine_installation.py'
+      - 'tests/test_kexec_quick_reboot.py'
       - 'scripts/post_install/customizable_post_install.sh'
       - 'AppImage/scripts/post_install_versions.py'
       - 'AppImage/scripts/flask_proxmenux_routes.py'
@@ -276,6 +278,7 @@ jobs:
         run: |
           bash -n scripts/post_install/customizable_post_install.sh
           python3 -B -m unittest discover -s tests -p test_figurine_installation.py -v
+          python3 -B -m unittest discover -s tests -p test_kexec_quick_reboot.py -v
       - name: Install ARM user-mode emulation for release smoke tests
         run: |
           sudo apt-get update -qq

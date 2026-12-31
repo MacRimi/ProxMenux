@@ -237,7 +237,8 @@ class UnpublishedStack(Fixture):
             with self.assertRaises(ValueError):
                 oci_remove.remove(self.root, 150, incomplete=token)
         self.save()
-        instances.save_assembly(self.root, 151, {}, {}, [{'vmid': 150}, {'vmid': 151}])
+        with patch.object(instances, 'command', side_effect=lambda *args: self.live[int(args[-1])]):
+            instances.save_assembly(self.root, 151, {}, {}, [{'vmid': 150}, {'vmid': 151}])
         self.assertEqual(instances.pending_assembly_members(self.root), {150, 151})
         self.assertIsNone(self.manage('remove'))
         with self.assertRaises(ValueError):

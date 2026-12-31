@@ -1044,6 +1044,7 @@ else
     "System upgraded to Trixie/PVE 9" \
     bash -lc "apt-get dist-upgrade"
 fi
+pmx_release_preloaded_kernel
 
 # pve-manager 9 ships pve-enterprise.sources during the upgrade.
 if [[ "$REPO_MODE" == "no-subscription" && -f /etc/apt/sources.list.d/pve-enterprise.sources ]] \

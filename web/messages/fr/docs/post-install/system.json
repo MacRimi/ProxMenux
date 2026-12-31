@@ -86,10 +86,10 @@
     "installsTitle": "Ce que ProxMenux installe",
     "installsItems": [
       "Paquet <code>kexec-tools</code> (debconf pré-réponse avec <code>kexec-tools/load_kexec boolean false</code> donc apt n'invite pas et le chargement automatique à l'arrêt reste désactivé).",
-      "Unité systemd <code>/etc/systemd/system/kexec-pve.service</code> — charge le noyau Proxmox et initrd en mémoire au démarrage en réutilisant la ligne de commande actuelle du noyau.",
-      "Un alias dans <code>/root/.bash_profile</code>: <code>reboot-quick</code> → <code>systemctl kexec</code>."
+      "Unité systemd <code>/etc/systemd/system/kexec-pve.service</code> — charge en mémoire le noyau Proxmox le plus récent installé et son initrd, en réutilisant la ligne de commande actuelle du noyau. Elle n'est pas activée au démarrage : seul <code>reboot-quick</code> l'exécute, un <code>reboot</code> normal passe donc toujours par le firmware.",
+      "Un alias dans <code>/root/.bash_profile</code> : <code>reboot-quick</code> → <code>systemctl start kexec-pve.service && systemctl kexec</code>."
     ],
-    "usageIntro": "Utilisation après le prochain redémarrage (ou manuel <code>systemctl start kexec-pve</code>):",
+    "usageIntro": "Utilisation, depuis une nouvelle session root :",
     "warnTitle": "Quand ne pas utiliser kexec",
     "warnBody": "kexec saute l’initialisation du firmware. Si vous dépendez de BIOS/UEFI pour réinitialiser le matériel, par exemple un GPU en passthrough nécessitant un POST complet ou un firmware HBA problématique, ces redémarrages peuvent laisser les appareils partiellement initialisés. Utilisez un <code>reboot</code> normal après une mise à niveau du noyau ou pour appliquer des changements BIOS/UEFI. <code>reboot-quick</code> sert aux redémarrages courants."
   },

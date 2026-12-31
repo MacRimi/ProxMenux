@@ -196,6 +196,9 @@ fi
 grep -q 'Signed-By: /usr/share/keyrings/proxmox-archive-keyring.gpg' <<< "$install_ceph_body" || fail "Ceph deb822 keyring is missing"
 grep -q 'is already installed' <<< "$enable_kexec_body" || fail "kexec package state message is missing"
 grep -q 'service file is already configured' <<< "$enable_kexec_body" || fail "kexec service state message is missing"
+if grep -Eq 'systemctl enable|WantedBy=' <<< "$enable_kexec_body"; then
+    fail "kexec loads the kernel at boot"
+fi
 if grep -Eq '^[[:space:]]*(lvm_repair|repo_cleanup|apt_upgrade)\)' "$UNINSTALL_SCRIPT"; then
     fail "orphaned uninstall menu entries remain"
 fi

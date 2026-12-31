@@ -86,10 +86,10 @@
     "installsTitle": "What ProxMenux installs",
     "installsItems": [
       "Package <code>kexec-tools</code> (debconf pre-answered with <code>kexec-tools/load_kexec boolean false</code> so apt doesn't prompt and the auto-load on shutdown stays off).",
-      "Systemd unit <code>/etc/systemd/system/kexec-pve.service</code> — loads the Proxmox kernel and initrd into memory at boot, reusing the current cmdline.",
-      "An alias in <code>/root/.bash_profile</code>: <code>reboot-quick</code> → <code>systemctl kexec</code>."
+      "Systemd unit <code>/etc/systemd/system/kexec-pve.service</code> — loads the newest installed Proxmox kernel and its initrd into memory, reusing the current cmdline. It is not enabled at boot: only <code>reboot-quick</code> runs it, so a normal <code>reboot</code> always goes through the firmware.",
+      "An alias in <code>/root/.bash_profile</code>: <code>reboot-quick</code> → <code>systemctl start kexec-pve.service && systemctl kexec</code>."
     ],
-    "usageIntro": "Usage after the next reboot (or manual <code>systemctl start kexec-pve</code>):",
+    "usageIntro": "Usage, from a new root session:",
     "warnTitle": "When not to use kexec",
     "warnBody": "kexec skips firmware-level init. If you rely on BIOS/UEFI to reset hardware state — for example, a GPU doing passthrough that only resets cleanly on full POST, or a troublesome HBA firmware — kexec reboots may leave those devices in a half-initialized state. Use a normal <code>reboot</code> after kernel upgrades or when you need BIOS/UEFI changes to take effect. <code>reboot-quick</code> is for everyday restarts."
   },

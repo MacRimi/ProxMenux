@@ -86,10 +86,10 @@
     "installsTitle": "Что устанавливает ProxMenux",
     "installsItems": [
       "Пакет <code>kexec-tools</code> (для debconf заранее задан ответ <code>kexec-tools/load_kexec boolean false</code>, чтобы apt не задавал вопросов, а автоматическая загрузка при завершении работы оставалась отключённой).",
-      "Юнит systemd <code>/etc/systemd/system/kexec-pve.service</code> — при загрузке системы загружает ядро Proxmox и initrd в память, используя текущую командную строку ядра.",
-      "Псевдоним в <code>/root/.bash_profile</code>: <code>reboot-quick</code> → <code>systemctl kexec</code>."
+      "Юнит systemd <code>/etc/systemd/system/kexec-pve.service</code> — загружает в память самое новое установленное ядро Proxmox и его initrd, используя текущую командную строку ядра. При запуске системы он не включён: его запускает только <code>reboot-quick</code>, поэтому обычный <code>reboot</code> всегда проходит через прошивку.",
+      "Псевдоним в <code>/root/.bash_profile</code>: <code>reboot-quick</code> → <code>systemctl start kexec-pve.service && systemctl kexec</code>."
     ],
-    "usageIntro": "Использование после следующей перезагрузки (или выполнения <code>systemctl start kexec-pve</code> вручную):",
+    "usageIntro": "Использование в новом сеансе root:",
     "warnTitle": "Когда не следует использовать kexec",
     "warnBody": "kexec пропускает инициализацию на уровне прошивки. Если для сброса состояния оборудования требуется BIOS/UEFI — например, при пробросе GPU, который корректно сбрасывается только при полном POST, или при проблемной прошивке HBA, — перезагрузка через kexec может оставить эти устройства в частично инициализированном состоянии. После обновления ядра или когда нужно применить изменения BIOS/UEFI используйте обычную перезагрузку с помощью <code>reboot</code>. <code>reboot-quick</code> предназначен для повседневных перезагрузок."
   },
