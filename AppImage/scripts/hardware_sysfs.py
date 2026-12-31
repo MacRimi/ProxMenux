@@ -110,6 +110,19 @@ def _read(path: str) -> str:
         return ""
 
 
+def sensor_fan_rpm(value: str) -> Optional[int]:
+    """Only the leading RPM field is a reading. lm-sensors can print
+    configured limits even after FAULT or N/A."""
+    match = re.match(r"\s*\+?([0-9]{1,10})(?:\.[0-9]+)?\s*RPM(?=$|\s|\()", value)
+    return int(match[1]) if match else None
+
+
+def sensor_temperature_c(value: str) -> Optional[float]:
+    """A high or critical threshold can follow a missing temperature, too."""
+    match = re.match(r"\s*([+-]?[0-9]{1,10}(?:\.[0-9]+)?)\s*°?C(?=$|\s|\()", value)
+    return float(match[1]) if match else None
+
+
 def fan_readings() -> List[Dict[str, Any]]:
     """Read kernel fan channels only when lm-sensors produced no output."""
     fans = []

@@ -7985,18 +7985,15 @@ def _parse_sensor_fans(sensors_output):
         return hardware_sysfs.fan_readings()
     fans = []
     for current_chip, current_adapter, sensor_name, value_part in hardware_sysfs.iter_sensor_readings(sensors_output):
-        if 'RPM' in value_part:
-            rpm_match = re.search(r'([\d.]+)\s*RPM', value_part)
-            if rpm_match:
-                fan_speed = int(float(rpm_match.group(1)))
-                identified_name = identify_fan(sensor_name, current_adapter, current_chip)
-                fans.append({
-                    'name': identified_name,
-                    'original_name': sensor_name,
-                    'speed': fan_speed,
-                    'unit': 'RPM',
-                    'adapter': current_adapter
-                })
+        fan_speed = hardware_sysfs.sensor_fan_rpm(value_part)
+        if fan_speed is not None:
+            fans.append({
+                'name': identify_fan(sensor_name, current_adapter, current_chip),
+                'original_name': sensor_name,
+                'speed': fan_speed,
+                'unit': 'RPM',
+                'adapter': current_adapter
+            })
     return fans
 
 
@@ -8188,9 +8185,8 @@ def get_temperature_info():
                             continue
 
                         # Extract temperature value
-                        temp_match = re.search(r'([+-]?[\d.]+)\s*°?C', value_part)
-                        if temp_match:
-                            temp_value = float(temp_match.group(1))
+                        temp_value = hardware_sysfs.sensor_temperature_c(value_part)
+                        if temp_value is not None:
 
                             # Extract high and critical values if present
                             high_match = re.search(r'high\s*=\s*([+-]?[\d.]+)', value_part)
@@ -9477,60 +9473,28 @@ def get_gpu_info():
     
     try:
         sensors_output = get_cached_sensors_output()
-        if sensors_output:
-            current_adapter = None
-            current_chip = ''
-            previous_line = ''
-            
-            for line in sensors_output.split('\n'):
-                line = line.strip()
-                if not line:
-                    continue
-                
-                # Detect adapter line; the line before it names the chip
-                # after its driver (i915-pci-0010, xe-pci-0300).
-                if line.startswith('Adapter:'):
-                    current_adapter = line.replace('Adapter:', '').strip()
-                    current_chip = previous_line
-                    continue
-                previous_line = line
-                
-                # Look for GPU-related sensors (nouveau, amdgpu, radeon, i915)
-                if ':' in line and not line.startswith(' '):
-                    parts = line.split(':', 1)
-                    sensor_name = parts[0].strip()
-                    value_part = parts[1].strip()
-                    
-                    # Check if this is a GPU sensor
-                    sensor_vendor = hardware_sysfs.gpu_hwmon_vendor(current_chip, current_adapter)
-                    
-                    if sensor_vendor:
-                        # The chip name carries the PCI address (xe-pci-0300
-                        # -> 0000:03:00.0): it picks the GPU when the host
-                        # has more than one of the same vendor.
-                        chip_address = hardware_sysfs.sensor_chip_pci_address(current_chip)
-                        candidates = [g for g in gpus if g.get('vendor') == sensor_vendor]
-                        if chip_address and len(candidates) > 1:
-                            candidates = [g for g in candidates
-                                          if hardware_sysfs.full_pci_address(g.get('slot', '')) == chip_address]
-                        for gpu in candidates:
-                            # Parse temperature (only if not already set by nvidia-smi)
-                            if 'temperature' not in gpu or gpu['temperature'] is None:
-                                if '°C' in value_part or 'C' in value_part:
-                                    temp_match = re.search(r'([+-]?[\d.]+)\s*°?C', value_part)
-                                    if temp_match:
-                                        gpu['temperature'] = float(temp_match.group(1))
-                                        # print(f"[v0] GPU {gpu['name']}: Temperature = {gpu['temperature']}°C")
-                                        pass
-                            
-                            # Parse fan speed
-                            elif 'RPM' in value_part:
-                                rpm_match = re.search(r'([\d.]+)\s*RPM', value_part)
-                                if rpm_match:
-                                    gpu['fan_speed'] = int(float(rpm_match.group(1)))
-                                    gpu['fan_unit'] = 'RPM'
-                                    # print(f"[v0] GPU {gpu['name']}: Fan = {gpu['fan_speed']} RPM")
-                                    pass
+        for chip, adapter, _, value in hardware_sysfs.iter_sensor_readings(sensors_output or ""):
+            vendor = hardware_sysfs.gpu_hwmon_vendor(chip, adapter)
+            if not vendor:
+                continue
+            candidates = [gpu for gpu in gpus if gpu.get('vendor') == vendor]
+            # Do not assign a different card's reading by vendor alone.
+            address = hardware_sysfs.sensor_chip_pci_address(chip)
+            if address:
+                candidates = [gpu for gpu in candidates
+                              if hardware_sysfs.full_pci_address(gpu.get('slot', '')) == address]
+            if len(candidates) != 1:
+                continue
+            gpu = candidates[0]
+            if gpu.get('temperature') is None:
+                temperature = hardware_sysfs.sensor_temperature_c(value)
+                if temperature is not None:
+                    gpu['temperature'] = temperature
+            # The fan may precede the temperature or be the only reading.
+            fan_speed = hardware_sysfs.sensor_fan_rpm(value)
+            if fan_speed is not None:
+                gpu['fan_speed'] = fan_speed
+                gpu['fan_unit'] = 'RPM'
     except Exception as e:
         # print(f"[v0] Error enriching GPU data from sensors: {e}")
         pass
