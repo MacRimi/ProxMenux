@@ -1,6 +1,6 @@
 // Run the actual System Logs cards and their effects with controlled API responses.
 const assert = require('node:assert/strict')
-const { read, compile, translator } = require('./backup_i18n_seam.cjs')
+const { read, compile, translator, catalogs } = require('./backup_i18n_seam.cjs')
 const t = translator('en')
 const page = {}, slots = [], effects = []
 let cursor, nodes, resolveCount, mode = 'error'
@@ -87,12 +87,18 @@ async function main() {
     assert.ok(card().includes(t(key)) && tab().includes(t(key)), key)
     assert.ok(!tab().includes(t('systemLogs.empty.backups')))
   }
+  const checkSize = (key, pbs) => {
+    assert.ok(card().includes(t(key)), 'summary: ' + key)
+    assert.equal(tab().filter(text => text === t(key)).length, 2, 'mobile and desktop: ' + key)
+    assert.equal(tab().includes(t('storageAnalysis.pbsNote')), pbs)
+  }
   const vm = { storage: 'local', type: 'qemu', vmid: '101', volid: 'local:backup/vzdump-qemu-101-2026_01_01-00_00_00.vma.zst',
     timestamp: 100, created: 'vm date', size: 1024, size_human: '1 KB' }
   const ct = { ...vm, storage: 'pbs', type: 'lxc', vmid: '102', volid: 'pbs:backup/ct/102/2026-01-02T00:00:00Z', created: 'ct date' }
   assert.deepEqual(backupReads, ['/api/backups?scope=guests', '/api/backups?scope=guests']) // not on journal filter changes
   await refresh(() => ({ scope: 'guests', backups: [vm, ct], total: 2, incomplete: true }))
   notice('systemLogs.backups.partial')
+  checkSize('systemLogs.backups.mixedSize', true)
   assert.ok(card().includes('2') && card().includes('2.00 KB') && tab().includes('2.00 KB'))
   assert.ok(tab().includes('LXC') && tab().includes('VM') && tab().includes('PBS') && tab().includes('PVE'))
   const ctRow = tab().find(n => n?.role === 'button' && flatten(n).includes('ct date'))
@@ -103,10 +109,12 @@ async function main() {
   render()
   const details = flatten(find('Dialog', 'systemLogs.modals.backupTitle'))
   for (const value of ['LXC', 'PBS', ct.vmid, ct.volid]) assert.ok(details.includes(value))
+  assert.ok(details.includes(t('storageAnalysis.logicalSize')))
 
   let release
   await refresh(() => new Promise(resolve => { release = resolve }))
   notice('vmLxc.backups.loading')
+  assert.ok(!nodes.includes(t('storageAnalysis.pbsNote')) && !nodes.includes(t('systemLogs.backups.mixedSize')))
   assert.ok(!nodes.includes(ct.volid) && !tab().includes('ct date') && card().includes('—'))
   await refresh(() => { throw new Error('private storage detail') })
   notice('systemLogs.backups.unavailable')
@@ -121,6 +129,20 @@ async function main() {
   assert.ok(card().includes('—') && !tab().includes('0 B'))
   await refresh(() => ({ scope: 'guests', backups: [], total: 0 }))
   assert.ok(card().includes('0') && tab().includes(t('systemLogs.empty.backups')))
+  assert.ok(!tab().includes(t('storageAnalysis.pbsNote')))
+
+  // Classify snapshots by their volume, not by the storage's name.
+  const snapshot = { ...vm, storage: 'remote', volid: 'remote:backup/vm/101/2026-01-03T00:00:00Z' }
+  await refresh(() => ({ scope: 'guests', backups: [snapshot, ct], total: 2 }))
+  checkSize('storageAnalysis.logicalSize', true)
+  assert.ok(card().includes('2.00 KB') && !tab().includes(t('systemLogs.backups.totalSize')))
+  const archive = { ...vm, storage: 'pbs', volid: vm.volid.replace('local:', 'pbs:') }
+  await refresh(() => ({ scope: 'guests', backups: [archive], total: 1 }))
+  assert.ok(tab().includes(t('systemLogs.backups.totalSize')) && !nodes.includes(t('storageAnalysis.pbsNote')))
+  assert.ok(!nodes.includes(t('storageAnalysis.logicalSize')) && !nodes.includes(t('systemLogs.backups.mixedSize')))
+  tab().find(n => n?.role === 'button').onClick()
+  render()
+  assert.ok(flatten(find('Dialog', 'systemLogs.modals.backupTitle')).includes(t('systemLogs.fields.size')))
 
   // Older servers ignore scope and omit PBS metadata. A host archive is never a guest.
   await refresh(() => ({ backups: [{ ...ct, type: null, vmid: null, storage: 'other' }], total: 1 }))
@@ -134,10 +156,14 @@ async function main() {
     { ...ct, volid: 'pbs:backup/ct/102/..' }, { ...ct, volid: 'pbs:backup/ct/102/bad\0stamp' },
     { ...vm, volid: 'local:backup/vzdump-qemu-101-bad\tstamp.vma' }], total: 8 }))
   assert.ok(card().includes('2') && tab().includes('2.00 KB'))
+  checkSize('systemLogs.backups.mixedSize', true)
   for (const value of ['host date', 'different owner', 'malformed']) assert.ok(!nodes.includes(value))
   assert.ok(tab().includes('vm date') && tab().includes('ct date'))
   nodes.find(n => n?.onClick && flatten(n).includes('ct date')).onClick()
   render()
   assert.ok(flatten(find('Dialog', 'systemLogs.modals.backupTitle')).includes('102'))
+  for (const [locale, catalog] of Object.entries(catalogs)) {
+    assert.match(catalog.systemLogs.backups.mixedSize, /PBS/, locale)
+  }
 }
 main().catch(error => { console.error(error); process.exitCode = 1 })

@@ -4909,6 +4909,7 @@
       "vm": "Backups de VM",
       "lxc": "Backups LXC",
       "totalSize": "Tamanho total",
+      "mixedSize": "Tamanho dos arquivos + tamanho lógico no PBS",
       "partial": "A lista de backups está incompleta.",
       "unavailable": "Não foi possível carregar os backups."
     },

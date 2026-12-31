@@ -624,6 +624,10 @@ export function SystemLogs() {
     : inventory.incomplete ? t("systemLogs.backups.partial") : null
   const showTotals = inventory && (!inventory.incomplete || backups.length > 0)
   const backupSize = showTotals ? formatBytes(backups.reduce((sum, b) => sum + b.size, 0)) : "—"
+  const hasPbs = backups.some(b => getBackupStorageType(b.volid) === "pbs")
+  const sizeLabel = !hasPbs ? t("systemLogs.backups.totalSize")
+    : backups.some(b => getBackupStorageType(b.volid) === "pve")
+      ? t("systemLogs.backups.mixedSize") : t("storageAnalysis.logicalSize")
   const backupCount = (type?: Backup["type"]) =>
     formatCount(showTotals ? (type ? backups.filter((b) => b.type === type).length : backups.length) : undefined)
 
@@ -730,6 +734,7 @@ export function SystemLogs() {
             <div className="text-2xl font-bold text-blue-500">{backupCount()}</div>
             <p className="text-xs text-muted-foreground mt-2" role="status">
               {showTotals && backupSize}
+              {hasPbs && <span className="block">{sizeLabel}</span>}
               {backupNotice && <span className="block">{backupNotice}</span>}
             </p>
           </CardContent>
@@ -1060,7 +1065,7 @@ export function SystemLogs() {
                   <Card className="bg-card/50 border-border hidden md:block">
                     <CardContent className="pt-6">
                       <div className="text-2xl font-bold text-foreground">{backupSize}</div>
-                      <p className="text-xs text-muted-foreground mt-1">{t("systemLogs.backups.totalSize")}</p>
+                      <p className="text-xs text-muted-foreground mt-1">{sizeLabel}</p>
                     </CardContent>
                   </Card>
                 </div>
@@ -1069,9 +1074,10 @@ export function SystemLogs() {
                 <Card className="bg-card/50 border-border md:hidden">
                   <CardContent className="pt-6">
                     <div className="text-2xl font-bold text-foreground">{backupSize}</div>
-                    <p className="text-xs text-muted-foreground mt-1">{t("systemLogs.backups.totalSize")}</p>
+                    <p className="text-xs text-muted-foreground mt-1">{sizeLabel}</p>
                   </CardContent>
                 </Card>
+                {hasPbs && <p className="text-sm text-muted-foreground">PBS · {t("storageAnalysis.pbsNote")}</p>}
               </div>
 
               <ScrollArea hidden={!showTotals} className="h-[500px] w-full rounded-md border border-border [&>[data-radix-scroll-area-viewport]>div]:!block">
@@ -1386,7 +1392,9 @@ export function SystemLogs() {
                   <div className="text-sm text-foreground break-words">{selectedBackup.storage}</div>
                 </div>
                 <div>
-                  <div className="text-sm font-medium text-muted-foreground mb-1">{t("systemLogs.fields.size")}</div>
+                  <div className="text-sm font-medium text-muted-foreground mb-1">
+                    {getBackupStorageType(selectedBackup.volid) === "pbs" ? t("storageAnalysis.logicalSize") : t("systemLogs.fields.size")}
+                  </div>
                   <Badge variant="outline" className="bg-green-500/10 text-green-500 border-green-500/20">
                     {selectedBackup.size_human}
                   </Badge>

@@ -4909,6 +4909,7 @@
       "vm": "VM säkerhetskopior",
       "lxc": "LXC-säkerhetskopior",
       "totalSize": "Total storlek",
+      "mixedSize": "Arkivstorlek + logisk storlek i PBS",
       "partial": "Listan över säkerhetskopior är ofullständig.",
       "unavailable": "Det gick inte att läsa in säkerhetskopiorna."
     },
