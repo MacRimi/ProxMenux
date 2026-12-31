@@ -708,6 +708,48 @@ def _snapshots_consent(project, ui, vmids, title, replaced=True):
                                                for vmid, snapshots in found.items() for snapshot in snapshots)]
 
 
+def _host_sources_consent(project, ui, vmids, action):
+    """An application is not updated over a shared directory that is not the
+    one recorded, as when its share moves from CIFS to NFS. Whoever made the
+    change sees it and accepts it here. Without an answer the engine decides:
+    a scheduled run stops before changing anything, and Modify goes on, since
+    it is also how to leave that directory. Returns True to go on."""
+    if getattr(ui, 'unattended', False):
+        return True
+    sys.path.insert(0, str(project / 'remote'))
+    import oci_host_mounts as host_mounts
+    import oci_instance_reconcile as reconcile
+    import oci_instances as instances
+    title, found, lines, warnings = translate('Review external OCI changes'), {}, [], []
+    for vmid in map(int, vmids):
+        try:
+            changed = reconcile.changed_host_sources(instances.ROOT, vmid)
+            if not changed:
+                continue
+            warnings += reconcile.host_source_warnings(instances.ROOT, vmid, changed)
+        except (OSError, ValueError, KeyError, RuntimeError, subprocess.SubprocessError):
+            continue  # the engine refuses it and says why
+        found[vmid] = changed
+        lines += [f'  CT {vmid} · {host_mounts.describe_change(source, *values)}' for source, values in changed.items()]
+    if not found:
+        return True
+    text = '\n\n'.join([translate('These host directories are not the ones the application had when it was last saved:'),
+                        '\n'.join(lines), *dict.fromkeys(warnings),
+                        translate('Accept them only if you made this change and your files are there. '
+                                  'No file is copied or modified.')])
+    if not ui.review(text, title, question=translate('Use these directories from now on?'), default=False):
+        return True if action == 'modify' else CANCELLED
+    try:
+        for vmid, changed in found.items():
+            reconcile.accept_host_sources(instances.ROOT, vmid, changed)
+    except BlockingIOError:
+        raise
+    except (OSError, ValueError, KeyError, RuntimeError, subprocess.SubprocessError) as error:
+        ui.message(str(error), title)
+        return False
+    return True
+
+
 def _toggle_watchdog(project, ui, vmid, enabled):
     """Ask and change the watchdog of an application from its menu."""
     question = (translate('This application is under watchdog: it is restarted automatically when it crashes. Turn the watchdog off?')
@@ -1005,6 +1047,12 @@ def manage_instance(project, ui, row, action=None, lifecycle_args=(), heading=No
             if getattr(ui, 'unattended', False):
                 ui.message('\n'.join([translate('Changes made in Proxmox kept in the application record'),
                                       *adoption['details']]))
+            # Adopting a path also rewrites the line that mounts it.
+            current_config = _selected_configuration(row['vmid'])
+        agreed = _host_sources_consent(project, ui, [row['vmid']], action)
+        if agreed is not True:
+            return agreed
+        record = instances.read(instances.ROOT, row['vmid'])
         proposal = None
         if action == 'modify':
             from .recreation import edit_recreation
@@ -1312,6 +1360,10 @@ def _manage_stack(project, ui, row, action=None, lifecycle_args=(), runner=None)
             return _toggle_watchdog(project, ui, primary_id, primary.get('deployment', {}).get('watchdog') is True)
         if action == 'remove':
             return _remove(project, ui, primary_id)
+        agreed = _host_sources_consent(project, ui, [member['vmid'] for member in members], action)
+        if agreed is not True:
+            return agreed
+        primary = instances.read(instances.ROOT, primary_id)
         if action == 'modify':
             from .stack_recreation import modify_stack
             return modify_stack(project, ui, primary, _run_lifecycle,
@@ -1671,6 +1723,8 @@ def _unattended_result(project, vmid, ui, completed, outcome):
         pass
     if outcome == 'snapshots':
         return EXIT_SNAPSHOTS
+    if outcome == 'host-sources':
+        return EXIT_NEEDS_REVIEW
     return EXIT_RESTORED if outcome == 'restored' else EXIT_FAILED
 
 

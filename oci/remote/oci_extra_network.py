@@ -585,6 +585,7 @@ def _observed(record):
     try:
         result['observed'] = instances.observe(record['vmid'], record['installation_id'], observed['archive_path'],
                                                observed['resolved_registry_digest'], observed['image'])
+        transaction.host_mounts.keep_recorded(observed, result['observed'])
     except (OSError, ValueError, KeyError, RuntimeError, subprocess.SubprocessError) as error:
         transaction.log(f'record not refreshed: {error}')
     return result

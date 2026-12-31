@@ -583,6 +583,9 @@ def update(vmid, acknowledge_external_data=False, proposal=None, keep_backup=Non
         if found:
             msg_info2(f"{translate('Snapshots of the container that are removed after its backup:')} "
                       f"{', '.join(snapshot['name'] for snapshot in found)}")
+        # The transaction checks them again; here, before a kept backup.
+        transaction.freeze_host_sources(record, desired, acknowledge_external_data,
+                                        transaction.runtime_settings.file_binds(config))
         report_own_address(record, desired)
         file_storage = None
         if keep_backup:
@@ -649,9 +652,10 @@ def main():
         journal = transaction.pending_journal()
         if journal and not transaction.recover_failed_update(instances.ROOT, journal):
             transaction.recovery_hint()
-        # Skipped for its snapshots only when nothing was stopped or changed.
-        if transaction.failure_result() == 'not-modified' and isinstance(error, transaction.SnapshotsPresent):
-            transaction.report_result('snapshots')
+        # Skipped for its snapshots, or for a shared directory a person has to
+        # accept, only when nothing was stopped or changed.
+        if transaction.failure_result() == 'not-modified':
+            transaction.report_skipped(error)
         return 1
 
 

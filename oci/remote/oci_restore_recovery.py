@@ -1375,7 +1375,7 @@ def register(root, plan):
             if stack:
                 # A member is recorded as it is now, the way a recreation
                 # leaves it; this also proves the stack can still be updated.
-                oci_stack_modify.register(root, vmid)
+                oci_stack_modify.register(root, vmid, restored=True)
         refresh_service_plans(root, [vmid for vmid, stack in written if stack])
         refresh_completed_jobs(root, plan)
     except BaseException:
