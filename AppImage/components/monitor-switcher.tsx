@@ -593,6 +593,8 @@ function monitorDestination(value?: string) {
   } catch { return null }
 }
 
+const INFRASTRUCTURE_READ_TIMEOUT = 12000
+
 function InfrastructureDialog({ admin, onClose }: { admin: boolean; onClose: () => void }) {
   const t = useT()
   const [locked, setLocked] = useState<"busy" | "issued" | false>(false)
@@ -610,7 +612,13 @@ function InfrastructureDialog({ admin, onClose }: { admin: boolean; onClose: () 
     setReports(new Map())
     setSnapshot(null)
     setFailed(false)
+    // Bound the local permission check separately from each peer read.
+    const timeout = window.setTimeout(() => {
+      controller.abort()
+      setFailed(true)
+    }, INFRASTRUCTURE_READ_TIMEOUT)
     fetchApi<Infrastructure>("/api/monitor-links/infrastructure", { signal: controller.signal })
+      .finally(() => window.clearTimeout(timeout))
       .then(result => {
         if (controller.signal.aborted) return
         setSnapshot(result)
@@ -621,7 +629,7 @@ function InfrastructureDialog({ admin, onClose }: { admin: boolean; onClose: () 
             const request = new AbortController()
             const stop = () => request.abort()
             // Longer than the server allows itself to reach one Monitor.
-            const timer = window.setTimeout(stop, 12000)
+            const timer = window.setTimeout(stop, INFRASTRUCTURE_READ_TIMEOUT)
             controller.signal.addEventListener("abort", stop)
             const report = await fetchApi<Infrastructure>(
               `/api/monitor-links/infrastructure/${encodeURIComponent(name)}`, { signal: request.signal }
@@ -634,7 +642,10 @@ function InfrastructureDialog({ admin, onClose }: { admin: boolean; onClose: () 
         for (let i = 0; i < 3; i++) void collect()
       })
       .catch(() => { if (!controller.signal.aborted) setFailed(true) })
-    return () => controller.abort()
+    return () => {
+      window.clearTimeout(timeout)
+      controller.abort()
+    }
   }, [revision, source])
 
   const peers = snapshot?.peers ?? []

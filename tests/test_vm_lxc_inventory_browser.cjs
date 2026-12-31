@@ -2034,12 +2034,48 @@ async function verifyInfrastructure(allowed) {
     return
   }
 
-  await click(item)
   const dialog = "document.querySelector('[role=dialog]')"
   const row = name => `[...${dialog}?.querySelectorAll('li') ?? []].find(el => el.querySelector('strong')?.textContent === ${JSON.stringify(name)})?.textContent`
   const refresh = `[...${dialog}.querySelectorAll('button')].find(el => el.textContent.trim() === 'Refresh')`
   const source = labelled("Infrastructure source")
   const search = labelled("Search by node, name, type or ID")
+  // Hold just the first (local) read. Deliver its obsolete permission to
+  // read west even if the request times out or the dialog closes.
+  const stallOverview = async (target, expire = true) => {
+    await evaluate(`(() => {
+      const read = window.fetch, timer = window.setTimeout
+      const old = window.oldOverview = {}
+      window.setTimeout = (fn, ms, ...args) => timer(fn, ${expire} && ms === 12000 ? 50 : ms, ...args)
+      window.fetch = (url, options) => {
+        if (!String(url).endsWith('/api/monitor-links/infrastructure')) return read(url, options)
+        window.fetch = read
+        window.setTimeout = timer
+        old.signal = options.signal
+        return new Promise(resolve => {
+          old.finish = () => resolve(Response.json({version: 1, sampledAt: 1, peers: ['west'], nodes: [], guests: []}))
+        })
+      }
+    })()`)
+    await click(target)
+    await waitFor("Boolean(window.oldOverview.finish)")
+    if (expire) {
+      await waitFor(`${dialog}?.textContent.includes("Could not load the node list.")`)
+      assert.equal(await evaluate(`${refresh}.disabled`), false)
+      assert.equal(await evaluate(`Boolean(${search})`), false)
+    }
+  }
+  const deliverLate = async () => {
+    assert.equal(await evaluate("window.oldOverview.signal.aborted"), true)
+    await evaluate(`window.oldOverview.finish(); delete window.oldOverview
+      new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))`, { awaitPromise: true })
+  }
+  if (isAdmin) {
+    await stallOverview(item)
+    await deliverLate()
+    assert.equal(await evaluate(`Boolean(${search})`), false)
+    assert.deepEqual(peerReads, [])
+    await click(refresh)
+  } else await click(item)
   await waitFor(`Boolean(${search})`)
   if (!isAdmin) {
     await waitFor(`${dialog}.textContent.includes("No matches")`)
@@ -2050,8 +2086,10 @@ async function verifyInfrastructure(allowed) {
     await escape()
     await waitFor("!document.querySelector('[role=option]')")
     assert.equal(await evaluate(`Boolean(${dialog}.querySelector("details,[role=checkbox],[type=password],[role=alert]"))`), false)
+    await stallOverview(refresh, false)
     await escape()
     await waitFor(`!${dialog}`)
+    await deliverLate()
     return
   }
   assert.equal(await evaluate(`Boolean(${source})`), false)
@@ -2120,9 +2158,13 @@ async function verifyInfrastructure(allowed) {
   assert.ok(!await evaluate(row("remote-cloud")))
   await choose("west")
   await waitFor(`Boolean(${row("remote-cloud")})`)
+  await stallOverview(refresh)
+  assert.ok(!await evaluate(row("remote-cloud")))
   infrastructureState = "partial"
   await click(refresh)
   await waitFor(`${dialog}.textContent.includes("Source unavailable")`)
+  await deliverLate()
+  assert.ok(await evaluate(`${dialog}.textContent.includes("Source unavailable")`))
   assert.ok(!await evaluate(row("demo-cloud")))
   assert.ok(!await evaluate(row("remote-cloud")))
   assert.deepEqual(peerReads, ["west", "west", "west"])
