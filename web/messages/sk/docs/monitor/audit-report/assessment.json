@@ -13,9 +13,6 @@
       "id": "read-only",
       "blocks": [
         {
-          "p": "<strong>Audit VM a LXC</strong> · Nastavenia VM a LXC. Vnútorné kontroly sa vykonajú iba na strojoch vybraných pre tento audit."
-        },
-        {
           "calloutInfo": {
             "title": "Hodnotenie kontroluje; nemení konfiguráciu",
             "body": "Číta konfiguráciu a stav hostiteľa. Napíše svoje výsledky, správy a protokoly a kontroly zavádzania môžu na chvíľu pripojiť systémové partície EFI. Konfigurácia, ktorú posudzuje, sa nemení."
@@ -28,7 +25,7 @@
           "p": "<strong>Nástroje LXC</strong> · Fail2ban — V živom prehľade sa každá adresa započíta iba raz na LXC. Rozbaľte <strong>Ochrany</strong> a pozrite si blokované adresy pre každú ochranu. Jedna adresa sa môže objaviť vo viacerých zoznamoch. Názvy ani adresy sa v správe neukladajú."
         },
         {
-          "p": "V profile Úplný audit alebo Rýchla diagnostika vyberte možnosť <strong>Vyhodnotiť aj s kontrolou LXC</strong>. Kontrola vyhľadá obrazy jadra, nedokončené inštalácie balíkov, balíky Docker Engine v privilegovaných kontajneroch, zlyhané alebo opakovane reštartované služby systemd, procesy ukončené pre nedostatok pamäte, TCP sokety na všetkých rozhraniach, prázdne heslá, vstupné reťazce nftables, globálnu politiku SSH pre root, správy o zlyhaní v záznamoch označených ako OpenSSH, Fail2ban a existujúce správy Lynis. Iba správcovia môžu pre jedno hodnotenie vybrať najviac osem kontajnerov Debian alebo Ubuntu. Zastavené alebo nedostupné kontajnery sa označia ako neoverené. Správa upozorní na verzie, ktorých štandardná podpora sa skončila alebo sa skončí do 90 dní. Ak dátum chýba, skontrolujte balík distro-info-data na hostiteľovi. Rozbaľte výsledok kontroly Fail2ban a porovnajte stav služby, počet jailov a aktívnych blokovaní vo vybraných kontajneroch v čase kontroly. Každé blokovanie sa započítava raz za každý jail."
+          "p": "V profiloch Úplný audit, Rýchla diagnostika alebo Audit VM a LXC vyberte možnosť <strong>Vyhodnotiť aj s kontrolou LXC</strong>. Kontrola vyhľadá obrazy jadra, nedokončené inštalácie balíkov, balíky Docker Engine v privilegovaných kontajneroch, zlyhané alebo opakovane reštartované služby systemd, procesy ukončené pre nedostatok pamäte, TCP sokety na všetkých rozhraniach, prázdne heslá, vstupné reťazce nftables, globálnu politiku SSH pre root, správy o zlyhaní v záznamoch označených ako OpenSSH, Fail2ban a existujúce správy Lynis. Iba správcovia môžu pre jedno hodnotenie vybrať najviac osem kontajnerov Debian alebo Ubuntu. Zastavené alebo nedostupné kontajnery sa označia ako neoverené. Správa upozorní na verzie, ktorých štandardná podpora sa skončila alebo sa skončí do 90 dní. Ak dátum chýba, skontrolujte balík distro-info-data na hostiteľovi. Rozbaľte výsledok kontroly Fail2ban a porovnajte stav služby, počet jailov a aktívnych blokovaní vo vybraných kontajneroch v čase kontroly. Každé blokovanie sa započítava raz za každý jail."
         },
         {
           "p": "<strong>Nástroje LXC</strong> · Fail2ban vo viacerých LXC — Vyberte kontajnery a kliknite na <strong>Skontrolovať stav</strong>. Pred potvrdením skontrolujte zoznam. Žiadosti sa odosielajú postupne. Znova skontrolujte stav a overte každú inštaláciu."
@@ -66,6 +63,10 @@
                 "Opis uzla bez kontrol a klasifikácie."
               ],
               [
+                "Audit VM a LXC",
+                "Nastavenia VM a LXC. Vnútorné kontroly sa vykonajú iba na strojoch vybraných pre tento audit."
+              ],
+              [
                 "Kontrola bezpečnosti",
                 "Vystavenie útokom, prístup, oprávnenia, certifikáty, aktualizácie, repozitáre a Lynis."
               ],
@@ -81,7 +82,7 @@
           }
         },
         {
-          "p": "Pri úplnom audite alebo rýchlej diagnostike môže správca vybrať <strong>Vyhodnotiť aj s kontrolou VM</strong> namiesto kontrol LXC. Možno vybrať najviac osem spustených VM s Linuxom a povoleným hosťovským agentom QEMU. Výber platí len pre toto hodnotenie. Kontroly VM zahŕňajú aj služby TCP počúvajúce na všetkých rozhraniach a vstupné reťazce nftables."
+          "p": "V profiloch Úplný audit, Rýchla diagnostika alebo Audit VM a LXC môže správca vybrať <strong>Vyhodnotiť aj s kontrolou VM</strong> namiesto kontrol LXC. Možno vybrať najviac osem spustených VM s Linuxom a povoleným hosťovským agentom QEMU. Výber platí len pre toto hodnotenie. Kontroly VM zahŕňajú aj služby TCP počúvajúce na všetkých rozhraniach a vstupné reťazce nftables."
         },
         {
           "p": "Ak chcete overiť globálne nastavenie prihlásenia používateľa root cez SSH, začiarknite políčko pri každej vybranej VM s Debianom alebo Ubuntu. Predvolene nie je začiarknuté. VM potrebuje Perl, <code>GNU timeout</code> a <code>dpkg-query</code>. Odošle len výsledok. Ak príkaz <code>sshd -T</code> zlyhá, nastavenie zostane neoverené. V Ubuntu s aktiváciou cez soket sa to môže stať, kým prvé pripojenie cez SSH nespustí službu."

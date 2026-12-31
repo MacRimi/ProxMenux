@@ -13,9 +13,6 @@
       "id": "read-only",
       "blocks": [
         {
-          "p": "<strong>Verifica di VM e LXC</strong> · Configurazione di VM e LXC. I controlli interni riguardano solo le macchine selezionate per questa verifica."
-        },
-        {
           "calloutInfo": {
             "title": "Una valutazione ispeziona senza modificare la configurazione",
             "body": "Legge la configurazione e lo stato dell'host. Scrive risultati, rapporti e log; i controlli di avvio possono montare brevemente le partizioni di sistema EFI. La configurazione valutata non viene modificata."
@@ -28,7 +25,7 @@
           "p": "<strong>Strumenti LXC</strong> · Fail2ban — La vista in tempo reale conta ogni indirizzo una sola volta per LXC. Espandi <strong>Protezioni</strong> per vedere gli indirizzi bloccati da ogni jail. Un indirizzo può comparire in più jail. Il rapporto non conserva nomi né indirizzi."
         },
         {
-          "p": "In Audit completo o Diagnosi rapida, scegli <strong>Valuta con i controlli LXC</strong> per cercare immagini del kernel, installazioni di pacchetti incomplete, pacchetti Docker Engine nei container privilegiati, servizi systemd in errore o in riavvio ripetuto, processi terminati per mancanza di memoria, listener TCP su tutte le interfacce, password vuote, catene di input di nftables, la policy SSH globale per root, i messaggi di errore nelle voci contrassegnate come OpenSSH, Fail2ban e rapporti Lynis esistenti. Solo gli amministratori possono scegliere fino a otto container Debian o Ubuntu per ogni valutazione. I container arrestati o inaccessibili risultano non verificati. Il rapporto segnala le versioni per cui il supporto standard è scaduto o in scadenza nei prossimi 90 giorni. Se la data non è disponibile, controlla il pacchetto distro-info-data sull’host. Espandi il risultato di Fail2ban per confrontare lo stato del servizio, le jail e i blocchi attivi di ciascun container selezionato al momento della verifica. Ogni blocco viene conteggiato una volta per jail."
+          "p": "In Audit completo, Diagnosi rapida o Verifica di VM e LXC, scegli <strong>Valuta con i controlli LXC</strong> per cercare immagini del kernel, installazioni di pacchetti incomplete, pacchetti Docker Engine nei container privilegiati, servizi systemd in errore o in riavvio ripetuto, processi terminati per mancanza di memoria, listener TCP su tutte le interfacce, password vuote, catene di input di nftables, la policy SSH globale per root, i messaggi di errore nelle voci contrassegnate come OpenSSH, Fail2ban e rapporti Lynis esistenti. Solo gli amministratori possono scegliere fino a otto container Debian o Ubuntu per ogni valutazione. I container arrestati o inaccessibili risultano non verificati. Il rapporto segnala le versioni per cui il supporto standard è scaduto o in scadenza nei prossimi 90 giorni. Se la data non è disponibile, controlla il pacchetto distro-info-data sull’host. Espandi il risultato di Fail2ban per confrontare lo stato del servizio, le jail e i blocchi attivi di ciascun container selezionato al momento della verifica. Ogni blocco viene conteggiato una volta per jail."
         },
         {
           "p": "<strong>Strumenti LXC</strong> · Fail2ban su più LXC — Seleziona gli LXC e scegli <strong>Verifica stato</strong>. Controlla l’elenco prima di confermare. Le richieste vengono inviate una alla volta. Verifica di nuovo lo stato per controllare ogni installazione."
@@ -66,6 +63,10 @@
                 "Una descrizione del nodo, senza controlli né classificazione."
               ],
               [
+                "Verifica di VM e LXC",
+                "Configurazione di VM e LXC. I controlli interni riguardano solo le macchine selezionate per questa verifica."
+              ],
+              [
                 "Verifica sicurezza",
                 "Esposizione, accesso, privilegi, certificati, aggiornamenti, repository e Lynis."
               ],
@@ -81,7 +82,7 @@
           }
         },
         {
-          "p": "In Audit completo o Diagnosi rapida, gli amministratori possono scegliere <strong>Valuta con i controlli sulle VM</strong> al posto dei controlli LXC. Si possono selezionare fino a otto VM Linux in esecuzione con guest agent QEMU abilitato. La selezione vale per una sola valutazione. I controlli delle VM esaminano anche i servizi TCP in ascolto su tutte le interfacce e le catene di ingresso di nftables."
+          "p": "In Audit completo, Diagnosi rapida o Verifica di VM e LXC, gli amministratori possono scegliere <strong>Valuta con i controlli sulle VM</strong> al posto dei controlli LXC. Si possono selezionare fino a otto VM Linux in esecuzione con guest agent QEMU abilitato. La selezione vale per una sola valutazione. I controlli delle VM esaminano anche i servizi TCP in ascolto su tutte le interfacce e le catene di ingresso di nftables."
         },
         {
           "p": "Per verificare l’impostazione globale per l’accesso SSH come root, spunta la casella di ogni VM Debian o Ubuntu selezionata. La casella è deselezionata per impostazione predefinita. La VM richiede Perl, <code>GNU timeout</code> e <code>dpkg-query</code>. Invia solo il risultato. Se <code>sshd -T</code> non riesce, l’impostazione resta non verificata. Su Ubuntu con attivazione tramite socket può accadere prima che la prima connessione SSH avvii il servizio."
