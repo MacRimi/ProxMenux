@@ -87,8 +87,7 @@ export function StorageUsage({ kind = "host", vmid = 0 }: { kind?: "host" | "lxc
     return () => request.current?.abort()
   }, [kind, vmid])
 
-  async function inspect(scanVm = false) {
-    const controller = new AbortController()
+  async function inspect(scanVm = false, controller = new AbortController()) {
     request.current?.abort()
     request.current = controller
     setCleanup(false)
@@ -106,12 +105,19 @@ export function StorageUsage({ kind = "host", vmid = 0 }: { kind?: "host" | "lxc
   }
 
   function loadContents(storage: string) {
-    if (storage === SYSTEM || loading.current.has(storage)) return
+    const signal = request.current?.signal
+    if (!signal || signal.aborted || storage === SYSTEM || loading.current.has(storage)) return
     loading.current.add(storage)
-    fetchApi<Contents>(`/api/storage/contents/${encodeURIComponent(storage)}`, { method: "POST" })
-      .then((result) => setContents((current) => ({ ...current, [storage]: result })))
-      .catch((e) => setContents((current) => ({ ...current, [storage]: { error: errorOf(e) } })))
-      .finally(() => loading.current.delete(storage))
+    fetchApi<Contents>(`/api/storage/contents/${encodeURIComponent(storage)}`, { method: "POST", signal })
+      .then((result) => {
+        if (!signal.aborted) setContents((current) => ({ ...current, [storage]: result }))
+      })
+      .catch((e) => {
+        if (!signal.aborted) setContents((current) => ({ ...current, [storage]: { error: errorOf(e) } }))
+      })
+      .finally(() => {
+        if (!signal.aborted) loading.current.delete(storage)
+      })
   }
 
   function choose(storage: string) {
@@ -124,18 +130,23 @@ export function StorageUsage({ kind = "host", vmid = 0 }: { kind?: "host" | "lxc
 
   async function openNode(target?: string) {
     if (running) return
+    // Keep the storage list, contents and root report in the same analysis.
+    const controller = new AbortController()
+    setStorages([])
+    setTab(SYSTEM)
     setContents({})
     loading.current.clear()
-    void inspect()
+    void inspect(false, controller)
     let rows: StorageRow[] = []
     try {
-      const data = await fetchApi<{ storage: StorageRow[] }>("/api/proxmox-storage")
+      const data = await fetchApi<{ storage: StorageRow[] }>("/api/proxmox-storage", { signal: controller.signal })
       rows = (data?.storage ?? [])
         .filter((row) => row?.name && !row.excluded && row.status !== "error")
         .sort((a, b) => (a.name === "local" ? -1 : b.name === "local" ? 1 : a.name.localeCompare(b.name)))
     } catch {
       // Without the list, the root filesystem is still analysed.
     }
+    if (controller.signal.aborted) return
     setStorages(rows)
     const first = rows.some((row) => row.name === "local") ? "local" : SYSTEM
     const chosen = target && rows.some((row) => row.name === target) ? target : first
