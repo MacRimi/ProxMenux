@@ -7605,6 +7605,7 @@
       "unchanged": "Ya estaba configurado",
       "done": "Cambio verificado",
       "unknown": "No se pudo verificar. Comprueba el estado del LXC y actualiza antes de reintentar.",
+      "bansUnavailable": "LXC sin datos de bloqueo",
       "bans": "Direcciones bloqueadas"
     },
     "presentation": {

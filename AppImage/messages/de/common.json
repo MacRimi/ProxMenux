@@ -7451,6 +7451,7 @@
       "unchanged": "Bereits eingerichtet",
       "done": "Änderung bestätigt",
       "unknown": "Prüfung nicht möglich. Vor dem nächsten Versuch LXC-Status prüfen und aktualisieren.",
+      "bansUnavailable": "LXC ohne Sperrdaten",
       "bans": "Gesperrte Adressen"
     },
     "presentation": {

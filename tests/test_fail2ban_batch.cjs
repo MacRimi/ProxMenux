@@ -62,6 +62,10 @@ function fixture(inventory, limit, respond, single = false) {
   const button = key => all("button").find(b => [b.children].flat().includes(key))
   const check = i => all("input")[i]
   return { calls, results, button, check, all, select: i => check(i).onCheckedChange(!check(i).checked),
+    summary: () => {
+      const props = all(component.BanSummary)[0]
+      return props ? appRequire("react-dom/server").renderToStaticMarkup(component.BanSummary(props)) : ""
+    },
     escape: () => render().props.onOpenChange(false), closed: () => closed,
     unmount: () => cleanup(), logout: () => { token = null },
     setToken: value => { token = value } }
@@ -74,6 +78,34 @@ const inventory = Array.from({ length: 9 }, (_, i) => ({
 }))
 
 async function test() {
+  const ip = "192.0.2.1"
+  const reports = [
+    { ...missing, fail2ban: "active", bans: [ip], jails: [
+      { name: "ssh", bans: [ip] }, { name: "<web>", bans: [ip] },
+    ] },
+    { ...missing, fail2ban: "active", bans: [ip, "2001:db8::1"] }, // older Monitor
+    { result: "unknown" },
+  ]
+  const batch = fixture(inventory, 8, ({ target }) => reports[target.vmid - 101])
+  reports.forEach((_, i) => batch.select(i))
+  assert.equal(batch.summary(), "")
+  await batch.button(inspect).onClick()
+  const summary = batch.summary()
+  assert.equal(summary.split(ip).length - 1, 1)
+  assert(summary.includes("LXC 101 (ssh, &lt;web&gt;) · LXC 102"))
+  assert(summary.includes("audit.tools.bans · 2"))
+  assert(summary.includes("audit.tools.bansUnavailable · 103"))
+  batch.select(1)
+  assert(!batch.summary().includes("102"))
+  assert(!batch.summary().includes("2001:db8"))
+  reports[0] = { ...reports[0], bans: [], jails: [] }
+  await batch.button(inspect).onClick()
+  assert(!batch.summary().includes(ip))
+  assert(batch.summary().includes("audit.tools.bans · 0"))
+  batch.select(0)
+  assert(batch.summary().includes("audit.tools.bans · —"))
+  assert(batch.calls.every(body => !body.confirm && body.action === "inspect"))
+
   // A single LXC uses the same installation policy as a batch. If the
   // installer state is unknown, the API refuses *all* changes until refresh.
   let row = { ...missing, job: "unknown", timer: "inactive", lynis: "idle" }
@@ -93,7 +125,9 @@ async function test() {
   row = { ...row, fail2ban: "missing", timer: "active" }
   await single.button("actions.refresh").onClick()
   assert.deepEqual(visible(), [install, "audit.tools.disable", "audit.tools.scan"])
+  assert(single.summary().includes("audit.tools.bansUnavailable · 101"))
   single.button(install).onClick()
+  assert.equal(single.summary(), "")
   single.escape()
   row = { ...row, writable: false }
   await single.button("actions.refresh").onClick()
