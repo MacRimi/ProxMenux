@@ -717,6 +717,64 @@ class ConfigTests(unittest.TestCase):
         self.assertEqual(self.client.post(self.logs, json=logs).status_code, 403)
         self.instance.assert_not_called()
 
+    def test_search_rejects_bad_scope_and_untrusted_matches(self):
+        for url, prefix in ((self.url, "/etc"), (self.logs, "/var/log")):
+            body = dict(instance="token", path=prefix, action="search", mode="name", query="test")
+            for override in (dict(path=prefix + "/../root"), dict(path=prefix + "/a"*12),
+                             dict(query=" "), dict(query="x"*129), dict(query="a\nb"),
+                             dict(mode="regex"), dict(text="write"), dict(query=True)):
+                self.assertEqual(self.client.post(url, json=dict(body, **override)).status_code, 400)
+            self.instance.assert_not_called()
+            for row in ({"path": prefix + "/../other.log"}, {"path": prefix + "/secret.key"},
+                        {"path": "/elsewhere/test.ini"}, {"path": prefix + "/test.log", "text": "secret"}):
+                with self.assertRaises(files.Unavailable):
+                    files._search_result(body, dict(matches=[row], truncated=False), logs=url == self.logs)
+        self.identity.return_value = ("password", auth._identity("example", "observer"), None)
+        self.assertEqual(self.client.post(self.logs, json=body).status_code, 403)
+        self.assertEqual(self.client.post(self.url, json=dict(body, path="/etc")).status_code, 403)
+        self.instance.assert_not_called()
+        for line in (True, 0, 201, "2"):
+            with self.assertRaises(files.Unavailable):
+                files._search_result(dict(body, mode="content"),
+                                     dict(matches=[dict(path="/var/log/test.log", line=line)], truncated=False),
+                                     logs=True)
+
+    @unittest.skipUnless(sys.platform == "linux", "Linux procfs and memfd")
+    def test_recursive_search_reads_only_supported_files_and_returns_no_contents(self):
+        def run(argv, deadline, *, stdin, **limits):
+            self.assertNotIn("UniqueTest", str(argv))
+            script = (argv[-1].replace("os.open('/', os.O_DIRECTORY)", "os.open('.', os.O_DIRECTORY)")
+                      .replace("s.st_uid == 0", "s.st_uid == os.getuid()"))
+            return subprocess.check_output([sys.executable, "-ISB", "-c", script],
+                                           cwd=self.tmp, stdin=stdin, timeout=5).decode()
+
+        self.enterContext(patch.object(files, "bounded_run", side_effect=run))
+        for url, prefix, suffix in ((self.url, "etc", ".cfg"), (self.logs, "var/log", ".log")):
+            folder = self.tmp / prefix / "sample"
+            folder.mkdir(parents=True)
+            file = folder / ("Test" + suffix)
+            file.write_text("first\nUniqueTest secret\nUniqueTest\n")
+            file.chmod(0o640)
+            (folder / "link").symlink_to(folder)
+            (folder / ("other" + suffix)).symlink_to(file)
+            (folder / "ignore.txt").write_text("UniqueTest")
+            os.mkfifo(folder / ("pipe" + suffix))
+            body = dict(instance="token", path="/" + prefix, action="search", mode="content", query="UniqueTest")
+            response = self.client.post(url, json=body)
+            self.assertEqual(response.headers["Cache-Control"], "no-store")
+            path = "/" + str(file.relative_to(self.tmp))
+            self.assertEqual(response.json, {"matches": [{"path": path, "line": 2}], "truncated": True})
+            self.assertNotIn("secret", response.get_data(as_text=True))
+            self.assertFalse(self.client.post(url, json=dict(body, query=".*")).json["matches"])
+            body.update(mode="name", query="test")
+            self.assertEqual(self.client.post(url, json=body).json["matches"], [{"path": path}])
+            for i in range(110):
+                (folder / ("test%d" % i + suffix)).touch(mode=0o600)
+            limited = self.client.post(url, json=body).json
+            self.assertTrue(limited["truncated"])
+            self.assertEqual(len(limited["matches"]), 100)
+        self.audit.assert_not_called()
+
     def test_guest_helper_compiles_without_warnings(self):
         with warnings.catch_warnings():
             warnings.simplefilter("error")
