@@ -1519,6 +1519,8 @@
       "vmTitle": "VM-Journal",
       "vmHint": "Wählen Sie journalctl, um das Linux-Systemjournal über den QEMU-Gastagenten zu lesen. Die Protokolle können vertrauliche Daten enthalten.",
       "board": "Gastprotokolle",
+      "timeline": "Zeitverlauf der Zugriffe und PVE-Aufgaben",
+      "timelineHint": "Sichtbare SSH-Anmeldungen, sudo-Anfragen und zeitnahe PVE-Aufgaben in UTC. # zeigt die Protokollzeile an. Die Uhren können voneinander abweichen.",
       "boardHint": "Wählen Sie bis zu vier laufende LXC oder Linux-VMs mit QEMU-Gastagent aus. Nur ausgewählte Protokolle werden gelesen. Diese können sensible Daten enthalten.",
       "vmSelect": "Es wurden noch keine VM-Protokolle gelesen.",
       "ioError": "E/A-Fehler",

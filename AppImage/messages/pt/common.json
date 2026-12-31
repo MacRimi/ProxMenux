@@ -1519,6 +1519,8 @@
       "vmTitle": "Registo da VM",
       "vmHint": "Selecione journalctl para ler o registo do sistema Linux através do agente QEMU. Os registos podem conter dados sensíveis.",
       "board": "Registros de VMs e LXCs",
+      "timeline": "Linha do tempo de acessos e tarefas do PVE",
+      "timelineHint": "Logins SSH e solicitações sudo visíveis com as tarefas do PVE próximas no tempo, em UTC. # indica a linha do registro. Os relógios podem estar dessincronizados.",
       "boardHint": "Selecione até quatro LXCs ou VMs Linux em execução. As VMs precisam do agente QEMU. Somente os registros selecionados serão lidos. Eles podem conter dados confidenciais.",
       "vmSelect": "Ainda não foram lidos registos da VM.",
       "ioError": "Erro de E/S",

@@ -663,14 +663,18 @@ type Snapshot = {
 
 // Use trusted field positions, never timestamps parsed from message text.
 // Filtering or a new follow snapshot can remove the last matching line.
-function TaskContext({ tasks, visible, entries }: {
+export type JournalEvent = { start: number, line: number } & (
+  { activity: "ssh" | "sudo" } | { type: string, end: number }
+)
+
+export const utc = (seconds: number) => new Date(seconds * 1000).toISOString().slice(0, 19).replace("T", " ")
+
+function nearbyTasks({ tasks, visible, entries }: {
   tasks: NonNullable<Snapshot["pveTasks"]>
   visible: { number: number }[]
   entries: NonNullable<Snapshot["journal"]>
 }) {
-  const t = useT()
-  const utc = (seconds: number) => new Date(seconds * 1000).toISOString().slice(0, 19).replace("T", " ")
-  const nearby = tasks.flatMap(task => {
+  return tasks.flatMap(task => {
     let line = 0
     let distance = 301
     for (const { number } of visible) {
@@ -684,6 +688,10 @@ function TaskContext({ tasks, visible, entries }: {
     }
     return line ? [{ ...task, line }] : []
   })
+}
+
+function TaskContext({ nearby }: { nearby: ReturnType<typeof nearbyTasks> }) {
+  const t = useT()
   if (!nearby.length) return null
   return <details className="mx-3 mb-2 rounded border p-2 text-xs">
     <summary className="cursor-pointer font-medium">{t("vmLxc.files.nearbyTasks")} ({nearby.length})</summary>
@@ -699,8 +707,8 @@ const levels = ["emergency", "alert", "critical", "error", "warning", "notice", 
 const journalTones = ["error", "error", "error", "error", "warning", "info", "info", "muted"] as const
 
 // Never retain file contents across tabs, refreshes or guest changes.
-function Preview({ endpoint, file, vmid, vmJournal, readBody }: {
-  endpoint: string, file: GuestFile, vmid: number, vmJournal: boolean, readBody?: string
+function Preview({ endpoint, file, vmid, vmJournal, readBody, onTimeline }: {
+  endpoint: string, file: GuestFile, vmid: number, vmJournal: boolean, readBody?: string, onTimeline?: (events: JournalEvent[]) => void
 }) {
   const t = useT()
   const [snapshot, setSnapshot] = useState<Snapshot>()
@@ -791,9 +799,27 @@ function Preview({ endpoint, file, vmid, vmJournal, readBody }: {
     }
   }, [endpoint, readBody, following, state])
 
+  const visible = useMemo(() => query && !context ? rows.filter(row => row.offsets.length) : rows, [query, context, rows])
+  const nearby = useMemo(() => entries && snapshot?.pveTasks
+    ? nearbyTasks({ tasks: snapshot.pveTasks, visible, entries }) : [], [snapshot, visible, entries])
+
+  // Only share labels and positions with the board. A filter, rotation,
+  // failed follow or unmount must also remove the old activity.
+  useEffect(() => {
+    if (!onTimeline || !entries) return
+    const events: JournalEvent[] = [...nearby]
+    for (const { number } of visible) {
+      const entry = entries[number - 1]
+      if (entry?.activity && entry.timestamp !== undefined) {
+        events.push({ activity: entry.activity, start: entry.timestamp, line: number })
+      }
+    }
+    onTimeline(events)
+    return () => onTimeline([])
+  }, [onTimeline, entries, nearby, visible])
+
   if (state === "failed") return <p role="alert" className="p-4 text-sm text-destructive">{t(vmJournal ? "vmLxc.files.vmError" : "vmLxc.files.error")}</p>
   if (text === undefined) return <p role="status" className="p-4 text-sm">{t("app.loading")}</p>
-  const visible = query && !context ? rows.filter(row => row.offsets.length) : rows
   const guest = vmJournal ? "vm" : "ct"
   const filename = `${guest}-${vmid}-${file.key.replace(/[^a-z0-9_-]/gi, "")}`
   function download(copy?: string) {
@@ -885,9 +911,7 @@ function Preview({ endpoint, file, vmid, vmJournal, readBody }: {
           </Button>
         </div>
       )}
-      {journal && entries && snapshot?.pveTasks && (
-        <TaskContext tasks={snapshot.pveTasks} visible={visible} entries={entries} />
-      )}
+      {journal && <TaskContext nearby={nearby} />}
       {journal && visible.some(row => entries?.[row.number - 1]?.ioError) && (
         <p className="px-3 pb-2 text-xs text-muted-foreground">{t("vmLxc.files.ioHint")}</p>
       )}

@@ -255,6 +255,11 @@ async function respond({ requestId, request }) {
       instance: "vm-session", files: [{ key: "journal", path: "journalctl" }],
     }), "application/json")
     assert.deepEqual(Object.fromEntries(url.searchParams), { key: "journal", instance: "vm-session" })
+    if (vmJournalReads.length === 5) return reply(200, JSON.stringify({
+      text: "ssh.service: accepted\nssh.service: 1970-01-01T00:00:00Z fake",
+      journal: [{ service: "ssh.service", priority: "6", activity: "ssh", timestamp: 1700000220 },
+        { service: "ssh.service", priority: "6", activity: "ssh" }],
+    }), "application/json")
     if (vmJournalReads.length > 2) return reply(409, '{"error":"private detail"}', "application/json")
     return reply(200, JSON.stringify({
       text: "job: <b>vm-literal</b>\nkernel: I/O error, dev vda, sector 128\nssh.service: Accepted password for demo from ::1 port 22 ssh2",
@@ -1041,12 +1046,39 @@ async function verifyBoard() {
   await waitFor('document.body.innerText.includes("service: <b>literal</b>")')
   assert.equal(await evaluate('document.body.innerText.includes("Block I/O error")'), true)
   assert.equal(vmJournalReads.length, before[1])
+  const timeline = `[...document.querySelectorAll("summary")].find(el => el.textContent.includes("Access and PVE timeline"))`
+  await waitFor(`Boolean(${timeline})`)
+  await click(timeline)
+  const items = `[...${timeline}.parentElement.querySelectorAll("li")].map(el => el.textContent)`
+  const lxcEvents = [
+    "2023-11-14 22:13:20 – 2023-11-14 22:13:25 UTC · LXC 100 · vzdump · #2",
+    "2023-11-14 22:16:40 UTC · LXC 100 · SSH accepted · #5",
+    "2023-11-14 22:17:30 UTC · LXC 100 · sudo command · #6",
+  ]
+  assert.deepEqual(await evaluate(items), lxcEvents)
   await click(vm)
+  const vmRow = "2023-11-14 22:17:00 UTC · VM 202 · SSH accepted · #1"
+  await waitFor(`${items}.includes(${JSON.stringify(vmRow)})`)
+  assert.deepEqual(await evaluate(items), [...lxcEvents.slice(0, 2), vmRow, lxcEvents[2]])
+  const filter = value => evaluate(`(() => {
+    const field = ${firewallDialog}.querySelector('section input[type=search]')
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(field, ${JSON.stringify(value)})
+    field.dispatchEvent(new Event('input', { bubbles: true }))
+  })()`)
+  await filter("no results")
+  await waitFor(`${items}.length === 1`)
+  assert.deepEqual(await evaluate(items), [vmRow])
+  await filter("")
+  await waitFor(`${items}.length === 4`)
+  assert.deepEqual([fileReads.length, vmJournalReads.length], before.map(n => n + 2))
+  await click(`[...${firewallDialog}.querySelectorAll('section button')].filter(el => el.textContent.trim() === 'Follow')[1]`)
   await waitFor('document.body.innerText.includes("Journal unavailable.")')
+  assert.deepEqual(await evaluate(items), lxcEvents)
   assert.equal(await evaluate('document.body.innerText.includes("service: <b>literal</b>")'), true)
   await click(lxc)
   await waitFor('!document.body.innerText.includes("service: <b>literal</b>")')
   assert.equal(await evaluate('document.body.innerText.includes("Block I/O error")'), false)
+  assert.equal(await evaluate(`Boolean(${timeline})`), false)
   await send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 })
   await waitFor(`!${firewallDialog}`)
   await click(board)
@@ -1054,7 +1086,7 @@ async function verifyBoard() {
   assert.equal(await evaluate(`${lxc}.getAttribute("aria-pressed")`), "false")
   await send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 })
   await waitFor(`!${firewallDialog}`)
-  console.log("Guest journals: explicit selection, stopped guest, isolated failure, deselect and close")
+  console.log("Guest journals: merged timeline, filtering, explicit selection, stopped guest, isolated failure, deselect and close")
 }
 
 // Hold one listing across a retry or a close, even if its signal was aborted.

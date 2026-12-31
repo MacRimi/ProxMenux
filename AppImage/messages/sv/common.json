@@ -1519,6 +1519,8 @@
       "vmTitle": "VM-logg",
       "vmHint": "Välj journalctl för att läsa systemloggen i Linux via QEMU:s gästagent. Loggarna kan innehålla känsliga uppgifter.",
       "board": "Loggar för VM och LXC",
+      "timeline": "Tidslinje för åtkomst och PVE-uppgifter",
+      "timelineHint": "Synliga SSH-inloggningar, sudo-förfrågningar och närliggande PVE-uppgifter i UTC. # anger raden i loggen. Klockorna kan gå olika.",
       "boardHint": "Välj upp till fyra aktiva LXC eller virtuella Linux-maskiner med QEMU-gästagent. Endast valda loggar läses. De kan innehålla känsliga uppgifter.",
       "vmSelect": "Inga loggar från VM:n har lästs ännu.",
       "ioError": "I/O-fel",

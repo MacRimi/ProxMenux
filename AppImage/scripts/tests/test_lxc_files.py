@@ -174,6 +174,14 @@ class PreviewTests(unittest.TestCase):
         self.assertEqual(preview["pveTasks"], [{"type": "vzdump", "start": 1000, "end": 1020}])
         self.assertNotIn("sshd-session", json.dumps(preview))
         self.assertNotIn("_COMM", json.dumps(preview))
+        # No local task is needed to order access events across guest journals.
+        self.index.unlink()
+        self.probe.return_value = "\n".join(map(json.dumps, [
+            sudo, dict(ssh, __REALTIME_TIMESTAMP="2000123456"), dict(ssh, __REALTIME_TIMESTAMP=None),
+            dict(sudo, _COMM=None)]))
+        result = self.client.get(url).json
+        self.assertNotIn("pveTasks", result)
+        self.assertEqual([row.get("timestamp") for row in result["journal"]], [1010, 2000, None, None])
         self.probe.return_value = json.dumps(dict(sudo, _COMM=None))
         self.assertNotIn("activity", self.client.get(url).json["journal"][0])
 

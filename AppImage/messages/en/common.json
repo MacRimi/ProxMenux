@@ -2052,6 +2052,8 @@
       "vmTitle": "VM journal",
       "vmHint": "Select journalctl to read the Linux system journal through the QEMU guest agent. Logs may contain sensitive data.",
       "board": "Guest journals",
+      "timeline": "Access and PVE timeline",
+      "timelineHint": "Visible SSH logins, sudo requests and nearby PVE tasks in UTC. # points to the journal line. Guest clocks may differ.",
       "boardHint": "Select up to four running LXCs or Linux VMs with the QEMU guest agent. Only selected journals are read. Logs may contain secrets.",
       "vmSelect": "No VM logs have been read.",
       "ioError": "Block I/O error",
