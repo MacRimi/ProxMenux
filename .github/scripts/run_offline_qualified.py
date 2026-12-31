@@ -40,6 +40,7 @@ PYTHON_FILES = (
     "AppImage/scripts/tests/test_plugin_repos.py",
     "AppImage/scripts/tests/test_vital_signs.py",
     "AppImage/scripts/tests/test_guest_firewall.py",
+    "AppImage/scripts/tests/test_firewall_switch_defaults.py",
     "AppImage/scripts/tests/test_local_app_icon_isolation.py",
     "AppImage/scripts/tests/test_local_app_icons.py",
     "AppImage/scripts/tests/test_docker_app_discovery.py",

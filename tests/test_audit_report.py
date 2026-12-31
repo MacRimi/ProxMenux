@@ -310,6 +310,15 @@ class CheckTests(unittest.TestCase):
         ctx = Context(files={"/etc/pve/firewall/cluster.fw": "[OPTIONS]\nenable: 1\n"})
         self.assertEqual(evaluate(checks._host_firewall, ctx)["classification"], "conformant")
 
+    def test_firewall_timed_preview_and_node_override(self):
+        ctx = Context(files={"/etc/pve/firewall/cluster.fw": "[OPTIONS]\nenable: 940\n"})
+        with patch("time.time", return_value=1000.9):
+            self.assertEqual(evaluate(checks._host_firewall, ctx)["summary_key"], "bothEnabled")
+            ctx.files["/etc/pve/nodes/fixture/host.fw"] = "[OPTIONS]\nenable: 1\nENABLE: 0\n"
+            self.assertEqual(evaluate(checks._host_firewall, ctx)["summary_key"], "nodeOff")
+        with patch("time.time", return_value=1001):
+            self.assertEqual(evaluate(checks._host_firewall, ctx)["summary_key"], "datacenterOff")
+
     def test_firewall_that_cannot_apply_rules_is_not_conformant(self):
         backend = {"backend": "iptables-legacy", "usable": False, "issue": "missing_kernel_modules",
                    "tools": ["iptables", "ip6tables"], "modules": ["ip_tables", "ip6_tables"]}

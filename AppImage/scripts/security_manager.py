@@ -13,6 +13,7 @@ import fcntl
 import threading
 import ipaddress
 import tempfile
+import time
 from contextlib import contextmanager
 
 # =================================================================
@@ -174,15 +175,15 @@ FIREWALL_TOOLS = (
 )
 
 
-def _fw_option(path, name, read=None):
-    """Value of an [OPTIONS] entry of a firewall file, or None."""
+def _fw_option(path, name, read=None, *, pattern=None):
+    """Last valid [OPTIONS] entry of a firewall file, or None."""
     try:
         if read is not None:
             content = read(path) or ""
         else:
             with open(path, 'r') as f:
                 content = f.read()
-    except OSError:
+    except (OSError, UnicodeDecodeError):
         return None
     section = ""
     value = None
@@ -192,7 +193,9 @@ def _fw_option(path, name, read=None):
             section = line.upper()
             continue
         if section == "[OPTIONS]" and line.lower().startswith(name + ":"):
-            value = line.split(":", 1)[1].strip()
+            candidate = line.split(":", 1)[1].strip()
+            if pattern is None or re.fullmatch(pattern, candidate):
+                value = candidate
     return value
 
 
@@ -242,23 +245,17 @@ def get_firewall_backend(read=None, exists=os.path.exists,
     return result
 
 
-def _firewall_switch(path, default):
-    """The `enable` option of a firewall file. Proxmox takes its own default when
-    it is not written: off for the datacenter, on for the node."""
-    section = ""
-    try:
-        with open(path, 'r') as f:
-            for line in f:
-                line = line.strip()
-                if line.startswith("["):
-                    section = line.upper()
-                elif section == "[OPTIONS]":
-                    match = re.match(r"enable:\s*(\d+)", line, re.IGNORECASE)
-                    if match:
-                        return int(match.group(1)) != 0
-    except (OSError, UnicodeDecodeError):
-        pass
-    return default
+def firewall_enabled(path, *, host, read=None):
+    """Proxmox defaults to on for the node and off for the datacenter."""
+    value = _fw_option(path, "enable", read, pattern=r"[01]" if host else r"[0-9]+")
+    if value is None:
+        return host
+    # PVE::Firewall treats a datacenter value above 1 as the start of
+    # a temporary activation. It expires after 60 whole seconds.
+    # Ignore zero padding. Even 20 significant digits put a timestamp
+    # in the future, so never parse unbounded integers from the file.
+    enabled = int(value.lstrip("0")[:20] or "0")
+    return enabled == 1 or (enabled > 1 and int(time.time()) - enabled <= 60)
 
 
 def get_firewall_status():
@@ -290,8 +287,8 @@ def get_firewall_status():
         rc2, _, _ = _run_cmd(["systemctl", "cat", "pve-firewall"])
         result["pve_firewall_installed"] = rc2 == 0
 
-    result["cluster_fw_enabled"] = _firewall_switch(CLUSTER_FW, False)
-    result["host_fw_enabled"] = _firewall_switch(os.path.join(HOST_FW_DIR, "host.fw"), True)
+    result["cluster_fw_enabled"] = firewall_enabled(CLUSTER_FW, host=False)
+    result["host_fw_enabled"] = firewall_enabled(os.path.join(HOST_FW_DIR, "host.fw"), host=True)
 
     if result["pve_firewall_installed"]:
         backend = get_firewall_backend()
