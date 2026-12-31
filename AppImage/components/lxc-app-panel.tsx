@@ -1603,9 +1603,9 @@ export function LxcAppPanel({ vmid, ctIp, onChange, managed, initialData, oci, c
       setEditing({ ...editing, draft: { ...draft, ...patch } })
     }
     const iconPorts = draft.ports.filter(validPort)
-    const badPort = draft.ports.findIndex(entry => !validPort(entry))
+    // A new row is still blank. Saving it reports the missing port.
+    const badPort = draft.ports.findIndex(entry => entry.port !== "" && !validPort(entry))
     const portError = badPort < 0 ? null
-      : draft.ports[badPort].port === "" ? t("vmLxc.appEditor.errors.portRequired", { index: badPort })
       : /^[0-9]+$/.test(String(draft.ports[badPort].port).trim()) ? t("vmLxc.appEditor.errors.portRange", { index: badPort })
       : t("vmLxc.appEditor.errors.portInteger", { index: badPort })
     const endpointKey = (entry: PortEntry) => `${entry.scheme || defaultSchemeFor(entry.port)}:${entry.port}`

@@ -104,6 +104,10 @@ async function main() {
   const corrected = manual.calls.filter(c => c.url.endsWith('/logo-discovery'))
   assert.deepEqual(corrected.map(c => JSON.parse(c.body).port), [8081])
   assert.equal(posts(manual).length, 0)
+  manual.button('addPort').props.onClick()
+  manual.render()
+  assert.doesNotMatch(text(manual.tree()), /errors\.port/, 'a new blank row is not an error yet')
+  assert.equal(manual.button('saveButton').props.disabled, false)
 
   const f = await editor([8080, 8443])
   assert.equal(f.calls.filter(c => c.url.endsWith('/logo-discovery')).length, 0)
