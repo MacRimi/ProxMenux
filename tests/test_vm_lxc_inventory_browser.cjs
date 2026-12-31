@@ -1110,6 +1110,35 @@ async function verifyServiceLogs(trigger, captureDownload) {
   console.log("LXC service logs: on demand, keyboard, deselect, filtered download and no stale follow data")
 }
 
+// A response can arrive even after cancellation. Hold just one config read
+// and shorten its 12 s deadline without changing the rest of the page.
+async function holdConfigRead(target, action, expire = true) {
+  await evaluate(`(() => {
+    const fetch = window.fetch, timer = window.setTimeout
+    const held = window.heldRead = {}
+    window.setTimeout = (fn, ms, ...args) => timer(fn, ${expire} && ms === 12000 ? 50 : ms, ...args)
+    window.fetch = (url, options) => {
+      if (!String(url).endsWith('/api/lxc/100/config-files') ||
+          JSON.parse(options.body).action !== '${action}') return fetch(url, options)
+      window.fetch = fetch
+      window.setTimeout = timer
+      held.signal = options.signal
+      return new Promise(resolve => {
+        held.finish = () => resolve(Response.json({ entries: [], text: 'late result', revision: 'stale' }))
+      })
+    }
+  })()`)
+  await click(target)
+  await waitFor("Boolean(window.heldRead.finish)")
+  if (expire) await waitFor("document.body.innerText.includes('No response within 12 seconds')")
+}
+
+async function releaseConfigRead() {
+  assert.equal(await evaluate("window.heldRead.signal?.aborted"), true)
+  await evaluate(`window.heldRead.finish(); delete window.heldRead
+    new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))`, { awaitPromise: true })
+}
+
 async function verifyFilePreview() {
   const button = label => `[...${firewallDialog}.querySelectorAll('button')].find(el=>el.textContent.trim()===${JSON.stringify(label)})`
   await click(labelled("View details for demo-container-with-a-long-name"))
@@ -1269,8 +1298,13 @@ async function verifyFilePreview() {
   assert.equal(await evaluate("document.body.innerText.includes('private detail')"), false)
   assert.equal(await evaluate(`${labelled(folderFilter)}.value`), "MP")
   folderState = "updated"
+  await holdConfigRead(labelled("Refresh /etc"), "list")
+  await waitFor(`!${labelled("Refresh /etc")}.disabled`)
+  assert.equal(await evaluate(`${labelled(folderFilter)}.value`), "MP")
   await click(labelled("Refresh /etc"))
   await waitFor(`Boolean(${button("sample.conf")})`)
+  await releaseConfigRead()
+  assert.equal(await evaluate(`Boolean(${button("sample.conf")})`), true)
   assert.equal(await evaluate(`Boolean(${button("other.cfg")})`), false)
   await click(button("example/"))
   await waitFor(`Boolean(${button("app.conf")})`)
@@ -1606,8 +1640,15 @@ async function verifyFilesPage() {
   const remembered = await evaluate(position)
   assert.deepEqual(remembered, [1140, 1150, "backward", 1420, 120])
   await waitFor(guarded)
+  await holdConfigRead(button("more.ini"), "read")
+  assert.equal(await evaluate(guarded), true)
+  assert.deepEqual(await evaluate(position), remembered)
+  assert.equal(await evaluate(`${button("Save")}.disabled`), false)
   await click(button("more.ini"))
   await waitFor(`${draft}?.value === "second"`)
+  await releaseConfigRead()
+  assert.equal(await evaluate(`${draft}.value`), "second")
+  assert.equal(await evaluate(`[...document.querySelectorAll('button[aria-pressed]')].filter(el => el.textContent === '/etc/example/more.ini').length`), 1)
   assert.equal(await evaluate(guarded), true)
   assert.deepEqual(await evaluate(position + ".slice(3)"), [0, 0])
   await escape()
@@ -1627,9 +1668,11 @@ async function verifyFilesPage() {
   await escape()
   await waitFor(`!${draft} && !${guarded}`)
   assert.deepEqual(configRequests.slice(actions), ["list", "list", "read", "read"])
+  await holdConfigRead(labelled("Refresh /etc/example"), "list", false)
   filesPageInventory = "failed"
   await click(button("Refresh containers"))
   await waitFor("document.body.innerText.includes('Could not load the container list.')")
+  await releaseConfigRead()
   assert.equal(await evaluate("document.body.innerText.includes('private detail')"), false)
   filesPageInventory = []
   await click(button("Refresh containers"))

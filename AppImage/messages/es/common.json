@@ -1705,6 +1705,7 @@
       "configHint": "Solo para LXC sin privilegios con Python 3. Edita archivos UTF-8 completos de hasta 64 KiB (.conf, .cfg, .ini, .toml). Cada vez que guardes se crea un backup en /root. Los servicios no se reinician.",
       "filterFolder": "Filtrar nombres en esta carpeta",
       "configError": "No se puede abrir esta ruta. Comprueba el contenedor, Python 3, el tipo de archivo y los permisos.",
+      "configTimeout": "No hubo respuesta en {seconds} segundos. Vuelve a abrir el archivo o la carpeta.",
       "confirmSave": "¿Reemplazar {path} como root en el CT {vmid}?",
       "saved": "Guardado. La versión anterior está en {backup}.",
       "saveError": "No se ha podido confirmar el guardado. Comprueba el archivo y los backups en /root antes de reintentar.",

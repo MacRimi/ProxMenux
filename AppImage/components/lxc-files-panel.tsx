@@ -114,6 +114,7 @@ function ConfigHistory({ vmid, path, onLoad }: {
 
 type ConfigFile = { path: string, text: string, revision: string }
 type ConfigFolder = { name: string, directory: boolean }
+const FILE_READ_TIMEOUT = 12000
 
 function FolderPane({ children, count }: { children: React.ReactNode, count: number }) {
   const t = useT()
@@ -161,7 +162,7 @@ function LogBrowser({ vmid, instance }: { vmid: number, instance: string }) {
     const timeout = window.setTimeout(() => {
       controller.abort()
       setListing(null)
-    }, 12000)
+    }, FILE_READ_TIMEOUT)
     const body = JSON.stringify({ action: "list", instance, path: request.path })
     fetchApi<{ entries: ConfigFolder[] }>(endpoint, { signal, method: "POST", body }).then(({ entries }) => {
       if (!signal.aborted) setListing(entries.sort((a, b) => Number(b.directory) - Number(a.directory) || a.name.localeCompare(b.name)))
@@ -231,51 +232,76 @@ function ConfigBrowser({ vmid, instance }: { vmid: number, instance: string }) {
   const [files, setFiles] = useState<ConfigFile[]>([])
   const active = file?.path
   const [busy, setBusy] = useState(false)
-  const [failed, setFailed] = useState(false)
+  const [error, setError] = useState<"timeout" | "failed">()
   const endpoint = `/api/lxc/${vmid}/config-files`
+  const cancelRead = useRef<(() => void) | undefined>(undefined)
+  useEffect(() => () => cancelRead.current?.(), [])
 
   async function load(path: string, directory: boolean) {
-    if (busy) return
+    if (cancelRead.current) return
+    setError(undefined)
     const existing = files.find(item => item.path === path)
     if (!directory && existing) {
       setFile(existing)
-      setFailed(false)
       return
     }
     setBusy(true)
-    setFailed(false)
+    // A stalled folder or file read must not trap an open draft in its
+    // dialog. Saves have their own confirmation and recovery path.
+    const controller = new AbortController()
+    const { signal } = controller
+    const timeout = window.setTimeout(() => {
+      controller.abort()
+      cancelRead.current = undefined
+      setError("timeout")
+      setBusy(false)
+    }, FILE_READ_TIMEOUT)
+    cancelRead.current = () => {
+      window.clearTimeout(timeout)
+      controller.abort()
+    }
     try {
       const body = JSON.stringify({ action: directory ? "list" : "read", instance, path })
+      const options = { method: "POST", body, signal }
       if (directory) {
-        const { entries } = await fetchApi<{ entries: ConfigFolder[] }>(endpoint, { method: "POST", body })
+        const { entries } = await fetchApi<{ entries: ConfigFolder[] }>(endpoint, options)
+        if (signal.aborted) return
         setEntries(entries.sort((a, b) => Number(b.directory) - Number(a.directory) || a.name.localeCompare(b.name)))
         if (path !== folder) setFilter("")
         setFolder(path)
       } else {
-        const { text, revision } = await fetchApi<ConfigFile>(endpoint, { method: "POST", body })
+        const { text, revision } = await fetchApi<ConfigFile>(endpoint, options)
+        if (signal.aborted) return
         const opened = { path, text, revision }
         setFiles(previous => [...previous, opened])
         setFile(opened)
       }
     } catch {
-      setFailed(true)
+      if (!signal.aborted) setError("failed")
     } finally {
-      setBusy(false)
+      if (!signal.aborted) {
+        window.clearTimeout(timeout)
+        cancelRead.current = undefined
+        setBusy(false)
+      }
     }
   }
 
+  const failure = error && <p role="alert" className="text-sm text-destructive">
+    {error === "timeout" ? t("vmLxc.files.configTimeout", { seconds: FILE_READ_TIMEOUT / 1000 }) : t("vmLxc.files.configError")}
+  </p>
   const toggle = (<div className="flex flex-wrap items-center gap-2">
       <Button size="sm" variant="outline" disabled={busy} aria-expanded={!!folder}
         onClick={() => {
           if (!folder) return void load("/etc", true)
           setFolder("")
-          setFailed(false)
+          setError(undefined)
         }}>
         <FolderOpen className="mr-2 h-4 w-4" />{t("vmLxc.files.browse")}
       </Button>
       <LogBrowser vmid={vmid} instance={instance} />
       {busy && <span role="status" className="ml-2 text-sm">{t("app.loading")}</span>}
-      {failed && <p role="alert" className="text-sm text-destructive">{t("vmLxc.files.configError")}</p>}
+      {failure}
   </div>)
 
   const browser = <div className="rounded border bg-card p-3">
@@ -326,7 +352,7 @@ function ConfigBrowser({ vmid, instance }: { vmid: number, instance: string }) {
             {busy && <span role="status">{t("app.loading")}</span>}
             {browser}
           </FolderPane>
-          {failed && <p role="alert">{t("vmLxc.files.configError")}</p>}
+          {failure}
         </> }}
         config={{
           vmid, close: () => {
@@ -733,7 +759,7 @@ function Preview({ endpoint, file, vmid, vmJournal, readBody }: {
         controller.abort()
         setSnapshot(undefined)
         setState("failed")
-      }, 12000)
+      }, FILE_READ_TIMEOUT)
       try {
         const result = await fetchApi<Snapshot>(endpoint, readBody ? { signal, method: "POST", body: readBody } : { signal })
         if (signal.aborted) return
