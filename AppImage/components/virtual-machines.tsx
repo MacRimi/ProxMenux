@@ -56,7 +56,7 @@ import { guestImageOs, isOciGuest, type GuestTypeSource } from "../lib/guest-typ
 import { refreshCheckLxcUpdates, getLxcOsUpdateState, isLxcUpdateStale } from "../lib/lxc-update-observation"
 import DOMPurify from "dompurify"
 import { marked } from "marked"
-import { getCountFormKey, getNestedCountKey, useI18n, useT } from "@/lib/i18n/provider"
+import { getCountFormKey, getNestedCountKey, selectCountKey, useI18n, useT } from "@/lib/i18n/provider"
 
 // A schedule record predating the structured reason code still contains one
 // of these exact diagnostic messages. Recognise only those known historical
@@ -3187,6 +3187,9 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
     return t(getNestedCountKey(language, "vmLxc.coreCount", count), { count })
   }
 
+  const formatUpdateCount = (count: number, one: string, other: string) => {
+    return t(selectCountKey(language, count, { one, few: `${one}Few`, other }), { count })
+  }
 
   if (isLoading) {
     return (
@@ -5730,7 +5733,7 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
                                 </div>
                                 {others > 0 && (
                                   <div className="text-[11px] text-muted-foreground">
-                                    {t(others === 1 ? "vmLxc.updates.otherPackagePending" : "vmLxc.updates.otherPackagesPending", { count: others })}
+                                    {formatUpdateCount(others, "vmLxc.updates.otherPackagePending", "vmLxc.updates.otherPackagesPending")}
                                   </div>
                                 )}
                               </>
@@ -6586,12 +6589,12 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
                                       <div className="space-y-2 text-sm">
                                         <div className="flex items-center gap-2">
                                           <Package className="h-4 w-4 text-purple-300 flex-shrink-0" />
-                                          <span><span className="font-semibold">{total}</span> {t(total === 1 ? "vmLxc.updates.packagePendingLabel" : "vmLxc.updates.packagesPendingLabel")}</span>
+                                          <span><span className="font-semibold">{total}</span> {formatUpdateCount(total, "vmLxc.updates.packagePendingLabel", "vmLxc.updates.packagesPendingLabel")}</span>
                                         </div>
                                         {sec > 0 && (
                                           <div className="flex items-center gap-2">
                                             <Shield className="h-4 w-4 text-green-500 flex-shrink-0" />
-                                            <span><span className="font-semibold">{sec}</span> {t(sec === 1 ? "vmLxc.updates.securityUpdateLabel" : "vmLxc.updates.securityUpdatesLabel")}</span>
+                                            <span><span className="font-semibold">{sec}</span> {formatUpdateCount(sec, "vmLxc.updates.securityUpdateLabel", "vmLxc.updates.securityUpdatesLabel")}</span>
                                           </div>
                                         )}
                                       </div>

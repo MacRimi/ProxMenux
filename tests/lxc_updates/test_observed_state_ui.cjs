@@ -5,6 +5,7 @@ const path = require("node:path")
 const vm = require("node:vm")
 const root = path.resolve(__dirname, "../../AppImage")
 const ts = require(path.join(root, "node_modules/typescript"))
+const { catalogs, read, translator } = require("../backup_i18n_seam.cjs")
 
 function compile(source, context) {
   const result = ts.transpileModule(source, { compilerOptions: {
@@ -42,7 +43,7 @@ for (const lang of ['en', 'sk']) {
 const source = fs.readFileSync(path.join(root, "components/virtual-machines.tsx"), "utf8")
 const tree = ts.createSourceFile("vm.tsx", source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
 assert.equal(tree.parseDiagnostics.length, 0)
-const wanted = new Set(["checkOsUpdates", "getAggregateUpdateCheck", "renderLxcUpdateBadge", "openApplyTerminal", "handleVMControl", "vmModalCacheRef"])
+const wanted = new Set(["checkOsUpdates", "getAggregateUpdateCheck", "renderLxcUpdateBadge", "openApplyTerminal", "handleVMControl", "vmModalCacheRef", "formatUpdateCount"])
 const definitions = []
 const preferenceDefinitions = []
 const status = []
@@ -94,12 +95,21 @@ let displayedError = null
 let details = null
 let errorToThrow = null
 let polls = 0
+const { selectCountKey } = compile(read("lib/i18n/provider.tsx"), {
+  exports: {},
+  require: id => {
+    if (id === "./catalogs") return { MESSAGE_CATALOG: catalogs }
+    if (id === "./languages") return {}
+    return require(path.join(root, "node_modules", id))
+  },
+})
 const context = {
   exports: {},
   require: () => ({ jsx: (type, props) => ({ type, props }), jsxs: (type, props) => ({ type, props }) }),
   Badge: "Badge", Clock: "Clock", ArrowUpCircle: "Arrow", ChevronRight: "Chevron",
   VmCardTooltip: "VmCardTooltip", badgeVariants: () => "badge", cn: (...names) => names.join(" "),
   capabilities: { update: true },
+  language: "en", selectCountKey,
   t: (key, args) => key + (args ? JSON.stringify(args) : ""),
   isLxcUpdateStale: o => helpers.isLxcUpdateStale(o, now),
   getLxcOsUpdateState: o => helpers.getLxcOsUpdateState(o, now),
@@ -283,6 +293,16 @@ for (const observation of [undefined, legacy, { ...recent, error: "check in prog
     "another container's check cannot replace this container's result")
 }
 context.osCheckingVmid = null
+const keyTranslator = context.t
+context.language = "sk"
+context.t = translator("sk")
+context.uc = { ...recent, available: true, count: 3, security_count: 2 }
+Object.assign(context, ui.osStatus(context.uc))
+const pendingPackages = collectText(ui.osSection())
+assert.match(pendingPackages, /čakajúce balíky/)
+assert.match(pendingPackages, /bezpečnostné aktualizácie/)
+context.language = "en"
+context.t = keyTranslator
 context.uc = { ...recent, error: "check failed" }
 Object.assign(context, ui.osStatus(context.uc))
 assert.match(collectText(ui.osSection()), /osStatusUnavailable/, "completed failures remain visible")
