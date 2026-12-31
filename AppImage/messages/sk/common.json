@@ -3291,6 +3291,9 @@
         "node_disconnect": "Stratený kontakt s uzlom",
         "node_reconnect": "Kontakt s uzlom obnovený",
         "system_startup": "Súhrn po spustení systému",
+        "battery_discharging": "Napájanie zo vstavanej batérie",
+        "battery_restored": "Externé napájanie obnovené",
+        "battery_low": "Nízka úroveň nabitia vstavanej batérie",
         "ups_onbatt": "UPS je napájaný z batérie",
         "ups_online": "UPS je opäť napájaný zo siete",
         "ups_lowbatt": "Slabá batéria UPS",
@@ -9395,6 +9398,21 @@
           "title": "{hostname}: {reason}",
           "body": "{summary}",
           "label": "Súhrn po spustení systému"
+        },
+        "battery_discharging": {
+          "title": "{hostname}: Napájanie zo vstavanej batérie",
+          "body": "Zariadenie · {ups}{battery}",
+          "label": "Napájanie zo vstavanej batérie"
+        },
+        "battery_restored": {
+          "title": "{hostname}: Externé napájanie obnovené",
+          "body": "Zariadenie · {ups}{battery}",
+          "label": "Externé napájanie obnovené"
+        },
+        "battery_low": {
+          "title": "{hostname}: Nízka úroveň nabitia vstavanej batérie",
+          "body": "Zariadenie · {ups}{battery}",
+          "label": "Nízka úroveň nabitia vstavanej batérie"
         },
         "ups_onbatt": {
           "title": "{hostname}: UPS je napájaný z batérie",

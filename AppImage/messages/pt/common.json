@@ -3138,6 +3138,9 @@
         "node_disconnect": "Contato com nó perdido",
         "node_reconnect": "Contato com nó restabelecido",
         "system_startup": "Relatório de inicialização do sistema",
+        "battery_discharging": "Em uso com a bateria interna",
+        "battery_restored": "Alimentação externa restabelecida",
+        "battery_low": "Bateria interna fraca",
         "ups_onbatt": "UPS a funcionar com bateria",
         "ups_online": "UPS novamente alimentada pela rede",
         "ups_lowbatt": "Bateria da UPS fraca",
@@ -9244,6 +9247,21 @@
           "title": "{hostname}: {reason}",
           "body": "{summary}",
           "label": "Relatório de inicialização do sistema"
+        },
+        "battery_discharging": {
+          "title": "{hostname}: Em uso com a bateria interna",
+          "body": "Dispositivo · {ups}{battery}",
+          "label": "Em uso com a bateria interna"
+        },
+        "battery_restored": {
+          "title": "{hostname}: Alimentação externa restabelecida",
+          "body": "Dispositivo · {ups}{battery}",
+          "label": "Alimentação externa restabelecida"
+        },
+        "battery_low": {
+          "title": "{hostname}: Bateria interna fraca",
+          "body": "Dispositivo · {ups}{battery}",
+          "label": "Bateria interna fraca"
         },
         "ups_onbatt": {
           "title": "{hostname}: UPS a funcionar com bateria",

@@ -3138,6 +3138,9 @@
         "node_disconnect": "Contatto con un nodo perso",
         "node_reconnect": "Contatto con un nodo ripristinato",
         "system_startup": "Rapporto avvio sistema",
+        "battery_discharging": "Alimentazione a batteria interna",
+        "battery_restored": "Alimentazione esterna ripristinata",
+        "battery_low": "Batteria interna quasi scarica",
         "ups_onbatt": "UPS alimentato a batteria",
         "ups_online": "UPS di nuovo alimentato dalla rete",
         "ups_lowbatt": "Batteria UPS scarica",
@@ -9244,6 +9247,21 @@
           "title": "{hostname}: {reason}",
           "body": "{summary}",
           "label": "Report avvio sistema"
+        },
+        "battery_discharging": {
+          "title": "{hostname}: Alimentazione a batteria interna",
+          "body": "Dispositivo · {ups}{battery}",
+          "label": "Alimentazione a batteria interna"
+        },
+        "battery_restored": {
+          "title": "{hostname}: Alimentazione esterna ripristinata",
+          "body": "Dispositivo · {ups}{battery}",
+          "label": "Alimentazione esterna ripristinata"
+        },
+        "battery_low": {
+          "title": "{hostname}: Batteria interna quasi scarica",
+          "body": "Dispositivo · {ups}{battery}",
+          "label": "Batteria interna quasi scarica"
         },
         "ups_onbatt": {
           "title": "{hostname}: UPS alimentato a batteria",

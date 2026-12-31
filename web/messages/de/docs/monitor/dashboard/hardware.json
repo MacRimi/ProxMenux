@@ -141,7 +141,7 @@
   "power": {
     "heading": "Stromverbrauch",
     "subHeading": "(bedingt)",
-    "battery": "Bei Laptops liest Monitor die internen Akkus direkt über Linux aus. Ladestand und externe Stromversorgung werden getrennt angezeigt. Der Akkuzustand vergleicht die Kapazität bei voller Ladung mit der Nennkapazität. Die geschätzte Laufzeit beruht auf der aktuellen Entladerate. NUT muss dafür nicht eingerichtet werden.",
+    "battery": "Bei Laptops liest Monitor die internen Akkus direkt über Linux aus. Ladestand und externe Stromversorgung werden getrennt angezeigt. Der Akkuzustand vergleicht die Kapazität bei voller Ladung mit der Nennkapazität. Die geschätzte Laufzeit beruht auf der aktuellen Entladerate. NUT muss dafür nicht eingerichtet werden. In den Benachrichtigungseinstellungen jedes Kanals können Sie Meldungen zum Wechsel auf Akkubetrieb, zur Rückkehr der externen Stromversorgung und zu niedrigem Ladestand aktivieren. Für die letzte Meldung muss der Kernel beim Entladen Low oder Critical melden. Die Meldungen fahren den Host nicht herunter.",
     "supplyImageAlt": "Abschnitt Stromverbrauch zeigt die Gesamtentnahme von 198 W über die ACPI-Schnittstelle sowie eine Power Supplies-Karte mit zwei PSUs, die beide OK melden (185 W und 5 W Ausgang)",
     "supplyImageCaption": "Serverplatine mit einem einzigen ACPI-Leistungssensor und zwei PSUs, die über IPMI gemeldet werden — die zweite PSU ist die redundante, im Leerlauf bei 5 W."
   },

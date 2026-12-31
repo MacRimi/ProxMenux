@@ -3138,6 +3138,9 @@
         "node_disconnect": "Contact avec un nœud perdu",
         "node_reconnect": "Contact avec un nœud rétabli",
         "system_startup": "Rapport de démarrage du système",
+        "battery_discharging": "Alimentation sur batterie interne",
+        "battery_restored": "Alimentation externe rétablie",
+        "battery_low": "Batterie interne faible",
         "ups_onbatt": "Onduleur sur batterie",
         "ups_online": "Onduleur de retour sur secteur",
         "ups_lowbatt": "Batterie de l’onduleur faible",
@@ -9244,6 +9247,21 @@
           "title": "{hostname} : {reason}",
           "body": "{summary}",
           "label": "Rapport de démarrage du système"
+        },
+        "battery_discharging": {
+          "title": "{hostname}: Alimentation sur batterie interne",
+          "body": "Appareil · {ups}{battery}",
+          "label": "Alimentation sur batterie interne"
+        },
+        "battery_restored": {
+          "title": "{hostname}: Alimentation externe rétablie",
+          "body": "Appareil · {ups}{battery}",
+          "label": "Alimentation externe rétablie"
+        },
+        "battery_low": {
+          "title": "{hostname}: Batterie interne faible",
+          "body": "Appareil · {ups}{battery}",
+          "label": "Batterie interne faible"
         },
         "ups_onbatt": {
           "title": "{hostname}: Onduleur sur batterie",

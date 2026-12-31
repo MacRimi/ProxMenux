@@ -3138,6 +3138,9 @@
         "node_disconnect": "Kontakt zu Knoten verloren",
         "node_reconnect": "Kontakt zu Knoten wiederhergestellt",
         "system_startup": "Systemstartbericht",
+        "battery_discharging": "Betrieb mit internem Akku",
+        "battery_restored": "Externe Stromversorgung wiederhergestellt",
+        "battery_low": "Interner Akku fast leer",
         "ups_onbatt": "USV im Batteriebetrieb",
         "ups_online": "USV wieder im Netzbetrieb",
         "ups_lowbatt": "USV-Batteriestand niedrig",
@@ -9244,6 +9247,21 @@
           "title": "{hostname}: {reason}",
           "body": "{summary}",
           "label": "Systemstartbericht"
+        },
+        "battery_discharging": {
+          "title": "{hostname}: Betrieb mit internem Akku",
+          "body": "Gerät · {ups}{battery}",
+          "label": "Betrieb mit internem Akku"
+        },
+        "battery_restored": {
+          "title": "{hostname}: Externe Stromversorgung wiederhergestellt",
+          "body": "Gerät · {ups}{battery}",
+          "label": "Externe Stromversorgung wiederhergestellt"
+        },
+        "battery_low": {
+          "title": "{hostname}: Interner Akku fast leer",
+          "body": "Gerät · {ups}{battery}",
+          "label": "Interner Akku fast leer"
         },
         "ups_onbatt": {
           "title": "{hostname}: USV im Batteriebetrieb",

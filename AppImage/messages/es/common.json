@@ -3292,6 +3292,9 @@
         "node_disconnect": "Contacto con nodo del clúster perdido",
         "node_reconnect": "Contacto con nodo del clúster restablecido",
         "system_startup": "Informe de inicio del sistema",
+        "battery_discharging": "Funcionamiento con batería interna",
+        "battery_restored": "Alimentación externa restablecida",
+        "battery_low": "Batería interna baja",
         "ups_onbatt": "SAI funcionando con batería",
         "ups_online": "SAI de nuevo con alimentación de red",
         "ups_lowbatt": "Batería baja del SAI",
@@ -9639,6 +9642,21 @@
           "title": "{hostname}: {reason}",
           "body": "{summary}",
           "label": "Informe de inicio del sistema"
+        },
+        "battery_discharging": {
+          "title": "{hostname}: Funcionamiento con batería interna",
+          "body": "Dispositivo · {ups}{battery}",
+          "label": "Funcionamiento con batería interna"
+        },
+        "battery_restored": {
+          "title": "{hostname}: Alimentación externa restablecida",
+          "body": "Dispositivo · {ups}{battery}",
+          "label": "Alimentación externa restablecida"
+        },
+        "battery_low": {
+          "title": "{hostname}: Batería interna baja",
+          "body": "Dispositivo · {ups}{battery}",
+          "label": "Batería interna baja"
         },
         "ups_onbatt": {
           "title": "{hostname}: SAI funcionando con batería",

@@ -3620,6 +3620,9 @@
         "node_disconnect": "Node contact lost",
         "node_reconnect": "Node contact restored",
         "system_startup": "System startup report",
+        "battery_discharging": "Running on internal battery",
+        "battery_restored": "External power restored",
+        "battery_low": "Internal battery low",
         "ups_onbatt": "UPS on battery",
         "ups_online": "UPS back on line power",
         "ups_lowbatt": "UPS battery low",
@@ -9948,6 +9951,21 @@
           "title": "{hostname}: {reason}",
           "body": "{summary}",
           "label": "System startup report"
+        },
+        "battery_discharging": {
+          "title": "{hostname}: Running on internal battery",
+          "body": "Device · {ups}{battery}",
+          "label": "Running on internal battery"
+        },
+        "battery_restored": {
+          "title": "{hostname}: External power restored",
+          "body": "Device · {ups}{battery}",
+          "label": "External power restored"
+        },
+        "battery_low": {
+          "title": "{hostname}: Internal battery low",
+          "body": "Device · {ups}{battery}",
+          "label": "Internal battery low"
         },
         "ups_onbatt": {
           "title": "{hostname}: UPS on battery",

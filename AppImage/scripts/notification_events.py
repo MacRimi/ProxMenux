@@ -3027,6 +3027,9 @@ class PollingCollector:
         # the *current* alias from the settings DB (TTL-cached for 5 s in
         # _hostname()). The old `__init__`-time cache made a fresh Display
         # Name require a service restart to take effect.
+        self._battery_names = ()
+        self._battery_power = None
+        self._battery_lows = set()
         self._last_update_check = 0
         self._last_proxmenux_check = 0
         self._last_ai_model_check = 0
@@ -3197,6 +3200,11 @@ class PollingCollector:
                 if not self._running:
                     return
                 self._check_persistent_health()
+                try:
+                    self._check_batteries()
+                except Exception as exc:
+                    # Battery telemetry must not interrupt the remaining polls.
+                    print(f"[PollingCollector] Battery check unavailable ({type(exc).__name__})")
 
                 # Updates check at offset 30s
                 self._sleep_until_offset(cycle_start, STAGGER_UPDATES)
@@ -3270,6 +3278,56 @@ class PollingCollector:
         ('mount_stale_', 'mount_stale'),
         ('mount_readonly_', 'mount_readonly'),
     )
+
+    def _check_batteries(self):
+        """One external-power transition per host and one low notice per pack.
+
+        Use only the kernel's own low indication. A new monitor or a new set
+        of batteries starts with a baseline, never a synthetic power failure.
+        """
+        from hardware_sysfs import system_batteries
+        batteries = system_batteries()
+        names = tuple(b["name"] for b in batteries)
+        if names != self._battery_names:
+            self._battery_names = names
+            self._battery_power = None
+            self._battery_lows.clear()
+        if not batteries:
+            return
+
+        external = batteries[0]["external"]
+        draining = [b for b in batteries if b["status"] == "discharging"]
+        if external is None or (external and draining) or (not external and not draining):
+            return  # Adapter and discharge state disagree, or a reading is missing.
+
+        def notice(kind, severity, pack):
+            label = re.sub(r"[^a-zA-Z0-9._+-]", "_", pack["name"])[:64]
+            data = {"hostname": self._hostname, "ups_event": kind, "ups": label}
+            if pack["capacity"] is not None:
+                data["battery_charge"] = pack["capacity"]
+            if pack["runtime"] is not None:
+                data["battery_runtime"] = pack["runtime"]
+            self._queue.put(NotificationEvent(kind, severity, data, source="polling",
+                                              entity="battery", entity_id=label))
+
+        if self._battery_power is not None and external != self._battery_power:
+            if external:
+                notice("battery_restored", "INFO", batteries[0])
+            else:
+                notice("battery_discharging", "WARNING", draining[0])
+
+        for pack in batteries:
+            name = pack["name"]
+            if external:
+                self._battery_lows.discard(name)
+            elif pack in draining and pack["low"] is not None:
+                if not pack["low"]:
+                    self._battery_lows.discard(name)
+                elif name not in self._battery_lows:
+                    self._battery_lows.add(name)
+                    if self._battery_power is not None:
+                        notice("battery_low", "CRITICAL", pack)
+        self._battery_power = external
 
     def _alert_event_type(self, category: str, error_key: str) -> str:
         """The event an active health error is reported as. Storage errors

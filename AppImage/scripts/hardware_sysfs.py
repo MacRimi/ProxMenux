@@ -159,7 +159,10 @@ def system_batteries() -> List[dict]:
                 draw = number(rate, magnitude=True)
                 if draw:
                     runtime = round(3600 * now / draw)
+        level = _read(os.path.join(path, "capacity_level"))
         batteries.append({
+            "low": {"Low": True, "Critical": True, "Normal": False,
+                    "High": False, "Full": False}.get(level),
             "name": name, "manufacturer": _read(os.path.join(path, "manufacturer")),
             "model": _read(os.path.join(path, "model_name")), "status": status,
             "capacity": capacity, "health": health, "cycles": number("cycle_count") or None,

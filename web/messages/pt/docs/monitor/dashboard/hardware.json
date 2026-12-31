@@ -141,7 +141,7 @@
   "power": {
     "heading": "Consumo de energia",
     "subHeading": "(condicional)",
-    "battery": "Em notebooks, o Monitor lê os dados das baterias internas diretamente do Linux. A carga e o estado da alimentação externa aparecem separadamente. A saúde da bateria compara a capacidade de carga completa com a de projeto. A autonomia é estimada com base na taxa de descarga atual. Não é preciso configurar o NUT.",
+    "battery": "Em notebooks, o Monitor lê os dados das baterias internas diretamente do Linux. A carga e o estado da alimentação externa aparecem separadamente. A saúde da bateria compara a capacidade de carga completa com a de projeto. A autonomia é estimada com base na taxa de descarga atual. Não é preciso configurar o NUT. Nas configurações de notificações de cada canal, você pode ativar avisos de uso da bateria, retorno da alimentação externa e bateria fraca. Para este último, o kernel precisa indicar Low ou Critical durante a descarga. Os avisos nunca desligam o nó.",
     "supplyImageAlt": "Consumo: 198 W totais via ACPI e duas fontes de alimentação com estado OK e saída de 185 W e 5 W",
     "supplyImageCaption": "Placa de servidor com um único sensor de potência ACPI e PSUs duplos reportados através do IPMI — o segundo PSU é o redundante, inativo em 5 W."
   },

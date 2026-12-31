@@ -592,7 +592,8 @@ _DEFAULT_AGGREGATION = {'window': 60, 'min_count': 2, 'burst_type': 'burst_gener
 # recovery is per-event; collapsing them adds zero information.
 # Keep each UPS and transition distinct even when several share a host.
 _UPS_EVENTS = frozenset({'ups_onbatt', 'ups_online', 'ups_lowbatt',
-                         'ups_commbad', 'ups_replbatt', 'ups_fsd'})
+                         'ups_commbad', 'ups_replbatt', 'ups_fsd',
+                         'battery_discharging', 'battery_restored', 'battery_low'})
 # Each UPS event has its own budget: a connection that comes and goes must
 # not use up the one of the battery and shutdown notices.
 GROUP_RATE_LIMITS.update({
@@ -1878,7 +1879,7 @@ class NotificationManager:
         'vm_start', 'vm_stop', 'vm_shutdown', 'vm_restart',
         'ct_start', 'ct_stop', 'ct_shutdown', 'ct_restart',
         'vm_fail', 'ct_fail',
-        'system_shutdown', 'system_reboot', 'ups_online',
+        'system_shutdown', 'system_reboot', 'ups_online', 'battery_restored',
     })
     # A task completion can be observed twice through adjacent collectors.
     # Keep the daily digest useful by coalescing only byte-for-byte identical

@@ -230,7 +230,7 @@ class SystemBatteryTests(Fixture):
                     charge_full=5881000, charge_full_design=6000000, current_now=0,
                     cycle_count=0, manufacturer="GDPT", model_name="CN6613-2S3P")
         self.assertEqual(hardware_sysfs.system_batteries(), [{
-            "name": "CMB0", "manufacturer": "GDPT", "model": "CN6613-2S3P", "status": "full",
+            "name": "CMB0", "low": None, "manufacturer": "GDPT", "model": "CN6613-2S3P", "status": "full",
             "capacity": 100, "health": 98, "cycles": None, "external": True, "runtime": None,
         }])
 
@@ -254,13 +254,14 @@ class SystemBatteryTests(Fixture):
 
     def test_live_payload_keeps_nut_and_negative_discharge_current(self):
         self.supply("internal", "Battery", status="Discharging", charge_now=500,
-                    current_now=-1000, capacity=50)
+                    current_now=-1000, capacity=50, capacity_level="Low")
         ns = flask_functions("get_hardware_live_info")
         ups = [{"name": "unrelated"}]
         ns.update(get_ups_info=lambda client=None: ups,
                   upsmon_client=types.SimpleNamespace(read_client=lambda: None))
         read = ns["get_hardware_live_info"]
         self.assertEqual(read()["batteries"][0]["runtime"], 1800)
+        self.assertTrue(read()["batteries"][0]["low"])
         self.supply("internal", "Battery", status="Charging")
         self.assertIsNone(read()["batteries"][0]["runtime"])
         self.supply("internal", "Battery", present=0)
