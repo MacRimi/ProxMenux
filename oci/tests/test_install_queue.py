@@ -25,11 +25,13 @@ class InstallQueueTests(unittest.TestCase):
         self.events = []
         self.inventory = self.replace(inventory, 'installation_inventory', return_value=(set(), set()))
         self.replace(inventory, 'installing', side_effect=lambda key: nullcontext())
+        self.replace(oci_instances, 'cluster_vmids', return_value=set())
         self.replace(oci_instances, 'next_free', return_value=101)
         self.replace(oci_instances, 'held_vmids', return_value={102})
         self.replace(oci_instances, 'guest_exists', return_value=False)
         self.replace(queue, 'checked_vmid', side_effect=lambda value: value)
         self.replace(cli, '_host_architecture', return_value='amd64')
+        self.summary = cli._deployment_summary_text
         self.replace(cli, '_deployment_summary_text', return_value="summary")
         self.executor = cli._execute_template
         self.install = self.replace(cli, '_execute_template', side_effect=self.execute)
@@ -239,8 +241,83 @@ class InstallQueueTests(unittest.TestCase):
         self.assertEqual(self.events, [('plan', n) for n in names] +
                          [('run', n, v) for n, v in zip(names, [101, 103, 104, 105])])
 
+    def test_stack_modes_only_allow_custom_for_native_grouped_recipes(self):
+        for slug in ("immich", "nextcloud-stack", "paperless-ngx", "tandoor", "umami"):
+            with self.subTest(slug=slug):
+                template = self.catalog.compose(slug)
+                self.assertEqual(queue.modes(template), ["custom"])
+                template["proxmox"]["defaults"]["unprivileged"] = False
+                self.assertEqual(queue.modes(template), [])
+        self.assertEqual(queue.modes(self.catalog.compose("suite-arr")), [])
+        for key in ("custom_compose_stack", "custom_definition"):
+            template = self.catalog.compose("umami")
+            template["proxmox"][key] = True
+            self.assertEqual(queue.modes(template), [])
+
+    def stack(self, base=None):
+        return {"deployment_kind": "generic-multi-lxc-stack", "base_vmid": base,
+                "services": [{"name": name, "offset": i, "deployment": self.plan({"id": name})}
+                             for i, name in enumerate(("db", "umami"))]}
+
+    def test_auto_stack_skips_held_cluster_and_later_explicit_ids(self):
+        oci_instances.cluster_vmids.return_value = {104}
+        single = dict(self.plan({"id": "single"}), vmid=105)
+        stack = self.stack()
+        dedicated = {"deployment_kind": "tandoor-two-lxc-stack", "base_vmid": None}
+        cli._prepare_template.side_effect = [(self.catalog.compose(key), plan) for key, plan in
+                                             (("umami", stack), ("it-tools", single), ("tandoor", dedicated))]
+        self.install.side_effect = lambda *a, **k: {"vmid": 101}
+        self.assertEqual(queue.run(self.catalog, self.ui,
+                                   "custom:umami,custom:it-tools,custom:tandoor,unattended:homepage"), 0)
+        self.assertEqual(stack["service_vmids"], {"db": 106, "umami": 107})
+        self.assertEqual(dedicated["service_vmids"], {"web_recipes": 108, "db_recipes": 109})
+        self.assertEqual(self.install.call_args.args[2]["vmid"], 101)
+        self.assertEqual([c.args[3] for c in self.install.call_args_list],
+                         ["umami", "it-tools", "tandoor", "homepage"])
+
+    def test_stack_collision_reprompts_only_conflicting_item(self):
+        first = self.catalog.compose("umami")
+        second = self.catalog.compose("tandoor")
+        answers = [(first, self.stack(200)),
+                   (second, {"deployment_kind": "tandoor-two-lxc-stack", "base_vmid": 201}),
+                   (second, {"deployment_kind": "tandoor-two-lxc-stack",
+                             "service_vmids": {"web_recipes": 310, "db_recipes": 202}})]
+        cli._prepare_template.side_effect = answers
+        self.ui.review.return_value = False
+        with self.assertRaises(queue.UserCancelled):
+            queue.run(self.catalog, self.ui, "custom:umami,custom:tandoor")
+        self.ui.message.assert_called_once()
+        self.assertEqual(answers[0][1]["service_vmids"], {"db": 200, "umami": 201})
+        summary = self.summary(second, answers[2][1])
+        self.assertIn("web_recipes: CT 310", summary)
+        self.assertIn("db_recipes: CT 202", summary)
+        self.assertNotIn("base+", summary)
+        self.install.assert_not_called()
+
+    def test_late_claim_of_one_member_stops_the_stack_and_following_items(self):
+        cli._prepare_template.side_effect = [(self.catalog.compose("umami"), self.stack(200))]
+        def claimed(value):
+            if value == 201:
+                raise InstallError("claimed")
+            return value
+        queue.checked_vmid.side_effect = claimed
+        with self.assertRaisesRegex(InstallError, "claimed"):
+            queue.run(self.catalog, self.ui, "custom:umami,unattended:it-tools")
+        self.ui.review.assert_called_once()
+        self.install.assert_not_called()
+
+    def test_unsafe_stack_member_aborts_before_any_write(self):
+        for key, value in (("unprivileged", False), ("relaxation_acknowledged", True)):
+            stack = self.stack()
+            stack["services"][1]["deployment"]["security"][key] = value
+            cli._prepare_template.side_effect = [(self.catalog.compose("umami"), stack)]
+            with self.assertRaises(InstallError):
+                queue.run(self.catalog, self.ui, "custom:umami")
+        self.ui.review.assert_not_called()
+        self.install.assert_not_called()
+
     def test_invalid_stacks_privileged_duplicates_and_gateway(self):
-        for value in ('custom:it-tools,unattended:it-tools', 'custom:immich', 'custom:tailscale-gateway',
+        for value in ('custom:it-tools,unattended:it-tools', 'unattended:immich', 'custom:tailscale-gateway',
                       'custom:netdata', 'custom:../etc', 'unattended:it-tools,', 'default:it-tools',
                       ','.join(['custom:it-tools']*51)):
             with self.subTest(value=value), self.assertRaises(InstallError):

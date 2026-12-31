@@ -392,6 +392,8 @@ jobs:
           python-version: '3.13'
       - name: Install OCI test dependencies
         run: python3 -m pip install -r oci/requirements.txt
+      - name: Run OCI installation queue regressions
+        run: python3 -m unittest discover -s oci/tests -p test_install_queue.py -v
       - name: Run watchdog identity and lifecycle regressions
         env:
           PYTHONDONTWRITEBYTECODE: '1'

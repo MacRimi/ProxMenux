@@ -137,6 +137,14 @@ tags: media;oci;proxmenux
 
 An application made of several images is one entry of the catalog and one installation. It creates one LXC per service on a private bridge, with fixed addresses and the names the services use to find each other, and starts them in order.
 
+In the Monitor catalog, **Install later → Custom installation** accepts unprivileged
+catalog stacks as one queue entry. Complete each wizard, then review the VMID for
+every service before starting the batch. Explicit choices take priority over
+automatic blocks. If a VMID is taken after review, the queue stops before
+installing that stack. Check the queue and choose free IDs on retry.
+Stacks require interactive settings, so unattended installation is unavailable.
+Suite Arr installs independent applications and stays outside the queue.
+
 ## Update, modify, recreate and remove
 
 The OCI menu has a **Check for updates** entry. Checking changes that same
