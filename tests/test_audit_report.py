@@ -669,6 +669,13 @@ esac
             rule = drop / "demo"
             rule.write_text("private ALL=(ALL) NOPASSWD: ALL\n")
             self.assertEqual(run(), "1\n1\n")
+            # In sudoers "#" followed by digits is a numeric ID.
+            for text, found in (("#1000 ALL=(ALL) NOPASSWD: ALL", 1), ("%#100 ALL=(ALL:ALL) NOPASSWD:ALL", 1),
+                                ("bob ALL=(#0) NOPASSWD: ALL", 1), ("# 1000 ALL=(ALL) NOPASSWD: ALL", 0),
+                                ("bob ALL=(ALL) ALL # NOPASSWD: ALL", 0)):
+                rule.write_text(text + "\n")
+                self.assertEqual(run(), f"1\n{found}\n", text)
+            rule.write_text("private ALL=(ALL) NOPASSWD: ALL\n")
             keys.unlink()
             keys.symlink_to(rule)
             self.assertEqual(run(), "?\n1\n")

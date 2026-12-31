@@ -784,7 +784,7 @@ my $sudo = eval {
     my $matched = 0;
     for my $file (@files) {
         my $data = content($file);
-        $matched = 1 if $data =~ /^[^#\n]*\bNOPASSWD[ \t]*:/m;
+        $matched = 1 if $data =~ /^(?:[^#\n]|#-?\d)*\bNOPASSWD[ \t]*:/m;
     }
     $matched;
 };
