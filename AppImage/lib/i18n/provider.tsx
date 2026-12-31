@@ -112,7 +112,7 @@ export function useT() {
 
 const countRules = new Map<LanguageCode, Intl.PluralRules>()
 
-function selectCountKey(
+export function selectCountKey(
   language: LanguageCode,
   count: number,
   keys: { one: string; few: string; other: string; base?: string },
