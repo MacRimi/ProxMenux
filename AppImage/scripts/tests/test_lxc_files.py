@@ -336,17 +336,46 @@ class GuestIdentity(unittest.TestCase):
             self.assertRaises(files.Unavailable, files.preview, 301)
             probe.assert_not_called()
 
-    @unittest.skipUnless(Path("/proc/self/stat").is_file(), "Linux procfs")
-    def test_a_config_change_invalidates_an_earlier_listing(self):
-        with tempfile.TemporaryDirectory() as tmp, patch.object(files, "_CONFIG", Path(tmp)), \
-                patch.object(files.guest_exec, "status", return_value=(True, str(os.getpid()))), \
+    def test_a_config_change_or_reused_pid_invalidates_an_earlier_listing(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        config, stat = root / "301.conf", root / "stat"
+        # The test runner itself can be PID 1. Give the CT its own init
+        # identity, including the start time in field 22 of /proc/PID/stat.
+        original = "hostname: original\n"
+        config.write_text(original, encoding="utf-8")
+        prefix = "42 (init) S " + "0 " * 18
+        stat.write_text(prefix + "100\n")
+        with patch.object(files, "_CONFIG", root), \
+                patch.object(files, "Path", side_effect={"/proc/42/stat": stat}.__getitem__), \
+                patch.object(files.guest_exec, "status", return_value=(True, "42")) as status, \
                 patch.object(files, "bounded_run", return_value="/etc/hosts\n") as probe:
-            config = Path(tmp) / "301.conf"
-            config.write_text("hostname: original\n", encoding="utf-8")
             instance = files.preview(301)["instance"]
             config.write_text("hostname: replacement\n", encoding="utf-8")
             self.assertRaises(files.Unavailable, files.preview, 301, "hosts", instance)
+            config.write_text(original, encoding="utf-8")
+            stat.write_text(prefix + "200\n")
+            self.assertRaises(files.Unavailable, files.preview, 301, "hosts", instance)
+            status.return_value = (True, "1")
+            self.assertRaises(files.Unavailable, files.preview, 301)
             probe.assert_called_once()
+
+            status.return_value = (True, "42")
+            current = files.preview(301)["instance"]
+            self.assertNotEqual(current, instance)
+            probe.return_value = "updated\n"
+            self.assertEqual(files.preview(301, "hosts", current)["text"], "updated")
+
+    @unittest.skipUnless(Path("/proc/self/stat").is_file(), "Linux procfs")
+    def test_live_process_identity_survives_listing_and_reading(self):
+        # Retain coverage of the real procfs format with our own child.
+        with tempfile.TemporaryDirectory() as tmp, patch.object(files, "_CONFIG", Path(tmp)), \
+                subprocess.Popen([sys.executable, "-IB", "-c", "import sys; sys.stdin.read()"],
+                                 stdin=subprocess.PIPE) as child, \
+                patch.object(files.guest_exec, "status", return_value=(True, str(child.pid))), \
+                patch.object(files, "bounded_run", side_effect=["/etc/hosts\n", "current\n"]):
+            (Path(tmp) / "301.conf").write_text("hostname: sample\n", encoding="utf-8")
+            instance = files.preview(301)["instance"]
+            self.assertEqual(files.preview(301, "hosts", instance)["text"], "current")
 
 
 class FixedCommands(unittest.TestCase):
