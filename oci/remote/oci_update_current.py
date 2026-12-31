@@ -401,7 +401,7 @@ def backup_native_settings(vmid, storage):
         import oci_keep_backup
         oci_keep_backup.validate(storage)
         transaction.run('vzdump', str(vmid), '--storage', storage, '--mode', 'snapshot',
-                        '--compress', 'zstd', '--notes-template',
+                        '--lockwait', '30', '--compress', 'zstd', '--notes-template',
                         'ProxMenux OCI: before modifying container settings')
 
 

@@ -800,6 +800,7 @@ class StartAtBootTests(unittest.TestCase):
         self.assertTrue(transaction.as_found(state,b'arch: amd64\nmemory: 512\n[snap]\nonboot: 1\n'))
         self.assertFalse(transaction.as_found(state,b'arch: amd64\nonboot: 0\nmemory: 1024\n[snap]\nonboot: 1\n'))
         self.assertFalse(transaction.as_found(state,b'arch: amd64\nonboot: 1\nmemory: 512\n[snap]\nonboot: 0\n'))
+        self.assertFalse(transaction.as_found({**state,'container_removed':True},before))
         self.assertFalse(transaction.as_found({'before_config':before.decode()},
                                               b'arch: amd64\nonboot: 0\nmemory: 512\n[snap]\nonboot: 1\n'))
 

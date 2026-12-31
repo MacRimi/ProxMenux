@@ -18,7 +18,6 @@ import os
 from pathlib import Path
 import re
 import shlex
-import shutil
 import socket
 import subprocess
 import stat
@@ -57,6 +56,7 @@ import oci_uncaught_log as uncaught_log
 import oci_zfs_recovery as zfs_recovery
 import oci_runtime
 from oci_runtime import creatable_archive, USER_DATABASES
+import oci_copy_progress as copy_progress
 import oci_ui
 from oci_ui import translate, msg_info, msg_ok, msg_warn, msg_error, msg_info2
 import oci_mount_lock
@@ -347,8 +347,7 @@ def recover_failed_update(root, journal):
 
 def fit(text):
     """A step line that is rewritten in place must not wrap."""
-    width = max(shutil.get_terminal_size((80, 24)).columns - 8, 30)
-    return text if len(text) <= width else text[:width - 1] + '…'
+    return oci_ui.fit(text)
 
 
 def run(*args):
@@ -364,9 +363,14 @@ def run(*args):
     # traversal directories must not inherit a caller's restrictive umask.
     pve_creation = (args[:2] in (('pct', 'create'), ('pct', 'restore'))
                     or args[0] == 'vzdump')
+    umask = 0o022 if pve_creation else -1
+    copies = copy_progress.copies_data(args)
     try:
-        result = subprocess.run(args, capture_output=True, timeout=1800, close_fds=True,
-                                umask=0o022 if pve_creation else -1)
+        if copies and oci_ui.live():
+            result = copy_progress.run(args, data_to_archive, umask)
+        else:
+            result = subprocess.run(args, capture_output=True, timeout=None if copies else 1800,
+                                    close_fds=True, umask=umask)
     except subprocess.TimeoutExpired:
         log('  timeout')
         raise
@@ -407,8 +411,10 @@ def verified_backup(vmid, directory, compression, unidentified, show=False):
     operation gives up."""
     suffix = 'zst' if compression == 'zstd' else 'gz'
     for attempt in (1, 2):
+        # The application is stopped: another backup of the host is waited for
+        # half an hour, not the three of Proxmox.
         run('vzdump', str(vmid), '--mode', 'stop', '--compress', compression,
-            '--dumpdir', str(directory), '--tmpdir', '/var/tmp')
+            '--dumpdir', str(directory), '--tmpdir', '/var/tmp', '--lockwait', '30')
         backups = list(directory.glob(f'vzdump-lxc-*.tar.{suffix}'))
         if len(backups) != 1:
             raise ValueError(unidentified)
@@ -1130,7 +1136,11 @@ def with_recorded_start_at_boot(config, record):
 def as_found(state, config):
     """Whether the container is as the operation found it, but for the start
     at boot the operation turns off while the data of the container is moved
-    aside. Snapshots taken or removed meanwhile change no setting."""
+    aside. Snapshots taken or removed meanwhile change no setting. Once the
+    container is removed, the new one may have the very same settings: its
+    disks can take the names of the previous ones."""
+    if state.get('container_removed'):
+        return False
     before = without_latest_snapshot(state['before_config'].encode())
     config = without_latest_snapshot(config)
     if config == before:
@@ -3077,7 +3087,33 @@ def volumes_in_use(vmid):
             continue
         match = re.fullmatch(r'([0-9.]+)([KMGTP]?)', fields[3]) if len(fields) > 3 else None
         used[fields[0]] = int(float(match.group(1)) * units[match.group(2)]) if match else None
+    _last_use[int(vmid)] = used
     return used
+
+
+# The last measure of each container: every operation takes one before the stop.
+_last_use = {}
+
+
+def data_to_archive(vmid):
+    """The data a backup of a container is about to read, to show how far it
+    is; 0 when it was not measured. Nothing is mounted to know it."""
+    used, total = _last_use.get(int(vmid)) or {}, 0
+    try:
+        cfg = parse_config(run('pct', 'config', str(vmid)))
+        for key, size in used.items():
+            volume, *options = cfg.get(key, '').split(',')
+            if not size or key != 'rootfs' and 'backup=1' not in options:
+                continue
+            if re.fullmatch(r'[^:/]+:(?:basevol-[^/]+/)?subvol-[^/]+', volume):
+                # ZFS reports the compressed size, and the backup reads it whole.
+                path = run('pvesm', 'path', volume).decode().strip()
+                size = max(size, int(run('zfs', 'get', '-Hp', '-o', 'value', 'logicalreferenced', path)))
+            total += size
+    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
+        log(f'size of the backup not known: {error}')
+        return 0
+    return total
 
 
 def storages_free():
@@ -3625,6 +3661,7 @@ def apply(root, vmid, archive, operation, proposal=None, registry_digest=None, i
     if state.get('protected'):
         run('pct', 'set', str(vmid), '--delete', 'protection')
     run('pct', 'destroy', str(vmid))
+    state['container_removed'] = True
     checkpoint(journal, state, 'installing-candidate')
     if show:
         progress = translate('Installing the new image:') if update else translate('Recreating the container:')

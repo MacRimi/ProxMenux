@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
+import shutil
 import sys
 import threading
 
@@ -23,6 +24,7 @@ FRAMES = ("⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏")
 _language: str | None = None
 _cache: dict[str, str] | None = None
 _spinner: tuple[threading.Thread, threading.Event] | None = None
+_step: str | None = None
 
 
 def _load_language() -> str:
@@ -83,11 +85,39 @@ def stop_spinner() -> None:
     _write("\033[?25h")
 
 
+def live() -> bool:
+    """Whether a line can be rewritten in place: a person is looking at it."""
+    return sys.stdout.isatty() or os.environ.get("OCI_SPINNER") == "1"
+
+
+def fit(text: str, end: str = "") -> str:
+    """A line rewritten in place must not wrap: a long text is what is cut,
+    never its end. The terminal may be resized meanwhile, and a program that
+    writes to a log is told by its front end which terminal shows it."""
+    columns = 0
+    try:
+        terminal = os.open(os.environ["OCI_TERMINAL"], os.O_RDONLY | os.O_NOCTTY | os.O_NONBLOCK)
+        try:
+            columns = os.get_terminal_size(terminal).columns
+        finally:
+            os.close(terminal)
+    except (KeyError, OSError, ValueError):
+        pass
+    room = max((columns or shutil.get_terminal_size((80, 24)).columns) - 8, 30) - len(end)
+    return (text if len(text) <= room else text[:room - 1] + "…") + end
+
+
+def current_step() -> str | None:
+    """The step msg_info announced that has not ended yet."""
+    return _step
+
+
 def msg_info(text: str) -> None:
-    global _spinner
+    global _spinner, _step
     stop_spinner()
+    _step = text
     _write(f"\r\033[K{TAB}{MG}-{text}{CL}")
-    if sys.stdout.isatty() or os.environ.get("OCI_SPINNER") == "1":
+    if live():
         stop = threading.Event()
         thread = threading.Thread(target=_spin, args=(stop,), daemon=True)
         _spinner = (thread, stop)
@@ -96,13 +126,20 @@ def msg_info(text: str) -> None:
         _write("\n")
 
 
+def msg_step(text: str) -> None:
+    """Rewrite the line of the current step, which keeps its spinner."""
+    _write(f"\r\033[K{TAB}{MG}-{text}{CL}")
+
+
 def msg_progress(text: str) -> None:
     stop_spinner()
     _write(f"\r\033[K{TAB}{MG}-{text}{CL}")
 
 
 def msg_ok(text: str) -> None:
+    global _step
     stop_spinner()
+    _step = None
     _write(f"\r\033[K{TAB}{GN}✓ {CL}{GN}{text}{CL}\n")
 
 
@@ -112,7 +149,9 @@ def msg_warn(text: str) -> None:
 
 
 def msg_error(text: str) -> None:
+    global _step
     stop_spinner()
+    _step = None
     _write(f"\r\033[K{TAB}{RD}[ERROR] {text}{CL}\n")
 
 

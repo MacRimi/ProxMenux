@@ -147,7 +147,7 @@
           }
         },
         {
-          "p": "Antes de parar seja o que for, a operação verifica o espaço necessário para o backup: os dados utilizados nos volumes incluídos, mais uma margem. A cópia é salva junto ao registro da aplicação, no disco de sistema do host. Se não houver espaço suficiente, o menu pede outro armazenamento do host que aceite backups. A cópia é criada aí e eliminada no fim da operação. A escolha fica salva para essa aplicação, incluindo as atualizações agendadas. Se nenhum armazenamento tiver espaço suficiente, a operação é recusada e a aplicação fica como estava. O espaço necessário para a nova imagem também é verificado antes do download."
+          "p": "Antes de parar seja o que for, a operação verifica o espaço necessário para o backup: os dados utilizados nos volumes incluídos, mais uma margem. A cópia é salva junto ao registro da aplicação, no disco de sistema do host. Se não houver espaço suficiente, o menu pede outro armazenamento do host que aceite backups. A cópia é criada aí e eliminada no fim da operação. A escolha fica salva para essa aplicação, incluindo as atualizações agendadas. Se nenhum armazenamento tiver espaço suficiente, a operação é recusada e a aplicação fica como estava. O espaço necessário para a nova imagem também é verificado antes do download. Enquanto o backup é criado, verificado ou restaurado, a etapa mostra a percentagem. Estas etapas não têm limite de tempo."
         }
       ]
     },

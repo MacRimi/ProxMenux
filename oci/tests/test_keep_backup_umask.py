@@ -20,7 +20,7 @@ class KeptBackupPermissions(unittest.TestCase):
                 from pathlib import Path
                 import sys
                 assert sys.argv[1:] == ['4242', '--storage', 'pbs-fixture', '--mode',
-                    'snapshot', '--compress', 'zstd', '--notes-template',
+                    'snapshot', '--lockwait', '30', '--compress', 'zstd', '--notes-template',
                     'ProxMenux OCI: before the image update']
                 root = Path(os.environ['BACKUP_FIXTURE'])
                 (root / 'pve-tmp').mkdir()
