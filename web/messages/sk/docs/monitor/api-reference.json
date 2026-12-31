@@ -385,6 +385,16 @@
         "use": "Len pre prihlásených správcov. Získajte token inštancie z hostiteľa a použite ho v <code>?key=journal&instance=TOKEN</code> na čítanie denníka VM s Linuxom cez hosťovského agenta QEMU."
       },
       {
+        "endpoint": "/api/lxc/<vmid>/files",
+        "method": "GET",
+        "use": "Len pre prihlásených správcov. Vráti zoznam podporovaných súborov v spustenom lokálnom LXC a token <code>instance</code>. Pomocou <code>?key=KEY&instance=TOKEN</code> zobrazíte náhľad súboru zo zoznamu. Po reštarte LXC obnovte zoznam."
+      },
+      {
+        "endpoint": "/api/lxc/<vmid>/log-files",
+        "method": "POST",
+        "use": "Prístup iba na čítanie pre prihlásených správcov. Vyžaduje sa spustený neprivilegovaný LXC bez OCI s nainštalovaným jazykom Python 3. Odošlite <code>instance</code>, <code>action</code> a <code>path</code> vo formáte JSON. Začnite akciou <code>list</code> v adresári <code>/var/log</code>. Akcia <code>read</code> vráti najviac 200 riadkov z posledných 64 KiB bežného súboru <code>.log</code> v kódovaní UTF-8. Odkazy a samostatné body pripojenia sú vylúčené."
+      },
+      {
         "endpoint": "/api/vms/<vmid>/logs",
         "method": "GET",
         "use": "Protokoly nedávnych úloh tohto hosťa."

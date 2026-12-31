@@ -25,6 +25,8 @@ const failedInterceptions = []
 const canceledRequests = new Set()
 const lxcRequests = []
 const fileReads = []
+const serviceLogs = []
+let logFailure = 0
 const configRequests = []
 let folderState = "initial"
 const vmJournalReads = []
@@ -286,6 +288,23 @@ async function respond({ requestId, request }) {
     assert.equal(data.revision, "original")
     assert.equal(data.text, "updated\n")
     return reply(200, JSON.stringify({ text: data.text, revision: "new", backup: "/root/pmx-demo.bak" }), "application/json")
+  }
+  if (url.origin === origin && url.pathname === "/api/lxc/100/log-files") {
+    assert.equal(request.method, "POST")
+    assert.equal(url.search, "")
+    const data = JSON.parse(request.postData)
+    const { action, path } = data
+    assert.deepEqual(data, { action, path, instance: "fixture" })
+    serviceLogs.push(path)
+    if (logFailure) return reply(logFailure, '{"error":"private detail"}', "application/json")
+    if (action === "list") {
+      assert.ok(["/var/log", "/var/log/web"].includes(path))
+      const entries = path === "/var/log" ? [{ name: "web", directory: true }] : [{ name: "error.log", directory: false }]
+      return reply(200, JSON.stringify({ entries }), "application/json")
+    }
+    assert.equal(action, "read")
+    assert.equal(path, "/var/log/web/error.log")
+    return reply(200, JSON.stringify({ text: "INFO other\nERROR <b>literal</b>" }), "application/json")
   }
   if (url.origin === origin && url.pathname === "/api/lxc/100/files") {
     assert.equal(request.method, "GET")
@@ -1019,6 +1038,7 @@ async function verifyVmJournal() {
   assert.deepEqual(vmJournalReads, [])
   await openGuestDetailTab("VM journal")
   await waitFor(`Boolean(${button("journalctl")})`)
+  assert.equal(await evaluate(`Boolean(${button("Browse /var/log")})`), false)
   assert.deepEqual(vmJournalReads, [null])
   await click(button("journalctl"))
   const journal = labelled("journalctl")
@@ -1038,6 +1058,50 @@ async function verifyVmJournal() {
   await send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 })
   await waitFor(`!${firewallDialog}`)
   console.log("VM journal: opt-in, escaped read-only preview, stale data cleared on follow failure")
+}
+
+async function verifyServiceLogs(trigger, captureDownload) {
+  const folder = labelled("/var/log/web")
+  const entry = 'document.querySelector(\'button[aria-label="/var/log/web/error.log"]\')'
+  const preview = 'document.querySelector(\'[role=region][aria-label="/var/log/web/error.log"]\')'
+  const modal = "Array.from(document.querySelectorAll('[role=dialog]')).at(-1)"
+  const key = (key, code) => send("Input.dispatchKeyEvent", {
+    type: "keyDown", key, code: key, text: key === "Enter" ? "\r" : "", windowsVirtualKeyCode: code,
+  })
+  assert.deepEqual(serviceLogs, [])
+  assert.ok(await evaluate(`Boolean(${trigger})`), "An eligible LXC offers Browse /var/log")
+  await evaluate(`(${trigger}).focus()`)
+  await key("Enter", 13)
+  await waitFor(`Boolean(${folder})`)
+  assert.deepEqual(serviceLogs, ["/var/log"])
+  await click(folder)
+  await waitFor(`Boolean(${entry})`)
+  assert.deepEqual(serviceLogs, ["/var/log", "/var/log/web"])
+  await evaluate(`${entry}.focus()`)
+  await key("Enter", 13)
+  await waitFor(`${preview}?.textContent.includes("INFO other")`)
+  assert.equal(await evaluate(`${preview}.querySelector("b")`), null)
+  assert.equal(await evaluate(`${modal}.textContent.includes("Edit copy")`), false)
+  await click(entry)
+  await waitFor(`!${preview}`)
+  await click(entry)
+  await waitFor(`Boolean(${preview})`)
+  await evaluate(`${modal}.querySelector('[aria-label="Filter lines"]').focus()`)
+  await send("Input.insertText", {text: "ERROR"})
+  await waitFor(`${preview}.children.length === 1`)
+  await captureDownload()
+  await click(`${modal}.querySelector('[aria-label="Download visible lines"]')`)
+  await waitFor('typeof window.previewText === "string"')
+  assert.equal(await evaluate("window.previewText"), "ERROR <b>literal</b>")
+  logFailure = 409
+  await click(`[...${modal}.querySelectorAll('button')].find(el => el.textContent.trim() === 'Follow')`)
+  await waitFor(`${modal}.textContent.includes("Preview unavailable")`)
+  assert.equal(await evaluate(`Boolean(${preview}) || /private detail|literal|Download visible lines/.test(${modal}.textContent)`), false)
+  logFailure = 0
+  await key("Escape", 27)
+  await waitFor(`document.querySelectorAll('[role=dialog]').length === 1 && !${entry}`)
+  assert.ok(await evaluate(`document.activeElement === ${trigger}`))
+  console.log("LXC service logs: on demand, keyboard, deselect, filtered download and no stale follow data")
 }
 
 async function verifyFilePreview() {
@@ -1353,6 +1417,7 @@ async function verifyFilePreview() {
   await waitFor(`Boolean(${button("example/")})`)
   await click(button("Browse /etc"))
   assert.deepEqual(configRequests, ["list", "list", "read", "save", "save", "read", "read", "save", "list"])
+  await verifyServiceLogs(button("Browse /var/log"), captureDownload)
   console.log("LXC config: browse and back, unchanged, cancel, save, backup, conflict and discard")
   assert.deepEqual(fileReads, [null, "os"])
   assert.equal(await evaluate(`${folder("/var")}.parentElement.open`), false)
@@ -1506,6 +1571,22 @@ async function verifyFilesPage() {
   await click(`${options}[1]`)
   await waitFor(`Boolean(${button("Browse /etc")})`)
   assert.deepEqual(fileReads.slice(before), [null])
+  await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true })
+  logFailure = 403
+  await tap(button("Browse /var/log"))
+  await waitFor('document.body.innerText.includes("Preview unavailable")')
+  assert.equal(await evaluate('document.body.innerText.includes("private detail")'), false)
+  logFailure = 0
+  await click(labelled("Refresh /var/log"))
+  await waitFor(`Boolean(${labelled("/var/log/web")})`)
+  await tap(labelled("/var/log/web"))
+  await waitFor(`Boolean(${labelled("/var/log/web/error.log")})`)
+  await tap(labelled("/var/log/web/error.log"))
+  await waitFor('document.body.innerText.includes("INFO other")')
+  assert.ok(await evaluate("document.querySelector('[role=dialog]').scrollWidth <= 390"))
+  await escape()
+  await waitFor("!document.querySelector('[role=dialog]') && !document.body.innerText.includes('INFO other')")
+  await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 960, deviceScaleFactor: 1, mobile: false })
   for (const item of ["Browse /etc", "example/", "app.conf"]) {
     await waitFor(`Boolean(${button(item)})`)
     await click(button(item))

@@ -385,6 +385,16 @@
         "use": "Nur für angemeldete Administratoren. Rufen Sie das Instanz-Token vom Host ab und verwenden Sie es in <code>?key=journal&instance=TOKEN</code>, um das Journal der Linux-VM über den QEMU-Gastagenten zu lesen."
       },
       {
+        "endpoint": "/api/lxc/<vmid>/files",
+        "method": "GET",
+        "use": "Nur für angemeldete Administratoren. Listet die unterstützten Dateien eines laufenden lokalen LXC auf und gibt <code>instance</code> zurück. Mit <code>?key=KEY&instance=TOKEN</code> öffnen Sie die Vorschau einer aufgelisteten Datei. Aktualisieren Sie die Liste nach einem Neustart."
+      },
+      {
+        "endpoint": "/api/lxc/<vmid>/log-files",
+        "method": "POST",
+        "use": "Nur Lesezugriff für angemeldete Administratoren. Erfordert einen laufenden, unprivilegierten LXC mit Python 3 ohne OCI. Senden Sie <code>instance</code>, <code>action</code> und <code>path</code> als JSON. Beginnen Sie mit <code>list</code> in <code>/var/log</code>. Mit <code>read</code> lesen Sie bis zu 200 Zeilen aus den letzten 64 KiB einer regulären <code>.log</code>-Datei in UTF-8. Verknüpfungen und separate Einhängepunkte sind ausgeschlossen."
+      },
+      {
         "endpoint": "/api/vms/<vmid>/logs",
         "method": "GET",
         "use": "Aktuelle Task-Protokolle dieses Gastes."

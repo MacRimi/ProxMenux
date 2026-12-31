@@ -1545,6 +1545,8 @@
       "next": "Risultato successivo",
       "editCopy": "Modifica copia",
       "browse": "Esplora /etc",
+      "browseLogs": "Esplora /var/log",
+      "logHint": "File .log in sola lettura. Fino alle ultime 200 righe di ogni file, per un massimo di 64 KiB.",
       "history": "Versioni precedenti",
       "historyHint": "Scegli uno degli ultimi 10 backup associati al file per confrontarlo. Il file viene sostituito solo al salvataggio. I vecchi backup senza percorso non sono elencati.",
       "configHint": "Solo LXC non privilegiati con Python 3. File UTF-8 completi fino a 64 KiB (.conf, .cfg, .ini, .toml). Ogni salvataggio crea un backup in /root senza riavviare i servizi.",

@@ -385,6 +385,16 @@
         "use": "Endast för inloggade administratörer. Hämta instansens token från värden och använd den i <code>?key=journal&instance=TOKEN</code> för att läsa Linux-VM:ens journal via QEMU:s gästagent."
       },
       {
+        "endpoint": "/api/lxc/<vmid>/files",
+        "method": "GET",
+        "use": "Endast för inloggade administratörer. Listar de filer som stöds i en lokal LXC-container som körs och returnerar <code>instance</code>. Använd <code>?key=KEY&instance=TOKEN</code> för att förhandsvisa en fil i listan. Uppdatera listan när containern har startats om."
+      },
+      {
+        "endpoint": "/api/lxc/<vmid>/log-files",
+        "method": "POST",
+        "use": "Endast läsåtkomst för inloggade administratörer. Kräver en oprivilegierad LXC-container som körs med Python 3 installerat och inte använder OCI. Skicka <code>instance</code>, <code>action</code> och <code>path</code> som JSON. Börja med <code>list</code> i <code>/var/log</code>. Använd <code>read</code> på en vanlig <code>.log</code>-fil i UTF-8 för att läsa upp till 200 rader ur filens sista 64 KiB. Länkar och separata monteringspunkter ingår inte."
+      },
+      {
         "endpoint": "/api/vms/<vmid>/logs",
         "method": "GET",
         "use": "Loggar för gästens senaste uppgifter."

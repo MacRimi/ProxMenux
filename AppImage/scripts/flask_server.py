@@ -16666,6 +16666,16 @@ def api_lxc_files(vmid):
 @app.route('/api/lxc/<int:vmid>/config-files', methods=['POST'])
 @require_admin_scope
 def api_lxc_config_files(vmid):
+    return _lxc_file_request(vmid, logs=False)
+
+
+@app.route('/api/lxc/<int:vmid>/log-files', methods=['POST'])
+@require_admin_scope
+def api_lxc_log_files(vmid):
+    return _lxc_file_request(vmid, logs=True)
+
+
+def _lxc_file_request(vmid, *, logs):
     """Use a JSON body for paths and drafts so neither appears in access URLs."""
     import access_log
     import lxc_files
@@ -16677,14 +16687,14 @@ def api_lxc_config_files(vmid):
         return jsonify(error="Invalid file request"), 400
     data = request.get_json(silent=True)
     try:
-        response = jsonify(lxc_files.config_file(vmid, data))
+        response = jsonify(lxc_files.log_file(vmid, data) if logs else lxc_files.config_file(vmid, data))
     except ValueError:
         response = jsonify(error="Invalid file request")
         response.status_code = 400
     except lxc_files.Unavailable:
         response = jsonify(error="Check the file and reopen the directory")
         response.status_code = 409
-    if isinstance(data, dict) and data.get('action') == 'save':
+    if not logs and isinstance(data, dict) and data.get('action') == 'save':
         access_log.record('lxc_config_save', actor=actor, target=str(vmid), ok=response.status_code == 200)
     response.headers['Cache-Control'] = 'no-store'
     return response

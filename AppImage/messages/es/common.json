@@ -1698,6 +1698,8 @@
       "next": "Coincidencia siguiente",
       "editCopy": "Editar copia",
       "browse": "Explorar /etc",
+      "browseLogs": "Explorar /var/log",
+      "logHint": "Archivos .log de solo lectura. Hasta las últimas 200 líneas de cada archivo, con un límite de 64 KiB.",
       "history": "Versiones anteriores",
       "historyHint": "Elige uno de los últimos 10 backups vinculados a este archivo para compararlo. El archivo solo se sustituye al guardar. Se omiten los backups antiguos sin ruta.",
       "configHint": "Solo para LXC sin privilegios con Python 3. Edita archivos UTF-8 completos de hasta 64 KiB (.conf, .cfg, .ini, .toml). Cada vez que guardes se crea un backup en /root. Los servicios no se reinician.",

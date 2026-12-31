@@ -1545,6 +1545,8 @@
       "next": "Nächster Treffer",
       "editCopy": "Kopie bearbeiten",
       "browse": "/etc durchsuchen",
+      "browseLogs": "/var/log durchsuchen",
+      "logHint": "Nur Lesezugriff auf .log-Dateien. Bis zu 200 Zeilen vom Dateiende, maximal 64 KiB.",
       "history": "Frühere Versionen",
       "historyHint": "Wählen Sie zum Vergleich eine der letzten 10 Sicherungen dieser Datei. Erst beim Speichern wird die Datei ersetzt. Ältere Sicherungen ohne Pfad werden ausgeblendet.",
       "configHint": "Nur für unprivilegierte LXC mit Python 3. Bearbeiten Sie vollständige UTF-8-Dateien bis 64 KiB (.conf, .cfg, .ini, .toml). Beim Speichern wird eine Sicherung in /root angelegt. Dienste werden nicht neu gestartet.",

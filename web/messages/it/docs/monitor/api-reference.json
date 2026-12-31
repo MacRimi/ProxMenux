@@ -385,6 +385,16 @@
         "use": "Solo per amministratori autenticati. Ottieni il token di istanza dall’host e usalo in <code>?key=journal&instance=TOKEN</code> per leggere il registro della VM Linux tramite l’agente guest QEMU."
       },
       {
+        "endpoint": "/api/lxc/<vmid>/files",
+        "method": "GET",
+        "use": "Solo per amministratori autenticati. Elenca i file supportati di un LXC locale in esecuzione e restituisce <code>instance</code>. Usa <code>?key=KEY&instance=TOKEN</code> per visualizzare l’anteprima di un file dell’elenco. Aggiorna l’elenco dopo il riavvio."
+      },
+      {
+        "endpoint": "/api/lxc/<vmid>/log-files",
+        "method": "POST",
+        "use": "Accesso in sola lettura per gli amministratori autenticati. Richiede un LXC non privilegiato in esecuzione, senza OCI e con Python 3. Invia <code>instance</code>, <code>action</code> e <code>path</code> in formato JSON. Inizia con <code>list</code> in <code>/var/log</code>. Usa <code>read</code> su un file ordinario <code>.log</code> in UTF-8 per leggere fino a 200 righe degli ultimi 64 KiB. Sono esclusi i collegamenti e i punti di montaggio separati."
+      },
+      {
         "endpoint": "/api/vms/<vmid>/logs",
         "method": "GET",
         "use": "Log delle attività recenti di questo ospite."

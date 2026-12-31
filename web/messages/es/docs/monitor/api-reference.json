@@ -385,6 +385,16 @@
         "use": "Solo para administradores con sesión iniciada. Obtén el identificador de instancia del host y úsalo en <code>?key=journal&instance=TOKEN</code> para leer el registro de la VM Linux mediante el agente QEMU."
       },
       {
+        "endpoint": "/api/lxc/<vmid>/files",
+        "method": "GET",
+        "use": "Solo para administradores con sesión iniciada. Enumera los archivos compatibles de un LXC local en ejecución y devuelve <code>instance</code>. Usa <code>?key=KEY&instance=TOKEN</code> para ver un archivo de la lista. Actualiza la lista después de reiniciar el LXC."
+      },
+      {
+        "endpoint": "/api/lxc/<vmid>/log-files",
+        "method": "POST",
+        "use": "Solo lectura para administradores con sesión iniciada. Requiere un LXC sin privilegios en ejecución y con Python 3. No admite contenedores OCI. Envía <code>instance</code>, <code>action</code> y <code>path</code> en JSON. Empieza con <code>list</code> en <code>/var/log</code>. Usa <code>read</code> con un archivo <code>.log</code> de texto en UTF-8 para obtener hasta 200 líneas de sus últimos 64 KiB. Se excluyen los enlaces y los montajes independientes."
+      },
+      {
         "endpoint": "/api/vms/<vmid>/logs",
         "method": "GET",
         "use": "Registros de tareas recientes de esa VM o ese LXC."
