@@ -13401,6 +13401,9 @@ def api_backups():
     if 'scope' in request.args:
         if request.args.getlist('scope') != ['guests']:
             return jsonify(error="Invalid backup scope"), 400
+        # A Proxmox Backup Server has no guests of its own to list.
+        if is_pbs_host():
+            return jsonify(scope='guests', backups=[], total=0)
         # The Logs view needs the same identity checks as a single guest.
         # Keep older archives even if a VMID was reused or no longer exists.
         rows = []

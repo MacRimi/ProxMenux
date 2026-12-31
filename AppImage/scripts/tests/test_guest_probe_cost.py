@@ -330,7 +330,7 @@ def backup_functions(run):
     namespace = {"subprocess": SimpleNamespace(run=run, TimeoutExpired=subprocess.TimeoutExpired), "json": json,
                  "datetime": datetime, "format_bytes": lambda size: f"{size} B",
                  "BUILTIN_BACKUP_TYPES": BUILTIN_BACKUP_TYPES, "backup_guest": backup_guest,
-                 "get_proxmox_node_name": lambda: "pve",
+                 "get_proxmox_node_name": lambda: "pve", "is_pbs_host": lambda: False,
                  "pve_mirror": SimpleNamespace(storage_list=lambda: [
                      {"storage": "local", "content": "iso,backup"},
                      {"storage": "pbs", "type": "pbs", "content": ""},
@@ -506,6 +506,11 @@ class BackupInventoryTests(unittest.TestCase):
                 response = self.client.get("/api/backups?scope=" + scope)
                 self.assertEqual(response.status_code, 400)
                 self.assertNotIn("private", response.get_data(as_text=True))
+        self.assertEqual(self.calls, [])
+
+    def test_a_backup_server_has_no_guests_and_is_not_an_incomplete_list(self):
+        self.functions["is_pbs_host"] = lambda: True
+        self.assertEqual(self.guest_archives(), {"scope": "guests", "backups": [], "total": 0})
         self.assertEqual(self.calls, [])
 
     def test_guest_inventory_across_storages_in_one_pass_without_host_files_or_private_metadata(self):
