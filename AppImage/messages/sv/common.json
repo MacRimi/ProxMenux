@@ -7444,6 +7444,7 @@
       "unchanged": "Redan konfigurerad",
       "done": "Ändringen har verifierats",
       "unknown": "Kunde inte verifiera. Kontrollera LXC-status och uppdatera innan du försöker igen.",
+      "bansUnavailable": "LXC utan blockeringsuppgifter",
       "bans": "Blockerade adresser"
     },
     "presentation": {

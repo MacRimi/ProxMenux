@@ -7907,6 +7907,7 @@
       "unchanged": "Already configured",
       "done": "Change verified",
       "unknown": "Unable to verify. Check the LXC status and refresh before retrying.",
+      "bansUnavailable": "LXCs without ban data",
       "bans": "Blocked addresses"
     },
     "presentation": {

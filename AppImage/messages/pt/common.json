@@ -7444,6 +7444,7 @@
       "unchanged": "Já configurado",
       "done": "Alteração verificada",
       "unknown": "Não foi possível verificar. Confirme o estado do LXC e atualize antes de tentar novamente.",
+      "bansUnavailable": "LXC sem dados de bloqueio",
       "bans": "Endereços bloqueados"
     },
     "presentation": {

@@ -7595,6 +7595,7 @@
       "unchanged": "Už nastavené",
       "done": "Zmena overená",
       "unknown": "Overenie zlyhalo. Pred ďalším pokusom skontrolujte stav LXC a obnovte údaje.",
+      "bansUnavailable": "LXC bez údajov o blokovaní",
       "bans": "Blokované adresy"
     },
     "presentation": {

@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
-import { canChangeTools, canInstallFail2ban, Fail2banBatch } from "./fail2ban-batch"
+import { canChangeTools, canInstallFail2ban, BanSummary, Fail2banBatch } from "./fail2ban-batch"
 import { Loader2 } from "lucide-react"
 import { fetchApi } from "../lib/api-config"
 import { useT } from "../lib/i18n/provider"
@@ -123,7 +123,7 @@ export function AuditLxc({ vm, onClose, onRun }: { vm: boolean; onClose: () => v
 }
 
 type ToolAction = "install" | "enable" | "disable" | "scan"
-type Inspection = { writable: boolean; job: string; fail2ban: string; timer: string; lynis?: string; bans: string[] | null }
+type Inspection = { writable: boolean; job: string; fail2ban: string; timer: string; lynis?: string; bans: string[] | null; jails?: { name: string; bans: string[] }[] | null }
 type ToolResult = { result: string } | Inspection
 
 export type { Inspection, ToolResult }
@@ -167,12 +167,6 @@ export function LxcTools({ onClose }: { onClose: () => void }) {
     onResult={(id, row) => setRows(old => ({ ...old, [id]: row }))}
     onClose={() => setBatch(false)} />
 
-  const addresses = new Map<string, string[]>()
-  for (const [id, row] of Object.entries(rows)) {
-    if ("bans" in row) for (const address of row.bans ?? []) {
-      addresses.set(address, [...(addresses.get(address) ?? []), id])
-    }
-  }
   return <Dialog open onOpenChange={open => {
     if (!open && !busy) {
       if (confirm) setConfirm(null)
@@ -226,10 +220,7 @@ export function LxcTools({ onClose }: { onClose: () => void }) {
               </>)}
             </section>
           })}
-        {addresses.size > 0 && <section className="text-sm break-all">
-          <h3 className="font-semibold">{label("bans")}</h3>
-          {Array.from(addresses, ([address, ids]) => <p key={address}>{address} · LXC {ids.join(", ")}</p>)}
-        </section>}
+        {!busy && <BanSummary rows={rows} />}
         <DialogFooter><Button variant="outline" disabled={busy} onClick={onClose}>{t("actions.close")}</Button></DialogFooter>
       </>}
     </DialogContent>
@@ -238,11 +229,7 @@ export function LxcTools({ onClose }: { onClose: () => void }) {
 
 // Only the live tools view receives jail names and addresses. Older Monitor
 // versions return the unique addresses without a breakdown.
-export function Fail2banStatus({ fail2ban, bans, jails }: {
-  fail2ban: string
-  bans: string[] | null
-  jails?: { name: string; bans: string[] }[] | null
-}) {
+export function Fail2banStatus({ fail2ban, bans, jails }: Pick<Inspection, "fail2ban" | "bans" | "jails">) {
   const t = useT()
   const blocked = t("audit.tools.bans")
   const protections = t("securityPage.fail2ban.jails")

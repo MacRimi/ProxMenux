@@ -7444,6 +7444,7 @@
       "unchanged": "Già configurato",
       "done": "Modifica verificata",
       "unknown": "Verifica non riuscita. Controlla lo stato del container LXC e aggiorna prima di riprovare.",
+      "bansUnavailable": "LXC senza dati sui blocchi",
       "bans": "Indirizzi bloccati"
     },
     "presentation": {

@@ -20,6 +20,7 @@ for (const locale of fs.readdirSync(path.join(app, "messages")).filter(n => n.le
     name === "../lib/i18n/provider" ? { useT: () => t } : name.startsWith(".") ? {} : appRequire(name), component)
   const render = (bans, jails) =>
     renderToStaticMarkup(React.createElement(component.Fail2banStatus, { fail2ban: "active", bans, jails }))
+  assert(t("audit.tools.bansUnavailable").trim())
   const blocked = t("audit.tools.bans")
   const protections = t("securityPage.fail2ban.jails")
   const ip = "192.0.2.1"

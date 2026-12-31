@@ -128,6 +128,7 @@ export function Fail2banBatch({ inventory, limit, onResult, onClose }: Props) {
           })}
         </div>
       </fieldset>}
+      {!confirm && !busy && <BanSummary rows={rows} />}
       <DialogFooter className="flex-wrap gap-2">
         <Button variant="outline" disabled={busy} onClick={close}>{t("actions.cancel")}</Button>
         {!confirm && <Button variant="outline" disabled={busy || !selected.length}
@@ -137,4 +138,38 @@ export function Fail2banBatch({ inventory, limit, onResult, onClose }: Props) {
       </DialogFooter>
     </DialogContent>
   </Dialog>
+}
+
+// Use only the latest inspection of each LXC. A missing list is not an
+// empty list, and older Monitors have addresses but no jail breakdown.
+export function BanSummary({ rows }: { rows: Record<number, ToolResult> }) {
+  const t = useT()
+  const addresses = new Map<string, string[]>()
+  const missing: string[] = []
+  const entries = Object.entries(rows)
+  if (!entries.length) return null
+  for (const [id, row] of entries) {
+    if (!("bans" in row) || !row.bans) {
+      missing.push(id)
+      continue
+    }
+    const jails = new Map<string, string[]>()
+    for (const jail of row.jails ?? []) {
+      for (const ip of jail.bans) jails.set(ip, [...(jails.get(ip) ?? []), jail.name])
+    }
+    for (const ip of row.bans) {
+      const names = jails.get(ip)
+      const source = names ? `LXC ${id} (${names.join(", ")})` : `LXC ${id}`
+      addresses.set(ip, [...(addresses.get(ip) ?? []), source])
+    }
+  }
+  return <section className="min-w-0 space-y-1 break-all text-sm">
+    <h3 className="font-semibold">{t("audit.tools.bans")} · {missing.length === entries.length ? "—" : addresses.size}</h3>
+    {!!missing.length && <p className="text-muted-foreground">{t("audit.tools.bansUnavailable")} · {missing.join(", ")}</p>}
+    {!!addresses.size && <ul className="max-h-40 space-y-1 overflow-y-auto">
+      {Array.from(addresses, ([address, sources]) => <li key={address}>
+        <strong>{address}</strong> · {sources.join(" · ")}
+      </li>)}
+    </ul>}
+  </section>
 }
