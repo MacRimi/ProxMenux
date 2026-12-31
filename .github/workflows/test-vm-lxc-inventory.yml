@@ -10,6 +10,7 @@ on:
       - 'AppImage/components/virtual-machines.tsx'
       - 'AppImage/components/oci-pipeline-status.tsx'
       - 'AppImage/components/guest-backup-list.tsx'
+      - 'AppImage/components/host-backup.tsx'
       - 'AppImage/lib/guest-backup-archives.ts'
       - 'AppImage/components/guest-journals.tsx'
       - 'AppImage/components/lxc-files-panel.tsx'
