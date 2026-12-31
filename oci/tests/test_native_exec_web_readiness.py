@@ -4,6 +4,7 @@ from pathlib import Path
 import sys
 import threading
 import unittest
+from types import SimpleNamespace
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'remote'))
@@ -35,7 +36,9 @@ class NativeExecWebReadinessTests(unittest.TestCase):
         thread.start()
         adapter = self.adapter(f'http://127.0.0.1:{server.server_port}/')
         probes = []
+        # Only the adapter uses this clock. subprocess waits for real curl with time.sleep.
         elapsed = []
+        clock = SimpleNamespace(monotonic=lambda: sum(elapsed), sleep=elapsed.append)
         def execute(*args):
             probes.append(args[0])
             self.assertIn(args[0], ('pct', 'lxc-info'))
@@ -50,8 +53,7 @@ class NativeExecWebReadinessTests(unittest.TestCase):
                  patch.object(native.member_tx, 'run', side_effect=execute), \
                  patch.object(native.member_tx, 'probe_http', side_effect=probe), \
                  patch.object(adapter, 'exec_ready', side_effect=lambda *_: probes.append('exec') or True), \
-                 patch.object(native.time, 'monotonic', side_effect=lambda: sum(elapsed)), \
-                 patch.object(native.time, 'sleep', side_effect=elapsed.append):
+                 patch.object(native, 'time', clock):
                 if status >= 400:
                     with self.assertRaisesRegex(ValueError, 'service check'):
                         adapter.healthcheck(4800)
