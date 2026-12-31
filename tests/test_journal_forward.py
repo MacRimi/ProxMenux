@@ -131,9 +131,10 @@ class ForwardTest(unittest.TestCase):
                 with self.assertRaises(relay.lxc_files.Unavailable) as error:
                     source._instance(321)
                 self.assertIs(type(error.exception), relay.lxc_files.Unavailable)
-                conf.write_text("lock: backup\n")
-                with self.assertRaises(relay.lxc_files.Unavailable) as locked:
-                    source._instance(321)
+                for name in ("snapshot", "snapshot-delete", "backup") if kind == "lxc" else ("backup",):
+                    conf.write_text(f"lock: {name}\n")
+                    with self.assertRaises(relay.lxc_files.BackupLocked) as locked:
+                        source._instance(321)
                 for resumed in (newer, relay.lxc_files.Unavailable):
                     self.local.reset_mock()
                     with patch.object(source, "preview", side_effect=[

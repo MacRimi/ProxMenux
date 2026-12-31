@@ -177,7 +177,8 @@ def _instance(vmid):
     # A CT can be restarted or its ID reused between opening the tab and
     # selecting a file. Bind each read to the same live init and config.
     config = (_CONFIG / f"{vmid}.conf").read_bytes()
-    if re.search(rb"^lock:[ \t]*backup[ \t]*$", config.split(b"\n[", 1)[0], re.M):
+    # vzdump also takes and removes its own snapshot of the container.
+    if re.search(rb"^lock:[ \t]*(?:backup|snapshot|snapshot-delete)[ \t]*$", config.split(b"\n[", 1)[0], re.M):
         raise BackupLocked
     if re.search(rb"^lock:", config, re.M):
         raise Unavailable
