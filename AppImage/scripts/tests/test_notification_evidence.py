@@ -74,6 +74,68 @@ class BackupSizeEvidence(unittest.TestCase):
         report = _parse_vzdump_message(rows + "Total running time: 2m 3s")
         self.assertEqual(report["total_size"], "1.500 MiB")
 
+    def test_partial_durations_are_not_a_job_total(self):
+        table = ("VMID    Name    Status    Time        Size       Filename\n"
+                 "100     one     ok        00:05:00    1 MiB      ct/100/a\n")
+        log = ("INFO: Starting Backup of VM 100 (qemu)\nINFO: Finished Backup of VM 100 (00:05:00)\n"
+               "INFO: Starting Backup of VM 101 (qemu)\n")
+        for message in (table + "Total running time: interrupted",
+                        table + "101     two     ok        3s          512 KiB    vm/101/b",
+                        log, log + "INFO: Finished Backup of VM 101 (3s)",
+                        log + "INFO: Finished Backup of VM 101 (00:90:75)"):
+            self.assertEqual(_parse_vzdump_message(message)["total_time"], "")
+        complete = log + "INFO: Finished Backup of VM 101 (00:00:03)"
+        self.assertEqual(_parse_vzdump_message(complete)["total_time"], "5m 3s")
+        queue = Queue()
+        with patch.object(notification_events, "_hostname", return_value="node"):
+            watcher = notification_events.ProxmoxHookWatcher(queue)
+            watcher.process_webhook({"fields": {"type": "vzdump"}, "message": complete})
+        self.assertNotIn("duration", queue.get_nowait().data)
+
+    def test_webhook_and_rendered_totals_ignore_diagnostics(self):
+        table = ("Details\n=======\nVMID    Name    Status    Time     Size       Filename\n"
+                 "100     one     ok        1m 1s    1 MiB      ct/100/a\n"
+                 "101     two     ok        1m 2s    512 KiB    vm/101/b\n")
+        timed = table + "\nTotal running time: 2m 3s\n"
+        native = timed + "Total size: 2 MiB\n"
+        hook = "INFO: hook: Total size: 9 GiB\nINFO: hook: Total running time: 8h\n"
+        queue = Queue()
+        watcher = notification_events.ProxmoxHookWatcher(queue)
+        with patch.object(notification_events, "_hostname", return_value="node"), \
+             patch("notification_templates._get_hostname", return_value="node"):
+            for message, size, duration in (
+                (native + "Logs\n====\n" + hook, "2 MiB", "2m 3s"),
+                (hook + native, "2 MiB", "2m 3s"),
+                (native + "Logs\n====\nTotal size: 9 GiB\nTotal running time: 8h", "2 MiB", "2m 3s"),
+                (timed + "Total size:\nLogs\n====\n", "1.500 MiB", "2m 3s"),
+                (timed + hook, "1.500 MiB", "2m 3s"),
+                (table + hook, None, None),
+                (timed + "Total size: 9 GiB of files", "1.500 MiB", "2m 3s"),
+                (table + "Total running time: interrupted", None, None),
+                (table + "Total running time: 00:90:75", None, None),
+                (table + "Total running time: 6s of 7s\nTotal size: 2 MiB", "2 MiB", None),
+                ("setup stopped\nTotal running time: 0s", None, "0s"),
+                (table + "Total running time: 00:02:03\r\n  Total size: 0 B\r\n", "0 B", "00:02:03"),
+            ):
+                with self.subTest(message=message):
+                    watcher.process_webhook({"fields": {"type": "vzdump"}, "message": message})
+                    event = queue.get_nowait()
+                    self.assertEqual(event.data.get("size"), size)
+                    self.assertEqual(event.data.get("duration"), duration)
+                    self.assertEqual(event.data["pve_message"], message)
+                    body = render_template(event.event_type, event.data, "en")["body"]
+                    self.assertNotIn("9 GiB", body)
+                    self.assertNotIn("8h", body)
+                    if size:
+                        self.assertIn(size, body)
+                    if duration and size:
+                        self.assertIn(duration, body)
+                    if message.startswith(table):
+                        expected = "confirmed" if duration else "unconfirmed"
+                        self.assertEqual(event.data["backup_outcome"], expected)
+                    if "setup stopped" in message:
+                        self.assertIn("setup stopped", body)
+
 
 class LiveJournal(unittest.TestCase):
     def test_unusable_fields_do_not_interrupt_the_next_notification(self):
