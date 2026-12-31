@@ -6040,9 +6040,9 @@ const JOB_COLUMNS = "xl:grid-cols-[minmax(0,var(--name-col))_minmax(9rem,1.2fr)_
 function jobColumns(jobs: { id: string; method: string; attached?: boolean; encrypted?: boolean }[], t: (key: string) => string): CSSProperties {
   const nameWidth = measureText(jobs.map((job) => job.id), 600, 14)
   const typeWidth = measureText(jobs.map((job) => localizedBackendLabel(job.method, t)), 600, 12)
-  // Room for the attached and encrypted badges when a job has them.
-  const extra = jobs.some((job) => job.attached) ? 76 : 0
-  const lock = jobs.some((job) => job.encrypted) ? 34 : 0
+  // Room for the attached and encrypted badges, with their gaps, when a job has them.
+  const extra = jobs.some((job) => job.attached) ? Math.ceil(measureText([t("backup.status.attached")], 600, 12)) + 32 : 0
+  const lock = jobs.some((job) => job.encrypted) ? 42 : 0
   return {
     "--name-w": nameWidth ? `min(${Math.ceil(nameWidth) + 2}px, 16rem)` : "8rem",
     "--type-w": typeWidth ? `${Math.ceil(typeWidth) + 22}px` : "4rem",
