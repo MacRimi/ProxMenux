@@ -61,7 +61,15 @@ fi
 if [ -x /usr/bin/python3 ]; then echo config-editor; fi
 """
 JOURNAL = ["/usr/bin/journalctl", "--no-pager", "--quiet", "--output=json", "--lines=200",
-            "--output-fields=MESSAGE,PRIORITY,_SYSTEMD_UNIT,UNIT,SYSLOG_IDENTIFIER,_TRANSPORT"]
+            "--output-fields=MESSAGE,PRIORITY,_SYSTEMD_UNIT,UNIT,SYSLOG_IDENTIFIER,_TRANSPORT,_COMM"]
+_SSH_LOGIN = re.compile(
+    r"Accepted (?:password|publickey|keyboard-interactive(?:/pam)?|gssapi-with-mic|hostbased) "
+    r"for \S+ from [0-9A-Fa-f:.]+(?:%[\w.-]+)? port [0-9]+ ssh2(?:: .+)?"
+)
+_SUDO_COMMAND = re.compile(
+    r" *[^\s:;]+ +: (?:TTY=[^;\n]+ ; )?(?:CHROOT=[^;\n]+ ; )?PWD=[^;\n]+ ; USER=[^;\n]+ ; "
+    r"(?:GROUP=[^;\n]+ ; )?(?:TSID=[^;\n]+ ; )?(?:ENV=.+ )?COMMAND=\S.*"
+)
 # Linux block request and buffer errors, as kernels since 4.9 write them. Match the complete MESSAGE, never a
 # service label or a title such as "Disk I/O and errors".
 _BLOCK_IO_ERROR = re.compile(
@@ -85,6 +93,23 @@ class Unavailable(Exception):
 
 def _plain(text):
     return re.sub(r"[\x00-\x08\x0b-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]", "�", text)
+
+
+def _journal_activity(entry, unit, message):
+    # Guest-provided hints only. A syslog tag or copied message alone does
+    # not identify the process. Do not extract users or command arguments.
+    if entry.get("_TRANSPORT") != "syslog" or not isinstance(message, str):
+        return None
+    identifier = entry.get("SYSLOG_IDENTIFIER")
+    process = entry.get("_COMM")
+    # A socket with Accept=yes runs each connection in its own unit, sshd@....service.
+    if (isinstance(unit, str) and re.fullmatch(r"sshd?(?:@.+)?\.service", unit) and process in ("sshd", "sshd-session", "sshd-auth")
+            and identifier in ("sshd", process) and _SSH_LOGIN.fullmatch(message)):
+        return "ssh"
+    # sudo runs in any unit: a session, a desktop terminal, a console or a service.
+    if process == identifier == "sudo" and _SUDO_COMMAND.fullmatch(message):
+        return "sudo"
+    return None
 
 
 def journal_preview(output, vmid, *, vm=False):
@@ -116,6 +141,9 @@ def journal_preview(output, vmid, *, vm=False):
             body = _plain(message).replace("\n", r"\n") if isinstance(message, str) and message else "…"
             lines.append(prefix + (service + ": " if service else "") + body)
             journal.append({"service": service, "priority": priority})
+            activity = _journal_activity(entry, unit, message)
+            if activity:
+                journal[-1]["activity"] = activity
             # A userspace logger can set its identifier to "kernel". Only mark
             # errors reported by the guest journal through the kernel transport.
             if (entry.get("_TRANSPORT") == "kernel" and priority in ("0", "1", "2", "3")

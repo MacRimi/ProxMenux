@@ -232,8 +232,9 @@ async function respond({ requestId, request }) {
     assert.deepEqual(Object.fromEntries(url.searchParams), { key: "journal", instance: "vm-session" })
     if (vmJournalReads.length > 2) return reply(409, '{"error":"private detail"}', "application/json")
     return reply(200, JSON.stringify({
-      text: "job: <b>vm-literal</b>\nkernel: I/O error, dev vda, sector 128",
-      journal: [{ service: "job", priority: "4" }, { service: "kernel", priority: "3", ioError: true }],
+      text: "job: <b>vm-literal</b>\nkernel: I/O error, dev vda, sector 128\nssh.service: Accepted password for demo from ::1 port 22 ssh2",
+      journal: [{ service: "job", priority: "4" }, { service: "kernel", priority: "3", ioError: true },
+        { service: "ssh.service", priority: "6", activity: "ssh" }],
     }), "application/json")
   }
   if (url.origin === origin && url.pathname === "/api/lxc/100/config-files" &&
@@ -303,10 +304,13 @@ async function respond({ requestId, request }) {
         text: "other: rotated", journal: [{ service: "other", priority: "0" }],
       }), "application/json")
       return reply(200, JSON.stringify({
-        text: "service: <b>literal</b> " + n + "\nservice: ERROR in info\nother: enabled: literal\nkernel: Buffer I/O error on dev sda1, logical block 5",
+        text: "service: <b>literal</b> " + n + "\nservice: ERROR in info\nother: enabled: literal\nkernel: Buffer I/O error on dev sda1, logical block 5" +
+          "\nssh.service: Accepted password for demo from ::1 port 22 ssh2\nsession-42.scope: demo : PWD=/ ; USER=root ; COMMAND=/usr/bin/id",
         pveTasks: [{ type: "vzdump", start: 1700000000, end: 1700000005 }],
         journal: [{ service: "service", priority: "0" }, { service: "service", priority: "6", timestamp: 1700000180 },
-          { service: "other", priority: "0" }, { service: "kernel", priority: "3", ioError: true }],
+          { service: "other", priority: "0" }, { service: "kernel", priority: "3", ioError: true },
+          { service: "ssh.service", priority: "6", activity: "ssh", timestamp: 1700000200 },
+          { service: "session-42.scope", priority: "5", activity: "sudo", timestamp: 1700000250 }],
       }), "application/json")
     }
     assert.equal(key, "syslog")
@@ -1020,6 +1024,7 @@ async function verifyVmJournal() {
   const journal = labelled("journalctl")
   await waitFor(`${journal}?.textContent.includes("job: <b>vm-literal</b>")`)
   assert.equal(await evaluate(`${journal}.children[1].textContent.includes("Block I/O error")`), true)
+  assert.equal(await evaluate(`${journal}.children[2].textContent.includes("SSH accepted")`), true)
   assert.equal(await evaluate(`${journal}.querySelector("b")`), null)
   assert.equal(await evaluate(`Boolean(${button("Edit copy")})`), false)
   assert.deepEqual(vmJournalReads, [null, "journal"])
@@ -1027,6 +1032,7 @@ async function verifyVmJournal() {
   await waitFor(firewallText("Journal unavailable."))
   assert.equal(await evaluate(firewallText("Block I/O error")), false)
   assert.equal(await evaluate(firewallText("vm-literal")), false)
+  assert.equal(await evaluate(firewallText("SSH accepted")), false)
   assert.equal(await evaluate(firewallText("private detail")), false)
   assert.deepEqual(vmJournalReads, [null, "journal", "journal"])
   await send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 })
@@ -1413,7 +1419,27 @@ async function verifyFilePreview() {
     await click(item)
     await waitFor(`!${labelled(label)}.getAttribute('data-state').includes('open')`)
   }
+  await chooseJournalFilter("Filter by activity", "SSH and sudo")
+  await waitFor(`${journal}.children.length === 2 && ${nearby}.parentElement.textContent.includes("#5 · vzdump")`)
+  assert.equal(await evaluate(`${journal}.children[1].textContent.includes("sudo command")`), true)
+  await chooseJournalFilter("Filter by activity", "SSH accepted")
+  await waitFor(`${journal}.children.length === 1 && ${journal}.textContent.includes("Accepted password")`)
+  await chooseJournalFilter("Filter by activity", "sudo command")
+  await waitFor(`${journal}.children.length === 1 && ${nearby}.parentElement.textContent.includes("#6 · vzdump")`)
+  await filter("password")
+  await waitFor(`${labelled("Download visible lines")}.disabled && !(${nearby})`)
+  await filter("")
+  await captureDownload()
+  await evaluate("window.confirm = () => true")
+  await click(button("JSON"))
+  await evaluate("delete window.confirm")
+  await waitFor('typeof window.previewText === "string"')
+  assert.deepEqual(JSON.parse(await evaluate("window.previewText")).entries, [
+    { number: 6, line: "session-42.scope: demo : PWD=/ ; USER=root ; COMMAND=/usr/bin/id", service: "session-42.scope", priority: "5" },
+  ])
   await chooseJournalFilter("Filter by level", "Emergency")
+  await waitFor(`${journal}.textContent.includes("No lines to show.")`)
+  await chooseJournalFilter("Filter by activity", "All activity")
   await waitFor(`!(${nearby})`)
   await waitFor(`${journal}.children.length === 2 && !${journal}.textContent.includes("ERROR")`)
   assert.equal(await evaluate(firewallText("Block I/O error")), false)
@@ -1450,7 +1476,7 @@ async function verifyFilePreview() {
   assert.deepEqual(fileReads.slice(7), ["journal", "journal", "journal"])
   await chooseJournalFilter("Filter by level", "All levels")
   await chooseJournalFilter("Filter by service", "All services")
-  await waitFor(`${journal}.children.length === 4`)
+  await waitFor(`${journal}.children.length === 6`)
   assert.equal(await evaluate(`${journal}.textContent.includes("Block I/O error")`), true)
   assert.equal(await evaluate(firewallText("The marked lines report I/O errors")), true)
   await send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 })

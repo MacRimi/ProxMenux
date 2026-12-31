@@ -118,13 +118,64 @@ class PreviewTests(unittest.TestCase):
         self.probe.assert_called_with([files.guest_exec.LXC_ATTACH, "-n", "301", "--clear-env", "--",
                                        "/usr/bin/journalctl", "--no-pager", "--quiet",
                                        "--output=json", "--lines=200",
-                                       "--output-fields=MESSAGE,PRIORITY,_SYSTEMD_UNIT,UNIT,SYSLOG_IDENTIFIER,_TRANSPORT"],
+                                       "--output-fields=MESSAGE,PRIORITY,_SYSTEMD_UNIT,UNIT,SYSLOG_IDENTIFIER,_TRANSPORT,_COMM"],
                                       13, output_bytes=192 * 1024)
         self.assertEqual(response.headers["Cache-Control"], "no-store")
         self.assertEqual(response.json, {
             "text": "1970-01-01T00:00:01Z job.service: <b>message</b>��\\nmore",
             "journal": [{"service": "job.service", "priority": "0"}],
         })
+
+    def test_journal_activity_preserves_the_unit_and_uses_no_extra_read(self):
+        ssh = {"_TRANSPORT": "syslog", "_SYSTEMD_UNIT": "ssh.service", "_COMM": "sshd-session",
+               "SYSLOG_IDENTIFIER": "sshd-session", "PRIORITY": "6",
+               "MESSAGE": "Accepted publickey for alice from 192.0.2.1 port 1234 ssh2: ED25519 SHA256:abc"}
+        sudo = {"_TRANSPORT": "syslog", "_SYSTEMD_UNIT": "session-42.scope", "_COMM": "sudo",
+                "SYSLOG_IDENTIFIER": "sudo", "PRIORITY": "5", "__REALTIME_TIMESTAMP": "1010000000",
+                "MESSAGE": "   alice : TTY=pts/0 ; PWD=/home/alice ; USER=root ; COMMAND=/usr/bin/id"}
+        entries = [
+            ssh, sudo, dict(ssh, _COMM="sshd", SYSLOG_IDENTIFIER="sshd", _SYSTEMD_UNIT="sshd.service",
+                            MESSAGE="Accepted password for alice from ::1 port 22 ssh2"),
+            dict(sudo, _SYSTEMD_UNIT="ssh.service", MESSAGE="alice : PWD=/tmp/a b ; USER=root ; COMMAND=/usr/bin/echo <b>text</b>"),
+        ]
+        for entry in (ssh, sudo):
+            entries.extend([dict(entry, _SYSTEMD_UNIT="example.service"), dict(entry, _COMM="logger"),
+                            dict(entry, _TRANSPORT="stdout"), dict(entry, SYSLOG_IDENTIFIER="example"),
+                            dict(entry, SYSLOG_IDENTIFIER=["sudo"]), dict(entry, MESSAGE=None),
+                            dict(entry, MESSAGE="example: " + entry["MESSAGE"]),
+                            dict(entry, MESSAGE=entry["MESSAGE"] + "\nsecond line")])
+        entries.extend([
+            dict(ssh, MESSAGE="Failed password for alice from 192.0.2.1 port 1234 ssh2"),
+            dict(ssh, MESSAGE="Accepted publickey for alice"),
+            dict(sudo, MESSAGE="alice : user NOT in sudoers ; TTY=pts/0 ; PWD=/ ; USER=root ; COMMAND=/usr/bin/id"),
+            dict(sudo, MESSAGE="alice : 3 incorrect password attempts ; PWD=/ ; USER=root ; COMMAND=/usr/bin/id"),
+            dict(sudo, MESSAGE="pam_unix(sudo:session): session closed for user root"),
+        ])
+        # Every field sudo writes, any unit, and one SSH unit per connection.
+        first = len(entries)
+        fields = "alice : TTY=pts/0 ; CHROOT=/srv ; PWD=/ ; USER=root ; GROUP=adm ; TSID=00001A ; ENV=A=b c=d ; COMMAND=/usr/bin/id"
+        entries.extend([
+            dict(sudo, MESSAGE=fields), dict(sudo, _SYSTEMD_UNIT="user@1000.service"), dict(sudo, _SYSTEMD_UNIT=None),
+            dict(ssh, _SYSTEMD_UNIT="sshd@3-192.0.2.2:22-192.0.2.1:1234.service"),
+            dict(ssh, MESSAGE="Accepted publickey for alice from fe80::1%eth0 port 50 ssh2: ED25519 SHA256:abc"),
+            dict(ssh, _SYSTEMD_UNIT=["ssh.service"], _COMM="sshd", SYSLOG_IDENTIFIER="sshd"),
+            dict(sudo, MESSAGE="alice : command not allowed ; PWD=/ ; USER=root ; ENV=A=b ; COMMAND=/usr/bin/id"),
+        ])
+        self.index.write_bytes(task())
+        self.probe.return_value = "\n".join(map(json.dumps, entries))
+        url = URL + "?key=journal&instance=token"
+        preview = self.client.get(url).json
+        self.probe.assert_called_once()
+        self.assertEqual([(i, row["activity"]) for i, row in enumerate(preview["journal"]) if "activity" in row],
+                         [(0, "ssh"), (1, "sudo"), (2, "ssh"), (3, "sudo"), (12, "sudo"), (first, "sudo"), (first + 1, "sudo"),
+                          (first + 2, "sudo"), (first + 3, "ssh"), (first + 4, "ssh")])
+        self.assertEqual(preview["journal"][1], {"service": "session-42.scope", "priority": "5",
+                                                 "activity": "sudo", "timestamp": 1010})
+        self.assertEqual(preview["pveTasks"], [{"type": "vzdump", "start": 1000, "end": 1020}])
+        self.assertNotIn("sshd-session", json.dumps(preview))
+        self.assertNotIn("_COMM", json.dumps(preview))
+        self.probe.return_value = json.dumps(dict(sudo, _COMM=None))
+        self.assertNotIn("activity", self.client.get(url).json["journal"][0])
 
     def test_journal_marks_only_complete_kernel_block_errors_in_the_selected_preview(self):
         error = "I/O error, dev vda, sector 128 op 0x0:(READ) flags 0x0 phys_seg 1 prio class 0"
@@ -413,6 +464,18 @@ class VMJournalTests(unittest.TestCase):
                          [{"service": "", "priority": "3", "ioError": True}, {"service": "", "priority": "3"}])
         self.probe.assert_called_once()
 
+    def test_qga_marks_sudo_in_a_session_but_not_an_identical_copy_from_logger(self):
+        selected = self.selection()
+        entry = {"_TRANSPORT": "syslog", "_SYSTEMD_UNIT": "session-1.scope", "SYSLOG_IDENTIFIER": "sudo",
+                 "MESSAGE": "alice : TTY=pts/0 ; PWD=/ ; USER=root ; COMMAND=/usr/bin/id"}
+        lines = "\n".join(json.dumps(dict(entry, _COMM=name)) for name in ("sudo", "logger"))
+        self.probe.return_value = json.dumps({"exited": 1, "exitcode": 0, "out-data": lines})
+        response = self.client.get(selected).json
+        self.assertEqual(response["journal"], [{"service": "session-1.scope", "priority": "", "activity": "sudo"},
+                                               {"service": "session-1.scope", "priority": ""}])
+        self.assertEqual(response["text"].splitlines(), ["session-1.scope: " + entry["MESSAGE"]] * 2)
+        self.probe.assert_called_once()
+
     def test_qga_exec_is_fixed_bounded_and_only_returns_the_preview(self):
         selected = self.selection()
         self.probe.assert_not_called()
@@ -425,7 +488,7 @@ class VMJournalTests(unittest.TestCase):
         self.assertEqual(self.probe.call_args.args[0],
                          ["/usr/sbin/qm", "guest", "exec", "301", "--timeout", "4", "--",
                           "/usr/bin/journalctl", "--no-pager", "--quiet", "--output=json", "--lines=200",
-                          "--output-fields=MESSAGE,PRIORITY,_SYSTEMD_UNIT,UNIT,SYSLOG_IDENTIFIER,_TRANSPORT"])
+                          "--output-fields=MESSAGE,PRIORITY,_SYSTEMD_UNIT,UNIT,SYSLOG_IDENTIFIER,_TRANSPORT,_COMM"])
         self.assertEqual(self.probe.call_args.kwargs, {"max_seconds": 6, "output_bytes": 384 * 1024})
         self.probe.return_value = '{"exited": 1, "exitcode": 0}'
         self.assertEqual(self.client.get(selected).json, {"text": "", "journal": []})
