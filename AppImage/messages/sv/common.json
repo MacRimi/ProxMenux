@@ -9385,7 +9385,7 @@
           "label": "LXC rootfs nästan full"
         },
         "guest_audit_weekly": {
-          "title": "Veckogranskning av VM och LXC",
+          "title": "{hostname}: Veckogranskning av VM och LXC",
           "body": "Nya {new} · Försämrade {worse} · Förbättrade {better} · Åtgärdade {resolved}\nAccepterade {accepted} · Ej verifierade {unverified} · Oförändrade {unchanged}",
           "label": "Veckogranskning av VM och LXC (mån 09:00)"
         },

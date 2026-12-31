@@ -9780,7 +9780,7 @@
           "label": "Rootfs de LXC casi lleno"
         },
         "guest_audit_weekly": {
-          "title": "Auditoría semanal de las VM y los LXC",
+          "title": "{hostname}: Auditoría semanal de las VM y los LXC",
           "body": "Nuevos {new} · Empeoran {worse} · Mejoran {better} · Resueltos {resolved}\nAceptados {accepted} · Sin verificar {unverified} · Sin cambios {unchanged}",
           "label": "Auditoría semanal de las VM y los LXC (lunes 09:00)"
         },

@@ -9385,7 +9385,7 @@
           "label": "Rootfs LXC presque plein"
         },
         "guest_audit_weekly": {
-          "title": "Audit hebdomadaire des VM et des LXC",
+          "title": "{hostname}: Audit hebdomadaire des VM et des LXC",
           "body": "Nouveaux {new} · Aggravés {worse} · Améliorés {better} · Résolus {resolved}\nAcceptés {accepted} · Non vérifiés {unverified} · Inchangés {unchanged}",
           "label": "Audit hebdomadaire des VM et des LXC (lundi 09:00)"
         },

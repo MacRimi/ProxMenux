@@ -36,7 +36,7 @@ class TestWeeklyGuestAudit(_NotificationManagerTestBase):
         self.email = Mock()
         self.manager._channels = {'telegram': self.telegram, 'email': self.email}
 
-    def record(self, days, *, reverse=False, host='fixture', identity='PRIVATE', partial=False):
+    def record(self, days, *, reverse=False, host='fixture', identity='PRIVATE', partial=False, first=None):
         checks = [audit_vm.FAILED, audit_lxc.FAILED, 'system.example']
         when = self.monday - timedelta(days=days)
         with patch.object(store.time, 'time', return_value=when.timestamp()):
@@ -47,7 +47,8 @@ class TestWeeklyGuestAudit(_NotificationManagerTestBase):
             store.record_findings(run, [
                 {'check_id': key, 'area': key.split('.')[0], 'evidence': 'PRIVATE',
                  'severity': 'WARNING', 'affected': [{'name': 'PRIVATE'}],
-                 'classification': store.CLASS_WARNING if (i == 0) != reverse else store.CLASS_CONFORMANT}
+                 'classification': first if first and i == 0 else
+                 store.CLASS_WARNING if (i == 0) != reverse else store.CLASS_CONFORMANT}
                 for i, key in enumerate(checks)
             ])
             store.finish_run(run, checks_total=len(checks), partial=partial)
@@ -104,7 +105,7 @@ class TestWeeklyGuestAudit(_NotificationManagerTestBase):
         self.email.send.assert_not_called()
         title, body, severity, data = self.telegram.send.call_args.args
         self.assertEqual(severity, 'INFO')
-        self.assertIn('Auditoría semanal', title)
+        self.assertIn('lab: Auditoría semanal', title)
         self.assertIn('Nuevos 1', body)
         self.assertIn('Resueltos 1', body)
         self.assertNotIn('PRIVATE', repr((title, body, data)))
@@ -182,6 +183,20 @@ class TestWeeklyGuestAudit(_NotificationManagerTestBase):
         self.manager._maybe_weekly_guest_audit(self.monday + timedelta(days=7))
         self.assertEqual(self.telegram.send.call_count, 2)
         self.assertIn('Sin cambios 2', self.telegram.send.call_args.args[1])
+
+    def test_changes_between_results_that_are_not_problems_are_counted(self):
+        for before, after, expected in (
+                (store.CLASS_CONFORMANT, store.CLASS_OBSERVATION, 'worse'),
+                (store.CLASS_OBSERVATION, store.CLASS_CONFORMANT, 'better'),
+                (store.CLASS_UNVERIFIED, store.CLASS_CONFORMANT, 'unverified')):
+            with self.subTest(before=before, after=after):
+                store.DB_PATH.unlink(missing_ok=True)
+                store._schema_ready = False
+                self.record(8, first=before)
+                self.record(1, first=after)
+                start, split, end = (int((self.monday - timedelta(days=d)).timestamp()) for d in (14, 7, 0))
+                counts = audit_checks.weekly_guest_changes(start, split, end)
+                self.assertEqual((counts[expected], sum(counts.values())), (1, 2))
 
     def test_no_message_if_either_reports_findings_were_pruned(self):
         self.enabled()

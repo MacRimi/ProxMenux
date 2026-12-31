@@ -9538,7 +9538,7 @@
           "label": "rootfs LXC почти заполнена"
         },
         "guest_audit_weekly": {
-          "title": "Еженедельный аудит ВМ и LXC",
+          "title": "{hostname}: Еженедельный аудит ВМ и LXC",
           "body": "Новые {new} · Ухудшения {worse} · Улучшения {better} · Устранено {resolved}\nПринято {accepted} · Не проверено {unverified} · Без изменений {unchanged}",
           "label": "Еженедельный аудит ВМ и LXC (пн 09:00)"
         },

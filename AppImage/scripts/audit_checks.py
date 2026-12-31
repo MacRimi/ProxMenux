@@ -976,8 +976,16 @@ def weekly_guest_changes(start: int, split: int, end: int) -> Optional[dict[str,
         diff = _compare_findings(run["run_id"], latest[0], base, other)
         counts = {key: len(diff[key])
                   for key in ("new", "worse", "better", "resolved", "accepted", "unverified", "unchanged")}
-        # Never describe missing or pruned findings as a clean audit.
-        if sum(counts.values()) != len(selected):
-            return None
+        # The comparison lists problems only. Count the changes between two
+        # other results too, and nothing that was unverified as a change.
+        listed = {f["check_id"] for key in counts for f in diff[key]}
+        for check_id in selected - listed:
+            if base[check_id]["classification"] in (audit_store.CLASS_UNVERIFIED,
+                                                    audit_store.CLASS_NOT_APPLICABLE):
+                key = "unverified"
+            else:
+                moved = _movement(base[check_id], other[check_id])
+                key = "worse" if moved > 0 else "better" if moved < 0 else "unchanged"
+            counts[key] += 1
         return counts
     return None

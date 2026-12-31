@@ -1756,7 +1756,7 @@ TEMPLATES = {
     },
 
     'guest_audit_weekly': {
-        'title': 'Weekly VM and LXC audit',
+        'title': '{hostname}: Weekly VM and LXC audit',
         'body': 'New {new} · Worse {worse} · Better {better} · Resolved {resolved}\nAccepted {accepted} · Unverified {unverified} · Unchanged {unchanged}',
         'label': 'Weekly VM and LXC audit (Mon 09:00)',
         'group': 'vm_ct',

@@ -9536,7 +9536,7 @@
           "label": "Rootfs LXC je takmer plný"
         },
         "guest_audit_weekly": {
-          "title": "Týždenný audit VM a LXC",
+          "title": "{hostname}: Týždenný audit VM a LXC",
           "body": "Nové {new} · Zhoršené {worse} · Zlepšené {better} · Vyriešené {resolved}\nPrijaté {accepted} · Neoverené {unverified} · Bez zmeny {unchanged}",
           "label": "Týždenný audit VM a LXC (pondelok 09:00)"
         },

@@ -9385,7 +9385,7 @@
           "label": "LXC rootfs quase cheio"
         },
         "guest_audit_weekly": {
-          "title": "Auditoria semanal de VM e LXC",
+          "title": "{hostname}: Auditoria semanal de VM e LXC",
           "body": "Novos {new} · Pioraram {worse} · Melhoraram {better} · Resolvidos {resolved}\nAceites {accepted} · Por verificar {unverified} · Sem alterações {unchanged}",
           "label": "Auditoria semanal de VM e LXC (segunda-feira 09:00)"
         },
