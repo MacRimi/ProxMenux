@@ -73,6 +73,12 @@ def edit_acceleration(candidate, ui, confirm=True):
     if not linuxserver and any(e.get('name') == 'DOCKER_MODS' for p in profiles for e in p.get('environment', [])):
         raise ValueError(translate('Docker Mods are only offered for compatible LinuxServer images'))
     owned_ids = {d['id'] for p in profiles for d in p.get('device_requests', [])}
+    multi_node_ids = {d['id'] for p in profiles for d in p.get('device_requests', [])
+                      if d.get('select_render_nodes')}
+    for device in deployment.get('devices', []):
+        base, _, suffix = device.get('id', '').rpartition('-')
+        if base in multi_node_ids and suffix.isdecimal():
+            owned_ids.add(device['id'])
     owned_configs = {c['id'] for p in profiles for c in p.get('post_start_configurations', [])}
     old_profile = next((p for p in profiles if p['id'] == deployment.get('hardware_profile')), {})
     environment = copy.deepcopy(deployment.get('environment', []))
