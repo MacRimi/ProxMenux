@@ -597,12 +597,8 @@ export function HealthThresholds() {
     )
   }
 
-  // Single-handle slider for thresholds that don't have a warn/crit
-  // pair (only Memory's swap_critical today). Same visual language as
-  // the dual-handle: red handle, value above, OK / CRIT zones below
-  // — so the operator doesn't read it as a different control.
-  // `below`: the alert is for values under the threshold, so its zone is
-  // the one on the left.
+  // Swap pressure requires swap above its limit AND available RAM below
+  // its floor. Equality is on the OK side of both single-handle sliders.
   const renderSingleThresholdSlider = (path: string[], severity: "warning" | "critical" = "critical", below = false) => {
     const leaf = getLeaf(tree, path)
     if (!leaf) return null
@@ -659,7 +655,7 @@ export function HealthThresholds() {
           />
         </div>
         <div className="grid grid-cols-2 gap-2 mt-1.5 text-[10px] uppercase tracking-wider text-muted-foreground">
-          <span>{below ? alertLabel : t("settings.healthThresholds.ok")} &lt; {val}{unit}</span>
+          <span>{below ? <>{alertLabel} &lt;</> : <>{t("settings.healthThresholds.ok")} &le;</>} {val}{unit}</span>
           <span className="text-right">{below ? <>{t("settings.healthThresholds.ok")} &ge;</> : <>{alertLabel} &gt;</>} {val}{unit}</span>
         </div>
       </div>

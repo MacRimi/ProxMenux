@@ -295,5 +295,41 @@ for(const locale of ['sk','en']){
   assert.equal(summary({summary:'Updates',details:{updates:{checks:{reboot_required:{status:'UNKNOWN',detail}}}}}),t('healthStatus.categories.updates'),'unknown evidence cannot create a reboot-required summary');
   assert.equal(summary({summary:'opaque diagnostic',details:{}}),'opaque diagnostic');
 }
+// Exercise the actual Memory & Swap call sites, including the direction
+// passed to the shared slider. Both alerts use strict comparisons.
+{
+  const file = parse('AppImage/components/health-thresholds.tsx');
+  const functions = file.statements.filter(n => ts.isFunctionDeclaration(n) &&
+    ['getLeaf', 'pathKey', 'computeVisualRange'].includes(n.name?.text));
+  const sliders = [];
+  let renderer;
+  walk(file, n => {
+    if (ts.isVariableDeclaration(n) && n.name.getText(file) === 'renderSingleThresholdSlider') renderer = n;
+    if (ts.isCallExpression(n) && n.expression.getText(file) === 'renderSingleThresholdSlider' &&
+        n.arguments[0].elements?.[0]?.text === 'memory') sliders.push(n.getText(file));
+  });
+  assert.equal(sliders.length, 2);
+  const code = functions.map(n => n.getText(file)).join('\n') +
+    '\nconst editMode = true, ' + renderer.getText(file) + ';\nconst result = [' + sliders.join(',') + '];';
+  const renderSliders = new Function('React', 't', 'tree', 'pending', ts.transpileModule(code, {
+    compilerOptions: {target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.React},
+  }).outputText + '\nreturn result;');
+  const leaf = value => ({value, recommended: value, min: 1, max: 100, step: 1, unit: '%'});
+  const tree = {memory: {swap_high: leaf(80), available_min: leaf(15)}};
+  const text = n => Array.isArray(n) ? n.map(text).join('') : typeof n === 'object' ? text(n.props.children) : n;
+  for (const locale of Object.keys(catalogs)) {
+    const t = translator(locale), label = key => t('settings.healthThresholds.' + key);
+    for (const pending of [{}, {'memory/swap_high': '70', 'memory/available_min': '20'}]) {
+      const [swap, ram] = renderSliders(require('react'), t, tree, pending);
+      const high = pending['memory/swap_high'] ?? 80, low = pending['memory/available_min'] ?? 15;
+      const labels = slider => slider.props.children.at(-1).props.children.map(text);
+      assert.deepEqual(labels(swap), [label('ok') + ' ≤ ' + high + '%', label('crit') + ' > ' + high + '%']);
+      assert.deepEqual(labels(ram), [label('warn') + ' < ' + low + '%', label('ok') + ' ≥ ' + low + '%']);
+      const zone = slider => slider.props.children[1].props.children.find(n => n.props.style).props;
+      assert.equal(zone(swap).style.right, 0);
+      assert.equal(zone(ram).style.left, 0);
+    }
+  }
+}
 if (failures) throw new Error(`${failures} health-text assertions failed`);
 console.log(`PASS: actual health mapper/provider; ${new Set(cases.map(row => row[1])).size} new keys, ${cases.length} message variants, ${Object.keys(catalogs).length} shipped locales and unconditional missing-key fallback`);
