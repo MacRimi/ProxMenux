@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react"
 import { Loader2 } from "lucide-react"
 import { fetchApi, getAuthToken } from "../lib/api-config"
 import { useT } from "../lib/i18n/provider"
-import type { Choice, ToolResult } from "./audit-lxc"
+import type { Choice, Inspection, ToolResult } from "./audit-lxc"
 import { Button } from "./ui/button"
 import { Checkbox } from "./ui/checkbox"
 import {
@@ -16,6 +16,16 @@ type Props = {
   limit: number
   onResult: (id: number, row: ToolResult) => void
   onClose: () => void
+}
+
+// The tools API blocks every change while the installation job is running
+// or its status cannot be verified. Apply this to both dialogs.
+export function canChangeTools(row: Inspection) {
+  return row.writable && ["missing", "inactive", "failed"].includes(row.job)
+}
+
+export function canInstallFail2ban(row: Inspection) {
+  return canChangeTools(row) && ["missing", "inactive", "partial", "failed"].includes(row.fail2ban)
 }
 
 // A renewed Proxmox VE ticket keeps its account, so compare that part only.
@@ -44,9 +54,7 @@ export function Fail2banBatch({ inventory, limit, onResult, onClose }: Props) {
   const busy = current !== null
   const eligible = selected.filter(({ vmid }) => {
     const row = rows[vmid]
-    return row && "writable" in row && row.writable &&
-      ["missing", "inactive", "failed"].includes(row.job) &&
-      ["missing", "inactive", "partial", "failed"].includes(row.fail2ban)
+    return row && "writable" in row && canInstallFail2ban(row)
   })
 
   async function run(action: "inspect" | "install") {

@@ -5,12 +5,16 @@ const path = require("node:path")
 const app = path.resolve(__dirname, "../AppImage")
 const appRequire = require("node:module").createRequire(path.join(app, "package.json"))
 const ts = appRequire("typescript")
-const source = fs.readFileSync(path.join(app, "components/fail2ban-batch.tsx"), "utf8")
-const js = ts.transpileModule(source, { compilerOptions: {
-  module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2020,
-} }).outputText
+function compile(name) {
+  const source = fs.readFileSync(path.join(app, "components", name), "utf8")
+  return ts.transpileModule(source, { compilerOptions: {
+    module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2020,
+  } }).outputText
+}
+const js = compile("fail2ban-batch.tsx")
+const toolsJs = compile("audit-lxc.tsx")
 
-function fixture(inventory, limit, respond) {
+function fixture(inventory, limit, respond, single = false) {
   const slots = [], calls = [], results = []
   let index, cleanup, closed = false, token = "admin"
   const mocks = {
@@ -31,6 +35,7 @@ function fixture(inventory, limit, respond) {
     "../lib/api-config": {
       getAuthToken: () => token,
       fetchApi: async (url, opts) => {
+        if (single && url === "/api/audit/lxc-targets") return { targets: inventory, limit }
         assert.equal(url, "/api/audit/lxc-tools")
         assert.equal(opts.method, "POST")
         const body = JSON.parse(opts.body)
@@ -41,8 +46,14 @@ function fixture(inventory, limit, respond) {
   }
   const component = {}
   new Function("require", "exports", js)(name => mocks[name] || appRequire(name), component)
+  const singleView = {}
+  if (single) {
+    mocks["./fail2ban-batch"] = component
+    new Function("require", "exports", toolsJs)(name => mocks[name] || appRequire(name), singleView)
+  }
   const render = () => {
     index = 0
+    if (single) return singleView.LxcTools({ onClose: () => { closed = true } })
     return component.Fail2banBatch({ inventory, limit, onResult: (id, row) => results.push([id, row]),
       onClose: () => { closed = true } })
   }
@@ -63,6 +74,33 @@ const inventory = Array.from({ length: 9 }, (_, i) => ({
 }))
 
 async function test() {
+  // A single LXC uses the same installation policy as a batch. If the
+  // installer state is unknown, the API refuses *all* changes until refresh.
+  let row = { ...missing, job: "unknown", timer: "inactive", lynis: "idle" }
+  const single = fixture(inventory.slice(0, 1), 1, () => row, true)
+  single.all("button")
+  await Promise.resolve()
+  await single.button(inspect).onClick()
+  const actions = [install, "audit.tools.enable", "audit.tools.disable", "audit.tools.scan"]
+  const visible = () => actions.filter(key => single.button(key))
+  const warning = () => single.all("p").some(p => p.children === "audit.tools.unknown")
+  assert.deepEqual(visible(), [])
+  assert(warning())
+  row = { ...row, job: "missing", fail2ban: "unknown" }
+  await single.button("actions.refresh").onClick()
+  assert(!warning())
+  assert.deepEqual(visible(), ["audit.tools.enable", "audit.tools.scan"])
+  row = { ...row, fail2ban: "missing", timer: "active" }
+  await single.button("actions.refresh").onClick()
+  assert.deepEqual(visible(), [install, "audit.tools.disable", "audit.tools.scan"])
+  single.button(install).onClick()
+  single.escape()
+  row = { ...row, writable: false }
+  await single.button("actions.refresh").onClick()
+  assert.deepEqual(visible(), [])
+  assert.equal(single.calls.length, 4)
+  assert(single.calls.every(body => !body.confirm && body.action === "inspect"))
+
   const rows = [missing, { ...missing, fail2ban: "inactive" }, { ...missing, writable: false },
     { ...missing, fail2ban: "active" }, { ...missing, job: "pending" }, { ...missing, job: "unknown" },
     { ...missing, fail2ban: "unknown" }, { result: "unknown" }]
