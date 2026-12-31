@@ -11,7 +11,7 @@ import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from "./ui/dialog"
 
-export type LxcTarget = { vmid: number; identity: string; tls?: boolean; lynis_report?: boolean; ssh_root?: boolean; ssh_failures?: boolean }
+export type LxcTarget = { vmid: number; identity: string; access?: boolean; tls?: boolean; lynis_report?: boolean; ssh_root?: boolean; ssh_failures?: boolean }
 export type Choice = LxcTarget & { name: string; os: string }
 
 // Mounted only for this dialog. Cancelling or starting another assessment
@@ -21,6 +21,7 @@ export function AuditLxc({ vm, onClose, onRun }: { vm: boolean; onClose: () => v
   const [inventory, setInventory] = useState<{ targets: Choice[]; limit: number } | null>(null)
   const [selected, setSelected] = useState<Choice[]>([])
   const [optedIn, setOptedIn] = useState<number[]>([])
+  const [access, setAccess] = useState<number[]>([])
   const [vmTls, setVmTls] = useState<number[]>([])
   const [vmSshRoot, setVmSshRoot] = useState<number[]>([])
   const [vmSshFailures, setVmSshFailures] = useState<number[]>([])
@@ -59,6 +60,7 @@ export function AuditLxc({ vm, onClose, onRun }: { vm: boolean; onClose: () => v
                         <Checkbox checked={checked} disabled={disabled}
                           onCheckedChange={value => {
                             setSelected(value === true ? [...selected, item] : selected.filter(c => c !== item))
+                            setAccess(old => old.filter(id => id !== item.vmid))
                             setVmTls(old => old.filter(id => id !== item.vmid))
                             setVmSshRoot(old => old.filter(id => id !== item.vmid))
                             setVmSshFailures(old => old.filter(id => id !== item.vmid))
@@ -98,6 +100,14 @@ export function AuditLxc({ vm, onClose, onRun }: { vm: boolean; onClose: () => v
                           {t("audit.vm.sshFailuresOpt", { id: String(item.vmid) })}
                         </label>
                       )}
+                      {checked && (
+                        <label className="flex items-center gap-2 px-3 pb-3 pl-10 text-xs cursor-pointer">
+                          <Checkbox checked={access.includes(item.vmid)}
+                            onCheckedChange={value => setAccess(old => value === true
+                              ? [...old, item.vmid] : old.filter(id => id !== item.vmid))} />
+                          {t("audit.lxc.accessOpt", { id: String(item.vmid) })}
+                        </label>
+                      )}
                     </div>
                   )
                 })}
@@ -108,6 +118,7 @@ export function AuditLxc({ vm, onClose, onRun }: { vm: boolean; onClose: () => v
           <Button disabled={!selected.length}
             onClick={() => onRun(selected.map(({ vmid, identity }) => {
               const target: LxcTarget = { vmid, identity }
+              if (access.includes(vmid)) target.access = true
               if (vm && optedIn.includes(vmid)) target.lynis_report = true
               if (vm && vmSshRoot.includes(vmid)) target.ssh_root = true
               if (vm && vmSshFailures.includes(vmid)) target.ssh_failures = true

@@ -38,6 +38,9 @@
         },
         {
           "p": "<strong>Kör Lynis nu</strong> · Startar lynis.service en gång utan att ändra timern. Kontrollen kan ta flera minuter och ersätter den lokala rapporten. Uppdatera LXC-containerns status. När kontrollen är klar väljer du containern i en ny granskning för att läsa in rapporten."
+        },
+        {
+          "p": "För varje vald Linux-VM eller LXC kan du även kontrollera roots authorized_keys och NOPASSWD-taggar i lokala sudoers-filer. Perl krävs i det aktuella systemet. Rapporten visar bara om det finns poster. Inga nycklar, namn eller regler skickas och inga inloggningsförsök görs. För SSH kontrolleras bara om <code>/root/.ssh/authorized_keys</code> har rader som varken är tomma eller kommentarer. Det visar inte vem som får logga in eller använda sudo."
         }
       ]
     },

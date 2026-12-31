@@ -23,10 +23,13 @@ SSH_FAILURES = "guests.vm_ssh_failures"
 SHUTDOWN = "guests.vm_previous_shutdown"
 EMPTY = "guests.vm_empty_passwords"
 CHECKS = frozenset((SUPPORT, FAILED, RESTART, LYNIS, TCP, NFT, OOM, TLS, SSH_ROOT, SSH_FAILURES, SHUTDOWN, EMPTY))
+KEYS = "guests.vm_root_keys"
+SUDO = "guests.vm_sudo_tags"
+CHECKS |= {KEYS, SUDO}
 
 
 def selection(items, profile, areas):
-    return audit_lxc.selection(items, profile, areas, options=("lynis_report", "tls", "ssh_root", "ssh_failures"))
+    return audit_lxc.selection(items, profile, areas, options=("lynis_report", "tls", "ssh_root", "ssh_failures", "access"))
 
 
 def _target(node, vmid, config, *, with_session=False):

@@ -38,6 +38,9 @@
         },
         {
           "p": "<strong>Executar o Lynis agora</strong> · Inicia o lynis.service uma vez sem alterar o temporizador. A análise pode demorar vários minutos e substitui o relatório local. Atualize o estado do LXC. Quando a análise terminar, execute uma nova avaliação com esse LXC selecionado para ler o relatório."
+        },
+        {
+          "p": "Para cada VM Linux ou LXC selecionado, também pode verificar o ficheiro authorized_keys de root e as etiquetas NOPASSWD nos ficheiros sudoers locais. É necessário ter Perl instalado no sistema em causa. O relatório indica apenas se existem entradas. Não são enviados nomes, chaves nem regras e não há tentativas de acesso. Para SSH, só se procuram linhas não vazias que não sejam comentários em <code>/root/.ssh/authorized_keys</code>. Isto não determina quem pode iniciar sessão ou usar sudo."
         }
       ]
     },

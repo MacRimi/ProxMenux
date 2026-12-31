@@ -123,6 +123,7 @@ class AuditContext:
         self.vm_ssh_root: set[int] = set()
         self.vm_ssh_failures: set[int] = set()
         self.lxc_tls: set[int] = set()
+        self.access_targets: set[int] = set()
         self.lxc_activity: dict[str, Optional[dict]] = {}
         self._cache: dict[str, Any] = {}
         self._source_info = {}
@@ -648,8 +649,16 @@ def run_assessment(profile: str = "full",
         ctx.lxc_activity = dict.fromkeys(map(str, ctx.lxc_targets))
     else:
         checks = [c for c in checks if c.check_id not in audit_lxc.CHECKS]
+    ctx.access_targets = {item["vmid"] for item in (lxc_targets or vm_targets or []) if item.get("access")}
+    if not ctx.access_targets:
+        checks = [c for c in checks if c.check_id not in
+                  (audit_vm.KEYS, audit_vm.SUDO, audit_lxc.KEYS, audit_lxc.SUDO)]
     exceptions = audit_store.active_exceptions()
     metadata = ctx.metadata(checks)
+    if ctx.access_targets:
+        metadata["scope"] += ", optional root authorized_keys and sudoers NOPASSWD markers"
+        targets = ctx.lxc_targets or ctx.vm_targets
+        metadata["access_targets"] = {str(k): targets[k] for k in ctx.access_targets}
     if ctx.lxc_targets:
         metadata["scope"] += ", configuration and activity"
         if ctx.lxc_tls:
@@ -869,6 +878,8 @@ def _compare_findings(base_run, other_run, base, other):
             # that the previously observed guest is now clean.
             def targets(run):
                 key = "vm_targets" if check_id in audit_vm.CHECKS else "lxc_kernel_targets"
+                if check_id in (audit_vm.KEYS, audit_vm.SUDO, audit_lxc.KEYS, audit_lxc.SUDO):
+                    key = "access_targets"
                 if check_id == audit_vm.LYNIS:
                     key = "vm_lynis_targets"
                 if check_id == audit_vm.TLS:

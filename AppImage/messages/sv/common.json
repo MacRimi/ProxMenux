@@ -7616,6 +7616,10 @@
         "lxcSshJournalUnknown": "Det gick inte att läsa eller verifiera journalposter märkta med OpenSSH",
         "lxcTcpWildcard": "En TCP-tjänst lyssnar på alla IPv4- eller IPv6-gränssnitt",
         "lxcTcpWildcardUnknown": "Kunde inte kontrollera lyssnande TCP-tjänster",
+        "rootKeys": "Roots authorized_keys innehåller poster",
+        "rootKeysUnknown": "Det gick inte att kontrollera roots authorized_keys",
+        "sudoTag": "En NOPASSWD-tagg hittades",
+        "sudoTagUnknown": "Det gick inte att kontrollera taggarna i sudoers",
         "lxcEmptyPassword": "Minst ett konto saknar lösenord",
         "lxcEmptyPasswordUnknown": "Kunde inte kontrollera status för lokala lösenord",
         "lxcNftUnknown": "Kunde inte verifiera nftables-paketet eller dess regler",
@@ -8001,6 +8005,22 @@
             "evaluationFailed": "Kontrollen kunde inte utvärderas"
           }
         },
+        "lxc_root_keys": {
+          "title": "LXC · Roots SSH-nyckelfil",
+          "rationale": "Söker efter rader i /root/.ssh/authorized_keys som varken är tomma eller kommentarer. Nycklar och inloggningsrättigheter kontrolleras inte.",
+          "summary": {
+            "result": "LXC {selected} · Träffar {found} · Utan träff {none} · Ej verifierade {unread}",
+            "evaluationFailed": "Kontrollen kunde inte utvärderas"
+          }
+        },
+        "lxc_sudo_tags": {
+          "title": "LXC · Taggar i sudoers",
+          "rationale": "Söker efter NOPASSWD: i /etc/sudoers och vanliga tilläggsfiler. Taggen i sig anger inte vilka behörigheter som gäller.",
+          "summary": {
+            "result": "LXC {selected} · Träffar {found} · Utan träff {none} · Ej verifierade {unread}",
+            "evaluationFailed": "Kontrollen kunde inte utvärderas"
+          }
+        },
         "lxc_empty_passwords": {
           "title": "Tomma lösenord i LXC",
           "rationale": "Räknar konton som passwd markerar med NP i behållaren. Låsta lösenord räknas inte. Inga kontonamn visas och inga inloggningsförsök görs.",
@@ -8030,6 +8050,22 @@
           "rationale": "Kontrollerar om paketet docker.io eller docker-ce är installerat i de valda privilegierade containrarna. Kontrollen visar inte om Docker körs.",
           "summary": {
             "result": "LXC {selected} · Privilegierade med Docker-paket {found} · Ej verifierade {unread}",
+            "evaluationFailed": "Kontrollen kunde inte utvärderas"
+          }
+        },
+        "vm_root_keys": {
+          "title": "VM · Roots SSH-nyckelfil",
+          "rationale": "Söker efter rader i /root/.ssh/authorized_keys som varken är tomma eller kommentarer. Nycklar och inloggningsrättigheter kontrolleras inte.",
+          "summary": {
+            "result": "VM {selected} · Träffar {found} · Utan träff {none} · Ej verifierade {unread}",
+            "evaluationFailed": "Kontrollen kunde inte utvärderas"
+          }
+        },
+        "vm_sudo_tags": {
+          "title": "VM · Taggar i sudoers",
+          "rationale": "Söker efter NOPASSWD: i /etc/sudoers och vanliga tilläggsfiler. Taggen i sig anger inte vilka behörigheter som gäller.",
+          "summary": {
+            "result": "VM {selected} · Träffar {found} · Utan träff {none} · Ej verifierade {unread}",
             "evaluationFailed": "Kontrollen kunde inte utvärderas"
           }
         },
@@ -8890,6 +8926,7 @@
       "title": "LXC-kontroller",
       "description": "Endast vid denna granskning kontrolleras de valda Debian- och Ubuntu-containrarna för kärnavbilder, ofullständiga paketinstallationer och, i privilegierade containrar, Docker Engine-paket. Kontrollen läser bara data. Stoppade containrar startas inte. Kontrollen omfattar även misslyckade tjänster, upprepade automatiska omstarter och processer som avslutats på grund av minnesbrist. Kontrollen omfattar även operativsystemets standardsupport.",
       "wildcardTcp": "Kontrollerar om TCP-tjänster lyssnar på alla gränssnitt.",
+      "accessOpt": "Kontrollera roots authorized_keys och NOPASSWD-taggar i sudoers på {id}",
       "emptyPasswords": "Söker efter lokala konton med tomma lösenord.",
       "lynisReport": "Läs befintliga rapporter utan att köra Lynis.",
       "nftInput": "Kontrollerar även indatakedjor i nftables.",

@@ -38,6 +38,9 @@
         },
         {
           "p": "<strong>Exécuter Lynis maintenant</strong> · Le service lynis.service sera lancé une fois sans modifier sa planification. L’analyse peut prendre plusieurs minutes et remplace le rapport local. Actualisez l’état du LXC. Une fois l’analyse terminée, lancez une nouvelle évaluation en sélectionnant ce LXC pour lire son rapport."
+        },
+        {
+          "p": "Pour chaque VM Linux ou LXC sélectionné, vous pouvez également vérifier le fichier authorized_keys de root et les balises NOPASSWD des fichiers sudoers locaux. Perl doit être installé dans le système concerné. Le rapport indique uniquement la présence éventuelle d’entrées. Aucune clé, aucun nom ni aucune règle ne sont transmis. Aucune tentative de connexion n’est effectuée. Pour SSH, seules les lignes non vides hors commentaires du fichier <code>/root/.ssh/authorized_keys</code> sont recherchées. Cela ne permet pas de savoir qui peut se connecter ou utiliser sudo."
         }
       ]
     },

@@ -38,6 +38,9 @@
         },
         {
           "p": "<strong>Spustiť Lynis teraz</strong> · Služba lynis.service sa spustí raz bez zmeny časovača. Kontrola môže trvať niekoľko minút a nahradí lokálnu správu. Obnovte stav LXC. Po dokončení kontroly vyberte tento LXC pri novom hodnotení, aby sa načítala jeho správa."
+        },
+        {
+          "p": "Pre každý vybraný virtuálny stroj s Linuxom alebo kontajner LXC môžete navyše skontrolovať súbor authorized_keys používateľa root a značky NOPASSWD v miestnych súboroch sudoers. V danom systéme musí byť nainštalovaný Perl. Správa uvádza iba prítomnosť záznamov. Kľúče, mená ani pravidlá sa neprenášajú a systém sa nepokúša o prihlásenie. Pri SSH sa hľadajú iba neprázdne riadky, ktoré nie sú komentármi, v súbore <code>/root/.ssh/authorized_keys</code>. Z toho nemožno určiť, kto sa môže prihlásiť alebo použiť sudo."
         }
       ]
     },

@@ -38,6 +38,9 @@
         },
         {
           "p": "<strong>Lynis jetzt ausführen</strong> · Startet lynis.service einmalig, ohne den Timer zu ändern. Die Prüfung kann mehrere Minuten dauern und ersetzt den lokalen Bericht. Aktualisieren Sie den LXC-Status. Wählen Sie nach Abschluss der Prüfung diesen LXC für eine neue Auswertung aus, um den Bericht einzulesen."
+        },
+        {
+          "p": "Für jede ausgewählte Linux-VM und jeden ausgewählten LXC kannst du zusätzlich die Datei authorized_keys von root und die NOPASSWD-Tags in lokalen sudoers-Dateien prüfen. Dazu muss im jeweiligen System Perl installiert sein. Der Bericht zeigt nur an, ob Einträge vorhanden sind. Schlüssel, Namen und Regeln werden nicht übertragen. Es erfolgt kein Anmeldeversuch. Für SSH werden nur nicht leere Zeilen außerhalb von Kommentaren in <code>/root/.ssh/authorized_keys</code> erfasst. Daraus geht nicht hervor, wer sich anmelden oder sudo verwenden darf."
         }
       ]
     },

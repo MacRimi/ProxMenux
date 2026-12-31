@@ -52,6 +52,8 @@ EXPECTED = {
     "guests.lxc_ssh_failures": "conformant",
     "guests.lxc_wildcard_tcp": "unverified",
     "guests.lxc_empty_passwords": "unverified",
+    "guests.lxc_root_keys": "unverified", "guests.lxc_sudo_tags": "unverified",
+    "guests.vm_root_keys": "unverified", "guests.vm_sudo_tags": "unverified",
     "guests.lxc_nft_input": "unverified",
     "guests.lxc_failed_services": "unverified",
     "guests.lxc_restart_attempts": "unverified",
@@ -265,6 +267,7 @@ class CatalogTests(unittest.TestCase):
         self.ctx.files["/usr/share/distro-info/debian.csv"] = "version,release,eol\n13,2025-08-09,2099-01-01\n"
         self.ctx.lxc_targets = {101: "a" * 64}
         self.ctx.lxc_activity = {}
+        self.ctx.access_targets = {101, 200}
         self.ctx._once = engine.AuditContext()._once
         self.assertEqual({c.check_id for c in engine.registered_checks()}, set(EXPECTED))
         for c in engine.registered_checks():
@@ -1093,6 +1096,22 @@ class VmReleaseTests(unittest.TestCase):
                 if result["affected"]:
                     self.assertEqual(result["affected"][0]["type"], "qemu")
 
+    def test_access_checks_reject_malformed_agent_output_and_changed_vm(self):
+        self.ctx.access_targets = {200}
+        for data in ("1\n0", "1\n0\nprivate\n", "2\n0\n"):
+            self.ctx._once = engine.AuditContext()._once
+            self.run.return_value = json.dumps({"exited": 1, "exitcode": 0, "out-data": data})
+            result = checks._vm_root_keys(self.ctx)
+            self.assertEqual(result["classification"], "unverified")
+            self.assertNotIn("private", str(result))
+        self.ctx._once = engine.AuditContext()._once
+        self.run.return_value = json.dumps({"exited": 1, "exitcode": 0, "out-data": "1\n1\n"})
+        def stopped(*args, **kwargs):
+            self.pid.unlink()
+            return self.run.return_value
+        self.run.side_effect = stopped
+        self.assertEqual(checks._vm_sudo_tags(self.ctx)["classification"], "unverified")
+
     def test_vm_empty_passwords_keeps_only_the_status(self):
         check = checks._vm_empty_passwords
         self.assertIsNone(check(Context()))
@@ -1522,6 +1541,8 @@ class LxcKernelTests(unittest.TestCase):
             if isinstance(self.ss, Exception):
                 raise self.ss
             return self.ss
+        if args == list(audit_lxc._ACCESS):
+            return self.access
         if args == list(audit_lxc._EMPTY):
             self.assertIn("/usr/bin/passwd -Sa", args[1])
             if isinstance(self.count, Exception):
@@ -1553,6 +1574,19 @@ class LxcKernelTests(unittest.TestCase):
         ctx._check_deadline = self.ctx._check_deadline
         ctx.lxc_targets = self.ctx.lxc_targets
         return check(ctx)
+
+    def test_access_observations_require_opt_in_and_share_one_attach(self):
+        self.assertIsNone(checks._lxc_root_keys(self.ctx))
+        self.assertIsNone(checks._lxc_sudo_tags(self.ctx))
+        self.assertFalse(self.argv)
+        self.ctx.access_targets = {101}
+        self.access = "1\n?\n"
+        self.assertEqual(checks._lxc_root_keys(self.ctx)["classification"], "observation")
+        self.assertEqual(checks._lxc_sudo_tags(self.ctx)["classification"], "unverified")
+        self.assertEqual(sum(cmd[-1] == audit_lxc._ACCESS[-1] for cmd in self.argv), 1)
+        self.ctx._cache.pop("lxc:101:packages")
+        self.status = "status: stopped"
+        self.assertEqual(checks._lxc_sudo_tags(self.ctx)["affected"][0]["reason_key"], "lxcStopped")
 
     def test_systemd_failed_is_current_and_read_once_per_assessment(self):
         check = checks._lxc_failed_services

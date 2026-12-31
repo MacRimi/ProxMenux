@@ -448,6 +448,26 @@ def _lxc_wildcard_tcp(ctx):
     return audit_lxc.wildcard_tcp(ctx)
 
 
+@register(audit_lxc.KEYS, AREA_GUESTS, "INFO", budget=audit_lxc.BUDGET)
+def _lxc_root_keys(ctx):
+    return audit_lxc.access_summary(ctx)
+
+
+@register(audit_lxc.SUDO, AREA_GUESTS, "INFO", budget=audit_lxc.BUDGET)
+def _lxc_sudo_tags(ctx):
+    return audit_lxc.access_summary(ctx, sudo=True)
+
+
+@register(audit_vm.KEYS, AREA_GUESTS, "INFO", budget=audit_lxc.BUDGET)
+def _vm_root_keys(ctx):
+    return audit_lxc.access_summary(ctx, vm_read=audit_vm._read)
+
+
+@register(audit_vm.SUDO, AREA_GUESTS, "INFO", budget=audit_lxc.BUDGET)
+def _vm_sudo_tags(ctx):
+    return audit_lxc.access_summary(ctx, vm_read=audit_vm._read, sudo=True)
+
+
 @register(audit_lxc.EMPTY, AREA_GUESTS, "INFO", budget=audit_lxc.BUDGET)
 def _lxc_empty_passwords(ctx):
     return audit_lxc.empty_passwords(ctx)
