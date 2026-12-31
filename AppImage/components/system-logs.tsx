@@ -51,7 +51,10 @@ interface BackupList {
 
 function guestBackups(reply: BackupList & { scope?: string; error?: string }): BackupList | null {
   if (reply?.error !== undefined || !Array.isArray(reply?.backups)) return null
-  if (reply.scope === "guests") return reply
+  if (reply.scope === "guests") {
+    return textRows(reply.backups, ["volid", "storage", "type", "vmid", "created", "size_human"])
+      && reply.backups.every(row => Number.isFinite(row.size) && row.size >= 0) ? reply : null
+  }
 
   // Older servers ignore scope, return host archives too and omit PBS guest IDs.
   const backups: Backup[] = []
@@ -117,11 +120,35 @@ interface LogCounts {
   error?: string
 }
 
-interface LogRange {
-  query: string
-  logs: SystemLog[]
-  events: Event[]
-  counts?: LogCounts
+// Reject a malformed feed before the renderer or exporter can use any of its rows.
+function textRows<T>(rows: T[] | null | undefined, fields: (keyof T)[]) {
+  return Array.isArray(rows) && rows.every(row => fields.every(key => typeof row?.[key] === "string")) ? rows : null
+}
+
+// Only expose a reply for its exact query and refresh. Each feed has its own
+// deadline so a slow task list or notification search cannot hide the journal.
+// undefined = loading, null = unavailable, an empty list is a valid result.
+function useLogSource<T>(endpoint: string, refresh: number, timeoutMs: number) {
+  const [reply, setReply] = useState<{ endpoint: string; refresh: number; data: T | null }>()
+  useEffect(() => {
+    setReply(undefined)
+    const controller = new AbortController()
+    const timeout = setTimeout(() => {
+      controller.abort()
+      setReply({ endpoint, refresh, data: null })
+    }, timeoutMs)
+    void fetchApi<T>(endpoint, { signal: controller.signal })
+      .catch(() => null)
+      .then((data) => {
+        clearTimeout(timeout)
+        if (!controller.signal.aborted) setReply({ endpoint, refresh, data: data ?? null })
+      })
+    return () => {
+      clearTimeout(timeout)
+      controller.abort()
+    }
+  }, [endpoint, refresh, timeoutMs])
+  return reply?.endpoint === endpoint && reply.refresh === refresh ? reply.data : undefined
 }
 
 interface CombinedLogEntry {
@@ -145,13 +172,7 @@ const MAX_EXCLUSION_LENGTH = 200
 
 export function SystemLogs() {
   const { language, t } = useI18n()
-  const [range, setRange] = useState<LogRange | null>(null)
-  const [inventory, setInventory] = useState<BackupList | null>()
-  const [notifications, setNotifications] = useState<Notification[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-  const [eventsError, setEventsError] = useState<string | null>(null)
-
+  const [firstLoad, setFirstLoad] = useState(true)
   const [searchTerm, setSearchTerm] = useState("")
   // Texts whose entries are hidden (#781). The server leaves them out, so a
   // flood of one message does not fill the entries loaded. Kept in this browser.
@@ -206,71 +227,33 @@ export function SystemLogs() {
 
   const exclusionQuery = exclusions.map((text) => `&exclude=${encodeURIComponent(text)}`).join("")
   const query = `since_days=${clampedDays}${exclusionQuery}`
-  // Never show or export rows from a different interval or set of exclusions.
-  const current = range?.query === query ? range : null
-  const logs = current?.logs ?? []
-  const events = current?.events ?? []
-  const logsCounts = current?.counts
+  // Journal queries and the full count each have a 120s server timeout.
+  const journal = useLogSource<{ logs?: SystemLog[]; error?: string } | SystemLog[]>(
+    `/api/logs?${query}`, refreshCounter, 130_000)
+  const counts = useLogSource<LogCounts>(`/api/logs/counts?${query}`, refreshCounter, 130_000)
+  const tasks = useLogSource<{ events?: Event[]; error?: string }>(
+    `/api/events?limit=50&since_days=${clampedDays}`, refreshCounter, 15_000)
+  const messages = useLogSource<{ notifications?: Notification[]; error?: string }>(
+    "/api/notifications", refreshCounter, 30_000)
+  const backupReply = useLogSource<BackupList>("/api/backups?scope=guests", refreshCounter, 60_000)
+  const inventory = useMemo(() => backupReply == null ? backupReply : guestBackups(backupReply), [backupReply])
 
-  // Storage reads are independent of journal filters and may take much longer.
+  const loading = journal === undefined
   useEffect(() => {
-    const controller = new AbortController()
-    const timeout = setTimeout(() => {
-      controller.abort()
-      setInventory(null)
-    }, 60_000)
-    void fetchApi<BackupList>("/api/backups?scope=guests", { signal: controller.signal })
-      .then(guestBackups)
-      .catch(() => null)
-      .then((result) => {
-        clearTimeout(timeout)
-        if (!controller.signal.aborted) setInventory(result)
-      })
-    return () => {
-      clearTimeout(timeout)
-      controller.abort()
-    }
-  }, [refreshCounter])
-
-  useEffect(() => {
-    let cancelled = false
-    const loadData = async () => {
-      setLoading(true)
-      setError(null)
-      setEventsError(null)
-      try {
-        // Counting the whole range can take longer than fetching the latest 10,000 entries.
-        const counts = fetchApi<LogCounts>(`/api/logs/counts?${query}`).catch(() => null)
-        const [logsRes, eventsRes, notificationsRes] = await Promise.all([
-          fetchApi<{ logs?: SystemLog[]; error?: string } | SystemLog[]>(`/api/logs?${query}`),
-          fetchApi<{ events?: Event[]; error?: string }>(`/api/events?limit=50&since_days=${clampedDays}`),
-          fetchApi<{ notifications?: Notification[] }>("/api/notifications"),
-        ])
-        if (cancelled) return
-        if (!Array.isArray(logsRes) && logsRes.error) {
-          setError(t("systemLogs.errors.loadFailed"))
-        }
-        if (eventsRes.error) {
-          setEventsError(t("systemLogs.errors.eventsFailed"))
-        }
-        const rows = { query, logs: Array.isArray(logsRes) ? logsRes : logsRes.logs || [], events: eventsRes.events || [] }
-        setRange(rows)
-        setNotifications(notificationsRes.notifications || [])
-        void counts.then((result) => {
-          // Failed counts include zeros for compatibility with older clients.
-          if (!cancelled && result?.since_days === clampedDays && result.error === undefined) setRange({ ...rows, counts: result })
-        })
-      } catch (err) {
-        if (cancelled) return
-        setRange(null)
-        setError(t("systemLogs.errors.loadFailed"))
-      } finally {
-        if (!cancelled) setLoading(false)
-      }
-    }
-    loadData()
-    return () => { cancelled = true }
-  }, [clampedDays, refreshCounter, query])
+    if (!loading) setFirstLoad(false)
+  }, [loading])
+  const rows = useMemo(() => {
+    if (!Array.isArray(journal) && journal?.error !== undefined) return null
+    return textRows(Array.isArray(journal) ? journal : journal?.logs, ["timestamp", "level", "service", "message"])
+  }, [journal])
+  const logs = rows ?? []
+  const error = !loading && !rows ? t("systemLogs.errors.loadFailed") : null
+  // Failed counts include zeros for compatibility with older clients.
+  const logsCounts = counts?.since_days === clampedDays && counts.error === undefined ? counts : undefined
+  const events = tasks?.error === undefined ? textRows(tasks?.events, ["upid", "starttime", "type", "status", "level"]) : null
+  const eventsError = tasks !== undefined && !events ? t("systemLogs.errors.eventsFailed") : null
+  const notifications = messages?.error === undefined
+    ? textRows(messages?.notifications, ["timestamp", "service", "type", "message", "source"]) : null
 
   // Reset pagination when filters change
   useEffect(() => {
@@ -278,7 +261,6 @@ export function SystemLogs() {
   }, [searchTerm, levelFilter, serviceFilter, dateFilter, customDays, exclusionQuery])
 
   const refreshData = () => {
-    setInventory(undefined)
     setSelectedBackup(null)
     setRefreshCounter((prev) => prev + 1)
   }
@@ -439,7 +421,7 @@ export function SystemLogs() {
     () =>
       [
         ...logs.map((log) => ({ ...log, isEvent: false, sortTimestamp: new Date(log.timestamp).getTime() })),
-        ...events.map((event) => ({
+        ...(events ?? []).map((event) => ({
           timestamp: event.starttime,
           level: event.level,
           service: event.type,
@@ -661,7 +643,7 @@ export function SystemLogs() {
     }
   }
 
-  if (loading && !range) {
+  if (loading && firstLoad) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[400px] gap-4">
         <div className="relative">
@@ -676,7 +658,7 @@ export function SystemLogs() {
 
   return (
     <div className="space-y-6 w-full max-w-full overflow-hidden">
-      {loading && range && (
+      {loading && !firstLoad && (
         <div className="fixed inset-0 bg-background/60 backdrop-blur-sm z-50 flex items-center justify-center">
           <div className="flex flex-col items-center gap-3 p-6 rounded-xl bg-card border border-border shadow-xl">
             <div className="relative">
@@ -916,7 +898,7 @@ export function SystemLogs() {
                   </SelectContent>
                 </Select>
 
-                <Button variant="outline" className="border-border bg-transparent" onClick={handleDownloadLogs} disabled={loading || !!error}>
+                <Button variant="outline" className="border-border bg-transparent" onClick={handleDownloadLogs} disabled={loading || tasks === undefined || !!error}>
                   <Download className="h-4 w-4 mr-2" />
                   {t("systemLogs.export.button")}
                 </Button>
@@ -961,6 +943,9 @@ export function SystemLogs() {
               </div>
 
               {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+              {!error && tasks === undefined && (
+                <p role="status" className="text-sm text-muted-foreground">{t("systemLogs.tabs.events")} · {t("app.loading")}</p>
+              )}
               {!error && eventsError && <p role="alert" className="text-sm text-amber-500">{eventsError}</p>}
               <ScrollArea className="h-[600px] w-full rounded-md border border-border overflow-hidden [&>[data-radix-scroll-area-viewport]>div]:!block">
                 <div className="space-y-2 p-4 w-full min-w-0">
@@ -1021,7 +1006,7 @@ export function SystemLogs() {
                     )
                   })}
 
-                  {displayedLogs.length === 0 && (
+                  {!loading && !error && tasks !== undefined && displayedLogs.length === 0 && (
                     <div className="text-center py-8 text-muted-foreground">
                       <FileText className="h-12 w-12 mx-auto mb-4 opacity-50" />
                       <p>{t("systemLogs.empty.logs")}</p>
@@ -1145,7 +1130,11 @@ export function SystemLogs() {
             <TabsContent value="notifications" className="space-y-4">
               <ScrollArea className="h-[600px] w-full rounded-md border border-border [&>[data-radix-scroll-area-viewport]>div]:!block">
                 <div className="space-y-2 p-4">
-                  {notifications.map((notification, index) => {
+                  {messages === undefined && <p role="status">{t("app.loading")}</p>}
+                  {messages !== undefined && !notifications && (
+                    <p role="alert" className="text-sm text-destructive">{t("systemLogs.errors.notificationsFailed")}</p>
+                  )}
+                  {notifications?.map((notification, index) => {
                     const timestampMs = new Date(notification.timestamp).getTime()
                     const uniqueKey = `notification-${timestampMs}-${notification.service?.substring(0, 10) || "unknown"}-${notification.source?.substring(0, 10) || "unknown"}-${index}`
 
@@ -1187,7 +1176,7 @@ export function SystemLogs() {
                     )
                   })}
 
-                  {notifications.length === 0 && (
+                  {notifications?.length === 0 && (
                     <div className="text-center py-8 text-muted-foreground">
                       <Bell className="h-12 w-12 mx-auto mb-4 opacity-50" />
                       <p>{t("systemLogs.empty.notifications")}</p>

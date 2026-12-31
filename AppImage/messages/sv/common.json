@@ -4818,6 +4818,7 @@
     "errors": {
       "connectFailed": "Kunde inte ansluta till servern.",
       "loadFailed": "Det gick inte att ladda loggarna. Försök igen.",
+      "notificationsFailed": "Det gick inte att läsa in aviseringarna. Försök igen.",
       "eventsFailed": "Det gick inte att ladda Proxmox-händelserna. Systemloggarna visas utan dem."
     },
     "cards": {

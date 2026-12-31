@@ -4972,6 +4972,7 @@
     "errors": {
       "connectFailed": "No se pudo conectar al servidor.",
       "loadFailed": "No se pudieron cargar los registros. Por favor, inténtalo de nuevo.",
+      "notificationsFailed": "No se pudieron cargar las notificaciones. Vuelve a intentarlo.",
       "eventsFailed": "No se pudieron cargar los eventos de Proxmox. Los registros del sistema se muestran sin ellos."
     },
     "cards": {

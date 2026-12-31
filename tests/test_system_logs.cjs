@@ -7,9 +7,13 @@ let cursor, nodes, resolveCount, mode = 'error'
 const delayed = new Promise(resolve => { resolveCount = resolve })
 const backupReads = []
 let backupReply = () => ({ backups: [], total: 0 })
-async function fetchApi(endpoint) {
+const sources = {}
+async function fetchApi(endpoint, options) {
   const { pathname, searchParams } = new URL(endpoint, 'https://monitor.test')
   const days = Number(searchParams.get('since_days'))
+  if (sources[pathname]) return sources[pathname](options?.signal, days)
+  if (pathname === '/api/events') return { events: [] }
+  if (pathname === '/api/notifications') return { notifications: [] }
   if (pathname === '/api/logs') {
     return { logs: [{ timestamp: '2026-01-02T03:04:05Z', level: 'info', service: 'fixture', message: 'row-' + days }] }
   }
@@ -40,8 +44,10 @@ const react = {
 }
 const ui = new Proxy({}, { get: (_, name) => name })
 const modules = { react, '@/lib/api-config': { fetchApi }, '@/lib/i18n/provider': { useI18n: () => ({ language: 'en', t }) } }
-new Function('React', 'exports', 'require', 'window', compile(read('components/system-logs.tsx')))(
-  react, page, name => modules[name] || ui, { localStorage: { getItem: () => null } })
+const timers = new Set()
+new Function('React', 'exports', 'require', 'window', 'setTimeout', 'clearTimeout', compile(read('components/system-logs.tsx')))(
+  react, page, name => modules[name] || ui, { localStorage: { getItem: () => null } },
+  fn => { timers.add(fn); return fn }, fn => timers.delete(fn))
 
 const flatten = node => Array.isArray(node) ? node.flatMap(flatten)
   : node?.children ? [node, ...flatten(node.children)] : [node]
@@ -51,16 +57,88 @@ function render() {
   nodes = flatten(page.SystemLogs())
   effects.splice(0).forEach(effect => effect())
 }
-async function check(days, total, errors) {
+async function check(days, total, errors, canExport = true) {
   render()
   await new Promise(resolve => setImmediate(resolve))
   render()
   assert.ok(nodes.includes('row-' + days))
-  assert.ok(!find('Button', 'systemLogs.export.button').disabled)
+  assert.equal(!!find('Button', 'systemLogs.export.button').disabled, !canExport)
   for (const [label, expected] of [['totalEntries', total], ['errors', errors], ['warnings', errors]]) {
     assert.ok(flatten(find('Card', 'systemLogs.cards.' + label)).includes(expected), label + ' should show ' + expected)
   }
 }
+async function checkSources() {
+  // HTTP failures of the two independent feeds must not hide a successful journal.
+  const unavailable = () => { throw new Error('private upstream detail') }
+  sources['/api/events'] = sources['/api/notifications'] = unavailable
+  backupReply = () => ({ backups: [] })
+  find('Button', 'actions.refresh').onClick()
+  await check(7, '7', '0')
+  const alerts = () => nodes.filter(n => n?.role === 'alert').flatMap(flatten)
+  assert.ok(alerts().includes(t('systemLogs.errors.eventsFailed')))
+  assert.ok(alerts().includes(t('systemLogs.errors.notificationsFailed')))
+  assert.ok(!nodes.includes(t('systemLogs.empty.notifications')) && !nodes.includes('private upstream detail'))
+
+  let releaseEvents, releaseNotifications, eventSignal, noticeSignal
+  sources['/api/events'] = signal => new Promise(resolve => { releaseEvents = resolve; eventSignal = signal })
+  sources['/api/notifications'] = signal => new Promise(resolve => { releaseNotifications = resolve; noticeSignal = signal })
+  find('Button', 'actions.refresh').onClick()
+  await check(7, '7', '0', false)
+  assert.ok(!nodes.includes(t('systemLogs.empty.notifications')))
+  // Changing the range cancels events but does not touch the Notifications tab.
+  sources['/api/events'] = () => ({ error: 'private upstream detail', events: [] })
+  find('Select', 'systemLogs.filters.threeDays').onValueChange('3')
+  await check(3, '3', '0')
+  assert.equal(eventSignal.aborted, true)
+  assert.equal(noticeSignal.aborted, false)
+  assert.ok(alerts().includes(t('systemLogs.errors.eventsFailed')))
+  assert.ok(!nodes.includes('row-7'))
+
+  // Only notifications are still pending. On timeout, report the failure
+  // even when a transport ignores cancellation and resolves later.
+  assert.equal(timers.size, 1)
+  for (const expire of timers) expire()
+  await check(3, '3', '0')
+  assert.equal(noticeSignal.aborted, true)
+  assert.ok(alerts().includes(t('systemLogs.errors.notificationsFailed')))
+
+  delete sources['/api/events']
+  delete sources['/api/notifications']
+  find('Button', 'actions.refresh').onClick()
+  await check(3, '3', '0')
+  assert.equal(timers.size, 0)
+  releaseEvents({ events: [{ upid: 'old', type: 'old-event', status: 'ok', level: 'info', starttime: 'old' }] })
+  releaseNotifications({ notifications: [{ timestamp: 'old', type: 'info', service: 'test', source: 'journal', message: 'obsolete' }] })
+  await check(3, '3', '0')
+  assert.ok(nodes.includes(t('systemLogs.empty.notifications')))
+  assert.ok(!nodes.includes('obsolete') && !nodes.includes('old-event - ok') && !alerts().length)
+
+  // A malformed list must not crash the entire page or look like an empty feed.
+  sources['/api/events'] = () => ({ events: [{}] })
+  sources['/api/notifications'] = () => ({ notifications: [null] })
+  backupReply = () => ({ scope: 'guests', backups: [null] })
+  find('Button', 'actions.refresh').onClick()
+  await check(3, '3', '0')
+  assert.ok(alerts().includes(t('systemLogs.errors.eventsFailed')))
+  assert.ok(alerts().includes(t('systemLogs.errors.notificationsFailed')))
+  assert.ok(nodes.includes(t('systemLogs.backups.unavailable')))
+  delete sources['/api/events']
+  delete sources['/api/notifications']
+  backupReply = () => ({ backups: [] })
+
+  // A journal error still prevents export, and must not read like an empty filter.
+  for (const reply of [unavailable, () => ({ logs: [null] }), () => ({ logs: [{}] })]) {
+    sources['/api/logs'] = reply
+    find('Button', 'actions.refresh').onClick()
+    render()
+    await new Promise(resolve => setImmediate(resolve))
+    render()
+    assert.ok(alerts().includes(t('systemLogs.errors.loadFailed')))
+    assert.ok(find('Button', 'systemLogs.export.button').disabled)
+    assert.ok(!nodes.includes(t('systemLogs.empty.logs')) && !nodes.includes('row-3'))
+  }
+}
+
 async function main() {
   await check(1, '—', '—')
   mode = 'delay'
@@ -166,4 +244,4 @@ async function main() {
     assert.match(catalog.systemLogs.backups.mixedSize, /PBS/, locale)
   }
 }
-main().catch(error => { console.error(error); process.exitCode = 1 })
+main().then(checkSources).catch(error => { console.error(error); process.exitCode = 1 })

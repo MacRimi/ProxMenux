@@ -4818,6 +4818,7 @@
     "errors": {
       "connectFailed": "Es konnte keine Verbindung zum Server hergestellt werden.",
       "loadFailed": "Die Protokolle konnten nicht geladen werden. Bitte versuchen Sie es erneut.",
+      "notificationsFailed": "Die Benachrichtigungen konnten nicht geladen werden. Bitte erneut versuchen.",
       "eventsFailed": "Die Proxmox-Ereignisse konnten nicht geladen werden. Die Systemprotokolle werden ohne sie angezeigt."
     },
     "cards": {
