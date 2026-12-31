@@ -537,7 +537,7 @@ function PbsKeyfileActions({ pbsRepository }: { pbsRepository?: string }) {
   return (
     <div className="mt-2 border-t border-white/10 pt-2 space-y-1.5">
       <div className="flex items-center gap-2 flex-wrap">
-        <div className="text-xs min-w-0 flex-1 flex items-center gap-1.5">
+        <div className="text-xs min-w-0 flex-[1_1_11rem] flex items-center gap-1.5">
           <span className="font-medium text-muted-foreground">{t("backup.keyfileActions.keyfileLabel")}</span>{" "}
           {installed ? (
             <span
@@ -551,7 +551,7 @@ function PbsKeyfileActions({ pbsRepository }: { pbsRepository?: string }) {
             <span className="text-blue-400 font-medium">{t("backup.keyfileActions.notInstalled")}</span>
           )}
         </div>
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex max-w-full flex-wrap items-center gap-1.5">
           {installed && (
             <>
               {capabilities.admin && (<Button
@@ -1034,8 +1034,8 @@ export function HostBackup() {
 
       {/* ── Scheduled jobs ───────────────────────────────── */}
       <Card className="bg-card border-border">
-        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
-          <div className="flex items-center gap-2">
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0 pb-3">
+          <div className="flex flex-wrap items-center gap-2">
             <Calendar className="h-5 w-5 text-blue-500" />
             <CardTitle className="text-base font-semibold">{t("backup.jobs.scheduledTitle")}</CardTitle>
             <Badge variant="outline" className="ml-1 whitespace-nowrap bg-blue-500/10 text-blue-500 border-blue-500/20">
@@ -1069,8 +1069,8 @@ export function HostBackup() {
                   {actionError}
                 </div>
               )}
-              {/* Column headings, from a tablet up. */}
-              <div className={`hidden gap-x-4 px-3 pb-1 text-xs text-muted-foreground md:grid ${JOB_COLUMNS}`}>
+              {/* Keep the labels on each row until all six columns fit. */}
+              <div className={`hidden gap-x-4 px-3 pb-1 text-xs text-muted-foreground xl:grid ${JOB_COLUMNS}`}>
                 <span>{t("backup.jobs.columns.job")}</span>
                 <span>{t("backup.jobs.columns.schedule")}</span>
                 <span>{t("backup.jobs.columns.retention")}</span>
@@ -1091,7 +1091,7 @@ export function HostBackup() {
                   .filter((m): m is RegExpMatchArray => !!m && Number(m[2]) > 0)
                   .map((m) => `${m[1]} ${m[2]}`)
                   .join(" · ") || j.retention || "—"
-                const label = (text: string) => <span className="text-muted-foreground md:hidden">{text}</span>
+                const label = (text: string) => <span className="text-muted-foreground xl:hidden">{text}</span>
                 return (
                   <button
                     key={j.id}
@@ -1099,11 +1099,11 @@ export function HostBackup() {
                     onClick={() => setViewingJobId(j.id)}
                     // A clickable row as the VM list: its background, lighter
                     // under the pointer, without border or arrow.
-                    className={`grid w-full grid-cols-[auto_1fr] items-center gap-x-4 gap-y-1 rounded-lg px-3 py-2.5 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:gap-y-0 ${JOB_COLUMNS} ${DEST_ROW_BG} ${DEST_ROW_HOVER}`}
+                    className={`grid w-full grid-cols-[auto_1fr] [overflow-wrap:anywhere] items-center gap-x-4 gap-y-1 rounded-lg px-3 py-2.5 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring xl:gap-y-0 ${JOB_COLUMNS} ${DEST_ROW_BG} ${DEST_ROW_HOVER}`}
                     title={t("backup.jobs.openJobTitle")}
                   >
-                    <div className="col-span-2 flex min-w-0 items-center gap-2 md:col-span-1">
-                      <span className="truncate font-semibold md:w-[var(--name-w)] md:shrink-0" title={j.id}>{j.id}</span>
+                    <div className="col-span-2 flex min-w-0 flex-wrap items-center gap-2 xl:col-span-1">
+                      <span className="max-w-full truncate font-semibold xl:w-[var(--name-w)]" title={j.id}>{j.id}</span>
                       <Badge className={`w-[var(--type-w)] shrink-0 justify-center whitespace-nowrap ${methodBadgeCls(j.method)}`}>
                         {localizedBackendLabel(j.method, t)}
                       </Badge>
@@ -1117,15 +1117,15 @@ export function HostBackup() {
                           <Lock className="h-3 w-3" />
                         </Badge>
                       )}
-                      {/* On a phone the state goes up beside the name. */}
-                      <span className="ml-auto md:hidden">{jobState(j.enabled, t)}</span>
+                      {/* In compact rows the state goes up beside the name. */}
+                      <span className="ml-auto xl:hidden">{jobState(j.enabled, t)}</span>
                     </div>
                     {label(t("backup.jobs.columns.schedule"))}
-                    <span className="min-w-0 break-words md:truncate" title={j.on_calendar}>{humanizeOnCalendar(j.on_calendar, t)}</span>
+                    <span className="min-w-0 break-words xl:truncate" title={j.on_calendar}>{humanizeOnCalendar(j.on_calendar, t)}</span>
                     {label(t("backup.jobs.columns.retention"))}
-                    <span className="min-w-0 break-words tabular-nums md:truncate" title={t("backup.jobs.retentionTitle")}>{retention}</span>
+                    <span className="min-w-0 break-words tabular-nums xl:truncate" title={t("backup.jobs.retentionTitle")}>{retention}</span>
                     {label(t("backup.jobs.columns.nextRun"))}
-                    <span className="min-w-0 break-words tabular-nums md:truncate" title={t("backup.jobs.nextRunTitle")}>
+                    <span className="min-w-0 break-words tabular-nums xl:truncate" title={t("backup.jobs.nextRunTitle")}>
                       {(!j.attached && j.enabled && formatRunAt(j.next_run)) || "—"}
                     </span>
                     {label(t("backup.jobs.columns.lastRun"))}
@@ -1135,17 +1135,17 @@ export function HostBackup() {
                       ) : status ? (
                         <>
                           <span className={`h-2 w-2 shrink-0 rounded-full ${tone === "green" ? "bg-green-500" : "bg-red-500"}`} />
-                          <span className="min-w-0 break-words md:truncate">{lastRunWhen || status.result}</span>
+                          <span className="min-w-0 break-words xl:truncate">{lastRunWhen || status.result}</span>
                           {tone === "red" && <span className="shrink-0 text-xs text-red-400">{status.result}</span>}
                         </>
                       ) : (
                         <span className="text-muted-foreground">{t("backup.jobs.neverRun")}</span>
                       )}
                     </span>
-                    <span className="hidden justify-end md:flex">{jobState(j.enabled, t)}</span>
+                    <span className="hidden justify-end xl:flex">{jobState(j.enabled, t)}</span>
                     {/* Where it goes and which paths, below. */}
                     <p className="col-span-full flex min-w-0 items-center gap-2 text-muted-foreground">
-                      <span className="min-w-0 break-all font-mono text-xs md:truncate" title={j.destination}>{j.destination || "—"}</span>
+                      <span className="min-w-0 break-all font-mono text-xs xl:truncate" title={j.destination}>{j.destination || "—"}</span>
                       <span className="shrink-0 text-xs" title={j.profile_mode === "custom" ? t("backup.jobs.customProfileTitle") : t("backup.jobs.defaultProfileTitle")}>
                         · {j.profile_mode === "custom" ? t("backup.profile.custom") : t("backup.profile.default")}
                       </span>
@@ -5904,15 +5904,15 @@ function DestinationRow({
     // A row with the columns of the storage lists, on the background of the
     // card and with a border, as the scheduled jobs above it.
     <div className={`rounded-lg px-3 py-2.5 text-sm ${LIST_ROW_STATIC}`}>
-      <div className={`grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1.5 md:gap-y-0 ${DEST_ROW_COLUMNS}`}>
-        <div className="flex min-w-0 items-center gap-2">
-          <span className="truncate font-medium md:w-[var(--name-w)] md:shrink-0" title={headline}>{headline}</span>
+      <div className={`grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1.5 xl:gap-y-0 ${DEST_ROW_COLUMNS}`}>
+        <div className="col-span-2 flex min-w-0 items-center gap-2 xl:col-span-1">
+          <span className="truncate font-medium xl:w-[var(--name-w)] xl:shrink-0" title={headline}>{headline}</span>
           <Badge className={`w-[var(--type-w)] shrink-0 justify-center whitespace-nowrap ${accent}`}>
             {localizedBackendLabel(item.kind, t)}
           </Badge>
         </div>
-        {/* On a phone the actions go up beside the name. */}
-        <div className="flex justify-end md:order-last">
+        {/* Give the name and badge the whole line on narrow screens. */}
+        <div className="col-span-2 flex justify-end md:col-span-1 xl:order-last">
           {capabilities.backup && (
             <div className="flex shrink-0 items-center gap-1.5">
               {onEdit && capabilities.admin && (
@@ -6031,10 +6031,11 @@ function DestinationRow({
 const DEST_ROW_BG = LIST_ROW_BG
 const DEST_ROW_HOVER = LIST_ROW_HOVER
 const DEST_TRACK = LIST_TRACK
-const DEST_ROW_COLUMNS = "md:grid-cols-[var(--name-col)_minmax(8rem,1fr)_9.5rem_8.5rem_minmax(7rem,auto)]"
+// At tablet widths, put the bar and both readings on their own row.
+const DEST_ROW_COLUMNS = "md:grid-cols-[minmax(8rem,1fr)_9.5rem_8.5rem] xl:grid-cols-[var(--name-col)_minmax(8rem,1fr)_9.5rem_8.5rem_minmax(7rem,auto)]"
 
 // Scheduled jobs: one row each, on columns every row shares, as the storage lists.
-const JOB_COLUMNS = "md:grid-cols-[var(--name-col)_minmax(9rem,1.2fr)_minmax(7rem,0.8fr)_minmax(11.5rem,1fr)_minmax(11.5rem,1fr)_6.5rem]"
+const JOB_COLUMNS = "xl:grid-cols-[minmax(0,var(--name-col))_minmax(9rem,1.2fr)_minmax(7rem,0.8fr)_minmax(11.5rem,1fr)_minmax(11.5rem,1fr)_6.5rem]"
 
 function jobColumns(jobs: { id: string; method: string; attached?: boolean; encrypted?: boolean }[], t: (key: string) => string): CSSProperties {
   const nameWidth = measureText(jobs.map((job) => job.id), 600, 14)

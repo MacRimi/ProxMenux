@@ -137,6 +137,26 @@ async function respond({ requestId, request }) {
     requestId, responseCode, body: Buffer.from(value).toString("base64"),
     responseHeaders: [{ name: "Content-Type", value: contentType }],
   })
+  if (url.origin === origin && url.pathname.startsWith("/api/host-backups/")) {
+    const data = body => reply(200, JSON.stringify(body), "application/json")
+    if (url.pathname.endsWith("/destinations/capacity")) {
+      assert.equal(request.method, "POST")
+      const { targets } = JSON.parse(request.postData)
+      return data({ results: targets.map(({ id }) => ({ id, total: 1024, used: 512, available: 512 })) })
+    }
+    assert.equal(request.method, "GET")
+    if (url.pathname.endsWith("/jobs")) return data({ jobs: [{
+      id: "scheduled-host-backup-with-a-long-name", enabled: true, method: "pbs", attached: true,
+      encrypted: true, destination: "archive", on_calendar: "daily", profile_mode: "default",
+    }] })
+    if (url.pathname.endsWith("/destinations")) return data({
+      local: { entries: [{ path: "/backup", source: "default" }] }, borg: [],
+      pbs: [{ name: "remote", repository: "archive", source: "manual" }],
+    })
+    if (url.pathname.endsWith("/pbs-recovery/status")) return data({ has_keyfile: true })
+    if (url.pathname.endsWith("/keyfile-info")) return data({ installed: true, fingerprint: "fixture" })
+    return data({ paths: [], archives: [], snapshots: [] })
+  }
   if (filesPageInventory && url.origin === origin && url.pathname === "/api/vms") {
     assert.equal(request.method, "GET")
     if (filesPageInventory === "failed") return reply(503, '{"error":"private detail"}', "application/json")
@@ -2831,6 +2851,36 @@ async function verifyHostFirewallForm() {
   console.log("Host Security firewall: existing form, HTTPS preset and legacy payload")
 }
 
+async function verifyHostBackupLayout() {
+  await evaluate('document.querySelector("[role=tab][id$=backup]").dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true}))')
+  await waitFor('document.body.innerText.includes("50.0%") && document.body.innerText.includes("scheduled-host-backup")')
+  await waitFor('Boolean(document.querySelector("[title=\\"Download keyfile\\"]"))')
+  await evaluate("document.fonts.ready.then(() => true)", { awaitPromise: true })
+  for (const width of [320, 768, 1024, 1280, 1440]) {
+    await send("Emulation.setDeviceMetricsOverride", { width, height: 960, deviceScaleFactor: 1, mobile: false })
+    await evaluate("new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r(true))))", { awaitPromise: true })
+    const overflow = await evaluate("(" + (() => {
+      const create = [...document.querySelectorAll("button")].find(b => b.textContent.trim() === "Create job")
+      const job = document.querySelector('[title="scheduled-host-backup-with-a-long-name"]').closest("button")
+      const name = document.querySelector('[title="/backup"]')
+      const target = name.parentElement.parentElement
+      const state = document.querySelector('[title="Show key fingerprint"]').getBoundingClientRect()
+      const download = document.querySelector('[title="Download keyfile"]').getBoundingClientRect()
+      return {
+        create: Math.ceil(create.getBoundingClientRect().right - create.parentElement.getBoundingClientRect().right),
+        job: job.scrollWidth - job.clientWidth,
+        target: target.scrollWidth - target.clientWidth,
+        name: name.scrollWidth - name.clientWidth,
+        key: Math.min(state.right - download.left, state.bottom - download.top),
+      }
+    }).toString() + ")()")
+    for (const [region, pixels] of Object.entries(overflow)) {
+      assert(pixels <= 1, region + " overflows by " + pixels + "px at " + width + "px")
+    }
+  }
+  console.log("Host backup actions, scheduled jobs and destinations fit phone, tablet and desktop widths")
+}
+
 async function run() {
   const { targetId } = await send("Target.createTarget", { url: "about:blank" })
   sessionId = (await send("Target.attachToTarget", { targetId, flatten: true })).sessionId
@@ -2846,6 +2896,9 @@ async function run() {
     if (!sessionStorage.getItem('fixture-firewall-no-token')) localStorage.setItem('proxmenux-auth-token','fixture');
   ` })
   await send("Page.navigate", { url: origin + "/" })
+  await openInventory()
+  await verifyHostBackupLayout()
+  await send("Page.reload")
   await openInventory()
   await verifyInfrastructure(true)
   isAdmin = false
