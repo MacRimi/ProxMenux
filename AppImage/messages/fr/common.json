@@ -7618,8 +7618,8 @@
         "thinDataPressure": "Données écrites proches de la capacité du pool",
         "thinMetadataPressure": "Métadonnées presque pleines, ce qui met le pool en lecture seule",
         "unitFailed": "systemd a cessé de la redémarrer",
-        "verificationFailedOnly": "La vérification a relu la copie la plus récente et elle n'était pas intacte ; aucune autre copie de cet invité n'a été vérifiée",
-        "verificationFailedWithFallback": "La vérification a relu la copie la plus récente et elle n'était pas intacte ; une copie antérieure a bien été vérifiée",
+        "verificationFailedOnly": "La sauvegarde la plus récente a échoué à la vérification. Aucune sauvegarde antérieure vérifiée de cette VM ou de ce conteneur LXC n’a été trouvée sur ce stockage.",
+        "verificationFailedWithFallback": "La sauvegarde la plus récente a échoué à la vérification. Une sauvegarde antérieure sur ce stockage a été vérifiée avec succès.",
         "verificationNotRun": "Aucune tâche de vérification n'a relu cette copie"
       },
       "fail2banJails": "Jails",

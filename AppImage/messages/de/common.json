@@ -7618,8 +7618,8 @@
         "thinDataPressure": "Geschriebene Daten nahe der Kapazität des Pools",
         "thinMetadataPressure": "Metadaten fast voll, was den Pool schreibgeschützt macht",
         "unitFailed": "systemd hat die Wiederholungsversuche eingestellt",
-        "verificationFailedOnly": "Die Prüfung las die neueste Kopie und sie war nicht intakt; keine andere Kopie dieses Gasts wurde geprüft",
-        "verificationFailedWithFallback": "Die Prüfung las die neueste Kopie und sie war nicht intakt; eine frühere Kopie wurde geprüft",
+        "verificationFailedOnly": "Die neueste Sicherung hat die Prüfung nicht bestanden. Auf diesem Speicher wurde keine ältere, erfolgreich geprüfte Sicherung derselben VM oder desselben LXC gefunden.",
+        "verificationFailedWithFallback": "Die neueste Sicherung hat die Prüfung nicht bestanden. Eine ältere Sicherung auf diesem Speicher hat die Prüfung bestanden.",
         "verificationNotRun": "Kein Prüfauftrag hat diese Kopie zurückgelesen"
       },
       "fail2banJails": "Jails",

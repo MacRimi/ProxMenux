@@ -7618,8 +7618,8 @@
         "thinDataPressure": "Skriven data nära poolens kapacitet",
         "thinMetadataPressure": "Metadata nästan fulla, vilket gör poolen skrivskyddad",
         "unitFailed": "systemd slutade försöka igen",
-        "verificationFailedOnly": "Verifieringen läste den senaste kopian och den var inte intakt; ingen annan kopia av gästen har verifierats",
-        "verificationFailedWithFallback": "Verifieringen läste den senaste kopian och den var inte intakt; en tidigare kopia verifierades",
+        "verificationFailedOnly": "Den senaste säkerhetskopian klarade inte verifieringen. Ingen äldre verifierad kopia av samma VM eller LXC hittades på den här lagringsplatsen.",
+        "verificationFailedWithFallback": "Den senaste säkerhetskopian klarade inte verifieringen. En äldre kopia på den här lagringsplatsen klarade verifieringen.",
         "verificationNotRun": "Inget verifieringsjobb har läst tillbaka den här kopian"
       },
       "fail2banJails": "Jails",

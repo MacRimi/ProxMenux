@@ -7618,8 +7618,8 @@
         "thinDataPressure": "Dados escritos próximos da capacidade da pool",
         "thinMetadataPressure": "Metadados quase cheios, o que deixa a pool somente leitura",
         "unitFailed": "o systemd deixou de a tentar",
-        "verificationFailedOnly": "A verificação leu a cópia mais recente e não estava íntegra; nenhuma outra cópia deste convidado foi verificada",
-        "verificationFailedWithFallback": "A verificação leu a cópia mais recente e não estava íntegra; uma cópia anterior foi verificada",
+        "verificationFailedOnly": "O backup mais recente falhou na verificação. Não foi encontrado neste armazenamento nenhum backup anterior verificado da mesma VM ou do mesmo LXC.",
+        "verificationFailedWithFallback": "O backup mais recente falhou na verificação. Um backup anterior neste armazenamento passou na verificação.",
         "verificationNotRun": "Nenhuma tarefa de verificação releu esta cópia"
       },
       "fail2banJails": "Jails",

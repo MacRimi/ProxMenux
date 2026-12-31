@@ -189,6 +189,21 @@ for (const locale of ['en','es','de','fr','it','pt','ru','sk','sv']) {
     assert(html.includes(volume));
   });
   assert(html.includes(t('audit.checks.backup.unmatched_archives.summary.found', {count: 2})));
+  // An older verified copy can exist on just one of the guest's destinations.
+  const failed = ['verificationFailedOnly', 'verificationFailedWithFallback'].map((reason_key, i) => ({
+    vmid: 101, storage: `pbs-${i}`, volume: `pbs-${i}:backup/ct/101/2026-03-01T00:00:00Z`,
+    classification: 'warning', reason_key,
+  }));
+  const verification = {...base('backup.verification_state', 'warning', failed),
+    summary_key: 'failed', summary_params: {failed: 2, total: 2}};
+  const details = presentation.presentFinding(verification, t, locale)[0].rows;
+  const report = buildAuditDocument({profile:'backup', run:null, findings:[verification], inventory:null, t, locale});
+  failed.forEach(({reason_key, volume}, i) => {
+    const reason = t('audit.presentation.reasons.' + reason_key);
+    if (locale === 'en') assert.match(reason, /on this storage/i);
+    assert(details[i].cells[1].includes(reason) && details[i].cells[1].includes(volume));
+    assert(report.includes(reason) && report.includes(volume));
+  });
 }
 const diagram=storageDiagram([{vmid:1,name:'one',disks:[{storage:'local'},{storage:'local'}],backups:[]}],{guests:'Guests',storage:'Storage',backup:'Jobs',unprotected:'No job'});
 assert(!diagram.includes('>2</text>'));

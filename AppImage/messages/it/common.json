@@ -7618,8 +7618,8 @@
         "thinDataPressure": "Dati scritti vicini alla capacità del pool",
         "thinMetadataPressure": "Metadati quasi pieni, il che rende il pool di sola lettura",
         "unitFailed": "systemd ha smesso di ritentare l’avvio",
-        "verificationFailedOnly": "La verifica ha letto la copia più recente e non era integra; nessun’altra copia di questo guest è stata verificata",
-        "verificationFailedWithFallback": "La verifica ha letto la copia più recente e non era integra; una copia precedente è stata verificata",
+        "verificationFailedOnly": "Il backup più recente non ha superato la verifica. Su questo storage non risulta alcun backup precedente verificato della stessa VM o dello stesso container LXC.",
+        "verificationFailedWithFallback": "Il backup più recente non ha superato la verifica. Un backup precedente su questo storage ha superato la verifica.",
         "verificationNotRun": "Nessuna attività di verifica ha riletto questa copia"
       },
       "fail2banJails": "Jail",
