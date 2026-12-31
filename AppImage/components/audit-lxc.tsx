@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
-import { Fail2banBatch } from "./fail2ban-batch"
+import { canChangeTools, canInstallFail2ban, Fail2banBatch } from "./fail2ban-batch"
 import { Loader2 } from "lucide-react"
 import { fetchApi } from "../lib/api-config"
 import { useT } from "../lib/i18n/provider"
@@ -126,7 +126,7 @@ type ToolAction = "install" | "enable" | "disable" | "scan"
 type Inspection = { writable: boolean; job: string; fail2ban: string; timer: string; lynis?: string; bans: string[] | null }
 type ToolResult = { result: string } | Inspection
 
-export type { ToolResult }
+export type { Inspection, ToolResult }
 
 // The live view never enters the assessment, report or session cache.
 export function LxcTools({ onClose }: { onClose: () => void }) {
@@ -213,10 +213,11 @@ export function LxcTools({ onClose }: { onClose: () => void }) {
                 {row.lynis && <p>lynis.service · {label(row.lynis)}</p>}
                 {row.lynis === "failed" && <p role="alert">{label("scanFailed")}</p>}
                 {row.job === "failed" && <p role="alert">{label("jobFailed")}</p>}
-                {row.job === "pending" ? <p>{label("pending")}</p> : row.writable &&
+                {row.job === "unknown" && <p role="status">{label("unknown")}</p>}
+                {row.job === "pending" ? <p>{label("pending")}</p> : canChangeTools(row) &&
                   <div className="flex flex-wrap gap-2">
-                    {row.fail2ban !== "active" && button("install")}
-                    {row.job !== "unknown" && (row.lynis === "idle" || row.lynis === "failed") && button("scan")}
+                    {canInstallFail2ban(row) && button("install")}
+                    {(row.lynis === "idle" || row.lynis === "failed") && button("scan")}
                     {row.timer !== "missing" && row.timer !== "unknown" && <>
                       {row.timer !== "active" && button("enable")}
                       {row.timer !== "inactive" && button("disable")}
