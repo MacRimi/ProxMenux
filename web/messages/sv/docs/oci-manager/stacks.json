@@ -385,6 +385,29 @@
       ]
     },
     {
+      "id": "database-upgrade",
+      "title": "Flytta Immichs databas till ett nyare PostgreSQL",
+      "blocks": [
+        {
+          "p": "Data från en huvudversion av PostgreSQL startar inte på en annan, så en uppdatering ändrar den aldrig. Nya installationer av Immich använder PostgreSQL 19. En installation med PostgreSQL 14 fortsätter att fungera och uppdateras, och flyttas till 19 med en egen åtgärd: <strong>Uppgradera databasen från PostgreSQL 14 till 19</strong>, i stackens meny eller på fliken Updates för huvudcontainern i <monitorLink>ProxMenux Monitor</monitorLink>. Den frågar alltid först, och en schemalagd uppdatering gör det aldrig."
+        },
+        {
+          "list": {
+            "items": [
+              "Medan Immich körs kontrolleras att det är version 4.0.1 eller senare, att databasens volym ingår i säkerhetskopiorna och att den har plats för en andra kopia av data: 1,2 gånger deras storlek plus 2 GB.",
+              "Stacken stoppas och varje container säkerhetskopieras, som vid en uppdatering. Menyn frågar var säkerhetskopian ska behållas.",
+              "En tillfällig container utan nätverk, skapad från den uppgraderingsavbildning som Immich publicerar, konverterar data på deras egen volym. Raderna i varje tabell jämförs med de tidigare.",
+              "Databasens container byggs om med avbildningen för PostgreSQL 19 och Immich startar. Den första starten bygger om sökindexen och har upp till en timme på sig att svara.",
+              "Om något steg misslyckas återställs alla containrar från sin säkerhetskopia, med PostgreSQL 14."
+            ]
+          }
+        },
+        {
+          "p": "Den tidigare databasen ligger kvar på volymen, i <code>pgdata/14.bak</code>, tills <strong>Ta bort den tidigare kopian av databasen</strong> väljs i menyn. Att gå tillbaka till PostgreSQL 14 när uppgraderingen är klar kräver säkerhetskopian av alla containrar, som saknar det som har lagts till sedan dess."
+        }
+      ]
+    },
+    {
       "id": "not-assumed",
       "title": "Vad en stack inte inkluderar",
       "blocks": [

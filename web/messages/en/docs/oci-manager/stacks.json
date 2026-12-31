@@ -391,6 +391,29 @@
       ]
     },
     {
+      "id": "database-upgrade",
+      "title": "Move the database of Immich to a newer PostgreSQL",
+      "blocks": [
+        {
+          "p": "The data of one PostgreSQL major version does not start on another, so an update never changes it. New installations of Immich use PostgreSQL 19. An installation on PostgreSQL 14 keeps working and updating, and moves to 19 with an action of its own: <strong>Upgrade the database from PostgreSQL 14 to 19</strong>, in the menu of the stack or in the Updates tab of the main container in <monitorLink>ProxMenux Monitor</monitorLink>. It always asks first, and a scheduled update never does it."
+        },
+        {
+          "list": {
+            "items": [
+              "While Immich runs, it is checked that it is version 4.0.1 or later, that the database volume is included in backups and that it has room for a second copy of the data: 1.2 times its size plus 2 GB.",
+              "The stack stops and every container is backed up, as in an update. The menu asks where to keep that backup.",
+              "A temporary container without network, made from the upgrade image that Immich publishes, converts the data in its own volume. The rows of every table are compared with the previous ones.",
+              "The database container is rebuilt with the PostgreSQL 19 image and Immich starts. The first start rebuilds the search indexes, with up to one hour to answer.",
+              "If any step fails, every container is restored from its backup, with PostgreSQL 14."
+            ]
+          }
+        },
+        {
+          "p": "The previous database stays in the volume, in <code>pgdata/14.bak</code>, until <strong>Delete the previous copy of the database</strong> is chosen in the menu. Going back to PostgreSQL 14 after the upgrade has ended takes the backup of all the containers, which does not have what was added since."
+        }
+      ]
+    },
+    {
       "id": "not-assumed",
       "title": "What a stack does not include",
       "blocks": [

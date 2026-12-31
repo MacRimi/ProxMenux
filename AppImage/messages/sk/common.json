@@ -2327,6 +2327,8 @@
       "scheduleHelp": "Aktualizuje sa iba obraz, a to len keď jeho register zverejní nový.",
       "releaseDelayHelp": "Nový obraz sa nainštaluje až vtedy, keď od jeho prvého zistenia v ProxMenux uplynie aspoň tento čas.",
       "snapshotsNote": "Snapshoty tohto kontajnera v Proxmoxe: {names}. Aktualizácia a úprava nahrádzajú kontajner: zobrazia tieto snapshoty a odstránia ich len s vaším súhlasom, po zálohe operácie. Plánované aktualizácie túto aplikáciu preskočia.",
+      "databaseUpgradeNote": "Databáza tejto aplikácie používa PostgreSQL {from} a môže prejsť na PostgreSQL {to}. Aktualizácie to nerobia: je to samostatná akcia so zálohou všetkých kontajnerov.",
+      "upgradeDatabase": "Aktualizovať databázu",
       "incompleteNote": "Inštalácia tejto aplikácie sa nedokončila; jej kontajner sa zachoval. Môže sa odstrániť.",
       "incompleteCheckNote": "Inštalácia sa zastavila, pretože aplikácia neodpovedala včas; jej kontajner sa zachoval. Skontrolovať znova dokončí inštaláciu, keď aplikácia odpovie.",
       "registrationNote": "Aplikácia je nainštalovaná a jej kontajnery sú zachované, ale inštalácia sa skončila skôr, než sa uložili jej záznamy. Dokončite registráciu, aby ste ju mohli spravovať a aktualizovať; žiadny kontajner sa nezmení.",

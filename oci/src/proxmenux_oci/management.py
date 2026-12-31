@@ -986,8 +986,9 @@ def manage_instance(project, ui, row, action=None, lifecycle_args=(), heading=No
         if runner is not None:
             return _manage_stack(project, ui, row, action, lifecycle_args, runner=runner)
         return _manage_stack(project, ui, row, action, lifecycle_args)
-    # Rebuilding as it is exists only for a multi-container application.
-    if action == 'recreate':
+    # Rebuilding as it is, and moving its database to another version, exist
+    # only for a multi-container application.
+    if action in ('recreate', 'upgrade-database'):
         return False
     if not row['pending']:
         if row['status'] in ('failed', 'installing') and row['reason'] == 'matched':
@@ -1299,6 +1300,34 @@ def _remove(project, ui, vmid, incomplete=None):
                           translate('Remove OCI'))
 
 
+def _keep_backup_choice(ui, title):
+    """Where the backup of the whole application is kept once the operation
+    ends well: a storage, '' to delete it, or None when the user leaves."""
+    import oci_work_backup
+    storages = sorted(oci_work_backup.file_storages(), key=lambda item: item['free'], reverse=True)
+    if not storages:
+        return '' if ui.review(translate('No storage of this host keeps backups as files, so the backup of this operation is deleted when it ends well. Without it, the previous version of the database cannot be recovered afterwards.'),
+                               title, question=translate('Continue without keeping the backup?'), default=False) else None
+    options = [(item['storage'], f"{translate('Keep it in')} {item['storage']} ({oci_work_backup.gib(item['free'])} {translate('free')})")
+               for item in storages]
+    options.append(('-', translate('Delete it when the operation ends well')))
+    chosen = ui.choose(translate('Backup of the whole application made before the upgrade'), options, options[0][0])
+    return '' if chosen == '-' else chosen
+
+
+def _delete_database_copy(project, ui, primary_id, found):
+    import oci_work_backup
+    vmid, path, size = found
+    title = translate('Previous copy of the database')
+    if not ui.review(translate('The upgrade of the database left its previous version in the volume. The application does not use it, and it is included in the backups of the container.')
+                     + f"\n\n  CT {vmid} · {path} · {oci_work_backup.gib(size)}\n\n"
+                     + translate('Delete it once you have checked that the application works.'),
+                     title, question=translate('Delete the previous copy of the database?'), default=False):
+        return CANCELLED
+    return _run_lifecycle([sys.executable, str(project / 'remote/oci_database_upgrade.py'), str(primary_id),
+                           '--delete-previous'], title)
+
+
 def _manage_stack(project, ui, row, action=None, lifecycle_args=(), runner=None):
     sys.path.insert(0, str(project / 'remote'))
     import oci_instances as instances
@@ -1334,6 +1363,16 @@ def _manage_stack(project, ui, row, action=None, lifecycle_args=(), runner=None)
             return False
         updatable = not needs_replay or oci_stack_adapters.menu_ready(primary)
         blocked = instances.updates_blocked(primary)
+        upgrade = previous = None
+        if updatable and action in (None, 'upgrade-database'):
+            try:
+                upgrade = oci_stack_adapters.offered_database_upgrade(
+                    primary, [instances.read(instances.ROOT, member['vmid']) for member in members])
+            except (OSError, ValueError):
+                pass  # A member deleted in Proxmox has no record any more.
+        if updatable and action is None:
+            import oci_database_upgrade
+            previous = oci_database_upgrade.previous_copy(instances.ROOT, primary_id)
         if not updatable and action in (None, 'update'):
             ui.message(translate('This stack needs rootfs adaptations that coordinated updates cannot replay yet.'), translate('OCI stack management'))
             if action == 'update':
@@ -1344,6 +1383,13 @@ def _manage_stack(project, ui, row, action=None, lifecycle_args=(), runner=None)
             options.append(('modify', translate('Modify: resources, variables, paths and devices of a container')))
             if updatable:
                 options.append(('recreate', translate('Recreate every container with its saved configuration')))
+            if upgrade and not blocked:
+                options.append(('upgrade-database', translate('Upgrade the database from PostgreSQL {old} to {new}')
+                                .format(old=upgrade[0], new=upgrade[1])))
+            if previous:
+                import oci_work_backup
+                options.append(('delete-database-copy', translate('Delete the previous copy of the database ({size})')
+                                .format(size=oci_work_backup.gib(previous[2]))))
             options.append(_protection_option(blocked))
             watched = primary.get('deployment', {}).get('watchdog') is True
             options.append(('watchdog', translate('Watchdog (on): restart the application when it crashes') if watched
@@ -1354,8 +1400,13 @@ def _manage_stack(project, ui, row, action=None, lifecycle_args=(), runner=None)
             return False
         if action == 'protection':
             return _toggle_protection(ui, record, blocked)
-        if action == 'update' and blocked:
+        if action in ('update', 'upgrade-database') and blocked:
             return _blocked_update(ui)
+        if action == 'upgrade-database' and not upgrade:
+            ui.message(translate('This application has no database upgrade available.'), translate('OCI stack management'))
+            return False
+        if action == 'delete-database-copy':
+            return _delete_database_copy(project, ui, primary_id, previous)
         if action == 'watchdog':
             return _toggle_watchdog(project, ui, primary_id, primary.get('deployment', {}).get('watchdog') is True)
         if action == 'remove':
@@ -1375,7 +1426,24 @@ def _manage_stack(project, ui, row, action=None, lifecycle_args=(), runner=None)
                        or primary.get('deployment', {}).get('hostname') or '').strip()
         if application:
             update_title = f"{update_title} - {application}"
-        if action == 'recreate':
+        if action == 'upgrade-database':
+            update_title = translate('Upgrade the database') + (f' - {application}' if application else '')
+            if not ui.review(translate('The database of the application moves from PostgreSQL {old} to PostgreSQL {new}. The application is stopped, '
+                                       'its {count} containers are backed up, the data is converted and compared with the previous one, and the '
+                                       'application is started and checked. The first start rebuilds its search indexes and can take several '
+                                       'minutes. If the operation fails after a container was changed, the backups of the entire application are restored.\n\n'
+                                       'Once it ends well, the only way back to PostgreSQL {old} is to restore the backup of all the containers, '
+                                       'which does not have what was added since. The previous database stays in the volume until you delete it '
+                                       'in the OCI management menu.').format(old=upgrade[0], new=upgrade[1], count=len(members)) + notice,
+                             update_title, question=translate('Upgrade the database now?'), default=False):
+                return CANCELLED
+            if '--keep-backup' not in lifecycle_args:
+                kept = _keep_backup_choice(ui, update_title)
+                if kept is None:
+                    return CANCELLED
+                if kept:
+                    lifecycle_args = [*lifecycle_args, '--keep-backup', kept]
+        elif action == 'recreate':
             if not ui.review(translate('All {count} containers of the application will be recreated from their saved '
                                        'image digests (main CT: {vmid}). The stack is stopped, every container is '
                                        'backed up and replaced, then checked. If the operation fails after a container was '
@@ -1442,6 +1510,8 @@ def _manage_stack(project, ui, row, action=None, lifecycle_args=(), runner=None)
         command.extend(consent)
         if action == 'recreate':
             command.extend(['--operation', 'recreate'])
+        if action == 'upgrade-database':
+            command.append('--upgrade-database')
     if '--acknowledge-external-data' not in command:
         command.append('--acknowledge-external-data')
     title = (translate('Recover OCI stack') if pending else translate('Recreate OCI stack')

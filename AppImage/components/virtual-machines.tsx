@@ -123,6 +123,9 @@ interface OciInstanceInfo {
   registration_interrupted?: boolean
   // Its snapshots in Proxmox, newest first: replacing it deletes them.
   snapshots?: { name: string; time: number | null }[]
+  // The newer major version its database can move to, with an action of
+  // its own: no update does it.
+  database_upgrade?: { from: string; to: string }
 }
 
 interface LxcUpdateCheck {
@@ -1118,7 +1121,7 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
   // The container whose OCI state was asked last: an earlier answer for
   // another one is dropped.
   const ociRequestRef = useRef<number | null>(null)
-  const [ociAction, setOciAction] = useState<{ vmid: number; action: "update" | "modify" | "recover" | "remove" | "check"; recoverPrevious?: boolean; registration?: boolean } | null>(null)
+  const [ociAction, setOciAction] = useState<{ vmid: number; action: "update" | "modify" | "recover" | "remove" | "check" | "upgrade-database"; recoverPrevious?: boolean; registration?: boolean } | null>(null)
   const ociCompletionCodeRef = useRef<number | undefined>(undefined)
   useEffect(() => { ociCompletionCodeRef.current = undefined }, [ociAction])
 
@@ -5890,6 +5893,25 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
                                   })}
                                 </div>
                               )}
+                              {ociInstance.database_upgrade && (
+                                <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                                  <div className="text-sm text-muted-foreground flex items-start gap-2 leading-relaxed min-w-0 flex-1 basis-64">
+                                    <Info className="h-4 w-4 text-blue-400 flex-shrink-0 mt-0.5" />
+                                    <span>{t("vmLxc.ociUpdates.databaseUpgradeNote", ociInstance.database_upgrade)}</span>
+                                  </div>
+                                  {capabilities.update && (
+                                    <Button
+                                      size="sm"
+                                      className={neutralBtnCls}
+                                      disabled={ociInstance.updates_blocked === true || savingOciProtection}
+                                      onClick={() => setOciAction({ vmid: selectedVM.vmid, action: "upgrade-database" })}
+                                    >
+                                      <Database className="h-4 w-4 mr-1.5" />
+                                      {t("vmLxc.ociUpdates.upgradeDatabase")}
+                                    </Button>
+                                  )}
+                                </div>
+                              )}
                               {ociInstance.incomplete ? (
                               <>
                                 <div className="text-xs text-amber-400 mt-3 leading-relaxed">
@@ -8460,12 +8482,13 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
             : ociAction.action === "recover" ? t("vmLxc.ociUpdates.terminalTitleRecover")
             : ociAction.action === "remove" ? t("vmLxc.ociUpdates.terminalTitleRemove")
             : ociAction.action === "check" ? t(ociAction.registration ? "vmLxc.ociUpdates.finishRegistration" : "vmLxc.ociUpdates.terminalTitleCheck")
+            : ociAction.action === "upgrade-database" ? t("vmLxc.ociUpdates.upgradeDatabase")
             : t("vmLxc.ociUpdates.terminalTitleModify")}
           description={t("vmLxc.ociUpdates.terminalDescription")}
           params={{
             VMID: String(ociAction.vmid),
             ACTION: ociAction.action,
-            KEEP_BACKUP: ociAction.action === "update" && applyBackup ? (applyBackupStorage || selectedBackupStorage || "") : "",
+            KEEP_BACKUP: (ociAction.action === "update" || ociAction.action === "upgrade-database") && applyBackup ? (applyBackupStorage || selectedBackupStorage || "") : "",
           }}
         />
       )}

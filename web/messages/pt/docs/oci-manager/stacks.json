@@ -385,6 +385,29 @@
       ]
     },
     {
+      "id": "database-upgrade",
+      "title": "Passar a base de dados do Immich para um PostgreSQL mais recente",
+      "blocks": [
+        {
+          "p": "Os dados de uma versão principal do PostgreSQL não arrancam noutra, por isso uma atualização nunca a muda. As novas instalações do Immich usam PostgreSQL 19. Uma instalação com PostgreSQL 14 continua a funcionar e a atualizar-se, e passa para a 19 com uma ação própria: <strong>Atualizar a base de dados de PostgreSQL 14 para 19</strong>, no menu da pilha ou no separador Updates do contentor principal no <monitorLink>ProxMenux Monitor</monitorLink>. Pergunta sempre antes, e uma atualização agendada nunca o faz."
+        },
+        {
+          "list": {
+            "items": [
+              "Com o Immich em funcionamento, verifica-se que é a versão 4.0.1 ou posterior, que o volume da base de dados está incluído nos backups e que tem espaço para uma segunda cópia dos dados: 1,2 vezes o seu tamanho mais 2 GB.",
+              "A pilha para e é feito um backup de cada contentor, como numa atualização. O menu pergunta onde conservar esse backup.",
+              "Um contentor temporário sem rede, criado com a imagem de atualização publicada pelo Immich, converte os dados no seu próprio volume. As linhas de todas as tabelas são comparadas com as anteriores.",
+              "O contentor da base de dados é reconstruído com a imagem do PostgreSQL 19 e o Immich arranca. O primeiro arranque reconstrói os índices de pesquisa, com até uma hora para responder.",
+              "Se algum passo falhar, todos os contentores são restaurados a partir do seu backup, com PostgreSQL 14."
+            ]
+          }
+        },
+        {
+          "p": "A base de dados anterior fica no volume, em <code>pgdata/14.bak</code>, até que se escolha <strong>Eliminar a cópia anterior da base de dados</strong> no menu. Voltar a PostgreSQL 14 depois de terminada a atualização requer o backup de todos os contentores, que não tem o que foi adicionado desde então."
+        }
+      ]
+    },
+    {
       "id": "not-assumed",
       "title": "O que uma pilha não inclui",
       "blocks": [

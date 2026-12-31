@@ -3101,15 +3101,18 @@ def check_restore_room(vmid, config):
     check_restore_rooms({vmid: config})
 
 
-def check_restore_rooms(configs):
+def check_restore_rooms(configs, written=None, message=None):
     """The same for several containers restored together, such as the
-    members of a stack: what each writes on a storage is added up."""
+    members of a stack: what each writes on a storage is added up, with what
+    the operation itself writes there (`written`, bytes by storage)."""
     try:
         free = storages_free()
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
         log(f'room to restore the backup not checked: {error}')
         return
-    needed = {}
+    # A thick LVM volume already has all its room.
+    needed = {storage: amount for storage, amount in (written or {}).items()
+              if storage in free and free[storage][0] != 'lvm'}
     for vmid, config in configs.items():
         try:
             cfg = parse_config(config)
@@ -3118,7 +3121,7 @@ def check_restore_rooms(configs):
             log(f'room to restore the backup of {vmid} not checked: {error}')
             continue
         restore_needs(cfg, used, free, needed)
-    refuse_without_room(needed, free)
+    refuse_without_room(needed, free, message)
 
 
 def refuse_without_room(needed, free, message=None):
@@ -3151,8 +3154,9 @@ def restore_needs(cfg, used, free, needed):
 def check_recovery_room(vmid, state, current, storage, restore_args):
     """Before a recovery changes the container: each storage has room for the
     disks the restore of the backup writes, counted as check_restore_room
-    counts them. The data in use is that of the container now, path by path.
-    A storage that cannot be read is not checked."""
+    counts them. The data in use is that of the container now, path by path,
+    unless the operation noted it before writing more in its volumes. A
+    storage that cannot be read is not checked."""
     before = (state.get('before_config') or '').split('\n[', 1)[0].encode()
     cfg = parse_config(before)
     if not restore_args:
@@ -3163,9 +3167,11 @@ def check_recovery_room(vmid, state, current, storage, restore_args):
                for key, value in cfg.items()}
     try:
         free = storages_free()
-        in_use = volumes_in_use(vmid) if current is not None else {}
-        now = {target: in_use.get(mount['key']) for target, mount in mounts(current or b'').items()}
-        used = {mount['key']: now.get(target) for target, mount in mounts(before).items()}
+        used = state.get('volumes_in_use')
+        if not used:
+            in_use = volumes_in_use(vmid) if current is not None else {}
+            now = {target: in_use.get(mount['key']) for target, mount in mounts(current or b'').items()}
+            used = {mount['key']: now.get(target) for target, mount in mounts(before).items()}
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
         log(f'room to restore the backup not checked: {error}')
         return

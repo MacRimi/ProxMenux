@@ -5,6 +5,10 @@ import { DocPage } from "@/components/docs/DocBlocks"
 const NAMESPACE = "docs.ociManager.stacks"
 const PAGE = "/docs/oci-manager/stacks"
 
+const LINKS = {
+  monitorLink: "/docs/oci-manager/monitor",
+}
+
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   const { locale } = await params
   const url = `https://proxmenux.com/${locale}${PAGE}`
@@ -19,5 +23,5 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
 
 export default async function Page({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params
-  return <DocPage locale={locale} namespace={NAMESPACE} minutes={10} />
+  return <DocPage locale={locale} namespace={NAMESPACE} minutes={10} links={LINKS} />
 }

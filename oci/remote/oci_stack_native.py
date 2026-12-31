@@ -21,6 +21,7 @@ import oci_image_cache as image_cache
 import oci_carried_record as carried
 import oci_stack_public_routes as public_routes
 import oci_compose_jobs as compose_jobs
+import oci_database_upgrade as database_upgrade
 import oci_halt_relay as halt_relay
 import oci_instances as instances
 import oci_native_reads as native_reads
@@ -255,6 +256,10 @@ class NativeAdapter:
     def state(self):
         return json.loads(self.journal.read_text())
 
+    def database_upgrade(self):
+        """The upgrade of the database this operation makes, or None."""
+        return (getattr(self, 'plan', None) or {}).get('database_upgrade')
+
     def describe(self, vmid):
         name = self.services.get(vmid, {}).get('name')
         return f'{name} (CT {vmid})' if name else f'CT {vmid}'
@@ -314,6 +319,7 @@ class NativeAdapter:
     def release_stale_locks(self, state):
         """The Proxmox locks, and the containers being created, that a step
         killed with a power loss left on the members of this operation."""
+        self.release_database_upgrade()
         for vmid, record in self.records.items():
             if not Path('/etc/pve/lxc/%s.conf' % vmid).exists():
                 continue
@@ -527,11 +533,19 @@ class NativeAdapter:
             self._marked_pending = True
         config = instances.command('pct', 'config', str(record['vmid']))
         local_archives = (record.get('observed', {}).get('archive_path'),)
-        reference = None
+        reference = transition = None
+        upgrade = self.database_upgrade()
         if operation == 'recreate':
             digest = installed_digest(record)
             archive, digest = resolve_archive(record, config, required_digest=digest,
                                               local_archives=local_archives)
+        elif upgrade and not force:
+            # Only the database takes another image: the others keep theirs.
+            self.releases = {}
+            if record['vmid'] != upgrade['vmid']:
+                return {'archive': None, 'digest': installed_digest(record), 'unchanged': True}
+            reference, transition = upgrade['image'], database_upgrade.transition(upgrade)
+            archive, digest = resolve_archive(record, config, reference=reference, transition=transition)
         else:
             # A scheduled run installs the image it checked, never what the
             # tag moved to since.
@@ -567,7 +581,7 @@ class NativeAdapter:
             raise ValueError(f"{translate('The image declares data paths that are still stored in the rootfs')}: "
                              f"{', '.join(kept)} ({self.describe(record['vmid'])})")
         old = record['observed']['image']
-        validate_database_transition(old, image)
+        validate_database_transition(old, image, transition)
         if image['architecture'] != old['architecture'] or image['os'] != 'linux':
             raise ValueError(translate('Incompatible image platform'))
         paths = [m['container_path'] for m in record['deployment'].get('mounts', [])]
@@ -590,7 +604,20 @@ class NativeAdapter:
         prepared = {'archive': str(archive), 'digest': digest, 'proposal': proposal, 'import_image': import_image}
         if reference:
             prepared['reference'] = reference
+        if transition:
+            prepared['database_upgrade'] = self.prepare_database_upgrade(record, config, transition)
         return prepared
+
+    def prepare_database_upgrade(self, record, config, transition):
+        """The temporary container that converts the data of the database,
+        created before anything is stopped. It is found and removed as an
+        image probe, whatever step the operation ends in."""
+        tool, _ = resolve_archive(record, config, reference=self.database_upgrade()['tool'], transition=transition)
+        msg_info(translate('Preparing the upgrade of the database...'))
+        vmid, marker, _ = self.new_probe(database_upgrade=True)
+        database_upgrade.create(self, vmid, marker, tool)
+        msg_ok(translate('Upgrade of the database prepared'))
+        return vmid
 
     def check_snapshots(self, state):
         """A member that is replaced loses its snapshots in Proxmox, and a
@@ -634,25 +661,57 @@ class NativeAdapter:
                 state['prepared'][str(vmid)] = self.prepare(self.records[vmid], 'update',
                     force=True, required_digest=prepared['digest'])
 
-    def probe_nextcloud_image(self, record, archive, image):
-        """Import but never start a disposable rootfs before stopping the stack."""
+    def probes(self):
+        """The temporary containers of this operation: descriptor and path."""
+        found = []
+        for path in sorted((self.journal.parent / 'image-probes').glob('*.json')):
+            probe = json.loads(path.read_text())
+            if type(probe['vmid']) is not int or not probe['marker'].startswith('proxmenux-image-probe='):
+                raise ValueError(translate('Invalid image probe descriptor'))
+            found.append((probe, path))
+        return found
+
+    def new_probe(self, **details):
+        """A free VMID for a temporary container, noted before it is created."""
         vmid = instances.next_free(self.root)
         marker = 'proxmenux-image-probe=' + uuid.uuid4().hex
         directory = self.journal.parent / 'image-probes'
         private_directory(directory)
         descriptor = directory / ('%s.json' % vmid)
-        instances.write(descriptor, {'vmid': vmid, 'marker': marker})
+        instances.write(descriptor, {'vmid': vmid, 'marker': marker, **details})
+        return vmid, marker, descriptor
+
+    @staticmethod
+    def import_container(vmid, archive, options):
+        import oci_native_import
+        with member_tx.creatable_archive(archive) as prepared:
+            with oci_native_import.import_archive(prepared, str(prepared), 100000, 100000) as source:
+                member_tx.run('pct', 'create', str(vmid), str(source), *options)
+
+    def release_database_upgrade(self):
+        """Stop the temporary container that was converting the database when
+        the operation failed or was interrupted, and free the volume."""
+        if not self.database_upgrade():
+            return
+        for probe, _ in self.probes():
+            if probe.get('database_upgrade'):
+                if self.own_probe(probe['vmid'], probe['marker']):
+                    database_upgrade.release(self, probe['vmid'])
+                else:
+                    # Removed by hand: the database is still mounted for it.
+                    database_upgrade.release_database(self)
+
+    def probe_nextcloud_image(self, record, archive, image):
+        """Import but never start a disposable rootfs before stopping the stack."""
+        vmid, marker, descriptor = self.new_probe()
         mounted = False
         try:
             member_tx.log('image probe: CT %s' % record['vmid'])
             root = record['deployment']['rootfs']
-            import oci_native_import
-            with member_tx.creatable_archive(archive) as prepared:
-                with oci_native_import.import_archive(prepared, str(prepared), 100000, 100000) as source:
-                    member_tx.run('pct', 'create', str(vmid), str(source), '--rootfs',
-                        '%s:%s' % (root['storage'], root['size_gb']), '--hostname', 'oci-image-probe',
-                        '--ostype', 'unmanaged', '--unprivileged', '1', '--memory', '128',
-                        '--cores', '1', '--onboot', '0', '--description', marker)
+            self.import_container(vmid, archive, [
+                '--rootfs', '%s:%s' % (root['storage'], root['size_gb']), '--hostname', 'oci-image-probe',
+                '--ostype', 'unmanaged', '--unprivileged', '1', '--memory', '128',
+                '--cores', '1', '--onboot', '0', '--description', marker])
             member_tx.owned(vmid, marker)
             member_tx.run('pct', 'mount', str(vmid))
             mounted = True
@@ -693,16 +752,34 @@ class NativeAdapter:
     def check_restore_room(self):
         """Room on each storage for the restore of every member, added up,
         should the operation fail. A fast ZFS recovery restores clones, which
-        take no room of their own."""
+        take no room of their own. The upgrade of a database writes a second
+        copy of its data, which is still there if the restore is needed."""
         keep = getattr(self, 'keep_backup', None) or getattr(self, 'keep_backup_requested', False)
-        if not keep and zfs_recovery.plan(self.records):
+        fast = not keep and zfs_recovery.plan(self.records)
+        if self.database_upgrade():
+            member_tx.check_restore_rooms(
+                {} if fast else {vmid: instances.command('pct', 'config', str(vmid)) for vmid in self.records},
+                database_upgrade.growth(self),
+                translate('There is no room on this storage to upgrade the database and to restore the backup if the '
+                          'operation fails; the application was not modified:'))
+            return
+        if fast:
             return
         member_tx.check_restore_rooms({vmid: instances.command('pct', 'config', str(vmid)) for vmid in self.records})
+
+    def count_rows(self, vmid):
+        """What the database holds once nothing writes to it any more, to
+        compare it with the upgraded one."""
+        upgrade = self.database_upgrade()
+        if upgrade and vmid == upgrade['vmid'] and self.state()['phase'] == 'stopping':
+            environment = member_tx.config_environment(member_tx.owned(vmid, self.records[vmid]['installation_id']))
+            self.rows_before = database_upgrade.row_counts(vmid, environment.get('POSTGRES_USER', 'postgres'))
 
     def stop(self, vmid):
         self.validate(self.plan, [vmid])
         if Path('/etc/pve/lxc/%s.conf' % vmid).exists():
             timeout = self.records[vmid]['deployment'].get('shutdown_timeout_seconds', 60)
+            self.count_rows(vmid)
             if self.is_job(vmid):
                 # A one-shot job is never read: it keeps the shutdown of
                 # Proxmox to finish its work.
@@ -771,6 +848,9 @@ class NativeAdapter:
         if hint is not None:
             context['halt_relay'] = hint
         operation = self.plan['operation']
+        if prepared.get('database_upgrade'):
+            database_upgrade.convert(self, prepared['database_upgrade'])
+            msg_ok(f"{translate('Database upgraded to PostgreSQL')} {self.database_upgrade()['to']}")
         member_tx.apply(self.root, vmid, Path(prepared['archive']), operation,
             proposal=prepared.get('proposal'), registry_digest=prepared['digest'],
             **({'reference': prepared['reference']} if prepared.get('reference') else {}),
@@ -1025,6 +1105,10 @@ class NativeAdapter:
         timeout = int(check.get('timeout_seconds', 120))
         if not 0 < timeout <= 3600:
             raise ValueError(translate('Invalid service check timeout'))
+        if (self.database_upgrade() and vmid == self.plan['primary_vmid']
+                and self.state()['phase'] == 'starting'):
+            timeout = max(timeout, database_upgrade.START_TIMEOUT)
+            msg_info(translate('Starting the application; it rebuilds the indexes of its database, which can take several minutes...'))
         def stopped():
             return NotReady(f"{translate('A member stopped:')} {self.describe(vmid)}"
                             + member_tx.space_note(list(self.records), self.describe))
@@ -1089,6 +1173,8 @@ class NativeAdapter:
 
     def validate_candidates(self, state):
         self.validate(self.plan)
+        if self.database_upgrade():
+            database_upgrade.check_result(self)
         for vmid, original in self.records.items():
             if state['prepared'][str(vmid)].get('unchanged') is True:
                 config = member_tx.owned(vmid, original['installation_id'])
@@ -1305,6 +1391,9 @@ class NativeAdapter:
         # The step it was in still tells which Proxmox locks it can have left.
         child['interrupted_phases'] = sorted(set(child.get('interrupted_phases', [])) | {child['phase']})
         child['phase'] = 'backup-ready'
+        upgrade = self.database_upgrade()
+        if upgrade and vmid == upgrade['vmid']:
+            child['volumes_in_use'] = database_upgrade.noted_use(self)
         instances.write(journal, child)
         member_tx.recover(self.root, journal)
 
@@ -1392,19 +1481,15 @@ class NativeAdapter:
         # others keep what was changed in Proxmox meanwhile.
         touched = bool(state.get('stop_intent'))
         self.validate(self.plan, compare=touched)
-        probes = self.journal.parent / 'image-probes'
-        if probes.exists():
-            for descriptor in probes.glob('*.json'):
-                probe = json.loads(descriptor.read_text())
-                vmid, marker = probe['vmid'], probe['marker']
-                if type(vmid) is not int or not marker.startswith('proxmenux-image-probe='):
-                    raise ValueError(translate('Invalid image probe descriptor'))
-                if self.own_probe(vmid, marker):
-                    if self.is_running(vmid):
-                        raise ValueError(translate('An image probe container was started externally'))
-                    self.unmount_probe(vmid)
-                    member_tx.run('pct', 'destroy', str(vmid))
-                descriptor.unlink()
+        self.release_database_upgrade()
+        for probe, descriptor in self.probes():
+            vmid = probe['vmid']
+            if self.own_probe(vmid, probe['marker']):
+                if self.is_running(vmid):
+                    raise ValueError(translate('An image probe container was started externally'))
+                self.unmount_probe(vmid)
+                member_tx.run('pct', 'destroy', str(vmid))
+            descriptor.unlink()
         # Clear the primary last so interrupted cleanup remains discoverable.
         order = [vmid for vmid in self.records if vmid != self.plan['primary_vmid']]
         order.append(self.plan['primary_vmid'])
@@ -1516,7 +1601,7 @@ def follow_frontend_addresses(root, primary_id):
 
 
 def run(vmid, recover=False, acknowledge_external_data=False, keep_backup=None, operation='update', keep_current=False,
-        pinned=None, acknowledge_snapshots=None):
+        pinned=None, acknowledge_snapshots=None, upgrade_database=False):
     if operation not in ('update', 'recreate'):
         raise ValueError(translate('Invalid stack operation'))
     root = instances.ROOT
@@ -1600,6 +1685,8 @@ def run(vmid, recover=False, acknowledge_external_data=False, keep_backup=None, 
             plan = (mixed_adapter_plan(primary, records, inventory, operation)
                     or oci_stack_plan.build(primary, records, inventory, operation))
         stack_tx.validate_plan(plan)
+        if upgrade_database:
+            plan['database_upgrade'] = database_upgrade.plan(primary, plan['members'])
         directory = instances.location(root, primary_id).parent / 'stack-transactions' / uuid.uuid4().hex
         private_directory(directory)
         member_tx.open_log(directory)
@@ -1610,6 +1697,8 @@ def run(vmid, recover=False, acknowledge_external_data=False, keep_backup=None, 
         adapter.forced = followed
         adapter.pinned = pinned if operation == 'update' else None
         adapter.preflight()
+        if upgrade_database:
+            database_upgrade.preflight(adapter)
         adapter.identify_hook_contract()
         msg_ok(f"{translate('Stack checked:')} {len(plan['members'])} {translate('containers')}")
         if keep_backup:
@@ -1629,6 +1718,10 @@ def run(vmid, recover=False, acknowledge_external_data=False, keep_backup=None, 
             result = stack_tx.execute(journal, adapter, plan)
         if result.get('no_change'):
             msg_ok(translate('The image is already up to date; nothing was changed.'))
+            return result
+        if upgrade_database:
+            msg_ok(f"{translate('The database now runs on PostgreSQL')} {plan['database_upgrade']['to']}. "
+                   f"{translate('Data kept.')}")
             return result
         msg_ok(translate('Stack recreation completed. Data kept.') if operation == 'recreate'
                else translate('Stack update completed. Data kept.'))
@@ -1690,7 +1783,11 @@ def main():
                         help='close a recovery whose members were all restored, keeping their current state')
     parser.add_argument('--pinned', nargs=2, action='append', default=[], metavar=('VMID', 'DIGEST'))
     parser.add_argument('--pinned-release', nargs=2, action='append', default=[], metavar=('VMID', 'REFERENCE'))
+    parser.add_argument('--upgrade-database', action='store_true',
+                        help='move the database of the application to the next PostgreSQL major version')
     args = parser.parse_args()
+    if args.upgrade_database and (args.recover or args.operation != 'update' or args.pinned):
+        parser.error('--upgrade-database is an operation of its own')
     if args.recovery_backend:
         os.environ['PROXMENUX_OCI_RECOVERY'] = args.recovery_backend
     if os.geteuid() != 0:
@@ -1704,7 +1801,8 @@ def main():
             pinned[int(member)] = (digest, releases.get(int(member)))
         result = run(args.vmid, args.recover, args.acknowledge_external_data, args.keep_backup, args.operation,
                      keep_current=args.keep_current, pinned=pinned or None,
-                     acknowledge_snapshots=member_tx.acknowledged_snapshots(args.acknowledge_snapshots))
+                     acknowledge_snapshots=member_tx.acknowledged_snapshots(args.acknowledge_snapshots),
+                     upgrade_database=args.upgrade_database)
         if not args.recover and isinstance(result, dict) and result.get('no_change'):
             member_tx.report_result('up-to-date')
         return 0

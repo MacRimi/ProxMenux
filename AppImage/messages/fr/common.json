@@ -2038,6 +2038,8 @@
       "scheduleHelp": "Seule l'image est mise à jour, et seulement lorsque son registre en publie une nouvelle.",
       "releaseDelayHelp": "Une nouvelle image n'est installée qu'une fois ce délai écoulé depuis que ProxMenux l'a détectée pour la première fois.",
       "snapshotsNote": "Snapshots de ce conteneur dans Proxmox : {names}. Mettre à jour et Modifier remplacent le conteneur : ils listent ces snapshots et ne les suppriment qu'avec votre accord, après la sauvegarde de l'opération. Les mises à jour planifiées ignorent cette application.",
+      "databaseUpgradeNote": "La base de données de cette application utilise PostgreSQL {from} et peut passer à PostgreSQL {to}. Les mises à jour ne le font pas : c’est une action distincte, avec une sauvegarde de tous ses conteneurs.",
+      "upgradeDatabase": "Mettre à niveau la base de données",
       "incompleteNote": "L'installation de cette application ne s'est pas terminée ; son conteneur a été conservé. Il peut être supprimé.",
       "incompleteCheckNote": "L'installation s'est arrêtée car l'application n'a pas répondu à temps ; son conteneur a été conservé. Vérifier à nouveau termine l'installation dès que l'application répond.",
       "registrationNote": "L'application est installée et ses conteneurs sont conservés, mais l'installation s'est terminée avant l'enregistrement de ses données. Terminez l'enregistrement pour la gérer et la mettre à jour ; aucun conteneur n'est modifié.",

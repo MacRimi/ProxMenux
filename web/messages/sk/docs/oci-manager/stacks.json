@@ -385,6 +385,29 @@
       ]
     },
     {
+      "id": "database-upgrade",
+      "title": "Prechod databázy Immich na novší PostgreSQL",
+      "blocks": [
+        {
+          "p": "Údaje jednej hlavnej verzie PostgreSQL sa na inej nespustia, preto ju aktualizácia nikdy nemení. Nové inštalácie Immich používajú PostgreSQL 19. Inštalácia s PostgreSQL 14 naďalej funguje a aktualizuje sa a na verziu 19 prechádza samostatnou akciou: <strong>Aktualizovať databázu z PostgreSQL 14 na 19</strong>, v ponuke zostavy alebo na karte Updates hlavného kontajnera v <monitorLink>ProxMenux Monitor</monitorLink>. Vždy sa najprv opýta a plánovaná aktualizácia ju nikdy nevykoná."
+        },
+        {
+          "list": {
+            "items": [
+              "Počas behu Immich sa overí, či má verziu 4.0.1 alebo novšiu, či je zväzok databázy zahrnutý v zálohách a či má miesto na druhú kópiu údajov: 1,2-násobok ich veľkosti plus 2 GB.",
+              "Zostava sa zastaví a každý kontajner sa zálohuje ako pri aktualizácii. Ponuka sa opýta, kde túto zálohu ponechať.",
+              "Dočasný kontajner bez siete, vytvorený z aktualizačného obrazu, ktorý vydáva Immich, skonvertuje údaje na ich vlastnom zväzku. Riadky každej tabuľky sa porovnajú s predchádzajúcimi.",
+              "Kontajner databázy sa znovu zostaví s obrazom PostgreSQL 19 a Immich sa spustí. Prvé spustenie znovu vytvorí vyhľadávacie indexy a na odpoveď má až hodinu.",
+              "Ak niektorý krok zlyhá, všetky kontajnery sa obnovia zo zálohy s PostgreSQL 14."
+            ]
+          }
+        },
+        {
+          "p": "Predchádzajúca databáza zostáva na zväzku v <code>pgdata/14.bak</code>, kým sa v ponuke nezvolí <strong>Odstrániť predchádzajúcu kópiu databázy</strong>. Návrat k PostgreSQL 14 po dokončení aktualizácie vyžaduje zálohu všetkých kontajnerov, v ktorej nie je to, čo odvtedy pribudlo."
+        }
+      ]
+    },
+    {
       "id": "not-assumed",
       "title": "Čo správa aplikácie nezahŕňa",
       "blocks": [

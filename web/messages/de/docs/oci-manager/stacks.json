@@ -385,6 +385,29 @@
       ]
     },
     {
+      "id": "database-upgrade",
+      "title": "Die Datenbank von Immich auf ein neueres PostgreSQL umstellen",
+      "blocks": [
+        {
+          "p": "Die Daten einer PostgreSQL-Hauptversion starten nicht mit einer anderen, daher ändert ein Update sie nie. Neue Installationen von Immich verwenden PostgreSQL 19. Eine Installation mit PostgreSQL 14 funktioniert und aktualisiert sich weiterhin und wechselt mit einer eigenen Aktion zu 19: <strong>Datenbank von PostgreSQL 14 auf 19 aktualisieren</strong>, im Menü des Stacks oder im Tab Updates des Hauptcontainers in <monitorLink>ProxMenux Monitor</monitorLink>. Sie fragt immer vorher nach, und ein geplantes Update führt sie nie aus."
+        },
+        {
+          "list": {
+            "items": [
+              "Während Immich läuft, wird geprüft, ob es Version 4.0.1 oder neuer ist, ob das Volume der Datenbank in den Backups enthalten ist und ob es Platz für eine zweite Kopie der Daten hat: das 1,2-Fache ihrer Größe plus 2 GB.",
+              "Der Stack wird gestoppt und jeder Container gesichert, wie bei einem Update. Das Menü fragt, wo dieses Backup aufbewahrt werden soll.",
+              "Ein temporärer Container ohne Netzwerk, erstellt aus dem Upgrade-Image von Immich, konvertiert die Daten in ihrem eigenen Volume. Die Zeilen jeder Tabelle werden mit den vorherigen verglichen.",
+              "Der Container der Datenbank wird mit dem Image von PostgreSQL 19 neu aufgebaut, und Immich startet. Der erste Start erstellt die Suchindizes neu und hat bis zu einer Stunde Zeit zu antworten.",
+              "Schlägt ein Schritt fehl, werden alle Container aus ihrem Backup wiederhergestellt, mit PostgreSQL 14."
+            ]
+          }
+        },
+        {
+          "p": "Die vorherige Datenbank bleibt im Volume unter <code>pgdata/14.bak</code>, bis im Menü <strong>Vorherige Kopie der Datenbank löschen</strong> gewählt wird. Die Rückkehr zu PostgreSQL 14 nach abgeschlossenem Upgrade erfordert das Backup aller Container, in dem fehlt, was seitdem hinzugefügt wurde."
+        }
+      ]
+    },
+    {
       "id": "not-assumed",
       "title": "Was ein Stack nicht beinhaltet",
       "blocks": [

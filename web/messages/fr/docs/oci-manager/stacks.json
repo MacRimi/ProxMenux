@@ -385,6 +385,29 @@
       ]
     },
     {
+      "id": "database-upgrade",
+      "title": "Passer la base de données d'Immich à un PostgreSQL plus récent",
+      "blocks": [
+        {
+          "p": "Les données d'une version majeure de PostgreSQL ne démarrent pas avec une autre ; une mise à jour ne la change donc jamais. Les nouvelles installations d'Immich utilisent PostgreSQL 19. Une installation avec PostgreSQL 14 continue de fonctionner et de se mettre à jour, et passe à la version 19 par une action distincte : <strong>Mettre à niveau la base de données de PostgreSQL 14 vers 19</strong>, dans le menu de la pile ou dans l'onglet Updates du conteneur principal dans <monitorLink>ProxMenux Monitor</monitorLink>. Elle demande toujours confirmation, et une mise à jour planifiée ne l'exécute jamais."
+        },
+        {
+          "list": {
+            "items": [
+              "Pendant qu'Immich fonctionne, il est vérifié qu'il s'agit de la version 4.0.1 ou ultérieure, que le volume de la base de données est inclus dans les sauvegardes et qu'il a la place pour une seconde copie des données : 1,2 fois leur taille plus 2 Go.",
+              "La pile s'arrête et chaque conteneur est sauvegardé, comme lors d'une mise à jour. Le menu demande où conserver cette sauvegarde.",
+              "Un conteneur temporaire sans réseau, créé avec l'image de mise à niveau publiée par Immich, convertit les données dans leur propre volume. Les lignes de chaque table sont comparées aux précédentes.",
+              "Le conteneur de la base de données est reconstruit avec l'image de PostgreSQL 19 et Immich démarre. Le premier démarrage reconstruit les index de recherche, avec jusqu'à une heure pour répondre.",
+              "Si une étape échoue, tous les conteneurs sont restaurés depuis leur sauvegarde, avec PostgreSQL 14."
+            ]
+          }
+        },
+        {
+          "p": "La base de données précédente reste dans le volume, dans <code>pgdata/14.bak</code>, jusqu'à ce que <strong>Supprimer la copie précédente de la base de données</strong> soit choisi dans le menu. Revenir à PostgreSQL 14 une fois la mise à niveau terminée nécessite la sauvegarde de tous les conteneurs, qui ne contient pas ce qui a été ajouté depuis."
+        }
+      ]
+    },
+    {
       "id": "not-assumed",
       "title": "Ce qu'une pile ne comprend pas",
       "blocks": [
