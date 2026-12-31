@@ -7936,6 +7936,14 @@
         }
       },
       "guests": {
+        "vm_fail2ban": {
+          "title": "Fail2ban in VMs",
+          "rationale": "Prüft das optionale Fail2ban-Paket und den Dienst. Wenn er läuft, zählt jede Sperre einmal pro Jail. IP-Adressen werden nicht gespeichert.",
+          "summary": {
+            "counts": "VM {selected} · Läuft (Jails/Sperren) {running} · Paket fehlt {absent} · Inaktiv oder fehlgeschlagen {found} · Nicht geprüft {unread}",
+            "evaluationFailed": "Die Überprüfung konnte nicht ausgewertet werden"
+          }
+        },
         "lxc_fail2ban": {
           "title": "Fail2ban in LXC",
           "rationale": "Prüft das optionale Fail2ban-Paket und den Dienst. Wenn er läuft, zählt jede Sperre einmal pro Jail. IP-Adressen werden nicht gespeichert.",

@@ -87,6 +87,9 @@
           "p": "Para contar los mensajes de fallo de autenticación SSH, marca la casilla de cada VM Debian o Ubuntu que quieras comprobar. Está desmarcada por defecto. La VM necesita Perl, timeout de GNU y journalctl. Revisa hasta 200 de las entradas más recientes con la etiqueta OpenSSH desde el último arranque, con un máximo de 24 horas. El Monitor solo recibe los recuentos. Si no hay entradas o no se pueden leer, el resultado queda sin verificar. Si hay más de 200, el resultado es parcial y se muestran los fallos encontrados."
         },
         {
+          "p": "Para cada VM Debian o Ubuntu seleccionada, el informe distingue entre un paquete Fail2ban ausente y un servicio inactivo o con errores. Si el servicio está en ejecución, se cuentan las jails y los bloqueos activos por jail. No se guardan las direcciones IP ni los nombres de las jails. Se necesita Perl. Si faltan los recuentos, el resultado figura como sin verificar."
+        },
+        {
           "p": "El contenido de cada documento se describe en <reportsLink>Informes y comparaciones</reportsLink>."
         }
       ]

@@ -87,6 +87,9 @@
           "p": "Um Meldungen über fehlgeschlagene SSH-Anmeldungen zu zählen, aktivieren Sie das separate Kontrollkästchen für jede ausgewählte Debian- oder Ubuntu-VM. Es ist standardmäßig deaktiviert. Die VM benötigt Perl, GNU timeout und journalctl. Sie prüft bis zu 200 der neuesten als OpenSSH gekennzeichneten Einträge seit dem letzten Start, höchstens für die letzten 24 Stunden. Der Monitor erhält nur die Zählerstände. Fehlen die Einträge oder sind sie nicht lesbar, bleibt das Ergebnis ungeprüft. Bei mehr als 200 Einträgen ist das Ergebnis unvollständig. Erkannte Fehler werden dennoch gemeldet."
         },
         {
+          "p": "Für jede ausgewählte Debian- oder Ubuntu-VM unterscheidet der Bericht zwischen einem fehlenden Fail2ban-Paket und einem inaktiven oder fehlgeschlagenen Dienst. Bei laufendem Dienst werden die Jails und die aktiven Sperren je Jail gezählt. IP-Adressen und Jail-Namen werden nicht gespeichert. Für die Prüfung ist Perl erforderlich. Fehlende Zählwerte gelten als ungeprüft."
+        },
+        {
           "p": "Der Inhalt jedes Dokuments wird unter <reportsLink>Berichte und Vergleiche</reportsLink> beschrieben."
         }
       ]

@@ -87,6 +87,9 @@
           "p": "Pour compter les messages d’échec d’authentification SSH, cochez la case correspondante pour chaque VM Debian ou Ubuntu sélectionnée. Elle est décochée par défaut. La VM doit disposer de Perl, de la commande GNU timeout et de journalctl. Elle examine au maximum les 200 dernières entrées portant l’étiquette OpenSSH depuis le démarrage, dans la limite des dernières 24 heures. Seuls les décomptes sont transmis au Monitor. Si les entrées sont absentes ou illisibles, le résultat reste non vérifié. Au-delà de 200 entrées, le résultat est partiel et les échecs détectés sont signalés."
         },
         {
+          "p": "Pour chaque VM Debian ou Ubuntu sélectionnée, le rapport distingue l’absence du paquet Fail2ban d’un service inactif ou en échec. Si le service fonctionne, il compte les jails et les blocages actifs par jail. Ni les adresses IP ni les noms de jail ne sont enregistrés. Perl est requis. En l’absence de décompte, le résultat est indiqué comme non vérifié."
+        },
+        {
           "p": "Le contenu de chaque document est décrit dans <reportsLink>Rapports et comparaisons</reportsLink>."
         }
       ]

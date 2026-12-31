@@ -8433,6 +8433,14 @@
         }
       },
       "guests": {
+        "vm_fail2ban": {
+          "title": "Fail2ban in VMs",
+          "rationale": "Checks the optional Fail2ban package and service. For running instances, each ban counts once per jail. No IP addresses are stored.",
+          "summary": {
+            "counts": "VM {selected} · Running (jails/bans) {running} · Package absent {absent} · Inactive or failed {found} · Unverified {unread}",
+            "evaluationFailed": "The check could not be evaluated"
+          }
+        },
         "lxc_fail2ban": {
           "title": "Fail2ban in LXC",
           "rationale": "Checks the optional Fail2ban package and service. For running instances, each ban counts once per jail. No IP addresses are stored.",

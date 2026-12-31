@@ -483,6 +483,11 @@ def _vm_empty_passwords(ctx):
     return audit_vm.policy(ctx, audit_vm.EMPTY)
 
 
+@register(audit_vm.FAIL2BAN, AREA_GUESTS, "INFO", budget=audit_lxc.BUDGET)
+def _vm_fail2ban(ctx):
+    return audit_vm.fail2ban(ctx)
+
+
 @register(audit_vm.TCP, AREA_GUESTS, "INFO", budget=audit_lxc.BUDGET)
 def _vm_wildcard_tcp(ctx):
     return audit_vm.policy(ctx, audit_vm.TCP)

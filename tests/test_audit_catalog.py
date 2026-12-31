@@ -64,6 +64,7 @@ EXPECTED = {
     "guests.vm_wildcard_tcp": "unverified",
     "guests.vm_nft_input": "unverified",
     "guests.vm_release_support": "conformant",
+    "guests.vm_fail2ban": "unverified",
     "guests.vm_lynis_report": "conformant",
     "guests.vm_failed_services": "conformant",
     "guests.vm_ssh_failures": "unverified",
@@ -985,6 +986,46 @@ class VmReleaseTests(unittest.TestCase):
         self.run.reset_mock()
         self.pid.unlink()
         self.assertEqual(self.services("ActiveState=active\n")["classification"], "unverified")
+        self.run.assert_not_called()
+
+    def test_vm_fail2ban_separates_package_service_and_counts(self):
+        check = checks._vm_fail2ban
+        self.assertIsNone(check(Context()))
+        self.run.assert_not_called()
+        def reply(data):
+            return json.dumps({"exited": 1, "exitcode": 0, "out-data": data})
+        release = reply("ID=debian\nVERSION_ID=13\n")
+        active = "LoadState=loaded\nActiveState=active\nSubState=running\n"
+        counts = "[{'private': ['192.0.2.3']}, {'other': ['192.0.2.3']}]\n"
+        for state, bans, reason, classification in (
+            ("absent\n", None, "lxcFail2banAbsent", "conformant"),
+            (active.replace("active", "inactive").replace("running", "dead"), None,
+             "lxcFail2banInactive", "observation"),
+            (active.replace("active", "failed").replace("running", "failed"), None,
+             "lxcFail2banFailed", "observation"),
+            (active.replace("loaded", "not-found"), None, "lxcFail2banUnknown", "unverified"),
+            ("absent\nprivate\n", None, "lxcFail2banUnknown", "unverified"),
+            (active, counts, "lxcFail2banRunning", "conformant"),
+            (active, counts[:-2] + "\n", "lxcFail2banCountsUnknown", "unverified"),
+        ):
+            self.run.reset_mock()
+            self.run.side_effect = [release, reply(state)] + ([reply(bans)] if bans else [])
+            result = check(self.ctx)
+            self.assertEqual(self.run.call_count, 3 if bans else 2)
+            self.assertEqual(result["classification"], classification)
+            row, = json.loads(result["evidence"])
+            self.assertEqual(row["reason_key"], reason)
+            if result["affected"]:
+                self.assertEqual(result["affected"][0]["type"], "qemu")
+            if bans == counts:
+                self.assertEqual((row["jails"], row["bans"]), (2, 2))
+            self.assertNotIn("192.0.2", str(result))
+            self.assertNotIn("private", str(result))
+        self.run.side_effect = [reply("ID=fedora\n")]
+        self.assertTrue(check(self.ctx)["incomplete"])
+        self.pid.unlink()
+        self.run.reset_mock()
+        self.assertTrue(check(self.ctx)["incomplete"])
         self.run.assert_not_called()
 
     def test_vm_network_uses_fixed_reads_and_keeps_only_the_verdict(self):
