@@ -75,17 +75,34 @@ def _backup_exclusions(ctx):
     excluded = []
     for kind, configs in (("lxc", ctx.lxc_configs), ("qemu", ctx.qemu_configs)):
         for vmid, text in _guest_configs(configs).items():
+            # PVE always backs up rootfs. LXC mount points opt in, VM
+            # drives opt out and an EFI disk is only used with OVMF.
+            slots = r"mp[0-9]+" if kind == "lxc" else r"(?:scsi|sata|ide|virtio)[0-9]+|efidisk0"
+            default = "volume" if kind == "lxc" else "file"
+            ovmf = re.search(r"^bios:[ \t]*ovmf[ \t]*$", text, re.M)
             for line in text.splitlines():
-                m = re.match(r"^(rootfs|mp\d+|(?:scsi|sata|ide|virtio)\d+):\s*(.*)", line)
-                if not m:
+                disk, _, value = line.partition(":")
+                if not re.fullmatch(slots, disk):
                     continue
-                disk, value = m.groups()
-                if "media=cdrom" in value:
+                # PVE accepts both an unnamed volume and an explicit
+                # volume= or file= property, in any position.
+                options = {}
+                for field in value.strip().split(","):
+                    key, sep, val = field.partition("=")
+                    if sep and not field.startswith("/"):
+                        # For a VM drive, volume= is an alias of file=.
+                        options[default if key == "volume" else key] = val
+                    else:
+                        options[default] = field
+                source = options.get(default)
+                if not source or options.get("media") == "cdrom":
                     continue
-                source = value.split(",", 1)[0]
-                if (re.search(r"(?:^|,)backup=0(?:,|$)", value) or
-                    (kind == "lxc" and disk.startswith("mp") and
-                     (source.startswith("/") or not re.search(r"(?:^|,)backup=1(?:,|$)", value)))):
+                backup = options.get("backup", "").lower()
+                if kind == "lxc":
+                    skipped = source.startswith("/") or backup not in ("1", "on", "yes", "true")
+                else:
+                    skipped = backup in ("0", "off", "no", "false") or (disk == "efidisk0" and not ovmf)
+                if skipped:
                     excluded.append({"vmid": vmid, "type": kind, "volume": disk,
                                      "source": source, "reason": "data excluded from guest backup"})
     return excluded

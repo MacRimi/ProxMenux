@@ -825,7 +825,11 @@ def _added_exclusions(before, after):
             if (kind not in ("lxc", "qemu") or type(vmid) is not int or not 100 <= vmid <= 999999999
                     or not isinstance(slot, str) or not isinstance(source, str) or not source
                     or not re.fullmatch(r"rootfs|mp[0-9]+" if kind == "lxc" else
-                                        r"(?:scsi|sata|ide|virtio)[0-9]+", slot)):
+                                        r"(?:scsi|sata|ide|virtio)[0-9]+|efidisk0", slot)):
+                return None
+            # Older reports kept the leading property name in the source.
+            source = source.removeprefix("volume=" if kind == "lxc" else "file=")
+            if not source:
                 return None
             found.add((kind, vmid, slot, source))
         if record["summary_key"] == "excludedData":

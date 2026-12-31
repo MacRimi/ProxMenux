@@ -7730,7 +7730,7 @@
           "nextStep": {
             "noJobs": "Crie uma tarefa de backup neste nó e selecione os convidados segurando dados que você não gostaria de reconstruir à mão. Uma tarefa que existe mas está desactivada não seleciona nada.",
             "uncovered": "Decida, para cada um destes convidados, se tem algo que valha a pena salvar. Adicione os que fazem a um trabalho; para os que não o fazem, declare isso na política para que deixem de ser contados aqui.",
-            "excludedData": "Abra a lista de exclusão de cada trabalho e confirme que o que ele deixa de fora são dados que você pode se dar ao luxo de perder. Uma exclusão adicionada para fazer um trabalho mais rápido protege nada que ele pula.",
+            "excludedData": "Verifique a opção de backup de cada disco da VM ou ponto de montagem do LXC. Faça um backup separado das pastas e dos dispositivos montados a partir do host. O Proxmox exclui o disco EFI se a VM não usar OVMF.",
             "uncoveredExpected": "A política declara esses convidados como exigindo um backup e nenhum trabalho habilitado os seleciona. Ou adicioná-los a um trabalho ou mudar o que a política declara, de modo que os dois concordam."
           },
           "explanation": "Um backup protege apenas o que um trabalho realmente seleciona. Este cheque emparelha os convidados neste nó com os trabalhos executados aqui, então um hóspede que ninguém faz backup aparece como tal em vez de ser assumido para ser coberto por outra coisa."

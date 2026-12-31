@@ -7730,7 +7730,7 @@
           "nextStep": {
             "noJobs": "Erstellen Sie einen Backup-Job auf diesem Knoten und wählen Sie die Gäste mit Daten aus, die Sie nicht von Hand neu erstellen möchten. Ein Job, der existiert, aber deaktiviert ist, wählt nichts aus.",
             "uncovered": "Entscheiden Sie für jeden dieser Gäste, ob er etwas hält, das es wert ist, behalten zu werden. Fügen Sie diejenigen hinzu, die zu einem Job beitragen; für diejenigen, die dies nicht tun, erklären Sie dies in der Richtlinie, damit sie hier nicht mehr gezählt werden.",
-            "excludedData": "Öffnen Sie die Ausschlussliste jedes Jobs und bestätigen Sie, dass Daten, die Sie verlieren können, weggelassen werden. Ein Ausschluss, der hinzugefügt wird, um einen Job schneller zu machen, schützt nichts, was er überspringt.",
+            "excludedData": "Prüfen Sie die Backup-Option für jede VM-Festplatte und jeden LXC-Mountpoint. Sichern Sie eingebundene Host-Verzeichnisse und Geräte separat. Proxmox sichert die EFI-Festplatte nur bei VMs mit OVMF.",
             "uncoveredExpected": "Die Richtlinie erklärt, dass diese Gäste ein Backup benötigen und kein aktivierter Job sie auswählt. Entweder fügen Sie sie zu einem Job hinzu oder ändern Sie, was die Richtlinie erklärt, so dass die beiden zustimmen."
           },
           "explanation": "Ein Backup schützt nur das, was ein Job tatsächlich auswählt. Dieser Check verbindet die Gäste auf diesem Knoten mit den Jobs, die hier ausgeführt werden, so dass ein Gast, den niemand sichert, als solcher erscheint, anstatt angenommen zu werden, dass er von etwas anderem abgedeckt wird."

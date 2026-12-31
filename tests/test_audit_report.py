@@ -247,6 +247,34 @@ class CheckTests(unittest.TestCase):
         self.assertEqual(result["summary_key"], "excludedData")
         self.assertEqual(len(result["affected"]), 2)
 
+    def test_backup_flags_follow_pve_booleans_and_volume_defaults(self):
+        for flag, included in (("1", True), ("YES", True), ("true", True), ("On", True),
+                               ("0", False), ("no", False), ("False", False), ("OFF", False)):
+            with self.subTest(flag=flag):
+                result = evaluate(checks._guest_coverage, Context(
+                    lxc_configs={101: f"mp0: local:data,mp=/demo,backup={flag}\n"},
+                    qemu_configs={102: f"scsi0: local:vm,backup={flag}\n"}))
+                self.assertEqual(result["summary_key"], "covered" if included else "excludedData")
+                self.assertEqual([row["volume"] for row in result.get("affected", [])],
+                                 [] if included else ["mp0", "scsi0"])
+        ctx = Context(lxc_configs={101: "rootfs: local:root\nmp0: local:data,mp=/demo\n"},
+                      qemu_configs={102: "virtio0: local:vm\nide2: local:cd,media=cdrom,backup=no\n"})
+        self.assertEqual([row["volume"] for row in checks._backup_exclusions(ctx)], ["mp0"])
+
+    def test_mount_sources_and_efi_exclusions_use_active_configuration(self):
+        ctx = Context(lxc_configs={101: "mp0: volume=/srv/bind,mp=/data,backup=1\n"
+                                         "mp1: mp=/disk,volume=/dev/demo,backup=yes\n"
+                                         "mp2: mp=/docs,backup=1,volume=local:docs\n"
+                                         "mp3: mp=/test,/srv/test,backup=1\n"},
+                      qemu_configs={102: "bios: seabios\nefidisk0: local:efi\n"
+                                          "scsi1: backup=no,volume=local:data\n[snapshot]\nbios: ovmf\n",
+                                    103: "efidisk0: local:efi2\n",
+                                    104: "bios: ovmf\nefidisk0: local:efi3\n[PENDING]\nbios: seabios\n"})
+        result = evaluate(checks._guest_coverage, ctx)
+        self.assertEqual([(row["vmid"], row["volume"], row["source"]) for row in result["affected"]],
+                         [(101, "mp0", "/srv/bind"), (101, "mp1", "/dev/demo"), (101, "mp3", "/srv/test"),
+                          (102, "efidisk0", "local:efi"), (102, "scsi1", "local:data"), (103, "efidisk0", "local:efi2")])
+
     def test_old_snapshot_cannot_override_current_privileged_state(self):
         ctx = Context(lxc_configs={101: "unprivileged: 0\n[old]\nunprivileged: 1\n"})
         self.assertEqual(evaluate(checks._privileged_containers, ctx)["classification"], "observation")
@@ -404,6 +432,18 @@ class StoreTests(unittest.TestCase):
         included = record("mp0: local:data,mp=/demo,backup=1\n[old]\n" + ct, "scsi1: local:data\n")
         self.assertEqual(delta(current, included), [])
         self.assertEqual(delta(included, current), expected)
+        reordered = record("mp0: mp=/demo,volume=/private/test,backup=yes\n",
+                           "scsi1: backup=off,file=local:data\n")
+        self.assertEqual(delta(current, reordered), [])
+        previous = record(ct, vm, affected=[
+            dict(expected[0], reason_key="dataExcludedFromBackup", source="volume=/private/test"),
+            dict(expected[1], reason_key="dataExcludedFromBackup", source="file=local:data")])
+        self.assertEqual(delta(previous, reordered), [])
+        efi = record(vm="efidisk0: local:efi\n")
+        firmware = record(vm="efidisk0: local:efi\nbios: ovmf\n")
+        self.assertEqual(delta(firmware, efi), [{"type": "qemu", "vmid": 102, "volume": "efidisk0"}])
+        self.assertEqual(delta(efi, firmware), [])
+        self.assertEqual(delta(efi, current), expected)
         for kwargs in ({"incomplete": True}, {"host": "different"}, {"summary_key": "noJobs"},
                        {"summary_key": "evaluationFailed"}, {"affected": ["bad"]},
                        {"affected": []}, {"summary_params": {"count": 2}}, {"summary_key": "covered"},
