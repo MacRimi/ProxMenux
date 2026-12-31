@@ -91,6 +91,14 @@ class Unavailable(Exception):
     """No guest output or host paths in the error response."""
 
 
+class BackupLocked(Unavailable):
+    """Only the forwarding CLI retries an explicit backup lock."""
+
+
+class JournalTooLarge(Unavailable):
+    """The journal did not fit the bounded preview."""
+
+
 def _plain(text):
     return re.sub(r"[\x00-\x08\x0b-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]", "�", text)
 
@@ -152,7 +160,7 @@ def journal_preview(output, vmid, *, vm=False):
             timestamps.append(seconds)
         text = "\n".join(lines)
         if len(text.encode("utf-8")) > OUTPUT_BYTES:
-            raise Unavailable
+            raise JournalTooLarge
     except (ValueError, OSError, OverflowError, RecursionError):
         raise Unavailable from None
     result = {"text": text, "journal": journal}
@@ -169,6 +177,8 @@ def _instance(vmid):
     # A CT can be restarted or its ID reused between opening the tab and
     # selecting a file. Bind each read to the same live init and config.
     config = (_CONFIG / f"{vmid}.conf").read_bytes()
+    if re.search(rb"^lock:[ \t]*backup[ \t]*$", config.split(b"\n[", 1)[0], re.M):
+        raise BackupLocked
     if re.search(rb"^lock:", config, re.M):
         raise Unavailable
     running, pid = guest_exec.status(vmid, timeout=1)
@@ -261,7 +271,11 @@ def preview(vmid, key=None, instance=None):
                              output_bytes=192 * 1024 if key == "journal" else OUTPUT_BYTES)
         if _instance(vmid) != current or "\x00" in output:
             raise Unavailable
-    except (OSError, ProbeError, IndexError):
+    except ProbeError as error:
+        if key == "journal" and error.args == ("output_limit",):
+            raise JournalTooLarge from None
+        raise Unavailable from None
+    except (OSError, IndexError):
         raise Unavailable from None
 
     if key is None:

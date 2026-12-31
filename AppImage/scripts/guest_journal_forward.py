@@ -63,8 +63,23 @@ def syslog(guest, rows):
             sock.send(f"<{16 * 8 + level}>proxmenux-guest: {guest} {line}".encode())
 
 
-def sample(source, vmid, instance):
-    data = source.preview(vmid, "journal", instance)
+def sample(source, args, instance):
+    # Retry the same selection, never relist or reset the window on resume.
+    deadline = None
+    while True:
+        try:
+            data = source.preview(args.vmid, "journal", instance)
+            break
+        except lxc_files.BackupLocked:
+            if not args.follow:
+                raise
+            if deadline is None:
+                deadline = time.monotonic() + 300
+                print("Backup in progress. Waiting up to five minutes.", file=sys.stderr, flush=True)
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise
+            time.sleep(min(10, remaining))
     lines = data["text"].split("\n") if data["text"] else []
     return [(entry["service"], entry["priority"], line)
             for entry, line in zip(data["journal"], lines, strict=True)]
@@ -109,6 +124,7 @@ def retain(guest, instance=None, rows=(), days=0):
         conn.execute("""CREATE TABLE IF NOT EXISTS batches (
             id INTEGER PRIMARY KEY, instance TEXT NOT NULL, collected INTEGER NOT NULL,
             expires INTEGER NOT NULL, payload BLOB NOT NULL)""")
+        conn.execute("CREATE INDEX IF NOT EXISTS batches_expiry ON batches(expires)")
         conn.execute("DELETE FROM batches WHERE expires <= ?", (now,))
         if rows:
             payload = json.dumps(rows, ensure_ascii=False).encode()
@@ -116,10 +132,13 @@ def retain(guest, instance=None, rows=(), days=0):
                 raise ValueError
             conn.execute("INSERT INTO batches(instance,collected,expires,payload) VALUES(?,?,?,?)",
                          (instance, now, now + days * 86400, payload))
-            conn.execute("""DELETE FROM batches WHERE id IN (
-                SELECT id FROM (SELECT id, SUM(length(payload)) OVER (ORDER BY id DESC) AS bytes,
-                ROW_NUMBER() OVER (ORDER BY id DESC) AS n FROM batches)
-                WHERE bytes > ? OR n > 4096)""", (MAX_BYTES,))
+            excess = conn.execute("SELECT SUM(length(payload)) FROM batches").fetchone()[0] - MAX_BYTES
+            if excess > 0:
+                for batch_id, size in conn.execute("SELECT id, length(payload) FROM batches ORDER BY id"):
+                    excess -= size
+                    if excess <= 0:
+                        conn.execute("DELETE FROM batches WHERE id <= ?", (batch_id,))
+                        break
 
 
 def forward(args):
@@ -136,7 +155,7 @@ def forward(args):
         raise ValueError
     before = []
     while True:
-        after = sample(source, args.vmid, listing["instance"])
+        after = sample(source, args, listing["instance"])
         rows = [(priority, line) for service, priority, line in delta(before, after)
                 if not args.service or args.service == service]
         if not args.send:
@@ -185,6 +204,11 @@ def main():
         forward(args)
     except KeyboardInterrupt:
         return 130
+    except lxc_files.BackupLocked:
+        sys.exit("Backup lock still active. Verify the guest after the backup and retry.")
+    except lxc_files.JournalTooLarge:
+        sys.exit("Journal size limit. The last 200 entries must fit both the raw read limits and the 64 KiB preview "
+                 "before --service filtering. Nothing from this batch was sent or stored.")
     except lxc_files.Unavailable:
         sys.exit("Journal unavailable or guest changed. Verify its identity before retrying.")
     except (OSError, sqlite3.Error, http.client.HTTPException):

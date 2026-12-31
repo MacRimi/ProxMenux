@@ -5,7 +5,7 @@ from pathlib import Path
 import time
 
 import pve_mirror
-from lxc_files import JOURNAL, Unavailable, dpkg_actions, dpkg_command, journal_preview
+from lxc_files import JOURNAL, BackupLocked, JournalTooLarge, Unavailable, dpkg_actions, dpkg_command, journal_preview
 from native_app_discovery import bounded_run, ProbeError
 
 
@@ -15,6 +15,8 @@ def _instance(vmid, expected=None):
     if expected is not None and config != expected:
         raise Unavailable
     props = pve_mirror.config_properties(config, ("ostype", "agent", "lock", "template"))
+    if props.get("lock") == "backup":
+        raise BackupLocked
     if ("lock" in props or props.get("template") == "1" or props.get("ostype") != "l26"
             or not pve_mirror.agent_enabled(props.get("agent")) or not pve_mirror.qemu_running(vmid)):
         raise Unavailable
@@ -34,6 +36,8 @@ def _read(vmid, current, *, timestamp=None):
     raw = bounded_run(["/usr/sbin/qm", "guest", "exec", str(vmid), "--timeout", "4", "--", *command],
                       time.monotonic() + 6, max_seconds=6, output_bytes=384 * 1024)
     result = json.loads(raw)
+    if timestamp is None and isinstance(result, dict) and result.get("out-truncated"):
+        raise JournalTooLarge
     if (not isinstance(result, dict) or result.get("exited") != 1
             or type(result.get("exitcode")) is not int or result["exitcode"] != 0
             or result.get("out-truncated") or result.get("err-truncated")
@@ -47,7 +51,9 @@ def _read(vmid, current, *, timestamp=None):
         output = output.encode("latin-1").decode("utf-8")
     except UnicodeError:
         pass
-    if len(output.encode()) > 192 * 1024 or _instance(vmid) != current:
+    if len(output.encode()) > 192 * 1024:
+        raise Unavailable if timestamp is not None else JournalTooLarge
+    if _instance(vmid) != current:
         raise Unavailable
     return output
 
@@ -75,5 +81,9 @@ def preview(vmid, key=None, instance=None):
         if instance != current:
             raise Unavailable
         return journal_preview(_read(vmid, current), vmid, vm=True)
-    except (OSError, ProbeError, IndexError, ValueError, RecursionError):
+    except ProbeError as error:
+        if error.args == ("output_limit",):
+            raise JournalTooLarge from None
+        raise Unavailable from None
+    except (OSError, IndexError, ValueError, RecursionError):
         raise Unavailable from None

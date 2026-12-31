@@ -13,7 +13,8 @@ python3 guest_journal_forward.py qemu 456 --service ssh.service --loki https://l
 
 - **Syslog** uses a dedicated receiver at `/run/proxmenux-guest.sock` with facility `local0` and tag `proxmenux-guest`. See the setup below before using `--send`.
 - **Loki** posts JSON to the [push endpoint](https://grafana.com/docs/loki/latest/reference/loki-http-api/#ingest-logs). Use an HTTPS origin with a trusted certificate or supply a CA file with `--ca`. Plain HTTP is restricted to literal loopback addresses. Credentials in URLs, redirects and custom paths are unsupported. Use a protected local collector for endpoints requiring authentication. The receiver gets the node name, guest type and VMID. The line retains its original timestamp when available.
-- **Limits** apply per guest. Use a running LXC with journalctl or a running Linux VM with guest execution enabled in the QEMU agent. The initial batch covers up to 200 recent entries within the preview size limit. Follow polls every ten seconds and compares overlapping lines in memory. Identical windows can hide repetitions. A lost window, read failure, guest change or delivery error stops the process. There is no durable queue. Restarting replays the current preview and can duplicate entries. Check the receiver before retrying. Press Ctrl+C to stop.
+- **Limits** apply per guest. Use a running LXC with journalctl or a running Linux VM with guest execution enabled in the QEMU agent. Every poll reads the last 200 entries **before** filtering by `--service`. If the formatted preview exceeds 64 KiB, the raw journal exceeds 192 KiB or the transport truncates the reply, the whole batch is rejected. Nothing from it is sent or stored. Check the guest journal for large entries and retry a dry run once they have rotated out.
+- **Following** polls every ten seconds and compares overlapping lines in memory. Start after any ongoing backup. Once the guest has been identified, `--follow` waits up to five minutes for a backup lock to clear. It resumes only with the same live instance, unchanged configuration and an overlapping journal window. Other locks and one-shot reads fail immediately. After a timeout, check the backup and guest identity before restarting. Identical windows can hide repetitions. A lost window, read failure, guest change or delivery error stops the process. There is no durable queue. Restarting replays the current preview and can duplicate entries. Check the receiver before retrying. Press Ctrl+C to stop.
 
 ## Dedicated syslog receiver
 
@@ -46,8 +47,8 @@ JSON payload of priority and line pairs. The VMID can be reused. Check the
 fingerprint before attributing older entries to the current guest.
 
 Choose 1 to 30 days from ingestion. Changing the setting affects new batches.
-Each poll prunes expired batches. The newest 4096 batches or 16 MiB of payload
-per guest are kept, whichever limit is reached first. SQLite metadata and
+Each poll prunes expired batches. When the payload exceeds 16 MiB per guest,
+the oldest batches are removed until the rest fits. SQLite metadata and
 temporary transaction files need extra space. Schedule the second command
 as root for each VMID to enforce expiry while collection is stopped, even
 after guest removal. It works offline. Without a poll or prune, expired

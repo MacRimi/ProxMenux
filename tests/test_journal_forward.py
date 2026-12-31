@@ -70,6 +70,25 @@ class GuestSyslogTest(unittest.TestCase):
         self.assertNotIn("private line", str(failure.exception))
 
 
+class JournalReadTest(unittest.TestCase):
+    def test_raw_limits_and_truncated_vm_output_never_yield_partial_logs(self):
+        for source in (relay.lxc_files, relay.vm_journal):
+            with patch.object(source, "_instance", return_value="current"), patch.object(source, "bounded_run") as read:
+                read.side_effect = source.ProbeError("output_limit")
+                with self.assertRaises(relay.lxc_files.JournalTooLarge):
+                    source.preview(321, "journal", "current")
+                read.side_effect = source.ProbeError("timeout")
+                with self.assertRaises(relay.lxc_files.Unavailable) as error:
+                    source.preview(321, "journal", "current")
+                self.assertIs(type(error.exception), relay.lxc_files.Unavailable)
+        with patch.object(relay.vm_journal, "_instance", return_value="current"), \
+                patch.object(relay.vm_journal, "bounded_run") as read:
+            for data in ({"out-truncated": True}, {"out-data": "x" * (192 * 1024 + 1)}):
+                read.return_value = json.dumps({"exited": 1, "exitcode": 0, **data})
+                with self.assertRaises(relay.lxc_files.JournalTooLarge):
+                    relay.vm_journal.preview(321, "journal", "current")
+
+
 class ForwardTest(unittest.TestCase):
     def setUp(self):
         self.args = Namespace(retain_days=None, prune=False, loki=None, syslog=True, ca=None, kind="lxc", vmid=321,
@@ -80,6 +99,92 @@ class ForwardTest(unittest.TestCase):
         self.listing = {"instance": "current", "files": [{"key": "journal"}]}
         self.data = {"journal": [{"priority": "4", "service": "demo"}, {"priority": "6", "service": "other"}],
                      "text": "synthetic\\nvalue\nunselected"}
+
+    def test_retention_uses_age_and_size_even_after_many_small_polls(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory())) / "logs"
+        self.enterContext(patch.object(relay, "ARCHIVE", root))
+        with patch.object(relay.time, "time", return_value=100):
+            relay.retain("lxc-321", "first", [("4", "first")], 7)
+        with contextlib.closing(sqlite3.connect(root / "lxc-321.sqlite")) as db:
+            with db:
+                db.executemany("INSERT INTO batches(instance,collected,expires,payload) VALUES(?,?,?,?)",
+                               (("same", t, t + 7 * 86400, b'[["4","ok"]]') for t in range(110, 41070, 10)))
+            with patch.object(relay.time, "time", return_value=41070):
+                relay.retain("lxc-321", "last", [("4", "last")], 7)
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM batches").fetchone()[0], 4098)
+            with patch.object(relay.time, "time", return_value=100 + 7 * 86400):
+                relay.retain("lxc-321")
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM batches").fetchone()[0], 4097)
+
+    def test_follow_waits_for_backup_only_and_keeps_window_and_identity(self):
+        self.args.follow = self.args.send = True
+        newer = {"journal": self.data["journal"] + [{"priority": "5", "service": "demo"}],
+                 "text": self.data["text"] + "\nnew"}
+        with tempfile.TemporaryDirectory() as tmp, patch.object(relay.lxc_files, "_CONFIG", Path(tmp)), \
+                patch.object(relay.vm_journal.pve_mirror, "PVE_DIR", tmp), patch.object(relay.time, "sleep"):
+            (Path(tmp) / "local/qemu-server").mkdir(parents=True)
+            for kind, source, directory in [("lxc", relay.lxc_files, Path(tmp)),
+                                            ("qemu", relay.vm_journal, Path(tmp) / "local/qemu-server")]:
+                self.args.kind = kind
+                conf = directory / "321.conf"
+                conf.write_text("lock: migrate\n")
+                with self.assertRaises(relay.lxc_files.Unavailable) as error:
+                    source._instance(321)
+                self.assertIs(type(error.exception), relay.lxc_files.Unavailable)
+                conf.write_text("lock: backup\n")
+                with self.assertRaises(relay.lxc_files.Unavailable) as locked:
+                    source._instance(321)
+                for resumed in (newer, relay.lxc_files.Unavailable):
+                    self.local.reset_mock()
+                    with patch.object(source, "preview", side_effect=[
+                            self.listing, self.data, locked.exception, resumed, KeyboardInterrupt]) as preview:
+                        with self.assertRaises(KeyboardInterrupt if resumed is newer else relay.lxc_files.Unavailable):
+                            relay.forward(self.args)
+                        self.assertGreaterEqual(preview.call_count, 4)
+                        for call in preview.call_args_list[1:]:
+                            self.assertEqual(call.args, (321, "journal", "current"))
+                    if resumed is newer:
+                        self.assertEqual(self.local.call_count, 2)
+                        self.local.assert_called_with(f"{kind}-321", [("5", "new")])
+                    else:
+                        self.local.assert_called_once()
+
+    def test_follow_times_out_but_one_shot_does_not_wait(self):
+        with patch.object(relay.time, "sleep") as sleep, patch.object(relay.time, "monotonic", side_effect=[0, 0, 301]):
+            self.source.side_effect = [self.listing, relay.lxc_files.BackupLocked, self.listing,
+                                       relay.lxc_files.BackupLocked, relay.lxc_files.BackupLocked]
+            with self.assertRaises(relay.lxc_files.BackupLocked):
+                relay.forward(self.args)
+            sleep.assert_not_called()
+            self.args.follow = self.args.send = True
+            with self.assertRaises(relay.lxc_files.BackupLocked):
+                relay.forward(self.args)
+            sleep.assert_called_once_with(10)
+            self.local.assert_not_called()
+
+    def test_follow_never_waits_without_a_pinned_instance(self):
+        self.args.follow = self.args.send = True
+        self.source.side_effect = relay.lxc_files.BackupLocked
+        with patch.object(relay.time, "sleep") as sleep, self.assertRaises(relay.lxc_files.BackupLocked):
+            relay.forward(self.args)
+        sleep.assert_not_called()
+        self.source.assert_called_once_with(321)
+        self.local.assert_not_called()
+
+    def test_oversized_preview_explains_limit_before_filtering(self):
+        def read(*args):
+            if len(args) == 1:
+                return self.listing
+            return relay.lxc_files.journal_preview((json.dumps({"MESSAGE": "private" * 50}) + "\n") * 200, 321)
+        self.source.side_effect = read
+        with patch.object(sys, "argv", ["forward", "lxc", "321", "--syslog", "--send", "--service", "demo"]), \
+                patch.object(relay.os, "geteuid", return_value=0), self.assertRaises(SystemExit) as failure:
+            relay.main()
+        message = str(failure.exception)
+        for word in ("200", "64 KiB", "--service"):
+            self.assertIn(word, message)
+        self.assertNotIn("private", message)
+        self.local.assert_not_called()
 
     def test_retention_and_offline_prune(self):
         root = Path(self.enterContext(tempfile.TemporaryDirectory())) / "logs"
