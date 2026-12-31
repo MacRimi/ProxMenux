@@ -7702,7 +7702,7 @@
           "nextStep": {
             "noJobs": "Créez une tâche de sauvegarde sur ce nœud et sélectionnez les invités contenant des données que vous ne voudriez pas reconstruire à la main. Une tâche qui existe mais est désactivée ne sélectionne rien.",
             "uncovered": "Décidez, pour chacun de ces invités, s'il contient quelque chose qui mérite d'être conservé. Ajoutez ceux qui en contiennent à une tâche ; pour les autres, déclarez-le dans la politique afin qu'ils ne soient plus comptés ici.",
-            "excludedData": "Ouvrez la liste d'exclusions de chaque tâche et confirmez que ce qu'elle laisse de côté est bien des données que vous pouvez vous permettre de perdre. Une exclusion ajoutée pour accélérer une tâche ne protège rien de ce qu'elle ignore.",
+            "excludedData": "Vérifiez l’option de sauvegarde de chaque disque de VM ou point de montage LXC. Sauvegardez séparément les répertoires et périphériques montés depuis l’hôte. Proxmox ignore le disque EFI si la VM n’utilise pas OVMF.",
             "uncoveredExpected": "La politique déclare que ces invités doivent être sauvegardés, et aucune tâche activée ne les sélectionne. Ajoutez-les à une tâche ou modifiez ce que la politique déclare, afin que les deux concordent."
           },
           "explanation": "Une sauvegarde ne protège que ce qu'une tâche sélectionne réellement. Cette vérification rapproche les invités de ce nœud des tâches qui s'y exécutent, afin qu'un invité que personne ne sauvegarde apparaisse comme tel au lieu d'être supposé couvert par autre chose."

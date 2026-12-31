@@ -7702,7 +7702,7 @@
           "nextStep": {
             "noJobs": "Creare un lavoro di backup su questo nodo e selezionare gli ospiti in possesso di dati che non si desidera ricostruire a mano. Un lavoro che esiste ma è disabilitato non seleziona nulla.",
             "uncovered": "Decidere, per ciascuno di questi ospiti, se detiene qualcosa che vale la pena di mantenere. Aggiungere quelli che fanno a un lavoro; per quelli che non lo fanno, dichiarare che nella politica così smettere di essere contati qui.",
-            "excludedData": "Aprire la lista di esclusione di ogni lavoro e confermare che ciò che lascia fuori è i dati che si può permettere di perdere. Un'esclusione aggiunta per rendere un lavoro più veloce protegge nulla salta.",
+            "excludedData": "Controlla l’opzione di backup di ogni disco della VM o punto di montaggio del LXC. Esegui un backup separato delle directory e dei dispositivi montati dall’host. Proxmox esclude il disco EFI se la VM non usa OVMF.",
             "uncoveredExpected": "La politica dichiara questi ospiti come richiedono un backup e nessun lavoro abilitato li seleziona. Aggiungili a un lavoro o cambia ciò che la politica dichiara, così i due concordano."
           },
           "explanation": "Un backup protegge solo ciò che un lavoro effettivamente seleziona. Questo controllo accoppia gli ospiti su questo nodo con i lavori che corrono qui, quindi un ospite nessuno backs up appare come tale invece di essere assunto per essere coperto da qualcos'altro."

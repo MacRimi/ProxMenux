@@ -7853,7 +7853,7 @@
           "nextStep": {
             "noJobs": "Crea un trabajo de backup en este nodo y selecciona las VM y los LXC con datos que no querrías rehacer a mano. Un trabajo que existe pero está deshabilitado no selecciona nada.",
             "uncovered": "Decide, para cada VM y LXC de la lista, si guarda algo que merezca conservarse. Añade a un trabajo los que sí; para los demás, decláralo en la política y dejarán de contarse aquí.",
-            "excludedData": "Abre la lista de exclusiones de cada trabajo y confirma que lo que deja fuera son datos que puedes permitirte perder. Una exclusión añadida para acelerar un trabajo no protege nada de lo que omite.",
+            "excludedData": "Revisa la opción de backup de cada disco de la VM o punto de montaje del LXC. Haz un backup aparte de los directorios y dispositivos montados desde el host. Proxmox omite el disco EFI si la VM no usa OVMF.",
             "uncoveredExpected": "La política declara que las VM y los LXC de la lista requieren backup, y ningún trabajo activo los selecciona. Añádelos a un trabajo o cambia lo que declara la política, para que ambas cosas coincidan."
           },
           "rationale": "Trabajos de backup habilitados en este nodo, las VM y los LXC que selecciona cada uno y los datos de esas VM y LXC que los trabajos dejan fuera. La cobertura configurada no demuestra que exista un backup utilizable. La política declarada indica si una VM o un LXC sin seleccionar debía protegerse.",

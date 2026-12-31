@@ -7702,7 +7702,7 @@
           "nextStep": {
             "noJobs": "Skapa ett backup jobb på denna nod och välj de gäster som håller data som du inte vill bygga för hand. Ett jobb som existerar men är funktionshindrat väljer ingenting.",
             "uncovered": "Bestäm, för var och en av dessa gäster, oavsett om det håller något värt att hålla. Lägg till de som gör till ett jobb, för de som inte gör det, förklara att i politiken så slutar de räknas här.",
-            "excludedData": "Öppna varje jobb exkluderingslista och bekräfta att det som lämnar ut är data du har råd att förlora. En utestängning som läggs till för att göra ett jobb snabbare skyddar ingenting det hoppar.",
+            "excludedData": "Kontrollera inställningen för säkerhetskopiering för varje VM-disk eller monteringspunkt i LXC. Säkerhetskopiera kataloger och enheter som monterats från värden separat. Proxmox hoppar över EFI-disken om VM:n inte använder OVMF.",
             "uncoveredExpected": "Policyn förklarar dessa gäster som kräver en säkerhetskopia och inget aktiverat jobb väljer dem. Lägg dem antingen till ett jobb eller ändra vad policyn förklarar, så de två är överens."
           },
           "explanation": "En säkerhetskopia skyddar bara vad ett jobb faktiskt väljer. Denna check par gästerna på denna nod med de jobb som körs här, så en gäst ingen backar upp verkar som sådan istället för att antas vara täckt av något annat."
