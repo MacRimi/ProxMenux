@@ -4818,6 +4818,7 @@
     "errors": {
       "connectFailed": "Impossible de se connecter au serveur.",
       "loadFailed": "Impossible de charger les journaux. Veuillez réessayer.",
+      "notificationsFailed": "Impossible de charger les notifications. Veuillez réessayer.",
       "eventsFailed": "Impossible de charger les événements Proxmox. Les journaux système sont affichés sans eux."
     },
     "cards": {
