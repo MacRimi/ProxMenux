@@ -338,18 +338,23 @@ def _validate_files(output, stamp):
         raise ValueError
     paths = set()
     files = []
+    now, limited = time.time(), data["limited"]
     for row in data["files"]:
         if not isinstance(row, list) or len(row) != 2:
             raise ValueError
         modified, path = row
-        if (type(modified) is not int or not stamp < modified <= time.time()
+        if (type(modified) is not int or not stamp < modified <= now + 86400
                 or not isinstance(path, str) or len(path) > 480 or path in paths
                 or not re.fullmatch(r"/etc(?:/[a-zA-Z0-9_][a-zA-Z0-9_.+@-]{0,127}){1,12}", path)
                 or not path.endswith((".conf", ".cfg", ".ini", ".toml"))):
             raise ValueError
         paths.add(path)
+        if modified > now:
+            # The clock of a VM can run ahead of the host.
+            limited = True
+            continue
         files.append({"path": path, "modified": modified})
-    return {"timestamp": stamp, "files": files, "limited": data["limited"]}
+    return {"timestamp": stamp, "files": files, "limited": limited}
 
 
 def changed_files(vmid, storage, volid, kind="lxc"):

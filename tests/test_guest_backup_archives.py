@@ -424,6 +424,9 @@ class ComparisonTests(unittest.TestCase):
                          [{"path": unit[0][1], "modified": 125}])
         self.assertEqual(archives._validate_files('{"files":[],"limited":true}', 123),
                          {"timestamp": 123, "files": [], "limited": True})
+        ahead = [[int(archives.time.time()) + 1800, "/etc/ahead.conf"], item]
+        self.assertEqual(archives._validate_files(json.dumps({"files": ahead, "limited": False}), 123),
+                         {"timestamp": 123, "files": [{"path": item[1], "modified": 125}], "limited": True})
 
     def test_package_history_checks_archive_identity_before_reading_the_lxc(self):
         current = self.saved + "ostype: debian\n"
