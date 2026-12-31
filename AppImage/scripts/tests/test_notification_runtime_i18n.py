@@ -1,3 +1,4 @@
+import html
 import json
 import re
 import sqlite3
@@ -558,6 +559,36 @@ class RuntimeCatalogTests(unittest.TestCase):
         self.assertTrue(result["success"])
         self.assertIn("HomeLAB_2: Na CT 210 sú dostupné aktualizácie Docker", channel.payload[0])
         self.assertNotIn("homelab-2:", channel.payload[0])
+
+    def test_cpu_email_keeps_the_sample_in_the_structured_html_only_when_available(self):
+        manager = notification_manager.NotificationManager()
+        manager._config = {"notification_language": "sk"}
+        channel = notification_channels.EmailChannel({})
+        manager._channels = {"email": channel}
+        data = {"_notification_language": "sk", "_event_type": "cpu_high", "_group": "resources",
+                "hostname": "pve01", "value": "95", "threshold": "90", "cores": "8",
+                "_cpu_sample": "Details"}
+        sample = "ffmpeg & worker (PID 42) · 48.0%\nkworker/u48:1 (PID 9) · 12.0%"
+        label = notification_templates.runtime_message("topProcessesCpu", "sk")
+        with mock.patch.object(notification_manager, "_top_cpu_processes", side_effect=[sample, ""]), \
+                mock.patch.object(notification_manager, "enrich_context_for_ai", return_value="") as context, \
+                mock.patch.object(notification_manager, "_format_with_ai_bounded", return_value=None) as ai, \
+                mock.patch.object(manager, "_record_history"), \
+                mock.patch.object(channel, "send", return_value={"success": True}) as send:
+            for expected in (1, 0):
+                self.assertTrue(manager._dispatch_to_channels(
+                    "CPU", "Details", "CRITICAL", "cpu_high", data, "health"))
+                title, body, severity, sent = send.call_args.args
+                rendered = channel._format_html(title, body, severity, sent)
+                self.assertIn("Aktuálna hodnota", rendered)
+                self.assertEqual("_cpu_sample" in sent, bool(expected))
+                self.assertNotIn("_cpu_sample", context.call_args.kwargs["data"])
+                for line in (label, *sample.splitlines()):
+                    self.assertEqual(body.count(line), expected)
+                    self.assertEqual(rendered.count(html.escape(line)), expected)
+            self.assertEqual(data["_cpu_sample"], "Details")
+            self.assertNotIn("ffmpeg", str(data))
+            self.assertNotIn("ffmpeg", str(ai.call_args_list))
 
     def test_email_channel_chrome_uses_the_runtime_catalog(self):
         channel = object.__new__(notification_channels.EmailChannel)

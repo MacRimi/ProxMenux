@@ -1600,7 +1600,12 @@ class NotificationManager:
         delivered = False
         with self._lock:
             channels = dict(self._channels)
-        
+
+        # Only the current dispatch can supply this email-only detail.
+        if '_cpu_sample' in data:
+            data = dict(data)
+            data.pop('_cpu_sample')
+
         _, event_group = self._filter_event(event_type, data)
 
         # Build AI config once (shared across channels, detail_level varies)
@@ -1751,12 +1756,15 @@ class NotificationManager:
                         event_type, ch_title, ch_body, data
                     )
                 
+                ch_data = dict(data) if data else {}
                 # Append after enrichment to keep process names out of AI requests.
                 if cpu_processes:
                     label = runtime_message('topProcessesCpu', self._notification_language()) or 'CPU'
-                    ch_body += f'\n\n{label}\n{cpu_processes}'
+                    sample = f'{label}\n{cpu_processes}'
+                    ch_body += f'\n\n{sample}'
+                    if ch_name == 'email':
+                        ch_data['_cpu_sample'] = sample
 
-                ch_data = dict(data) if data else {}
                 ch_data['_topic_group'] = event_group
                 ch_data['_use_rich_format'] = use_rich_format
                 ch_data['_use_rich_cards'] = use_rich_cards

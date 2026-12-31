@@ -1635,6 +1635,12 @@ class EmailChannel(NotificationChannel):
         if event_type == 'temp_high':
             detail_rows = []
 
+        # Structured email skips the plain body. Keep its process sample
+        # once, alongside the CPU value, threshold and core count.
+        sample = data.get('_cpu_sample')
+        if event_type == 'cpu_high' and detail_rows and isinstance(sample, str) and body.endswith(sample):
+            detail_rows.extend(('', html_mod.escape(line)) for line in sample.splitlines() if line)
+
         # Vzdump bodies are authoritative multi-item inventories. Keep their
         # lines exactly once, but retain the localized structured status row;
         # the remaining structured backup metadata only duplicates the report.
