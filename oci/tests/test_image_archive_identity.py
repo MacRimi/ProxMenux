@@ -106,6 +106,27 @@ class ArchiveReferenceTests(CacheFixture):
         self.assertEqual(cache.prune(self.root, lock=False), [])
         self.assertEqual(list(cache.archives_of([101], self.root)), [own])
 
+    def test_clones_failed_and_unrecoverable_guests_do_not_block_cleanup(self):
+        used = self.archive("image-demo_amd64_" + "1" * 16 + ".tar", "1")
+        old = self.archive("proxmenux-update-amd64-" + "e" * 64 + ".tar", "2")
+        self.record(101, "image-demo", used)
+        configs = cache.instances.PVE / "local/lxc"
+        mark = "#proxmenux-instance=00000000-0000-4000-8000-%012d\n"
+        (configs / "101.conf").write_text(mark % 101)
+        self.assertEqual(self.unused(), [old.name])
+        (configs / "150.conf").write_text(mark % 101)
+        self.assertEqual(self.unused(), [old.name])
+        self.assertEqual(list(cache.archives_of([101], self.root)), [used])
+        (configs / "160.conf").write_text(mark % 160)
+        self.assertEqual(self.unused(), [])
+        (self.root / ".unrecoverable.json").write_text(json.dumps({"160": "00000000-0000-4000-8000-%012d" % 160}))
+        self.assertEqual(self.unused(), [old.name])
+        self.record(170, "image-failed", None)
+        path = self.root / "170" / "oci-compose.json"
+        path.write_text(json.dumps(dict(json.loads(path.read_text()), status="failed", observed=None)))
+        (configs / "170.conf").write_text(mark % 170)
+        self.assertEqual(self.unused(), [old.name])
+
     def test_non_oci_guest_and_snapshot_notes_do_not_block_cleanup(self):
         used = self.archive("image-demo_amd64_" + "1" * 16 + ".tar", "1")
         old = self.archive("proxmenux-update-amd64-" + "e" * 64 + ".tar", "2")

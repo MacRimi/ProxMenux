@@ -159,16 +159,34 @@ def local_registry_complete(root):
     Check current local LXC Notes, not snapshots or another node's registry.
     """
     try:
+        marks = {}
         for path in (instances.PVE / 'local/lxc').iterdir():
-            if path.suffix != '.conf' or not path.stem.isdecimal():
+            if path.suffix == '.conf' and path.stem.isdecimal():
+                identity = instances.native_identity(path.read_bytes(), strict=True)
+                if identity:
+                    marks[int(path.stem)] = identity
+        records = {vmid: instances.read(root, vmid) for vmid in marks if instances.has_contract(root, vmid)}
+        known = {record['installation_id'] for vmid, record in records.items()
+                 if record['installation_id'] == marks[vmid]}
+        try:
+            skipped = json.loads((Path(root) / '.unrecoverable.json').read_text())
+        except FileNotFoundError:
+            skipped = {}
+        for vmid, identity in marks.items():
+            record = records.get(vmid)
+            if record is None:
+                # A clone carries the mark of its original, and a guest
+                # that cannot be recovered will never have a record.
+                if identity in known or skipped.get(str(vmid)) == identity:
+                    continue
+                return False
+            if record['installation_id'] != identity:
+                return False
+            # A failed installation that was kept may have no archive yet.
+            if record.get('status') == 'failed':
                 continue
-            identity = instances.native_identity(path.read_bytes(), strict=True)
-            if not identity:
-                continue
-            record = instances.read(root, int(path.stem))
-            archive = record.get('observed', {}).get('archive_path')
-            if (record['installation_id'] != identity or not isinstance(archive, str)
-                    or not Path(archive).is_absolute()):
+            archive = (record.get('observed') or {}).get('archive_path')
+            if not isinstance(archive, str) or not Path(archive).is_absolute():
                 return False
     except (OSError, ValueError, TypeError, KeyError, AttributeError):
         return False
