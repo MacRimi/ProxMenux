@@ -1870,6 +1870,7 @@
       "guestChanged": "Den här virtuella maskinen eller LXC-containern har flyttats eller ändrats. Stäng detaljvyn och öppna den igen från listan.",
       "denied": "Du har inte behörighet att läsa dessa brandväggsdata.",
       "readError": "Kunde inte läsa brandväggsdata från Proxmox.",
+      "readTimeout": "Tidsgränsen för att hämta brandväggsdata överskreds. Klicka på ”Uppdatera” för att försöka igen.",
       "stale": "Visar den senaste lyckade läsningen.",
       "configurationHint": "Täckningen återspeglar Proxmox-inställningarna och nodtjänsten. Ett nätverkstest verifierar paketfiltrering.",
       "cluster": "Brandvägg i klustret",

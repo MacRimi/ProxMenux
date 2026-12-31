@@ -1870,6 +1870,7 @@
       "guestChanged": "Il guest è stato spostato o modificato. Chiudi i dettagli e riaprili dall'elenco.",
       "denied": "Non hai l'autorizzazione per leggere questi dati del firewall.",
       "readError": "Impossibile leggere i dati del firewall da Proxmox.",
+      "readTimeout": "Tempo scaduto durante la lettura dei dati del firewall. Fai clic su «Aggiorna» per riprovare.",
       "stale": "È visualizzata l'ultima lettura riuscita.",
       "configurationHint": "La copertura riflette le impostazioni Proxmox e il servizio del nodo. Un test di rete verifica il filtraggio dei pacchetti.",
       "cluster": "Firewall nel cluster",

@@ -23,6 +23,10 @@ on:
       - 'AppImage/components/vm-list-layout.module.css'
       - 'AppImage/components/option-select.tsx'
       - 'AppImage/components/monitor-switcher.tsx'
+      - 'AppImage/components/guest-firewall-panel.tsx'
+      - 'AppImage/components/guest-firewall-settings.tsx'
+      - 'AppImage/components/guest-firewall-objects.tsx'
+      - 'AppImage/lib/guest-firewall-read.ts'
       - 'AppImage/messages/en/common.json'
       - 'AppImage/messages/sk/common.json'
   workflow_dispatch:

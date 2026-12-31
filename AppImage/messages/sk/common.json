@@ -2048,6 +2048,7 @@
       "guestChanged": "Stroj sa presunul alebo zmenil. Zatvorte jeho detail a otvorte ho znova zo zoznamu.",
       "denied": "Na čítanie týchto údajov firewallu nemáte oprávnenie.",
       "readError": "Údaje firewallu sa z Proxmoxu nepodarilo načítať.",
+      "readTimeout": "Časový limit na načítanie údajov firewallu vypršal. Skúste to znova kliknutím na „Obnoviť“.",
       "stale": "Zobrazujú sa posledné úspešne načítané údaje.",
       "configurationHint": "Pokrytie vychádza z nastavení Proxmoxu a stavu služby. Filtrovanie overí sieťová skúška.",
       "cluster": "Firewall v klastri",

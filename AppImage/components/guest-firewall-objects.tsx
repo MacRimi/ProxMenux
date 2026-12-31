@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react"
 import { fetchApi } from "@/lib/api-config"
+import { readGuestFirewall } from "@/lib/guest-firewall-read"
 import { useT } from "@/lib/i18n/provider"
 import type { FirewallGuest } from "./guest-firewall-settings"
 import { Button } from "./ui/button"
@@ -53,7 +54,10 @@ export function GuestFirewallObjects({ guest, onClose, onChanged }: {
   useEffect(() => {
     const controller = new AbortController()
     const params = new URLSearchParams({ node, type, selected: query.selected })
-    fetchApi<Snapshot>(`${url}?${params}`, { signal: controller.signal }).then(data => {
+    readGuestFirewall<Snapshot>("objects", `${url}?${params}`, controller, () => {
+      setFeedback({ key: "readTimeout", error: true })
+      setLoading(false)
+    }).then(data => {
       if (controller.signal.aborted) return
       if (data?.vmid !== vmid || data.node !== node || data.type !== type) {
         setFeedback({ key: "guestChanged", error: true })
@@ -144,7 +148,9 @@ export function GuestFirewallObjects({ guest, onClose, onChanged }: {
           <DialogTitle>{text("title")}</DialogTitle>
           <DialogDescription>{t(`${scope}.description`, { id: vmid })}</DialogDescription>
         </DialogHeader>
-        {feedback && <p role={feedback.error ? "alert" : "status"} className="rounded border p-2 text-sm">{text(feedback.key)}</p>}
+        {feedback && <p role={feedback.error ? "alert" : "status"} className="rounded border p-2 text-sm">
+          {feedback.key === "readTimeout" ? t("vmLxc.firewall.readTimeout") : text(feedback.key)}
+        </p>}
         {loading && <p role="status" className="text-sm">{t("vmLxc.firewall.reading")}</p>}
         {draft && <form ref={editor} className="space-y-3 rounded-lg border p-3" onSubmit={save}>
           <h3 className="font-medium">{text(`editor.${draft.action}.${draft.kind}`)}</h3>

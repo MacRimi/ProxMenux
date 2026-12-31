@@ -1870,6 +1870,7 @@
       "guestChanged": "Cet invité a été déplacé ou modifié. Fermez ses détails et rouvrez-le à partir de la liste.",
       "denied": "Vous n'êtes pas autorisé à lire ces données de pare-feu.",
       "readError": "Impossible de lire les données du pare-feu à partir de Proxmox.",
+      "readTimeout": "Le délai de lecture des données du pare-feu a expiré. Cliquez sur « Actualiser » pour réessayer.",
       "stale": "Affichage de la dernière lecture réussie.",
       "configurationHint": "La couverture reflète les paramètres Proxmox et le service de nœud. Un test réseau vérifie le filtrage des paquets.",
       "cluster": "Pare-feu dans le cluster",
