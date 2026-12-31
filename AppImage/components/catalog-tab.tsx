@@ -18,7 +18,7 @@ import { categoryChipStyle, hueForCategory, useIsLightTheme } from "../lib/categ
 import { getCategoryLabel } from "../lib/category-label"
 import { ThemeAwareLogo, followIconThemes } from "./lxc-app-panel"
 import { CategoryIcon, CategoryTile, SymbolIcon, hasSymbol } from "./category-icons"
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "./ui/dialog"
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "./ui/dialog"
 import { OciVerifiedMark, type Verification } from "./oci-verification-mark"
 import { Button } from "./ui/button"
 import { Checkbox } from "./ui/checkbox"
@@ -300,7 +300,7 @@ interface QueueEntry {
   status?: "needs_input" | "unavailable" | "duplicate"
 }
 
-type QueueAction = { swap: [number, number] } | { add_many: string[] } | { add: string; mode: QueueMode } | { remove: number } | { check: true }
+type QueueAction = { swap: [number, number] } | { add_many: string[]; mode?: QueueMode } | { add: string; mode: QueueMode } | { remove: number } | { check: true }
 
 function useInstallLater(enabled: boolean, reviewing: boolean, inTerminal: boolean) {
   const [entries, setEntries] = useState<QueueEntry[]>([])
@@ -421,7 +421,8 @@ function QueueCollection({ items, queue, onAdded }: {
   const t = useT()
   const status = useContext(InstalledOciContext)?.status
   const [open, setOpen] = useState(false)
-  const [eligible, setEligible] = useState<string[] | null>()
+  const [eligible, setEligible] = useState<Map<string, QueueMode[]> | null>()
+  const [unattended, setUnattended] = useState(false)
   const [selected, setSelected] = useState<string[]>([])
   const [attempt, setAttempt] = useState(0)
   const candidates = useMemo(() => items.filter(item => item.kind === "oci"
@@ -436,7 +437,7 @@ function QueueCollection({ items, queue, onAdded }: {
     const keys = candidates.map(item => item.key)
     queueModes(keys, controller.signal)
       .then(modes => {
-        if (!controller.signal.aborted) setEligible(keys.filter(key => modes.get(key)?.includes("custom")))
+        if (!controller.signal.aborted) setEligible(modes)
       })
       .catch(() => { if (!controller.signal.aborted) setEligible(null) })
       .finally(() => window.clearTimeout(timeout))
@@ -444,55 +445,73 @@ function QueueCollection({ items, queue, onAdded }: {
   }, [open, candidates, attempt])
 
   if (!open && !candidates.length) return null
-  const choices = candidates.filter(item => eligible?.includes(item.key))
+  const mode = unattended ? "unattended" : "custom"
+  const choices = candidates.filter(item => eligible?.get(item.key)?.includes(mode))
   const keys = choices.map(item => item.key)
   const additions = keys.filter(key => selected.includes(key))
   const full = queue.entries.length + additions.length > 50
   async function submit() {
-    if (await queue.request({ add_many: additions })) onAdded()
+    if (!additions.length || full || queue.busy) return
+    // Keep the original payload for custom installs on older Monitors.
+    if (await queue.request(unattended ? { add_many: additions, mode } : { add_many: additions })) onAdded()
   }
 
   return (
-    <>
-      <Button size="sm" variant="outline" className="h-auto whitespace-normal" disabled={queue.busy}
-        onClick={() => { setSelected([]); setOpen(true) }}>{t("catalog.later.selectApps")}</Button>
-      <Dialog open={open} onOpenChange={value => { if (!queue.busy) setOpen(value) }}>
-        <DialogContent className="max-h-[90dvh] overflow-y-auto" hideClose={queue.busy}>
-          <DialogHeader><DialogTitle className="pr-5">{t("catalog.later.selectApps")}</DialogTitle></DialogHeader>
-          <QueueError queue={queue} />
-          {eligible === undefined ? <p role="status">{t("catalog.sheet.checkingInstalled")}</p>
-            : eligible === null ? <div role="alert" className="grid gap-2">
-              {t("catalog.later.failed")}
-              <Button variant="outline" onClick={() => setAttempt(n => n + 1)}>{t("catalog.later.check")}</Button>
-            </div> : !keys.length ? <p role="status">{t("catalog.later.noneEligible")}</p> : (
-              <>
-                <label className="flex items-center gap-2 text-sm font-medium">
-                  <Checkbox checked={additions.length === keys.length} disabled={queue.busy}
-                    onCheckedChange={checked => setSelected(checked ? keys : [])} />
-                  {t("catalog.later.selectAll")} ({additions.length}/{keys.length})
-                </label>
-                <div className="grid gap-1 max-h-[42dvh] overflow-y-auto">
-                  {choices.map(item => (
-                    <label key={item.key} className="flex items-center gap-2 cursor-pointer rounded p-2 text-sm hover:bg-muted">
-                      <Checkbox checked={selected.includes(item.key)} disabled={queue.busy}
-                        onCheckedChange={checked => setSelected(prev => checked
-                          ? [...prev, item.key] : prev.filter(key => key !== item.key))} />
-                      <span className="break-all">{item.name}</span>
-                    </label>
-                  ))}
-                </div>
-                {full && <p role="alert">{t("catalog.later.full")}</p>}
-              </>
-            )}
-          <DialogFooter className="gap-2">
-            <Button variant="outline" className={cancelButtonClass} disabled={queue.busy}
-              onClick={() => setOpen(false)}>{t("actions.cancel")}</Button>
-            <Button className="h-auto whitespace-normal" disabled={queue.busy || !additions.length || full}
-              onClick={() => void submit()}>{t("catalog.later.addCustom")}</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </>
+    <Dialog open={open} onOpenChange={value => {
+      if (queue.busy) return
+      if (value) { setSelected([]); setUnattended(false) }
+      setOpen(value)
+    }}>
+      <DialogTrigger asChild>
+        <Button size="sm" variant="outline" className="h-auto whitespace-normal" disabled={queue.busy}>
+          {t("catalog.later.selectApps")}
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto" hideClose={queue.busy}>
+        <DialogHeader><DialogTitle className="pr-5">{t("catalog.later.selectApps")}</DialogTitle></DialogHeader>
+        <QueueError queue={queue} />
+        {eligible && (unattended || candidates.some(item => eligible.get(item.key)?.includes("unattended"))) && (
+          <div className="flex items-start justify-between gap-4">
+            <Label htmlFor="collection-unattended" className="grid gap-1">
+              {t("catalog.later.unattended")}
+              <span className="text-sm font-normal text-muted-foreground">{t("catalog.later.unattendedHelp")}</span>
+            </Label>
+            <Switch id="collection-unattended" checked={unattended} disabled={queue.busy}
+              onCheckedChange={value => { setSelected([]); setUnattended(value) }} />
+          </div>
+        )}
+        {eligible === undefined ? <p role="status">{t("catalog.sheet.checkingInstalled")}</p>
+          : eligible === null ? <div role="alert" className="grid gap-2">
+            {t("catalog.later.failed")}
+            <Button variant="outline" onClick={() => setAttempt(n => n + 1)}>{t("catalog.later.check")}</Button>
+          </div> : !keys.length ? <p role="status">{t("catalog.later.noneEligible")}</p> : (
+            <>
+              <label className="flex items-center gap-2 text-sm font-medium">
+                <Checkbox checked={additions.length === keys.length} disabled={queue.busy}
+                  onCheckedChange={checked => setSelected(checked ? keys : [])} />
+                {t("catalog.later.selectAll")} ({additions.length}/{keys.length})
+              </label>
+              <div className="grid gap-1 max-h-[42dvh] overflow-y-auto">
+                {choices.map(item => (
+                  <label key={item.key} className="flex items-center gap-2 cursor-pointer rounded p-2 text-sm hover:bg-muted">
+                    <Checkbox checked={selected.includes(item.key)} disabled={queue.busy}
+                      onCheckedChange={checked => setSelected(prev => checked
+                        ? [...prev, item.key] : prev.filter(key => key !== item.key))} />
+                    <span className="break-all">{item.name}</span>
+                  </label>
+                ))}
+              </div>
+              {full && <p role="alert">{t("catalog.later.full")}</p>}
+            </>
+          )}
+        <DialogFooter className="gap-2">
+          <Button variant="outline" className={cancelButtonClass} disabled={queue.busy}
+            onClick={() => setOpen(false)}>{t("actions.cancel")}</Button>
+          <Button className="h-auto whitespace-normal" disabled={queue.busy || !additions.length || full}
+            onClick={() => void submit()}>{t(unattended ? "catalog.later.addUnattended" : "catalog.later.addCustom")}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }
 

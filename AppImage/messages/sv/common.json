@@ -3,7 +3,7 @@
     "later": {
       "selectApps": "Välj OCI-appar för kön",
       "selectAll": "Markera alla",
-      "noneEligible": "Det finns inga fler appar för den anpassade kön.",
+      "noneEligible": "Inga fler appar kan köas i det här installationsläget.",
       "title": "Installera senare",
       "help": "När du installerar alla appar körs anpassade installationer först. Vid avbrott eller fel ligger återstående appar kvar i kön.",
       "custom": "Anpassad installation",

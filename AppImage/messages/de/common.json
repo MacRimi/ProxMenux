@@ -3,7 +3,7 @@
     "later": {
       "selectApps": "OCI-Apps für die Warteschlange auswählen",
       "selectAll": "Alle auswählen",
-      "noneEligible": "Keine weiteren Apps für die benutzerdefinierte Warteschlange verfügbar.",
+      "noneEligible": "Für diese Installationsart sind keine weiteren Apps verfügbar.",
       "title": "Später installieren",
       "help": "Bei der Installation aller Apps sind zuerst die benutzerdefinierten Installationen an der Reihe. Nach Abbruch oder Fehler bleiben ausstehende Apps in der Warteschlange.",
       "custom": "Benutzerdefinierte Installation",

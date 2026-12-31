@@ -313,7 +313,7 @@
     "later": {
       "selectApps": "Select OCI apps to queue",
       "selectAll": "Select all",
-      "noneEligible": "No more apps can be added to the custom queue.",
+      "noneEligible": "No more apps can be queued in this mode.",
       "title": "Install later",
       "help": "Install all runs custom installations first. Cancelled or failed apps stay in the queue.",
       "custom": "Custom installation",

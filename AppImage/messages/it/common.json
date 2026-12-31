@@ -3,7 +3,7 @@
     "later": {
       "selectApps": "Seleziona app OCI per la coda",
       "selectAll": "Seleziona tutte",
-      "noneEligible": "Non ci sono altre app compatibili con la coda personalizzata.",
+      "noneEligible": "Non ci sono altre app compatibili con questa modalità di installazione.",
       "title": "Installa più tardi",
       "help": "Se installi tutto, le installazioni personalizzate hanno la precedenza. In caso di annullamento o errore, le app in attesa restano in coda.",
       "custom": "Installazione personalizzata",

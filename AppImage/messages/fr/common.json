@@ -3,7 +3,7 @@
     "later": {
       "selectApps": "Choisir les applications OCI à mettre en file",
       "selectAll": "Tout sélectionner",
-      "noneEligible": "Aucune autre application compatible avec la file personnalisée.",
+      "noneEligible": "Aucune autre application ne prend en charge ce mode d’installation.",
       "title": "Installer plus tard",
       "help": "L’installation complète commence par les installations personnalisées. En cas d’annulation ou d’échec, les applications en attente restent dans la file.",
       "custom": "Installation personnalisée",

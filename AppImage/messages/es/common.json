@@ -3,7 +3,7 @@
     "later": {
       "selectApps": "Seleccionar aplicaciones OCI para la cola",
       "selectAll": "Seleccionar todas",
-      "noneEligible": "No hay más aplicaciones compatibles con la cola personalizada.",
+      "noneEligible": "No hay más aplicaciones compatibles con este modo de instalación.",
       "title": "Instalar más tarde",
       "help": "Al instalar todo, primero se ejecutan las instalaciones personalizadas. Si cancelas o hay un fallo, las aplicaciones pendientes siguen en la cola.",
       "custom": "Instalación personalizada",
