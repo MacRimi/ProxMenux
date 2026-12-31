@@ -10037,6 +10037,8 @@
     "readAt": "Abgerufen: {time}",
     "incomplete": "Unvollständiges Inventar",
     "noMatches": "Keine Treffer",
+    "highestCpu": "Höchste CPU-Auslastung eines Knotens",
+    "notOnline": "Offline oder Status unbekannt",
     "onlineCount": "Online",
     "groups": {
       "cluster": "Cluster",

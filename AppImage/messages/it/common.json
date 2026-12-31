@@ -10037,6 +10037,8 @@
     "readAt": "Dati letti: {time}",
     "incomplete": "Inventario incompleto",
     "noMatches": "Nessun risultato",
+    "highestCpu": "Utilizzo CPU più alto tra i nodi",
+    "notOnline": "Offline o stato sconosciuto",
     "onlineCount": "Online",
     "groups": {
       "cluster": "Cluster",

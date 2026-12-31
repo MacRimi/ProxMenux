@@ -10472,6 +10472,8 @@
     "readAt": "Read at {time}",
     "incomplete": "Incomplete inventory",
     "noMatches": "No matches",
+    "highestCpu": "Highest node CPU",
+    "notOnline": "Offline or unknown",
     "onlineCount": "Online",
     "thisNode": "This node",
     "checking": "Checking nodes…",

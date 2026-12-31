@@ -10188,6 +10188,8 @@
     "readAt": "Načítané: {time}",
     "incomplete": "Neúplný inventár",
     "noMatches": "Žiadne zhody",
+    "highestCpu": "Najvyššie využitie CPU spomedzi uzlov",
+    "notOnline": "Offline alebo neznámy stav",
     "onlineCount": "Online",
     "groups": {
       "cluster": "Klaster",
