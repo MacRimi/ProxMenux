@@ -10044,6 +10044,8 @@
     "readAt": "Consulté : {time}",
     "incomplete": "Inventaire incomplet",
     "noMatches": "Aucun résultat",
+    "highestCpu": "Utilisation CPU la plus élevée parmi les nœuds",
+    "notOnline": "Hors ligne ou état inconnu",
     "onlineCount": "En ligne",
     "groups": {
       "cluster": "Cluster",

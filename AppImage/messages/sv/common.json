@@ -10044,6 +10044,8 @@
     "readAt": "Hämtat: {time}",
     "incomplete": "Ofullständig inventering",
     "noMatches": "Inga träffar",
+    "highestCpu": "Högsta CPU-belastning bland noderna",
+    "notOnline": "Frånkopplade eller med okänd status",
     "onlineCount": "Online",
     "groups": {
       "cluster": "Kluster",

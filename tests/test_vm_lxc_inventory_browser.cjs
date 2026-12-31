@@ -667,7 +667,8 @@ async function respond({ requestId, request }) {
       peers: infrastructureState === "paired" ? ["west", "missing", "empty", "inventory"] : [],
       nodes: infrastructureState === "partial" ? null : [
         { name: "node-a", status: "online", cpu: 0.15, mem: 2 ** 31, maxmem: 2 ** 33 },
-        { name: "node-b", status: "online", cpu: 0, mem: 0, maxmem: 2 ** 32 },
+        { name: "node-b", status: "online", cpu: infrastructureState === "migrated" ? null : 0,
+          mem: infrastructureState === "migrated" ? null : 0, maxmem: 2 ** 32 },
         { name: "node-c", status: "offline", cpu: null, mem: null, maxmem: null },
       ],
       guests: [
@@ -2296,6 +2297,8 @@ async function verifyInfrastructure(allowed) {
     return
   }
   assert.equal(await evaluate(`Boolean(${source})`), false)
+  const summary = `${dialog}.querySelector('div[role=status]')?.textContent`
+  assert.match(await evaluate(summary), /Local PVE · Online 2\/3.*Highest node CPU 15% · RAM 2 \/ 12 GiB.*Offline or unknown · node-c/)
   assert.match(await evaluate(row("node-a")), /CPU 15%.*RAM 2 \/ 8 GiB/)
   assert.match(await evaluate(row("node-c")), /offline.*CPU —.*RAM — \/ — GiB/i)
   assert.match(await evaluate(row("demo-cloud")), /node-a.*OCI 811/)
@@ -2311,6 +2314,7 @@ async function verifyInfrastructure(allowed) {
   infrastructureState = "migrated"
   await click(refresh)
   await waitFor(`${dialog}?.textContent.includes("No matches")`)
+  assert.match(await evaluate(summary), /Highest node CPU — · RAM —/)
   assert.equal(await evaluate(`(${search}).value`), "node-a")
   await evaluate(`(${search}).focus(); (${search}).select()`)
   await send("Input.insertText", { text: "811" })
@@ -2320,6 +2324,8 @@ async function verifyInfrastructure(allowed) {
   await waitFor(`${row("remote-cloud")}?.includes("west / node-b") && ${row("demo-cloud")}?.includes("node-b")`)
   await waitFor(`${dialog}?.textContent.includes("missing · No response")`)
   await waitFor(`${dialog}?.textContent.includes("Remote Monitors reporting · 2/4")`)
+  assert.match(await evaluate(summary), /RAM 2 \/ 12 GiB.*west · Online 1\/1.*Highest node CPU 0% · RAM 0 \/ 4 GiB/)
+  assert.doesNotMatch(await evaluate(summary), /inventory|missing|empty/)
   const sourceLine = alias => `[...${dialog}.querySelectorAll('p')].find(el => el.textContent.startsWith(${JSON.stringify(alias + " · ")}))?.textContent`
   await waitFor(`${sourceLine("empty")}?.includes("Incomplete inventory")`)
   assert.deepEqual(await evaluate(`[...${dialog}.querySelectorAll('a')].map(a => [a.href, a.target, a.rel])`),
@@ -2345,6 +2351,7 @@ async function verifyInfrastructure(allowed) {
   assert.deepEqual(peerReads, [])
   await choose("west")
   await waitFor(`${row("remote-cloud")} && !${row("demo-cloud")}`)
+  assert.doesNotMatch(await evaluate(summary), /Local PVE|node-c/)
   assert.deepEqual(peerReads, ["west"])
   assert.ok(!await evaluate(row("node-b")))
   assert.ok(await evaluate(row("west / node-b")))

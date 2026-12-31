@@ -595,6 +595,32 @@ function monitorDestination(value?: string) {
 
 const INFRASTRUCTURE_READ_TIMEOUT = 12000
 
+function gib(bytes: number | null) {
+  return bytes == null ? "—" : (bytes / 2 ** 30).toLocaleString(undefined, { maximumFractionDigits: 2 })
+}
+
+// Keep each source separate. Only aggregate within one report.
+function NodeSummary({ name, nodes }: { name: string, nodes: NonNullable<Infrastructure["nodes"]> }) {
+  const t = useT()
+  const online = nodes.filter(node => node.status === "online")
+  const cpu = online.length && online.every(node => node.cpu != null)
+    ? Math.max(...online.map(node => node.cpu!)) : null
+  const memory = online.length && online.every(node => node.mem != null && node.maxmem != null)
+    ? online.reduce((sum, node) => ({ used: sum.used + node.mem!, total: sum.total + node.maxmem! }), { used: 0, total: 0 })
+    : null
+  const unavailable = nodes.filter(node => node.status !== "online")
+  return <div className="text-sm break-words tabular-nums">
+    <strong>{name} · {t("monitorLinks.onlineCount")} {online.length}/{nodes.length}</strong>
+    {online.length > 0 && <div>
+      {t("monitorLinks.highestCpu")} {cpu == null ? "—" : Math.round(cpu * 100) + "%"}
+      {" · "}RAM {memory ? gib(memory.used) + " / " + gib(memory.total) + " GiB" : "—"}
+    </div>}
+    {unavailable.length > 0 && <div className="text-amber-700 dark:text-amber-400">
+      {t("monitorLinks.notOnline")} · {unavailable.map(node => node.name).join(", ")}
+    </div>}
+  </div>
+}
+
 function InfrastructureDialog({ admin, onClose }: { admin: boolean; onClose: () => void }) {
   const t = useT()
   const [locked, setLocked] = useState<"busy" | "issued" | false>(false)
@@ -664,7 +690,6 @@ function InfrastructureDialog({ admin, onClose }: { admin: boolean; onClose: () 
   ).filter(row =>
     [row.node, row.name, row.vmid, row.type, row.type === "qemu" ? "VM" : "LXC", row.oci ? "OCI" : ""]
       .some(value => String(value).toLowerCase().includes(query.trim().toLowerCase())))
-  const gib = (bytes: number | null) => bytes == null ? "—" : (bytes / 2 ** 30).toLocaleString(undefined, { maximumFractionDigits: 2 })
   return <Dialog open onOpenChange={open => { if (!open && locked !== "busy") onClose() }}>
     <DialogContent hideClose={locked === "busy"} className="grid-cols-1 max-w-3xl max-h-[85vh] overflow-y-auto" onClick={event => event.stopPropagation()}>
       <DialogHeader>
@@ -713,7 +738,11 @@ function InfrastructureDialog({ admin, onClose }: { admin: boolean; onClose: () 
         </div>}
         {snapshots.some(([, data]) => !data || incomplete(data)) && <p role="alert">{t("monitorLinks.incomplete")}</p>}
         {nodes.length > 0 && <>
-          <strong>{t("monitorLinks.onlineCount")} · {nodes.filter(n => n.status === "online").length}/{nodes.length}</strong>
+          <div className="grid grid-cols-1 gap-2 rounded-md border bg-muted/40 p-3" role="status">
+            {snapshots.map(([name, data]) => data?.nodes?.length
+              ? <NodeSummary key={name} name={name || t("monitorLinks.localPve")} nodes={data.nodes} />
+              : null)}
+          </div>
           <ul className="grid gap-2 sm:grid-cols-2">
             {nodes.map(node => <li key={node.name} className="rounded-md border p-3 text-sm break-words">
               <strong>{node.name}</strong> · {node.status === "online" ? t("scriptTerminal.online")

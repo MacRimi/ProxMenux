@@ -10170,6 +10170,8 @@
     "readAt": "Consultado: {time}",
     "incomplete": "Inventario incompleto",
     "noMatches": "Sin coincidencias",
+    "highestCpu": "Mayor uso de CPU por nodo",
+    "notOnline": "Sin conexión o sin estado conocido",
     "onlineCount": "En línea",
     "thisNode": "Este nodo",
     "checking": "Comprobando nodos…",
