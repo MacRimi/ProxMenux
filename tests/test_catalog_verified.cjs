@@ -287,6 +287,10 @@ function catalogFixture(replies, itemsCache = new Map(), current = null) {
     setItems: value => { state.items = value },
     setOpen: update => { state.current = update(state.current) },
     setFailed: value => { state.failed = value },
+    setUpdatedAt: value => { state.updatedAt = value },
+    setRefreshing: value => { state.refreshing = value },
+    setRefreshFailed: value => { state.refreshedFailed = value },
+    waitingManual: { current: false },
     setSections() {}, setNewDays() {}, followIconThemes() {},
     document: { visibilityState: 'visible', addEventListener(_, fn) { visible = fn }, removeEventListener() {} },
     setTimeout(fn, delay) {

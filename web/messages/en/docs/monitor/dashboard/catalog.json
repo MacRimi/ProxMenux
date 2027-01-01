@@ -176,7 +176,7 @@
           "p": "The search box finds applications and tools by the start of each word of their name, without regard to accents or case, and also by publisher, such as <code>official</code> or <code>linuxserver</code>. The results are split into <strong>Apps</strong> and <strong>Tools</strong>, with ProxMenux items first, then OCI applications and then Community Scripts."
         },
         {
-          "p": "The button next to the search box opens <strong>Catalog settings</strong>. They are kept in the browser, so each browser has its own:"
+          "p": "The settings button next to the search box opens <strong>Catalog settings</strong>. They are kept in the browser, so each browser has its own:"
         },
         {
           "table": {
@@ -294,7 +294,7 @@
           "p": "When the list cannot be loaded, the tab shows <strong>The catalog could not be loaded. Try again in a moment.</strong> with a <strong>Retry</strong> button. When the renewal of the Community Scripts fails, the tab keeps showing the saved list. A host that has never saved it and has no connection shows no Community Scripts. In both cases the Monitor tries the download again the next time the list is loaded, once five minutes have passed."
         },
         {
-          "p": "The catalog items and account collections are read through three endpoints of the Monitor API. These reads need a profile that includes the <strong>Menux</strong> area:"
+          "p": "The catalog items and account collections are read through three endpoints of the Monitor API. These reads need a profile that includes the <strong>Menux</strong> area Forcing a refresh uses <code>POST /api/catalog/refresh</code>, which needs the action <strong>Run scripts and tools</strong>:"
         },
         {
           "table": {
@@ -320,6 +320,24 @@
         },
         {
           "p": "Collection changes use four more API operations: <code>POST /api/catalog/collections</code> to create a collection, <code>PATCH /api/catalog/collections/&lt;id&gt;</code> to rename one, <code>DELETE /api/catalog/collections/&lt;id&gt;</code> to delete one and <code>PUT /api/catalog/collections/&lt;id&gt;/items</code> to add or remove an item. They use the session's own-state/SELF permission and need a scope that allows writing; the <strong>Menux</strong> area is not required for these writes, and read-only scopes cannot use them."
+        }
+      ]
+    },
+    {
+      "id": "refresh",
+      "title": "Refreshing the OCI catalog",
+      "blocks": [
+        {
+          "p": "Next to the settings button is a refresh button with two circular arrows. Hovering over it or focusing it shows the date and time of the last successful OCI catalog check in local time, or that it has not been updated yet, and whether the latest refresh failed. The <strong>New in the last 30 days</strong> tile and list show the same update time in short form, for example (updated 01/01/27, 14:23), in lowercase. The date order follows the browser locale in the Monitor and the system locale in the CLI."
+        },
+        {
+          "p": "Selecting it forces the Monitor to check the catalog on GitHub even when the six-hour automatic check is not due, and repairs cached files when needed. The icon spins while it runs and the button is disabled until it finishes. A successful check updates the timestamp; a failure keeps the previous catalog and timestamp and shows a message below the search box. The same timestamp appears on the <strong>Refresh catalog</strong> option of the OCI manager Apps console menu."
+        },
+        {
+          "calloutInfo": {
+            "title": "Who can refresh",
+            "body": "Forcing a refresh needs the action <strong>Run scripts and tools</strong>. Profiles without it, such as <strong>Observer</strong>, can still see the last update time and whether the latest refresh failed, but cannot start a refresh."
+          }
         }
       ]
     },

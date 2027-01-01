@@ -183,7 +183,7 @@
           "p": "Das Suchfeld findet Anwendungen und Werkzeuge über den Anfang jedes Worts ihres Namens, ohne Rücksicht auf Akzente oder Groß- und Kleinschreibung, und auch über den Herausgeber, etwa <code>official</code> oder <code>linuxserver</code>. Die Ergebnisse sind in <strong>Apps</strong> und <strong>Werkzeuge</strong> aufgeteilt, mit den ProxMenux-Einträgen zuerst, dann den OCI-Anwendungen und danach den Community Scripts."
         },
         {
-          "p": "Die Schaltfläche neben dem Suchfeld öffnet die <strong>Katalogeinstellungen</strong>. Sie werden im Browser gespeichert, sodass jeder Browser eigene hat:"
+          "p": "Die Einstellungsschaltfläche neben dem Suchfeld öffnet die <strong>Katalogeinstellungen</strong>. Sie werden im Browser gespeichert, sodass jeder Browser eigene hat:"
         },
         {
           "table": {
@@ -308,7 +308,7 @@
           "p": "Wenn die Liste nicht geladen werden kann, zeigt die Registerkarte <strong>Der Katalog konnte nicht geladen werden. Versuchen Sie es gleich noch einmal.</strong> mit der Schaltfläche <strong>Erneut versuchen</strong>. Schlägt die Erneuerung der Community Scripts fehl, zeigt die Registerkarte weiter die gespeicherte Liste. Ein Host, der die Liste nie gespeichert hat und keine Verbindung hat, zeigt keine Community Scripts. In beiden Fällen versucht der Monitor den Download erneut, wenn die Liste das nächste Mal geladen wird und fünf Minuten vergangen sind."
         },
         {
-          "p": "Die Einträge des Katalogs und die Sammlungen des Kontos werden über drei Endpoints der Monitor-API gelesen. Für diese Lesezugriffe ist ein Profil erforderlich, das den Bereich <strong>Menux</strong> enthält:"
+          "p": "Die Einträge des Katalogs und die Sammlungen des Kontos werden über drei Endpoints der Monitor-API gelesen. Für diese Lesezugriffe ist ein Profil erforderlich, das den Bereich <strong>Menux</strong> enthält Eine erzwungene Aktualisierung nutzt <code>POST /api/catalog/refresh</code> und benötigt die Aktion <strong>Skripte und Werkzeuge ausführen</strong>:"
         },
         {
           "table": {
@@ -338,6 +338,24 @@
         },
         {
           "p": "Änderungen an Sammlungen verwenden vier weitere API-Operationen: <code>POST /api/catalog/collections</code> zum Erstellen einer Sammlung, <code>PATCH /api/catalog/collections/&lt;id&gt;</code> zum Umbenennen, <code>DELETE /api/catalog/collections/&lt;id&gt;</code> zum Löschen und <code>PUT /api/catalog/collections/&lt;id&gt;/items</code> zum Hinzufügen oder Entfernen eines Eintrags. Sie verwenden die own-state/SELF-Berechtigung der Sitzung und benötigen einen Bereich, der Schreibzugriff erlaubt; der Bereich <strong>Menux</strong> ist für diese Schreibzugriffe nicht erforderlich und schreibgeschützte Bereiche können sie nicht verwenden."
+        }
+      ]
+    },
+    {
+      "id": "refresh",
+      "title": "Den OCI-Katalog aktualisieren",
+      "blocks": [
+        {
+          "p": "Neben der Einstellungsschaltfläche befindet sich eine Aktualisierungsschaltfläche mit zwei Kreispfeilen. Beim Darüberfahren oder Fokussieren werden Datum und Uhrzeit der letzten erfolgreichen Prüfung des OCI-Katalogs in Ortszeit angezeigt, oder dass er noch nicht aktualisiert wurde, sowie ob die letzte Aktualisierung fehlgeschlagen ist. Die Kachel und Liste <strong>Neu in den letzten 30 Tagen</strong> zeigen dieselbe Aktualisierungszeit in Kurzform, zum Beispiel (aktualisiert 01/01/27, 14:23), in Kleinbuchstaben. Die Datumsreihenfolge folgt im Monitor der Browser-Sprache und in der CLI der Systemsprache."
+        },
+        {
+          "p": "Beim Auswählen wird der Monitor gezwungen, den Katalog auf GitHub zu prüfen, auch wenn die automatische Prüfung alle sechs Stunden noch nicht fällig ist, und beschädigte Dateien im Cache werden bei Bedarf repariert. Das Symbol dreht sich währenddessen und die Schaltfläche ist deaktiviert, bis der Vorgang abgeschlossen ist. Eine erfolgreiche Prüfung aktualisiert den Zeitstempel; bei einem Fehler bleiben der vorherige Katalog und Zeitstempel erhalten und unter dem Suchfeld erscheint eine Meldung. Derselbe Zeitstempel steht in der Option <strong>Katalog aktualisieren</strong> im Konsolenmenü von OCI manager Apps."
+        },
+        {
+          "calloutInfo": {
+            "title": "Wer aktualisieren kann",
+            "body": "Für eine erzwungene Aktualisierung wird die Aktion <strong>Skripte und Werkzeuge ausführen</strong> benötigt. Profile ohne diese Aktion, etwa <strong>Beobachter</strong>, sehen weiterhin die letzte Aktualisierungszeit und ob die letzte Aktualisierung fehlgeschlagen ist, können aber keine starten."
+          }
         }
       ]
     },

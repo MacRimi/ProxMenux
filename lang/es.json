@@ -7454,6 +7454,7 @@
   "Redmine is a project management web application written using the Ruby on Rails framework. It allows users to organize and oversee work by tracking projects, issues, milestones, and time. It also provides tools to manage project documentation in a centralized interface.": "Redmine es una aplicación web de gestión de proyectos escrita con el framework Ruby on Rails. Permite a los usuarios organizar y supervisar el trabajo mediante el seguimiento de proyectos, incidencias, hitos y tiempo. También proporciona herramientas para gestionar la documentación de los proyectos en una interfaz centralizada.",
   "Refresh APT index and verify repositories:": "Actualizar el índice APT y verificar los repositorios:",
   "Refresh catalog": "Actualizar catálogo",
+  "Refresh catalog (updated {date})": "Actualizar catálogo (actualizado {date})",
   "Refresh the configured APT repositories and review the PBS package upgrade? Repository files will be preserved.": "¿Actualizar los índices de los repositorios de APT configurados y revisar la actualización de paquetes de PBS? Se conservarán los archivos de los repositorios.",
   "Refresh the index from the image sources": "Actualizar el índice desde las fuentes de imágenes",
   "Refresh token of the connector, from the Twingate admin console": "Token de renovación del conector, de la consola de administración de Twingate",

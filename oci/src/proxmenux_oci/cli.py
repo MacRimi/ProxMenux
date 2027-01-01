@@ -3,7 +3,9 @@ from __future__ import annotations
 
 import argparse
 import copy
+from datetime import datetime, timezone
 import json
+import locale as _locale
 import os
 import re
 import sys
@@ -631,6 +633,48 @@ def _app_list(catalog: Catalog, ui, applications: list[dict[str, Any]], title: s
             _app_detail(catalog, ui, index[selection])
 
 
+def _short_date_format() -> str:
+    """The reduced date order of the current system locale."""
+    try:
+        current = _locale.setlocale(_locale.LC_TIME, None)
+        try:
+            _locale.setlocale(_locale.LC_TIME, "")
+            pattern = _locale.nl_langinfo(_locale.D_FMT)
+        finally:
+            if current:
+                try:
+                    _locale.setlocale(_locale.LC_TIME, current)
+                except _locale.Error:
+                    pass
+        if pattern and "%" in pattern:
+            pattern = pattern.replace("%Y", "%y")
+            return pattern if "%y" in pattern else "%d/%m/%y"
+    except (_locale.Error, AttributeError, ValueError):
+        pass
+    name = os.environ.get("LC_TIME") or os.environ.get("LC_ALL") or os.environ.get("LANG") or ""
+    code = name.split(".", 1)[0]
+    if code in ("en_US", "en_CA"):
+        return "%m/%d/%y"
+    if code == "sv_SE":
+        return "%y-%m-%d"
+    if code in ("de_DE", "ru_RU"):
+        return "%d.%m.%y"
+    return "%d/%m/%y"
+
+
+def _short_update_time(value: Any) -> str:
+    """The last successful check in local time, with the system locale's date order."""
+    if not isinstance(value, str) or not value:
+        return ""
+    try:
+        when = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        if when.tzinfo is None:
+            when = when.replace(tzinfo=timezone.utc)
+        return when.astimezone().strftime(f"{_short_date_format()}, %H:%M")
+    except (TypeError, ValueError, OverflowError):
+        return ""
+
+
 def _new_applications(catalog: Catalog, ui, applications: list[dict[str, Any]], catalog_refresh) -> bool:
     """The applications added since the user last opened this list, the ones
     new in the last days and the catalog refresh. Returns whether a catalog
@@ -640,8 +684,11 @@ def _new_applications(catalog: Catalog, ui, applications: list[dict[str, Any]], 
     unseen = [item for item in applications if item["id"] in unseen_ids]
     pairs = recent(catalog_refresh.root, applications)
     recent_label = translate("Added in the last {days} days ({count})").format(days=WINDOW_DAYS, count=len(pairs))
+    updated = _short_update_time(catalog_refresh.updated_at())
+    refresh_label = (translate("Refresh catalog (updated {date})").format(date=updated)
+                     if updated else translate("Refresh catalog"))
     # As wide as the rows of applications: dialog centers narrower lists.
-    options = [("refresh", f"{translate('Refresh catalog'):<{ROW_WIDTH}}"), ("recent", f"{recent_label:<{ROW_WIDTH}}")]
+    options = [("refresh", f"{refresh_label:<{ROW_WIDTH}}"), ("recent", f"{recent_label:<{ROW_WIDTH}}")]
     index: dict[str, dict[str, Any]] = {}
     if unseen:
         rows, index, text = _app_menu(unseen)

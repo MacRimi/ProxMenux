@@ -36,6 +36,18 @@ class NewApplicationsListTests(unittest.TestCase):
         self.assertEqual((options[1][0], options[1][1].rstrip()), ('recent', 'Added in the last 30 days (0)'))
         self.assertIn('New applications (2)', ui.choose.call_args_list[0].kwargs['title'])
 
+    def test_the_refresh_line_shows_the_last_update_in_short_local_time(self):
+        refresh = self.refresh([])
+        refresh.updated_at.return_value = '2027-01-01T14:23:00Z'
+        ui = Mock()
+        ui.choose.side_effect = [None]
+        with patch('proxmenux_oci.catalog_news.recent', return_value=[]):
+            cli._new_applications(Mock(), ui, APPS, refresh)
+        label = ui.choose.call_args_list[0].args[1][0][1].rstrip()
+        expected = cli._short_update_time('2027-01-01T14:23:00Z')
+        self.assertEqual(label, f'Refresh catalog (updated {expected})')
+        self.assertRegex(label, r'\(updated \S+ \d{2}:\d{2}\)$')
+
     def test_its_refresh_line_asks_for_a_refresh(self):
         ui = Mock()
         ui.choose.return_value = 'refresh'

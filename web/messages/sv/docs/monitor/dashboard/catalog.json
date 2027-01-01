@@ -183,7 +183,7 @@
           "p": "Sökrutan hittar program och verktyg efter början av varje ord i namnet, utan hänsyn till accenter eller skiftläge, och även efter utgivare, till exempel <code>official</code> eller <code>linuxserver</code>. Resultaten delas upp i <strong>Appar</strong> och <strong>Verktyg</strong>, med ProxMenux-objekten först, sedan OCI-programmen och därefter Community Scripts."
         },
         {
-          "p": "Knappen bredvid sökrutan öppnar <strong>Kataloginställningar</strong>. De sparas i webbläsaren, så varje webbläsare har sina egna:"
+          "p": "Inställningsknappen bredvid sökrutan öppnar <strong>Kataloginställningar</strong>. De sparas i webbläsaren, så varje webbläsare har sina egna:"
         },
         {
           "table": {
@@ -308,7 +308,7 @@
           "p": "Om listan inte kan läsas in visar fliken <strong>Katalogen kunde inte läsas in. Försök igen om en stund.</strong> med knappen <strong>Försök igen</strong>. Om förnyelsen av Community Scripts misslyckas fortsätter fliken att visa den sparade listan. En värd som aldrig har sparat listan och saknar anslutning visar inga Community Scripts. I båda fallen försöker Monitor hämta listan igen nästa gång den läses in, när fem minuter har gått."
         },
         {
-          "p": "Katalogobjekten och kontots samlingar läses via tre endpoints i Monitors API. Dessa läsningar kräver en profil som omfattar området <strong>Menux</strong>:"
+          "p": "Katalogobjekten och kontots samlingar läses via tre endpoints i Monitors API. Dessa läsningar kräver en profil som omfattar området <strong>Menux</strong> En påtvingad uppdatering använder <code>POST /api/catalog/refresh</code>, som kräver åtgärden <strong>Kör skript och verktyg</strong>:"
         },
         {
           "table": {
@@ -338,6 +338,24 @@
         },
         {
           "p": "Ändringar av samlingar använder fyra ytterligare API-åtgärder: <code>POST /api/catalog/collections</code> för att skapa en samling, <code>PATCH /api/catalog/collections/&lt;id&gt;</code> för att byta namn på den, <code>DELETE /api/catalog/collections/&lt;id&gt;</code> för att ta bort den och <code>PUT /api/catalog/collections/&lt;id&gt;/items</code> för att lägga till eller ta bort ett objekt. De använder sessionens own-state/SELF-behörighet och kräver ett omfång som tillåter skrivning; området <strong>Menux</strong> krävs inte för dessa skrivningar och skrivskyddade omfång kan inte använda dem."
+        }
+      ]
+    },
+    {
+      "id": "refresh",
+      "title": "Uppdatera OCI-katalogen",
+      "blocks": [
+        {
+          "p": "Bredvid inställningsknappen finns en uppdateringsknapp med två cirkelformade pilar. När du för muspekaren över den eller fokuserar den visas datum och tid för den senaste lyckade kontrollen av OCI-katalogen i lokal tid, eller att den ännu inte har uppdaterats, samt om den senaste uppdateringen misslyckades. Panelen och listan <strong>Nya de senaste 30 dagarna</strong> visar samma uppdateringstid i kort form, till exempel (uppdaterad 01/01/27, 14:23), med gemener. Datumordningen följer webbläsarens språk i Monitor och systemets språk i CLI."
+        },
+        {
+          "p": "Om du väljer den tvingar Monitor att kontrollera katalogen på GitHub även när den automatiska kontrollen var sjätte timme inte är dags, och reparerar cachade filer vid behov. Ikonen snurrar medan den körs och knappen är inaktiverad tills den är klar. En lyckad kontroll uppdaterar tidsstämpeln; ett fel behåller föregående katalog och tidsstämpel och visar ett meddelande under sökrutan. Samma tidsstämpel visas på alternativet <strong>Uppdatera katalogen</strong> i konsolmenyn för OCI manager Apps."
+        },
+        {
+          "calloutInfo": {
+            "title": "Vem som kan uppdatera",
+            "body": "En påtvingad uppdatering kräver åtgärden <strong>Kör skript och verktyg</strong>. Profiler utan den, som <strong>Observatör</strong>, kan fortfarande se senaste uppdateringstid och om den senaste uppdateringen misslyckades, men kan inte starta en uppdatering."
+          }
         }
       ]
     },

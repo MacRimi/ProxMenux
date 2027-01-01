@@ -14894,6 +14894,24 @@ def api_catalog_oci_install_plan():
     return response
 
 
+@app.route('/api/catalog/refresh', methods=['POST'])
+@require_auth
+def api_catalog_refresh():
+    """Force a refresh of the OCI catalog from the Monitor."""
+    try:
+        import catalog_tab
+        result = catalog_tab.refresh_catalog_now()
+    except Exception:
+        logger.exception("Unexpected error in catalog refresh request %s", request.path)
+        return jsonify({'error': 'catalog_refresh_failed'}), 500
+    if result.get('unavailable'):
+        return jsonify({'error': 'catalog_unavailable', 'started': False, 'refreshing': False}), 503
+    if result.get('error'):
+        return jsonify({'error': result['error'], 'started': False, 'refreshing': False}), 503
+    started = bool(result.get('started'))
+    return jsonify({'started': started, 'refreshing': bool(result.get('refreshing'))}), 202 if started else 200
+
+
 @app.route('/api/catalog/items/<kind>/<item_id>', methods=['GET'])
 @require_auth
 def api_catalog_item(kind, item_id):

@@ -183,7 +183,7 @@
           "p": "Le champ de recherche trouve les applications et les outils par le début de chaque mot de leur nom, sans tenir compte des accents ni de la casse, et aussi par éditeur, comme <code>official</code> ou <code>linuxserver</code>. Les résultats sont répartis entre <strong>Apps</strong> et <strong>Outils</strong>, avec d’abord les éléments ProxMenux, puis les applications OCI et enfin les Community Scripts."
         },
         {
-          "p": "Le bouton à côté du champ de recherche ouvre les <strong>Paramètres du catalogue</strong>. Ils sont conservés dans le navigateur, si bien que chaque navigateur a les siens :"
+          "p": "Le bouton de paramètres à côté du champ de recherche ouvre les <strong>Paramètres du catalogue</strong>. Ils sont conservés dans le navigateur, si bien que chaque navigateur a les siens :"
         },
         {
           "table": {
@@ -308,7 +308,7 @@
           "p": "Si la liste ne peut pas être chargée, l’onglet affiche <strong>Impossible de charger le catalogue. Réessayez dans un instant.</strong> avec le bouton <strong>Réessayer</strong>. Si le renouvellement des Community Scripts échoue, l’onglet continue d’afficher la liste conservée. Un hôte qui ne l’a jamais conservée et n’a pas de connexion n’affiche pas les Community Scripts. Dans les deux cas, le Monitor retente le téléchargement au prochain chargement de la liste, une fois cinq minutes écoulées."
         },
         {
-          "p": "Les éléments du catalogue et les collections du compte sont lus via trois endpoints de l’API du Monitor. Ces lectures exigent un profil qui inclut la zone <strong>Menux</strong> :"
+          "p": "Les éléments du catalogue et les collections du compte sont lus via trois endpoints de l’API du Monitor. Ces lectures exigent un profil qui inclut la zone <strong>Menux</strong> Forcer une actualisation utilise <code>POST /api/catalog/refresh</code>, qui exige l’action <strong>Exécuter des scripts et outils</strong> :"
         },
         {
           "table": {
@@ -338,6 +338,24 @@
         },
         {
           "p": "Les modifications des collections utilisent quatre autres opérations de l’API : <code>POST /api/catalog/collections</code> pour créer une collection, <code>PATCH /api/catalog/collections/&lt;id&gt;</code> pour la renommer, <code>DELETE /api/catalog/collections/&lt;id&gt;</code> pour la supprimer et <code>PUT /api/catalog/collections/&lt;id&gt;/items</code> pour ajouter ou retirer un élément. Elles utilisent la permission own-state/SELF de la session et exigent une portée autorisant l’écriture ; la zone <strong>Menux</strong> n’est pas requise pour ces écritures et les portées en lecture seule ne peuvent pas les utiliser."
+        }
+      ]
+    },
+    {
+      "id": "refresh",
+      "title": "Actualiser le catalogue OCI",
+      "blocks": [
+        {
+          "p": "À côté du bouton de paramètres se trouve un bouton d’actualisation avec deux flèches circulaires. Au survol ou au focus, il affiche la date et l’heure de la dernière vérification réussie du catalogue OCI en heure locale, ou signale qu’il n’a pas encore été actualisé, ainsi que l’échec éventuel de la dernière actualisation. La tuile et la liste <strong>Nouvelles des 30 derniers jours</strong> affichent la même heure sous forme courte, par exemple (mis à jour 01/01/27, 14:23), en minuscules. L’ordre de la date suit la langue du navigateur dans le Monitor et celle du système dans la CLI."
+        },
+        {
+          "p": "Le sélectionner force le Monitor à vérifier le catalogue sur GitHub même si la vérification automatique de six heures n’est pas due, et répare les fichiers en cache si nécessaire. L’icône tourne pendant l’opération et le bouton reste désactivé jusqu’à la fin. Une vérification réussie met à jour l’horodatage ; un échec conserve le catalogue et l’horodatage précédents et affiche un message sous le champ de recherche. Le même horodatage apparaît sur l’option <strong>Actualiser le catalogue</strong> du menu console d’OCI manager Apps."
+        },
+        {
+          "calloutInfo": {
+            "title": "Qui peut actualiser",
+            "body": "Forcer une actualisation exige l’action <strong>Exécuter des scripts et outils</strong>. Les profils qui ne l’ont pas, comme <strong>Observateur</strong>, voient toujours la dernière date et l’échec éventuel, mais ne peuvent pas lancer d’actualisation."
+          }
         }
       ]
     },
