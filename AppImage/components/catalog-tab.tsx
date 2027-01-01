@@ -1720,7 +1720,7 @@ function NewCollectionTile({ label, onClick }: { label: string; onClick: () => v
 }
 
 function Tile({ icon, label, hint, onClick, disabled, className = "", size = "md" }: {
-  icon: string; label: string; hint?: string; onClick?: () => void; disabled?: boolean
+  icon: string; label: string; hint?: React.ReactNode; onClick?: () => void; disabled?: boolean
   className?: string; size?: "sm" | "md"
 }) {
   return (
@@ -1729,7 +1729,7 @@ function Tile({ icon, label, hint, onClick, disabled, className = "", size = "md
       <CategoryTile category={icon} size={size} />
       <span className="grid min-w-0">
         <b className="font-semibold max-sm:line-clamp-2 max-sm:break-words sm:truncate">{label}</b>
-        {hint && <span className="text-sm text-muted-foreground">{hint}</span>}
+        {hint && <span className="flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">{hint}</span>}
       </span>
     </button>
   )
@@ -2263,7 +2263,12 @@ export function CatalogTab() {
     : sectionView ? sectionView.own.length + sectionView.external.length : listed.length
   const updatedLabel = formatUpdatedAt(language, updatedAt)
   const updatedShort = formatUpdatedShort(updatedAt)
-  const updatedHint = updatedShort ? `(${t("catalog.updatedAt", { date: updatedShort })})` : ""
+  const updatedPillText = updatedShort ? t("catalog.updatedAt", { date: updatedShort }) : t("catalog.neverUpdated")
+  const updatedPillClass = `inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${
+    refreshFailed || !updatedAt
+      ? "border-red-500/30 bg-red-500/10 text-red-500"
+      : "border-green-500/30 bg-green-500/10 text-green-500"
+  }`
   const refreshTooltip = refreshing ? t("catalog.refreshing")
     : refreshFailed ? (updatedLabel
       ? `${t("catalog.lastUpdated", { date: updatedLabel })} · ${t("catalog.refreshFailedShort")}`
@@ -2398,7 +2403,10 @@ export function CatalogTab() {
             <div className="grid gap-3 grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {newDays > 0 && (
                 <Tile className="h-full" icon="__new" label={t("catalog.newApps", { days: newDays })}
-                  hint={[newApps.length ? t("catalog.itemsCount", { count: newApps.length }) : t("catalog.noNewApps"), updatedHint].filter(Boolean).join(" · ")}
+                  hint={<>
+                    <span>{newApps.length ? t("catalog.itemsCount", { count: newApps.length }) : t("catalog.noNewApps")}</span>
+                    <span className={updatedPillClass}>{updatedPillText}</span>
+                  </>}
                   onClick={() => setView({ type: "new" })} />
               )}
               {queue && queue.entries.length > 0 && (
@@ -2460,8 +2468,8 @@ export function CatalogTab() {
             <CategoryTile category={viewIcon} size="sm" />
             <h2 className="m-0 text-lg font-semibold">{viewTitle}</h2>
             <span className="text-sm text-muted-foreground tabular-nums">{t("catalog.itemsCount", { count: viewCount })}</span>
-            {view.type === "new" && updatedHint && (
-              <span className="text-sm text-muted-foreground">{updatedHint}</span>
+            {view.type === "new" && (
+              <span className={updatedPillClass}>{updatedPillText}</span>
             )}
             {view.type === "collection" && queue && (
               <QueueCollection key={view.id} items={listed} queue={queue} onAdded={() => setView({ type: "later" })} />
