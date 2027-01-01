@@ -35,6 +35,7 @@
       "Configuration and cache use persistent Proxmox volumes by default; media defaults to a shared host directory.",
       "Hardware tone mapping is configured persistently after first start when VA-API or NVIDIA is selected.",
       "DLNA multicast behavior depends on the selected Proxmox bridge and firewall.",
+      "On a Raspberry Pi 4 its chip only encodes the video, up to 1080p; decoding, scaling and tone mapping run on the CPU. Jellyfin considers this support deprecated, and a later version can stop offering it.",
       "Official screenshots of Jellyfin Web 10.8: Jellyfin Project — https://jellyfin.org/. CC BY-ND 4.0 (https://creativecommons.org/licenses/by-nd/4.0/). Original images, unchanged."
     ],
     "tagline": {

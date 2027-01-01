@@ -238,6 +238,11 @@ def _app_detail_text(catalog: Catalog, item: dict[str, Any], template: dict[str,
         from . import host
         if not host.soc_gpus():
             hardware = [item for item in hardware if not soc_profile(item)]
+    encoder_profile = lambda item: any(request.get("v4l2_encoder") for request in item.get("device_requests", []))
+    if any(encoder_profile(item) for item in hardware):
+        from . import host
+        if not host.h264_encoder():
+            hardware = [item for item in hardware if not encoder_profile(item)]
     if hardware:
         lines += ["", translate("Hardware acceleration options:")]
         lines += [f"  {' '.join(translate(p.get('label', p['id'])).split())}" for p in hardware]

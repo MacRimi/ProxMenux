@@ -36,7 +36,8 @@
       "VA-API and OpenCL tone mapping are separate capabilities. The tested LinuxServer image provides AMD VA-API; AMD OpenCL required the official jellyfin-amd mod.",
       "Choose AMD + OpenCL or Intel + OpenCL to install the corresponding official LinuxServer mod at startup. These are options for the same image, not additional catalog variants.",
       "ProxMenux passes explicit device paths through ATTACHED_DEVICES_PERMS so the native LinuxServer init grants the service user access. No privileged LXC or mode 0777 is needed.",
-      "Optional Jellyfin settings are persisted in /config/encoding.xml. AMD OpenCL and VA-API were tested on Lucienne; Intel OpenCL remains untested in this laboratory. Dolby Vision support depends on the source profile and FFmpeg/GPU capabilities."
+      "Optional Jellyfin settings are persisted in /config/encoding.xml. AMD OpenCL and VA-API were tested on Lucienne; Intel OpenCL remains untested in this laboratory. Dolby Vision support depends on the source profile and FFmpeg/GPU capabilities.",
+      "On a Raspberry Pi 4 its chip only encodes the video, up to 1080p; decoding, scaling and tone mapping run on the CPU. Jellyfin considers this support deprecated, and a later version can stop offering it."
     ],
     "mini_changelog": [
       {
@@ -543,9 +544,52 @@
                 "value": "all"
               }
             ]
+          },
+          {
+            "id": "raspberry-pi",
+            "label": "Raspberry Pi 4 (V4L2)",
+            "device_requests": [
+              {
+                "id": "raspberry-encoder",
+                "kind": "character-device",
+                "purpose": "v4l2-encoder",
+                "host_path_default": "/dev/video11",
+                "container_path_strategy": "same-as-host",
+                "mode": "0660",
+                "deny_write": false,
+                "gid_strategy": "host-device-gid",
+                "v4l2_encoder": "h264"
+              }
+            ],
+            "environment_from_devices": {
+              "ATTACHED_DEVICES_PERMS": [
+                "raspberry-encoder"
+              ]
+            },
+            "post_start_configurations": [
+              {
+                "id": "jellyfin-raspberry-pi",
+                "type": "jellyfin-encoding-xml",
+                "enable_prompt": "Enable the Raspberry Pi 4 encoder in Jellyfin",
+                "enabled_default": true,
+                "required": true,
+                "timeout_seconds": 120,
+                "candidate_paths": [
+                  "/config/encoding.xml"
+                ],
+                "settings": {
+                  "HardwareAccelerationType": "v4l2m2m",
+                  "EnableHardwareEncoding": "true"
+                }
+              }
+            ],
+            "architectures": [
+              "arm64"
+            ]
           }
         ]
       },
+      "video_encoder": true,
       "startup_healthcheck": {
         "scheme": "http",
         "port": 8096,

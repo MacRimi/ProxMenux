@@ -2352,7 +2352,8 @@ def configure_detector(installer_profile, devices, ui, root=Path("/")):
 def _profile_usable(profile: dict[str, Any], found: dict[str, Any]) -> bool:
     """Whether the host has what an acceleration profile needs: the NVIDIA
     runtime, a GPU of the vendor it is written for, a SoC GPU with the
-    capability it asks for, or ROCm's compute device."""
+    capability it asks for, the video encoder of a Raspberry Pi 4, or ROCm's
+    compute device."""
     vendors = {"0x8086": "intel", "0x1002": "amd"}
     # An image published for some architectures only.
     architectures = profile.get("architectures")
@@ -2369,6 +2370,10 @@ def _profile_usable(profile: dict[str, Any], found: dict[str, Any]) -> bool:
     for request in profile.get("device_requests", []):
         if request.get("kind") == "nvidia-runtime":
             if not found["nvidia"]:
+                return False
+            continue
+        if request.get("v4l2_encoder"):
+            if not found.get("h264_encoder"):
                 return False
             continue
         path = str(request.get("host_path_default") or "")
@@ -2658,6 +2663,9 @@ def configure_acceleration(installer_profile, environment, unprivileged, ui, mod
                               if advanced and len(available) > 1 else available)
                 if not set(host_paths) <= set(available):
                     raise InstallError(translate("Invalid acceleration profile"))
+            elif item.get("v4l2_encoder"):
+                # One node, found by its driver: there is nothing to choose.
+                host_paths = [(found or {}).get("h264_encoder") or item["host_path_default"]]
             elif item.get("purpose") == "ups":
                 item = ups_device_request(item, advanced)
                 host_paths = ups_paths(item, advanced, ui, attached)

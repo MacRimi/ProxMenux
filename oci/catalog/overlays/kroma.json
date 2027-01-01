@@ -16,7 +16,7 @@
     "tips": [
       "The first account created is the owner. Create it from the local network, at the address of the container: KROMA refuses it through a reverse proxy or a tunnel.",
       "Until a library is added, KROMA shows demo titles. Add one in Server > Sources and choose a folder inside /media.",
-      "The assigned GPU is used when a screen cannot play the original file. Video encoder, in Server > Transcoding, lists the encoders KROMA can use. On ARM hosts these conversions always run on the CPU.",
+      "The assigned GPU is used when a screen cannot play the original file. Video encoder, in Server > Transcoding, lists the encoders KROMA can use. On ARM hosts only the Raspberry Pi 4 has one, up to 1080p; on the others these conversions run on the CPU.",
       "Stable is the last finished release. Canary changes several times a day and already supports AMD GPUs. An installation on Canary cannot go back to Stable until Stable reaches the same version, because its database is newer.",
       "Read access to /media is enough to play. Modules that save downloads there also need write access.",
       "Official KROMA screenshots: https://github.com/kromatv/kroma. The films shown are by Blender Studio, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Original images, unchanged."

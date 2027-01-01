@@ -275,9 +275,17 @@ def preserve_recorded_container_gids(record, candidate, config):
                 desired['container_gid'] = observed_gid
 
 
+def unnumbered(devices):
+    """The devices without the numbers the kernel gives their nodes: they can
+    be others after a reboot, and Proxmox reads them from the path whenever it
+    starts the container."""
+    return {path: {key: item for key, item in value.items() if key not in ('major', 'minor')}
+            for path, value in devices.items()}
+
+
 def verify(expected):
-    for path, value in expected.items():
-        if snapshot(path) != value:
+    for path, value in unnumbered(expected).items():
+        if unnumbered({path: snapshot(path)})[path] != value:
             raise ValueError(translate('The GPU identity or permissions changed; the container is not modified'))
 
 
@@ -289,9 +297,8 @@ def verify_baseline(expected):
     current = {path: snapshot(path) for path in nodes}
 
     def gpus(values):
-        return sorted((gpu_kind(path), sorted((key, str(item)) for key, item in value.items()
-                                              if key not in ('path', 'major', 'minor')))
-                      for path, value in values.items())
+        return sorted((gpu_kind(path), sorted((key, str(item)) for key, item in value.items() if key != 'path'))
+                      for path, value in unnumbered(values).items())
     if gpus(nodes) != gpus(current):
         raise ValueError(translate('The GPU identity or permissions changed; the container is not modified'))
 
@@ -351,7 +358,7 @@ def check(config, deployment):
 
 
 def verify_observation(expected, observed):
-    if observed.get('gpu_devices', {}) != expected:
+    if unnumbered(observed.get('gpu_devices', {})) != unnumbered(expected):
         raise ValueError(translate('The GPU evidence does not match the verified devices'))
     verify(expected)
 

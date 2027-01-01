@@ -214,6 +214,8 @@ def create_service(service, directory):
     child_plan = copy.deepcopy(service['deployment'])
     child_plan['mounts'] = []
     child_plan['stack_managed'] = True
+    # They need the service running: finish_independent_suite applies them.
+    child_plan['post_start_configurations'] = []
     # Between children and during the final health checks the child installer
     # has released the registry. Publication replaces this temporary plan.
     child_plan['stack_installer'] = oci_operation_notice.process()
@@ -1038,6 +1040,40 @@ def configure_unpackerr(services, keys):
     msg_ok(translate('Unpackerr configured'))
 
 
+def apply_post_start_configurations(service):
+    """What the acceleration profile of a service sets in its own persistent
+    configuration, once its first start has written it: the same step
+    install_oci.sh runs for an application installed on its own."""
+    vmid = service['vmid']
+    for configuration in service['deployment'].get('post_start_configurations') or []:
+        name = configuration['id']
+        if configuration['type'] != 'jellyfin-encoding-xml':
+            raise RuntimeError(f"{translate('Unsupported post-start configuration:')} {configuration['type']}")
+        msg_info(translate('Waiting for the initial Jellyfin configuration...'))
+        deadline = time.monotonic() + configuration.get('timeout_seconds', 120)
+        while not any(subprocess.run(['pct', 'exec', str(vmid), '--', 'test', '-f', path],
+                                     capture_output=True, timeout=60, check=False).returncode == 0
+                      for path in configuration['candidate_paths']):
+            if time.monotonic() >= deadline:
+                if configuration.get('required', True):
+                    raise RuntimeError(translate('Jellyfin did not create encoding.xml before the timeout'))
+                msg_warn(f"{translate('Skipped because Jellyfin did not create encoding.xml:')} {name}")
+                break
+            time.sleep(2)
+        else:
+            msg_info(f"{translate('Applying the Jellyfin configuration:')} {name}...")
+            oci_halt_relay.stop(vmid, 180)
+            run('pct', 'mount', vmid)
+            try:
+                run('python3', HERE/'configure_jellyfin_encoding.py', f'/var/lib/lxc/{vmid}/rootfs', json.dumps(configuration))
+            finally:
+                oci_mount_lock.release(vmid, run)
+            run('pct', 'start', vmid, capture=False, timeout=600)
+            if service['healthcheck']['type'] == 'http':
+                wait_web(service, service['healthcheck']['url'])
+            msg_ok(f"{translate('Jellyfin configuration applied:')} {name}")
+
+
 def finish_independent_suite(services, subnet):
     log(LOG, 'First start to configure the applications; each container is independent.')
     for service in services:
@@ -1048,6 +1084,7 @@ def finish_independent_suite(services, subnet):
         if service['healthcheck']['type']=='http':
             wait_web(service,service['healthcheck']['url'])
         msg_ok(f"{translate('Service ready:')} {service['name']}")
+        apply_post_start_configurations(service)
     keys = configure_arr(services)
     configure_unpackerr(services,keys)
     result = {'suite_arr':True,'lifecycle_mode':'independent',

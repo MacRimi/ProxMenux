@@ -343,6 +343,10 @@ def soc_gpus(root: Path = Path("/")) -> list[dict[str, Any]]:
     return _hardware.soc_gpus(root)
 
 
+def h264_encoder(root: Path = Path("/")) -> str | None:
+    return _hardware.h264_encoder(root)
+
+
 def soc_gpu_names(found: dict[str, Any]) -> str:
     """The SoC GPUs of the host as the messages name them: "V3D (v3d)"."""
     return ", ".join(gpu["name"] if gpu["name"] == gpu["driver"] else f"{gpu['name']} ({gpu['driver']})"

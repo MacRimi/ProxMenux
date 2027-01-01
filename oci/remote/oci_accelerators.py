@@ -211,7 +211,8 @@ def keep_recorded(previous, observed):
 def verify_observation(expected, observed, record=None):
     found = observed.get('gpu_devices', {})
     cards = [value.get(nvidia.KEY) or nvidia.NOTHING for value in (found, expected)]
-    if without_nvidia(found) != without_nvidia(expected) or not (record or nvidia.same_inventory(*cards)):
+    if (drm.unnumbered(without_nvidia(found)) != drm.unnumbered(without_nvidia(expected))
+            or not (record or nvidia.same_inventory(*cards))):
         raise ValueError(translate('The acceleration evidence differs from the verified inventory'))
     verify(expected, record)
 

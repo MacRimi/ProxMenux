@@ -35,7 +35,8 @@
     "tips": [
       "Configuration and cache use persistent Proxmox volumes by default; media defaults to a shared host directory.",
       "Hardware tone mapping is configured persistently after first start when VA-API or NVIDIA is selected.",
-      "DLNA multicast behavior depends on the selected Proxmox bridge and firewall."
+      "DLNA multicast behavior depends on the selected Proxmox bridge and firewall.",
+      "On a Raspberry Pi 4 its chip only encodes the video, up to 1080p; decoding, scaling and tone mapping run on the CPU. Jellyfin considers this support deprecated, and a later version can stop offering it."
     ],
     "mini_changelog": [],
     "display_version": null,
@@ -429,9 +430,48 @@
                 }
               }
             ]
+          },
+          {
+            "id": "raspberry-pi",
+            "label": "Raspberry Pi 4 (V4L2)",
+            "device_requests": [
+              {
+                "id": "raspberry-encoder",
+                "kind": "character-device",
+                "purpose": "v4l2-encoder",
+                "host_path_default": "/dev/video11",
+                "container_path_strategy": "same-as-host",
+                "mode": "0660",
+                "deny_write": false,
+                "gid_strategy": "host-device-gid",
+                "v4l2_encoder": "h264"
+              }
+            ],
+            "post_start_configurations": [
+              {
+                "id": "jellyfin-raspberry-pi",
+                "type": "jellyfin-encoding-xml",
+                "enable_prompt": "Enable the Raspberry Pi 4 encoder in Jellyfin",
+                "enabled_default": true,
+                "required": true,
+                "timeout_seconds": 120,
+                "candidate_paths": [
+                  "/config/encoding.xml",
+                  "/config/config/encoding.xml"
+                ],
+                "settings": {
+                  "HardwareAccelerationType": "v4l2m2m",
+                  "EnableHardwareEncoding": "true"
+                }
+              }
+            ],
+            "architectures": [
+              "arm64"
+            ]
           }
         ]
       },
+      "video_encoder": true,
       "startup_healthcheck": {
         "scheme": "http",
         "port": 8096,

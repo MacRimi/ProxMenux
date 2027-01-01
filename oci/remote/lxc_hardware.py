@@ -65,6 +65,7 @@ def gpus(root: Path = Path("/")) -> dict[str, Any]:
             found["nvidia"] = False
     found["amd_gfx_target"] = amd_gfx_target(root)
     found["soc"] = soc_gpus(root)
+    found["h264_encoder"] = h264_encoder(root)
     found["arch"] = _ARCHITECTURES.get(platform.machine().lower())
     return found
 
@@ -175,6 +176,15 @@ def soc_gpus(root: Path = Path("/")) -> list[dict[str, Any]]:
                       "device": location,
                       "capabilities": ["render"] + (["vulkan"] if _driver_names(device)[1] & _SOC_VULKAN_DRIVERS else [])})
     return sorted(found, key=lambda gpu: gpu["render"])
+
+
+def h264_encoder(root: Path = Path("/")) -> str | None:
+    """The node of the H.264 encoder of a Raspberry Pi 4, found by the name its
+    driver gives it: a Raspberry Pi 5 has video nodes but no encoder."""
+    for node in sorted((root / "sys/class/video4linux").glob("video*")):
+        if _sysfs(node / "name") == "bcm2835-codec-encode":
+            return f"/dev/{node.name}"
+    return None
 
 
 def amd_gfx_target(root: Path = Path("/")) -> int | None:
