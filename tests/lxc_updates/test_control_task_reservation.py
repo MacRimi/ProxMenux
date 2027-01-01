@@ -27,6 +27,7 @@ class ControlReservationTests(unittest.TestCase):
         job._jobs.clear()
         job._attempts.clear()
         self.route = control_fixture.ControlTaskTests()
+        self.addCleanup(self.route.doCleanups)
         self.route.setUp()
         self.thread = Mock()
         self.factory = patch.object(job.threading, 'Thread', return_value=self.thread)

@@ -13,6 +13,10 @@ TASK = 'UPID:fixture:000A:000B:000C:vzreboot:100:root@pam:'
 
 class ControlTaskTests(unittest.TestCase):
     def setUp(self):
+        # The route imports this guard lazily. Never inspect a host's OCI state.
+        self.oci_busy = Mock(return_value=False)
+        oci = SimpleNamespace(operation_in_progress=self.oci_busy)
+        self.enterContext(patch.dict('sys.modules', {'oci_instance_info': oci}))
         self.app = Flask(__name__)
         self.run = Mock()
         self.cache = {}
@@ -33,6 +37,13 @@ class ControlTaskTests(unittest.TestCase):
 
     def result(self, payload, code=0):
         return subprocess.CompletedProcess([], code, json.dumps(payload), '')
+
+    def test_active_oci_operation_blocks_control_before_pvesh(self):
+        self.oci_busy.return_value = True
+        response = self.client.post('/api/vms/100/control', json={'action': 'start'})
+        self.assertEqual(response.status_code, 409)
+        self.oci_busy.assert_called_once_with(100)
+        self.run.assert_not_called()
 
     def test_actual_control_post_preserves_each_action_and_adds_its_task(self):
         lock = Mock()
