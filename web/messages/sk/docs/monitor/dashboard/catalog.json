@@ -299,7 +299,7 @@
       "title": "Odkiaľ zoznam pochádza",
       "blocks": [
         {
-          "p": "Aplikácie OCI pochádzajú z katalógu OCI manager Apps nainštalovaného s ProxMenux. Pri otvorení karty Monitor na pozadí, najviac raz za šesť hodín, skontroluje, či sa katalóg na GitHube zmenil, a prinesie nové aplikácie s ich prekladmi. Zoznam Community Scripts sa uchováva na hostiteľovi a na pozadí sa obnovuje každých šesť hodín, takže ho karta zobrazí okamžite, aj bez pripojenia."
+          "p": "Aplikácie OCI pochádzajú z katalógu OCI manager Apps nainštalovaného s ProxMenux. Pri otvorení karty Monitor na pozadí, najviac raz za šesť hodín, skontroluje, či sa katalóg na GitHube zmenil, a prinesie nové aplikácie s ich prekladmi. Ak kontrola zlyhá, ďalšia môže prebehnúť o hodinu. Zoznam Community Scripts sa uchováva na hostiteľovi a na pozadí sa obnovuje každých šesť hodín, takže ho karta zobrazí okamžite, aj bez pripojenia."
         },
         {
           "p": "Texty nástrojov ProxMenux a aplikácií OCI sa riadia jazykom Monitora. Texty Community Scripts pochádzajú z ich projektu a zobrazujú sa v angličtine."
@@ -308,7 +308,7 @@
           "p": "Ak sa zoznam nepodarí načítať, karta zobrazí <strong>Katalóg sa nepodarilo načítať. Skúste to znova o chvíľu.</strong> s tlačidlom <strong>Skúsiť znova</strong>. Ak obnovenie Community Scripts zlyhá, karta ďalej zobrazuje uložený zoznam. Hostiteľ, ktorý zoznam nikdy neuložil a nemá pripojenie, nezobrazí žiadne Community Scripts. V oboch prípadoch Monitor skúsi sťahovanie znova pri ďalšom načítaní zoznamu, keď uplynie päť minút."
         },
         {
-          "p": "Položky katalógu a kolekcie účtu sa čítajú cez tri endpointy API Monitora. Tieto čítania vyžadujú profil, ktorý obsahuje oblasť <strong>Menux</strong> Vynútená aktualizácia používa <code>POST /api/catalog/refresh</code>, ktorý vyžaduje akciu <strong>Spustiť skripty a nástroje</strong>:"
+          "p": "Položky katalógu a kolekcie účtu sa čítajú cez tri endpointy API Monitora. Tieto čítania vyžadujú profil, ktorý obsahuje oblasť <strong>Menux</strong>:"
         },
         {
           "table": {
@@ -349,12 +349,12 @@
           "p": "Vedľa tlačidla nastavení je tlačidlo aktualizácie s dvoma kruhovými šípkami. Po prejdení myšou alebo pri fokuse zobrazí dátum a čas poslednej úspešnej kontroly katalógu OCI v miestnom čase, alebo že ešte nebol aktualizovaný, a či posledná aktualizácia zlyhala. Dlaždica a zoznam <strong>Nové za posledných 30 dní</strong> zobrazujú rovnaký čas v krátkom tvare, napríklad (aktualizované 01/01/27, 14:23), malými písmenami. Poradie dátumu sleduje jazyk prehliadača v Monitore a jazyk systému v CLI."
         },
         {
-          "p": "Po výbere Monitor vynúti kontrolu katalógu na GitHube aj keď automatická kontrola po šiestich hodinách ešte nie je na rade, a podľa potreby opraví súbory v cache. Ikona sa počas spustenia otáča a tlačidlo je neaktívne až do konca. Úspešná kontrola aktualizuje časovú značku; neúspech zachová predchádzajúci katalóg a časovú značku a zobrazí správu pod vyhľadávacím poľom. Rovnaká časová značka sa zobrazuje v možnosti <strong>Aktualizovať katalóg</strong> v konzolovom menu OCI manager Apps."
+          "p": "Po výbere Monitor vynúti kontrolu katalógu na GitHube aj keď automatická kontrola po šiestich hodinách ešte nie je na rade, a podľa potreby opraví súbory v cache. Ikona sa počas spustenia otáča a tlačidlo je neaktívne až do konca. Úspešná kontrola aktualizuje časovú značku; neúspech zachová predchádzajúci katalóg a časovú značku a zobrazí správu pod vyhľadávacím poľom. Rovnaká časová značka sa zobrazuje v možnosti <strong>Aktualizovať katalóg</strong> v konzolovom menu OCI manager Apps. Vynútená aktualizácia používa <code>POST /api/catalog/refresh</code>, ktorý vyžaduje akciu <strong>Spúšťať skripty a nástroje</strong>."
         },
         {
           "calloutInfo": {
             "title": "Kto môže aktualizovať",
-            "body": "Vynútenie aktualizácie vyžaduje akciu <strong>Spustiť skripty a nástroje</strong>. Profily bez nej, napríklad <strong>Pozorovateľ</strong>, stále vidia posledný čas a či posledná aktualizácia zlyhala, ale nemôžu ju spustiť."
+            "body": "Vynútenie aktualizácie vyžaduje akciu <strong>Spúšťať skripty a nástroje</strong>. Profily bez nej, napríklad <strong>Pozorovateľ</strong>, stále vidia posledný čas a či posledná aktualizácia zlyhala, ale nemôžu ju spustiť."
           }
         }
       ]

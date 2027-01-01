@@ -299,7 +299,7 @@
       "title": "Woher die Liste kommt",
       "blocks": [
         {
-          "p": "Die OCI-Anwendungen stammen aus dem Katalog von OCI manager Apps, der mit ProxMenux installiert wird. Beim Öffnen der Registerkarte prüft der Monitor im Hintergrund, höchstens alle sechs Stunden, ob sich der Katalog auf GitHub geändert hat, und holt die neuen Anwendungen mit ihren Übersetzungen. Die Liste der Community Scripts wird auf dem Host gespeichert und im Hintergrund alle sechs Stunden erneuert, sodass die Registerkarte sie sofort anzeigt, auch ohne Verbindung."
+          "p": "Die OCI-Anwendungen stammen aus dem Katalog von OCI manager Apps, der mit ProxMenux installiert wird. Beim Öffnen der Registerkarte prüft der Monitor im Hintergrund, höchstens alle sechs Stunden, ob sich der Katalog auf GitHub geändert hat, und holt die neuen Anwendungen mit ihren Übersetzungen. Schlägt eine Prüfung fehl, kann die nächste eine Stunde später erfolgen. Die Liste der Community Scripts wird auf dem Host gespeichert und im Hintergrund alle sechs Stunden erneuert, sodass die Registerkarte sie sofort anzeigt, auch ohne Verbindung."
         },
         {
           "p": "Die Texte der ProxMenux-Werkzeuge und der OCI-Anwendungen folgen der Sprache des Monitors. Die Texte der Community Scripts stammen aus deren Projekt und werden auf Englisch angezeigt."
@@ -308,7 +308,7 @@
           "p": "Wenn die Liste nicht geladen werden kann, zeigt die Registerkarte <strong>Der Katalog konnte nicht geladen werden. Versuchen Sie es gleich noch einmal.</strong> mit der Schaltfläche <strong>Erneut versuchen</strong>. Schlägt die Erneuerung der Community Scripts fehl, zeigt die Registerkarte weiter die gespeicherte Liste. Ein Host, der die Liste nie gespeichert hat und keine Verbindung hat, zeigt keine Community Scripts. In beiden Fällen versucht der Monitor den Download erneut, wenn die Liste das nächste Mal geladen wird und fünf Minuten vergangen sind."
         },
         {
-          "p": "Die Einträge des Katalogs und die Sammlungen des Kontos werden über drei Endpoints der Monitor-API gelesen. Für diese Lesezugriffe ist ein Profil erforderlich, das den Bereich <strong>Menux</strong> enthält Eine erzwungene Aktualisierung nutzt <code>POST /api/catalog/refresh</code> und benötigt die Aktion <strong>Skripte und Werkzeuge ausführen</strong>:"
+          "p": "Die Einträge des Katalogs und die Sammlungen des Kontos werden über drei Endpoints der Monitor-API gelesen. Für diese Lesezugriffe ist ein Profil erforderlich, das den Bereich <strong>Menux</strong> enthält:"
         },
         {
           "table": {
@@ -349,7 +349,7 @@
           "p": "Neben der Einstellungsschaltfläche befindet sich eine Aktualisierungsschaltfläche mit zwei Kreispfeilen. Beim Darüberfahren oder Fokussieren werden Datum und Uhrzeit der letzten erfolgreichen Prüfung des OCI-Katalogs in Ortszeit angezeigt, oder dass er noch nicht aktualisiert wurde, sowie ob die letzte Aktualisierung fehlgeschlagen ist. Die Kachel und Liste <strong>Neu in den letzten 30 Tagen</strong> zeigen dieselbe Aktualisierungszeit in Kurzform, zum Beispiel (aktualisiert 01/01/27, 14:23), in Kleinbuchstaben. Die Datumsreihenfolge folgt im Monitor der Browser-Sprache und in der CLI der Systemsprache."
         },
         {
-          "p": "Beim Auswählen wird der Monitor gezwungen, den Katalog auf GitHub zu prüfen, auch wenn die automatische Prüfung alle sechs Stunden noch nicht fällig ist, und beschädigte Dateien im Cache werden bei Bedarf repariert. Das Symbol dreht sich währenddessen und die Schaltfläche ist deaktiviert, bis der Vorgang abgeschlossen ist. Eine erfolgreiche Prüfung aktualisiert den Zeitstempel; bei einem Fehler bleiben der vorherige Katalog und Zeitstempel erhalten und unter dem Suchfeld erscheint eine Meldung. Derselbe Zeitstempel steht in der Option <strong>Katalog aktualisieren</strong> im Konsolenmenü von OCI manager Apps."
+          "p": "Beim Auswählen wird der Monitor gezwungen, den Katalog auf GitHub zu prüfen, auch wenn die automatische Prüfung alle sechs Stunden noch nicht fällig ist, und beschädigte Dateien im Cache werden bei Bedarf repariert. Das Symbol dreht sich währenddessen und die Schaltfläche ist deaktiviert, bis der Vorgang abgeschlossen ist. Eine erfolgreiche Prüfung aktualisiert den Zeitstempel; bei einem Fehler bleiben der vorherige Katalog und Zeitstempel erhalten und unter dem Suchfeld erscheint eine Meldung. Derselbe Zeitstempel steht in der Option <strong>Katalog aktualisieren</strong> im Konsolenmenü von OCI manager Apps. Eine erzwungene Aktualisierung nutzt <code>POST /api/catalog/refresh</code> und benötigt die Aktion <strong>Skripte und Werkzeuge ausführen</strong>."
         },
         {
           "calloutInfo": {

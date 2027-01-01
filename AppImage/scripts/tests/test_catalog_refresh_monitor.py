@@ -28,6 +28,7 @@ class RefreshControlTests(unittest.TestCase):
             mock.patch.object(catalog_tab.lxc_apps, "_OCI_ENGINE_DIR", str(self.engine)),
             mock.patch.object(catalog_tab, "_refresh_processes", []),
             mock.patch.object(catalog_tab, "_news_cache", None),
+            mock.patch.object(catalog_tab, "_product", return_value="pve"),
         )
         for patch in patches:
             patch.start()
@@ -42,6 +43,12 @@ class RefreshControlTests(unittest.TestCase):
         with mock.patch.object(catalog_tab.lxc_apps, "_OCI_ENGINE_DIR", str(self.root / "missing")):
             self.assertEqual(catalog_tab.refresh_catalog_now(),
                              {"started": False, "refreshing": False, "unavailable": True})
+
+    def test_a_backup_server_has_no_catalog_to_refresh(self):
+        with mock.patch.object(catalog_tab, "_product", return_value="pbs"), \
+                mock.patch.object(catalog_tab.subprocess, "Popen") as spawn:
+            self.assertTrue(catalog_tab.refresh_catalog_now()["unavailable"])
+        spawn.assert_not_called()
 
     def test_force_bypasses_the_six_hour_throttle_and_spawns_the_engine_worker(self):
         stamp = self.cache / "monitor-refresh.stamp"
@@ -92,18 +99,18 @@ class RefreshControlTests(unittest.TestCase):
         now = time.time()
         stamp.write_text("stamp")
         result.write_text('{"ok": false}')
-        os.utime(stamp, (now - 301, now - 301))
-        os.utime(result, (now - 300, now - 300))
+        os.utime(stamp, (now - 3601, now - 3601))
+        os.utime(result, (now - 3600, now - 3600))
         process = self.process()
         with mock.patch.object(catalog_tab.subprocess, "Popen", return_value=process) as spawn, \
                 mock.patch.object(catalog_tab.threading, "Thread"):
             self.assertTrue(catalog_tab._refresh_catalog())
         self.assertEqual(spawn.call_count, 1)
-        # A successful result keeps the six-hour throttle, even when older than 5 min.
+        # A successful result keeps the six-hour throttle, even when older than an hour.
         process.poll.return_value = 0
         result.write_text('{"ok": true}')
-        os.utime(stamp, (now - 301, now - 301))
-        os.utime(result, (now - 300, now - 300))
+        os.utime(stamp, (now - 3601, now - 3601))
+        os.utime(result, (now - 3600, now - 3600))
         with mock.patch.object(catalog_tab.subprocess, "Popen") as spawn:
             self.assertFalse(catalog_tab._refresh_catalog())
             spawn.assert_not_called()

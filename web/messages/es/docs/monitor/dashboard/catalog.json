@@ -299,7 +299,7 @@
       "title": "De dónde sale la lista",
       "blocks": [
         {
-          "p": "Las aplicaciones OCI vienen del catálogo de OCI manager Apps instalado con ProxMenux. Al abrir la pestaña, el Monitor comprueba en segundo plano, como mucho cada seis horas, si el catálogo ha cambiado en GitHub, y trae las nuevas aplicaciones con sus traducciones. La lista de Community Scripts se guarda en el host y se renueva en segundo plano cada seis horas, así que la pestaña la muestra al momento, también sin conexión."
+          "p": "Las aplicaciones OCI vienen del catálogo de OCI manager Apps instalado con ProxMenux. Al abrir la pestaña, el Monitor comprueba en segundo plano, como mucho cada seis horas, si el catálogo ha cambiado en GitHub, y trae las nuevas aplicaciones con sus traducciones. Si una comprobación falla, la siguiente puede hacerse una hora después. La lista de Community Scripts se guarda en el host y se renueva en segundo plano cada seis horas, así que la pestaña la muestra al momento, también sin conexión."
         },
         {
           "p": "Los textos de las herramientas de ProxMenux y de las aplicaciones OCI siguen el idioma del Monitor. Los textos de los Community Scripts vienen de su proyecto y se muestran en inglés."
@@ -308,7 +308,7 @@
           "p": "Si la lista no se puede cargar, la pestaña muestra <strong>No se pudo cargar el catálogo. Inténtalo de nuevo en un momento.</strong> con el botón <strong>Reintentar</strong>. Si falla la renovación de los Community Scripts, la pestaña sigue mostrando la lista guardada. Un host que nunca la ha guardado y no tiene conexión no muestra Community Scripts. En ambos casos, el Monitor vuelve a intentar la descarga la próxima vez que se carga la lista, una vez pasados cinco minutos."
         },
         {
-          "p": "Los elementos del catálogo y las colecciones de la cuenta se leen mediante tres endpoints de la API del Monitor. Estas lecturas necesitan un perfil que incluya el área <strong>Menux</strong> Forzar la actualización usa <code>POST /api/catalog/refresh</code>, que necesita la acción <strong>Ejecutar scripts y herramientas</strong>:"
+          "p": "Los elementos del catálogo y las colecciones de la cuenta se leen mediante tres endpoints de la API del Monitor. Estas lecturas necesitan un perfil que incluya el área <strong>Menux</strong>:"
         },
         {
           "table": {
@@ -349,7 +349,7 @@
           "p": "Junto al botón de ajustes hay un botón de actualización con dos flechas circulares. Al pasar el puntero por encima o al enfocarlo se muestra la fecha y hora de la última comprobación correcta del catálogo OCI en hora local, o que aún no se ha actualizado, y si falló la última actualización. El recuadro y la lista <strong>Nuevas en los últimos 30 días</strong> muestran la misma fecha en formato corto, por ejemplo (actualizado 01/01/27, 14:23), en minúsculas. El orden de la fecha sigue el idioma del navegador en el Monitor y el idioma del sistema en la CLI."
         },
         {
-          "p": "Al seleccionarlo se fuerza al Monitor a comprobar el catálogo en GitHub aunque no toque la comprobación automática de seis horas, y repara los archivos en caché si hace falta. El icono gira mientras se ejecuta y el botón queda desactivado hasta que termina. Una comprobación correcta actualiza la fecha; un fallo conserva el catálogo y la fecha anteriores y muestra un mensaje bajo el cuadro de búsqueda. La misma fecha aparece en la opción <strong>Actualizar catálogo</strong> del menú de consola de OCI manager Apps."
+          "p": "Al seleccionarlo se fuerza al Monitor a comprobar el catálogo en GitHub aunque no toque la comprobación automática de seis horas, y repara los archivos en caché si hace falta. El icono gira mientras se ejecuta y el botón queda desactivado hasta que termina. Una comprobación correcta actualiza la fecha; un fallo conserva el catálogo y la fecha anteriores y muestra un mensaje bajo el cuadro de búsqueda. La misma fecha aparece en la opción <strong>Actualizar catálogo</strong> del menú de consola de OCI manager Apps. Forzar la actualización usa <code>POST /api/catalog/refresh</code>, que necesita la acción <strong>Ejecutar scripts y herramientas</strong>."
         },
         {
           "calloutInfo": {

@@ -299,7 +299,7 @@
       "title": "D’où vient la liste",
       "blocks": [
         {
-          "p": "Les applications OCI proviennent du catalogue d’OCI manager Apps installé avec ProxMenux. À l’ouverture de l’onglet, le Monitor vérifie en arrière-plan, au plus toutes les six heures, si le catalogue a changé sur GitHub, et récupère les nouvelles applications avec leurs traductions. La liste des Community Scripts est conservée sur l’hôte et renouvelée en arrière-plan toutes les six heures : l’onglet l’affiche donc immédiatement, même sans connexion."
+          "p": "Les applications OCI proviennent du catalogue d’OCI manager Apps installé avec ProxMenux. À l’ouverture de l’onglet, le Monitor vérifie en arrière-plan, au plus toutes les six heures, si le catalogue a changé sur GitHub, et récupère les nouvelles applications avec leurs traductions. Si une vérification échoue, la suivante peut avoir lieu une heure plus tard. La liste des Community Scripts est conservée sur l’hôte et renouvelée en arrière-plan toutes les six heures : l’onglet l’affiche donc immédiatement, même sans connexion."
         },
         {
           "p": "Les textes des outils ProxMenux et des applications OCI suivent la langue du Monitor. Les textes des Community Scripts proviennent de leur projet et sont affichés en anglais."
@@ -308,7 +308,7 @@
           "p": "Si la liste ne peut pas être chargée, l’onglet affiche <strong>Impossible de charger le catalogue. Réessayez dans un instant.</strong> avec le bouton <strong>Réessayer</strong>. Si le renouvellement des Community Scripts échoue, l’onglet continue d’afficher la liste conservée. Un hôte qui ne l’a jamais conservée et n’a pas de connexion n’affiche pas les Community Scripts. Dans les deux cas, le Monitor retente le téléchargement au prochain chargement de la liste, une fois cinq minutes écoulées."
         },
         {
-          "p": "Les éléments du catalogue et les collections du compte sont lus via trois endpoints de l’API du Monitor. Ces lectures exigent un profil qui inclut la zone <strong>Menux</strong> Forcer une actualisation utilise <code>POST /api/catalog/refresh</code>, qui exige l’action <strong>Exécuter des scripts et outils</strong> :"
+          "p": "Les éléments du catalogue et les collections du compte sont lus via trois endpoints de l’API du Monitor. Ces lectures exigent un profil qui inclut la zone <strong>Menux</strong> :"
         },
         {
           "table": {
@@ -349,12 +349,12 @@
           "p": "À côté du bouton de paramètres se trouve un bouton d’actualisation avec deux flèches circulaires. Au survol ou au focus, il affiche la date et l’heure de la dernière vérification réussie du catalogue OCI en heure locale, ou signale qu’il n’a pas encore été actualisé, ainsi que l’échec éventuel de la dernière actualisation. La tuile et la liste <strong>Nouvelles des 30 derniers jours</strong> affichent la même heure sous forme courte, par exemple (mis à jour 01/01/27, 14:23), en minuscules. L’ordre de la date suit la langue du navigateur dans le Monitor et celle du système dans la CLI."
         },
         {
-          "p": "Le sélectionner force le Monitor à vérifier le catalogue sur GitHub même si la vérification automatique de six heures n’est pas due, et répare les fichiers en cache si nécessaire. L’icône tourne pendant l’opération et le bouton reste désactivé jusqu’à la fin. Une vérification réussie met à jour l’horodatage ; un échec conserve le catalogue et l’horodatage précédents et affiche un message sous le champ de recherche. Le même horodatage apparaît sur l’option <strong>Actualiser le catalogue</strong> du menu console d’OCI manager Apps."
+          "p": "Le sélectionner force le Monitor à vérifier le catalogue sur GitHub même si la vérification automatique de six heures n’est pas due, et répare les fichiers en cache si nécessaire. L’icône tourne pendant l’opération et le bouton reste désactivé jusqu’à la fin. Une vérification réussie met à jour l’horodatage ; un échec conserve le catalogue et l’horodatage précédents et affiche un message sous le champ de recherche. Le même horodatage apparaît sur l’option <strong>Actualiser le catalogue</strong> du menu console d’OCI manager Apps. Forcer une actualisation utilise <code>POST /api/catalog/refresh</code>, qui exige l’action <strong>Exécuter des scripts et des outils</strong>."
         },
         {
           "calloutInfo": {
             "title": "Qui peut actualiser",
-            "body": "Forcer une actualisation exige l’action <strong>Exécuter des scripts et outils</strong>. Les profils qui ne l’ont pas, comme <strong>Observateur</strong>, voient toujours la dernière date et l’échec éventuel, mais ne peuvent pas lancer d’actualisation."
+            "body": "Forcer une actualisation exige l’action <strong>Exécuter des scripts et des outils</strong>. Les profils qui ne l’ont pas, comme <strong>Observateur</strong>, voient toujours la dernière date et l’échec éventuel, mais ne peuvent pas lancer d’actualisation."
           }
         }
       ]

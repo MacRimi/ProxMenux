@@ -299,7 +299,7 @@
       "title": "Da dove arriva l’elenco",
       "blocks": [
         {
-          "p": "Le applicazioni OCI provengono dal catalogo di OCI manager Apps installato con ProxMenux. All’apertura della scheda, il Monitor controlla in background, al massimo ogni sei ore, se il catalogo è cambiato su GitHub, e scarica le nuove applicazioni con le loro traduzioni. L’elenco dei Community Scripts è conservato sull’host e rinnovato in background ogni sei ore, quindi la scheda lo mostra subito, anche senza connessione."
+          "p": "Le applicazioni OCI provengono dal catalogo di OCI manager Apps installato con ProxMenux. All’apertura della scheda, il Monitor controlla in background, al massimo ogni sei ore, se il catalogo è cambiato su GitHub, e scarica le nuove applicazioni con le loro traduzioni. Se un controllo non riesce, il successivo può avvenire un’ora dopo. L’elenco dei Community Scripts è conservato sull’host e rinnovato in background ogni sei ore, quindi la scheda lo mostra subito, anche senza connessione."
         },
         {
           "p": "I testi degli strumenti di ProxMenux e delle applicazioni OCI seguono la lingua del Monitor. I testi dei Community Scripts provengono dal loro progetto e sono mostrati in inglese."
@@ -308,7 +308,7 @@
           "p": "Se l’elenco non può essere caricato, la scheda mostra <strong>Impossibile caricare il catalogo. Riprova tra poco.</strong> con il pulsante <strong>Riprova</strong>. Se il rinnovo dei Community Scripts non riesce, la scheda continua a mostrare l’elenco conservato. Un host che non l’ha mai conservato e non ha connessione non mostra i Community Scripts. In entrambi i casi il Monitor ritenta il download al successivo caricamento dell’elenco, trascorsi cinque minuti."
         },
         {
-          "p": "Gli elementi del catalogo e le collezioni dell’account vengono letti tramite tre endpoint dell’API del Monitor. Queste letture richiedono un profilo che includa l’area <strong>Menux</strong> Forzare un aggiornamento usa <code>POST /api/catalog/refresh</code>, che richiede l’azione <strong>Esegui script e strumenti</strong>:"
+          "p": "Gli elementi del catalogo e le collezioni dell’account vengono letti tramite tre endpoint dell’API del Monitor. Queste letture richiedono un profilo che includa l’area <strong>Menux</strong>:"
         },
         {
           "table": {
@@ -349,12 +349,12 @@
           "p": "Accanto al pulsante delle impostazioni c’è un pulsante di aggiornamento con due frecce circolari. Passandoci sopra o mettendolo a fuoco mostra data e ora dell’ultimo controllo riuscito del catalogo OCI in ora locale, oppure che non è ancora stato aggiornato, e se l’ultimo aggiornamento è fallito. Il riquadro e l’elenco <strong>Nuove negli ultimi 30 giorni</strong> mostrano lo stesso orario in forma breve, per esempio (aggiornato 01/01/27, 14:23), in minuscolo. L’ordine della data segue la lingua del browser nel Monitor e quella di sistema nella CLI."
         },
         {
-          "p": "Selezionandolo si forza il Monitor a controllare il catalogo su GitHub anche quando il controllo automatico di sei ore non è ancora dovuto, e ripara i file in cache se necessario. L’icona ruota durante l’esecuzione e il pulsante resta disabilitato fino alla fine. Un controllo riuscito aggiorna il timestamp; un errore mantiene catalogo e timestamp precedenti e mostra un messaggio sotto la casella di ricerca. Lo stesso timestamp compare nell’opzione <strong>Aggiorna catalogo</strong> del menu console di OCI manager Apps."
+          "p": "Selezionandolo si forza il Monitor a controllare il catalogo su GitHub anche quando il controllo automatico di sei ore non è ancora dovuto, e ripara i file in cache se necessario. L’icona ruota durante l’esecuzione e il pulsante resta disabilitato fino alla fine. Un controllo riuscito aggiorna il timestamp; un errore mantiene catalogo e timestamp precedenti e mostra un messaggio sotto la casella di ricerca. Lo stesso timestamp compare nell’opzione <strong>Aggiorna catalogo</strong> del menu console di OCI manager Apps. Forzare un aggiornamento usa <code>POST /api/catalog/refresh</code>, che richiede l’azione <strong>Eseguire script e strumenti</strong>."
         },
         {
           "calloutInfo": {
             "title": "Chi può aggiornare",
-            "body": "Forzare un aggiornamento richiede l’azione <strong>Esegui script e strumenti</strong>. I profili che non la hanno, come <strong>Osservatore</strong>, vedono comunque l’ultima data e se l’ultimo aggiornamento è fallito, ma non possono avviarne uno."
+            "body": "Forzare un aggiornamento richiede l’azione <strong>Eseguire script e strumenti</strong>. I profili che non la hanno, come <strong>Osservatore</strong>, vedono comunque l’ultima data e se l’ultimo aggiornamento è fallito, ma non possono avviarne uno."
           }
         }
       ]

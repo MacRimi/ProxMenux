@@ -202,7 +202,7 @@ const canRun = (item: CatalogItem, capabilities: Capabilities) =>
   item.kind === "pmx" ? capabilities.admin : capabilities.execute
 const SETTINGS_KEY = "proxmenux-catalog-settings"
 
-type CatalogList = { items: CatalogItem[]; sections: Section[]; catalog?: string; newDays?: number; updatedAt?: string }
+type CatalogList = { items: CatalogItem[]; sections: Section[]; catalog?: string; newDays?: number; updatedAt?: string; refreshable?: boolean }
 const itemsCache = new Map<string, CatalogList>()
 
 // Installation state belongs to this node and session, not to the catalog
@@ -1745,6 +1745,8 @@ export function CatalogTab() {
   const [updatedAt, setUpdatedAt] = useState(itemsCache.get(language)?.updatedAt || "")
   const [refreshing, setRefreshing] = useState(false)
   const [refreshFailed, setRefreshFailed] = useState(false)
+  const [manualFailed, setManualFailed] = useState(false)
+  const [refreshable, setRefreshable] = useState(Boolean(itemsCache.get(language)?.refreshable))
   const waitingManual = useRef(false)
   const [failed, setFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
@@ -1813,6 +1815,7 @@ export function CatalogTab() {
       setSections(list.sections)
       setNewDays(list.newDays || 0)
       setUpdatedAt(list.updatedAt || "")
+      setRefreshable(Boolean(list.refreshable))
       setFailed(false)
       // Re-read an open recipe on replacement, including a cached language
       // change. A removed recipe must not stay available to install.
@@ -1825,13 +1828,17 @@ export function CatalogTab() {
     const timers: ReturnType<typeof setTimeout>[] = []
     let refreshTimer: ReturnType<typeof setTimeout> | undefined
     let requested = 0, applied = 0
+    const followManual = () => {
+      if (refreshTimer) return
+      refreshTimer = setTimeout(() => { refreshTimer = undefined; if (active) void load(true, false) }, 3000)
+    }
     const load = (quiet: boolean, followRefresh = true) => {
       const request = ++requested
       // A quiet check names the catalog already shown, so an unchanged one
       // answers in a few bytes instead of the whole list.
       const known = quiet ? itemsCache.get(language)?.catalog : undefined
       const query = known ? `&known=${encodeURIComponent(known)}` : ""
-      return fetchApi<{ items?: CatalogItem[]; sections?: Section[]; catalog?: string; new_days?: number; updated_at?: string; refreshing?: boolean; refresh_failed?: boolean; unchanged?: boolean }>(`/api/catalog/items?lang=${language}${query}`)
+      return fetchApi<{ items?: CatalogItem[]; sections?: Section[]; catalog?: string; new_days?: number; updated_at?: string; refreshing?: boolean; refresh_failed?: boolean; refreshable?: boolean; unchanged?: boolean }>(`/api/catalog/items?lang=${language}${query}`)
         .then(data => {
           if (!active) return
           // A background refresh keeps its bounded pair of checks. A manual
@@ -1845,13 +1852,18 @@ export function CatalogTab() {
           }
           if (request < applied) return
           if (typeof data.updated_at === "string") setUpdatedAt(data.updated_at)
-          if (typeof data.refreshing === "boolean") setRefreshing(data.refreshing)
           if (typeof data.refresh_failed === "boolean") {
             setRefreshFailed(data.refreshing === true ? false : data.refresh_failed)
           }
-          if (waitingManual.current && data.refreshing === false) waitingManual.current = false
-          if (waitingManual.current && data.refreshing && !refreshTimer) {
-            refreshTimer = setTimeout(() => { refreshTimer = undefined; if (active) void load(true, false) }, 3000)
+          // Only a refresh asked for here holds the button and can report an
+          // error: a background one must not get in the way.
+          if (waitingManual.current) {
+            if (data.refreshing) followManual()
+            else {
+              waitingManual.current = false
+              setRefreshing(false)
+              setManualFailed(data.refresh_failed === true)
+            }
           }
           const previous = itemsCache.get(language)
           if (data.unchanged) {
@@ -1864,12 +1876,17 @@ export function CatalogTab() {
           if (quiet && previous && previous.catalog === data.catalog) return
           const loaded = {
             items: data.items || [], sections: data.sections || [], catalog: data.catalog,
-            newDays: data.new_days || 0, updatedAt: data.updated_at || "",
+            newDays: data.new_days || 0, updatedAt: data.updated_at || "", refreshable: data.refreshable === true,
           }
           itemsCache.set(language, loaded)
           show(loaded)
         })
-        .catch(() => { if (active && !quiet && request > applied) setFailed(true) })
+        .catch(() => {
+          if (!active) return
+          if (!quiet && request > applied) setFailed(true)
+          // One lost answer must not leave the refresh button waiting.
+          if (waitingManual.current) followManual()
+        })
     }
     // Shown at once from memory, the list is still checked quietly: the
     // catalog may have been refreshed from the OCI menu since it was loaded.
@@ -1886,24 +1903,21 @@ export function CatalogTab() {
 
   async function requestRefresh() {
     if (!capabilities.execute || refreshing) return
-    setRefreshFailed(false)
-    waitingManual.current = true
+    setManualFailed(false)
     setRefreshing(true)
     try {
       const result = await fetchApi<{ started?: boolean; refreshing?: boolean }>("/api/catalog/refresh", { method: "POST" })
       if (!result.started && !result.refreshing) {
-        waitingManual.current = false
         setRefreshing(false)
-        setRefreshFailed(true)
+        setManualFailed(true)
         return
       }
-      setRefreshing(Boolean(result.refreshing))
     } catch {
-      waitingManual.current = false
       setRefreshing(false)
-      setRefreshFailed(true)
+      setManualFailed(true)
       return
     }
+    waitingManual.current = true
     setAttempt(n => n + 1)
   }
 
@@ -2279,17 +2293,17 @@ export function CatalogTab() {
             className="w-full rounded-xl border border-border bg-card py-3.5 pl-12 pr-4 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
         </div>
-        <div className="group relative flex-shrink-0">
+        {refreshable && <div className="group relative flex-shrink-0">
           <button type="button" onClick={() => { void requestRefresh() }} disabled={refreshing}
-            aria-disabled={!capabilities.execute} aria-label={refreshTooltip}
+            aria-disabled={!capabilities.execute} aria-label={refreshing ? refreshTooltip : `${t("catalog.refreshCatalog")}. ${refreshTooltip}`}
             className={`h-[54px] w-[54px] flex-shrink-0 rounded-xl border border-border grid place-items-center bg-card hover:bg-muted ${refreshing ? "cursor-wait" : ""} ${!capabilities.execute ? "cursor-not-allowed opacity-60 hover:bg-card" : ""}`}>
             <RefreshCw className={`h-5 w-5 ${refreshing ? "animate-spin" : ""}`} />
           </button>
           <span role="tooltip"
-            className="pointer-events-none absolute right-0 top-[62px] z-30 hidden whitespace-nowrap rounded-lg border border-border bg-card px-3 py-2 text-xs text-foreground shadow-lg group-hover:block group-focus-within:block">
+            className="pointer-events-none absolute right-0 top-[62px] z-30 hidden w-max max-w-[min(20rem,calc(100vw-7rem))] rounded-lg border border-border bg-card px-3 py-2 text-xs text-foreground shadow-lg group-hover:block group-focus-within:block">
             {refreshTooltip}
           </span>
-        </div>
+        </div>}
         <button type="button" onClick={() => setShowSettings(s => !s)} aria-expanded={showSettings} aria-label={t("catalog.settings")} title={t("catalog.settings")}
           className={`h-[54px] w-[54px] flex-shrink-0 rounded-xl border border-border grid place-items-center hover:bg-muted ${showSettings ? "bg-muted" : "bg-card"}`}>
           <Settings2 className="h-5 w-5" />
@@ -2330,7 +2344,7 @@ export function CatalogTab() {
         )}
       </div>
 
-      {refreshFailed && (
+      {manualFailed && (
         <p role="alert" className="m-0 text-sm text-red-500">{t("catalog.refreshFailed")}</p>
       )}
       {!items && !failed && (
@@ -2384,7 +2398,7 @@ export function CatalogTab() {
             <div className="grid gap-3 grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {newDays > 0 && (
                 <Tile className="h-full" icon="__new" label={t("catalog.newApps", { days: newDays })}
-                  hint={newApps.length ? [t("catalog.itemsCount", { count: newApps.length }), updatedHint].filter(Boolean).join(" · ") : t("catalog.noNewApps")}
+                  hint={[newApps.length ? t("catalog.itemsCount", { count: newApps.length }) : t("catalog.noNewApps"), updatedHint].filter(Boolean).join(" · ")}
                   onClick={() => setView({ type: "new" })} />
               )}
               {queue && queue.entries.length > 0 && (

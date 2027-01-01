@@ -72,7 +72,7 @@ Catalog refresh button tooltip and beside the new-applications counter as
 in the same short local format. The Monitor's refresh button starts the same
 worker with `--force` (bypassing the six-hour throttle and conditional check);
 a forced request queues behind an automatic or CLI worker and is not queued
-twice. A failed automatic check retries after five minutes instead of waiting
+twice. A failed automatic check retries after one hour instead of waiting
 the full six hours.
 
 Downloaded recipes are also checked against the top-level `installer_profile`

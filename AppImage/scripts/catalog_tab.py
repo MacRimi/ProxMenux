@@ -977,7 +977,7 @@ def _runs_here(entry: dict, product: str) -> bool:
 # The refresh button forces the same worker, bypassing the throttle and the
 # conditional check, while the engine lock keeps publication serialized.
 _REFRESH_EVERY = 6 * 3600
-_REFRESH_RETRY_AFTER_FAILURE = 5 * 60
+_REFRESH_RETRY_AFTER_FAILURE = 3600
 _FORCE_START_GRACE = 5
 _FORCE_MARKER = "monitor-force.pending"
 _REFRESH_LOCK = "refresh.lock"
@@ -1041,8 +1041,8 @@ def _refresh_throttled(engine: str, stamp: str) -> bool:
         return False
     if age >= _REFRESH_EVERY:
         return False
-    # A failed automatic refresh can retry after a short delay instead of
-    # waiting the full six hours; successful ones keep the six-hour cadence.
+    # A failed automatic refresh is retried after an hour instead of six: an
+    # older engine fails every time, and each try spends GitHub requests.
     return not (_last_refresh_failed(engine, stamp) and age >= _REFRESH_RETRY_AFTER_FAILURE)
 
 
@@ -1129,7 +1129,7 @@ def _refresh_catalog(force: bool = False) -> bool:
 def refresh_catalog_now() -> dict:
     """Force a refresh for the Monitor button, reusing the engine worker."""
     engine = lxc_apps._OCI_ENGINE_DIR
-    if not os.path.isdir(os.path.join(engine, "src")):
+    if _product() != "pve" or not os.path.isdir(os.path.join(engine, "src")):
         return {"started": False, "refreshing": False, "unavailable": True}
     started = _refresh_catalog(force=True)
     refreshing = started or _refresh_running()
@@ -1161,10 +1161,21 @@ else:
 dates = catalog_news.dates(root, index['applications'])
 result = {'days': catalog_news.WINDOW_DAYS, 'dates': dates}
 try:
-    from proxmenux_oci.catalog_refresh import refresh_status
-    value = refresh_status(root)
-    result['updated_at'] = value.get('updated_at', '')
-    result['refresh'] = {k: value.get(k) for k in ('ok', 'error', 'finished_at')}
+    from proxmenux_oci import catalog_refresh as refresh
+    if hasattr(refresh, 'refresh_status'):
+        value = refresh.refresh_status(root)
+        result['updated_at'] = value.get('updated_at', '')
+        result['refresh'] = {k: value.get(k) for k in ('ok', 'error', 'finished_at')}
+    else:
+        # An engine older than this rule keeps the same files.
+        from datetime import datetime, timezone
+        cache, channel = refresh.cache_root(root), refresh.channel_for(root)
+        last = refresh.read_json(cache / f'{channel}-result.json') or {}
+        result['refresh'] = {'ok': last.get('ok')}
+        pointer = cache / f'{channel}-current.json'
+        if pointer.is_file():
+            when = datetime.fromtimestamp(pointer.stat().st_mtime, timezone.utc)
+            result['updated_at'] = when.isoformat(timespec='seconds').replace('+00:00', 'Z')
 except Exception:
     pass
 print(json.dumps(result))
@@ -1268,6 +1279,7 @@ def list_items(language: str = "en", known: str | None = None) -> dict:
     return {"items": items, "sections": pmx + cs, "new_days": news["days"],
             "updated_at": news.get("updated_at") or "",
             "refresh_failed": refresh.get("ok") is False,
+            "refreshable": os.path.isdir(os.path.join(lxc_apps._OCI_ENGINE_DIR, "src")),
             "catalog": os.path.basename(lxc_apps.oci_catalog_dir()), "refreshing": refreshing}
 
 

@@ -285,7 +285,7 @@
       "title": "Where the list comes from",
       "blocks": [
         {
-          "p": "The OCI applications come from the catalog of OCI manager Apps installed with ProxMenux. When the tab is opened, the Monitor checks in the background, at most every six hours, whether the catalog has changed on GitHub, and brings the new applications with their translations. The list of Community Scripts is kept on the host and renewed in the background every six hours, so the tab shows it at once, also without a connection."
+          "p": "The OCI applications come from the catalog of OCI manager Apps installed with ProxMenux. When the tab is opened, the Monitor checks in the background, at most every six hours, whether the catalog has changed on GitHub, and brings the new applications with their translations. If a check fails, the next one can run an hour later. The list of Community Scripts is kept on the host and renewed in the background every six hours, so the tab shows it at once, also without a connection."
         },
         {
           "p": "The texts of the ProxMenux tools and the OCI applications follow the language of the Monitor. The texts of the Community Scripts come from their project and are shown in English."
@@ -294,7 +294,7 @@
           "p": "When the list cannot be loaded, the tab shows <strong>The catalog could not be loaded. Try again in a moment.</strong> with a <strong>Retry</strong> button. When the renewal of the Community Scripts fails, the tab keeps showing the saved list. A host that has never saved it and has no connection shows no Community Scripts. In both cases the Monitor tries the download again the next time the list is loaded, once five minutes have passed."
         },
         {
-          "p": "The catalog items and account collections are read through three endpoints of the Monitor API. These reads need a profile that includes the <strong>Menux</strong> area Forcing a refresh uses <code>POST /api/catalog/refresh</code>, which needs the action <strong>Run scripts and tools</strong>:"
+          "p": "The catalog items and account collections are read through three endpoints of the Monitor API. These reads need a profile that includes the <strong>Menux</strong> area:"
         },
         {
           "table": {
@@ -331,7 +331,7 @@
           "p": "Next to the settings button is a refresh button with two circular arrows. Hovering over it or focusing it shows the date and time of the last successful OCI catalog check in local time, or that it has not been updated yet, and whether the latest refresh failed. The <strong>New in the last 30 days</strong> tile and list show the same update time in short form, for example (updated 01/01/27, 14:23), in lowercase. The date order follows the browser locale in the Monitor and the system locale in the CLI."
         },
         {
-          "p": "Selecting it forces the Monitor to check the catalog on GitHub even when the six-hour automatic check is not due, and repairs cached files when needed. The icon spins while it runs and the button is disabled until it finishes. A successful check updates the timestamp; a failure keeps the previous catalog and timestamp and shows a message below the search box. The same timestamp appears on the <strong>Refresh catalog</strong> option of the OCI manager Apps console menu."
+          "p": "Selecting it forces the Monitor to check the catalog on GitHub even when the six-hour automatic check is not due, and repairs cached files when needed. The icon spins while it runs and the button is disabled until it finishes. A successful check updates the timestamp; a failure keeps the previous catalog and timestamp and shows a message below the search box. The same timestamp appears on the <strong>Refresh catalog</strong> option of the OCI manager Apps console menu. Forcing a refresh uses <code>POST /api/catalog/refresh</code>, which needs the action <strong>Run scripts and tools</strong>."
         },
         {
           "calloutInfo": {
