@@ -272,7 +272,7 @@ test('the sheet takes verification from the loaded recipe, including a withdrawa
   }
 })
 
-function catalogFixture(replies, itemsCache = new Map(), current = null) {
+function catalogFixture(replies, itemsCache = new Map(), current = null, waitingManual = { current: false }) {
   const tree = ts.createSourceFile(filename, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
   const tab = tree.statements.find(node => ts.isFunctionDeclaration(node) && node.name.text === 'CatalogTab')
   const effect = tab.body.statements.find(node => ts.isExpressionStatement(node)
@@ -287,6 +287,12 @@ function catalogFixture(replies, itemsCache = new Map(), current = null) {
     setItems: value => { state.items = value },
     setOpen: update => { state.current = update(state.current) },
     setFailed: value => { state.failed = value },
+    setUpdatedAt: value => { state.updatedAt = value },
+    setRefreshing: value => { state.refreshing = value },
+    setRefreshFailed: value => { state.refreshedFailed = value },
+    setManualFailed: value => { state.manualFailed = value },
+    setRefreshable: value => { state.refreshable = value },
+    waitingManual,
     setSections() {}, setNewDays() {}, followIconThemes() {},
     document: { visibilityState: 'visible', addEventListener(_, fn) { visible = fn }, removeEventListener() {} },
     setTimeout(fn, delay) {
@@ -303,6 +309,40 @@ function catalogFixture(replies, itemsCache = new Map(), current = null) {
   load('es')
   return { state, timers, calls, load, visible: () => visible(), cleanup: () => cleanup() }
 }
+
+test('a background refresh that fails neither holds the button nor reports an error', async () => {
+  const { state, cleanup } = catalogFixture([
+    { catalog: 'old', items: [labItem], refreshing: true, refresh_failed: true, refreshable: true },
+  ])
+  await flush()
+  assert.equal(state.refreshing, undefined)
+  assert.equal(state.manualFailed, undefined)
+  assert.equal(state.refreshable, true)
+  cleanup()
+})
+
+test('a manual refresh is followed through a lost answer until it ends', async () => {
+  const itemsCache = new Map([['es', { items: [labItem], sections: [], catalog: 'old' }]])
+  const waiting = { current: true }
+  const { state, timers, cleanup } = catalogFixture([
+    { unchanged: true, refreshing: true, catalog: 'old' },
+    { then: (_, lost) => lost(new Error('offline')) },
+    { unchanged: true, refreshing: false, refresh_failed: true, catalog: 'old' },
+  ], itemsCache, null, waiting)
+  const next = async () => {
+    await flush()
+    assert.deepEqual([...timers.values()], [3000])
+    await [...timers.keys()][0]()
+  }
+  await next()
+  await next()
+  await flush()
+  assert.equal(timers.size, 0)
+  assert.equal(waiting.current, false)
+  assert.equal(state.refreshing, false)
+  assert.equal(state.manualFailed, true)
+  cleanup()
+})
 
 test('warm catalog schedules bounded checks even if the worker has only just started', async () => {
   const itemsCache = new Map([['es', { items: [labItem], sections: [], catalog: 'old' }]])
@@ -358,7 +398,7 @@ test('a visibility check can finish the first PBS load without a catalog revisio
 
 test('a successful visibility check clears a failed initial request', async () => {
   const { state, visible, cleanup } = catalogFixture([
-    Promise.reject(new Error('offline')), { items: [labItem], catalog: 'new' },
+    { then: (_, lost) => lost(new Error('offline')) }, { items: [labItem], catalog: 'new' },
   ])
   await flush()
   assert.equal(state.failed, true)

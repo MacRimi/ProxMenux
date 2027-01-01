@@ -63,6 +63,18 @@ application already present counts only by its `added` date, so a new
 installation does not list its whole catalog. The Monitor's Catalog tab reads
 the same dates from the engine.
 
+Each successful catalog check records `updated_at` in `CHANNEL-current.json` (UTC,
+ISO-8601), including a conditional check that found no new revision or a 304
+answer. A failed worker leaves it untouched and records `ok`/`error` plus
+`finished_at` in `CHANNEL-result.json`. The Monitor shows this timestamp on the
+Catalog refresh button tooltip and beside the new-applications counter as
+`(updated DD/MM/YY, HH:MM)`. The CLI shows it on its **Refresh catalog** entry
+in the same short local format. The Monitor's refresh button starts the same
+worker with `--force` (bypassing the six-hour throttle and conditional check);
+a forced request queues behind an automatic or CLI worker and is not queued
+twice. A failed automatic check retries after one hour instead of waiting
+the full six hours.
+
 Downloaded recipes are also checked against the top-level `installer_profile`
 keys used by the engine's bundled apps, curated recipes and overlays. A new app
 using an unknown key is silently excluded; an existing app retains its previous

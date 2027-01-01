@@ -8,6 +8,7 @@ as the menu.
 from __future__ import annotations
 
 import copy
+import fcntl
 from functools import lru_cache
 import html
 import json
@@ -973,49 +974,176 @@ def _runs_here(entry: dict, product: str) -> bool:
 # The tab refreshes the OCI catalog the way the OCI menu does: the engine's
 # own worker runs on its own, at most once every six hours, and the tab keeps
 # showing the current catalog meanwhile. A newer catalog replaces it quietly.
+# The refresh button forces the same worker, bypassing the throttle and the
+# conditional check, while the engine lock keeps publication serialized.
 _REFRESH_EVERY = 6 * 3600
-_refresh_lock = threading.Lock()
-_refresh_process = None
+_REFRESH_RETRY_AFTER_FAILURE = 3600
+_FORCE_START_GRACE = 5
+_FORCE_MARKER = "monitor-force.pending"
+_REFRESH_LOCK = "refresh.lock"
+_refresh_lock = threading.RLock()
+_refresh_processes: list[tuple[subprocess.Popen, bool]] = []
 _REFRESH_CODE = ("import sys; from pathlib import Path; sys.path.insert(0, sys.argv[1] + '/src'); "
                  "from proxmenux_oci import catalog_refresh as c; "
-                 "root = Path(sys.argv[1]); c.worker(root, c.channel_for(root))")
+                 "root = Path(sys.argv[1]); c.worker(root, c.channel_for(root), sys.argv[2] == '1')")
 
 
-def _refresh_catalog() -> bool:
-    """Start a refresh when due. Every tab that arrives while it runs
-    needs to check for the result, even if another tab started it."""
-    global _refresh_process
+def _refresh_cache(engine: str) -> str:
+    return os.path.join(os.path.dirname(engine), "catalog-cache")
+
+
+def _reap_refresh_process(process, marker: str | None = None) -> None:
+    process.wait()
+    if marker:
+        try:
+            os.unlink(marker)
+        except OSError:
+            pass
+
+
+def _forced_refresh_pending(engine: str) -> bool:
+    """Whether a forced worker was already queued or is still running, even
+    across a Monitor restart. A stale marker is removed once the lock is free."""
+    marker = os.path.join(_refresh_cache(engine), _FORCE_MARKER)
+    try:
+        age = time.time() - os.path.getmtime(marker)
+    except OSError:
+        return False
+    if age < _FORCE_START_GRACE or _refresh_lock_busy(engine):
+        return True
+    try:
+        os.unlink(marker)
+    except OSError:
+        pass
+    return False
+
+
+def _last_refresh_failed(engine: str, stamp: str) -> bool:
+    cache = _refresh_cache(engine)
+    try:
+        stamp_time = os.path.getmtime(stamp)
+        results = [os.path.join(cache, name) for name in os.listdir(cache)
+                   if name.endswith("-result.json")]
+        if not results:
+            return False
+        newest = max(results, key=os.path.getmtime)
+        if os.path.getmtime(newest) < stamp_time:
+            return False
+        return (_read_json(newest) or {}).get("ok") is False
+    except OSError:
+        return False
+
+
+def _refresh_throttled(engine: str, stamp: str) -> bool:
+    try:
+        age = time.time() - os.path.getmtime(stamp)
+    except OSError:
+        return False
+    if age >= _REFRESH_EVERY:
+        return False
+    # A failed automatic refresh is retried after an hour instead of six: an
+    # older engine fails every time, and each try spends GitHub requests.
+    return not (_last_refresh_failed(engine, stamp) and age >= _REFRESH_RETRY_AFTER_FAILURE)
+
+
+def _prune_refresh_processes() -> None:
+    global _refresh_processes
+    _refresh_processes = [(process, forced) for process, forced in _refresh_processes
+                          if process.poll() is None]
+
+
+def _refresh_lock_busy(engine: str) -> bool:
+    lock_path = os.path.join(_refresh_cache(engine), _REFRESH_LOCK)
+    if not os.path.exists(lock_path):
+        return False
+    try:
+        with open(lock_path, "a") as lock:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                return True
+            fcntl.flock(lock, fcntl.LOCK_UN)
+    except OSError:
+        pass
+    return False
+
+
+def _refresh_running() -> bool:
     engine = lxc_apps._OCI_ENGINE_DIR
     if not os.path.isdir(os.path.join(engine, "src")):
         return False
-    # The engine keeps its catalog cache beside it; the mark lives there too.
-    stamp = os.path.join(os.path.dirname(engine), "catalog-cache", "monitor-refresh.stamp")
     with _refresh_lock:
-        if _refresh_process is not None and _refresh_process.poll() is None:
+        _prune_refresh_processes()
+        if _refresh_processes:
             return True
-        try:
-            if time.time() - os.path.getmtime(stamp) < _REFRESH_EVERY:
+        if _forced_refresh_pending(engine):
+            return True
+    return _refresh_lock_busy(engine)
+
+
+def _refresh_catalog(force: bool = False) -> bool:
+    """Start a catalog refresh when needed, or say one is already running so
+    every tab follows its result. A forced refresh bypasses the throttle and
+    queues behind an automatic or CLI worker; it is not queued twice."""
+    engine = lxc_apps._OCI_ENGINE_DIR
+    if not os.path.isdir(os.path.join(engine, "src")):
+        return False
+    # The engine keeps its catalog cache beside it; the marks live there too.
+    stamp = os.path.join(_refresh_cache(engine), "monitor-refresh.stamp")
+    marker = os.path.join(_refresh_cache(engine), _FORCE_MARKER)
+    with _refresh_lock:
+        _prune_refresh_processes()
+        running = bool(_refresh_processes) or _refresh_lock_busy(engine)
+        if force:
+            if any(forced for _, forced in _refresh_processes) or _forced_refresh_pending(engine):
                 return False
-        except OSError:
-            pass
+        elif running:
+            return True
+        elif _refresh_throttled(engine, stamp):
+            return False
         try:
             os.makedirs(os.path.dirname(stamp), exist_ok=True)
             with open(stamp, "w", encoding="utf-8") as handle:
                 handle.write(str(int(time.time())))
-            process = subprocess.Popen([sys.executable, "-c", _REFRESH_CODE, engine],
-                                       stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                                       stderr=subprocess.DEVNULL, start_new_session=True)
-            _refresh_process = process
+            if force:
+                with open(marker, "w", encoding="utf-8") as handle:
+                    handle.write(str(int(time.time())))
+            process = subprocess.Popen(
+                [sys.executable, "-c", _REFRESH_CODE, engine, "1" if force else "0"],
+                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL, start_new_session=True)
+            _refresh_processes.append((process, force))
         except OSError:
+            if force:
+                try:
+                    os.unlink(marker)
+                except OSError:
+                    pass
             return False
     # Reaped when it ends, so no finished worker is left behind.
-    threading.Thread(target=process.wait, daemon=True).start()
+    threading.Thread(target=_reap_refresh_process,
+                     args=(process, marker if force else None), daemon=True).start()
     return True
+
+
+def refresh_catalog_now() -> dict:
+    """Force a refresh for the Monitor button, reusing the engine worker."""
+    engine = lxc_apps._OCI_ENGINE_DIR
+    if _product() != "pve" or not os.path.isdir(os.path.join(engine, "src")):
+        return {"started": False, "refreshing": False, "unavailable": True}
+    started = _refresh_catalog(force=True)
+    refreshing = started or _refresh_running()
+    if started:
+        return {"started": True, "refreshing": True}
+    if refreshing:
+        return {"started": False, "refreshing": True}
+    return {"started": False, "refreshing": False, "error": "spawn_failed"}
 
 
 # Which OCI applications are new is the engine's rule, the same the OCI menu
 # shows: the later of the day an application was added to the catalog and the
-# day this host first had it, for the days the engine says.
+# day this host first had it, for the days the engine says. The same answer
+# carries the last successful check and the result of the latest worker.
 _NEWS_CODE = """import inspect, json, sys
 from pathlib import Path
 sys.path.insert(0, sys.argv[1] + '/src')
@@ -1031,21 +1159,51 @@ else:
     # v1.3.0 may sync over the network when loading a missing local file.
     index = json.loads((snapshot / 'index.json').read_text(encoding='utf-8'))
 dates = catalog_news.dates(root, index['applications'])
-print(json.dumps({'days': catalog_news.WINDOW_DAYS, 'dates': dates}))
+result = {'days': catalog_news.WINDOW_DAYS, 'dates': dates}
+try:
+    from proxmenux_oci import catalog_refresh as refresh
+    if hasattr(refresh, 'refresh_status'):
+        value = refresh.refresh_status(root)
+        result['updated_at'] = value.get('updated_at', '')
+        result['refresh'] = {k: value.get(k) for k in ('ok', 'error', 'finished_at')}
+    else:
+        # An engine older than this rule keeps the same files.
+        from datetime import datetime, timezone
+        cache, channel = refresh.cache_root(root), refresh.channel_for(root)
+        last = refresh.read_json(cache / f'{channel}-result.json') or {}
+        result['refresh'] = {'ok': last.get('ok')}
+        pointer = cache / f'{channel}-current.json'
+        if pointer.is_file():
+            when = datetime.fromtimestamp(pointer.stat().st_mtime, timezone.utc)
+            result['updated_at'] = when.isoformat(timespec='seconds').replace('+00:00', 'Z')
+except Exception:
+    pass
+print(json.dumps(result))
 """
 _news_cache: tuple | None = None
 
 
+def _catalog_cache_stamp() -> int:
+    cache = _refresh_cache(lxc_apps._OCI_ENGINE_DIR)
+    try:
+        return max((os.stat(os.path.join(cache, name)).st_mtime_ns
+                    for name in os.listdir(cache)
+                    if name.endswith(("-current.json", "-result.json"))), default=0)
+    except OSError:
+        return 0
+
+
 def _news() -> dict:
-    """{"days": window, "dates": {id: day}}; no window when the engine cannot
-    say, as an engine older than this rule."""
+    """The new applications, the last successful update and the latest worker
+    result; no window when the engine cannot say, as an older engine."""
     global _news_cache
-    key = (lxc_apps.oci_catalog_dir(), time.strftime("%Y-%m-%d"))
+    key = (lxc_apps.oci_catalog_dir(), time.strftime("%Y-%m-%d"), _catalog_cache_stamp())
     if _news_cache and _news_cache[0] == key:
         return _news_cache[1]
     engine = lxc_apps._OCI_ENGINE_DIR
+    empty = {"days": 0, "dates": {}}
     if not os.path.isfile(os.path.join(engine, "src", "proxmenux_oci", "catalog_news.py")):
-        return {"days": 0, "dates": {}}
+        return empty
     try:
         result = subprocess.run([sys.executable, "-c", _NEWS_CODE, engine, key[0]],
                                 capture_output=True, text=True, timeout=30)
@@ -1054,9 +1212,19 @@ def _news() -> dict:
         answer = {}
     if not (isinstance(answer, dict) and isinstance(answer.get("days"), int)
             and isinstance(answer.get("dates"), dict)):
-        return {"days": 0, "dates": {}}
-    _news_cache = (key, answer)
-    return answer
+        return empty
+    normalized = {"days": answer["days"], "dates": answer["dates"]}
+    if "updated_at" in answer or "refresh" in answer:
+        updated = answer.get("updated_at")
+        refresh = answer.get("refresh") if isinstance(answer.get("refresh"), dict) else {}
+        normalized["updated_at"] = updated if isinstance(updated, str) else ""
+        normalized["refresh"] = {
+            "ok": refresh.get("ok") if isinstance(refresh.get("ok"), bool) else None,
+            "error": refresh.get("error") if isinstance(refresh.get("error"), str) else "",
+            "finished_at": refresh.get("finished_at") if isinstance(refresh.get("finished_at"), str) else "",
+        }
+    _news_cache = (key, normalized)
+    return normalized
 
 
 @lxc_apps.oci_catalog_snapshot()
@@ -1071,7 +1239,12 @@ def list_items(language: str = "en", known: str | None = None) -> dict:
     # taking the snapshot so the browser still follows up in that case.
     refreshing = _refresh_catalog() if product == "pve" else False
     if known and product == "pve" and known == os.path.basename(lxc_apps.oci_catalog_dir()):
-        return {"catalog": known, "unchanged": True, "refreshing": refreshing}
+        news = _news()
+        refresh = news.get("refresh") if isinstance(news.get("refresh"), dict) else {}
+        return {"catalog": known, "unchanged": True, "new_days": news["days"],
+                "updated_at": news.get("updated_at") or "",
+                "refresh_failed": refresh.get("ok") is False,
+                "refreshing": refreshing}
     architecture = _host_architecture()
     scripts = [_script_item(e) for e in _script_entries().values() if _runs_here(e, product)]
     scripts = [i for i in scripts if _for_this_architecture(i["architectures"], architecture)]
@@ -1102,7 +1275,11 @@ def list_items(language: str = "en", known: str | None = None) -> dict:
     # The same application keeps one category in every source: that of its
     # OCI image. An installed script keeps the one Community Scripts gives it.
     items = [_as_same_app(item) for item in oci + scripts + options]
+    refresh = news.get("refresh") if isinstance(news.get("refresh"), dict) else {}
     return {"items": items, "sections": pmx + cs, "new_days": news["days"],
+            "updated_at": news.get("updated_at") or "",
+            "refresh_failed": refresh.get("ok") is False,
+            "refreshable": os.path.isdir(os.path.join(lxc_apps._OCI_ENGINE_DIR, "src")),
             "catalog": os.path.basename(lxc_apps.oci_catalog_dir()), "refreshing": refreshing}
 
 

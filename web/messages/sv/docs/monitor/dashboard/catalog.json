@@ -183,7 +183,7 @@
           "p": "Sökrutan hittar program och verktyg efter början av varje ord i namnet, utan hänsyn till accenter eller skiftläge, och även efter utgivare, till exempel <code>official</code> eller <code>linuxserver</code>. Resultaten delas upp i <strong>Appar</strong> och <strong>Verktyg</strong>, med ProxMenux-objekten först, sedan OCI-programmen och därefter Community Scripts."
         },
         {
-          "p": "Knappen bredvid sökrutan öppnar <strong>Kataloginställningar</strong>. De sparas i webbläsaren, så varje webbläsare har sina egna:"
+          "p": "Inställningsknappen bredvid sökrutan öppnar <strong>Kataloginställningar</strong>. De sparas i webbläsaren, så varje webbläsare har sina egna:"
         },
         {
           "table": {
@@ -299,7 +299,7 @@
       "title": "Var listan kommer ifrån",
       "blocks": [
         {
-          "p": "OCI-programmen kommer från katalogen i OCI manager Apps som installeras med ProxMenux. När fliken öppnas kontrollerar Monitor i bakgrunden, högst var sjätte timme, om katalogen har ändrats på GitHub och hämtar de nya programmen med deras översättningar. Listan över Community Scripts sparas på värden och förnyas i bakgrunden var sjätte timme, så fliken visar den direkt, även utan anslutning."
+          "p": "OCI-programmen kommer från katalogen i OCI manager Apps som installeras med ProxMenux. När fliken öppnas kontrollerar Monitor i bakgrunden, högst var sjätte timme, om katalogen har ändrats på GitHub och hämtar de nya programmen med deras översättningar. Om en kontroll misslyckas kan nästa göras en timme senare. Listan över Community Scripts sparas på värden och förnyas i bakgrunden var sjätte timme, så fliken visar den direkt, även utan anslutning."
         },
         {
           "p": "Texterna för ProxMenux-verktygen och OCI-programmen följer språket i Monitor. Texterna för Community Scripts kommer från deras projekt och visas på engelska."
@@ -338,6 +338,24 @@
         },
         {
           "p": "Ändringar av samlingar använder fyra ytterligare API-åtgärder: <code>POST /api/catalog/collections</code> för att skapa en samling, <code>PATCH /api/catalog/collections/&lt;id&gt;</code> för att byta namn på den, <code>DELETE /api/catalog/collections/&lt;id&gt;</code> för att ta bort den och <code>PUT /api/catalog/collections/&lt;id&gt;/items</code> för att lägga till eller ta bort ett objekt. De använder sessionens own-state/SELF-behörighet och kräver ett omfång som tillåter skrivning; området <strong>Menux</strong> krävs inte för dessa skrivningar och skrivskyddade omfång kan inte använda dem."
+        }
+      ]
+    },
+    {
+      "id": "refresh",
+      "title": "Uppdatera OCI-katalogen",
+      "blocks": [
+        {
+          "p": "Bredvid inställningsknappen finns en uppdateringsknapp med två cirkelformade pilar. När du för muspekaren över den eller fokuserar den visas datum och tid för den senaste lyckade kontrollen av OCI-katalogen i lokal tid, eller att den ännu inte har uppdaterats, samt om den senaste uppdateringen misslyckades. Panelen och listan <strong>Nya de senaste 30 dagarna</strong> visar samma uppdateringstid i kort form, till exempel (uppdaterad 01/01/27, 14:23), med gemener. Datumordningen följer webbläsarens språk i Monitor och systemets språk i CLI."
+        },
+        {
+          "p": "Om du väljer den tvingar Monitor att kontrollera katalogen på GitHub även när den automatiska kontrollen var sjätte timme inte är dags, och reparerar cachade filer vid behov. Ikonen snurrar medan den körs och knappen är inaktiverad tills den är klar. En lyckad kontroll uppdaterar tidsstämpeln; ett fel behåller föregående katalog och tidsstämpel och visar ett meddelande under sökrutan. Samma tidsstämpel visas på alternativet <strong>Uppdatera katalogen</strong> i konsolmenyn för OCI manager Apps. En påtvingad uppdatering använder <code>POST /api/catalog/refresh</code>, som kräver åtgärden <strong>Köra skript och verktyg</strong>."
+        },
+        {
+          "calloutInfo": {
+            "title": "Vem som kan uppdatera",
+            "body": "En påtvingad uppdatering kräver åtgärden <strong>Köra skript och verktyg</strong>. Profiler utan den, som <strong>Observatör</strong>, kan fortfarande se senaste uppdateringstid och om den senaste uppdateringen misslyckades, men kan inte starta en uppdatering."
+          }
         }
       ]
     },

@@ -243,6 +243,7 @@ _ACTION = {
     # Monitor without accounts keeps them for its one local owner. A
     # read_only token only reads them.
     "/api/catalog/collections": SELF,
+    "/api/catalog/refresh": "execute",
     # Scripts and tools.
     "/api/storage/cleanup/": "admin",
     "/api/storage/analysis/": "admin",

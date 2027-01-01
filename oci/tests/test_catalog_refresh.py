@@ -427,6 +427,54 @@ class CatalogRefreshTests(unittest.TestCase):
             with self.subTest(name=name), self.assertRaises(ValueError):
                 refresh.catalog_path(name)
 
+    def test_successful_checks_record_updated_at_and_failures_keep_it(self):
+        with patch.object(refresh, "utc_now", return_value="2026-01-01T10:00:00Z"):
+            self.assertTrue(self.sync())
+        pointer = refresh.cache_root(self.root) / "main-current.json"
+        self.assertEqual(json.loads(pointer.read_text())["updated_at"], "2026-01-01T10:00:00Z")
+
+        # A conditional check that found no new revision still refreshed the catalog.
+        with patch.object(refresh, "utc_now", return_value="2026-01-01T10:05:00Z"):
+            self.assertFalse(self.sync())
+        self.assertEqual(json.loads(pointer.read_text())["updated_at"], "2026-01-01T10:05:00Z")
+
+        # A 304 answer updates when the check completed without touching the snapshot.
+        fetch = Mock(return_value=(None, '"catalog-etag"'))
+        with patch.object(refresh, "utc_now", return_value="2026-01-01T10:10:00Z"):
+            self.assertFalse(refresh.synchronize(self.root, "main", fetch))
+        self.assertEqual(json.loads(pointer.read_text())["updated_at"], "2026-01-01T10:10:00Z")
+
+        # A failed worker reports its failure but keeps the last successful time.
+        with patch.object(refresh, "synchronize", side_effect=OSError("offline")), \
+                patch.object(refresh, "utc_now", return_value="2026-01-01T10:15:00Z"):
+            refresh.worker(self.root, "main")
+        self.assertEqual(json.loads(pointer.read_text())["updated_at"], "2026-01-01T10:10:00Z")
+        result = json.loads((refresh.cache_root(self.root) / "main-result.json").read_text())
+        self.assertEqual((result["ok"], result["finished_at"]), (False, "2026-01-01T10:15:00Z"))
+        status = refresh.refresh_status(self.root, "main")
+        self.assertEqual((status["updated_at"], status["ok"], status["error"]),
+                         ("2026-01-01T10:10:00Z", False, "offline"))
+
+    def test_status_uses_the_pointer_time_for_catalogs_saved_before_timestamps(self):
+        self.sync()
+        pointer = refresh.cache_root(self.root) / "main-current.json"
+        value = json.loads(pointer.read_text())
+        value.pop("updated_at")
+        pointer.write_text(json.dumps(value))
+        status = refresh.refresh_status(self.root, "main")
+        self.assertRegex(status["updated_at"], r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
+
+    def test_worker_records_when_a_successful_check_finished(self):
+        synchronize = refresh.synchronize
+        offline = lambda root, channel, force=False, progress=None: synchronize(
+            root, channel, self.fetch, force=force, progress=progress)
+        with patch.object(refresh, "synchronize", offline), \
+                patch.object(refresh, "utc_now", return_value="2026-01-01T10:20:00Z"):
+            refresh.worker(self.root, "main")
+        result = json.loads((refresh.cache_root(self.root) / "main-result.json").read_text())
+        self.assertEqual((result["ok"], result["finished_at"]), (True, "2026-01-01T10:20:00Z"))
+        self.assertEqual(refresh.refresh_status(self.root, "main")["updated_at"], "2026-01-01T10:20:00Z")
+
     def test_offline_worker_keeps_local_catalog(self):
         with patch.object(refresh, "synchronize", side_effect=OSError("Network unavailable")):
             refresh.worker(self.root, "main")

@@ -18,7 +18,7 @@ from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 
-from .catalog_refresh import cache_root, channel_for, read_json, write_json
+from .catalog_refresh import cache_root, channel_for, read_json, refresh_status, write_json
 
 WINDOW_DAYS = 30
 DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
@@ -106,7 +106,13 @@ def main(argv: list[str]) -> int:
 
     root = Path(argv[0])
     applications = Catalog(root).load_index()["applications"]
-    print(json.dumps({"days": WINDOW_DAYS, "dates": dates(root, applications)}))
+    status = refresh_status(root)
+    print(json.dumps({
+        "days": WINDOW_DAYS,
+        "dates": dates(root, applications),
+        "updated_at": status["updated_at"],
+        "refresh": {"ok": status["ok"], "error": status["error"], "finished_at": status["finished_at"]},
+    }))
     return 0
 
 

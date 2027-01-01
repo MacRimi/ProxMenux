@@ -183,7 +183,7 @@
           "p": "A caixa de pesquisa encontra aplicativos e ferramentas pelo início de cada palavra do nome, sem diferenciar acentos nem maiúsculas, e também pelo publicador, como <code>official</code> ou <code>linuxserver</code>. Os resultados são divididos em <strong>Apps</strong> e <strong>Ferramentas</strong>, com os itens do ProxMenux primeiro, depois os aplicativos OCI e por fim os Community Scripts."
         },
         {
-          "p": "O botão ao lado da caixa de pesquisa abre as <strong>Configurações do catálogo</strong>. Elas ficam guardadas no navegador, então cada navegador tem as suas:"
+          "p": "O botão de configurações ao lado da caixa de pesquisa abre as <strong>Configurações do catálogo</strong>. Elas ficam guardadas no navegador, então cada navegador tem as suas:"
         },
         {
           "table": {
@@ -299,7 +299,7 @@
       "title": "De onde vem a lista",
       "blocks": [
         {
-          "p": "Os aplicativos OCI vêm do catálogo do OCI manager Apps instalado com o ProxMenux. Quando a aba é aberta, o Monitor verifica em segundo plano, no máximo a cada seis horas, se o catálogo mudou no GitHub e traz os novos aplicativos com suas traduções. A lista de Community Scripts é mantida no host e renovada em segundo plano a cada seis horas, então a aba a mostra imediatamente, também sem conexão."
+          "p": "Os aplicativos OCI vêm do catálogo do OCI manager Apps instalado com o ProxMenux. Quando a aba é aberta, o Monitor verifica em segundo plano, no máximo a cada seis horas, se o catálogo mudou no GitHub e traz os novos aplicativos com suas traduções. Se uma verificação falhar, a seguinte pode ser feita uma hora depois. A lista de Community Scripts é mantida no host e renovada em segundo plano a cada seis horas, então a aba a mostra imediatamente, também sem conexão."
         },
         {
           "p": "Os textos das ferramentas do ProxMenux e dos aplicativos OCI seguem o idioma do Monitor. Os textos dos Community Scripts vêm do projeto deles e são exibidos em inglês."
@@ -338,6 +338,24 @@
         },
         {
           "p": "As alterações às coleções usam mais quatro operações da API: <code>POST /api/catalog/collections</code> para criar uma coleção, <code>PATCH /api/catalog/collections/&lt;id&gt;</code> para lhe mudar o nome, <code>DELETE /api/catalog/collections/&lt;id&gt;</code> para a eliminar e <code>PUT /api/catalog/collections/&lt;id&gt;/items</code> para adicionar ou remover um item. Usam a permissão own-state/SELF da sessão e exigem um âmbito que permita escrita; a área <strong>Menux</strong> não é necessária para estas operações de escrita e os âmbitos só de leitura não as podem usar."
+        }
+      ]
+    },
+    {
+      "id": "refresh",
+      "title": "Atualizar o catálogo OCI",
+      "blocks": [
+        {
+          "p": "Ao lado do botão de configurações há um botão de atualização com duas setas circulares. Ao passar o rato ou focá-lo, mostra a data e hora da última verificação bem-sucedida do catálogo OCI em hora local, ou que ainda não foi atualizado, e se a última atualização falhou. O cartão e a lista <strong>Novos nos últimos 30 dias</strong> mostram a mesma hora em formato curto, por exemplo (atualizado 01/01/27, 14:23), em minúsculas. A ordem da data segue o idioma do navegador no Monitor e o idioma do sistema na CLI."
+        },
+        {
+          "p": "Selecioná-lo força o Monitor a verificar o catálogo no GitHub mesmo quando a verificação automática de seis horas não está prevista, e repara ficheiros em cache quando necessário. O ícone gira durante a execução e o botão fica desativado até terminar. Uma verificação bem-sucedida atualiza a data; uma falha mantém o catálogo e a data anteriores e mostra uma mensagem abaixo da caixa de pesquisa. A mesma data aparece na opção <strong>Atualizar catálogo</strong> do menu de consola do OCI manager Apps. Forçar uma atualização usa <code>POST /api/catalog/refresh</code>, que exige a ação <strong>Executar scripts e ferramentas</strong>."
+        },
+        {
+          "calloutInfo": {
+            "title": "Quem pode atualizar",
+            "body": "Forçar uma atualização exige a ação <strong>Executar scripts e ferramentas</strong>. Perfis sem ela, como <strong>Observador</strong>, continuam a ver a última data e se a última atualização falhou, mas não podem iniciar uma atualização."
+          }
         }
       ]
     },

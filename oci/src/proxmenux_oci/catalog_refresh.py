@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 from contextlib import contextmanager
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
 import fcntl
 import hashlib
 import json
@@ -71,6 +72,11 @@ def channel_for(root):
 def cache_root(root):
     root = Path(root)
     return root.parent / "catalog-cache" if root.name == "engine" else root / ".catalog-cache"
+
+
+def utc_now():
+    """Timestamp of a successful catalog check, in UTC and with a Z suffix."""
+    return datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
 
 
 def read_json(path, default=None):
@@ -231,6 +237,33 @@ def current_catalog(root, channel=None):
     return root / "catalog"
 
 
+def refresh_status(root, channel=None):
+    """Last successful check time and result of the latest refresh worker."""
+    root = Path(root)
+    channel = channel or channel_for(root)
+    cache = cache_root(root)
+    pointer_path = cache / f"{channel}-current.json"
+    pointer = read_json(pointer_path)
+    result = read_json(cache / f"{channel}-result.json")
+    updated = pointer.get("updated_at")
+    if not (isinstance(updated, str) and updated) and pointer:
+        # Catalogs refreshed before this field existed still have a pointer:
+        # its write time is the last known successful update.
+        try:
+            updated = datetime.fromtimestamp(pointer_path.stat().st_mtime, timezone.utc) \
+                .isoformat(timespec="seconds").replace("+00:00", "Z")
+        except OSError:
+            updated = ""
+    finished = result.get("finished_at")
+    ok = result.get("ok") if isinstance(result.get("ok"), bool) else None
+    return {
+        "updated_at": updated if isinstance(updated, str) and updated else "",
+        "finished_at": finished if isinstance(finished, str) and finished else "",
+        "ok": ok,
+        "error": result.get("error") if ok is False and isinstance(result.get("error"), str) else "",
+    }
+
+
 def catalog_texts(directory):
     """Every text of a catalog snapshot, the keys its translations need."""
     texts = set()
@@ -362,6 +395,7 @@ def synchronize(root, channel, fetch=request, force=False, progress=None):
     lang_body, lang_etag = fetch(f"https://api.github.com/repos/{REPOSITORY}/commits?sha={channel}&path=lang&per_page=1",
                                  previous.get("lang_etag") if cached else None)
     if body is None and lang_body is None:
+        write_json(pointer, {**previous, "updated_at": utc_now()})
         return False
     revision = previous.get("revision") if body is None else json.loads(body)[0]["sha"]
     lang_revision = previous.get("lang_revision") if lang_body is None else json.loads(lang_body)[0]["sha"]
@@ -371,7 +405,8 @@ def synchronize(root, channel, fetch=request, force=False, progress=None):
         raise ValueError("Invalid translation revision")
     if (previous.get("revision") == revision and previous.get("lang_revision") == lang_revision
             and active != root / "catalog" and not force):
-        write_json(pointer, {**previous, "etag": etag, "lang_etag": lang_etag})
+        write_json(pointer, {**previous, "etag": etag, "lang_etag": lang_etag,
+                             "updated_at": utc_now()})
         return False
     report(15, N_("Reading the list of catalog files..."))
     tree = repository_tree(revision, fetch)
@@ -461,7 +496,7 @@ def synchronize(root, channel, fetch=request, force=False, progress=None):
                        "lang_revision": lang_revision, "lang_etag": lang_etag,
                        "schema_hash": schema_hash(root), "engine_api": CATALOG_API,
                        "bundle_hash": bundle_hash(root), "profile_capabilities": capabilities,
-                       "translations": TRANSLATIONS})
+                       "translations": TRANSLATIONS, "updated_at": utc_now()})
         # The full language files stay in the cache only to download the
         # changed ones next time; the snapshot keeps the catalog texts.
         for language, data in raw_languages.items():
@@ -542,9 +577,11 @@ def worker(root, channel, force=False):
                 if partial.is_dir() and not partial.is_symlink():
                     shutil.rmtree(partial)
             changed = synchronize(root, channel, force=force, progress=report)
-            write_json(cache / f"{channel}-result.json", {"ok": True, "changed": changed})
+            write_json(cache / f"{channel}-result.json",
+                       {"ok": True, "changed": changed, "finished_at": utc_now()})
         except Exception as error:
-            write_json(cache / f"{channel}-result.json", {"ok": False, "error": str(error)[:400]})
+            write_json(cache / f"{channel}-result.json",
+                       {"ok": False, "error": str(error)[:400], "finished_at": utc_now()})
         finally:
             prune_snapshots(root)
 
@@ -726,6 +763,10 @@ class CatalogRefresh:
         added = len(self.new_ids())
         return (translate("New applications ({count})").format(count=added) if added
                 else translate("New applications"))
+
+    def updated_at(self):
+        """When the catalog was last checked or updated successfully."""
+        return refresh_status(self.root, self.channel)["updated_at"]
 
     def wait(self):
         if self.process is not None and not self._finished:

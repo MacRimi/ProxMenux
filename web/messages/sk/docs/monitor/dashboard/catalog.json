@@ -183,7 +183,7 @@
           "p": "Vyhľadávacie pole nájde aplikácie a nástroje podľa začiatku každého slova v ich názve bez ohľadu na diakritiku a veľkosť písmen a tiež podľa vydavateľa, napríklad <code>official</code> alebo <code>linuxserver</code>. Výsledky sú rozdelené na <strong>Aplikácie</strong> a <strong>Nástroje</strong>, najprv položky ProxMenux, potom aplikácie OCI a nakoniec Community Scripts."
         },
         {
-          "p": "Tlačidlo vedľa vyhľadávacieho poľa otvorí <strong>Nastavenia katalógu</strong>. Ukladajú sa v prehliadači, takže každý prehliadač má vlastné:"
+          "p": "Tlačidlo nastavení vedľa vyhľadávacieho poľa otvorí <strong>Nastavenia katalógu</strong>. Ukladajú sa v prehliadači, takže každý prehliadač má vlastné:"
         },
         {
           "table": {
@@ -299,7 +299,7 @@
       "title": "Odkiaľ zoznam pochádza",
       "blocks": [
         {
-          "p": "Aplikácie OCI pochádzajú z katalógu OCI manager Apps nainštalovaného s ProxMenux. Pri otvorení karty Monitor na pozadí, najviac raz za šesť hodín, skontroluje, či sa katalóg na GitHube zmenil, a prinesie nové aplikácie s ich prekladmi. Zoznam Community Scripts sa uchováva na hostiteľovi a na pozadí sa obnovuje každých šesť hodín, takže ho karta zobrazí okamžite, aj bez pripojenia."
+          "p": "Aplikácie OCI pochádzajú z katalógu OCI manager Apps nainštalovaného s ProxMenux. Pri otvorení karty Monitor na pozadí, najviac raz za šesť hodín, skontroluje, či sa katalóg na GitHube zmenil, a prinesie nové aplikácie s ich prekladmi. Ak kontrola zlyhá, ďalšia môže prebehnúť o hodinu. Zoznam Community Scripts sa uchováva na hostiteľovi a na pozadí sa obnovuje každých šesť hodín, takže ho karta zobrazí okamžite, aj bez pripojenia."
         },
         {
           "p": "Texty nástrojov ProxMenux a aplikácií OCI sa riadia jazykom Monitora. Texty Community Scripts pochádzajú z ich projektu a zobrazujú sa v angličtine."
@@ -338,6 +338,24 @@
         },
         {
           "p": "Zmeny kolekcií používajú ďalšie štyri operácie API: <code>POST /api/catalog/collections</code> na vytvorenie kolekcie, <code>PATCH /api/catalog/collections/&lt;id&gt;</code> na jej premenovanie, <code>DELETE /api/catalog/collections/&lt;id&gt;</code> na jej odstránenie a <code>PUT /api/catalog/collections/&lt;id&gt;/items</code> na pridanie alebo odstránenie položky. Používajú oprávnenie own-state/SELF relácie a vyžadujú rozsah povoľujúci zápis; oblasť <strong>Menux</strong> sa na tieto zápisy nevyžaduje a rozsahy iba na čítanie ich nemôžu použiť."
+        }
+      ]
+    },
+    {
+      "id": "refresh",
+      "title": "Aktualizácia katalógu OCI",
+      "blocks": [
+        {
+          "p": "Vedľa tlačidla nastavení je tlačidlo aktualizácie s dvoma kruhovými šípkami. Po prejdení myšou alebo pri fokuse zobrazí dátum a čas poslednej úspešnej kontroly katalógu OCI v miestnom čase, alebo že ešte nebol aktualizovaný, a či posledná aktualizácia zlyhala. Dlaždica a zoznam <strong>Nové za posledných 30 dní</strong> zobrazujú rovnaký čas v krátkom tvare, napríklad (aktualizované 01/01/27, 14:23), malými písmenami. Poradie dátumu sleduje jazyk prehliadača v Monitore a jazyk systému v CLI."
+        },
+        {
+          "p": "Po výbere Monitor vynúti kontrolu katalógu na GitHube aj keď automatická kontrola po šiestich hodinách ešte nie je na rade, a podľa potreby opraví súbory v cache. Ikona sa počas spustenia otáča a tlačidlo je neaktívne až do konca. Úspešná kontrola aktualizuje časovú značku; neúspech zachová predchádzajúci katalóg a časovú značku a zobrazí správu pod vyhľadávacím poľom. Rovnaká časová značka sa zobrazuje v možnosti <strong>Aktualizovať katalóg</strong> v konzolovom menu OCI manager Apps. Vynútená aktualizácia používa <code>POST /api/catalog/refresh</code>, ktorý vyžaduje akciu <strong>Spúšťať skripty a nástroje</strong>."
+        },
+        {
+          "calloutInfo": {
+            "title": "Kto môže aktualizovať",
+            "body": "Vynútenie aktualizácie vyžaduje akciu <strong>Spúšťať skripty a nástroje</strong>. Profily bez nej, napríklad <strong>Pozorovateľ</strong>, stále vidia posledný čas a či posledná aktualizácia zlyhala, ale nemôžu ju spustiť."
+          }
         }
       ]
     },
