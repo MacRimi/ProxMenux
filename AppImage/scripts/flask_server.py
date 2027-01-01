@@ -2381,10 +2381,7 @@ def _handle_guest_lifecycle(vmid: str, vm_type: str, action: str) -> None:
         vm_os_cache.invalidate(guest_id, keep=action != 'destroy')
         if action == 'destroy':
             import vm_updates
-            try:
-                vm_updates.disable(guest_id)
-            except OSError:
-                print('[ProxMenux] Failed to remove VM update selection')
+            vm_updates.forget(guest_id)
     # LXC IP can only change when the CT restarts (fresh DHCP lease)
     # or stops; drop the cached IP so the next /api/vms poll re-reads
     # it via `lxc-info`. QEMU guests do not touch this cache.

@@ -124,9 +124,10 @@ class CommandTests(unittest.TestCase):
                     (root / f"{prefix}_{suffix}").write_text(f"Date: {date}\nSHA256:\n")
             command = list(updates._COMMAND)
             command[-1] = r"""
-fixture_targets() { cat targets; }
+fixture_targets() { echo 'W: Target configured multiple times' >&2; cat targets; }
 apt() {
     [ "$*" = "-o Dir::Cache::pkgcache= -o Dir::Cache::srcpkgcache= -o APT::Cmd::Disable-Script-Warning=1 list --upgradable" ] || exit 90
+    echo 'W: Target configured multiple times' >&2
     echo 'Listing...'
 }
 """ + command[-1].replace("apt-get", "fixture_targets").replace("/etc/os-release", "./os-release").replace("/var/lib/apt/lists/", "./")
@@ -580,6 +581,32 @@ class RouteTests(unittest.TestCase):
         self.assertFalse(self.client.get(self.url).json["enabled"])
         updates.refresh_selected(registry.vm_update_entries())
         self.probe.assert_not_called()
+
+    def test_snapshot_rollback_keeps_consent(self):
+        uuid = "smbios1: uuid=aaaaaaaa-2222-3333-4444-555555555555\n"
+        self.config.write_text(self.config.read_text() + uuid)
+        self.enable["instance"] = self.client.get(self.url).json["instance"]
+        self.client.put(self.url, json=self.enable)
+        self.config.write_text(self.config.read_text().replace("11111111", "22222222"))
+        self.assertTrue(self.client.get(self.url).json["enabled"])
+        self.config.write_text(self.config.read_text().replace("aaaaaaaa", "bbbbbbbb"))
+        self.assertFalse(self.client.get(self.url).json["enabled"])
+
+    def test_destroyed_vm_is_forgotten_without_waiting_for_the_registry(self):
+        self.client.put(self.url, json=self.enable)
+        with registry._lock:
+            worker = updates.forget(301)
+            self.assertTrue(worker.is_alive())
+        worker.join(5)
+        self.assertEqual(registry.vm_update_entries(), {})
+
+    def test_result_outlives_the_daily_interval(self):
+        self.client.put(self.url, json=self.enable)
+        self.client.post(self.url, json=self.check)
+        row = registry.vm_update_entries()["301"]
+        for hours, kept in ((25, True), (48, False)):
+            with patch.object(updates.time, "time", return_value=row["observed"] + hours * 3600):
+                self.assertEqual(updates._aged(row, self.instance) is not None, kept)
 
     def test_disable_while_waiting_does_not_restore_result(self):
         self.client.put(self.url, json=self.enable)

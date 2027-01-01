@@ -26,16 +26,19 @@ from lxc_files import Unavailable
 from native_app_discovery import ProbeError, bounded_run
 
 _CHECK_INTERVAL_SECONDS = 60
-_OBSERVATION_TTL_SECONDS = 24 * 60 * 60
+# Longer than the widest check interval, as container checks allow.
+_OBSERVATION_TTL_SECONDS = managed_installs.LXC_UPDATE_STALE_AFTER_SECONDS
 
 # Read only configured APT targets. Unchanged Packages files can be years
 # older than the release that still advertises them. Never source guest files.
 # Disable writable apt caches and bound the process inside the guest too.
+# APT warnings, as a repository listed twice, leave its answer complete. A real
+# error ends the script.
 _COMMAND = ("/usr/bin/timeout", "-k", "1", "6", "/bin/sh", "-ec", r"""
 export LC_ALL=C PATH=/usr/bin:/bin
 grep -Ex 'ID=(debian|ubuntu|"debian"|"ubuntu")' /etc/os-release
 targets=$(apt-get -o Dir::Cache::pkgcache= -o Dir::Cache::srcpkgcache= \
-    indextargets --format '$(FILENAME)|$(RELEASE)|$(SUITE)|$(ORIGIN)' 'Identifier: Packages')
+    indextargets --format '$(FILENAME)|$(RELEASE)|$(SUITE)|$(ORIGIN)' 'Identifier: Packages' 2>/dev/null)
 while IFS='|' read -r file release suite origin; do
     case "$origin:$suite" in
         Debian:*-updates|Ubuntu:*-updates) channel=updates ;;
@@ -60,7 +63,7 @@ done <<TARGETS
 $targets
 TARGETS
 apt -o Dir::Cache::pkgcache= -o Dir::Cache::srcpkgcache= \
-    -o APT::Cmd::Disable-Script-Warning=1 list --upgradable
+    -o APT::Cmd::Disable-Script-Warning=1 list --upgradable 2>/dev/null
 echo END
 """)
 _ROW = re.compile(
@@ -227,10 +230,13 @@ def _identity(vmid: int) -> str | None:
         generation = props.get("vmgenid", "")
         uuid = pve_mirror.meta_value(props.get("smbios1"), "uuid")
         created = pve_mirror.meta_value(props.get("meta"), "ctime")
-        if not any(re.fullmatch(r"[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}", value)
-                   for value in (generation, uuid)):
+        # A snapshot rollback gives the same VM a new generation ID, so that one
+        # only identifies a VM without an SMBIOS UUID.
+        unique = next((value for value in (uuid, generation) if value and re.fullmatch(
+            r"[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}", value)), None)
+        if unique is None:
             return None
-        return hashlib.sha256(f"{vmid}:{generation}:{uuid}:{created}".encode()).hexdigest()
+        return hashlib.sha256(f"{vmid}:{unique}:{created}".encode()).hexdigest()
     except (OSError, UnicodeError):
         return None
 
@@ -334,6 +340,20 @@ def disable(vmid: int) -> dict:
     _validate(vmid)
     managed_installs.change_vm_update(vmid, lambda old: None)
     return {"vmid": vmid, "enabled": False, "update_check": None}
+
+
+def forget(vmid: int) -> threading.Thread:
+    """Drop a destroyed VM in the background: an update check holds the
+    registry lock while it visits every container."""
+    def run():
+        try:
+            disable(vmid)
+        except (OSError, ValueError):
+            print("[ProxMenux] Failed to remove VM update selection")
+
+    thread = threading.Thread(target=run, daemon=True, name=f"vm-updates-forget-{vmid}")
+    thread.start()
+    return thread
 
 
 def _store_observation(vmid: int, generation: str, instance: str,
