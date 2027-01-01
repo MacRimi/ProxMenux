@@ -45,7 +45,7 @@
       "Kliknutím na kartu otvoríte jej URL na novej karte prehliadača.",
       "Logo najprv používa logo Web Link a v prípade potreby sa vráti k logu aplikácie.",
       "Čip kategórie používa rovnakú farbu a označenie ako zodpovedajúci webový odkaz v záložke LXC App.",
-      "Označenie hosťovského systému určuje priradenú VM alebo LXC. Kliknutie otvorí jeho okno: odkazy LXC otvoria <strong>App</strong>, odkazy VM <strong>Stav</strong>.",
+      "Označenie hosťovského systému určuje priradenú VM alebo LXC. Kliknutie otvorí jeho okno: odkazy LXC otvoria <strong>App</strong>, odkazy VM <strong>Stav</strong>. Jeho farba zodpovedá typu v časti <strong>VM a LXC</strong>: LXC, OCI alebo VM.",
       "Fialová šípka hore znamená, že špecifická aplikácia alebo obraz Docker má k dispozícii aktualizáciu. Nie je to všeobecný počet aktualizácií pre celého hosťa."
     ]
   },

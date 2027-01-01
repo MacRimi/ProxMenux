@@ -45,7 +45,7 @@
       "Clique no cartão para abrir sua URL em uma nova guia do navegador.",
       "O logotipo utiliza o logotipo Web Link primeiro e volta ao logotipo da aplicação quando apropriado.",
       "O chip de categoria usa a mesma cor e etiqueta que o link Web correspondente na aba do aplicativo LXC.",
-      "A etiqueta do sistema convidado identifica a VM ou LXC associado. Um clique abre sua janela: os links LXC abrem <strong>App</strong>, as VM abrem <strong>Estado</strong>.",
+      "A etiqueta do sistema convidado identifica a VM ou LXC associado. Um clique abre sua janela: os links LXC abrem <strong>App</strong>, as VM abrem <strong>Estado</strong>. A sua cor é a do seu tipo em <strong>VMs e LXCs</strong>: LXC, OCI ou VM.",
       "Uma seta para cima roxa significa que a aplicação específica ou imagem Docker tem uma atualização disponível. Não é uma conta de atualização geral para todo o hóspede."
     ]
   },

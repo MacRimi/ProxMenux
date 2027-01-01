@@ -45,7 +45,7 @@
       "Klicka på kortet för att öppna sin URL i en ny webbläsarflik.",
       "Logotypen använder Web Link-logotypen först och faller tillbaka till applikationslogotypen när så är lämpligt.",
       "Kategorietiketten använder samma färg och text som motsvarande webblänk i LXC-gästens App-flik.",
-      "Gästetiketten visar kopplad VM eller LXC. Ett klick öppnar dess dialog: LXC-länkar öppnar <strong>App</strong>, VM-länkar <strong>Status</strong>.",
+      "Gästetiketten visar kopplad VM eller LXC. Ett klick öppnar dess dialog: LXC-länkar öppnar <strong>App</strong>, VM-länkar <strong>Status</strong>. Färgen är densamma som för typen i <strong>VM och LXC</strong>: LXC, OCI eller VM.",
       "En lila uppåtpil innebär att den specifika applikationen eller Docker-bilden har en tillgänglig uppdatering. Det är inte en allmän uppdatering räknas för hela gästen."
     ]
   },

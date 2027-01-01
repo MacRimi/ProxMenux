@@ -52,7 +52,7 @@ import { useAccess } from "../lib/access"
 import { useIsPbs } from "../lib/use-platform"
 import { waitForVmControlTask } from "../lib/vm-control"
 import { matchesVmSearch, normalizeVmSearchValue } from "../lib/vm-search"
-import { guestImageOs, isOciGuest, type GuestTypeSource } from "../lib/guest-type"
+import { guestImageOs, guestTypeStyle, isOciGuest, type GuestTypeSource } from "../lib/guest-type"
 import { refreshCheckLxcUpdates, getLxcOsUpdateState, isLxcUpdateStale } from "../lib/lxc-update-observation"
 import DOMPurify from "dompurify"
 import { marked } from "marked"
@@ -2038,28 +2038,8 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
 
   // A container created from an OCI image reads OCI, in its own colour.
   const getTypeBadge = (vm: Pick<VMData, "type" | "update_check">) => {
-    if (isOciGuest(vm)) {
-      return {
-        color: "bg-orange-500/10 text-orange-500 border-orange-500/20",
-        text: "text-orange-600 dark:text-orange-400",
-        label: "OCI",
-        icon: <Container className="h-3 w-3 mr-1" />,
-      }
-    }
-    if (vm.type === "lxc") {
-      return {
-        color: "bg-cyan-500/10 text-cyan-500 border-cyan-500/20",
-        text: "text-cyan-600 dark:text-cyan-400",
-        label: "LXC",
-        icon: <Container className="h-3 w-3 mr-1" />,
-      }
-    }
-    return {
-      color: "bg-purple-500/10 text-purple-500 border-purple-500/20",
-      text: "text-purple-600 dark:text-purple-400",
-      label: "VM",
-      icon: <Server className="h-3 w-3 mr-1" />,
-    }
+    const Icon = vm.type === "lxc" ? Container : Server
+    return { ...guestTypeStyle(vm), icon: <Icon className="h-3 w-3 mr-1" /> }
   }
 
   // Ensure vmData is always an array (backend may return object on error)

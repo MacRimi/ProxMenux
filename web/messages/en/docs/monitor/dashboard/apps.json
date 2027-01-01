@@ -45,7 +45,7 @@
       "Click the card to open its URL in a new browser tab.",
       "The logo uses the Web Link logo first and falls back to the application logo when appropriate.",
       "The category chip uses the same colour and label as the corresponding Web Link in the LXC App tab.",
-      "A guest pill identifies the bound VM or LXC. Click it to open that guest's modal; LXC links land directly on <strong>App</strong>, while VM links open <strong>Status</strong>.",
+      "A guest pill identifies the bound VM or LXC. Click it to open that guest's modal; LXC links land directly on <strong>App</strong>, while VM links open <strong>Status</strong>. Its colour is the one of its type in <strong>VMs & LXCs</strong>: LXC, OCI or VM.",
       "A purple upward arrow means the specific application or Docker image has an available update. It is not a general update count for the whole guest."
     ]
   },

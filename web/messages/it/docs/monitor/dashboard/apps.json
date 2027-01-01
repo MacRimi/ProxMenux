@@ -45,7 +45,7 @@
       "Fare clic sulla scheda per aprire il suo URL in una nuova scheda del browser.",
       "Il logo utilizza prima il logo Web Link e torna al logo dell'applicazione quando necessario.",
       "Il chip di categoria utilizza lo stesso colore ed etichetta del corrispondente collegamento Web nella scheda App LXC.",
-      "L'etichetta del guest identifica la VM o il LXC associato. Un clic apre la sua finestra: i link LXC aprono <strong>App</strong>, quelli VM <strong>Stato</strong>.",
+      "L'etichetta del guest identifica la VM o il LXC associato. Un clic apre la sua finestra: i link LXC aprono <strong>App</strong>, quelli VM <strong>Stato</strong>. Il suo colore è quello del tipo in <strong>VM e LXC</strong>: LXC, OCI o VM.",
       "Una freccia verso l'alto viola significa che l'applicazione specifica o l'immagine Docker ha un aggiornamento disponibile. Non è un numero di aggiornamento generale per l'intero ospite."
     ]
   },

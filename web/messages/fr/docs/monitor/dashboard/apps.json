@@ -45,7 +45,7 @@
       "Cliquez sur la carte pour ouvrir son URL dans un nouvel onglet de navigateur.",
       "Le logo utilise le logo Web Link d'abord et revient au logo de l'application le cas échéant.",
       "La puce de catégorie utilise la même couleur et la même étiquette que le lien Web correspondant dans l'onglet LXC App.",
-      "L'étiquette de l'invité identifie la VM ou le LXC associé. Un clic ouvre sa fenêtre : les liens LXC ouvrent <strong>App</strong>, ceux des VM <strong>État</strong>.",
+      "L'étiquette de l'invité identifie la VM ou le LXC associé. Un clic ouvre sa fenêtre : les liens LXC ouvrent <strong>App</strong>, ceux des VM <strong>État</strong>. Sa couleur est celle de son type dans <strong>VM et LXC</strong> : LXC, OCI ou VM.",
       "Une flèche vers le haut violet signifie que l'application spécifique ou l'image Docker a une mise à jour disponible. Ce n'est pas une mise à jour générale pour tout l'invité."
     ]
   },

@@ -11,6 +11,7 @@ import { Button } from "./ui/button"
 import { categoryChipStyle, useIsLightTheme } from "../lib/category-color"
 import { getCategoryLabel } from "../lib/category-label"
 import { useAccess } from "../lib/access"
+import { guestTypeStyle, type GuestTypeSource } from "../lib/guest-type"
 import { openLxcModalOnAppTab, openVmModalOnStatusTab } from "../lib/open-guest"
 import { OptionSelect } from "./option-select"
 
@@ -88,6 +89,7 @@ interface VM {
   name: string
   ip?: string
   type: string
+  update_check?: GuestTypeSource["update_check"]
   app_watches?: AppWatch[]
   docker_inventory?: { images?: DockerImageUpdate[] }
 }
@@ -98,7 +100,7 @@ interface LaunchLink {
   // guest binding. Absent when the link is an unbound custom entry
   // (e.g. an external service).
   vmid: number | null
-  guestType: "lxc" | "qemu" | null
+  guest: GuestTypeSource | null
   ctName: string
   appName: string
   logoUrl: string | null
@@ -182,7 +184,7 @@ export function AppsDashboard() {
           out.push({
             key: `lxc-${vm.vmid}-${app.id}-${port.port}`,
             vmid: vm.vmid,
-            guestType: "lxc",
+            guest: vm,
             ctName: vm.name,
             appName: (port.description || app.name || vm.name || "").trim(),
             logoUrl: port.logo_url || app.logo_url || null,
@@ -196,22 +198,22 @@ export function AppsDashboard() {
     }
     // Merge user-defined custom links. Their `binding` decides how the
     // CT/VM reference renders and where clicking it navigates.
-    const guestByVmid = new Map<number, { name: string; type: string }>()
-    for (const vm of vmsList) guestByVmid.set(vm.vmid, { name: vm.name, type: vm.type })
+    const guestByVmid = new Map<number, VM>()
+    for (const vm of vmsList) guestByVmid.set(vm.vmid, vm)
     for (const link of customLinks || []) {
       let ctName = ""
       let vmid: number | null = null
-      let guestType: "lxc" | "qemu" | null = null
+      let guest: GuestTypeSource | null = null
       if (link.binding) {
-        const guest = guestByVmid.get(link.binding.vmid)
+        const bound = guestByVmid.get(link.binding.vmid)
         vmid = link.binding.vmid
-        guestType = link.binding.guest_type
-        ctName = guest?.name || ""
+        guest = { type: link.binding.guest_type, update_check: bound?.update_check }
+        ctName = bound?.name || ""
       }
       out.push({
         key: `custom-${link.id}`,
         vmid,
-        guestType,
+        guest,
         ctName,
         appName: link.name,
         logoUrl: link.logo_url || null,
@@ -587,7 +589,7 @@ function AppCard({
     e.preventDefault()
     e.stopPropagation()
     if (link.vmid == null) return
-    if (link.guestType === "qemu") {
+    if (link.guest?.type === "qemu") {
       openVmModalOnStatusTab(link.vmid)
     } else {
       openLxcModalOnAppTab(link.vmid)
@@ -609,7 +611,7 @@ function AppCard({
     if (link.customId) onEditCustom(link.customId)
   }
 
-  const guestPrefix = link.guestType === "qemu" ? "VM" : "LXC"
+  const guestStyle = guestTypeStyle(link.guest ?? {})
   const hasBinding = link.vmid != null
 
   return (
@@ -648,7 +650,7 @@ function AppCard({
             <Pencil className="h-4 w-4" />
           </button>
         ) : link.updateAvailable && (
-          link.vmid != null && link.guestType !== "qemu" ? (
+          link.vmid != null && link.guest?.type !== "qemu" ? (
             <button
               type="button"
               onClick={goToUpdates}
@@ -679,22 +681,22 @@ function AppCard({
               show nothing. A profile without VMs & LXCs reads the guest
               as plain text. */}
           {hasBinding && !capabilities.areas.guests && (
-            <span className="truncate min-w-0"><span className="font-mono">{link.vmid}</span> {link.ctName || guestPrefix}</span>
+            <span className="truncate min-w-0"><span className="font-mono">{link.vmid}</span> {link.ctName || guestStyle.label}</span>
           )}
           {hasBinding && capabilities.areas.guests && (
             <button
               type="button"
               onClick={goToBoundGuest}
               onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") goToBoundGuest(e) }}
-              className="inline-flex items-center gap-1.5 min-w-0 rounded-md border border-blue-500/25 bg-blue-500/10 px-2 py-0.5 text-blue-600 dark:text-blue-400 hover:bg-blue-500/20 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
+              className={`inline-flex items-center gap-1.5 min-w-0 rounded-md border px-2 py-0.5 ${guestStyle.link} transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer`}
               aria-label={t("apps.openGuestAriaLabel", {
                 name: link.ctName || String(link.vmid),
-                type: guestPrefix,
+                type: guestStyle.label,
                 id: link.vmid!,
               })}
             >
               <span className="font-mono flex-shrink-0">{link.vmid}</span>
-              <span className="truncate min-w-0">{link.ctName || guestPrefix}</span>
+              <span className="truncate min-w-0">{link.ctName || guestStyle.label}</span>
               <ChevronRight className="h-3 w-3 flex-shrink-0" aria-hidden="true" />
             </button>
           )}
