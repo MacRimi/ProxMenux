@@ -22,7 +22,7 @@ import { fetchApi } from "../lib/api-config"
 import { formatNetworkTraffic, getNetworkUnit } from "../lib/format-network"
 import { formatStorage } from "../lib/utils"
 import { getCountFormKey, getDiskCountKey, useI18n } from "../lib/i18n/provider"
-import { isOciGuest } from "../lib/guest-type"
+import { GUEST_TYPES, isOciGuest } from "../lib/guest-type"
 import { cpuTempLevel, TEMP_LEVEL_HEX } from "../lib/health-thresholds"
 import { Area, AreaChart, ResponsiveContainer } from "recharts"
 
@@ -605,12 +605,12 @@ export function SystemOverview({ product = "pve", active = true }: { product?: "
                   </Badge>
                 </div>
                 <div className="mt-3 flex gap-1 flex-wrap">
-                  <Badge variant="outline" className="bg-green-500/10 text-green-500 border-green-500/20">
+                  <Badge variant="outline" className={GUEST_TYPES.vm.color}>
                     {t("overview.vmsCount", { count: vmStats.vms })}
                   </Badge>
-                  <Badge variant="outline" className="bg-blue-500/10 text-blue-500 border-blue-500/20">{vmStats.lxc} LXC</Badge>
+                  <Badge variant="outline" className={GUEST_TYPES.lxc.color}>{vmStats.lxc} LXC</Badge>
                   {vmStats.oci > 0 && (
-                    <Badge variant="outline" className="bg-orange-500/10 text-orange-500 border-orange-500/20">{vmStats.oci} OCI</Badge>
+                    <Badge variant="outline" className={GUEST_TYPES.oci.color}>{vmStats.oci} OCI</Badge>
                   )}
                   {vmStats.stopped > 0 && (
                     <Badge variant="outline" className="bg-muted text-muted-foreground border-border">

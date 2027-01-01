@@ -10,7 +10,7 @@ export function isOciGuest(vm: GuestTypeSource): boolean {
 }
 
 // The name and colours of each type, the same on every page.
-const GUEST_TYPES = {
+export const GUEST_TYPES = {
   oci: {
     label: "OCI",
     color: "bg-orange-500/10 text-orange-500 border-orange-500/20",

@@ -52,7 +52,7 @@ import { useAccess } from "../lib/access"
 import { useIsPbs } from "../lib/use-platform"
 import { waitForVmControlTask } from "../lib/vm-control"
 import { matchesVmSearch, normalizeVmSearchValue } from "../lib/vm-search"
-import { guestImageOs, guestTypeStyle, isOciGuest, type GuestTypeSource } from "../lib/guest-type"
+import { GUEST_TYPES, guestImageOs, guestTypeStyle, isOciGuest, type GuestTypeSource } from "../lib/guest-type"
 import { refreshCheckLxcUpdates, getLxcOsUpdateState, isLxcUpdateStale } from "../lib/lxc-update-observation"
 import DOMPurify from "dompurify"
 import { marked } from "marked"
@@ -3416,15 +3416,15 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
                 </div>
                 <div className="mt-3 flex gap-1 flex-wrap">
                   {vms > 0 && (
-                    <Badge variant="outline" className="bg-green-500/10 text-green-500 border-green-500/20">
+                    <Badge variant="outline" className={GUEST_TYPES.vm.color}>
                       {t("overview.vmsCount", { count: vms })}
                     </Badge>
                   )}
                   {lxc > 0 && (
-                    <Badge variant="outline" className="bg-blue-500/10 text-blue-500 border-blue-500/20">{lxc} LXC</Badge>
+                    <Badge variant="outline" className={GUEST_TYPES.lxc.color}>{lxc} LXC</Badge>
                   )}
                   {oci > 0 && (
-                    <Badge variant="outline" className="bg-orange-500/10 text-orange-500 border-orange-500/20">{oci} OCI</Badge>
+                    <Badge variant="outline" className={GUEST_TYPES.oci.color}>{oci} OCI</Badge>
                   )}
                   {stopped > 0 && (
                     <Badge variant="outline" className="bg-muted text-muted-foreground border-border">
