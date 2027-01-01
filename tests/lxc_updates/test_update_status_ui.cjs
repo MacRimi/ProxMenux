@@ -43,7 +43,7 @@ for (const locale of ['en', 'sk']) {
   const messages = JSON.parse(fs.readFileSync(path.join(root, `messages/${locale}/common.json`)))
   const t = key => key.split('.').reduce((o, part) => o?.[part], messages) ?? key
   const calls = []
-  const context = {exports: {}, t, customCmdEditingApp: null, uc: null, helperExists: false,
+  const context = {exports: {}, t, capabilities: {update: true}, customCmdEditingApp: null, uc: null, helperExists: false,
     helperUsesWebUpdater: false, selectedVM: {vmid: 210, status: 'stopped'}, openCustomCmdEditor() {},
     openApplyTerminal: (...args) => calls.push(args), getUpdateActionButtonClass: () => 'original-style',
     bulkApplying: false, osCheckingVmid: null, updatesRefreshing: false, controlLoading: false,
@@ -57,6 +57,9 @@ for (const locale of ['en', 'sk']) {
   const original = {id: 'custom', name: 'Custom app', installed_via: 'manual', installed_version: null,
     latest_version: '2.0', update_available: null, update_command: 'approved-command', checked_at: '2026-10-14T10:43:19Z'}
   const before = JSON.stringify(original)
+  context.capabilities.update = false
+  assert(!flatten(ui.app(original)).some(n => n.type === 'Button'), 'read-only users cannot apply updates')
+  context.capabilities.update = true
   const rendered = ui.app(original)
   assert.equal(ui.check().props.disabled, true, 'a stopped CT must not start an index refresh from the check button')
   assert.match(text(rendered), locale === 'sk' ? /Nainštalovaná verzia nie je overená/ : /Installed version is unverified/)
