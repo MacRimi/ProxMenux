@@ -134,6 +134,7 @@ _READING = {
     # What an application prints may include its passwords, or a login link.
     "/api/lxc/<int:vmid>/files": "admin",
     "/api/qemu/<int:vmid>/journal": "admin",
+    "/api/qemu/<int:vmid>/updates": "admin",
     "/api/lxc/<int:vmid>/console-log": "guests",
     "/api/oci/installed/<app_id>/logs": "guests",
     # A host backup holds the secrets of the host, as the encryption key
@@ -314,6 +315,8 @@ _ACTION = {
 
 # Actions whose need depends on the method of the exact rule.
 _METHOD_ACTION = {
+    ("POST", "/api/qemu/<int:vmid>/updates"): "admin",
+    ("PUT", "/api/qemu/<int:vmid>/updates"): "admin",
     # Removing an app destroys its container, as removing a guest does.
     ("DELETE", "/api/oci/installed/<app_id>"): "admin",
 }

@@ -63,19 +63,28 @@ def _now_iso() -> str:
     return datetime.datetime.utcnow().isoformat() + "Z"
 
 
-def _read_registry() -> dict:
-    """Load the JSON file. Returns the canonical empty shape on first
-    run / parse error / permission issue — callers always see a valid
-    dict."""
+def _read_registry(*, strict: bool = False) -> dict:
+    """Only a missing registry is empty for VM checks and registry writers."""
     try:
-        with open(_REGISTRY_PATH, "r", encoding="utf-8") as f:
-            data = json.load(f)
-            if isinstance(data, dict) and isinstance(data.get("items"), list):
-                return data
-    except (FileNotFoundError, IsADirectoryError, PermissionError):
-        pass
-    except (OSError, json.JSONDecodeError) as e:
-        print(f"[ProxMenux] managed_installs read failed ({e}); starting fresh")
+        with open(_REGISTRY_PATH, encoding="utf-8") as handle:
+            data = json.load(handle)
+        if not isinstance(data, dict) or not isinstance(data.get("items"), list):
+            raise ValueError("Invalid registry")
+        if not all(isinstance(item, dict) for item in data["items"]):
+            raise ValueError("Invalid registry item")
+        rows = data.get("vm_updates", {})
+        if strict and (not isinstance(rows, dict) or not all(
+            isinstance(row, dict) and row.get("identity") and row.get("generation")
+            for row in rows.values()
+        )):
+            raise ValueError("Invalid VM update registry")
+        return data
+    except FileNotFoundError:
+        pass  # Only a missing file permits a new registry on disk.
+    except (OSError, ValueError, RecursionError) as exc:
+        if strict:
+            raise OSError("Cannot read managed installs registry") from exc
+        print(f"[ProxMenux] managed_installs read failed ({exc})")
     return {"version": _SCHEMA_VERSION, "items": []}
 
 
@@ -103,6 +112,31 @@ def get_registry() -> dict:
     inspect ``items`` freely. Don't mutate the returned dict."""
     with _lock:
         return _read_registry()
+
+
+def vm_update_entries() -> dict[str, dict]:
+    """Private, explicitly selected VMs are not autodetected host installs."""
+    # A failed read must never look like the user disabled checks.
+    with _lock:
+        return _read_registry(strict=True).get("vm_updates", {})
+
+
+def change_vm_update(vmid: int, change: Callable[[Optional[dict]], Optional[dict]]) -> None:
+    """Atomic per-VM edit. Never replace a damaged shared registry with defaults."""
+    with _lock:
+        reg = _read_registry(strict=True)
+        rows = reg.setdefault("vm_updates", {})
+        key = str(vmid)
+        previous = rows.get(key)
+        replacement = change(previous)
+        if previous == replacement:
+            return
+        if replacement is None:
+            rows.pop(key, None)
+        else:
+            rows[key] = replacement
+        if not _write_registry(reg):
+            raise OSError("Could not save VM update settings")
 
 
 def get_active_items() -> list[dict]:
@@ -494,7 +528,7 @@ def _purge_lxc_entries_from_registry() -> int:
     """
     try:
         with _lock:
-            reg = _read_registry()
+            reg = _read_registry(strict=True)
             items = reg.get("items", [])
             if not items:
                 return 0
@@ -958,7 +992,7 @@ def forget_lxc_os_display(vmid) -> Optional[threading.Thread]:
 
 def _forget_lxc_os_display(item_id: str) -> None:
     with _lock:
-        reg = _read_registry()
+        reg = _read_registry(strict=True)
         items = reg.get("items", [])
         changed = [_forget_os_display(it) for it in items
                    if isinstance(it, dict) and it.get("id") == item_id]
@@ -1244,7 +1278,7 @@ def detect_and_register() -> dict:
             discovered[entry["id"]] = entry
 
     with _lock:
-        reg = _read_registry()
+        reg = _read_registry(strict=True)
         items: list[dict] = list(reg.get("items", []))
         index = {it.get("id"): i for i, it in enumerate(items) if it.get("id")}
 
@@ -1933,7 +1967,7 @@ def refresh_oci_app(app_id: str) -> Optional[dict]:
     different stores; after an update or a forced check from either one, the
     registry is brought to the same state the application reports now."""
     with _lock:
-        reg = _read_registry()
+        reg = _read_registry(strict=True)
         for it in reg.get("items", []):
             if (it.get("type") != "oci_app" or it.get("removed_at")
                     or it.get("_oci_app_id") != app_id):
@@ -1967,7 +2001,7 @@ def check_for_updates(force: bool = False, force_package_cache: bool = False) ->
     updates_available: list[dict] = []
     successful_lxc_checks: list[tuple[int, int]] = []
     with _lock:
-        reg = _read_registry()
+        reg = _read_registry(strict=True)
         items = reg.get("items", [])
         lxc_states: dict[str, str] = {}
         if any(it.get('type') == 'lxc' and not it.get('removed_at') for it in items):
@@ -2024,17 +2058,7 @@ def store_lxc_update_observation(vmid: int, observation: Optional[dict]) -> bool
     vmid = int(vmid)
     now = _now_iso()
     with _lock:
-        # A trusted targeted observation must never replace unrelated rows
-        # with an empty registry merely because the old file is unreadable.
-        try:
-            with open(_REGISTRY_PATH, encoding='utf-8') as handle:
-                existing = json.load(handle)
-            if (not isinstance(existing, dict) or not isinstance(existing.get('items'), list)
-                    or any(not isinstance(item, dict) for item in existing['items'])):
-                raise OSError('could not verify existing LXC update registry')
-        except FileNotFoundError:
-            pass
-        reg = _read_registry()
+        reg = _read_registry(strict=True)
         items = reg.setdefault("items", [])
         target = next((it for it in items if it.get("id") == f"lxc:{vmid}"
                        and it.get("type") == "lxc"), None)
@@ -2077,7 +2101,7 @@ def refresh_lxc(vmid: int, *, refresh_package_cache: bool = True) -> Optional[di
     now = _now_iso()
 
     with _lock:
-        reg = _read_registry()
+        reg = _read_registry(strict=True)
         items: list[dict] = list(reg.get("items", []))
         target = next((item for item in items if item.get("id") == item_id), None)
         if target is None:

@@ -121,6 +121,19 @@ def due(now, fallback_start=None) -> bool:
                                            state["saved"]) <= now
 
 
+_VM_STARTED_KEY = "vm_updates.last_check_started_at"
+
+
+def vm_due(now: float, fallback_start: float) -> bool:
+    """Share the interval and local anchor but keep manual CT requests separate."""
+    last = max(_epoch(_VM_STARTED_KEY) or 0, fallback_start) or None
+    return next_check_at(last, interval_hours(), anchor(), now, _epoch(_SAVED_KEY)) <= now
+
+
+def mark_vm_started(now: float) -> None:
+    _write(_VM_STARTED_KEY, now)
+
+
 def requested(fallback_start=None) -> bool:
     """Whether "Check now" asked for the check that is about to run."""
     return _queued(_state(fallback_start))

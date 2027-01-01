@@ -2379,6 +2379,12 @@ def _handle_guest_lifecycle(vmid: str, vm_type: str, action: str) -> None:
     _vm_disk_cache.pop(guest_id, None)
     if guest_type == 'qemu':
         vm_os_cache.invalidate(guest_id, keep=action != 'destroy')
+        if action == 'destroy':
+            import vm_updates
+            try:
+                vm_updates.disable(guest_id)
+            except OSError:
+                print('[ProxMenux] Failed to remove VM update selection')
     # LXC IP can only change when the CT restarts (fresh DHCP lease)
     # or stops; drop the cached IP so the next /api/vms poll re-reads
     # it via `lxc-info`. QEMU guests do not touch this cache.
@@ -14245,7 +14251,16 @@ def api_managed_installs_get():
                     k: v for k, v in uc.items() if not k.startswith('_')
                 }
             cleaned.append(cleaned_it)
-        return jsonify({'success': True, 'items': cleaned})
+        payload = {'success': True, 'items': cleaned}
+        from flask import g
+        identity = getattr(g, 'identity', None) or {}
+        if identity.get('username') and 'admin' in identity.get('permissions', ()):
+            import vm_updates
+            try:
+                payload['vm_updates'] = vm_updates.summaries()
+            except OSError:
+                return jsonify({'success': False, 'message': 'Update registry unavailable'}), 503
+        return jsonify(payload)
     except Exception as e:
         return jsonify({'success': False, 'message': str(e)}), 500
 
@@ -16609,6 +16624,44 @@ def api_lxc_mount_points_runtime(vmid):
         return jsonify(result)
     except Exception as e:
         return jsonify({"ok": False, "error": str(e)}), 500
+
+
+@app.route('/api/qemu/<int:vmid>/updates', methods=['GET', 'POST', 'PUT'])
+@require_admin_scope
+def api_vm_updates(vmid):
+    """GET local state, PUT opt-in, POST an explicit read for this instance."""
+    import vm_updates
+    if not (getattr(g, 'identity', None) or {}).get('username'):
+        return jsonify({'error': 'Sign in as an administrator'}), 403
+    try:
+        if request.args:
+            raise ValueError
+        data = request.get_json(silent=True) if request.method != 'GET' else None
+        if request.method == 'GET':
+            result = vm_updates.status(vmid)
+        elif not isinstance(data, dict):
+            raise ValueError
+        elif request.method == 'PUT' and data.get('enabled') is False and set(data) == {'enabled'}:
+            result = vm_updates.disable(vmid)
+        elif request.method == 'PUT' and data.get('enabled') is True and set(data) == {'enabled', 'instance'}:
+            result = vm_updates.enable(vmid, data['instance'])
+        elif request.method == 'POST' and data.get('check') is True and set(data) == {'check', 'instance'}:
+            result = vm_updates.refresh(vmid, data['instance'])
+        else:
+            raise ValueError
+        response = jsonify(result)
+    except ValueError:
+        return jsonify({'error': 'Invalid VM update request'}), 400
+    except vm_updates.Busy:
+        return jsonify({'error': 'Check already running or recently requested'}), 429, {'Retry-After': '60'}
+    except OSError:
+        return jsonify({'error': 'Update registry unavailable'}), 503
+    except vm_updates.Unsupported:
+        return jsonify({'error': 'Only Debian and Ubuntu guests are supported'}), 422
+    except vm_updates.Unavailable:
+        return jsonify({'error': 'VM update check unavailable'}), 409
+    response.headers['Cache-Control'] = 'no-store'
+    return response
 
 
 @app.route('/api/qemu/<int:vmid>/journal', methods=['GET'])
