@@ -7002,7 +7002,10 @@ def _oci_image_versions(vmid, known: Optional[dict] = None, with_latest: bool = 
     except Exception as exc:
         return {**result, "error": f"OCI engine unavailable: {exc}"}
 
-    known = known or {}
+    # A saved version that is only a moving tag is not a version.
+    known = {key: value for key, value in (known or {}).items()
+             if key not in ("installed_version", "latest_version")
+             or str(value or "").strip().lower() not in _MOVING_DOCKER_TAGS}
     # Deciding an update needs the digest the registry gave the installed image.
     if (known.get("installed_digest") == installed_digest
             and (known.get("installed_registry_digest") or not with_latest)

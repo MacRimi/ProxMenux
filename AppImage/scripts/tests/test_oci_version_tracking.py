@@ -63,6 +63,16 @@ class VersionTrackingTests(unittest.TestCase):
                 patch.object(lxc_apps.time, "sleep"):
             return lxc_apps._oci_image_versions(130, known=known)
 
+    def test_a_saved_moving_tag_is_not_shown_as_a_version(self):
+        engine = Engine()
+        saved = {"installed_digest": INSTALLED, "installed_registry_digest": INSTALLED,
+                 "image_created": "2026-11-20T10:00:00Z", "installed_version": "stable",
+                 "latest_digest": PUBLISHED, "latest_version": "Latest"}
+        result = self.versions(engine, known=saved)
+        self.assertIsNone(result["installed_version"])
+        self.assertEqual(result["latest_version"], "2026.8.7")
+        self.assertNotIn("Latest", [(known or {}).get("version") for known in engine.known])
+
     def test_the_next_release_is_an_update_named_by_its_version(self):
         engine = Engine()
         result = self.versions(engine)

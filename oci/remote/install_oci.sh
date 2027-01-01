@@ -2456,7 +2456,10 @@ if INSPECT=$(resolve_image_manifest "$SKOPEO_IMAGE_REF" "$INSPECT_ERRORS"); then
   rm -f "$INSPECT_ERRORS"
   DIGEST=$(jq -er '.Digest' <<<"$INSPECT")
   CREATED=$(jq -r '.Created // empty' <<<"$INSPECT")
-  IMAGE_VERSION=$(jq -r '.Labels["org.opencontainers.image.version"] // .Labels.build_version // empty' <<<"$INSPECT")
+  # A label that only repeats the tag of the build names no version.
+  IMAGE_VERSION=$(jq -r 'first([.Labels["org.opencontainers.image.version"], .Labels.build_version][]
+    | select(. != null and . != "" and (gsub("^\\s+|\\s+$"; "") | ascii_downcase
+      | IN("latest", "stable", "main", "master", "edge", "nightly", "develop", "dev", "rolling", "lts") | not))) // empty' <<<"$INSPECT")
   TOTAL_LAYER_BYTES=$(jq -r '[.LayersData[]?.Size] | add // 0' <<<"$INSPECT")
   TOTAL_LAYER_COUNT=$(jq -r '[.LayersData[]?] | length' <<<"$INSPECT")
 else

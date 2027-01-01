@@ -14,7 +14,7 @@
     "category_label": "Media & Streaming",
     "author": "kromatv",
     "developer": "kromatv",
-    "icon": "https://raw.githubusercontent.com/kromatv/kroma/main/.github/assets/logo.svg",
+    "icon": "https://raw.githubusercontent.com/kromatv/kroma/e1bb9ae55347ceedd22987f9de531036251c3330/clients/web/public/favicon.svg",
     "thumbnail": null,
     "screenshots": [],
     "architectures": [
@@ -26,12 +26,16 @@
       "port": 4040,
       "path": "/"
     },
-    "website": "https://github.com/kromatv/kroma",
-    "documentation": "https://github.com/kromatv/kroma#readme",
+    "website": "https://kroma.tv",
+    "documentation": "https://kroma.tv/docs",
     "repository": "https://github.com/kromatv/kroma",
     "tips": [
-      "Without KROMA_MEDIA_DIRS configured, the server seeds demo titles. To browse your own library, add a host media directory at /media and configure KROMA_MEDIA_DIRS=/media.",
-      "KROMA modules can start additional processes when enabled; this profile installs only the base server image."
+      "The first account created is the owner. Create it from the local network, at the address of the container: KROMA refuses it through a reverse proxy or a tunnel.",
+      "Until a library is added, KROMA shows demo titles. Add one in Server > Sources and choose a folder inside /media.",
+      "The assigned GPU is used when a screen cannot play the original file. Video encoder, in Server > Transcoding, lists the encoders KROMA can use. On ARM hosts these conversions always run on the CPU.",
+      "Stable is the last finished release. Canary changes several times a day and already supports AMD GPUs. An installation on Canary cannot go back to Stable until Stable reaches the same version, because its database is newer.",
+      "Read access to /media is enough to play. Modules that save downloads there also need write access.",
+      "Official KROMA screenshots: https://github.com/kromatv/kroma. The films shown are by Blender Studio, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Original images, unchanged."
     ],
     "mini_changelog": [],
     "display_version": null,
@@ -41,33 +45,25 @@
     "provider": "kromatv",
     "repository": "https://github.com/kromatv/kroma",
     "default_branch": "main",
-    "revision": "616024831f332d3c24a6ebc6afc2dd5a1148b63f",
+    "revision": "e1bb9ae55347ceedd22987f9de531036251c3330",
     "image_repository_url": "https://github.com/orgs/kromatv/packages/container/package/kroma",
     "readme_pushed_at": "",
-    "compose_sha256": "0eef24d6d6c187a1188ba00183d7a8f4dc7244e1ca13dea3dbf5fc57e9c6c3d6",
-    "generated_at": "2026-10-26T06:12:09+00:00",
+    "compose_sha256": "63fbe8d1fc1b9190bd5ebcc8189bb8e67d2009f3ec050fea5046ba5aeda45cf7",
+    "generated_at": "2027-01-01T17:00:00+00:00",
     "readme_raw_url": "https://raw.githubusercontent.com/kromatv/kroma/main/README.md"
   },
   "container_contract": {
     "service_name": "kroma",
     "container_name": "kroma",
     "image": {
-      "reference": "ghcr.io/kromatv/kroma:latest",
+      "reference": "ghcr.io/kromatv/kroma:stable",
       "registry": "ghcr.io",
       "repository": "ghcr.io/kromatv/kroma",
-      "tag": "latest",
+      "tag": "stable",
       "digest": null,
       "pull_policy": "resolve-selected-tag-to-architecture-digest-at-install"
     },
-    "environment": [
-      {
-        "name": "KROMA_MEDIA_DIRS",
-        "example": "/media",
-        "required": false,
-        "sensitive": false,
-        "source": "upstream-documentation"
-      }
-    ],
+    "environment": [],
     "volumes": [
       {
         "id": "volume-0",
@@ -82,23 +78,23 @@
         "default": "managed-volume",
         "managed_volume": {
           "backup": true,
-          "default_size_gb": 8
+          "default_size_gb": 16
         }
       },
       {
         "id": "volume-1",
         "container_path": "/media",
-        "compose_source_example": "/path/to/video-library",
-        "read_only": true,
-        "required": false,
+        "compose_source_example": "/srv/media",
+        "read_only": false,
+        "required": true,
         "installation_choice": [
-          "host-bind",
-          "skip"
+          "managed-volume",
+          "host-bind"
         ],
-        "default": "skip",
+        "default": "host-bind",
         "managed_volume": {
-          "backup": false,
-          "default_size_gb": 1
+          "backup": true,
+          "default_size_gb": 32
         }
       }
     ],
@@ -114,7 +110,7 @@
     "related_services": [],
     "restart": "unless-stopped",
     "stop_grace_period": null,
-    "original_compose": "{\n  \"name\": \"kroma\",\n  \"services\": {\n    \"kroma\": {\n      \"image\": \"ghcr.io/kromatv/kroma:latest\",\n      \"container_name\": \"kroma\",\n      \"restart\": \"unless-stopped\",\n      \"ports\": [\n        \"4040:4040/tcp\"\n      ],\n      \"volumes\": [\n        \"./data:/data\",\n        \"/path/to/video-library:/media:ro\"\n      ],\n      \"environment\": {\n        \"KROMA_MEDIA_DIRS\": \"/media\"\n      }\n    }\n  }\n}"
+    "original_compose": "{\n  \"name\": \"kroma\",\n  \"services\": {\n    \"kroma\": {\n      \"image\": \"ghcr.io/kromatv/kroma:stable\",\n      \"container_name\": \"kroma\",\n      \"restart\": \"unless-stopped\",\n      \"ports\": [\n        \"4040:4040/tcp\"\n      ],\n      \"volumes\": [\n        \"./data:/data\",\n        \"/srv/media:/media\"\n      ]\n    }\n  }\n}"
   },
   "compose_stack": {
     "project_name": "kroma",
@@ -125,7 +121,7 @@
     "services": [
       {
         "name": "kroma",
-        "image": "ghcr.io/kromatv/kroma:latest",
+        "image": "ghcr.io/kromatv/kroma:stable",
         "is_main": true,
         "role": "frontend",
         "vmid_offset": 0,
@@ -133,7 +129,7 @@
         "frontend_network": true,
         "private_network": false,
         "compose": {
-          "image": "ghcr.io/kromatv/kroma:latest",
+          "image": "ghcr.io/kromatv/kroma:stable",
           "container_name": "kroma",
           "restart": "unless-stopped",
           "ports": [
@@ -141,11 +137,8 @@
           ],
           "volumes": [
             "./data:/data",
-            "/path/to/video-library:/media:ro"
-          ],
-          "environment": {
-            "KROMA_MEDIA_DIRS": "/media"
-          }
+            "/srv/media:/media"
+          ]
         }
       }
     ],
@@ -169,6 +162,17 @@
         "backup": true,
         "shared_with_other_lxc": false,
         "source_path": null,
+        "source_path_prompt": null
+      },
+      {
+        "id": "kroma-volume-1",
+        "service": "kroma",
+        "container_path": "/media",
+        "mode": "host-bind",
+        "user_selectable": true,
+        "backup": false,
+        "shared_with_other_lxc": false,
+        "source_path": "/srv/media",
         "source_path_prompt": null
       }
     ],
@@ -223,7 +227,7 @@
       "unprivileged": true,
       "ostype": "auto-from-image",
       "cores": 2,
-      "memory_mb": 1024,
+      "memory_mb": 2048,
       "swap_mb": 512,
       "rootfs_size_gb": 8,
       "rootfs_storage": "local-lvm",
@@ -266,11 +270,119 @@
       "startup_healthcheck": {
         "scheme": "http",
         "port": 4040,
-        "path": "/",
+        "path": "/api/health",
         "timeout_seconds": 180,
         "request_timeout_seconds": 10,
         "stability_seconds": 4,
-        "verify_tls": true
+        "verify_tls": false
+      },
+      "hardware_acceleration": {
+        "prompt": "Hardware acceleration",
+        "default": "none",
+        "profiles": [
+          {
+            "id": "none",
+            "label": "No acceleration (CPU)",
+            "device_requests": []
+          },
+          {
+            "id": "vaapi",
+            "label": "Intel (VA-API)",
+            "device_requests": [
+              {
+                "id": "kroma-render",
+                "kind": "character-device",
+                "purpose": "vaapi",
+                "path_prompt": "GPU render device",
+                "host_path_default": "/dev/dri/renderD128",
+                "container_path_strategy": "same-as-host",
+                "mode": "0660",
+                "deny_write": false,
+                "gid_strategy": "host-device-gid",
+                "drm_vendor_ids": [
+                  "0x8086"
+                ]
+              }
+            ],
+            "environment_from_devices": {
+              "KROMA_RENDER_NODE": [
+                "kroma-render"
+              ]
+            },
+            "architectures": [
+              "amd64"
+            ]
+          },
+          {
+            "id": "nvidia",
+            "label": "NVIDIA (NVENC/NVDEC): GTX 16, RTX 20 or newer, driver 610 or newer",
+            "nvidia_min_compute_capability": "7.5",
+            "device_requests": [
+              {
+                "id": "nvidia-runtime",
+                "kind": "nvidia-runtime",
+                "purpose": "nvidia-cuda-nvenc-nvdec",
+                "device_selection": "all-requested-by-compose"
+              }
+            ],
+            "environment": [
+              {
+                "name": "NVIDIA_VISIBLE_DEVICES",
+                "value": "all"
+              }
+            ],
+            "architectures": [
+              "amd64"
+            ]
+          },
+          {
+            "id": "vaapi-amd",
+            "label": "AMD (VA-API): KROMA newer than 0.1.40",
+            "device_requests": [
+              {
+                "id": "kroma-render",
+                "kind": "character-device",
+                "purpose": "vaapi",
+                "path_prompt": "GPU render device",
+                "host_path_default": "/dev/dri/renderD128",
+                "container_path_strategy": "same-as-host",
+                "mode": "0660",
+                "deny_write": false,
+                "gid_strategy": "host-device-gid",
+                "drm_vendor_ids": [
+                  "0x1002"
+                ]
+              }
+            ],
+            "environment_from_devices": {
+              "KROMA_RENDER_NODE": [
+                "kroma-render"
+              ]
+            },
+            "architectures": [
+              "amd64"
+            ]
+          }
+        ],
+        "preselect_detected": [
+          "vaapi",
+          "nvidia",
+          "vaapi-amd"
+        ]
+      },
+      "image_choices": {
+        "prompt": "KROMA release channel",
+        "default": "stable",
+        "choices": [
+          {
+            "tag": "stable",
+            "name": "Stable"
+          },
+          {
+            "tag": "latest",
+            "name": "Canary"
+          }
+        ]
       }
     }
   },

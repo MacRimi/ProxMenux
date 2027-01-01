@@ -42,6 +42,17 @@ FIELDS = ('Entrypoint', 'Cmd', 'Env', 'User', 'WorkingDir', 'StopSignal', 'Volum
 VERSION_ENV_RE = re.compile(r'^([A-Z][A-Z0-9_]*)_VERSION$')
 # Repositories whose version variable is not named after the image.
 VERSION_ENV_NAMES = {'postgres': 'PG'}
+# A version label that only repeats the tag of the build names no version.
+MUTABLE_TAGS = frozenset(('latest', 'stable', 'main', 'master', 'edge', 'nightly',
+                          'develop', 'dev', 'rolling', 'lts'))
+
+
+def version_from_labels(labels):
+    for name in ('org.opencontainers.image.version', 'build_version'):
+        version = labels.get(name)
+        if version and str(version).strip().lower() not in MUTABLE_TAGS:
+            return version
+    return None
 
 
 def version_from_environment(repository, environment):
@@ -391,8 +402,7 @@ def resolve_candidate(reference, architecture, *, _known_metadata=None):
     # image by enough publishers that mongo and rabbitmq both report the
     # Ubuntu release there instead of their own version.
     version = (version_from_environment(repo, defaults.get('Env'))
-               or labels.get('org.opencontainers.image.version')
-               or labels.get('build_version'))
+               or version_from_labels(labels))
     # The build date identifies the image as the publisher released it: it is
     # what changes when an image is rebuilt, whether or not the application
     # version inside it moved.

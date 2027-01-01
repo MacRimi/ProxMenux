@@ -9032,14 +9032,14 @@
       "title": "KROMA",
       "repository": "https://github.com/kromatv/kroma",
       "description": "Personal media server for browsing and playing a local video library, with direct play and optional modules.",
-      "website": "https://github.com/kromatv/kroma",
-      "icon": "https://raw.githubusercontent.com/kromatv/kroma/main/.github/assets/logo.svg",
+      "website": "https://kroma.tv",
+      "icon": "https://raw.githubusercontent.com/kromatv/kroma/e1bb9ae55347ceedd22987f9de531036251c3330/clients/web/public/favicon.svg",
       "architectures": [
         "amd64",
         "arm64"
       ],
       "updated_at": null,
-      "main_image": "ghcr.io/kromatv/kroma:latest",
+      "main_image": "ghcr.io/kromatv/kroma:stable",
       "category": "media",
       "category_label": "Media & Streaming",
       "replaces_discovered_ids": [],

@@ -4,11 +4,22 @@
       "en_US": "Personal media server for browsing and playing a local video library, with direct play and optional modules."
     },
     "description": {
-      "en_US": "KROMA is a self-hosted media server designed to scan and stream local film and series collections to web browsers, mobile devices, desktop apps, and televisions. It uses direct play to stream original media files whenever supported, falling back to on-demand transcoding when required. The server organizes movies and shows by filename, fetches metadata and artwork automatically, and supports optional modular extensions for additional capabilities."
+      "en_US": "KROMA turns the films and series stored on your server into a personal streaming service. It reads your folders as they are, tells films from series by their file names and adds artwork, summaries and cast. No file is moved or renamed.\n\nEach person has a profile with their own list, progress and suggestions, and profiles for children show only what suits their age. A film stopped on the television continues on the phone. Any browser can play the library, and there are apps for phones, tablets, televisions and computers.\n\nWhen a screen can play the original file, KROMA sends it untouched. When it cannot, KROMA converts that stream while it plays, on the GPU if one is assigned. Optional modules add imports from Plex, Jellyfin or Emby, remote access, subtitles, downloads and more."
     },
     "screenshots": [
-      "https://raw.githubusercontent.com/kromatv/kroma/HEAD/clients/webos/store/shots/00-home.jpg",
-      "https://raw.githubusercontent.com/kromatv/kroma/HEAD/clients/webos/store/shots/02-browse.jpg"
+      "https://raw.githubusercontent.com/kromatv/kroma/e1bb9ae55347ceedd22987f9de531036251c3330/clients/webos/store/shots/en/1-home.jpg",
+      "https://raw.githubusercontent.com/kromatv/kroma/e1bb9ae55347ceedd22987f9de531036251c3330/clients/webos/store/shots/en/4-films.jpg",
+      "https://raw.githubusercontent.com/kromatv/kroma/e1bb9ae55347ceedd22987f9de531036251c3330/clients/webos/store/shots/en/3-detail.jpg",
+      "https://raw.githubusercontent.com/kromatv/kroma/e1bb9ae55347ceedd22987f9de531036251c3330/clients/webos/store/shots/en/2-player.jpg",
+      "https://raw.githubusercontent.com/kromatv/kroma/e1bb9ae55347ceedd22987f9de531036251c3330/apps/www/src/assets/screens/laptop-dashboard.webp"
+    ],
+    "tips": [
+      "The first account created is the owner. Create it from the local network, at the address of the container: KROMA refuses it through a reverse proxy or a tunnel.",
+      "Until a library is added, KROMA shows demo titles. Add one in Server > Sources and choose a folder inside /media.",
+      "The assigned GPU is used when a screen cannot play the original file. Video encoder, in Server > Transcoding, lists the encoders KROMA can use. On ARM hosts these conversions always run on the CPU.",
+      "Stable is the last finished release. Canary changes several times a day and already supports AMD GPUs. An installation on Canary cannot go back to Stable until Stable reaches the same version, because its database is newer.",
+      "Read access to /media is enough to play. Modules that save downloads there also need write access.",
+      "Official KROMA screenshots: https://github.com/kromatv/kroma. The films shown are by Blender Studio, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Original images, unchanged."
     ]
   }
 }

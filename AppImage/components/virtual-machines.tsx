@@ -3101,7 +3101,9 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
     if (!aw?.name) return null
     const installed = aw.installed_version
     const hasUpdate = aw.update_available === true
-    const upToDate = aw.update_available === false && !!installed
+    // An image without a version is compared by its digest.
+    const upToDate = aw.update_available === false &&
+      (!!installed || (aw.installed_via === "oci_image" && !!aw.installed_digest))
     const color = hasUpdate
       ? "bg-purple-600/15 text-purple-300 border-purple-500/40"
       : upToDate
