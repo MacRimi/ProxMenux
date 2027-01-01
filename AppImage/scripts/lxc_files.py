@@ -330,14 +330,82 @@ def directory(parent, name):
         raise
     return fd
 
-def locate():
-    folder = root
-    for part in (path if action == 'list' else os.path.dirname(path)).split('/')[1:]:
-        folder = directory(folder, part)
+def locate(parent):
+    folder = os.dup(root)
+    for part in parent.split('/')[1:]:
+        try:
+            child = directory(folder, part)
+        finally:
+            os.close(folder)
+        folder = child
     return folder
 
+def search(folder):
+    # The same allowlist and readers as the editor and log viewer. No grep,
+    # regular expressions from the request, or file contents in the response.
+    import time
+    until = time.monotonic() + 2
+    query = data['query'].casefold()
+    names = data['mode'] == 'name'
+    matches = []
+    remaining, budget, partial = 4096, 8 * 1024 * 1024, False
+
+    def visit(parent, prefix, depth):
+        nonlocal remaining, budget, partial
+        with os.scandir(parent) as entries:
+            for entry in entries:
+                if remaining <= 0 or time.monotonic() >= until or len(matches) >= 100:
+                    return False
+                remaining -= 1
+                name = entry.name
+                if not re.fullmatch('[a-zA-Z0-9_][a-zA-Z0-9_.+-]{0,127}', name):
+                    continue
+                full = prefix + '/' + name
+                try:
+                    if entry.is_dir(follow_symlinks=False):
+                        if depth >= 11:
+                            partial = True
+                            continue
+                        child = directory(parent, name)
+                        try:
+                            if not visit(child, full, depth + 1):
+                                return False
+                        finally:
+                            os.close(child)
+                        continue
+                    if not name.endswith(suffixes) or (names and query not in name.casefold()):
+                        continue
+                    ref = os.open(name, os.O_PATH | os.O_NOFOLLOW, dir_fd=parent)
+                    try:
+                        regular(ref)
+                        if names:
+                            matches.append(dict(path=full))
+                            continue
+                        budget -= min(os.fstat(ref).st_size, 65537)
+                        if budget < 0:
+                            return False
+                        fd = os.open('/proc/self/fd/%d' % ref, os.O_RDONLY | os.O_NONBLOCK)
+                        try:
+                            text = (load(fd) if editing else log_window(prefix, name, fd))['text']
+                        finally:
+                            os.close(fd)
+                    finally:
+                        os.close(ref)
+                    for number, line in enumerate(text.split('\n'), 1):
+                        if query in line.casefold():
+                            matches.append(dict(path=full, line=number))
+                            break
+                except (OSError, ValueError):
+                    partial = True
+        return True
+
+    complete = visit(folder, path, path.count('/') - (1 if editing else 2))
+    return dict(matches=matches, truncated=not complete or partial)
+
 def handle():
-    folder = locate()
+    folder = locate(path if action in ('list', 'search') else os.path.dirname(path))
+    if action == 'search':
+        return search(folder)
     if action == 'list':
         rows = []
         with os.scandir(folder) as entries:
@@ -379,13 +447,16 @@ root_mount = mount(root)
 _LOG_READER = _FILE_BROWSER + r"""
 editing = False
 suffixes = ('.log',)
-check(action in ('list', 'read'))
+check(action in ('list', 'read', 'search'))
 
 def regular(fd):
     s = os.fstat(fd)
     check(stat.S_ISREG(s.st_mode) and s.st_nlink == 1 and mount(fd) == root_mount)
 
 def read_file(folder, name, fd):
+    return log_window(os.path.dirname(path), name, fd)
+
+def log_window(prefix, name, fd):
     # A busy service may append while we read. Take a single bounded window
     # ending at the observed size, discarding a partial first line.
     s = os.fstat(fd)
@@ -396,9 +467,16 @@ def read_file(folder, name, fd):
         _, separator, body = body.partition(b'\n')
         check(separator and body)
     # Rotation may replace the whole directory or truncate the same inode.
-    fresh = os.open(name, os.O_PATH | os.O_NOFOLLOW, dir_fd=locate())
-    regular(fresh)
-    current = os.fstat(fresh)
+    parent = locate(prefix)
+    try:
+        fresh = os.open(name, os.O_PATH | os.O_NOFOLLOW, dir_fd=parent)
+        try:
+            regular(fresh)
+            current = os.fstat(fresh)
+        finally:
+            os.close(fresh)
+    finally:
+        os.close(parent)
     check(os.path.samestat(s, current) and current.st_size >= s.st_size)
     body = body.replace(b'\r\n', b'\n')
     check(b'\0' not in body)
@@ -609,10 +687,44 @@ def _editable(vmid):
         return False
 
 
+def _search(vmid, data, *, logs):
+    root = "/var/log" if logs else "/etc"
+    if (not 100 <= vmid <= 999999999 or set(data) != {"instance", "action", "path", "mode", "query"}
+            or not all(isinstance(v, str) for v in data.values())
+            or not re.fullmatch(root + r"(?:/[a-zA-Z0-9_][a-zA-Z0-9_.+-]{0,127}){0,11}", data["path"])
+            or data["mode"] not in ("name", "content") or not data["query"].strip()
+            or len(data["query"]) > 128 or not data["query"].isprintable()):
+        raise ValueError
+    return _guest_file(vmid, data, logs=logs)
+
+
+def _search_result(data, result, *, logs):
+    rows = result.get("matches")
+    if not isinstance(rows, list) or len(rows) > 100 or type(result.get("truncated")) is not bool:
+        raise Unavailable
+    prefix = data["path"] + "/"
+    content = data["mode"] == "content"
+    seen = set()
+    for row in rows:
+        path = row.get("path") if isinstance(row, dict) else None
+        if (not isinstance(path, str) or not path.startswith(prefix) or path in seen
+                or path.count("/") > (14 if logs else 13)
+                or not re.fullmatch(r"[a-zA-Z0-9_][a-zA-Z0-9_.+-]{0,127}(?:/[a-zA-Z0-9_][a-zA-Z0-9_.+-]{0,127})*",
+                                    path[len(prefix):])
+                or not path.endswith((".log",) if logs else (".conf", ".cfg", ".ini", ".toml"))
+                or set(row) != ({"path", "line"} if content else {"path"})
+                or content and (type(row["line"]) is not int or not 1 <= row["line"] <= (200 if logs else 65536))):
+            raise Unavailable
+        seen.add(path)
+    return {"matches": rows, "truncated": result["truncated"]}
+
+
 def config_file(vmid, data):
     """Signed-in admins can edit plain UTF-8 configuration on an unprivileged CT."""
     if not isinstance(data, dict) or not 100 <= vmid <= 999999999:
         raise ValueError
+    if data.get("action") == "search":
+        return _search(vmid, data, logs=False)
     if data.get("action") == "pbs":
         return _pbs_preview(vmid, data)
     action, path = data.get("action"), data.get("path")
@@ -637,6 +749,8 @@ def config_file(vmid, data):
 
 def log_file(vmid, data):
     """Browse service logs on demand. No drafts, backups or writes."""
+    if isinstance(data, dict) and data.get("action") == "search":
+        return _search(vmid, data, logs=True)
     if (not isinstance(data, dict) or not 100 <= vmid <= 999999999
             or set(data) != {"instance", "action", "path"}
             or not all(isinstance(v, str) for v in data.values())
@@ -678,6 +792,8 @@ def _guest_file(vmid, data, *, logs):
         result = json.loads(output)
         if not isinstance(result, dict):
             raise Unavailable
+        if action == "search":
+            return _search_result(data, result, logs=logs)
         if action == "list":
             entries = result.get("entries")
             if not isinstance(entries, list) or len(entries) > 2048:
