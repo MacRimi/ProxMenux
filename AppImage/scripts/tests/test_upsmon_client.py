@@ -67,6 +67,23 @@ class TestUpsmonClient(unittest.TestCase):
         self.assertEqual([x["role"] for x in result["sources"].values()], ["primary", "secondary"])
         self.assertNotIn("secret", json.dumps(result))
 
+    def test_an_apostrophe_is_part_of_the_password(self):
+        self.file.write_text("MONITOR ups@nas 1 user it's secondary\nMONITOR two@nas 1 user \"a # b\" primary\n")
+        result = client.read_client()
+        self.assertFalse(result["partial"])
+        self.assertEqual(list(result["sources"]), ["ups@nas", "two@nas"])
+
+    def test_one_local_ups_configured_by_address_is_listed_once(self):
+        probe = hardware_probe()
+        for spec in ("ups", "ups@localhost:3493", "ups@192.0.2.10"):
+            self.run.side_effect = None
+            self.run.return_value.stdout = "LoadState=loaded\nActiveState=active\n"
+            self.file.write_text(f"MONITOR {spec} 1 user secret primary\n")
+            result = client.read_client()
+            self.run.side_effect = [subprocess.CompletedProcess([], 0, stdout="ups\n"),
+                                    subprocess.CompletedProcess([], 0, stdout="ups.status: OL\n")]
+            self.assertEqual(len(probe(result)), 1, spec)
+
     def test_unavailable_file(self):
         for data in (b"\xff", b"X" * (client._LIMIT + 1), b"x\0", b"\\\n"):
             self.file.write_bytes(data)

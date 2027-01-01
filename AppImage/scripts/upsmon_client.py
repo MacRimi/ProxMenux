@@ -48,7 +48,11 @@ def read_client():
         if not directive or directive[0] not in ("MONITOR", "MINSUPPLIES", "HOSTSYNC", "FINALDELAY"):
             continue
         try:
-            row = shlex.split(line, comments=True)
+            # NUT only quotes with ", an apostrophe is an ordinary character.
+            lexer = shlex.shlex(line, posix=True)
+            lexer.whitespace_split = True
+            lexer.quotes = '"'
+            row = list(lexer)
             if directive[0] != "MONITOR":
                 key, value = row
                 if key in settings or not re.fullmatch(r"[0-9]{1,9}", value):

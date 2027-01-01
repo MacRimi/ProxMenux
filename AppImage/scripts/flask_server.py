@@ -7670,10 +7670,9 @@ def get_ups_info(client):
         
         # Different NUT servers can use the same UPS name.
         all_ups = list(configured)
+        configured_names = {spec.partition("@")[0] for spec in configured}
         for name in local_ups:
-            if name.startswith("-") or name in all_ups:
-                continue
-            if not any(f"{name}@{host}" in configured for host in ("localhost", "127.0.0.1", "::1", "[::1]")):
+            if not name.startswith("-") and name not in configured_names:
                 all_ups.append(name)
 
         for ups_spec in all_ups:
