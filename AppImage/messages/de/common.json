@@ -2773,7 +2773,7 @@
       "noMatches": "Keine VMs oder LXCs entsprechen der Suche.",
       "noRunning": "Keine laufenden VMs oder LXCs.",
       "noStopped": "Keine gestoppten VMs oder LXCs.",
-      "noUpdates": "Kein LXC mit verfügbaren Updates.",
+      "noUpdates": "Keine VMs oder LXCs mit verfügbaren Updates.",
       "typeSynonyms": {
         "lxc": "container",
         "qemu": "vm virtuelle Maschine virtuelle Maschinen"

@@ -2773,7 +2773,7 @@
       "noMatches": "Inga VM:ar eller LXC:er matchar sökningen.",
       "noRunning": "Inga VM:ar eller LXC:er körs.",
       "noStopped": "Inga stoppade VM:ar eller LXC:er.",
-      "noUpdates": "Inga LXC:er har tillgängliga uppdateringar.",
+      "noUpdates": "Inga VM:ar eller LXC:er har tillgängliga uppdateringar.",
       "typeSynonyms": {
         "lxc": "container containrar",
         "qemu": "vm virtuell maskin virtuella maskiner"
