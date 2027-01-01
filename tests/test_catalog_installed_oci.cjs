@@ -22,7 +22,7 @@ const code = compile(components.map(n => n.getText(tree)).join('\n') + `
 const item = { kind: 'oci', id: 'demo', name: 'Example' }
 const page = { items: [item], capabilities: {execute: false}, language: 'en' }
 const t = translator('en')
-const requests = [], launches = [], timers = new Set(), events = new Map()
+const requests = [], launches = [], opened = [], timers = new Set(), events = new Map()
 const browser = {
   visibilityState: 'visible',
   addEventListener: (key, fn) => events.set(key, fn),
@@ -47,9 +47,10 @@ const scope = {
     assert.equal(url, '/api/catalog/installed-oci')
     return new Promise((resolve, reject) => requests.push({ signal, resolve, reject }))
   },
-  Check: 'icon', Button: 'button',
-  React: { createElement(type, props, ...children) {
-    const text = children.filter(c => typeof c === 'string').join('')
+  Check: 'icon', ChevronRight: 'icon', Button: 'button',
+  openLxcModalOnAppTab: vmid => opened.push(vmid),
+  React: { Fragment: 'fragment', createElement(type, props, ...children) {
+    const text = children.flat().filter(c => typeof c === 'string').join('')
     if (type === 'button') buttons[text] = props
     return text
   } },
@@ -174,6 +175,23 @@ async function run() {
   assert.deepEqual(launches, [true])
   assert.equal(events.size, 0)
   assert.equal(timers.size, 0)
+
+  // The sheet links to every container, only when the Monitor sends them.
+  page.capabilities.execute = true
+  show()
+  await reply({installed: ['demo'], guests: {demo: [120, 125]}})
+  assert.equal(show().badge, t('catalog.sheet.installed'))
+  let left = 0
+  const sheet = () => { show(); buttons = {}; return scope.exports.badge({item, onLeave: () => { left += 1 }}) }
+  const label = vmid => `${t('catalog.sheet.installed')} · CT ${vmid}`
+  assert.equal(sheet(), label(120) + label(125))
+  buttons[label(125)].onClick()
+  assert.deepEqual([left, opened], [1, [125]])
+  events.get('focus')()
+  await reply({installed: ['demo']}) // An engine that does not list them.
+  assert.equal(sheet(), t('catalog.sheet.installed'))
+  page.capabilities.execute = false
+  show()
 
   for (const {catalog} of Object.values(catalogs)) {
     for (const key of ['installed','alreadyInstalled','checkingInstalled','checkInstalledError']) assert.ok(catalog.sheet[key])

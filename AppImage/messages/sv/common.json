@@ -7458,6 +7458,7 @@
     },
     "emptyTitle": "Inga appar med en webblänk ännu.",
     "emptyHint": "Registrera en webblänk för någon app (App-fliken på en CT) för att se den här.",
+    "installFromMenux": "Installera från Menux",
     "customLinkLogoPlaceholder": "e.g., https://example.com/logo.webp",
     "customLinkBindingNone": "Inte bunden till någon gäst",
     "customLinkBindingHelp": "Bind denna länk till en VM eller CT för att lägga till sitt ID +-namn till kortet och hoppa till gästen med ett klick."

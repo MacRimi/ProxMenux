@@ -57,7 +57,7 @@
       "Le filtre de catégorie montre une catégorie à la fois ou toutes les applications.",
       "Triez par <strong>Nom</strong>, <strong>ID</strong> ou <strong>Catégorie</strong>. Le tri par catégorie ajoute des titres entre les groupes de cartes.",
       "L'ordre est mémorisé dans ce navigateur. Le texte de recherche et le filtre de catégorie sont réinitialisés à la prochaine visite.",
-      "L'onglet Apps reste disponible lorsque la grille est vide, de sorte que le premier lien personnalisé peut être ajouté sans enregistrer d'abord une application LXC."
+      "L'onglet Apps reste disponible lorsque la grille est vide, de sorte que le premier lien personnalisé peut être ajouté sans enregistrer d'abord une application LXC. Si vous avez le droit d'installer des applications, <strong>Installer depuis Menux</strong> ouvre le catalogue."
     ]
   },
   "customLinks": {

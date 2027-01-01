@@ -70,7 +70,7 @@ function fixture(locale = 'es', fetchApi = async () => { throw new Error('no net
     if (name === 'lucide-react') return new Proxy({}, { get: () => marker('Icon') })
     if (name === '../lib/api-config') return { fetchApi }
     if (name === '../lib/i18n/provider') return { useI18n: () => ({ language: locale }), useT: () => t }
-    if (name === '../lib/access') return { useAccess: () => ({ capabilities: { admin: false, execute: false, self: false } }) }
+    if (name === '../lib/access') return { useAccess: () => ({ capabilities: { admin: false, execute: false, self: false, areas: { guests: true } } }) }
     if (name === '../lib/category-color') {
       return { categoryChipStyle: () => ({}), hueForCategory: () => 0, useIsLightTheme: () => false }
     }

@@ -57,7 +57,7 @@
       "El filtro de categoría permite mostrar una categoría concreta o todas las aplicaciones.",
       "Ordena por <strong>Nombre</strong>, <strong>ID</strong> o <strong>Categoría</strong>. Ordenar por categoría añade encabezados entre grupos de tarjetas.",
       "El orden se recuerda en este navegador. Búsqueda y filtro de categoría se restablecen al volver a la página.",
-      "La pestaña Apps permanece disponible aunque la cuadrícula esté vacía, de modo que se pueda añadir el primer enlace personalizado sin registrar antes una aplicación LXC."
+      "La pestaña Apps permanece disponible aunque la cuadrícula esté vacía, de modo que se pueda añadir el primer enlace personalizado sin registrar antes una aplicación LXC. Si tienes permiso para instalar, <strong>Instalar desde Menux</strong> abre el catálogo."
     ]
   },
   "customLinks": {

@@ -302,6 +302,12 @@ class Enforcement(unittest.TestCase):
                 response = self.client.get(endpoint, headers=headers)
                 self.assertEqual(response.status_code, 503)
                 self.assertNotIn(b"private path", response.data)
+            read.side_effect = None
+            full = {"installed": ["gotify"], "guests": {"gotify": [120]}}
+            for areas, expected in ((["menux"], {"installed": ["gotify"]}), (["menux", "guests"], full)):
+                read.return_value = dict(full)
+                with self.as_profile(permissions.custom_profile(areas, ["execute"])):
+                    self.assertEqual(self.client.get(endpoint, headers=headers).get_json(), expected)
 
     def test_oci_install_plan_is_read_only_and_needs_both_menux_and_execute(self):
         import catalog_tab

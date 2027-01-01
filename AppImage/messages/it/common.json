@@ -7458,6 +7458,7 @@
     },
     "emptyTitle": "Ancora nessuna app con collegamento web.",
     "emptyHint": "Registra un collegamento web per un'app (scheda App di un CT) per visualizzarla qui.",
+    "installFromMenux": "Installa da Menux",
     "customLinkLogoPlaceholder": "es. https://example.com/logo.webp",
     "customLinkBindingNone": "Non associato ad alcun guest",
     "customLinkBindingHelp": "Associa questo collegamento a una VM o a un CT per aggiungerne ID e nome alla scheda e accedere al guest con un clic."

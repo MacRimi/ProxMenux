@@ -7458,6 +7458,7 @@
     },
     "emptyTitle": "Pas encore d'applications avec un lien web.",
     "emptyHint": "Enregistrez un lien web pour une application (onglet App d'un CT) pour la voir ici.",
+    "installFromMenux": "Installer depuis Menux",
     "customLinkLogoPlaceholder": "ex. https://exemple.com/logo.webp",
     "customLinkBindingNone": "Lié à aucun invité",
     "customLinkBindingHelp": "Liez ce lien à une VM ou un CT pour ajouter son ID et son nom à la carte et accéder à l'invité en un clic."

@@ -73,6 +73,20 @@ class InstalledTests(unittest.TestCase):
         (self.configs / '122.conf').unlink()
         self.assertEqual(engine.installed(), set())
 
+    def test_each_application_comes_with_its_main_containers(self):
+        engine = self.engine()
+        self.record(121)
+        self.record(120)
+        own = str(uuid.uuid4())
+        self.record(122, 'image-web', installation_id=own,
+                    stack_member={'primary_vmid': 122, 'stack_id': own},
+                    stack={'id': own, 'template': {'id': 'image-example'}})
+        self.record(123, 'image-postgres', stack_member={'primary_vmid': 122, 'stack_id': own})
+        guests, pending = engine.installed_guests()
+        self.assertEqual({key: sorted(ids) for key, ids in guests.items()},
+                         {'image-gotify': [120, 121], 'image-example': [122]})
+        self.assertEqual((engine.installation_inventory(), pending), ((set(guests), set()), set()))
+
     def test_ignore_unconfirmed_custom_malformed_and_linked_records(self):
         engine = self.engine()
         self.record(120, status='installing')

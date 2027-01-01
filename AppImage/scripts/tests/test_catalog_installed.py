@@ -218,6 +218,17 @@ class InstalledRecipes(unittest.TestCase):
         self.helper.write_text('print("[]")')
         self.assertEqual(tab.installed_oci(), {"installed": []})
 
+    def test_the_containers_of_each_application_come_with_it(self):
+        self.helper.write_text('import json, sys\nassert sys.argv[1:] == ["--guests"]\n'
+                               'print(json.dumps({"exact": [120, 125], "private": [130]}))')
+        self.assertEqual(tab.installed_oci(), {"installed": ["example"], "guests": {"example": [120, 125]}})
+        for bad in ('{"exact": 120}', '{"exact": ["120"]}', '{"exact": [true]}', '{"": [120]}', '"exact"'):
+            self.helper.write_text(f"print({bad!r})")
+            with self.assertRaises(ValueError):
+                tab.installed_oci()
+        self.helper.write_text('print("{}")')
+        self.assertEqual(tab.installed_oci(), {"installed": []})
+
     def test_legacy_is_distinct_from_failure(self):
         self.assertFalse(tab.installed_oci()["supported"])
         self.helper.write_text('print("[null]")')

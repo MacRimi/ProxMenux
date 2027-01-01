@@ -57,7 +57,7 @@
       "The category filter shows one category at a time or all applications.",
       "Sort by <strong>Name</strong>, <strong>ID</strong> or <strong>Category</strong>. Category sorting inserts group headings between card groups.",
       "The selected sort order is remembered in this browser. Search text and category filtering reset when the page is revisited.",
-      "The Apps tab remains available when the grid is empty, so the first custom link can be added without registering an LXC application first."
+      "The Apps tab remains available when the grid is empty, so the first custom link can be added without registering an LXC application first. With permission to install applications, <strong>Install from Menux</strong> opens the catalog."
     ]
   },
   "customLinks": {

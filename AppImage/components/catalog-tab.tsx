@@ -14,6 +14,7 @@ import { ArrowDown, ArrowLeft, ArrowUp, BadgeCheck, Bookmark, Check, ChevronLeft
 import { fetchApi } from "../lib/api-config"
 import { useI18n, useT } from "../lib/i18n/provider"
 import { useAccess, type Capabilities } from "../lib/access"
+import { openLxcModalOnAppTab } from "../lib/open-guest"
 import { categoryChipStyle, hueForCategory, useIsLightTheme } from "../lib/category-color"
 import { getCategoryLabel } from "../lib/category-label"
 import { ThemeAwareLogo, followIconThemes } from "./lxc-app-panel"
@@ -206,10 +207,12 @@ const itemsCache = new Map<string, CatalogList>()
 
 // Installation state belongs to this node and session, not to the catalog
 // revision or language. Match recipe IDs, never the name shared across sources.
-type InstalledOci = ReadonlySet<string> | "checking" | "error"
+// Each installed application comes with its containers on this node.
+type InstalledApps = ReadonlyMap<string, readonly number[]>
+type InstalledOci = InstalledApps | "checking" | "error"
 const InstalledOciContext = createContext<{
   status: InstalledOci
-  refresh: (ready?: (installed: ReadonlySet<string>) => void) => void
+  refresh: (ready?: (installed: InstalledApps) => void) => void
 } | null>(null)
 
 function useInstalledOci(items: CatalogItem[] | null, language: string, openId?: string) {
@@ -217,7 +220,7 @@ function useInstalledOci(items: CatalogItem[] | null, language: string, openId?:
   const [status, setStatus] = useState<InstalledOci>("checking")
   const pending = useRef<AbortController | null>(null)
 
-  function refresh(ready?: (installed: ReadonlySet<string>) => void) {
+  function refresh(ready?: (installed: InstalledApps) => void) {
     if (!enabled) return
     pending.current?.abort()
     const request = new AbortController()
@@ -229,7 +232,7 @@ function useInstalledOci(items: CatalogItem[] | null, language: string, openId?:
       pending.current = null
       setStatus("error")
     }, 30000)
-    fetchApi<{ installed?: string[]; supported?: boolean }>("/api/catalog/installed-oci", { signal: request.signal })
+    fetchApi<{ installed?: string[]; guests?: Record<string, number[]>; supported?: boolean }>("/api/catalog/installed-oci", { signal: request.signal })
       .then(data => {
         if (request.signal.aborted) return
         // An older engine explicitly opts out. Never interpret a failed
@@ -239,7 +242,7 @@ function useInstalledOci(items: CatalogItem[] | null, language: string, openId?:
           setStatus("error")
           return
         }
-        const installed = new Set(ids)
+        const installed = new Map(ids.map(id => [id, data.guests?.[id] ?? []]))
         setStatus(installed)
         ready?.(installed)
       })
@@ -278,17 +281,30 @@ function useInstalledOci(items: CatalogItem[] | null, language: string, openId?:
   return enabled ? { status, refresh } : null
 }
 
-function InstalledBadge({ item, banner = false }: { item: CatalogItem; banner?: boolean }) {
+function InstalledBadge({ item, banner = false, onLeave }: {
+  item: CatalogItem; banner?: boolean
+  // Only the sheet links to the containers: the cards are buttons themselves.
+  onLeave?: () => void
+}) {
   const t = useT()
   const status = useContext(InstalledOciContext)?.status
   if (item.kind !== "oci" || !status || typeof status === "string" || !status.has(item.id)) return null
-  return (
-    <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium ${banner
-      ? "border-emerald-200/30 bg-emerald-950/30 text-emerald-200"
-      : "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"}`}>
-      <Check className="h-3 w-3" />{t("catalog.sheet.installed")}
-    </span>
+  const look = `inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium ${banner
+    ? "border-emerald-200/30 bg-emerald-950/30 text-emerald-200"
+    : "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"}`
+  const guests = onLeave ? status.get(item.id) ?? [] : []
+  if (guests.length) return (
+    <>
+      {guests.map(vmid => (
+        <button key={vmid} type="button" onClick={() => { onLeave?.(); openLxcModalOnAppTab(vmid) }}
+          title={t("apps.openGuestAriaLabel", { name: item.name, type: "CT", id: vmid })}
+          className={`${look} hover:bg-emerald-500/20 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`}>
+          <Check className="h-3 w-3" />{`${t("catalog.sheet.installed")} · CT ${vmid}`}<ChevronRight className="h-3 w-3" />
+        </button>
+      ))}
+    </>
   )
+  return <span className={look}><Check className="h-3 w-3" />{t("catalog.sheet.installed")}</span>
 }
 
 type QueueMode = "custom" | "unattended"
@@ -1188,7 +1204,7 @@ function Sheet({ item, saved, queue, canSaveCollections, onBookmark, onClose, on
 
   const badges = (
     <>
-      <InstalledBadge item={item} />
+      <InstalledBadge item={item} onLeave={capabilities.areas.guests ? onClose : undefined} />
       {item.category && (
         <span className="rounded-full border px-2.5 py-0.5 text-xs font-medium" style={categoryChipStyle(chipKey(item), isLight)}>
           {categoryText(t, item, titles)}

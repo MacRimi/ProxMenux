@@ -57,7 +57,7 @@
       "Kategorifiltret visar en kategori åt gången eller alla applikationer.",
       "Sortera efter <strong>Namn</strong>, <strong>ID</strong> eller <strong>Kategori</strong>. Kategorisortering lägger in rubriker mellan kortgrupper.",
       "Sorteringen sparas i denna webbläsare. Söktext och kategorifilter återställs när sidan besöks igen.",
-      "Fliken Apps förblir tillgänglig när nätet är tomt, så den första anpassade länken kan läggas till utan att registrera en LXC-applikation först."
+      "Fliken Apps förblir tillgänglig när nätet är tomt, så den första anpassade länken kan läggas till utan att registrera en LXC-applikation först. Om du har behörighet att installera öppnar <strong>Installera från Menux</strong> katalogen."
     ]
   },
   "customLinks": {

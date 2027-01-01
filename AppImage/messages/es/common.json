@@ -7556,6 +7556,7 @@
     "openGuestAriaLabel": "Abrir {name} ({type} {id})",
     "emptyTitle": "Todavía no hay apps con enlace web.",
     "emptyHint": "Registra un enlace web en la pestaña App de cualquier CT para verlo aquí.",
+    "installFromMenux": "Instalar desde Menux",
     "customLinkAdd": "Añadir enlace",
     "editModeToggle": "Editar",
     "editModeDone": "Hecho",

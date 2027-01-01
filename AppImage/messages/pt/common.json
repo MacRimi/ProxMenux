@@ -7458,6 +7458,7 @@
     },
     "emptyTitle": "Nenhum aplicativo com um link web ainda.",
     "emptyHint": "Registre um Web Link para qualquer aplicativo (App tab de um CT) para vê-lo aqui.",
+    "installFromMenux": "Instalar a partir do Menux",
     "customLinkLogoPlaceholder": "Por exemplo, https://exemplo.com/logo.webp",
     "customLinkBindingNone": "Não está vinculado a nenhum hóspede.",
     "customLinkBindingHelp": "Vincular este link a uma VM ou CT para adicionar seu ID + nome ao cartão e saltar para o hóspede com um clique."

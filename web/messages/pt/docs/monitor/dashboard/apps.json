@@ -57,7 +57,7 @@
       "O filtro de categoria mostra uma categoria de cada vez ou todas as aplicações.",
       "Ordene por <strong>Nome</strong>, <strong>ID</strong> ou <strong>Categoria</strong>. Ordenar por categoria acrescenta títulos entre grupos de cartões.",
       "A ordem é salva neste navegador. O texto de pesquisa e o filtro de categoria são redefinidos ao voltar à página.",
-      "A aba Apps permanece disponível quando a grade está vazia, então o primeiro link personalizado pode ser adicionado sem registrar primeiro um aplicativo LXC."
+      "A aba Apps permanece disponível quando a grade está vazia, então o primeiro link personalizado pode ser adicionado sem registrar primeiro um aplicativo LXC. Se você tem permissão para instalar aplicativos, <strong>Instalar a partir do Menux</strong> abre o catálogo."
     ]
   },
   "customLinks": {

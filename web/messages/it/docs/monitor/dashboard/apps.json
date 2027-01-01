@@ -57,7 +57,7 @@
       "Il filtro categoria mostra una categoria alla volta o tutte le applicazioni.",
       "Ordina per <strong>Nome</strong>, <strong>ID</strong> o <strong>Categoria</strong>. L'ordinazione per categoria aggiunge titoli tra i gruppi di schede.",
       "L'ordine viene ricordato in questo browser. Testo di ricerca e filtro categoria vengono azzerati tornando alla pagina.",
-      "La scheda App rimane disponibile quando la griglia è vuota, quindi il primo link personalizzato può essere aggiunto senza prima registrare un'applicazione LXC."
+      "La scheda App rimane disponibile quando la griglia è vuota, quindi il primo link personalizzato può essere aggiunto senza prima registrare un'applicazione LXC. Se hai il permesso di installare applicazioni, <strong>Installa da Menux</strong> apre il catalogo."
     ]
   },
   "customLinks": {

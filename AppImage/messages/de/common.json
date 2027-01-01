@@ -7458,6 +7458,7 @@
     },
     "emptyTitle": "Noch keine Apps mit einem Weblink.",
     "emptyHint": "Registrieren Sie einen Weblink für eine beliebige App (App-Tab eines CT), um ihn hier zu sehen.",
+    "installFromMenux": "Über Menux installieren",
     "customLinkLogoPlaceholder": "z. B. https://example.com/logo.webp",
     "customLinkBindingNone": "Nicht an einen Gast gebunden",
     "customLinkBindingHelp": "Binden Sie diesen Link an eine VM oder CT, um die ID + den Namen der Karte hinzuzufügen und mit einem Klick zum Gast zu springen."

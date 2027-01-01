@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import sys
 
 import oci_instances as instances
 from oci_installation_state import installed_recipe, private_directory
@@ -48,9 +49,15 @@ def installed():
 
 
 def installation_inventory():
-    """Only the main container represents a stack. A stopped guest still
+    guests, pending = installed_guests()
+    return set(guests), pending
+
+
+def installed_guests():
+    """The containers of each installed recipe, and the recipes in progress.
+    Only the main container represents a stack. A stopped guest still
     counts. Neither a stale contract nor a copy of the Notes is enough."""
-    templates, pending = set(), set()
+    templates, pending = {}, set()
     if ROOT.is_symlink():
         raise ValueError(translate('Unsafe registry directory'))
     try:
@@ -83,7 +90,7 @@ def installation_inventory():
                 if record['status'] in ('installing', 'assembling'):
                     pending.add(key)
                 else:
-                    templates.add(key)
+                    templates.setdefault(key, []).append(vmid)
         except (OSError, ValueError, TypeError, KeyError, AttributeError):
             continue  # Gone, another node's, unreadable or not a valid installation.
     return templates, pending
@@ -110,4 +117,7 @@ def installing(key):
 
 
 if __name__ == '__main__':
-    print(json.dumps(sorted(installed())))
+    if sys.argv[1:] == ['--guests']:
+        print(json.dumps({key: sorted(vmids) for key, vmids in sorted(installed_guests()[0].items())}))
+    else:
+        print(json.dumps(sorted(installed())))

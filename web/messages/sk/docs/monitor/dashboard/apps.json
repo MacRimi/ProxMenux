@@ -57,7 +57,7 @@
       "Filter kategórie zobrazuje jednu kategóriu naraz alebo všetky aplikácie.",
       "Zoraďte podľa <strong>Názvu</strong>, <strong>ID</strong> alebo <strong>Kategórie</strong>. Triedenie podľa kategórie pridá nadpisy medzi skupiny kariet.",
       "Poradie sa zapamätá v tomto prehliadači. Vyhľadávaný text a filter kategórie sa pri návrate na stránku obnovia.",
-      "Karta Apps zostáva k dispozícii, keď je mriežka prázdna, takže prvý vlastný odkaz môže byť pridaný bez registrácie aplikácie LXC ako prvý."
+      "Karta Apps zostáva k dispozícii, keď je mriežka prázdna, takže prvý vlastný odkaz môže byť pridaný bez registrácie aplikácie LXC ako prvý. Ak máte oprávnenie inštalovať aplikácie, <strong>Inštalovať z Menux</strong> otvorí katalóg."
     ]
   },
   "customLinks": {

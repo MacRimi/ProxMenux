@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react"
 import useSWR from "swr"
-import { ArrowUpCircle, Check, ExternalLink, Pencil, Plus, Search } from "lucide-react"
+import { ArrowUpCircle, Check, ChevronRight, ExternalLink, Pencil, Plus, Rocket, Search } from "lucide-react"
 import { fetchApi } from "../lib/api-config"
 import { useT } from "../lib/i18n/provider"
 import { buildWebUrl, ThemeAwareLogo } from "./lxc-app-panel"
@@ -11,6 +11,7 @@ import { Button } from "./ui/button"
 import { categoryChipStyle, useIsLightTheme } from "../lib/category-color"
 import { getCategoryLabel } from "../lib/category-label"
 import { useAccess } from "../lib/access"
+import { openLxcModalOnAppTab, openVmModalOnStatusTab } from "../lib/open-guest"
 import { OptionSelect } from "./option-select"
 
 // ─── Local subset of /api/vms shape ─────────────────────────────
@@ -347,14 +348,19 @@ export function AppsDashboard() {
         <div className="text-center text-muted-foreground py-16">
           <div className="text-sm">{t("apps.emptyTitle")}</div>
           <div className="text-xs mt-1 opacity-80">{t("apps.emptyHint")}</div>
-          {capabilities.admin && (<Button
-            onClick={openNewLink}
-            variant="outline"
-            className="mt-4"
-          >
-            <Plus className="h-4 w-4 mr-1.5" />
-            {t("apps.customLinkAdd")}
-          </Button>)}
+          <div className="mt-4 flex flex-wrap justify-center gap-2">
+            {capabilities.areas.menux && capabilities.execute && (<Button
+              onClick={() => window.dispatchEvent(new CustomEvent("changeTab", { detail: { tab: "catalog" } }))}
+              className="bg-blue-500 hover:bg-blue-600 text-white"
+            >
+              <Rocket className="h-4 w-4 mr-1.5" />
+              {t("apps.installFromMenux")}
+            </Button>)}
+            {capabilities.admin && (<Button onClick={openNewLink} variant="outline">
+              <Plus className="h-4 w-4 mr-1.5" />
+              {t("apps.customLinkAdd")}
+            </Button>)}
+          </div>
         </div>
         <CustomLinkEditor
           open={editorOpen}
@@ -558,24 +564,6 @@ function CardsGrid({
 // hueForCategory / categoryChipStyle / readIsLightTheme moved to
 // lib/category-color.ts so the LXC App tab can render the same chip.
 
-// Dispatch the pair of events that jumps from the Apps dashboard to
-// the VMs modal on the App tab for a given CT. Two events by design:
-// `changeTab` switches the outer tab (dashboard-level) and
-// `openLxcAppModal` tells VirtualMachines which guest to open and on
-// which inner tab to land. Both fire in the same tick.
-function openLxcModalOnAppTab(vmid: number, tab: "app" | "updates" = "app") {
-  window.dispatchEvent(new CustomEvent("changeTab", { detail: { tab: "vms" } }))
-  window.dispatchEvent(new CustomEvent("openLxcAppModal", { detail: { vmid, tab } }))
-}
-
-// Same pattern for a QEMU guest: land on the modal's Status tab
-// (QEMU guests don't have the App tab). Used by custom links whose
-// binding is a VM instead of an LXC.
-function openVmModalOnStatusTab(vmid: number) {
-  window.dispatchEvent(new CustomEvent("changeTab", { detail: { tab: "vms" } }))
-  window.dispatchEvent(new CustomEvent("openVmStatusModal", { detail: { vmid } }))
-}
-
 function AppCard({
   link,
   openLabel,
@@ -590,6 +578,7 @@ function AppCard({
   onEditCustom: (customId: string) => void
 }) {
   const t = useT()
+  const { capabilities } = useAccess()
   // Navigate to the bound guest's modal on the appropriate inner tab:
   // LXC → App tab (where the weblink was registered), VM → Status tab
   // (VMs don't have an App tab). Unbound custom links have no CT ref
@@ -687,21 +676,26 @@ function AppCard({
               tab, VM → Status tab). stopPropagation keeps the outer
               anchor from firing at the same time. Unbound custom
               links: in edit mode show the edit button here, otherwise
-              show nothing. */}
-          {hasBinding && (
+              show nothing. A profile without VMs & LXCs reads the guest
+              as plain text. */}
+          {hasBinding && !capabilities.areas.guests && (
+            <span className="truncate min-w-0"><span className="font-mono">{link.vmid}</span> {link.ctName || guestPrefix}</span>
+          )}
+          {hasBinding && capabilities.areas.guests && (
             <button
               type="button"
               onClick={goToBoundGuest}
               onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") goToBoundGuest(e) }}
-              className="inline-flex items-center gap-1.5 min-w-0 rounded hover:text-blue-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
+              className="inline-flex items-center gap-1.5 min-w-0 rounded-md border border-blue-500/25 bg-blue-500/10 px-2 py-0.5 text-blue-600 dark:text-blue-400 hover:bg-blue-500/20 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
               aria-label={t("apps.openGuestAriaLabel", {
                 name: link.ctName || String(link.vmid),
                 type: guestPrefix,
                 id: link.vmid!,
               })}
             >
-              <span className="font-mono px-1.5 py-0.5 rounded bg-muted/40 text-muted-foreground/90 flex-shrink-0">{link.vmid}</span>
-              <span className="truncate min-w-0">{link.ctName || `${guestPrefix} ${link.vmid}`}</span>
+              <span className="font-mono flex-shrink-0">{link.vmid}</span>
+              <span className="truncate min-w-0">{link.ctName || guestPrefix}</span>
+              <ChevronRight className="h-3 w-3 flex-shrink-0" aria-hidden="true" />
             </button>
           )}
           {link.category && (

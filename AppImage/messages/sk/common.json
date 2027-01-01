@@ -7553,6 +7553,7 @@
     "openGuestAriaLabel": "Otvoriť {name} ({type} {id})",
     "emptyTitle": "Zatiaľ tu nie sú žiadne aplikácie s webovým odkazom.",
     "emptyHint": "Pridajte webový odkaz k ľubovoľnej aplikácii na karte Aplikácie v LXC a zobrazí sa tu.",
+    "installFromMenux": "Inštalovať z Menux",
     "customLinkAdd": "Pridať odkaz",
     "editModeToggle": "Upraviť",
     "editModeDone": "Hotovo",

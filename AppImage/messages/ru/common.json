@@ -7555,6 +7555,7 @@
     "openGuestAriaLabel": "Открыть {name} ({type} {id})",
     "emptyTitle": "Пока нет приложений с веб-ссылками.",
     "emptyHint": "Добавьте веб-ссылку для любого приложения на вкладке «Приложение» контейнера (CT), чтобы оно появилось здесь.",
+    "installFromMenux": "Установить из Menux",
     "customLinkAdd": "Добавить ссылку",
     "editModeToggle": "Изменить",
     "editModeDone": "Готово",

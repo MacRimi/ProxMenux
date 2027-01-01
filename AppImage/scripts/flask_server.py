@@ -14863,7 +14863,10 @@ def api_catalog_installed_oci():
         return error
     try:
         import catalog_tab
-        response = jsonify(catalog_tab.installed_oci())
+        data = catalog_tab.installed_oci()
+        if permission_error('view', ('guests',)) is not None:
+            data.pop('guests', None)  # The containers belong to VMs & LXCs.
+        response = jsonify(data)
         response.headers['Cache-Control'] = 'no-store'
         return response
     except Exception:

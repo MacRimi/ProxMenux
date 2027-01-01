@@ -276,22 +276,27 @@ def _file_key(path: str) -> str:
 
 @lxc_apps.oci_catalog_snapshot()
 def installed_oci() -> dict:
-    """Only public ids for this catalog, fresh even on an unchanged catalog.
+    """Only public ids for this catalog and the containers of each one,
+    fresh even on an unchanged catalog.
     Run the same reader as the wizard, also after a host engine upgrade."""
     helper = os.path.join(lxc_apps._OCI_ENGINE_DIR, "remote", "oci_catalog_installed.py")
     try:
         os.stat(helper)
     except FileNotFoundError:
         return {"installed": [], "supported": False}  # Older host engine.
-    result = subprocess.run([sys.executable, helper], capture_output=True, timeout=10, check=True)
+    result = subprocess.run([sys.executable, helper, "--guests"], capture_output=True, timeout=10, check=True)
+    # An engine before --guests ignores it and prints only the recipe ids.
     keys = json.loads(result.stdout)
-    if not isinstance(keys, list) or not all(isinstance(key, str) and key for key in keys):
+    guests = keys if isinstance(keys, dict) else None
+    if (not isinstance(keys, (list, dict)) or not all(isinstance(key, str) and key for key in keys)
+            or guests and not all(isinstance(ids, list) and all(type(vmid) is int for vmid in ids)
+                                  for ids in guests.values())):
         raise ValueError("Invalid OCI inventory")
     if not keys:
         return {"installed": []}
     installed = set(keys)
     root = lxc_apps.oci_catalog_dir()
-    found = set()
+    found = {}
     with open(os.path.join(root, "index.json"), encoding="utf-8") as handle:
         items = json.load(handle)["applications"]
     for item in items:
@@ -300,9 +305,11 @@ def installed_oci() -> dict:
         # Some entries have no template_id. Use the same files as the sheet,
         # with the overlay taking precedence over the original recipe.
         source, override = _recipe_paths(root, item)
-        if (_file_key(override) or _file_key(source)) in installed:
-            found.add(item["id"])
-    return {"installed": sorted(found)}
+        key = _file_key(override) or _file_key(source)
+        if key in installed:
+            found[item["id"]] = guests[key] if guests else []
+    reply = {"installed": sorted(found)}
+    return reply if guests is None else {**reply, "guests": found}
 
 
 def valid_oci_selection(keys: list[str]) -> bool:

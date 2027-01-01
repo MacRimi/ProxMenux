@@ -7865,6 +7865,7 @@
     "openGuestAriaLabel": "Open {name} ({type} {id})",
     "emptyTitle": "No apps with a web link yet.",
     "emptyHint": "Register a Web Link for any app (App tab of a CT) to see it here.",
+    "installFromMenux": "Install from Menux",
     "customLinkAdd": "Add link",
     "editModeToggle": "Edit",
     "editModeDone": "Done",
