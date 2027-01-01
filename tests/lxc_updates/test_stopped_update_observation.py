@@ -61,6 +61,10 @@ class StoppedUpdateObservationTests(unittest.TestCase):
 import json, os, pathlib, sys
 root = pathlib.Path(os.environ['FIXTURE_DIR'])
 args = sys.argv[1:]
+# Shell updates use pct exec. Monitor probes use lxc-attach directly.
+# Route both through the same simulated guest and command log.
+if args[:4] == ['-n', '100', '--keep-env', '--']:
+    args = ['exec', '100', '--', *args[4:]]
 with (root/'commands').open('a') as log: log.write(json.dumps(args)+'\\n')
 state = root/'state'
 if args[0] == 'list':
@@ -100,6 +104,7 @@ else: sys.exit(92)
         driver = self.folder / "capture.py"
         driver.write_text('''
 import os, pathlib
+import guest_exec
 import managed_installs as m
 import lxc_update_observation as h
 import lxc_apps as apps
@@ -107,6 +112,7 @@ root = pathlib.Path(os.environ['FIXTURE_DIR'])
 m._DB_DIR = str(root)
 m._REGISTRY_PATH = str(root/'registry.json')
 m._PCT_BIN = str(root/'bin/pct')
+guest_exec.LXC_ATTACH = m._PCT_BIN
 h.OBSERVATION_DIR = root/'observations'
 apps._APPS_DIR = str(root/'apps')
 apps._PCT_BIN = str(root/'bin/pct')

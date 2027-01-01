@@ -23,6 +23,8 @@ INDEX = [
      "template_status": "generated-unvalidated", "architectures": ["amd64"]},
     {"id": "stale-community", "title": "Stale community", "automatic_install_candidate": True,
      "community_tested": {"by": "OldTester"}, "architectures": ["amd64"]},
+    {"id": "invalid-report", "title": "Invalid report", "automatic_install_candidate": True,
+     "template_status": "generated-unvalidated", "architectures": ["amd64"]},
 ]
 COMMUNITY = {
     "by": "WRCAs",
@@ -36,6 +38,8 @@ VERIFICATION = {
         "lab-app": {"status": "laboratory-validated"},
         "community-app": {"community_tested": COMMUNITY},
         "not-installable": {"status": "laboratory-validated"},
+        # Rewriting a cached catalog can leave its modification time unchanged.
+        "invalid-report": {"community_tested": {**COMMUNITY, "report": "javascript:alert(1)"}},
     }
 }
 
@@ -78,12 +82,11 @@ class CatalogVerificationTests(unittest.TestCase):
         self.assertFalse(self.items["not-installable"]["tested"])
 
     def test_an_invalid_report_link_is_not_exposed(self):
-        verification = {"applications": {"community-app": {"community_tested": {
-            **COMMUNITY, "report": "javascript:alert(1)"}}}}
-        (self.root / "verification.json").write_text(json.dumps(verification), encoding="utf-8")
-        item = catalog_tab._oci_item(INDEX[1])
+        item = self.items["invalid-report"]
         self.assertTrue(item["tested"])
-        self.assertNotIn("report", item["verification"]["community"])
+        community = item["verification"]["community"]
+        self.assertNotIn("report", community)
+        self.assertEqual(community, {k: v for k, v in COMMUNITY.items() if k != "report"})
 
     def test_without_verification_json_the_index_fields_are_used(self):
         (self.root / "verification.json").unlink()

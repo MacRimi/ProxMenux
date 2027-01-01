@@ -52,8 +52,9 @@ class UpdateStrategyValidationTests(unittest.TestCase):
 class LifecycleInventoryResilienceTests(unittest.TestCase):
     def test_failed_targeted_inventory_refresh_does_not_abort_started_lxc_rebuild(self):
         source = ast.parse((REPO_ROOT / 'AppImage/scripts/flask_server.py').read_text())
-        function = next(node for node in source.body if isinstance(node, ast.FunctionDef)
-                        and node.name == '_refresh_started_guest')
+        names = {'_refresh_started_guest', '_build_lxc_app_suggestions'}
+        functions = [node for node in source.body
+                     if isinstance(node, ast.FunctionDef) and node.name in names]
         warmed = []
         published = MagicMock()
         lxc = SimpleNamespace(
@@ -75,19 +76,21 @@ class LifecycleInventoryResilienceTests(unittest.TestCase):
             'get_vm_config': object(), 'api_vm_backups': object(),
             'api_vm_apps_schedule': object(), 'api_lxc_mount_points': object(),
             '_publish_guest_modal_cache_revision': published,
-            '_vm_cache_put': MagicMock(), '_vm_app_suggestions_cache': {},
+            '_app_suggestions_source': lambda vmid: 'fixture',
+            '_vm_conf_cache_put': MagicMock(), '_vm_app_suggestions_cache': {},
             '_guest_lifecycle_lock': threading.RLock(),
             '_guest_refresh_inflight': {100}, '_guest_modal_cache_revision': {},
             '_guest_modal_cache_epoch': 0,
         }
         with patch.dict(sys.modules, {'lxc_apps': lxc, 'managed_installs': managed}):
-            exec(compile(ast.Module(body=[function], type_ignores=[]), 'lifecycle-refresh', 'exec'), scope)
+            exec(compile(ast.Module(body=functions, type_ignores=[]), 'lifecycle-refresh', 'exec'), scope)
             scope['_refresh_started_guest'](100, 'lxc')
 
         managed.refresh_lxc.assert_called_once_with(100)
         lxc.check_all.assert_called_once_with(100, force=True)
         self.assertEqual(len(warmed), 4)
-        self.assertGreaterEqual(published.call_count, 1)
+        lxc.get_suggestions.assert_called_once_with(100, force=True)
+        self.assertGreaterEqual(published.call_count, 2)
         self.assertNotIn(100, scope['_guest_refresh_inflight'])
 
 
@@ -274,7 +277,14 @@ class AppCacheWriteThroughContractTests(unittest.TestCase):
         panel_source = (REPO_ROOT / "AppImage" / "components" / "lxc-app-panel.tsx").read_text()
         server_source = (REPO_ROOT / "AppImage" / "scripts" / "flask_server.py").read_text()
         self.assertIn("export function setLxcAppsCached", cache_source)
-        self.assertGreaterEqual(panel_source.count("setLxcAppsCached(vmid, r, suggestions)"), 6)
+        for action in ("save", "checkOne", "toggleAppNotifications", "removeOne",
+                       "dismissDetection", "restoreDetection"):
+            with self.subTest(action=action):
+                block = panel_source.split(f"const {action} = async", 1)[1].split("\n  }", 1)[0]
+                value = "null" if action == "removeOne" else "suggestions"
+                self.assertIn(f"setLxcAppsCached(vmid, r, {value})", block)
+                if action == "removeOne":
+                    self.assertIn("setSuggestions(null)", block)
         self.assertNotIn("_vm_cache_put(_vm_apps_cache", server_source)
         self.assertIn("lxc_apps.load_sidecar(vmid)", server_source)
 
@@ -296,7 +306,15 @@ class AppCacheWriteThroughContractTests(unittest.TestCase):
             server_source.index("def _terminal_lxc_update_completed")
         ]
 
-        self.assertIn("set_script_completion_hook(_terminal_lxc_update_completed)", server_source)
+        self.assertIn("set_script_completion_hook(_terminal_script_completed)", server_source)
+        handler = next(node for node in ast.parse(server_source).body
+                       if isinstance(node, ast.FunctionDef) and node.name == "_terminal_script_completed")
+        callback = MagicMock()
+        scope = {"_terminal_lxc_update_completed": callback}
+        exec(compile(ast.Module(body=[handler], type_ignores=[]), "hook", "exec"), scope)
+        with patch.dict(sys.modules, {"flask_plugins_routes": MagicMock()}):
+            scope["_terminal_script_completed"](params={"RUN_ID": "fixture"}, exit_code=0)
+        callback.assert_called_once_with(params={"RUN_ID": "fixture"}, exit_code=0)
         self.assertIn("params.get('RUN_ID')", server_source)
         self.assertIn("_run_script_completion_hook", terminal_source)
         self.assertIn("_lxc_update_finalizations", finalizer_block)
@@ -455,11 +473,15 @@ class ScheduledStoppedContainerTests(unittest.TestCase):
             "_prune_lxc_update_logs": MagicMock(),
             "_finalize_lxc_update": finalizer,
             "_SCHEDULED_OCI_LOCK": threading.Lock(),
+            "_SCHEDULED_OCI_QUEUED_LOCK": threading.Lock(),
+            "_SCHEDULED_OCI_QUEUED": set(),
         }
 
         outcome = self._worker(scope)(101, {"targets": ["oci_image"]})
 
         self.assertEqual(outcome["status"], "skipped")
+        self.assertEqual(scope["_SCHEDULED_OCI_QUEUED"], set())
+        self.assertFalse(scope["_SCHEDULED_OCI_LOCK"].locked())
         self.assertEqual(outcome["target"], "oci_image")
         self.assertEqual(outcome["executed_targets"], [])
         self.assertEqual(outcome["reason_code"], "stopped_container")
@@ -735,11 +757,11 @@ class DockerInventoryCachePolicyTests(unittest.TestCase):
         self.assertIn("Docker ready in", lifecycle_block)
         self.assertLess(
             lifecycle_block.index("get_docker_inventory(vmid, force=True)"),
-            lifecycle_block.index("get_suggestions(vmid, force=True)"),
+            lifecycle_block.index("_build_lxc_app_suggestions(vmid)"),
         )
         self.assertLess(
             lifecycle_block.index("_publish_guest_modal_cache_revision(vmid)"),
-            lifecycle_block.index("get_suggestions(vmid, force=True)"),
+            lifecycle_block.index("_build_lxc_app_suggestions(vmid)"),
         )
 
     def test_manual_docker_refresh_publishes_endpoint_result_without_full_vm_wait(self):
