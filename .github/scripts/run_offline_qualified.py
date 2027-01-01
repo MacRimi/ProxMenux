@@ -116,6 +116,7 @@ PYTHON_FILES = (
     "tests/lxc_updates/test_vm_control_task.py",
     "AppImage/scripts/tests/test_lxc_update_schedule.py",
     "AppImage/scripts/tests/test_lxc_change_probe.py",
+    "AppImage/scripts/tests/test_vm_updates.py",
 )
 NODE_FILES = (
     "AppImage/tests/access-capabilities.cjs",
