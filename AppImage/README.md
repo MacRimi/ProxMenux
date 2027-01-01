@@ -554,6 +554,7 @@ Sign in as an administrator and use `/api/qemu/<vmid>/updates`. Start with a
 | PUT | `{"enabled":false}` | Disable checks and drop the cached result. Works on stopped VMs too. |
 
 Enabling checks requires a running VM with a VM generation ID or SMBIOS UUID.
+A snapshot rollback keeps the choice.
 After a restart, repeat the `GET` to pick up the new `instance`. If you replace
 a VM and reuse its VMID, enable checks again.
 
@@ -596,7 +597,7 @@ lists none, only fresh metadata gives `available: false` and a count of zero.
 Otherwise `available`, `count` and `security_count` are `null`.
 
 A missing or failed check, a result from a previous VM instance or a result
-at least 24 hours old gives `update_check: null`.
+at least 48 hours old gives `update_check: null`.
 
 **LXC file previews** — Signed-in administrators can list available sources with `GET /api/lxc/<vmid>/files` on a running local container. To read one, send its returned `key` and `instance` to the same endpoint. Refresh the list after a restart. Paths are fixed and symbolic links are excluded.
 
