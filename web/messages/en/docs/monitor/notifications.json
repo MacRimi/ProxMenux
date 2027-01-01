@@ -386,7 +386,7 @@
       },
       {
         "group": "Services",
-        "events": "<code>system_startup</code>, <code>system_shutdown</code>, <code>system_reboot</code>, <code>system_problem</code>, <code>service_fail</code>, <code>oom_kill</code>, <code>system_mail</code>, <code>system_restore_completed</code>, <code>kernel_warning</code>, <code>ups_onbatt</code>, <code>ups_online</code>, <code>ups_lowbatt</code>, <code>ups_commbad</code>, <code>ups_replbatt</code>, <code>ups_fsd</code>, <code>cron_output</code> (off by default)."
+        "events": "<code>system_startup</code>, <code>system_shutdown</code>, <code>system_reboot</code>, <code>system_problem</code>, <code>service_fail</code>, <code>oom_kill</code>, <code>system_mail</code>, <code>system_restore_completed</code>, <code>kernel_warning</code>, <code>ups_onbatt</code>, <code>ups_online</code>, <code>ups_lowbatt</code>, <code>ups_commbad</code>, <code>ups_replbatt</code>, <code>ups_fsd</code>, <code>battery_discharging</code> (off by default), <code>battery_restored</code> (off by default), <code>battery_low</code> (off by default), <code>cron_output</code> (off by default)."
       },
       {
         "group": "Health Monitor",

@@ -3297,8 +3297,9 @@ class PollingCollector:
 
         external = batteries[0]["external"]
         draining = [b for b in batteries if b["status"] == "discharging"]
-        if external is None or (external and draining) or (not external and not draining):
-            return  # Adapter and discharge state disagree, or a reading is missing.
+        # A weak adapter can be connected while the battery still drains.
+        if external is None or (not external and not draining):
+            return  # No adapter reading, or no pack confirms the loss of power.
 
         def notice(kind, severity, pack):
             label = re.sub(r"[^a-zA-Z0-9._+-]", "_", pack["name"])[:64]

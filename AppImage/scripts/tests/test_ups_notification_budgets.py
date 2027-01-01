@@ -118,6 +118,21 @@ class UpsNotificationBudgetTests(unittest.TestCase):
         poll(False, "discharging", True)
         self.assertEqual(manager._channels["email"].sent[-3:], ["ups_onbatt", *events[:2]])
 
+    def test_an_adapter_connected_while_the_battery_drains_is_external_power(self):
+        from queue import Queue
+        for polls, expected in (
+                ((True, True, False, False), ["battery_discharging"]),
+                ((True, False, True, False), ["battery_discharging", "battery_restored", "battery_discharging"]),
+                ((True, True), [])):
+            queue = Queue()
+            poller = notification_events.PollingCollector(queue)
+            for external in polls:
+                pack = {"external": external, "name": "BAT0", "status": "discharging", "low": False,
+                        "capacity": 60, "runtime": None}
+                with mock.patch("hardware_sysfs.system_batteries", return_value=[pack]):
+                    poller._check_batteries()
+            self.assertEqual([queue.get_nowait().event_type for _ in range(queue.qsize())], expected)
+
     def test_two_packs_share_external_power_and_removal_starts_a_new_baseline(self):
         from queue import Queue
         queue = Queue()
