@@ -388,7 +388,7 @@ function ConfigBrowser({ vmid, instance }: { vmid: number, instance: string }) {
 
   const browser = <div className="rounded border bg-card p-3">
         <p className="text-xs text-muted-foreground">{t("vmLxc.files.configHint")}</p>
-        {!busy && <FolderSearch key={folder} endpoint={endpoint} instance={instance} folder={folder}
+        {!busy && <FolderSearch key={"search:" + folder} endpoint={endpoint} instance={instance} folder={folder}
           canOpen={path => files.length < 8 || files.some(f => f.path === path)} onOpen={path => load(path, false)} />}
         <div className="my-2 flex flex-wrap items-center gap-2">
           {folder !== "/etc" && <Button size="sm" variant="outline" disabled={busy}

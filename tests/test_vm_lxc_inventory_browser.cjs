@@ -1756,6 +1756,7 @@ async function verifyFilesPage() {
   console.log("Recursive search: explicit name and content requests, partial results, cancel, error, nested preview and editor")
   for (const item of ["example/", "app.conf"]) {
     await waitFor(`Boolean(${button(item)})`)
+    assert.equal(await evaluate(`document.querySelectorAll('[aria-label="Search this folder and subfolders"]').length`), 1)
     await click(button(item))
   }
   await waitFor(`${draft}?.value === "initial\\n"`)
