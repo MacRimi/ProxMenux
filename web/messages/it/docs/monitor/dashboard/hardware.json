@@ -142,6 +142,7 @@
   "power": {
     "heading": "Consumo energetico",
     "subHeading": "(condizionale)",
+    "battery": "Sui portatili Monitor legge i dati delle batterie interne direttamente da Linux. Mostra separatamente la carica e lo stato dell’alimentazione esterna. Lo stato di salute confronta la capacità a piena carica con quella di progetto. L’autonomia viene stimata in base alla velocità di scarica attuale. Non serve configurare NUT. Nelle impostazioni delle notifiche di ogni canale puoi attivare avvisi per il passaggio alla batteria, il ripristino dell’alimentazione esterna e la batteria quasi scarica. Per quest’ultimo avviso il kernel deve indicare Low o Critical durante la scarica. Gli avvisi non spengono mai il nodo.",
     "supplyImageAlt": "Consumo: 198 W totali via ACPI e due alimentatori con stato OK e potenza di uscita di 185 W e 5 W",
     "supplyImageCaption": "Scheda server con un sensore ACPI e due alimentatori via IPMI: il secondo è ridondante, a riposo con 5 W."
   },

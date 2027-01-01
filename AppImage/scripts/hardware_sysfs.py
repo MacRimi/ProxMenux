@@ -11,6 +11,7 @@ import os
 import re
 from typing import Any, Callable, Dict, Iterator, List, Optional, Tuple
 
+POWER_SUPPLY_ROOT = "/sys/class/power_supply"
 HWMON_ROOT = "/sys/class/hwmon"
 NET_ROOT = "/sys/class/net"
 DRM_ROOT = "/sys/class/drm"
@@ -108,6 +109,78 @@ def _read(path: str) -> str:
             return handle.read().split(b"\x00", 1)[0].decode("utf-8", "ignore").strip()
     except OSError:
         return ""
+
+
+def system_batteries() -> List[dict]:
+    """Read system batteries separately from NUT devices and power meters."""
+    try:
+        supplies = sorted(os.listdir(POWER_SUPPLY_ROOT))
+    except OSError:
+        return []
+
+    def number(attribute, *, magnitude=False):
+        raw = _read(os.path.join(path, attribute))
+        if magnitude:
+            raw = raw.removeprefix("-")  # Discharge current may be signed.
+        return int(raw) if re.fullmatch(r"[0-9]{1,12}", raw) else None
+
+    def ratio(remaining, total):
+        if remaining is not None and total and remaining <= total:
+            return round(100 * remaining / total)
+        return None
+
+    states = {"Charging": "charging", "Discharging": "discharging",
+              "Full": "full", "Not charging": "idle"}
+    adapters, batteries = [], []
+    for name in supplies:
+        path = os.path.join(POWER_SUPPLY_ROOT, name)
+        if _read(os.path.join(path, "scope")) == "Device":
+            continue
+        kind = _read(os.path.join(path, "type"))
+        if kind in ("Mains", "USB", "USB_C", "Wireless") or kind.startswith("USB_"):
+            adapters.append(number("online"))
+            continue
+        if kind != "Battery" or _read(os.path.join(path, "present")) == "0":
+            continue
+        status = states.get(_read(os.path.join(path, "status")), "unknown")
+        capacity = number("capacity")
+        if capacity is not None and capacity > 100:
+            capacity = None
+        health = runtime = None
+        # Never combine charge (µAh) with power (µW), or energy with current.
+        for unit, rate in (("energy", "power_now"), ("charge", "current_now")):
+            full = number(unit + "_full")
+            now = number(unit + "_now")
+            if capacity is None:
+                capacity = ratio(now, full)
+            if health is None and full:
+                health = ratio(full, number(unit + "_full_design"))
+            if status == "discharging" and runtime is None and now is not None:
+                draw = number(rate, magnitude=True)
+                if draw:
+                    runtime = round(3600 * now / draw)
+        level = _read(os.path.join(path, "capacity_level"))
+        batteries.append({
+            "low": {"Low": True, "Critical": True, "Normal": False,
+                    "High": False, "Full": False}.get(level),
+            "name": name, "manufacturer": _read(os.path.join(path, "manufacturer")),
+            "model": _read(os.path.join(path, "model_name")), "status": status,
+            "capacity": capacity, "health": health, "cycles": number("cycle_count") or None,
+            "runtime": runtime,
+        })
+
+    # The kernel also uses online=2 for programmable USB power. An unreadable
+    # adapter must not turn a missing sample into an apparent loss of power.
+    external = None
+    if any(value in (1, 2) for value in adapters):
+        external = True
+    elif adapters and all(value == 0 for value in adapters):
+        external = False
+    for battery in batteries:
+        battery["external"] = external
+        if external:
+            battery["runtime"] = None
+    return batteries
 
 
 def sensor_fan_rpm(value: str) -> Optional[int]:

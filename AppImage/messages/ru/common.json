@@ -3319,6 +3319,9 @@
         "node_disconnect": "Потерян контакт с узлом",
         "node_reconnect": "Контакт с узлом восстановлен",
         "system_startup": "Отчёт о запуске системы",
+        "battery_discharging": "Переход на встроенный аккумулятор",
+        "battery_restored": "Внешнее питание восстановлено",
+        "battery_low": "Низкий заряд встроенного аккумулятора",
         "ups_onbatt": "ИБП работает от батареи",
         "ups_online": "ИБП снова работает от сети",
         "ups_lowbatt": "Низкий заряд батареи ИБП",
@@ -5875,6 +5878,21 @@
       "motherboardChipset": "Материнская плата/чипсет",
       "chipset": "Чипсет",
       "pciDevice": "PCI-устройство"
+    },
+    "battery": {
+      "title": "Встроенные аккумуляторы",
+      "charging": "Заряжается",
+      "discharging": "Разряжается",
+      "full": "Полный заряд",
+      "idle": "Не заряжается",
+      "unknown": "Неизвестно",
+      "external": "Внешнее питание",
+      "connected": "Подключено",
+      "disconnected": "Отключено",
+      "remaining": "Оставшееся время",
+      "minutes": "{count} мин",
+      "health": "Состояние аккумулятора",
+      "cycles": "Циклы зарядки"
     },
     "power": {
       "scopes": {
@@ -9452,6 +9470,21 @@
           "title": "{hostname}: {reason}",
           "body": "{summary}",
           "label": "Отчёт о запуске системы"
+        },
+        "battery_discharging": {
+          "title": "{hostname}: Переход на встроенный аккумулятор",
+          "body": "Устройство · {ups}{battery}",
+          "label": "Переход на встроенный аккумулятор"
+        },
+        "battery_restored": {
+          "title": "{hostname}: Внешнее питание восстановлено",
+          "body": "Устройство · {ups}{battery}",
+          "label": "Внешнее питание восстановлено"
+        },
+        "battery_low": {
+          "title": "{hostname}: Низкий заряд встроенного аккумулятора",
+          "body": "Устройство · {ups}{battery}",
+          "label": "Низкий заряд встроенного аккумулятора"
         },
         "ups_onbatt": {
           "title": "{hostname}: ИБП работает от батареи",

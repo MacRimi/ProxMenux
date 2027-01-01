@@ -810,6 +810,7 @@ export default function Hardware() {
         ...staticHardwareData,
         temperatures: dynamicHardwareData?.temperatures ?? staticHardwareData.temperatures,
         fans: dynamicHardwareData?.fans ?? staticHardwareData.fans,
+        batteries: dynamicHardwareData?.batteries ?? staticHardwareData.batteries,
         power_sources: dynamicHardwareData?.power_sources ?? staticHardwareData.power_sources,
         power_supplies: dynamicHardwareData?.power_supplies ?? staticHardwareData.power_supplies,
         supply_voltage: dynamicHardwareData?.supply_voltage ?? staticHardwareData.supply_voltage,
@@ -2521,6 +2522,57 @@ return (
           )}
         </DialogContent>
       </Dialog>
+
+      {!!hardwareData?.batteries?.length && (
+        <Card className="border-border/50 bg-card/50 p-6">
+          <div className="mb-4 flex items-center gap-2">
+            <Battery className="h-5 w-5 shrink-0 text-amber-500" />
+            <h2 className="text-lg font-semibold">{t("hardware.battery.title")}</h2>
+          </div>
+          <div className="grid gap-4 lg:grid-cols-2">
+            {hardwareData.batteries.map(battery => (
+              <div key={battery.name} className="min-w-0 space-y-3 rounded-lg border p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="break-all text-sm font-medium">
+                    {[battery.name, battery.manufacturer, battery.model].filter(Boolean).join(" · ")}
+                  </span>
+                  <Badge variant="outline">{t(`hardware.battery.${battery.status}`)}</Badge>
+                </div>
+                <div className="flex flex-wrap justify-between gap-2 text-sm">
+                  <span>{t("hardware.labels.batteryCharge")}</span>
+                  <strong>{battery.capacity == null ? t("common.unknown") : `${battery.capacity}%`}</strong>
+                </div>
+                {battery.capacity != null && (
+                  <Progress value={battery.capacity} className="h-2 [&>div]:bg-blue-500" />
+                )}
+                <dl className="grid grid-cols-2 gap-2 text-sm">
+                  <dt className="text-muted-foreground">{t("hardware.battery.external")}</dt>
+                  <dd className="text-right">{battery.external == null ? t("common.unknown")
+                    : t(battery.external ? "hardware.battery.connected" : "hardware.battery.disconnected")}</dd>
+                  {battery.runtime != null && (
+                    <>
+                      <dt className="text-muted-foreground">{t("hardware.battery.remaining")}</dt>
+                      <dd className="text-right">{t("hardware.battery.minutes", { count: Math.ceil(battery.runtime / 60) })}</dd>
+                    </>
+                  )}
+                  {battery.health != null && (
+                    <>
+                      <dt className="text-muted-foreground">{t("hardware.battery.health")}</dt>
+                      <dd className="text-right">{battery.health}%</dd>
+                    </>
+                  )}
+                  {battery.cycles != null && (
+                    <>
+                      <dt className="text-muted-foreground">{t("hardware.battery.cycles")}</dt>
+                      <dd className="text-right">{battery.cycles}</dd>
+                    </>
+                  )}
+                </dl>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
 
       {/* Power Consumption */}
       {hardwareData?.power_sources && hardwareData.power_sources.length > 0 && (

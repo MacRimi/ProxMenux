@@ -141,6 +141,7 @@
   "power": {
     "heading": "Energiförbrukning",
     "subHeading": "(villkorligt)",
+    "battery": "På bärbara datorer läser Monitor av de inbyggda batterierna direkt från Linux. Laddningsnivå och extern strömförsörjning visas separat. Batterihälsan jämför kapaciteten vid full laddning med den ursprungliga konstruktionskapaciteten. Drifttiden beräknas utifrån den aktuella urladdningshastigheten. NUT behöver inte konfigureras. I aviseringsinställningarna för varje kanal kan du aktivera aviseringar om övergång till batteridrift, återställd extern strömförsörjning och låg laddning. För den sista måste kärnan rapportera Low eller Critical under urladdning. Aviseringarna stänger aldrig av värden.",
     "supplyImageAlt": "Effekt: 198 W totalt via ACPI och två nätaggregat med status OK och uteffekt 185 W respektive 5 W",
     "supplyImageCaption": "Serverkort med en ACPI-effektsensor och två nätaggregat via IPMI: det andra är redundant och ger 5 W i viloläge."
   },

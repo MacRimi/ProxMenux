@@ -3147,6 +3147,9 @@
         "node_disconnect": "Kontakt med nod förlorad",
         "node_reconnect": "Kontakt med nod återställd",
         "system_startup": "Systemstartrapport",
+        "battery_discharging": "Drift med inbyggt batteri",
+        "battery_restored": "Extern strömförsörjning återställd",
+        "battery_low": "Låg laddning i inbyggt batteri",
         "ups_onbatt": "UPS på batteridrift",
         "ups_online": "UPS åter på nätdrift",
         "ups_lowbatt": "Låg batterinivå i UPS",
@@ -5722,6 +5725,21 @@
       "motherboardChipset": "Moderkort/Chipset",
       "chipset": "Chipset",
       "pciDevice": "PCI-enhet"
+    },
+    "battery": {
+      "title": "Inbyggda batterier",
+      "charging": "Laddas",
+      "discharging": "Laddas ur",
+      "full": "Fulladdat",
+      "idle": "Laddas inte",
+      "unknown": "Okänd",
+      "external": "Extern strömförsörjning",
+      "connected": "Ansluten",
+      "disconnected": "Frånkopplad",
+      "remaining": "Beräknad drifttid",
+      "minutes": "{count} min",
+      "health": "Batterihälsa",
+      "cycles": "Laddningscykler"
     },
     "power": {
       "scopes": {
@@ -9299,6 +9317,21 @@
           "title": "{hostname}: {reason}",
           "body": "{summary}",
           "label": "Systemstartrapport"
+        },
+        "battery_discharging": {
+          "title": "{hostname}: Drift med inbyggt batteri",
+          "body": "Enhet · {ups}{battery}",
+          "label": "Drift med inbyggt batteri"
+        },
+        "battery_restored": {
+          "title": "{hostname}: Extern strömförsörjning återställd",
+          "body": "Enhet · {ups}{battery}",
+          "label": "Extern strömförsörjning återställd"
+        },
+        "battery_low": {
+          "title": "{hostname}: Låg laddning i inbyggt batteri",
+          "body": "Enhet · {ups}{battery}",
+          "label": "Låg laddning i inbyggt batteri"
         },
         "ups_onbatt": {
           "title": "{hostname}: UPS på batteridrift",

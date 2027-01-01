@@ -429,6 +429,7 @@ export default async function HardwareTabPage({
       <h2 className="text-2xl font-semibold mt-10 mb-4 text-gray-900">
         {t("power.heading")} <em>{t("power.subHeading")}</em>
       </h2>
+      <p className="mb-4 text-gray-800 leading-relaxed">{t("power.battery")}</p>
       <p className="mb-4 text-gray-800 leading-relaxed">{t("power.readingsIntro")}</p>
       <ul className="list-disc pl-6 mb-4 text-gray-800 leading-relaxed space-y-1">
         {powerSources.map((_, idx) => (
