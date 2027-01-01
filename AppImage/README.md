@@ -541,6 +541,28 @@ local Debian and Ubuntu VMs. It uses the package lists already on disk. It never
 starts a VM, runs `apt update` or installs packages. Scheduled checks are off by
 default.
 
+**Checking a VM**
+
+Sign in as an administrator, open **VMs & LXCs**, select a VM and open
+**Updates**. Click **Check updates** for a one-off check. The tab shows the
+installed and candidate versions and marks security updates. Opening the tab
+or the inventory only reads cached data.
+
+Turn on **Scheduled VM update checks** to save results and include this VM in
+the inventory's update counts and **Updates** filter. Turning it off clears the
+saved result, even if the VM is stopped. With scheduling off, a one-off result
+stays in the open tab.
+
+**Notifications**
+
+On each channel you want to use, enable **VM package updates available** under
+**VM / CT**. It's off by default. Only scheduled checks send notifications.
+
+Each node sends one summary for VMs with new or changed updates. The totals
+include all affected VMs. The message lists up to 25 VM IDs with package and
+security counts and flags unreliable package lists. Package names and guest
+output stay on the node.
+
 **API**
 
 Sign in as an administrator and use `/api/qemu/<vmid>/updates`. Start with a

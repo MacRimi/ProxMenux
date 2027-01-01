@@ -1693,6 +1693,19 @@
       "cancel": "Cancelar",
       "confirmDelete": "Eliminar backups"
     },
+    "vmUpdates": {
+      "enable": "Verificações agendadas para esta VM",
+      "help": "Apenas Debian e Ubuntu. O QEMU Guest Agent lê as listas locais sem as atualizar nem instalar atualizações.",
+      "stopped": "A VM está parada. As verificações não a iniciam.",
+      "noResult": "Sem resultados recentes. Verifique agora ou aguarde a próxima verificação.",
+      "once": "Uma verificação pontual não ativa verificações agendadas nem notificações.",
+      "unsupported": "Apenas Debian e Ubuntu são suportados.",
+      "unavailable": "Verificação indisponível. Confirme se a VM é local, está em execução e permite comandos do QEMU Guest Agent.",
+      "lists": "Lista mais antiga publicada {age}",
+      "stale": "As listas têm pelo menos 24 horas. Podem faltar atualizações recentes.",
+      "expired": "As listas expiraram. Podem faltar atualizações recentes.",
+      "unknown": "Não foi possível verificar a atualidade das listas."
+    },
     "updatesPanel": {
       "pendingTitle": "Atualizações de pacote pendentes",
       "total": "{count} total",
@@ -3095,6 +3108,7 @@
         "error_resolved": "Notificação de recuperação",
         "error_escalated": "Problema de saúde escalado",
         "health_degraded": "Verificação de integridade degradada",
+        "vm_updates_available": "Atualizações de pacotes disponíveis para VMs",
         "lxc_updates_available": "Atualizações LXC disponíveis",
         "vm_start": "VM iniciada",
         "vm_start_warning": "VM iniciada (avisos)",
@@ -9020,6 +9034,11 @@
           "title": "{title_or_default}",
           "body": "{reason}",
           "label": "Exame de saúde degradado"
+        },
+        "vm_updates_available": {
+          "title": "{hostname} · VMs com atualizações de pacotes ({count})",
+          "body": "Pacotes pendentes: {total_packages} · Segurança: {security_count}\n⚠️ VMs com listas antigas ou não verificadas: {stale_count}\n\n{vm_list}",
+          "label": "Atualizações de pacotes disponíveis para VMs"
         },
         "lxc_updates_available": {
           "title": "{hostname}: {count} LXC(s) com atualizações de pacote disponíveis",

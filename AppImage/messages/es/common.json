@@ -1847,6 +1847,19 @@
       "cancel": "Cancelar",
       "confirmDelete": "Eliminar backups"
     },
+    "vmUpdates": {
+      "enable": "Comprobaciones programadas para esta VM",
+      "help": "Solo Debian y Ubuntu. El agente invitado QEMU lee las listas locales sin actualizarlas ni instalar paquetes.",
+      "stopped": "La VM está detenida. Las comprobaciones no la iniciarán.",
+      "noResult": "Sin resultados recientes. Comprueba ahora o espera a la próxima comprobación.",
+      "once": "Una comprobación puntual no activa las comprobaciones programadas ni las notificaciones.",
+      "unsupported": "Solo se admiten Debian y Ubuntu.",
+      "unavailable": "Comprobación no disponible. Verifica que la VM sea local, esté en ejecución y permita comandos del agente invitado QEMU.",
+      "lists": "Lista más antigua publicada {age}",
+      "stale": "Las listas tienen al menos 24 horas. Pueden faltar actualizaciones recientes.",
+      "expired": "Las listas han caducado. Pueden faltar actualizaciones recientes.",
+      "unknown": "No se pudo verificar la vigencia de las listas."
+    },
     "updatesPanel": {
       "pendingTitle": "Actualizaciones de paquetes pendientes",
       "total": "{count} total",
@@ -3249,6 +3262,7 @@
         "error_resolved": "Notificación de recuperación",
         "error_escalated": "El problema de salud se agravó",
         "health_degraded": "Control de salud degradado",
+        "vm_updates_available": "Actualizaciones de paquetes disponibles para VM",
         "lxc_updates_available": "Actualizaciones de LXC disponibles",
         "vm_start": "VM iniciada",
         "vm_start_warning": "VM iniciada (advertencias)",
@@ -9415,6 +9429,11 @@
           "title": "{title_or_default}",
           "body": "{reason}",
           "label": "Comprobación de salud degradada"
+        },
+        "vm_updates_available": {
+          "title": "{hostname} · VM con actualizaciones de paquetes ({count})",
+          "body": "Paquetes pendientes: {total_packages} · Seguridad: {security_count}\n⚠️ VM con listas obsoletas o sin verificar: {stale_count}\n\n{vm_list}",
+          "label": "Actualizaciones de paquetes disponibles para VM"
         },
         "lxc_updates_available": {
           "title": "{hostname}: {count} LXC(s) con actualizaciones de paquetes disponibles",

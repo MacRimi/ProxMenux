@@ -3057,6 +3057,7 @@ class PollingCollector:
         # updates. The fingerprint encodes the per-CT state so a stable
         # batch doesn't re-notify while a meaningful change does.
         self._notified_lxc_batch: str | None = None
+        self._notified_vm_updates: dict[str, str] = {}
         # Track notified ProxMenux versions to avoid duplicates
         self._notified_proxmenux_version: str | None = None
         self._notified_proxmenux_beta_version: str | None = None
@@ -3243,7 +3244,7 @@ class PollingCollector:
                     from pbs_manager import is_pbs_host
                     if not is_pbs_host():
                         import vm_updates
-                        vm_updates.start_if_due(time.time())
+                        vm_updates.start_if_due(time.time(), self._notify_vm_updates)
                 except Exception as exc:
                     print(f"[PollingCollector] VM update scheduling failed: {exc}")
                 self._check_managed_installs_updates()
@@ -4313,6 +4314,63 @@ class PollingCollector:
         for stale_id in list(self._notified_managed_updates.keys()):
             if stale_id not in active_with_update:
                 self._notified_managed_updates.pop(stale_id, None)
+
+    def _notify_vm_updates(self, completed: dict[str, str]) -> None:
+        """Run on the sweep worker. Never send package names or guest output."""
+        import managed_installs
+        import vm_updates
+        from notification_manager import notification_manager
+
+        if not (notification_manager.get_status()["enabled"]
+                and notification_manager.is_event_enabled("vm_updates_available")):
+            self._notified_vm_updates.clear()
+            return
+
+        # A guest may have stopped or been opted out while others were running.
+        # Check the current enrollment and instance again, without querying QGA.
+        entries = managed_installs.vm_update_entries()
+        previous = self._notified_vm_updates
+        pending = {key: stamp for key, stamp in previous.items() if key in entries}
+        lines = []
+        total = security = stale = 0
+        for key in sorted(completed, key=int):
+            # Sweeps are serialized, but a manual check can replace an early
+            # result while the worker is still checking other guests.
+            row = entries.get(key) or {}
+            if row.get("generation") != completed[key] or not row.get("scheduled"):
+                continue
+            check = vm_updates.status(int(key), entries=entries)["update_check"]
+            if not check or check["available"] is None:
+                continue  # An inconclusive read cannot resolve a previous alert.
+            if not check["available"]:
+                pending.pop(key, None)
+                continue
+
+            # Order, observation time and advancing list age do not make a new update.
+            packages = sorted((p["name"], p["latest"], p["security"]) for p in check["packages"])
+            stamp = hashlib.sha256(json.dumps([completed[key], packages]).encode()).hexdigest()
+            if previous.get(key) == stamp:
+                continue
+            pending[key] = stamp
+            total += check["count"]
+            security += check["security_count"]
+            stale += int(check["package_lists_stale"])
+            lines.append(f"VM {key} · 📦 {check['count']} · 🔒 {check['security_count']}"
+                         + (" ⚠️" if check["package_lists_stale"] else ""))
+
+        if lines:
+            # Bound the message for small channels. Totals always cover the full batch.
+            details = lines[:25]
+            if len(lines) > len(details):
+                details.append(f"… +{len(lines) - len(details)}")
+            batch = hashlib.sha256(json.dumps(pending, sort_keys=True).encode()).hexdigest()
+            self._queue.put(NotificationEvent(
+                "vm_updates_available", "INFO",
+                {"hostname": self._hostname, "count": len(lines), "total_packages": total,
+                 "security_count": security, "stale_count": stale, "vm_list": "\n".join(details)},
+                source="polling", entity="node", entity_id=f"vm_batch_{batch[:16]}",
+            ))
+        self._notified_vm_updates = pending
 
     def _emit_lxc_updates_batch(self, items: list[dict]) -> None:
         """Build and queue a single ``lxc_updates_available`` event for

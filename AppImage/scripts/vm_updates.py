@@ -6,7 +6,7 @@ changes on each opt-in, so a late reply cannot undo a user's opt-out.
 """
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -336,7 +336,8 @@ def disable(vmid: int) -> dict:
     return {"vmid": vmid, "enabled": False, "update_check": None}
 
 
-def _store_observation(vmid: int, generation: str, instance: str, result: dict | None) -> None:
+def _store_observation(vmid: int, generation: str, instance: str,
+                       result: dict | None, *, scheduled: bool) -> None:
     """Save a completed check or clear the previous result after a failed read."""
     # The write may wait for the registry lock. Age from the actual read.
     check = result["update_check"] if result else None
@@ -351,6 +352,7 @@ def _store_observation(vmid: int, generation: str, instance: str, result: dict |
             current,
             instance=instance,
             observed=observed,
+            scheduled=scheduled,
             update_check=check,
         )
 
@@ -394,10 +396,10 @@ def refresh(vmid: int, instance: str, *, selected: str | None = None) -> dict:
             return result
         finally:
             if row:
-                _store_observation(vmid, row["generation"], instance, result)
+                _store_observation(vmid, row["generation"], instance, result, scheduled=selected is not None)
 
 
-def _refresh_one(entry: tuple[str, dict]) -> None:
+def _refresh_one(entry: tuple[str, dict]) -> str | None:
     key, row = entry
     try:
         if not re.fullmatch(r"[1-9][0-9]{2,8}", key) or not isinstance(row, dict):
@@ -405,23 +407,27 @@ def _refresh_one(entry: tuple[str, dict]) -> None:
         vmid = int(key)
         if row.get("generation"):
             refresh(vmid, _instance(vmid), selected=row["generation"])
+            return key
     except (Busy, Unavailable, OSError, ValueError, TypeError):
         return  # A stopped or busy VM must not interrupt the remaining checks.
 
 
-def refresh_selected(entries: dict[str, dict]) -> None:
-    """Bound guest reads within the background sweep."""
+def refresh_selected(entries: dict[str, dict]) -> dict[str, str]:
+    """Return enrollment generations only for successful scheduled reads."""
     if not entries:
-        return
+        return {}
     with ThreadPoolExecutor(max_workers=2, thread_name_prefix="vm-updates") as pool:
-        list(pool.map(_refresh_one, entries.items()))
+        completed = pool.map(_refresh_one, entries.items())
+        return {key: entries[key]["generation"] for key in completed if key is not None}
 
 
 _sweep_lock = threading.Lock()
 _last_start = 0.0
 
 
-def start_if_due(now: float) -> threading.Thread | None:
+def start_if_due(
+    now: float, on_complete: Callable[[dict[str, str]], None] | None = None,
+) -> threading.Thread | None:
     """Dispatch at most one sweep. The collector never waits on the registry or QGA."""
     if not lxc_update_schedule.vm_due(now, _last_start) or not _sweep_lock.acquire(False):
         return None
@@ -433,7 +439,9 @@ def start_if_due(now: float) -> threading.Thread | None:
             if entries:
                 _last_start = now
                 lxc_update_schedule.mark_vm_started(now)
-                refresh_selected(entries)
+                completed = refresh_selected(entries)
+                if on_complete and completed:
+                    on_complete(completed)
         except OSError:
             print("[ProxMenux] VM update registry unavailable")
         finally:

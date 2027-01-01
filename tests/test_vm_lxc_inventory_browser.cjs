@@ -109,6 +109,11 @@ const pipelineReport = {
   checks: "passed", window_utc: "02:00-03:00", stable: "2.4.0",
 }
 
+const vmWrites = []
+const vmState = { vmid: 202, enabled: false, instance: "fixture-instance", update_check: null }
+let vmResult = null
+let vmFailure = 0
+
 const guests = [
   { vmid: 100, type: "lxc", name: "demo-container-with-a-long-name", status: "running", cpu: 0.96, mem: 970, disk: 930,
     tags: "server;development;analytics;backup;vpn;web;queue;monitoring", ip: "192.0.2.100", uptime: 525600, netin: 36 * 1024 ** 3, netout: 9 * 1024 ** 3, diskread: 64 * 1024 ** 3, diskwrite: 8 * 1024 ** 3,
@@ -247,6 +252,41 @@ async function respond({ requestId, request }) {
   if (url.origin === origin && url.pathname === "/api/security/firewall/rules" && request.method === "POST") {
     hostFirewallWrites.push(JSON.parse(request.postData))
     return reply(200, JSON.stringify({ success: true }), "application/json")
+  }
+  if (url.origin === origin && url.pathname === "/api/managed-installs") {
+    assert.equal(request.method, "GET")
+    // The inventory gets only the registry summary. Package names stay in the detail response.
+    const vm_updates = {}
+    if (vmState.enabled) {
+      const result = vmState.update_check
+      vm_updates[202] = result && {
+        last_check: result.checked_at, available: result.available, count: result.count,
+        security_count: result.security_count, package_lists_status: result.package_lists_status,
+        package_lists_age_seconds: result.package_lists_age_seconds,
+        package_lists_stale: result.package_lists_status !== "fresh",
+      }
+    }
+    return reply(200, JSON.stringify({ success: true, items: [], vm_updates }), "application/json")
+  }
+  if (url.origin === origin && /^\/api\/qemu\/20[12]\/updates$/.test(url.pathname)) {
+    assert.ok(isAdmin && ["password", "proxmox"].includes(accessMode))
+    const json = body => reply(200, JSON.stringify(body), "application/json")
+    if (url.pathname.includes("/201/")) {
+      assert.equal(request.method, "GET")
+      return json({ vmid: 201, enabled: false, instance: null, update_check: null })
+    }
+    if (request.method === "GET") return json(vmState)
+    const payload = JSON.parse(request.postData)
+    vmWrites.push([request.method, payload])
+    if (vmFailure) return reply(vmFailure, '{"error":"private fixture error"}', "application/json")
+    if (request.method === "PUT") {
+      vmState.enabled = payload.enabled
+      vmState.update_check = null
+      return json(vmState)
+    }
+    assert.equal(request.method, "POST")
+    if (vmState.enabled) vmState.update_check = vmResult
+    return json({ vmid: 202, update_check: vmResult })
   }
   if (url.origin === origin && url.pathname === "/api/qemu/202/journal") {
     assert.equal(request.method, "GET")
@@ -876,6 +916,93 @@ async function openGuestDetailTab(label) {
   await click(tab)
   await waitFor(`!(${tab}).classList.contains('border-transparent')`)
   await waitFor(`${firewallDialog}.getAnimations().length === 0`)
+}
+
+async function verifyVmPackageUpdates() {
+  const close = async () => {
+    await send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 })
+    await waitFor(`!${firewallDialog}`)
+  }
+  const open = async name => {
+    await click(labelled("View details for " + name))
+    await waitFor(`Boolean(${firewallDialog})`)
+    await openGuestDetailTab("Updates")
+  }
+  const toggle = "document.getElementById('vm-update-enrollment')"
+  const check = `[...${firewallDialog}.querySelectorAll('button')].find(el => el.textContent.trim() === 'Check updates')`
+  await open("demo-cortendesk-windows-builder-test")
+  await waitFor(firewallText("This VM is stopped"))
+  assert.ok(await evaluate(`(${check}).disabled && ${toggle}.disabled`))
+  await close()
+  await open("demo-running-vm")
+  await waitFor(firewallText("A one-time check"))
+  assert.deepEqual(vmWrites, [])
+  vmResult = { os: "ubuntu", checked_at: new Date().toISOString(), package_lists_age_seconds: 90000,
+    package_lists_status: "stale", available: null, count: null, security_count: null, packages: [] }
+  await click(check)
+  await waitFor(firewallText("at least 24 hours old"))
+  assert.ok(!await evaluate(firewallText("OS up to date")))
+  assert.equal(vmState.enabled, false)
+  for (const [statusCode, hint] of [[422, "Only Debian"], [409, "Check unavailable"], [429, "60 seconds"]]) {
+    vmFailure = statusCode
+    await click(check)
+    await waitFor(firewallText(hint))
+    await waitFor(`!(${check}).disabled`)
+    assert.ok(!await evaluate(firewallText("private fixture error")))
+  }
+  vmFailure = 0
+  vmResult = { ...vmResult, package_lists_status: "fresh", package_lists_age_seconds: 86399,
+    available: false, count: 0, security_count: 0 }
+  await click(check)
+  await waitFor(firewallText("OS up to date"))
+  await waitFor(firewallText("A one-time check"))
+  assert.ok(!await evaluate(firewallText("OS up to date")))
+  // APT's Valid-Until can expire before the 24-hour age limit.
+  const now = Math.floor(Date.now() / 1000)
+  vmResult = { ...vmResult, checked_at: new Date(now * 1000).toISOString(),
+    package_lists_age_seconds: 1200, package_lists_valid_until: now + 1 }
+  await click(check)
+  await waitFor(firewallText("OS up to date"))
+  await waitFor(firewallText("A one-time check"))
+
+  // Expired indexes can still identify candidates. Keep the warning visible.
+  vmResult = { ...vmResult, package_lists_status: "expired", package_lists_valid_until: now,
+    available: true, count: 1, security_count: 1,
+    packages: [{ name: "fixture-package", current: "1.0", latest: "1.1", security: true }] }
+  await click(check)
+  await waitFor(firewallText("fixture-package"))
+  assert.ok(await evaluate(firewallText("Package lists have expired")))
+  assert.ok(!await evaluate(firewallText("OS up to date")))
+
+  await click(toggle)
+  await waitFor(`${toggle}.getAttribute('aria-checked') === 'true' && !(${check}).disabled`)
+  await waitFor(firewallText("No current result"))
+  assert.ok(!await evaluate(firewallText("fixture-package")))
+  vmResult = { ...vmResult, package_lists_status: "fresh", package_lists_valid_until: null }
+  await click(check)
+  await waitFor(firewallText("fixture-package"))
+  await send("Emulation.setDeviceMetricsOverride", { width: 320, height: 760, deviceScaleFactor: 1, mobile: false })
+  await waitFor(`${firewallDialog}.clientWidth <= 320`)
+  assert.ok(await evaluate(`${firewallDialog}.scrollWidth <= ${firewallDialog}.clientWidth + 1`))
+  await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 960, deviceScaleFactor: 1, mobile: false })
+  await close()
+  await click(type("VM"))
+  await click(status("Updates"))
+  await waitFor(`${guestTargets("View details for ")}.length === 1`)
+  assert.deepEqual(await visibleRows(), ["Row demo-running-vm"])
+  await click(status("Updates"))
+  await click(type("All types"))
+  await open("demo-running-vm")
+  await waitFor(firewallText("fixture-package"))
+  await click(toggle)
+  await waitFor(firewallText("A one-time check"))
+  await close()
+  const instance = vmState.instance
+  assert.deepEqual(vmWrites, [
+    ...Array(7).fill(["POST", { check: true, instance }]), ["PUT", { enabled: true, instance }],
+    ["POST", { check: true, instance }], ["PUT", { enabled: false }],
+  ])
+  console.log("VM package updates: stopped, stale, one-shot, enrollment, inventory filter and opt-out")
 }
 
 async function verifyBackupInventory() {
@@ -2562,6 +2689,7 @@ async function verifyReadOnlyGuestFirewall() {
   for (const [guest, vmid] of [["demo-running-vm", "202"], ["demo-container-with-a-long-name", "100"]]) {
     await click(labelled(`View details for ${guest}`))
     await waitFor(`Boolean(${labelled("Firewall")})`)
+    if (vmid === "202") assert.equal(await evaluate(`Boolean(${firewallDialog}.querySelector('[aria-label="Updates"]'))`), false)
     await click(labelled("Firewall"))
     await waitFor(firewallText("net0"))
     assert.equal(await evaluate(firewallText("Configure firewall")), false)
@@ -3219,6 +3347,7 @@ async function run() {
   ` })
   await send("Page.navigate", { url: origin + "/" })
   await openInventory()
+  await verifyVmPackageUpdates()
   await verifyHostBackupLayout()
   await send("Page.reload")
   await openInventory()
@@ -3255,7 +3384,8 @@ async function run() {
   await click(status("Updates"))
   assert.deepEqual(await visibleRows(), ["Row demo-container-with-a-long-name"])
   await click(type("VM"))
-  assert.ok(await evaluate(`(${status("Updates")}).disabled && (${status("Updates")}).getAttribute('aria-pressed') === 'false'`))
+  assert.ok(await evaluate(`!(${status("Updates")}).disabled && (${status("Updates")}).getAttribute('aria-pressed') === 'true'`))
+  await click(status("Updates"))
   await click(status("Stopped"))
   assert.deepEqual(await visibleRows(), ["Row demo-cortendesk-windows-builder-test"])
   await click(labelled("Expand visible"))

@@ -1693,6 +1693,19 @@
       "cancel": "Avbryt",
       "confirmDelete": "Ta bort säkerhetskopior"
     },
+    "vmUpdates": {
+      "enable": "Schemalagda uppdateringskontroller för denna VM",
+      "help": "Endast Debian och Ubuntu. QEMU-gästagenten läser lokala paketlistor utan att uppdatera dem eller installera uppdateringar.",
+      "stopped": "Den virtuella maskinen är stoppad. Kontroller startar den aldrig.",
+      "noResult": "Inget aktuellt resultat. Kontrollera nu eller vänta på nästa schemalagda kontroll.",
+      "once": "En engångskontroll aktiverar inte schemalagda kontroller eller aviseringar.",
+      "unsupported": "Endast Debian och Ubuntu stöds.",
+      "unavailable": "Kontroll ej tillgänglig. Kontrollera att maskinen körs lokalt och tillåter kommandon från QEMU-gästagenten.",
+      "lists": "Äldsta paketlistan publicerades {age}",
+      "stale": "Listorna är minst 24 timmar gamla. Nyare uppdateringar kan saknas.",
+      "expired": "Listorna har gått ut. Nyare uppdateringar kan saknas.",
+      "unknown": "Det gick inte att verifiera hur aktuella listorna är."
+    },
     "updatesPanel": {
       "pendingTitle": "Väntande paketuppdateringar",
       "total": "{count} totalt",
@@ -3095,6 +3108,7 @@
         "error_resolved": "Återställningsmeddelande",
         "error_escalated": "Hälsoproblemet eskalerade",
         "health_degraded": "Hälsokontrollen försämrad",
+        "vm_updates_available": "Paketuppdateringar tillgängliga för VM",
         "lxc_updates_available": "LXC-uppdateringar tillgängliga",
         "vm_start": "VM startade",
         "vm_start_warning": "VM startade (varningar)",
@@ -9020,6 +9034,11 @@
           "title": "{title_or_default}",
           "body": "{reason}",
           "label": "Hälsokontroll försämrad"
+        },
+        "vm_updates_available": {
+          "title": "{hostname} · VM med paketuppdateringar ({count})",
+          "body": "Väntande paket: {total_packages} · Säkerhetsuppdateringar: {security_count}\n⚠️ VM med gamla eller obekräftade listor: {stale_count}\n\n{vm_list}",
+          "label": "Paketuppdateringar tillgängliga för VM"
         },
         "lxc_updates_available": {
           "title": "{hostname}: {count} LXC(s) med paketuppdateringar tillgängliga",

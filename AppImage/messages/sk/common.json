@@ -1982,6 +1982,19 @@
       "cancel": "Zrušiť",
       "confirmDelete": "Odstrániť zálohy"
     },
+    "vmUpdates": {
+      "enable": "Plánované kontroly aktualizácií VM",
+      "help": "Len Debian a Ubuntu. QEMU Guest Agent číta miestne zoznamy balíkov bez ich obnovenia alebo inštalácie aktualizácií.",
+      "stopped": "VM je zastavená. Kontrola ju nespustí.",
+      "noResult": "Žiadny aktuálny výsledok. Spustite kontrolu alebo počkajte na ďalšiu plánovanú kontrolu.",
+      "once": "Jednorazová kontrola nezapne plánované kontroly ani upozornenia.",
+      "unsupported": "Podporované sú len Debian a Ubuntu.",
+      "unavailable": "Kontrola nie je dostupná. Overte, či VM beží na tomto uzle a povoľuje príkazy QEMU Guest Agent.",
+      "lists": "Najstarší zoznam bol zverejnený {age}",
+      "stale": "Zoznamy sú staré aspoň 24 hodín. Novšie aktualizácie môžu chýbať.",
+      "expired": "Platnosť zoznamov vypršala. Novšie aktualizácie môžu chýbať.",
+      "unknown": "Aktuálnosť zoznamov sa nepodarilo overiť."
+    },
     "updatesPanel": {
       "pendingTitle": "Čakajúce aktualizácie balíkov",
       "total": "{count} spolu",
@@ -3246,6 +3259,7 @@
         "error_resolved": "Problém bol vyriešený",
         "error_escalated": "Problém sa zhoršil",
         "health_degraded": "Zhoršený stav kontroly",
+        "vm_updates_available": "Dostupné aktualizácie balíkov VM",
         "lxc_updates_available": "Dostupné aktualizácie LXC",
         "lxc_update_applied": "Aktualizácia LXC bola vykonaná",
         "docker_stack_update_available": "Dostupné aktualizácie Dockeru",
@@ -9171,6 +9185,11 @@
           "title": "{title_or_default}",
           "body": "{reason}",
           "label": "Zhoršený stav kontroly"
+        },
+        "vm_updates_available": {
+          "title": "{hostname} · VM s aktualizáciami balíkov ({count})",
+          "body": "Čakajúce balíky: {total_packages} · Bezpečnostné aktualizácie: {security_count}\n⚠️ VM so zastaranými alebo neoverenými zoznamami: {stale_count}\n\n{vm_list}",
+          "label": "Dostupné aktualizácie balíkov VM"
         },
         "lxc_updates_available": {
           "title": "{hostname}: Aktualizácie balíkov sú dostupné pre {count} LXC",

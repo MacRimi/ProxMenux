@@ -2294,6 +2294,19 @@
       "cancel": "Cancel",
       "confirmDelete": "Delete backups"
     },
+    "vmUpdates": {
+      "enable": "Scheduled VM update checks",
+      "help": "Debian and Ubuntu only. The QEMU Guest Agent reads local package lists without refreshing them or installing updates.",
+      "stopped": "This VM is stopped. Checks never start it.",
+      "noResult": "No current result. Check now or wait for the next scheduled check.",
+      "once": "A one-time check does not enable scheduled checks or notifications.",
+      "unsupported": "Only Debian and Ubuntu are supported.",
+      "unavailable": "Check unavailable. Verify that the VM is local, running and allows QEMU Guest Agent commands.",
+      "lists": "Oldest package list published {age}",
+      "stale": "Package lists are at least 24 hours old. Newer updates may be missing.",
+      "expired": "Package lists have expired. Newer updates may be missing.",
+      "unknown": "Package list freshness could not be verified."
+    },
     "updatesPanel": {
       "pendingTitle": "Pending package updates",
       "total": "{count} total",
@@ -3575,6 +3588,7 @@
         "error_resolved": "Recovery notification",
         "error_escalated": "Health issue escalated",
         "health_degraded": "Health check degraded",
+        "vm_updates_available": "VM package updates available",
         "lxc_updates_available": "LXC updates available",
         "lxc_update_applied": "LXC update applied",
         "docker_stack_update_available": "Docker updates available",
@@ -9724,6 +9738,11 @@
           "title": "{title_or_default}",
           "body": "{reason}",
           "label": "Health check degraded"
+        },
+        "vm_updates_available": {
+          "title": "{hostname} · VMs with package updates ({count})",
+          "body": "Pending packages: {total_packages} · Security: {security_count}\n⚠️ VMs with outdated or unverified lists: {stale_count}\n\n{vm_list}",
+          "label": "VM package updates available"
         },
         "lxc_updates_available": {
           "title": "{hostname}: {count} LXC(s) with package updates available",

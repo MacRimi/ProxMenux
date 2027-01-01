@@ -1693,6 +1693,19 @@
       "cancel": "Annulla",
       "confirmDelete": "Elimina backup"
     },
+    "vmUpdates": {
+      "enable": "Controlli pianificati per questa VM",
+      "help": "Solo Debian e Ubuntu. Il QEMU Guest Agent legge gli elenchi locali senza aggiornarli né installare aggiornamenti.",
+      "stopped": "La VM è arrestata. I controlli non la avviano.",
+      "noResult": "Nessun risultato recente. Controlla ora o attendi il prossimo controllo.",
+      "once": "Un controllo singolo non attiva i controlli pianificati o le notifiche.",
+      "unsupported": "Sono supportati solo Debian e Ubuntu.",
+      "unavailable": "Controllo non disponibile. Verifica che la VM sia locale, in esecuzione e consenta i comandi del QEMU Guest Agent.",
+      "lists": "Elenco meno recente pubblicato {age}",
+      "stale": "Gli elenchi risalgono ad almeno 24 ore fa. Potrebbero mancare aggiornamenti recenti.",
+      "expired": "Gli elenchi sono scaduti. Potrebbero mancare aggiornamenti recenti.",
+      "unknown": "Impossibile verificare se gli elenchi sono aggiornati."
+    },
     "updatesPanel": {
       "pendingTitle": "Aggiornamenti pacchetti in sospeso",
       "total": "{count} in totale",
@@ -3095,6 +3108,7 @@
         "error_resolved": "Notifica di recupero",
         "error_escalated": "Gravità del problema di salute aumentata",
         "health_degraded": "Controllo dello stato peggiorato",
+        "vm_updates_available": "Aggiornamenti dei pacchetti disponibili per le VM",
         "lxc_updates_available": "Aggiornamenti LXC disponibili",
         "vm_start": "VM avviata",
         "vm_start_warning": "VM avviata (avvisi)",
@@ -9020,6 +9034,11 @@
           "title": "{title_or_default}",
           "body": "{reason}",
           "label": "Controllo di integrità peggiorato"
+        },
+        "vm_updates_available": {
+          "title": "{hostname} · VM con aggiornamenti dei pacchetti ({count})",
+          "body": "Pacchetti in attesa: {total_packages} · Sicurezza: {security_count}\n⚠️ VM con elenchi obsoleti o non verificati: {stale_count}\n\n{vm_list}",
+          "label": "Aggiornamenti dei pacchetti disponibili per le VM"
         },
         "lxc_updates_available": {
           "title": "{hostname}: {count} container LXC con aggiornamenti pacchetti disponibili",

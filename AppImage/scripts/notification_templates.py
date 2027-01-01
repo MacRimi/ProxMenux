@@ -901,6 +901,14 @@ TEMPLATES = {
         'group': 'vm_ct',
         'default_enabled': False,
     },
+    'vm_updates_available': {
+        'title': '{hostname} · VMs with package updates ({count})',
+        'body': ('Pending packages: {total_packages} · Security: {security_count}\n'
+                 '⚠️ VMs with outdated or unverified lists: {stale_count}\n\n{vm_list}'),
+        'label': 'VM package updates available',
+        'group': 'vm_ct',
+        'default_enabled': False,
+    },
     'lxc_update_applied': {
         'title': '{hostname}: LXC {ct_name} ({vmid}) update {result}',
         'body': '{details}',
@@ -2649,6 +2657,7 @@ CATEGORY_EMOJI = {
 # Event-specific title icons  (override category default when present)
 EVENT_EMOJI = {
     # VM / CT
+    'vm_updates_available': '\U0001F4E6',
     'lxc_updates_available': '\U0001F4E6',     # \uD83D\uDCE6 package \u2014 pending CT updates
     'apt_listchanges': '\U0001F4E6',           # package-maintainer NEWS via PVE mail
     'lxc_update_applied':   '\u2705',           # \u2705 check \u2014 update applied

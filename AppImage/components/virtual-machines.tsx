@@ -3,7 +3,7 @@
 import { StorageUsage } from "./storage-usage"
 import type React from "react"
 
-import { useState, useMemo, useEffect, useRef, useId } from "react"
+import { useState, useMemo, useCallback, useEffect, useRef, useId } from "react"
 import { fetchLxcApps, getLxcAppsCached, invalidateLxcApps, seedLxcAppsCache, setLxcAppsCached, syncLxcAppsState } from "../lib/lxc-apps-cache"
 import { getUpdateActionButtonClass } from "../lib/update-action-style"
 import { parseTags, stringifyTags, tagToColor } from "../lib/pve-tag-color"
@@ -29,6 +29,7 @@ import { PlainLxcCreate } from "./plain-lxc-wizard"
 import { CloudVmCreate } from "./cloud-vm-wizard"
 import { LxcCheckNow } from "./lxc-check-now"
 import { ScriptTerminalModal } from "./script-terminal-modal"
+import { VmPackageUpdates, type VmUpdateSummary } from "./vm-package-updates"
 import { LxcUpdateJobs } from "./lxc-update-jobs"
 import { sortVmRows, useVmListLayout, VmCardTooltip, VmListActions, VmListColumnPicker, VmListGrid, VmListMetric, VmListRow, VmListToolbar, VmListTransfer } from "./vm-list-layout"
 import { markUpdateJobViewed, type LxcUpdateJob } from "../lib/lxc-update-jobs"
@@ -356,6 +357,10 @@ const inventoryTypeKey = "proxmenux.vmListType"
 const inventoryFilterButton = "inline-flex w-full items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors md:w-auto"
 const inventoryFilterActive = "bg-blue-500 text-white shadow-sm"
 const inventoryFilterIdle = "text-muted-foreground hover:text-foreground hover:bg-background/60"
+
+function vmSummary(vm: VMData, summaries?: Record<string, VmUpdateSummary | null>) {
+  return vm.type === "qemu" && vm.status === "running" ? summaries?.[vm.vmid] : undefined
+}
 
 function hasLxcPendingUpdates(vm: VMData): boolean {
   if (vm.type !== "lxc") return false
@@ -1082,8 +1087,16 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
   // Tab state for modal
   const [activeModalTab, setActiveModalTab] = useState<"status" | "mounts" | "backups" | "app" | "updates" | "firewall" | "logs" | "files">("status")
   const vmJournal = selectedVM?.type === "qemu"
-  const canBrowseFiles = capabilities.admin && !isPbs && (accessMode === "password" || accessMode === "proxmox")
-  const canPreviewFiles = canBrowseFiles && guestStillPresent && selectedVM?.status === "running"
+  const signedInAdmin = capabilities.admin && !isPbs && (accessMode === "password" || accessMode === "proxmox")
+  const canViewVmUpdates = signedInAdmin && vmJournal && guestStillPresent
+  // One registry read for the inventory. No per-guest requests while browsing.
+  const vmRegistry = useSWR(
+    signedInAdmin ? "/api/managed-installs" : null,
+    url => fetchApi<{ vm_updates?: Record<string, VmUpdateSummary | null> }>(url),
+    { refreshInterval: 30000 },
+  )
+  const vmUpdates = signedInAdmin && !vmRegistry.error ? vmRegistry.data?.vm_updates : undefined
+  const canPreviewFiles = signedInAdmin && guestStillPresent && selectedVM?.status === "running"
     && (selectedVM.type === "lxc" || (vmJournal && vmDetails?.vmid === selectedVM.vmid && vmDetails.config?.ostype === "l26"
       && agentEnabled(vmDetails.config.agent)))
   const previewTitle = t(vmJournal ? "vmLxc.files.vmTitle" : "vmLxc.files.title")
@@ -2074,7 +2087,7 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
     }
   }, [statusFilter])
   const [updatesOnly, setUpdatesOnly] = useState(() => {
-    if (typeof window === "undefined" || typeFilter === "qemu") return false
+    if (typeof window === "undefined" || (typeFilter === "qemu" && !signedInAdmin)) return false
     return window.localStorage.getItem("proxmenux.vmListUpdatesOnly") === "true"
   })
   useEffect(() => {
@@ -2085,7 +2098,7 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
   const [vmSearchQuery, setVmSearchQuery] = useState("")
   const selectInventoryType = (type: InventoryType) => {
     setTypeFilter(type)
-    if (type === "qemu") setUpdatesOnly(false)
+    if (type === "qemu" && !signedInAdmin) setUpdatesOnly(false)
   }
 
   const vmSearchTerms = useMemo(
@@ -2096,12 +2109,14 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
   const typeMatchedVMs = useMemo(() => typeFilter === "all"
     ? safeVMData
     : safeVMData.filter((vm) => inventoryTypeOf(vm) === typeFilter), [safeVMData, typeFilter])
+  const hasPendingUpdates = useCallback((vm: VMData) =>
+    hasLxcPendingUpdates(vm) || vmSummary(vm, vmUpdates)?.available === true, [vmUpdates])
   const statusCounts = useMemo(() => ({
     all: typeMatchedVMs.length,
     running: typeMatchedVMs.filter((vm) => vm.status === "running").length,
     stopped: typeMatchedVMs.filter((vm) => vm.status === "stopped").length,
-    updates: typeMatchedVMs.filter(hasLxcPendingUpdates).length,
-  }), [typeMatchedVMs])
+    updates: typeMatchedVMs.filter(hasPendingUpdates).length,
+  }), [typeMatchedVMs, hasPendingUpdates])
 
   const vmTypeSynonyms = useMemo(() => ({
     lxc: t("vmLxc.filters.typeSynonyms.lxc"),
@@ -2113,10 +2128,10 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
       ? typeMatchedVMs
       : typeMatchedVMs.filter((vm) => vm.status === statusFilter)
     return statusMatched.filter((vm) => (
-      (!updatesOnly || hasLxcPendingUpdates(vm))
+      (!updatesOnly || hasPendingUpdates(vm))
       && matchesVmSearch(vm, vmSearchTerms, vmTypeSynonyms)
     ))
-  }, [typeMatchedVMs, statusFilter, updatesOnly, vmSearchTerms, vmTypeSynonyms])
+  }, [typeMatchedVMs, statusFilter, updatesOnly, vmSearchTerms, vmTypeSynonyms, hasPendingUpdates])
   const listLayout = useVmListLayout()
   const columnPickerId = useId()
   const [columnPickerOpen, setColumnPickerOpen] = useState(false)
@@ -2999,8 +3014,11 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
     } as LxcUpdateCheck
   }
 
+  const guestUpdate = (vm: VMData) => vm.type === "lxc"
+    ? getAggregateUpdateCheck(vm) : vmSummary(vm, vmUpdates)
+
   const renderLxcUpdateBadge = (
-    uc?: LxcUpdateCheck,
+    uc?: LxcUpdateCheck | VmUpdateSummary | null,
     compact = false,
     onClick?: () => void,
   ) => {
@@ -3009,18 +3027,20 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
     const last = uc.last_check
       ? new Date(uc.last_check).toLocaleString()
       : "—"
-    const topNames = (uc.packages || [])
+    const topNames = ("packages" in uc ? uc.packages || [] : [])
       .slice(0, 5)
       .map((p) => p.name)
       .join(", ")
     const secHint =
-      uc.security_count > 0 ? ` · ${uc.security_count} ${t("vmLxc.updatesPanel.security")}` : ""
+      (uc.security_count ?? 0) > 0 ? ` · ${uc.security_count} ${t("vmLxc.updatesPanel.security")}` : ""
     // Tooltip leads with the action when the badge is clickable so the
     // affordance is explicit on hover — the chevron at the end of the
     // badge reinforces the same signal visually for users who don't
     // hover (mobile).
     const tooltipPrefix = onClick ? `${t("vmLxc.updatesPanel.clickToView")} · ` : ""
-    const tooltip = `${tooltipPrefix}${t("vmLxc.updatesPanel.lastChecked")} ${last}${secHint}${topNames ? ` · ${topNames}` : ""}`
+    const listHint = "package_lists_status" in uc && uc.package_lists_status !== "fresh"
+      ? ` · ${t(`vmLxc.vmUpdates.${uc.package_lists_status}`)}` : ""
+    const tooltip = `${tooltipPrefix}${t("vmLxc.updatesPanel.lastChecked")} ${last}${secHint}${listHint}${topNames ? ` · ${topNames}` : ""}`
     // Compact = mobile card; matches the surrounding 10-12px chrome
     // (ID line, type badge) so the count doesn't visually dominate.
     // Non-compact = desktop card row, sized to match "Uptime: ..." text.
@@ -3303,7 +3323,7 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
       }
     }
     const ip = vm.status === "running" && lxcIP && lxcIP !== "DHCP" && lxcIP !== "N/A" ? lxcIP : undefined
-    const count = vm.type === "lxc" ? getAggregateUpdateCheck(vm)?.count : undefined
+    const count = guestUpdate(vm)?.count
     const running = vm.status === "running"
     const tags = parseTags(vm.tags)
     const net: readonly [number | undefined, number | undefined] = running
@@ -3587,7 +3607,7 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
               <LxcCheckNow onFinished={() => void mutate()} />
             </div>
             {capabilities.admin && !isPbs && <div className="flex w-full flex-wrap gap-2 sm:w-auto">
-              {canBrowseFiles && <Button asChild variant="outline">
+              {signedInAdmin && <Button asChild variant="outline">
                 <a href="/?view=lxc-files"><FolderOpen className="mr-2 h-4 w-4" />{t("vmLxc.files.explorer")}</a>
               </Button>}
               {(accessMode === "password" || accessMode === "proxmox") && <GuestJournals guests={safeVMData} />}
@@ -3677,7 +3697,7 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
                  <button
                    type="button"
                    aria-pressed={updatesOnly}
-                   disabled={typeFilter === "qemu"}
+                   disabled={typeFilter === "qemu" && !signedInAdmin}
                    onClick={() => setUpdatesOnly((current) => !current)}
                    className={`${inventoryFilterButton} disabled:pointer-events-none disabled:opacity-50 ${updatesOnly ? "bg-violet-500/80 text-white shadow-sm" : inventoryFilterIdle}`}
                  >
@@ -3817,9 +3837,9 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
                             />
                           )
                         })}
-                        {vm.type === "lxc" && (
+                        {(vm.type === "lxc" || vmSummary(vm, vmUpdates)?.available) && (
                           <div className="ml-auto flex-shrink-0">
-                            {renderLxcUpdateBadge(getAggregateUpdateCheck(vm))}
+                            {renderLxcUpdateBadge(guestUpdate(vm))}
                           </div>
                         )}
                       </div>
@@ -3991,8 +4011,8 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
                                 />
                               )
                             })}
-                            {vm.type === "lxc" && (() => {
-                              const agg = getAggregateUpdateCheck(vm)
+                            {(() => {
+                              const agg = guestUpdate(vm)
                               return agg?.available && (agg.count ?? 0) > 0 ? (
                                 <ArrowUpCircle className="h-3 w-3 text-violet-400 flex-shrink-0" />
                               ) : null
@@ -4127,9 +4147,9 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
                               longer in the nav. Full-size so it reads
                               at the same weight as the surrounding
                               Uptime / Type / Status chips. */}
-                          {selectedVM.type === "lxc" &&
+                          {(selectedVM.type === "lxc" || canViewVmUpdates) &&
                             renderLxcUpdateBadge(
-                              getAggregateUpdateCheck(selectedVM),
+                              guestUpdate(selectedVM),
                               false,
                               () => setActiveModalTab("updates"),
                             )}
@@ -4175,9 +4195,9 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
                             {t("vmLxc.uptime", { uptime: formatUptime(selectedVM.uptime, t) })}
                           </span>
                         )}
-                        {selectedVM.type === "lxc" &&
+                        {(selectedVM.type === "lxc" || canViewVmUpdates) &&
                           renderLxcUpdateBadge(
-                            getAggregateUpdateCheck(selectedVM),
+                            guestUpdate(selectedVM),
                             false,
                             () => setActiveModalTab("updates"),
                           )}
@@ -4236,12 +4256,9 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
                     </span>
                   </button>
                 )}
-                {/* Updates tab — LXC only, always visible so users can
-                    trigger a check-now anytime; empty state renders
-                    inside. Mobile UX collapses inactive tabs to
-                    icon-only so the row doesn't overflow. */}
-                {selectedVM?.type === "lxc" && (
+                {(selectedVM?.type === "lxc" || (selectedVM && canViewVmUpdates)) && (
                   <button
+                    aria-label={t("vmLxc.tabs.updates")}
                     onClick={() => setActiveModalTab("updates")}
                     className={`flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2.5 text-sm font-medium transition-colors border-b-2 -mb-px whitespace-nowrap shrink-0 ${
                       activeModalTab === "updates"
@@ -4254,7 +4271,7 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
                       {t("vmLxc.tabs.updates")}
                     </span>
                     {(() => {
-                      const agg = getAggregateUpdateCheck(selectedVM)
+                      const agg = guestUpdate(selectedVM)
                       return typeof agg?.count === "number" && agg.count > 0 ? (
                         <Badge variant="secondary" className="text-xs h-5 ml-0.5 sm:ml-1">
                           {agg.count}
@@ -5595,6 +5612,11 @@ export function VirtualMachines({ onClusterFirewall }: { onClusterFirewall?: () 
                     />
                   )
                 })()}
+
+                {activeModalTab === "updates" && selectedVM && canViewVmUpdates && (
+                  <VmPackageUpdates key={listKey(selectedVM)} vmid={selectedVM.vmid}
+                    running={selectedVM.status === "running"} onChange={() => void vmRegistry.mutate()} />
+                )}
 
                 {activeModalTab === "updates" && selectedVM?.type === "lxc" && (
                   <div className="space-y-4" key={`updates-${selectedVM.vmid}`}>

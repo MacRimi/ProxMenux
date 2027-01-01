@@ -1693,6 +1693,19 @@
       "cancel": "Abbrechen",
       "confirmDelete": "Sicherungen löschen"
     },
+    "vmUpdates": {
+      "enable": "Geplante Updateprüfungen für diese VM",
+      "help": "Nur Debian und Ubuntu. Der QEMU-Gastagent liest die lokalen Paketlisten, ohne sie zu aktualisieren oder Updates zu installieren.",
+      "stopped": "Diese VM ist gestoppt. Eine Prüfung startet sie nicht.",
+      "noResult": "Kein aktuelles Ergebnis. Jetzt prüfen oder den nächsten Prüflauf abwarten.",
+      "once": "Eine einmalige Prüfung aktiviert weder geplante Prüfungen noch Benachrichtigungen.",
+      "unsupported": "Nur Debian und Ubuntu werden unterstützt.",
+      "unavailable": "Prüfung nicht verfügbar. Prüfe, ob die VM lokal läuft und Befehle über den QEMU-Gastagenten zulässt.",
+      "lists": "Älteste Paketliste veröffentlicht {age}",
+      "stale": "Die Paketlisten sind mindestens 24 Stunden alt. Neuere Updates könnten fehlen.",
+      "expired": "Die Paketlisten sind abgelaufen. Neuere Updates könnten fehlen.",
+      "unknown": "Die Aktualität der Paketlisten konnte nicht bestätigt werden."
+    },
     "updatesPanel": {
       "pendingTitle": "Ausstehende Paketaktualisierungen",
       "total": "{count} insgesamt",
@@ -3095,6 +3108,7 @@
         "error_resolved": "Wiederherstellungsbenachrichtigung",
         "error_escalated": "Gesundheitsproblem eskalierte",
         "health_degraded": "Gesundheitscheck verschlechtert",
+        "vm_updates_available": "Paketupdates für VMs verfügbar",
         "lxc_updates_available": "LXC-Updates verfügbar",
         "vm_start": "VM gestartet",
         "vm_start_warning": "VM gestartet (Warnungen)",
@@ -9020,6 +9034,11 @@
           "title": "{title_or_default}",
           "body": "{reason}",
           "label": "Gesundheitsprüfung beeinträchtigt"
+        },
+        "vm_updates_available": {
+          "title": "{hostname} · VMs mit Paketupdates ({count})",
+          "body": "Ausstehende Pakete: {total_packages} · Sicherheitsupdates: {security_count}\n⚠️ VMs mit veralteten oder ungeprüften Listen: {stale_count}\n\n{vm_list}",
+          "label": "Paketupdates für VMs verfügbar"
         },
         "lxc_updates_available": {
           "title": "{hostname}: {count} LXC(s) mit verfügbaren Paketaktualisierungen",
