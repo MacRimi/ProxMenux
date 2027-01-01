@@ -1693,6 +1693,19 @@
       "cancel": "Annuler",
       "confirmDelete": "Supprimer les sauvegardes"
     },
+    "vmUpdates": {
+      "enable": "Vérifications planifiées pour cette VM",
+      "help": "Debian et Ubuntu uniquement. L’agent invité QEMU lit les listes locales sans les actualiser ni installer de mises à jour.",
+      "stopped": "La VM est arrêtée. Aucune vérification ne la démarrera.",
+      "noResult": "Aucun résultat récent. Vérifiez maintenant ou attendez la prochaine vérification.",
+      "once": "Une vérification ponctuelle n’active ni la planification ni les notifications.",
+      "unsupported": "Seuls Debian et Ubuntu sont pris en charge.",
+      "unavailable": "Vérification indisponible. Vérifiez que la VM est locale, active et accepte les commandes de l’agent invité QEMU.",
+      "lists": "Liste la plus ancienne publiée {age}",
+      "stale": "Les listes ont au moins 24 heures. Des mises à jour récentes peuvent manquer.",
+      "expired": "Les listes ont expiré. Des mises à jour récentes peuvent manquer.",
+      "unknown": "Impossible de vérifier la fraîcheur des listes."
+    },
     "updatesPanel": {
       "pendingTitle": "Mises à jour de paquets en attente",
       "total": "{count} total",
@@ -2760,7 +2773,7 @@
       "noMatches": "Aucune VM ni LXC ne correspond à la recherche.",
       "noRunning": "Aucune VM ni LXC en cours d'exécution.",
       "noStopped": "Aucune VM ni LXC arrêtée.",
-      "noUpdates": "Aucun LXC avec des mises à jour disponibles.",
+      "noUpdates": "Aucune VM ni LXC avec des mises à jour disponibles.",
       "typeSynonyms": {
         "lxc": "conteneur conteneurs",
         "qemu": "vm machine virtuelle machines virtuelles"
@@ -3095,6 +3108,7 @@
         "error_resolved": "Notification de récupération",
         "error_escalated": "Problème de santé aggravé",
         "health_degraded": "Vérification de santé dégradée",
+        "vm_updates_available": "Mises à jour de paquets disponibles pour les VM",
         "lxc_updates_available": "Mises à jour LXC disponibles",
         "vm_start": "VM démarrée",
         "vm_start_warning": "VM démarrée (avertissements)",
@@ -9020,6 +9034,11 @@
           "title": "{title_or_default}",
           "body": "{reason}",
           "label": "Contrôle de santé dégradé"
+        },
+        "vm_updates_available": {
+          "title": "{hostname} · VM avec des mises à jour de paquets ({count})",
+          "body": "Paquets en attente: {total_packages} · Sécurité: {security_count}\n⚠️ VM avec des listes obsolètes ou non vérifiées: {stale_count}\n\n{vm_list}",
+          "label": "Mises à jour de paquets disponibles pour les VM"
         },
         "lxc_updates_available": {
           "title": "{hostname} : {count} LXC avec des mises à jour de paquets disponibles",

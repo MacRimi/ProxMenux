@@ -347,6 +347,146 @@ class RouteTests(unittest.TestCase):
         self.assertEqual(self.client.put(self.url, json=dict(self.enable, instance=INSTANCE)).status_code, 409)
         self.probe.assert_not_called()
 
+    def test_scheduled_vm_notification_uses_only_enrolled_results(self):
+        from queue import Queue
+        import notification_events as events
+        from notification_manager import notification_manager
+        from notification_templates import TEMPLATES, render_template
+
+        queue = Queue()
+        collector = events.PollingCollector(queue)
+        service = self.enterContext(patch.object(notification_manager, "get_status", return_value={"enabled": True}))
+        enabled = self.enterContext(patch.object(notification_manager, "is_event_enabled", return_value=True))
+        self.enterContext(patch.object(events, "_hostname", return_value="fixture"))
+        self.enterContext(patch.object(updates, "_last_start", 0))
+        self.enterContext(patch("lxc_update_schedule.vm_due", return_value=True))
+        self.enterContext(patch("lxc_update_schedule.mark_vm_started"))
+        self.assertFalse(TEMPLATES["vm_updates_available"]["default_enabled"])
+
+        def sweep():
+            updates._attempts.clear()
+            worker = updates.start_if_due(NOW, collector._notify_vm_updates)
+            worker.join(timeout=3)
+            self.assertFalse(worker.is_alive())
+
+        self.probe.return_value = response(**{"out-data": output(rows=ROW)})
+        self.assertEqual(self.client.post(self.url, json=self.check).status_code, 200)
+        sweep()
+        service.assert_not_called()
+        enabled.assert_not_called()
+        self.client.put(self.url, json=self.enable)
+        sweep()
+        enabled.assert_called_once_with("vm_updates_available")
+        event = queue.get_nowait()
+        self.assertEqual(event.event_type, "vm_updates_available")
+        self.assertEqual(event.data["security_count"], 1)
+        self.assertEqual(event.data["total_packages"], 1)
+        self.assertIn("VM 301", event.data["vm_list"])
+        self.assertNotIn("libssl", json.dumps(event.data))
+        with patch("notification_templates._get_hostname", return_value="fixture"):
+            message = render_template(event.event_type, event.data, language="de")
+        self.assertIn("VM 301", message["body"])
+        self.assertIn("Paketupdates", message["title"])
+        sweep()
+        self.assertTrue(queue.empty())
+        self.probe.return_value = response(**{"out-data": output(rows=ROW.replace("3.0.2", "3.0.3"))})
+        sweep()
+        self.assertNotEqual(queue.get_nowait().entity_id, event.entity_id)
+        self.pid.unlink()
+        sweep()
+        self.assertTrue(queue.empty())
+
+    def test_vm_notifications_recheck_consent_and_do_not_repeat_after_unknown(self):
+        from queue import Queue
+        import notification_events as events
+        from notification_manager import notification_manager
+
+        queue = Queue()
+        collector = events.PollingCollector(queue)
+        service = self.enterContext(patch.object(notification_manager, "get_status", return_value={"enabled": True}))
+        enabled = self.enterContext(patch.object(notification_manager, "is_event_enabled", return_value=False))
+        self.enterContext(patch.object(events, "_hostname", return_value="fixture"))
+        self.enterContext(patch.object(updates.time, "time", return_value=NOW))
+        self.client.put(self.url, json=self.enable)
+
+        def read(rows, age):
+            updates._attempts.clear()
+            self.probe.return_value = response(**{"out-data": output(NOW - age, rows)})
+            return updates.refresh_selected(registry.vm_update_entries())
+
+        selected = read(ROW, 90000)
+        collector._notify_vm_updates(selected)
+        self.assertTrue(queue.empty())
+        enabled.return_value = True
+        service.return_value = {"enabled": False}
+        collector._notify_vm_updates(selected)
+        self.assertTrue(queue.empty())
+        service.return_value = {"enabled": True}
+        collector._notify_vm_updates(selected)
+        self.assertEqual(queue.get_nowait().data["stale_count"], 1)
+        collector._notify_vm_updates(read("", 90000))
+        collector._notify_vm_updates(read(ROW, 30))
+        self.assertTrue(queue.empty())
+        collector._notify_vm_updates(read("", 30))
+        collector._notify_vm_updates(read(ROW, 30))
+        self.assertEqual(queue.get_nowait().data["count"], 1)
+        self.client.put(self.url, json={"enabled": False})
+        self.client.put(self.url, json=self.enable)
+        replacement = read(ROW, 30)
+        collector._notify_vm_updates(selected)
+        self.assertTrue(queue.empty())
+        collector._notify_vm_updates(replacement)
+        self.assertEqual(queue.qsize(), 1)
+
+    def test_manual_check_during_sweep_cannot_supply_a_notification(self):
+        from queue import Queue
+        import notification_events as events
+        from notification_manager import notification_manager
+
+        queue = Queue()
+        collector = events.PollingCollector(queue)
+        self.enterContext(patch.object(updates.time, "time", return_value=NOW))
+        self.enterContext(patch.object(notification_manager, "get_status", return_value={"enabled": True}))
+        self.enterContext(patch.object(notification_manager, "is_event_enabled", return_value=True))
+        self.client.put(self.url, json=self.enable)
+        completed = updates.refresh_selected(registry.vm_update_entries())
+        self.assertEqual(self.client.get(self.url).json["update_check"]["count"], 0)
+
+        # Other VMs are still running when the first VM's cooldown ends.
+        updates._attempts[301] -= 65
+        self.probe.return_value = response(**{"out-data": output(rows=ROW)})
+        self.assertEqual(self.client.post(self.url, json=self.check).json["update_check"]["count"], 1)
+        collector._notify_vm_updates(completed)
+        self.assertTrue(queue.empty())
+
+        updates._attempts[301] -= 65
+        collector._notify_vm_updates(updates.refresh_selected(registry.vm_update_entries()))
+        self.assertEqual(queue.qsize(), 1)
+
+    def test_vm_batch_omits_guest_output_and_limits_details(self):
+        from queue import Queue
+        import notification_events as events
+        from notification_manager import notification_manager
+
+        queue = Queue()
+        collector = events.PollingCollector(queue)
+        selected = {str(i): f"opt-in-{i}" for i in range(300, 330)}
+        records = {key: {"generation": value, "scheduled": True} for key, value in selected.items()}
+        result = updates._parse(output(rows=ROW), NOW)
+        with patch.object(notification_manager, "get_status", return_value={"enabled": True}), \
+                patch.object(notification_manager, "is_event_enabled", return_value=True), \
+                patch.object(events, "_hostname", return_value="fixture"), \
+                patch.object(registry, "vm_update_entries", return_value=records), \
+                patch.object(updates, "status", return_value={"update_check": result}):
+            collector._notify_vm_updates(selected)
+            collector._notify_vm_updates(dict(reversed(list(selected.items()))))
+        self.assertEqual(queue.qsize(), 1)
+        data = queue.get_nowait().data
+        self.assertEqual((data["count"], data["total_packages"], data["security_count"]), (30, 30, 30))
+        self.assertEqual(data["vm_list"].count("VM "), 25)
+        self.assertTrue(data["vm_list"].endswith("… +5"))
+        self.assertNotIn("libssl", json.dumps(data))
+
     def test_registry_and_scheduled_check(self):
         initial = {"items": [{"id": "lxc:301", "type": "lxc", "removed_at": "old"}], "version": 1}
         self.path.write_text(json.dumps(initial))

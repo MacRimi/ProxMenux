@@ -76,7 +76,7 @@ _AI_BYPASS_EVENTS = frozenset({'guest_snapshot_old', 'guest_audit_weekly', 'back
 _AI_NO_SUGGESTION_EVENTS = frozenset({
     'update_available', 'update_summary', 'pve_update',
     'proxmenux_update', 'post_install_update', 'apt_listchanges',
-    'lxc_updates_available', 'secure_gateway_update_available',
+    'lxc_updates_available', 'vm_updates_available', 'secure_gateway_update_available',
     'nvidia_driver_update_available', 'coral_driver_update_available',
     'app_update_available', 'docker_stack_update_available',
 })
