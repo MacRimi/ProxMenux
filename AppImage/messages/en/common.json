@@ -10457,7 +10457,7 @@
         "footer": "(Critical/Warning events arrived at the time they happened, not in this digest.)",
         "quietTitle": "{hostname}: {count} events buffered during Quiet Hours",
         "groups": {
-          "vm_ct": "VM a CT",
+          "vm_ct": "VM and CT",
           "backup": "Backup",
           "resources": "Resources",
           "storage": "Storage",

@@ -9746,7 +9746,7 @@
       },
       "digest": {
         "groups": {
-          "vm_ct": "VM a CT",
+          "vm_ct": "VM und CT",
           "backup": "Backup",
           "resources": "Ressourcen",
           "storage": "Speicher",

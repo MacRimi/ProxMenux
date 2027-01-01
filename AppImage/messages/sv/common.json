@@ -9746,7 +9746,7 @@
       },
       "digest": {
         "groups": {
-          "vm_ct": "VM en CT",
+          "vm_ct": "VM och CT",
           "backup": "Säkerhetskopiering",
           "resources": "Resurser",
           "storage": "Lagring",
