@@ -158,7 +158,7 @@
   "ups": {
     "heading": "UPS-Status",
     "subHeading": "(bedingt)",
-    "body": "Erscheint bei konfiguriertem und erreichbarem NUT-Server (Network UPS Tools). Sichtbar sind Status (Netzbetrieb/Batteriebetrieb/Laden/Batterie schwach), Batterieladung, Restlaufzeit, Last, Eingangsspannung, Modell und Firmware."
+    "body": "Erscheint bei konfiguriertem und erreichbarem NUT-Server (Network UPS Tools). Sichtbar sind Status (Netzbetrieb/Batteriebetrieb/Laden/Batterie schwach), Batterieladung, Restlaufzeit, Last, Eingangsspannung, Modell und Firmware. Die Anzeige des NUT-Clients bleibt sichtbar, wenn eine USV nicht erreichbar ist. Sie zeigt den Status des lokalen Dienstes sowie Rolle und Versorgungswert jeder konfigurierten Quelle. MINSUPPLIES gibt die erforderliche Mindestsumme an. HOSTSYNC begrenzt die Wartezeit zur Abstimmung und FINALDELAY legt die Verzögerung vor dem Befehl zum Herunterfahren fest, jeweils in Sekunden. Nur explizite Einstellungen aus upsmon.conf erscheinen. Eine Abfrage mit upsc testet weder die Anmeldung des Clients noch das Herunterfahren."
   },
   "dataCollected": {
     "heading": "Wie die Daten gesammelt werden",

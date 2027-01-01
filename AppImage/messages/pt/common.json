@@ -5634,6 +5634,22 @@
       "driversNeededDescription": "Um ou mais dispositivos Coral detectados precisam de drivers. Uma reinicialização do servidor é necessária após a instalação.",
       "deviceInformation": "Informações do dispositivo Coral TPU"
     },
+    "upsmonClient": {
+      "title": "Cliente NUT",
+      "active": "Ativo",
+      "inactive": "Inativo",
+      "failed": "Falha",
+      "missing": "Unidade não encontrada",
+      "unknown": "Estado desconhecido",
+      "primary": "Primário",
+      "secondary": "Secundário",
+      "power": "Valor de alimentação {count}",
+      "read": "Estado recebido pelo upsc",
+      "unread": "Sem estado do upsc",
+      "partial": "Confira o upsmon.conf. Não foi possível ler alguns ajustes.",
+      "insufficient": "A soma dos valores de alimentação é inferior a MINSUPPLIES.",
+      "notice": "Estas são as configurações do upsmon.conf. Uma resposta ao upsc não confirma se o upsmon fez login ou se pode desligar o nó."
+    },
     "ups": {
       "detailedInformation": "Informações detalhadas da UPS"
     },

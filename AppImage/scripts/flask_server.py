@@ -58,6 +58,7 @@ import ovs_topology
 import system_board_info
 import memory_info
 import hardware_monitor
+import upsmon_client
 import hardware_sysfs
 import soc_gpu_stats
 import intel_gpu_stats
@@ -7652,41 +7653,11 @@ def get_ipmi_power():
 
 
 # START OF CHANGES FOR get_ups_info
-def get_ups_info():
-    """Get UPS information from NUT (upsc) - supports both local and remote UPS"""
+def get_ups_info(client):
+    """Reuse the hardware probes to indicate which configured sources provided data."""
     ups_list = []
-    
+    configured = (client or {}).get("sources", {})
     try:
-        configured_ups = {}
-        try:
-            with open('/etc/nut/upsmon.conf', 'r') as f:
-                for line in f:
-                    line = line.strip()
-                    # Look for MONITOR lines: MONITOR ups@host powervalue username password type
-                    if line.startswith('MONITOR') and not line.startswith('#'):
-                        parts = line.split()
-                        if len(parts) >= 2:
-                            ups_spec = parts[1]  # Format: upsname@hostname or just upsname
-                            if '@' in ups_spec:
-                                ups_name, ups_host = ups_spec.split('@', 1)
-                                configured_ups[ups_spec] = {
-                                    'name': ups_name,
-                                    'host': ups_host,
-                                    'is_remote': ups_host not in ['localhost', '127.0.0.1', '::1']
-                                }
-                            else:
-                                configured_ups[ups_spec] = {
-                                    'name': ups_spec,
-                                    'host': 'localhost',
-                                    'is_remote': False
-                                }
-        except FileNotFoundError:
-            # print("[v0] /etc/nut/upsmon.conf not found")
-            pass
-        except Exception as e:
-            # print(f"[v0] Error reading upsmon.conf: {e}")
-            pass
-        
         # Get list of locally available UPS
         local_ups = []
         try:
@@ -7697,20 +7668,16 @@ def get_ups_info():
             # print(f"[v0] Error listing local UPS: {e}")
             pass
         
-        all_ups = {}
-        
-        # Add configured UPS first (priority)
-        for ups_spec, ups_info in configured_ups.items():
-            ups_name = ups_info['name']
-            all_ups[ups_name] = (ups_spec, ups_info['host'], ups_info['is_remote'])
-        
-        # Add local UPS only if not already in configured list
-        for ups_name in local_ups:
-            if ups_name not in all_ups:
-                all_ups[ups_name] = (ups_name, 'localhost', False)
-        
-        # Get detailed info for each UPS
-        for ups_name, (ups_spec, ups_host, is_remote) in all_ups.items():
+        # Different NUT servers can use the same UPS name.
+        all_ups = list(configured)
+        configured_names = {spec.partition("@")[0] for spec in configured}
+        for name in local_ups:
+            if not name.startswith("-") and name not in configured_names:
+                all_ups.append(name)
+
+        for ups_spec in all_ups:
+            ups_host = ups_spec.partition("@")[2] or "localhost"
+            is_remote = ups_host not in ("localhost", "127.0.0.1", "::1", "[::1]")
             try:
                 ups_data = {
                     'name': ups_spec.split('@')[0] if '@' in ups_spec else ups_spec,
@@ -7719,8 +7686,9 @@ def get_ups_info():
                     'connection_type': 'Remote (NUT)' if is_remote else 'Local'
                 }
                 
-                # Get detailed UPS info using upsc
-                cmd = ['upsc', ups_spec] if '@' in ups_spec else ['upsc', ups_spec, ups_host] if is_remote else ['upsc', ups_spec]
+                if ups_spec in configured:
+                    configured[ups_spec]["reading"] = False
+                cmd = ['upsc', ups_spec]
                 result = subprocess.run(cmd, capture_output=True, text=True, timeout=5)
                 
                 if result.returncode == 0:
@@ -7786,6 +7754,8 @@ def get_ups_info():
                             elif key == 'driver.name':
                                 ups_data['driver'] = value
                     
+                    if ups_spec in configured and ups_data.get("ups.status"):
+                        configured[ups_spec]["reading"] = True
                     ups_list.append(ups_data)
                     # print(f"[v0] UPS found: {ups_data.get('model', 'Unknown')} ({ups_data['connection_type']})")
                     pass
@@ -8087,9 +8057,9 @@ def get_hardware_live_info():
         pass
 
     try:
-        ups_info = get_ups_info()
-        if ups_info:
-            result['ups'] = ups_info
+        result['upsmon'] = upsmon_client.read_client()
+        ups_info = get_ups_info(result['upsmon'])
+        result['ups'] = ups_info
     except Exception:
         pass
 
@@ -10046,9 +10016,9 @@ def _get_hardware_info_uncached():
         if ipmi_power['power_supplies'] or ipmi_power['power_meter']:
             hardware_data['ipmi_power'] = ipmi_power
         
-        ups_info = get_ups_info()
-        if ups_info:
-            hardware_data['ups'] = ups_info
+        hardware_data['upsmon'] = upsmon_client.read_client()
+        ups_info = get_ups_info(hardware_data['upsmon'])
+        hardware_data['ups'] = ups_info
 
         try:
             hardware_data['power_sources'] = get_power_sources(temp_info['power_readings'], ipmi_power, ups_info)
@@ -16287,6 +16257,7 @@ def api_hardware():
             'power_sources': hardware_info.get('power_sources', []),
             'supply_voltage': hardware_monitor.get_supply_voltage_status(),
             'ups': hardware_info.get('ups') if hardware_info.get('ups') else None,
+            'upsmon': hardware_info.get('upsmon'),
             'gpus': hardware_info.get('gpus', []),
             'coral_tpus': hardware_info.get('coral_tpus', []),
             'usb_devices': hardware_info.get('usb_devices', []),

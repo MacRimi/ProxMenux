@@ -179,7 +179,7 @@
   "ups": {
     "heading": "Estado del SAI",
     "subHeading": "(condicional)",
-    "body": "Aparece si hay un servidor NUT (Network UPS Tools) configurado y accesible. Muestra estado (en línea / batería / cargando / batería baja), carga de batería, autonomía estimada, porcentaje de carga soportada, tensión de entrada, modelo y firmware."
+    "body": "Aparece si hay un servidor NUT (Network UPS Tools) configurado y accesible. Muestra estado (en línea / batería / cargando / batería baja), carga de batería, autonomía estimada, porcentaje de carga soportada, tensión de entrada, modelo y firmware. El panel del cliente NUT también funciona si un SAI no responde. Muestra el estado del servicio local, el rol y el valor de alimentación de cada fuente configurada. MINSUPPLIES indica la suma mínima necesaria. HOSTSYNC limita la espera para coordinar los equipos y FINALDELAY fija el retardo previo al comando de apagado, ambos en segundos. Solo se muestran los ajustes explícitos de upsmon.conf. Leer el estado con upsc no prueba el inicio de sesión del cliente ni el apagado."
   },
   "dataCollected": {
     "heading": "Cómo se recopilan los datos",

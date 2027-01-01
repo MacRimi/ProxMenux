@@ -158,7 +158,7 @@
   "ups": {
     "heading": "Status do no-break",
     "subHeading": "(condicional)",
-    "body": "Aparece com um servidor NUT (Network UPS Tools) configurado e acessível. Mostra estado (rede / bateria / carregamento / bateria fraca), carga da bateria, autonomia estimada, porcentagem de carga suportada, tensão de entrada, modelo e firmware."
+    "body": "Aparece com um servidor NUT (Network UPS Tools) configurado e acessível. Mostra estado (rede / bateria / carregamento / bateria fraca), carga da bateria, autonomia estimada, porcentagem de carga suportada, tensão de entrada, modelo e firmware. O painel do cliente NUT continua visível se um nobreak não responder. Mostra o estado do serviço local, a função e o valor de alimentação de cada fonte configurada. MINSUPPLIES indica a soma mínima necessária. HOSTSYNC limita a espera pela coordenação e FINALDELAY define o intervalo antes do comando de desligamento, ambos em segundos. Só aparecem os ajustes explícitos do upsmon.conf. A leitura pelo upsc não testa o login do cliente nem o desligamento."
   },
   "dataCollected": {
     "heading": "Como os dados são coletados",

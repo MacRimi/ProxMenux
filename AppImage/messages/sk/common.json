@@ -5785,6 +5785,22 @@
       "driversNeededDescription": "Jedno alebo viac Coral zariadení potrebuje ovládače. Po inštalácii bude potrebný reštart servera.",
       "deviceInformation": "Informácie o Coral TPU zariadení"
     },
+    "upsmonClient": {
+      "title": "Klient NUT",
+      "active": "Aktívny",
+      "inactive": "Neaktívny",
+      "failed": "Zlyhanie",
+      "missing": "Jednotka sa nenašla",
+      "unknown": "Neznámy stav",
+      "primary": "Primárny",
+      "secondary": "Sekundárny",
+      "power": "Hodnota napájania {count}",
+      "read": "upsc získal stav",
+      "unread": "Stav cez upsc nie je dostupný",
+      "partial": "Skontrolujte upsmon.conf. Niektoré nastavenia sa nepodarilo načítať.",
+      "insufficient": "Súčet hodnôt napájania je nižší ako MINSUPPLIES.",
+      "notice": "Zobrazené nastavenia sú zo súboru upsmon.conf. Odpoveď na požiadavku upsc nepotvrdzuje, že sa upsmon prihlásil alebo že môže vypnúť uzol."
+    },
     "ups": {
       "detailedInformation": "Podrobnosti UPS"
     },
