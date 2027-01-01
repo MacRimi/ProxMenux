@@ -534,6 +534,71 @@ Below is a complete list of all API endpoints with descriptions and example resp
 
 #### Virtual Machines & Containers
 
+**VM package checks**
+
+The Monitor runs `apt list --upgradable` through the standard QEMU Guest Agent on
+local Debian and Ubuntu VMs. It uses the package lists already on disk. It never
+starts a VM, runs `apt update` or installs packages. Scheduled checks are off by
+default.
+
+**API**
+
+Sign in as an administrator and use `/api/qemu/<vmid>/updates`. Start with a
+`GET` and copy the returned `instance` into the request body where shown below.
+
+| Method | JSON body | Action |
+|---|---|---|
+| GET | None | Read `enabled`, `instance` and the cached `update_check` without calling the guest agent. |
+| POST | `{"check":true,"instance":"<instance>"}` | Check now. Save the result only if scheduled checks are enabled. |
+| PUT | `{"enabled":true,"instance":"<instance>"}` | Enable scheduled checks for this VM. |
+| PUT | `{"enabled":false}` | Disable checks and drop the cached result. Works on stopped VMs too. |
+
+Enabling checks requires a running VM with a VM generation ID or SMBIOS UUID.
+A snapshot rollback keeps the choice.
+After a restart, repeat the `GET` to pick up the new `instance`. If you replace
+a VM and reuse its VMID, enable checks again.
+
+The Monitor asks the agent for the guest OS before running a command. An
+unsupported OS returns `422`. The probe also checks `/etc/os-release` inside
+the guest. If the guest is unavailable or its identity changes, expect `409`.
+For `429`, wait 60 seconds before retrying. A registry I/O error returns `503`.
+
+The worker checks up to two VMs at a time. It uses the LXC interval and start
+time, with a separate last-run timestamp. A manual LXC check or a refresh of
+managed installs leaves the VM schedule alone.
+
+For the whole node, `GET /api/managed-installs` returns a `vm_updates` map to
+signed-in administrators. Each selected VMID maps to counts, availability,
+check time and list age, or `null` if there's no current result. Use the
+per-VM endpoint for package names and versions.
+
+**Reading the result**
+
+A check that ran a minute ago can still be using last week's package lists.
+`checked_at` tells you when the Monitor queried APT. `package_lists_age_seconds`
+comes from the oldest local `InRelease` or `Release` publication for the
+distribution's `-updates` and `-security` targets. This excludes the base release
+and third-party repositories. Neither timestamp tells you when `apt update`
+last succeeded.
+
+| `package_lists_status` | Meaning |
+|---|---|
+| `fresh` | Both channels have valid metadata less than 24 hours old. |
+| `stale` | The oldest publication is at least 24 hours old. |
+| `expired` | A `Valid-Until` deadline has passed, even if the lists are less than 24 hours old. |
+| `unknown` | A channel is missing or a publication date is invalid or in the future. |
+
+The Monitor checks these dates again on each read. `package_lists_valid_until`
+holds the earliest advertised deadline in Unix seconds, or `null` if none was
+given. Only `fresh` clears `package_lists_stale`.
+
+If APT lists updates, the Monitor shows them even with stale metadata. If APT
+lists none, only fresh metadata gives `available: false` and a count of zero.
+Otherwise `available`, `count` and `security_count` are `null`.
+
+A missing or failed check, a result from a previous VM instance or a result
+at least 48 hours old gives `update_check: null`.
+
 **LXC file previews** — Signed-in administrators can list available sources with `GET /api/lxc/<vmid>/files` on a running local container. To read one, send its returned `key` and `instance` to the same endpoint. Refresh the list after a restart. Paths are fixed and symbolic links are excluded.
 
 System files show their first 200 lines: `/usr/lib/os-release`, `/etc/hostname`, `/etc/hosts`, `/etc/resolv.conf`, `/etc/timezone`, `/etc/debian_version`, `/etc/alpine-release`, `/etc/locale.conf` and `/etc/shells`. Logs show their last 200 lines: `/var/log/syslog`, `/var/log/messages`, `/var/log/daemon.log`, `/var/log/kern.log`, `/var/log/apk.log`, `/var/log/pacman.log`, `/var/log/apt/term.log`, `/var/log/dpkg.log`, `/var/log/apt/history.log` and the last 200 journal entries. Only sources present in the container are listed. Previews over 64 KiB are rejected. Logs can contain sensitive data.

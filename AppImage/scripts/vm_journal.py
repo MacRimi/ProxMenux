@@ -1,4 +1,4 @@
-"""Fixed reads via QEMU Guest Agent, only on explicit administrator request."""
+"""Fixed QEMU Guest Agent reads for journal requests and opt-in VM checks."""
 import hashlib
 import json
 from pathlib import Path
@@ -9,9 +9,13 @@ from lxc_files import JOURNAL, BackupLocked, JournalTooLarge, Unavailable, dpkg_
 from native_app_discovery import bounded_run, ProbeError
 
 
+def _local_config(vmid: int) -> str:
+    return (Path(pve_mirror.PVE_DIR) / "local/qemu-server" / f"{vmid}.conf").read_text()
+
+
 def _instance(vmid, expected=None):
     # The config must still be local, active and for the same QEMU process.
-    config = (Path(pve_mirror.PVE_DIR) / "local/qemu-server" / f"{vmid}.conf").read_text()
+    config = _local_config(vmid)
     if expected is not None and config != expected:
         raise Unavailable
     props = pve_mirror.config_properties(config, ("ostype", "agent", "lock", "template"))
@@ -30,10 +34,11 @@ def _instance(vmid, expected=None):
     return hashlib.sha256(f"{vmid}:{pid}:{config}".encode() + b":" + ticks).hexdigest()
 
 
-def _read(vmid, current, command):
+def _read(vmid: int, current: str, command, *, qm_timeout: int = 4) -> str:
+    limit = qm_timeout + 2
     # Never forward stderr, job IDs, unfinished jobs or a partial response.
-    raw = bounded_run(["/usr/sbin/qm", "guest", "exec", str(vmid), "--timeout", "4", "--", *command],
-                      time.monotonic() + 6, max_seconds=6, output_bytes=384 * 1024)
+    raw = bounded_run(["/usr/sbin/qm", "guest", "exec", str(vmid), "--timeout", str(qm_timeout), "--", *command],
+                      time.monotonic() + limit, max_seconds=limit, output_bytes=384 * 1024)
     result = json.loads(raw)
     if command is JOURNAL and isinstance(result, dict) and result.get("out-truncated"):
         raise JournalTooLarge

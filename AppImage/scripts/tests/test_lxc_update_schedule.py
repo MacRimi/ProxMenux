@@ -191,6 +191,23 @@ class SettingsTests(unittest.TestCase):
 
 
 class CollectorTests(unittest.TestCase):
+    def test_lxc_requests_do_not_move_the_vm_deadline(self):
+        started = 1_800_000_000
+        use_settings(self)
+        schedule.mark_vm_started(started)
+        schedule.mark_started(started + 86000)
+        schedule.mark_finished(started + 86001)
+        self.assertFalse(schedule.vm_due(started + 86399, 0))
+        self.assertTrue(schedule.vm_due(started + 86400, 0))
+        self.assertFalse(schedule.due(started + 86400))
+
+    def test_vm_cycle_uses_the_shared_anchor_and_interval(self):
+        use_timezone(self, "UTC")
+        use_settings(self, {schedule._ANCHOR_KEY: "09:00", schedule._INTERVAL_KEY: "6"})
+        start = local(2026, 11, 26, 10, 0)
+        self.assertFalse(schedule.vm_due(start + 5 * 3600 - 1, start))
+        self.assertTrue(schedule.vm_due(start + 5 * 3600, start))
+
     def test_the_automatic_check_runs_only_when_due_and_records_its_start_and_end(self):
         now = 1_800_000_000.0
         store = use_settings(self, {schedule._STARTED_KEY: str(now - 3600)})

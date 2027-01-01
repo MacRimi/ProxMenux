@@ -3237,6 +3237,15 @@ class PollingCollector:
                 self._sleep_until_offset(cycle_start, STAGGER_OCI_UPDATES)
                 if not self._running:
                     return
+                # VM reads have their own deadline. A manual LXC refresh
+                # must neither trigger them nor postpone their next cycle.
+                try:
+                    from pbs_manager import is_pbs_host
+                    if not is_pbs_host():
+                        import vm_updates
+                        vm_updates.start_if_due(time.time())
+                except Exception as exc:
+                    print(f"[PollingCollector] VM update scheduling failed: {exc}")
                 self._check_managed_installs_updates()
 
                 # AI model check at offset 50s
