@@ -62,7 +62,7 @@
   },
   "drillIn": {
     "heading": "Dialogruta med gästdetaljer",
-    "intro": "Dialogrutan visar namn, VMID, typ, tillstånd och drifttid. Flikarna anpassas till gästen: <strong>Status</strong>, <strong>App</strong> och <strong>Uppdateringar</strong> för LXC-appar, <strong>Monteringar</strong> när de finns, <strong>Loggar</strong> för OCI manager Apps-containrar, <strong>Säkerhetskopior</strong> och <strong>Brandvägg</strong>. Det fasta åtgärdsfältet ger livscykelkontroller och LXC-terminal från varje flik.",
+    "intro": "Dialogrutan visar namn, VMID, typ, tillstånd och drifttid. Flikarna anpassas till gästen: <strong>Status</strong>, <strong>App</strong> och <strong>Uppdateringar</strong> för LXC-appar, <strong>Monteringar</strong> när de finns, <strong>Loggar</strong> för OCI manager Apps-containrar, <strong>Säkerhetskopior</strong> och <strong>Brandvägg</strong>. Det fasta åtgärdsfältet ger livscykelkontroller och LXC-terminal från varje flik. Inloggade administratörer har även <strong>Uppdateringar</strong> för VM:ar.",
     "statusTitle": "Tab 1 - Status",
     "snapshotAge": "På fliken Status ser du när varje ögonblicksbild av en virtuell maskin eller LXC-behållare skapades och hur gammal den är. Ange åldersgränsen i dagar under Inställningar → Health Monitor Trösklar → Ögonblicksbilder av virtuella maskiner och LXC. Monitorn kontrollerar åldern var 15:e minut och meddelar dig en gång per ögonblicksbild som passerar gränsen. Ett meddelande kan innehålla upp till 12 ögonblicksbilder. Standardvärdet 0 stänger av aviseringarna utan att ta bort ögonblicksbilderna.",
     "statusIntro": "Standardfliken för att kontrollera gästens tillstånd. Tre block:",
@@ -83,8 +83,8 @@
     "appLinkLead": "Se den",
     "appLinkLabel": "den separata App-sidan",
     "appLinkTail": "för cachad upptäckt, katalogstödd registrering, Docker webblänkar och versionsdetektorer.",
-    "updatesTitle": "Tab 3 - Uppdateringar (endast LXC)",
-    "updatesIntro": "<strong>OS-paket</strong>, appar, <strong>Docker Engine</strong> och Docker-avbildningar är separata mål. Varje mål kan köras enskilt eller väljas exakt för gruppvis eller schemalagd körning.",
+    "updatesTitle": "Tab 3 - Uppdateringar",
+    "updatesIntro": "<strong>OS-paket</strong>, appar, <strong>Docker Engine</strong> och Docker-avbildningar är separata mål. Varje mål kan köras enskilt eller väljas exakt för gruppvis eller schemalagd körning. På en VM med Debian eller Ubuntu listar fliken de väntande paket som läses via QEMU-gästagenten.",
     "updatesLinkLead": "Se den",
     "updatesLinkLabel": "Dedikerad uppdateringssida",
     "updatesLinkTail": "för inbyggda och egna uppdateringsprogram, återskapande av Docker-containrar, gruppval, säkerhetsalternativ och schemaläggning.",
@@ -196,6 +196,11 @@
         "section": "VM-logg",
         "endpoint": "/api/qemu/<vmid>/journal",
         "source": "Inloggade administratörer kan välja <code>journalctl</code> på en lokal Linux-VM som körs (<code>l26</code>). Inga loggar läses när fliken öppnas. QEMU:s gästagent måste tillåta <code>guest-exec</code>. Den skrivskyddade förhandsvisningen visar högst 200 poster (64 KiB) med filter för tjänst och nivå. Uppdateringen var femte sekund stoppas vid paus, när vyn döljs eller stängs eller om läsningen misslyckas. Loggarna kan innehålla känsliga uppgifter. Kontrollera filen innan du delar den. Närliggande PVE-uppgifter (VM/LXC) · Upp till 16 nyligen avslutade lokala uppgifter med samma VMID. Tecknet # markerar den närmaste synliga journalraden under uppgiften eller inom 5 minuter före eller efter. Närhet i tid bevisar inget orsakssamband. Klockorna kan skilja sig och VMID kan återanvändas."
+      },
+      {
+        "section": "Paketuppdateringar för VM",
+        "endpoint": "/api/qemu/<vmid>/updates",
+        "source": "Endast för inloggade administratörer. När fliken öppnas läses det sparade resultatet utan att gästagenten anropas. Knappen Kontrollera nu kör <code>apt list --upgradable</code> via QEMU-gästagenten i en VM med Debian eller Ubuntu som är igång. Agenten måste tillåta <code>guest-exec</code>."
       },
       {
         "section": "OCI-konsollogg (fliken Loggar)",

@@ -385,6 +385,11 @@
         "use": "Len pre prihlásených správcov. Získajte token inštancie z hostiteľa a použite ho v <code>?key=journal&instance=TOKEN</code> na čítanie denníka VM s Linuxom cez hosťovského agenta QEMU."
       },
       {
+        "endpoint": "/api/qemu/<vmid>/updates",
+        "method": "GET / POST / PUT",
+        "use": "Len pre prihlásených správcov. GET vráti <code>instance</code>, informáciu, či sú zapnuté plánované kontroly, a uložený výsledok bez volania hosťovského agenta. POST <code>'{'\"check\":true,\"instance\":\"TOKEN\"'}'</code> ihneď skontroluje spustenú VM so systémom Debian alebo Ubuntu. PUT <code>'{'\"enabled\":true,\"instance\":\"TOKEN\"'}'</code> alebo <code>'{'\"enabled\":false'}'</code> zapne alebo vypne jej plánované kontroly."
+      },
+      {
         "endpoint": "/api/lxc/<vmid>/files",
         "method": "GET",
         "use": "Len pre prihlásených správcov. Vráti zoznam podporovaných súborov v spustenom lokálnom LXC a token <code>instance</code>. Pomocou <code>?key=KEY&instance=TOKEN</code> zobrazíte náhľad súboru zo zoznamu. Po reštarte LXC obnovte zoznam."

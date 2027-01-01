@@ -5,7 +5,7 @@
   },
   "header": {
     "title": "Aktualizácie LXC: OS, aplikácie a Docker",
-    "description": "Skontrolujte každý cieľ samostatne alebo spojte presný výber do riadenej hromadnej aktualizácie."
+    "description": "Skontrolujte každý cieľ samostatne alebo spojte presný výber do riadenej hromadnej aktualizácie. Opisuje aj aktualizácie balíkov vo VM so systémom Debian a Ubuntu."
   },
   "intro": {
     "p1": "Karta <strong>Aktualizácie</strong> oddeľuje zisťovanie verzie od akcie, ktorá aktualizáciu nainštaluje. Registrácia a voliteľné sledovanie verzie sú na <link>karte Aplikácia</link>; spustiteľné metódy aktualizácie sa spravujú tu.",
@@ -170,6 +170,17 @@
       "<strong>Skontrolovať teraz</strong>, vedľa názvu zoznamu, spustí automatickú kontrolu do minúty a obnoví každý index balíkov bez ohľadu na jeho vek. Odošle rovnaké oznámenia ako automatická kontrola, ktorá už nahlásené aktualizácie neopakuje. Po kontrole je tlačidlo opäť dostupné o 5 minút.",
       "Keď podržíte kurzor nad tlačidlom, zobrazí sa, kedy skončila posledná kontrola a kedy sa očakáva ďalšia automatická kontrola."
     ]
+  },
+  "vm": {
+    "heading": "Aktualizácie balíkov vo VM so systémom Debian a Ubuntu",
+    "lead": "Prihláseným správcom sa karta <strong>Aktualizácie</strong> zobrazuje aj pri VM. Uvádza čakajúce balíky systémov Debian a Ubuntu zistené cez hosťovského agenta QEMU. ProxMenux nikdy VM nespúšťa, neobnovuje jej zoznamy balíkov ani v nej nič neinštaluje.",
+    "items": [
+      "<strong>Skontrolovať aktualizácie</strong> jednorazovo načíta balíky. VM musí byť spustená na tomto uzle a jej agent musí povoľovať <code>guest-exec</code>. Tú istú VM možno znova skontrolovať po 60 sekundách.",
+      "<strong>Plánované kontroly aktualizácií VM</strong> sú predvolene vypnuté a nastavujú sa pre každú VM samostatne. Po zapnutí sa výsledok uloží, VM sa zahrnie do počtov a do filtra <strong>Aktualizácie</strong> v zozname a kontrola sa opakuje podľa intervalu a času začiatku kontrol LXC. Vypnutím sa uložený výsledok odstráni.",
+      "Uložený výsledok sa uchováva najviac 48 hodín, a to aj po vytvorení snímky alebo zmene poznámok VM. Zastavením VM alebo jej reštartom z Proxmoxu či ProxMenuxu sa vymaže a do ďalšej kontroly nie je k dispozícii. Pri reštarte zvnútra hosťovského systému sa zachová do ďalšej kontroly.",
+      "Udalosť <strong>Dostupné aktualizácie balíkov VM</strong> v skupine <strong>VM / CT</strong> každého kanála oznámení je predvolene vypnutá. Každý uzol odošle jednu správu so zoznamom VM, ktoré majú nové alebo zmenené aktualizácie, bez názvov balíkov. Odosielajú ju iba plánované kontroly."
+    ],
+    "callout": "Kontrola číta zoznamy, ktoré už VM má, preto karta uvádza, kedy bol zverejnený najstarší z nich. Ak boli zoznamy zverejnené pred 72 hodinami alebo skôr, vypršala ich platnosť alebo nemajú overiteľný dátum, zobrazí sa upozornenie. Ak v týchto zoznamoch nie sú žiadne čakajúce balíky, karta neoznačí systém za aktuálny. Pri vydaniach, pre ktoré sa už aktualizácie nezverejňujú, napríklad Debian 11, sa upozornenie zobrazuje vždy."
   },
   "troubleshooting": {
     "heading": "Bežné situácie",

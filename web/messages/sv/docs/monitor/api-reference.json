@@ -385,6 +385,11 @@
         "use": "Endast för inloggade administratörer. Hämta instansens token från värden och använd den i <code>?key=journal&instance=TOKEN</code> för att läsa Linux-VM:ens journal via QEMU:s gästagent."
       },
       {
+        "endpoint": "/api/qemu/<vmid>/updates",
+        "method": "GET / POST / PUT",
+        "use": "Endast för inloggade administratörer. GET returnerar <code>instance</code>, uppgift om huruvida schemalagda kontroller är aktiverade samt det sparade resultatet, utan att anropa gästagenten. POST <code>'{'\"check\":true,\"instance\":\"TOKEN\"'}'</code> kontrollerar direkt en VM med Debian eller Ubuntu som körs. PUT <code>'{'\"enabled\":true,\"instance\":\"TOKEN\"'}'</code> eller <code>'{'\"enabled\":false'}'</code> aktiverar eller inaktiverar dess schemalagda kontroller."
+      },
+      {
         "endpoint": "/api/lxc/<vmid>/files",
         "method": "GET",
         "use": "Endast för inloggade administratörer. Listar de filer som stöds i en lokal LXC-container som körs och returnerar <code>instance</code>. Använd <code>?key=KEY&instance=TOKEN</code> för att förhandsvisa en fil i listan. Uppdatera listan när containern har startats om."

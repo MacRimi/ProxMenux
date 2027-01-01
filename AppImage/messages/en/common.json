@@ -2310,7 +2310,7 @@
       "unsupported": "Only Debian and Ubuntu are supported.",
       "unavailable": "Check unavailable. Verify that the VM is local, running and allows QEMU Guest Agent commands.",
       "lists": "Oldest package list published {age}",
-      "stale": "Package lists are at least 24 hours old. Newer updates may be missing.",
+      "stale": "Package lists are at least 72 hours old. Newer updates may be missing.",
       "expired": "Package lists have expired. Newer updates may be missing.",
       "unknown": "Package list freshness could not be verified."
     },

@@ -62,7 +62,7 @@
   },
   "drillIn": {
     "heading": "Fenêtre de détails de l'invité",
-    "intro": "La fenêtre de détail affiche le nom de l’invité, son VMID, son type, son état et sa durée de fonctionnement. Sa navigation s’adapte à l’invité : <strong>État</strong>, <strong>Application</strong> et <strong>Mises à jour</strong> pour la gestion des applications LXC, <strong>Montages</strong> lorsqu’un LXC possède des points de montage, <strong>Journaux</strong> pour les conteneurs installés par OCI manager Apps, ainsi que <strong>Sauvegardes</strong> et <strong>Pare-feu</strong>. La barre d’actions fixe conserve les commandes de démarrage et d’arrêt et le terminal LXC dans chaque onglet.",
+    "intro": "La fenêtre de détail affiche le nom de l’invité, son VMID, son type, son état et sa durée de fonctionnement. Sa navigation s’adapte à l’invité : <strong>État</strong>, <strong>Application</strong> et <strong>Mises à jour</strong> pour la gestion des applications LXC, <strong>Montages</strong> lorsqu’un LXC possède des points de montage, <strong>Journaux</strong> pour les conteneurs installés par OCI manager Apps, ainsi que <strong>Sauvegardes</strong> et <strong>Pare-feu</strong>. La barre d’actions fixe conserve les commandes de démarrage et d’arrêt et le terminal LXC dans chaque onglet. Les administrateurs connectés disposent aussi de <strong>Mises à jour</strong> dans les VM.",
     "statusTitle": "Onglet 1 — État",
     "snapshotAge": "L’onglet Statut affiche la date de création et l’âge de chaque instantané de VM ou de conteneur LXC. Définissez l’âge maximal en jours dans Paramètres → Seuils du moniteur de santé → Instantanés des VM et des conteneurs LXC. Le moniteur effectue une vérification toutes les 15 minutes et signale une seule fois chaque instantané qui dépasse le seuil. Une alerte peut regrouper jusqu’à 12 instantanés. La valeur par défaut, 0, désactive les alertes sans supprimer les instantanés.",
     "statusIntro": "Onglet initial pour vérifier le comportement de l'invité. Trois blocs :",
@@ -83,8 +83,8 @@
     "appLinkLead": "Voir le",
     "appLinkLabel": "page d'application dédiée",
     "appLinkTail": "pour la découverte en cache, l'enregistrement assisté par catalogue, les liens web Docker et les détecteurs de versions.",
-    "updatesTitle": "Onglet 3 — Mises à jour (LXC seulement)",
-    "updatesIntro": "Sépare <strong>paquets système</strong>, applications, <strong>Docker Engine</strong> et images Docker. Chaque cible peut être exécutée seule ou choisie précisément pour une action groupée ou programmée.",
+    "updatesTitle": "Onglet 3 — Mises à jour",
+    "updatesIntro": "Sépare <strong>paquets système</strong>, applications, <strong>Docker Engine</strong> et images Docker. Chaque cible peut être exécutée seule ou choisie précisément pour une action groupée ou programmée. Sur une VM Debian ou Ubuntu, il liste les paquets en attente lus via l’agent invité QEMU.",
     "updatesLinkLead": "Voir le",
     "updatesLinkLabel": "page dédiée aux mises à jour",
     "updatesLinkTail": "pour les programmes de mise à jour intégrés et personnalisés, la recréation Docker, la sélection groupée, les options de sécurité et la programmation.",
@@ -196,6 +196,11 @@
         "section": "Journal de la VM",
         "endpoint": "/api/qemu/<vmid>/journal",
         "source": "Les administrateurs connectés peuvent sélectionner <code>journalctl</code> sur une VM Linux locale en marche (<code>l26</code>). Ouvrir l’onglet ne lit aucun journal. L’agent invité QEMU doit autoriser <code>guest-exec</code>. L’aperçu en lecture seule affiche jusqu’à 200 entrées (64 KiB) avec des filtres par service et par niveau. Le suivi actualise la vue toutes les cinq secondes et s’arrête en cas de pause, de masquage, de fermeture ou d’erreur de lecture. Les journaux peuvent contenir des données sensibles. Vérifiez le fichier avant de le partager. Tâches PVE proches dans le temps (VM/LXC) · Jusqu’à 16 tâches locales terminées récemment avec le même VMID. Le symbole # indique la ligne visible du journal la plus proche pendant la tâche ou dans les 5 minutes avant ou après. La proximité temporelle ne prouve pas la cause. Les horloges peuvent différer et les VMID peuvent être réutilisés."
+      },
+      {
+        "section": "Mises à jour de paquets des VM",
+        "endpoint": "/api/qemu/<vmid>/updates",
+        "source": "Réservé aux administrateurs connectés. L’ouverture de l’onglet lit le résultat enregistré sans appeler l’agent invité. Vérifier les mises à jour exécute <code>apt list --upgradable</code> dans une VM Debian ou Ubuntu en cours d’exécution via l’agent invité QEMU, qui doit autoriser <code>guest-exec</code>."
       },
       {
         "section": "Journal de console OCI (onglet Logs)",

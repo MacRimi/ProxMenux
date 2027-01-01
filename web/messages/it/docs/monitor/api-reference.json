@@ -385,6 +385,11 @@
         "use": "Solo per amministratori autenticati. Ottieni il token di istanza dall’host e usalo in <code>?key=journal&instance=TOKEN</code> per leggere il registro della VM Linux tramite l’agente guest QEMU."
       },
       {
+        "endpoint": "/api/qemu/<vmid>/updates",
+        "method": "GET / POST / PUT",
+        "use": "Solo per amministratori autenticati. GET restituisce <code>instance</code>, lo stato di attivazione dei controlli pianificati e il risultato salvato, senza interrogare l’agente guest. POST <code>'{'\"check\":true,\"instance\":\"TOKEN\"'}'</code> controlla subito una VM Debian o Ubuntu in esecuzione. PUT <code>'{'\"enabled\":true,\"instance\":\"TOKEN\"'}'</code> o <code>'{'\"enabled\":false'}'</code> ne attiva o disattiva i controlli pianificati."
+      },
+      {
         "endpoint": "/api/lxc/<vmid>/files",
         "method": "GET",
         "use": "Solo per amministratori autenticati. Elenca i file supportati di un LXC locale in esecuzione e restituisce <code>instance</code>. Usa <code>?key=KEY&instance=TOKEN</code> per visualizzare l’anteprima di un file dell’elenco. Aggiorna l’elenco dopo il riavvio."

@@ -43,7 +43,7 @@ class PackageTests(unittest.TestCase):
         self.assertIs(fresh["available"], False)
         self.assertEqual(fresh["package_lists_age_seconds"], 30)
         self.assertEqual(fresh["count"], 0)
-        for stamp in (0, NOW+1, NOW-86400):
+        for stamp in (0, NOW+1, NOW-259200):
             stale = updates._parse(output(stamp), NOW)
             self.assertTrue(stale["package_lists_stale"])
             for key in ("available", "count", "security_count"):
@@ -62,9 +62,9 @@ class PackageTests(unittest.TestCase):
         text = output().replace("|\nListing", "|" + formatdate(NOW+10, usegmt=True) + "\nListing")
         check = updates._parse(text, NOW)
         self.assertEqual(check["package_lists_status"], "fresh")
-        row = dict(observed=NOW, instance=INSTANCE, update_check=check)
+        row = dict(observed=NOW, session="session", update_check=check)
         with patch.object(updates.time, "time", return_value=NOW+10):
-            expired = updates._aged(row, INSTANCE)
+            expired = updates._aged(row, "session")
         self.assertEqual(expired["package_lists_status"], "expired")
         self.assertIsNone(expired["available"])
         self.assertEqual(check["package_lists_status"], "fresh")
@@ -81,12 +81,12 @@ class PackageTests(unittest.TestCase):
                          updates._release_time("Tue, 15 Dec 2026 03:43:53 GMT"))
 
     def test_oldest_mirror_wins(self):
-        extra = "updates|" + formatdate(NOW-86400, usegmt=True) + "|\n"
+        extra = "updates|" + formatdate(NOW-259200, usegmt=True) + "|\n"
         data = updates._parse(output().replace("Listing", extra+"Listing"), NOW)
         self.assertEqual(data["package_lists_status"], "stale")
 
     def test_known_updates_survive_stale_lists(self):
-        text = output(NOW-90000, ROW).replace("debian", '"ubuntu"')
+        text = output(NOW-270000, ROW).replace("debian", '"ubuntu"')
         result = updates._parse(text, NOW)
         self.assertTrue(result["available"])
         self.assertEqual(result["security_count"], 1)
@@ -134,10 +134,10 @@ apt() {
             return subprocess.run(command, cwd=root, capture_output=True, text=True, timeout=6)
 
     def test_simulated_ubuntu_uses_oldest_index(self):
-        run = self.simulate('NAME="Ubuntu"\nID=ubuntu\nID_LIKE=debian\n', [20, 97000])
+        run = self.simulate('NAME="Ubuntu"\nID=ubuntu\nID_LIKE=debian\n', [20, 297000])
         self.assertEqual(run.returncode, 0)
         data = updates._parse(run.stdout, NOW)
-        self.assertEqual(data["package_lists_age_seconds"], 97000)
+        self.assertEqual(data["package_lists_age_seconds"], 297000)
         self.assertIsNone(data["available"])
 
     def test_old_base_and_unchanged_files_do_not_mask_fresh_releases(self):
@@ -303,7 +303,7 @@ class RouteTests(unittest.TestCase):
         summary = self.client.get("/api/managed-installs").json["vm_updates"]["301"]
         self.assertEqual(summary["count"], 1)
         self.assertEqual(summary["last_check"], result["checked_at"])
-        self.assertFalse({"identity", "generation", "instance", "packages"} & summary.keys())
+        self.assertFalse({"identity", "generation", "instance", "session", "packages"} & summary.keys())
         self.user.return_value = ("proxmox", auth._identity("example", "observer"), None)
         observer = self.client.get("/api/managed-installs")
         self.assertEqual(observer.status_code, 200)
@@ -414,7 +414,7 @@ class RouteTests(unittest.TestCase):
             self.probe.return_value = response(**{"out-data": output(NOW - age, rows)})
             return updates.refresh_selected(registry.vm_update_entries())
 
-        selected = read(ROW, 90000)
+        selected = read(ROW, 270000)
         collector._notify_vm_updates(selected)
         self.assertTrue(queue.empty())
         enabled.return_value = True
@@ -424,7 +424,7 @@ class RouteTests(unittest.TestCase):
         service.return_value = {"enabled": True}
         collector._notify_vm_updates(selected)
         self.assertEqual(queue.get_nowait().data["stale_count"], 1)
-        collector._notify_vm_updates(read("", 90000))
+        collector._notify_vm_updates(read("", 270000))
         collector._notify_vm_updates(read(ROW, 30))
         self.assertTrue(queue.empty())
         collector._notify_vm_updates(read("", 30))
@@ -592,6 +592,16 @@ class RouteTests(unittest.TestCase):
         self.config.write_text(self.config.read_text().replace("aaaaaaaa", "bbbbbbbb"))
         self.assertFalse(self.client.get(self.url).json["enabled"])
 
+    def test_snapshot_or_notes_keep_the_saved_result(self):
+        self.client.put(self.url, json=self.enable)
+        self.client.post(self.url, json=self.check)
+        self.config.write_text("#notes\n" + self.config.read_text() + "parent: daily\n[daily]\nagent: 1\n")
+        state = self.client.get(self.url).json
+        self.assertNotEqual(state["instance"], self.instance)
+        self.assertIsNotNone(state["update_check"])
+        self.stat.write_text(self.stat.read_text().replace("234", "235"))
+        self.assertIsNone(self.client.get(self.url).json["update_check"])
+
     def test_destroyed_vm_is_forgotten_without_waiting_for_the_registry(self):
         self.client.put(self.url, json=self.enable)
         with registry._lock:
@@ -606,7 +616,7 @@ class RouteTests(unittest.TestCase):
         row = registry.vm_update_entries()["301"]
         for hours, kept in ((25, True), (48, False)):
             with patch.object(updates.time, "time", return_value=row["observed"] + hours * 3600):
-                self.assertEqual(updates._aged(row, self.instance) is not None, kept)
+                self.assertEqual(updates._aged(row, row["session"]) is not None, kept)
 
     def test_disable_while_waiting_does_not_restore_result(self):
         self.client.put(self.url, json=self.enable)
@@ -663,10 +673,51 @@ class RouteTests(unittest.TestCase):
         with patch("vm_os_cache.request_refresh"), patch.object(registry, "_DETECTORS", []):
             for raw in ("{bad", '[]', '{"items":[null]}', '{"items":[],"vm_updates":[]}'):
                 self.path.write_text(raw)
-                for action in (registry.detect_and_register, registry.check_for_updates):
-                    with self.subTest(raw=raw, action=action), self.assertRaises(OSError):
-                        action()
-                    self.assertEqual(self.path.read_text(), raw)
+                with self.subTest(raw=raw), self.assertRaises(OSError):
+                    registry.check_for_updates()
+                self.assertEqual(self.path.read_text(), raw)
+
+    def test_detection_sets_a_damaged_registry_aside_and_goes_on(self):
+        backup = self.path.with_name(self.path.name + ".corrupt")
+        kept = {"identity": "a", "generation": "b"}
+        item = {"id": "lxc:100", "type": "lxc", "removed_at": "2026-01-01T00:00:00Z"}
+        with patch.object(registry, "_DETECTORS", []):
+            for raw in ("{bad", "", "[]", '{"items":[null]}'):
+                with self.subTest(raw=raw):
+                    self.path.write_text(raw)
+                    self.assertEqual(registry.detect_and_register()["items"], [])
+                    self.assertEqual(backup.read_text(), raw)
+                    self.assertEqual(registry.vm_update_entries(), {})
+            raw = json.dumps({"items": [item], "vm_updates": {"301": kept, "302": {}}})
+            self.path.write_text(raw)
+            registry.detect_and_register()
+            self.assertEqual(json.loads(self.path.read_text())["items"], [item])
+            self.assertEqual(registry.vm_update_entries(), {"301": kept})
+            self.assertEqual(backup.read_text(), raw)
+            for items in ([None, item], None):
+                with self.subTest(items=items):
+                    self.path.write_text(json.dumps({"items": items, "vm_updates": {"301": kept}}))
+                    registry.detect_and_register()
+                    self.assertEqual(json.loads(self.path.read_text())["items"], [item] if items else [])
+                    self.assertEqual(registry.vm_update_entries(), {"301": kept})
+
+    def test_a_failed_rebuild_leaves_the_damaged_registry_for_the_next_detection(self):
+        kept = {"identity": "a", "generation": "b"}
+        raw = json.dumps({"items": [], "vm_updates": {"301": kept, "302": {}}})
+        self.path.write_text(raw)
+        with patch.object(registry, "_DETECTORS", []):
+            with patch.object(registry, "_write_registry", return_value=False):
+                registry.detect_and_register()
+            self.assertEqual(self.path.read_text(), raw)
+            registry.detect_and_register()
+        self.assertEqual(registry.vm_update_entries(), {"301": kept})
+
+    def test_detection_never_replaces_a_registry_it_cannot_read(self):
+        self.path.write_text('{"items":[]}')
+        with patch.object(registry, "_DETECTORS", []), patch("builtins.open", side_effect=PermissionError), \
+                patch.object(registry.os, "replace") as replace, self.assertRaises(OSError):
+            registry.detect_and_register()
+        replace.assert_not_called()
 
     def test_revalidate_instance_after_waiting_for_registry(self):
         self.client.put(self.url, json=self.enable)
@@ -687,7 +738,7 @@ class RouteTests(unittest.TestCase):
 
     def test_waiting_to_store_an_observation_does_not_extend_freshness(self):
         self.client.put(self.url, json=self.enable)
-        self.probe.return_value = response(**{"out-data": output(NOW - 86390)})
+        self.probe.return_value = response(**{"out-data": output(NOW - 259190)})
         original = registry.change_vm_update
 
         def delayed_store(*args):
@@ -699,7 +750,7 @@ class RouteTests(unittest.TestCase):
             updates.refresh(301, self.instance)
         with patch.object(updates.time, "time", return_value=NOW + 20):
             result = updates.status(301)["update_check"]
-        self.assertEqual(result["package_lists_age_seconds"], 86410)
+        self.assertEqual(result["package_lists_age_seconds"], 259210)
         self.assertIsNone(result["available"])
 
     def test_collector_returns_during_read_and_skips_overlapping_sweep(self):
@@ -750,9 +801,11 @@ class RouteTests(unittest.TestCase):
 
     def test_stale_data_and_failed_checks(self):
         self.client.put(self.url, json=self.enable)
+        self.probe.return_value = response(**{"out-data": output(NOW - 259000)})
         with patch.object(updates.time, "time", return_value=NOW):
             self.client.post(self.url, json=self.check)
-        with patch.object(updates.time, "time", return_value=NOW+86390):
+            self.assertIs(self.client.get(self.url).json["update_check"]["available"], False)
+        with patch.object(updates.time, "time", return_value=NOW + 300):
             result = self.client.get(self.url).json["update_check"]
             self.assertTrue(result["package_lists_stale"])
             self.assertIsNone(result["available"])

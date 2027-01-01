@@ -583,7 +583,9 @@ a VM and reuse its VMID, enable checks again.
 The Monitor asks the agent for the guest OS before running a command. An
 unsupported OS returns `422`. The probe also checks `/etc/os-release` inside
 the guest. If the guest is unavailable or its identity changes, expect `409`.
-For `429`, wait 60 seconds before retrying. A registry I/O error returns `503`.
+For `429`, wait 60 seconds before retrying. A registry I/O error returns `503`. A registry with
+invalid content is kept as `managed_installs.json.corrupt` and rebuilt at the
+next detection. Checks enabled for a VM are kept when they can still be read.
 
 The worker checks up to two VMs at a time. It uses the LXC interval and start
 time, with a separate last-run timestamp. A manual LXC check or a refresh of
@@ -605,9 +607,9 @@ last succeeded.
 
 | `package_lists_status` | Meaning |
 |---|---|
-| `fresh` | Both channels have valid metadata less than 24 hours old. |
-| `stale` | The oldest publication is at least 24 hours old. |
-| `expired` | A `Valid-Until` deadline has passed, even if the lists are less than 24 hours old. |
+| `fresh` | Both channels have valid metadata less than 72 hours old. |
+| `stale` | The oldest publication is at least 72 hours old. |
+| `expired` | A `Valid-Until` deadline has passed, even if the lists are less than 72 hours old. |
 | `unknown` | A channel is missing or a publication date is invalid or in the future. |
 
 The Monitor checks these dates again on each read. `package_lists_valid_until`
@@ -619,7 +621,8 @@ lists none, only fresh metadata gives `available: false` and a count of zero.
 Otherwise `available`, `count` and `security_count` are `null`.
 
 A missing or failed check, a result from a previous VM instance or a result
-at least 48 hours old gives `update_check: null`.
+at least 48 hours old gives `update_check: null`. A snapshot or a change of the
+VM notes or settings keeps the saved result.
 
 **LXC file previews** — Signed-in administrators can list available sources with `GET /api/lxc/<vmid>/files` on a running local container. To read one, send its returned `key` and `instance` to the same endpoint. Refresh the list after a restart. Paths are fixed and symbolic links are excluded.
 

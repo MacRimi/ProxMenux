@@ -41,6 +41,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import sqlite3
 import subprocess
 import threading
@@ -63,6 +64,14 @@ def _now_iso() -> str:
     return datetime.datetime.utcnow().isoformat() + "Z"
 
 
+class RegistryDamaged(OSError):
+    """The file can be read, but its content is not a valid registry."""
+
+
+def _valid_vm_row(row) -> bool:
+    return bool(isinstance(row, dict) and row.get("identity") and row.get("generation"))
+
+
 def _read_registry(*, strict: bool = False) -> dict:
     """Only a missing registry is empty for VM checks and registry writers."""
     try:
@@ -73,19 +82,42 @@ def _read_registry(*, strict: bool = False) -> dict:
         if not all(isinstance(item, dict) for item in data["items"]):
             raise ValueError("Invalid registry item")
         rows = data.get("vm_updates", {})
-        if strict and (not isinstance(rows, dict) or not all(
-            isinstance(row, dict) and row.get("identity") and row.get("generation")
-            for row in rows.values()
-        )):
+        if strict and (not isinstance(rows, dict) or not all(map(_valid_vm_row, rows.values()))):
             raise ValueError("Invalid VM update registry")
         return data
     except FileNotFoundError:
         pass  # Only a missing file permits a new registry on disk.
     except (OSError, ValueError, RecursionError) as exc:
         if strict:
-            raise OSError("Cannot read managed installs registry") from exc
+            kind = OSError if isinstance(exc, OSError) else RegistryDamaged
+            raise kind("Cannot read managed installs registry") from exc
         print(f"[ProxMenux] managed_installs read failed ({exc})")
     return {"version": _SCHEMA_VERSION, "items": []}
+
+
+def _recover_registry() -> dict:
+    """Set a damaged file aside and go on with what can be kept: one bad file
+    must not stop every update check of the host. Call with the lock held."""
+    try:
+        return _read_registry(strict=True)
+    except RegistryDamaged:
+        with open(_REGISTRY_PATH, "rb") as handle:
+            raw = handle.read()
+    try:
+        data = json.loads(raw)
+    except (ValueError, RecursionError):
+        data = None
+    data = data if isinstance(data, dict) else {}
+    items, rows = data.get("items"), data.get("vm_updates")
+    reg = {**data, "version": _SCHEMA_VERSION,
+           "items": [item for item in items if isinstance(item, dict)] if isinstance(items, list) else []}
+    reg.pop("vm_updates", None)
+    if isinstance(rows, dict):
+        reg["vm_updates"] = {key: row for key, row in rows.items() if _valid_vm_row(row)}
+    # A copy: the damaged file stays in place until the rebuilt one replaces it.
+    shutil.copy2(_REGISTRY_PATH, _REGISTRY_PATH + ".corrupt")
+    print(f"[ProxMenux] managed_installs was damaged; previous file kept as {_REGISTRY_PATH}.corrupt")
+    return reg
 
 
 def _write_registry(reg: dict) -> bool:
@@ -1278,7 +1310,7 @@ def detect_and_register() -> dict:
             discovered[entry["id"]] = entry
 
     with _lock:
-        reg = _read_registry(strict=True)
+        reg = _recover_registry()
         items: list[dict] = list(reg.get("items", []))
         index = {it.get("id"): i for i, it in enumerate(items) if it.get("id")}
 

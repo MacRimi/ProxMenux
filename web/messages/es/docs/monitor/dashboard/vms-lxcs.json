@@ -62,7 +62,7 @@
   },
   "drillIn": {
     "heading": "Ventana de detalles del invitado",
-    "intro": "El modal se abre con el nombre, VMID, tipo, estado y tiempo de actividad del sistema. La navegación se adapta al elemento: <strong>Estado</strong>, <strong>App</strong> y <strong>Actualizaciones</strong> para gestionar aplicaciones LXC, <strong>Montajes</strong> cuando existen puntos de montaje, <strong>Logs</strong> en los contenedores instalados por OCI manager Apps, además de <strong>Backups</strong> y <strong>Cortafuegos</strong>. La barra inferior mantiene los controles de ciclo de vida y el terminal LXC disponibles desde cualquier pestaña.",
+    "intro": "El modal se abre con el nombre, VMID, tipo, estado y tiempo de actividad del sistema. La navegación se adapta al elemento: <strong>Estado</strong>, <strong>App</strong> y <strong>Actualizaciones</strong> para gestionar aplicaciones LXC, <strong>Montajes</strong> cuando existen puntos de montaje, <strong>Logs</strong> en los contenedores instalados por OCI manager Apps, además de <strong>Backups</strong> y <strong>Cortafuegos</strong>. La barra inferior mantiene los controles de ciclo de vida y el terminal LXC disponibles desde cualquier pestaña. Los administradores con sesión iniciada también tienen <strong>Actualizaciones</strong> en las VM.",
     "statusTitle": "Pestaña 1 — Estado",
     "statusShotAlt": "Pestaña Status de una VM: tarjetas de CPU, memoria y disco con el botón Analyze space, E/S de disco y de red desde el arranque, el bloque Resources con Notes y Edit, una etiqueta, Start at boot, una instantánea, el hardware y el almacenamiento de la VM",
     "statusShotCaption": "Pestaña Status de una VM: el uso en directo arriba y después su configuración, instantáneas, hardware y almacenamiento.",
@@ -94,8 +94,8 @@
     "appLinkLead": "Consulta la",
     "appLinkLabel": "página específica de App",
     "appLinkTail": "para conocer la detección en caché, el registro asistido por catálogo, los enlaces web de Docker y los detectores de versión.",
-    "updatesTitle": "Pestaña 3 — Actualizaciones (solo LXC)",
-    "updatesIntro": "Mantiene separados <strong>paquetes del SO</strong>, aplicaciones, <strong>Docker Engine</strong> e imágenes Docker. Cada objetivo se ejecuta por separado o se incluye en una selección exacta para actualización en bloque o programada.",
+    "updatesTitle": "Pestaña 3 — Actualizaciones",
+    "updatesIntro": "Mantiene separados <strong>paquetes del SO</strong>, aplicaciones, <strong>Docker Engine</strong> e imágenes Docker. Cada objetivo se ejecuta por separado o se incluye en una selección exacta para actualización en bloque o programada. En una VM Debian o Ubuntu muestra los paquetes pendientes, leídos a través del agente invitado QEMU.",
     "updatesLinkLead": "Consulta la",
     "updatesLinkLabel": "página específica de Actualizaciones",
     "updatesLinkTail": "para actualizadores integrados y personalizados, recreación de contenedores Docker, selección en bloque, opciones de seguridad y programación.",
@@ -219,6 +219,11 @@
         "section": "Diario de la VM",
         "endpoint": "/api/qemu/<vmid>/journal",
         "source": "Los administradores con sesión iniciada pueden seleccionar <code>journalctl</code> en una VM Linux local en ejecución (<code>l26</code>). Abrir la pestaña no lee los registros. El agente QEMU debe permitir <code>guest-exec</code>. La vista de solo lectura muestra hasta 200 entradas (64 KiB) y permite filtrar por servicio y nivel. El seguimiento actualiza la vista cada cinco segundos y se detiene al pausarlo, ocultar o cerrar la vista o si falla la lectura. Los registros pueden contener secretos. Revisa la descarga antes de compartirla. Tareas de PVE próximas en el tiempo (VM/LXC) · Hasta 16 tareas locales finalizadas recientemente con el mismo VMID. El símbolo # indica la línea visible más cercana del diario durante la tarea o hasta 5 minutos antes o después. La coincidencia temporal no demuestra la causa. Los relojes pueden diferir y los VMID se pueden reutilizar."
+      },
+      {
+        "section": "Actualizaciones de paquetes de la VM",
+        "endpoint": "/api/qemu/<vmid>/updates",
+        "source": "Solo para administradores con sesión iniciada. Al abrir la pestaña se lee el resultado guardado, sin llamar al agente invitado. Comprobar actualizaciones ejecuta <code>apt list --upgradable</code> dentro de una VM Debian o Ubuntu en ejecución a través del agente invitado QEMU, que debe permitir <code>guest-exec</code>."
       },
       {
         "section": "Log de consola OCI (pestaña Logs)",

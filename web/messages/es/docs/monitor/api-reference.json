@@ -385,6 +385,11 @@
         "use": "Solo para administradores con sesión iniciada. Obtén el identificador de instancia del host y úsalo en <code>?key=journal&instance=TOKEN</code> para leer el registro de la VM Linux mediante el agente QEMU."
       },
       {
+        "endpoint": "/api/qemu/<vmid>/updates",
+        "method": "GET / POST / PUT",
+        "use": "Solo para administradores con sesión iniciada. GET devuelve <code>instance</code>, si las comprobaciones programadas están activadas y el resultado guardado, sin llamar al agente invitado. POST <code>'{'\"check\":true,\"instance\":\"TOKEN\"'}'</code> comprueba ahora una VM Debian o Ubuntu en ejecución. PUT <code>'{'\"enabled\":true,\"instance\":\"TOKEN\"'}'</code> o <code>'{'\"enabled\":false'}'</code> activa o desactiva sus comprobaciones programadas."
+      },
+      {
         "endpoint": "/api/lxc/<vmid>/files",
         "method": "GET",
         "use": "Solo para administradores con sesión iniciada. Enumera los archivos compatibles de un LXC local en ejecución y devuelve <code>instance</code>. Usa <code>?key=KEY&instance=TOKEN</code> para ver un archivo de la lista. Actualiza la lista después de reiniciar el LXC."

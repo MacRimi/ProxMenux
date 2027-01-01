@@ -62,7 +62,7 @@
   },
   "drillIn": {
     "heading": "Per-guest drill-in modal",
-    "intro": "The modal opens with the guest name, VMID, type, state and uptime. Its navigation adapts to the guest: <strong>Status</strong>, <strong>App</strong> and <strong>Updates</strong> for LXC application management, <strong>Mounts</strong> when an LXC has mount points, <strong>Logs</strong> for containers installed by OCI manager Apps, plus <strong>Backups</strong> and <strong>Firewall</strong>. The fixed action bar keeps the lifecycle controls and the LXC terminal available from every tab.",
+    "intro": "The modal opens with the guest name, VMID, type, state and uptime. Its navigation adapts to the guest: <strong>Status</strong>, <strong>App</strong> and <strong>Updates</strong> for LXC application management, <strong>Mounts</strong> when an LXC has mount points, <strong>Logs</strong> for containers installed by OCI manager Apps, plus <strong>Backups</strong> and <strong>Firewall</strong>. The fixed action bar keeps the lifecycle controls and the LXC terminal available from every tab. Signed-in administrators also have <strong>Updates</strong> in VMs.",
     "statusTitle": "Tab 1 — Status",
     "statusShotAlt": "Status tab of a VM: CPU, memory and disk cards with the Analyze space button, disk and network I/O since boot, the Resources block with Notes and Edit, a tag, Start at boot, one snapshot, the hardware and the storage of the VM",
     "statusShotCaption": "Status tab of a VM: live usage at the top, then its configuration, snapshots, hardware and storage.",
@@ -94,8 +94,8 @@
     "appLinkLead": "See the",
     "appLinkLabel": "dedicated App page",
     "appLinkTail": "for cached discovery, catalog-assisted registration, Docker web links and version detectors.",
-    "updatesTitle": "Tab 3 — Updates (LXC only)",
-    "updatesIntro": "Keeps <strong>OS packages</strong>, registered applications, <strong>Docker Engine</strong> and Docker images as separate targets. Each target can run independently; an optional bulk action and a schedule can select the exact methods that should run together.",
+    "updatesTitle": "Tab 3 — Updates",
+    "updatesIntro": "Keeps <strong>OS packages</strong>, registered applications, <strong>Docker Engine</strong> and Docker images as separate targets. Each target can run independently; an optional bulk action and a schedule can select the exact methods that should run together. On a Debian or Ubuntu VM, it lists the pending packages read through the QEMU guest agent.",
     "updatesLinkLead": "See the",
     "updatesLinkLabel": "dedicated Updates page",
     "updatesLinkTail": "for integrated and custom updaters, Docker recreation, bulk selection, safety options and scheduling.",
@@ -219,6 +219,11 @@
         "section": "VM journal",
         "endpoint": "/api/qemu/<vmid>/journal",
         "source": "Signed-in administrators can select <code>journalctl</code> on a running local Linux VM (<code>l26</code>). Opening the tab alone does not read logs. The QEMU guest agent must allow <code>guest-exec</code>. The read-only preview shows up to 200 entries (64 KiB), with service and level filters. Follow refreshes every five seconds until paused, hidden or closed, or if a read fails. Logs may contain secrets. Review them before sharing a download. Nearby PVE tasks (VM/LXC) · Up to 16 recently completed local tasks with the same VMID. # marks the nearest visible journal line during or within 5 minutes of a task. Timing alone does not establish a cause. Clocks may differ and VMIDs can be reused."
+      },
+      {
+        "section": "VM package updates",
+        "endpoint": "/api/qemu/<vmid>/updates",
+        "source": "Signed-in administrators only. Opening the tab reads the saved result without calling the guest agent. Check updates runs <code>apt list --upgradable</code> inside a running Debian or Ubuntu VM through the QEMU guest agent, which must allow <code>guest-exec</code>."
       },
       {
         "section": "OCI console log (Logs tab)",

@@ -13,6 +13,18 @@ def _local_config(vmid: int) -> str:
     return (Path(pve_mirror.PVE_DIR) / "local/qemu-server" / f"{vmid}.conf").read_text()
 
 
+def _process(vmid: int) -> str:
+    """The running QEMU process: its PID and when it started."""
+    pid = (Path(pve_mirror.QEMU_RUN_DIR) / f"{vmid}.pid").read_text().strip()
+    if not pid.isdecimal() or int(pid) <= 1:
+        raise Unavailable
+    stat = (Path(pve_mirror.PROC_DIR) / pid / "stat").read_bytes()
+    ticks = stat.rsplit(b") ", 1)[-1].split()[19]
+    if not ticks.isdigit():
+        raise Unavailable
+    return f"{pid}:{ticks.decode()}"
+
+
 def _instance(vmid, expected=None):
     # The config must still be local, active and for the same QEMU process.
     config = _local_config(vmid)
@@ -24,14 +36,7 @@ def _instance(vmid, expected=None):
     if ("lock" in props or props.get("template") == "1" or props.get("ostype") != "l26"
             or not pve_mirror.agent_enabled(props.get("agent")) or not pve_mirror.qemu_running(vmid)):
         raise Unavailable
-    pid = (Path(pve_mirror.QEMU_RUN_DIR) / f"{vmid}.pid").read_text().strip()
-    if not pid.isdecimal() or int(pid) <= 1:
-        raise Unavailable
-    stat = (Path(pve_mirror.PROC_DIR) / pid / "stat").read_bytes()
-    ticks = stat.rsplit(b") ", 1)[-1].split()[19]
-    if not ticks.isdigit():
-        raise Unavailable
-    return hashlib.sha256(f"{vmid}:{pid}:{config}".encode() + b":" + ticks).hexdigest()
+    return hashlib.sha256(f"{vmid}:{_process(vmid)}:{config}".encode()).hexdigest()
 
 
 def _read(vmid: int, current: str, command, *, qm_timeout: int = 4) -> str:

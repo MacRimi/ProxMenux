@@ -5,7 +5,7 @@
   },
   "header": {
     "title": "LXC-uppdateringar: OS, appar och Docker",
-    "description": "Granska varje uppdateringsmål på ett ställe, kör det självständigt eller kombinera utvalda mål i en kontrollerad bulk åtgärd."
+    "description": "Granska varje uppdateringsmål på ett ställe, kör det självständigt eller kombinera utvalda mål i en kontrollerad bulk åtgärd. Sidan beskriver även paketuppdateringar för VM:ar med Debian och Ubuntu."
   },
   "intro": {
     "p1": "Fliken <strong>Uppdateringar</strong> skiljer versionskontroll från installationen. Registrering och valfri versionsspårning finns på <link>App-fliken</link>; körbara uppdateringsmetoder hanteras här.",
@@ -170,6 +170,17 @@
       "<strong>Kontrollera nu</strong>, bredvid listrubriken, startar den automatiska kontrollen inom en minut och förnyar varje paketindex oavsett ålder. Den skickar samma aviseringar som den automatiska kontrollen, som inte upprepar redan rapporterade uppdateringar. Efter en kontroll är knappen tillgänglig igen efter 5 minuter.",
       "När du håller muspekaren över knappen visas när den senaste kontrollen avslutades och när nästa automatiska kontroll är planerad."
     ]
+  },
+  "vm": {
+    "heading": "Paketuppdateringar för VM:ar med Debian och Ubuntu",
+    "lead": "För inloggade administratörer har även en VM fliken <strong>Uppdateringar</strong>. Den listar väntande paket i Debian och Ubuntu via QEMU-gästagenten. ProxMenux startar aldrig VM:en, uppdaterar aldrig dess paketlistor och installerar aldrig något i den.",
+    "items": [
+      "<strong>Kontrollera nu</strong> läser paketen en gång. VM:en måste köras på den här noden och dess agent måste tillåta <code>guest-exec</code>. Samma VM kan kontrolleras igen efter 60 sekunder.",
+      "Alternativet <strong>Schemalagda uppdateringskontroller för denna VM</strong> är avstängt som standard och ställs in för varje VM. Det sparar resultatet, tar med VM:en i antalen och i listans filter <strong>Uppdateringar</strong> och upprepar kontrollen med samma intervall och starttid som LXC-kontrollerna. När det stängs av raderas det sparade resultatet.",
+      "Ett sparat resultat behålls i upp till 48 timmar, även efter en ögonblicksbild eller en ändring i VM:ens anteckningar. När VM:en stoppas, eller startas om från Proxmox eller ProxMenux, rensas resultatet, och det finns inget nytt förrän vid nästa kontroll. En omstart inifrån gästsystemet behåller resultatet till nästa kontroll.",
+      "Händelsen <strong>Paketuppdateringar tillgängliga för VM</strong>, i gruppen <strong>VM / CT</strong> för varje aviseringskanal, är avstängd som standard. Varje nod skickar ett meddelande med de VM:ar som har nya eller ändrade uppdateringar, utan paketens namn. Endast schemalagda kontroller skickar det."
+    ],
+    "callout": "Kontrollen läser de listor som redan finns i VM:en, så fliken anger när den äldsta av dem publicerades. Ett meddelande visas när listorna publicerades för minst 72 timmar sedan, har gått ut eller saknar ett verifierbart datum. Om listorna inte innehåller några väntande paket anger fliken inte att systemet är uppdaterat. För utgåvor som inte längre får uppdateringar, till exempel Debian 11, visas meddelandet alltid."
   },
   "troubleshooting": {
     "heading": "Vanliga situationer",

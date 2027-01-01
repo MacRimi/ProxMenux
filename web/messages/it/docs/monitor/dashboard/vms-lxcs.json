@@ -62,7 +62,7 @@
   },
   "drillIn": {
     "heading": "Finestra dei dettagli del guest",
-    "intro": "La finestra mostra nome, VMID, tipo, stato e tempo di attività. Le schede si adattano al guest: <strong>Stato</strong>, <strong>App</strong> e <strong>Aggiornamenti</strong> per applicazioni LXC, <strong>Montaggi</strong> se presenti, <strong>Log</strong> per container OCI manager Apps, <strong>Backup</strong> e <strong>Firewall</strong>. La barra fissa mantiene disponibili controlli del ciclo di vita e terminale LXC.",
+    "intro": "La finestra mostra nome, VMID, tipo, stato e tempo di attività. Le schede si adattano al guest: <strong>Stato</strong>, <strong>App</strong> e <strong>Aggiornamenti</strong> per applicazioni LXC, <strong>Montaggi</strong> se presenti, <strong>Log</strong> per container OCI manager Apps, <strong>Backup</strong> e <strong>Firewall</strong>. La barra fissa mantiene disponibili controlli del ciclo di vita e terminale LXC. Gli amministratori autenticati dispongono di <strong>Aggiornamenti</strong> anche nelle VM.",
     "statusTitle": "Tab 1 — Stato",
     "snapshotAge": "La scheda Stato mostra la data di creazione e l’età di ogni snapshot delle VM e dei container LXC. Imposta l’età massima in giorni in Impostazioni → Soglie monitoraggio integrità → Snapshot di VM e container LXC. Il monitor controlla gli snapshot ogni 15 minuti e segnala una sola volta quelli che superano il limite. Ogni avviso può raggruppare fino a 12 snapshot. Il valore predefinito 0 disattiva gli avvisi senza eliminare gli snapshot.",
     "statusIntro": "La scheda iniziale permette di verificare lo stato del guest. Tre blocchi:",
@@ -83,8 +83,8 @@
     "appLinkLead": "Vedere la",
     "appLinkLabel": "pagina app dedicata",
     "appLinkTail": "per la ricerca in cache, la registrazione assistita da catalogo, i collegamenti web Docker e i rivelatori di versione.",
-    "updatesTitle": "Tab 3 — Aggiornamenti (solo LXC)",
-    "updatesIntro": "<strong>Pacchetti del sistema</strong>, app, <strong>Docker Engine</strong> e immagini Docker restano obiettivi distinti. Ciascuno si esegue da solo o si seleziona per un'azione in blocco o pianificata.",
+    "updatesTitle": "Tab 3 — Aggiornamenti",
+    "updatesIntro": "<strong>Pacchetti del sistema</strong>, app, <strong>Docker Engine</strong> e immagini Docker restano obiettivi distinti. Ciascuno si esegue da solo o si seleziona per un'azione in blocco o pianificata. In una VM Debian o Ubuntu, elenca i pacchetti in sospeso letti tramite l’agente guest QEMU.",
     "updatesLinkLead": "Vedere la",
     "updatesLinkLabel": "pagina dedicata agli aggiornamenti",
     "updatesLinkTail": "per programmi di aggiornamento integrati e personalizzati, ricreazione Docker, selezione in blocco, opzioni di sicurezza e pianificazione.",
@@ -196,6 +196,11 @@
         "section": "Registro della VM",
         "endpoint": "/api/qemu/<vmid>/journal",
         "source": "Gli amministratori autenticati possono selezionare <code>journalctl</code> su una VM Linux locale in esecuzione (<code>l26</code>). Aprire la scheda non legge i registri. L’agente guest QEMU deve consentire <code>guest-exec</code>. L’anteprima in sola lettura mostra fino a 200 voci (64 KiB) con filtri per servizio e livello. L’aggiornamento ogni cinque secondi si interrompe in caso di pausa, se la vista viene nascosta o chiusa o se la lettura fallisce. I registri possono contenere dati sensibili. Verifica il file prima di condividerlo. Attività PVE vicine nel tempo (VM/LXC) · Fino a 16 attività locali concluse di recente con lo stesso VMID. Il simbolo # indica la riga visibile del registro più vicina durante l’attività o nei 5 minuti precedenti o successivi. La vicinanza temporale non prova un nesso causale. Gli orologi possono differire e i VMID possono essere riutilizzati."
+      },
+      {
+        "section": "Aggiornamenti dei pacchetti delle VM",
+        "endpoint": "/api/qemu/<vmid>/updates",
+        "source": "Solo per amministratori autenticati. L’apertura della scheda legge il risultato salvato senza interrogare l’agente guest. Controlla ora esegue <code>apt list --upgradable</code> in una VM Debian o Ubuntu in esecuzione tramite l’agente guest QEMU, che deve consentire <code>guest-exec</code>."
       },
       {
         "section": "Log della console OCI (scheda Log)",

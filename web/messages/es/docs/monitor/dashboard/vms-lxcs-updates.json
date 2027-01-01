@@ -5,7 +5,7 @@
   },
   "header": {
     "title": "Actualizaciones LXC: SO, apps y Docker",
-    "description": "Revisa cada objetivo de actualización, ejecútalo por separado o combina una selección exacta en una actualización en bloque."
+    "description": "Revisa cada objetivo de actualización, ejecútalo por separado o combina una selección exacta en una actualización en bloque. También incluye las actualizaciones de paquetes de las VM Debian y Ubuntu."
   },
   "intro": {
     "p1": "La pestaña <strong>Actualizaciones</strong> separa la detección de versiones de la acción que instala una actualización. El registro y el seguimiento opcional viven en la <link>pestaña App</link>; los métodos ejecutables se gestionan aquí.",
@@ -170,6 +170,17 @@
       "<strong>Comprobar ahora</strong>, junto al título de la lista, inicia la comprobación automática en menos de un minuto y renueva todos los índices de paquetes sea cual sea su antigüedad. Envía las mismas notificaciones que la comprobación automática, que no repite las actualizaciones ya notificadas. Tras una comprobación, el botón vuelve a estar disponible 5 minutos después.",
       "Al pasar el cursor sobre el botón se ve cuándo terminó la última comprobación y cuándo toca la próxima automática."
     ]
+  },
+  "vm": {
+    "heading": "Actualizaciones de paquetes de las VM Debian y Ubuntu",
+    "lead": "Para los administradores con sesión iniciada, una VM también tiene la pestaña <strong>Actualizaciones</strong>. Muestra los paquetes pendientes de Debian y Ubuntu a través del agente invitado QEMU. ProxMenux nunca inicia la VM, ni renueva sus listas de paquetes, ni instala nada en ella.",
+    "items": [
+      "<strong>Comprobar actualizaciones</strong> lee los paquetes una vez. La VM debe estar en ejecución en este nodo y su agente debe permitir <code>guest-exec</code>. La misma VM se puede volver a comprobar pasados 60 segundos.",
+      "<strong>Comprobaciones programadas para esta VM</strong> está desactivado por defecto y se activa en cada VM. Guarda el resultado, incluye la VM en los contadores y en el filtro <strong>Actualizaciones</strong> de la lista, y repite la comprobación con el intervalo y la hora de inicio de las comprobaciones de los LXC. Al desactivarlo se elimina el resultado guardado.",
+      "El resultado guardado se conserva hasta 48 horas, también después de un snapshot o de un cambio en las notas de la VM. Al detener la VM, o al reiniciarla desde Proxmox o ProxMenux, se borra hasta la siguiente comprobación. Un reinicio desde dentro del sistema invitado lo conserva hasta la siguiente comprobación.",
+      "<strong>Actualizaciones de paquetes disponibles para VM</strong>, en el grupo <strong>VM / CT</strong> de cada canal de notificación, está desactivado por defecto. Cada nodo envía un mensaje con las VM que tienen actualizaciones nuevas o distintas, sin los nombres de los paquetes. Solo lo envían las comprobaciones programadas."
+    ],
+    "callout": "La comprobación lee las listas que la VM ya tiene, así que la pestaña indica cuándo se publicó la más antigua. Aparece un aviso cuando las listas se publicaron hace 72 horas o más, han caducado o no tienen una fecha verificable. Si en esas listas no hay paquetes pendientes, la pestaña no da el sistema por actualizado. Las versiones que ya no publican actualizaciones, como Debian 11, muestran siempre el aviso."
   },
   "troubleshooting": {
     "heading": "Situaciones habituales",

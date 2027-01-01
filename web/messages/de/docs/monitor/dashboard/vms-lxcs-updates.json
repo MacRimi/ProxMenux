@@ -5,7 +5,7 @@
   },
   "header": {
     "title": "LXC-Aktualisierungen: Betriebssystem, Apps und Docker",
-    "description": "Überprüfen Sie jedes Update-Ziel an einem Ort, führen Sie es unabhängig aus oder kombinieren Sie ausgewählte Ziele in einer kontrollierten Massenaktion."
+    "description": "Überprüfen Sie jedes Update-Ziel an einem Ort, führen Sie es unabhängig aus oder kombinieren Sie ausgewählte Ziele in einer kontrollierten Massenaktion. Behandelt werden auch die Paketupdates von Debian- und Ubuntu-VMs."
   },
   "intro": {
     "p1": "Der Reiter <strong>Aktualisierungen</strong> trennt Versionserkennung und Installation. Registrierung und optionale Versionsverfolgung erfolgen im <link>App-Reiter</link>; ausführbare Aktualisierungsmethoden werden hier verwaltet.",
@@ -170,6 +170,17 @@
       "<strong>Jetzt prüfen</strong> neben dem Listentitel startet die automatische Prüfung innerhalb einer Minute und erneuert jeden Paketindex unabhängig von dessen Alter. Es sendet dieselben Benachrichtigungen wie die automatische Prüfung, die bereits gemeldete Updates nicht wiederholt. Nach einer Prüfung ist die Schaltfläche 5 Minuten später wieder verfügbar.",
       "Wenn Sie mit der Maus über die Schaltfläche fahren, sehen Sie, wann die letzte Prüfung endete und wann die nächste automatische Prüfung fällig ist."
     ]
+  },
+  "vm": {
+    "heading": "Paketupdates von Debian- und Ubuntu-VMs",
+    "lead": "Für angemeldete Administratoren hat auch eine VM den Tab <strong>Updates</strong>. Er listet die ausstehenden Pakete von Debian und Ubuntu über den QEMU-Gastagenten auf. ProxMenux startet die VM nie, aktualisiert nie ihre Paketlisten und installiert nie etwas in ihr.",
+    "items": [
+      "<strong>Jetzt prüfen</strong> liest die Pakete einmalig aus. Die VM muss auf diesem Knoten laufen und ihr Agent muss <code>guest-exec</code> zulassen. Dieselbe VM kann nach 60 Sekunden erneut geprüft werden.",
+      "<strong>Geplante Updateprüfungen für diese VM</strong> ist standardmäßig deaktiviert und wird für jede VM einzeln festgelegt. Die Option speichert das Ergebnis, berücksichtigt die VM in den Zählern und im Filter <strong>Updates</strong> der Liste und wiederholt die Prüfung mit dem Intervall und der Startzeit der LXC-Prüfungen. Beim Deaktivieren wird das gespeicherte Ergebnis gelöscht.",
+      "Ein gespeichertes Ergebnis bleibt bis zu 48 Stunden erhalten, auch nach einem Snapshot oder einer Änderung an den Notizen der VM. Das Stoppen der VM oder ein Neustart über Proxmox oder ProxMenux entfernt es bis zur nächsten Prüfung. Bei einem Neustart aus dem Gastsystem heraus bleibt es bis zur nächsten Prüfung erhalten.",
+      "<strong>Paketupdates für VMs verfügbar</strong> in der Gruppe <strong>VM / CT</strong> jedes Benachrichtigungskanals ist standardmäßig deaktiviert. Jeder Knoten sendet eine Nachricht mit den VMs, für die neue oder geänderte Updates vorliegen, ohne die Namen der Pakete. Nur geplante Prüfungen senden sie."
+    ],
+    "callout": "Die Prüfung liest die in der VM bereits vorhandenen Listen. Der Tab gibt daher an, wann die älteste davon veröffentlicht wurde. Ein Hinweis erscheint, wenn die Listen vor 72 Stunden oder mehr veröffentlicht wurden, abgelaufen sind oder kein überprüfbares Datum haben. Enthalten diese Listen keine ausstehenden Pakete, bezeichnet der Tab das System nicht als aktuell. Bei Versionen, für die keine Updates mehr veröffentlicht werden, etwa Debian 11, erscheint der Hinweis immer."
   },
   "troubleshooting": {
     "heading": "Häufige Situationen",

@@ -62,7 +62,7 @@
   },
   "drillIn": {
     "heading": "Janela de detalhes do sistema convidado",
-    "intro": "A janela mostra nome, VMID, tipo, estado e tempo de atividade. As abas adaptam-se ao sistema: <strong>Estado</strong>, <strong>App</strong> e <strong>Atualizações</strong> para aplicações LXC, <strong>Montagens</strong> quando existem, <strong>Registros</strong> para contêineres OCI manager Apps, <strong>Backups</strong> e <strong>Firewall</strong>. A barra fixa mantém os controles de ciclo de vida e o terminal LXC disponíveis.",
+    "intro": "A janela mostra nome, VMID, tipo, estado e tempo de atividade. As abas adaptam-se ao sistema: <strong>Estado</strong>, <strong>App</strong> e <strong>Atualizações</strong> para aplicações LXC, <strong>Montagens</strong> quando existem, <strong>Registros</strong> para contêineres OCI manager Apps, <strong>Backups</strong> e <strong>Firewall</strong>. A barra fixa mantém os controles de ciclo de vida e o terminal LXC disponíveis. Administradores com sessão iniciada também têm <strong>Atualizações</strong> nas VMs.",
     "statusTitle": "Página 1 — Estado",
     "snapshotAge": "No separador Status, pode consultar a data de criação e a idade de cada instantâneo de uma VM ou de um contentor LXC. Em Configurações → Limites do Monitor de Integridade → Instantâneos de VM e LXC, defina a idade máxima em dias. O monitor verifica os instantâneos a cada 15 minutos e assinala uma única vez cada um que ultrapasse o limite. Cada aviso agrupa até 12 instantâneos. O valor predefinido 0 desativa os avisos sem eliminar os instantâneos.",
     "statusIntro": "A aba inicial permite verificar o estado do sistema. Três blocos:",
@@ -83,8 +83,8 @@
     "appLinkLead": "Veja o",
     "appLinkLabel": "página de aplicação dedicada",
     "appLinkTail": "para descoberta em cache, registro assistido por catálogo, links web Docker e detectores de versões.",
-    "updatesTitle": "Página 3 — Actualizações (LXC apenas)",
-    "updatesIntro": "Mantém separados <strong>pacotes do sistema</strong>, aplicações, <strong>Docker Engine</strong> e imagens Docker. Cada alvo pode ser executado sozinho ou selecionado para uma ação em bloco ou agendada.",
+    "updatesTitle": "Página 3 — Atualizações",
+    "updatesIntro": "Mantém separados <strong>pacotes do sistema</strong>, aplicações, <strong>Docker Engine</strong> e imagens Docker. Cada alvo pode ser executado sozinho ou selecionado para uma ação em bloco ou agendada. Em uma VM Debian ou Ubuntu, lista os pacotes pendentes lidos por meio do agente convidado QEMU.",
     "updatesLinkLead": "Veja o",
     "updatesLinkLabel": "página de atualizações dedicadas",
     "updatesLinkTail": "para atualizadores integrados e personalizados, recriação Docker, seleção em bloco, opções de segurança e agendamento.",
@@ -196,6 +196,11 @@
         "section": "Registo da VM",
         "endpoint": "/api/qemu/<vmid>/journal",
         "source": "Os administradores com sessão iniciada podem selecionar <code>journalctl</code> numa VM Linux local em execução (<code>l26</code>). A abertura do separador não lê os registos. O agente QEMU deve permitir <code>guest-exec</code>. A pré-visualização só de leitura mostra até 200 entradas (64 KiB) com filtros por serviço e nível. A atualização a cada cinco segundos para quando é colocada em pausa, quando a vista é ocultada ou fechada ou se a leitura falhar. Os registos podem conter dados sensíveis. Verifique o ficheiro antes de o partilhar. Tarefas do PVE próximas no tempo (VM/LXC) · Até 16 tarefas locais concluídas recentemente com o mesmo VMID. O símbolo # indica a linha visível do registo mais próxima durante a tarefa ou nos 5 minutos anteriores ou seguintes. A proximidade temporal não prova a causa. Os relógios podem divergir e os VMID podem ser reutilizados."
+      },
+      {
+        "section": "Atualizações de pacotes de VMs",
+        "endpoint": "/api/qemu/<vmid>/updates",
+        "source": "Apenas para administradores com sessão iniciada. Abrir a aba lê o resultado salvo sem chamar o agente convidado. Verificar agora executa <code>apt list --upgradable</code> dentro de uma VM Debian ou Ubuntu em execução por meio do agente convidado QEMU, que deve permitir <code>guest-exec</code>."
       },
       {
         "section": "Registro de console OCI (aba Logs)",

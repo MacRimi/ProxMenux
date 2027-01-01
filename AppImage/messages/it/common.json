@@ -1709,7 +1709,7 @@
       "unsupported": "Sono supportati solo Debian e Ubuntu.",
       "unavailable": "Controllo non disponibile. Verifica che la VM sia locale, in esecuzione e consenta i comandi del QEMU Guest Agent.",
       "lists": "Elenco meno recente pubblicato {age}",
-      "stale": "Gli elenchi risalgono ad almeno 24 ore fa. Potrebbero mancare aggiornamenti recenti.",
+      "stale": "Gli elenchi risalgono ad almeno 72 ore fa. Potrebbero mancare aggiornamenti recenti.",
       "expired": "Gli elenchi sono scaduti. Potrebbero mancare aggiornamenti recenti.",
       "unknown": "Impossibile verificare se gli elenchi sono aggiornati."
     },

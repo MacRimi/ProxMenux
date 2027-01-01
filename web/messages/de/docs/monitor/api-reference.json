@@ -385,6 +385,11 @@
         "use": "Nur für angemeldete Administratoren. Rufen Sie das Instanz-Token vom Host ab und verwenden Sie es in <code>?key=journal&instance=TOKEN</code>, um das Journal der Linux-VM über den QEMU-Gastagenten zu lesen."
       },
       {
+        "endpoint": "/api/qemu/<vmid>/updates",
+        "method": "GET / POST / PUT",
+        "use": "Nur für angemeldete Administratoren. GET liefert <code>instance</code>, die Angabe, ob geplante Prüfungen aktiviert sind, und das gespeicherte Ergebnis, ohne den Gastagenten aufzurufen. POST <code>'{'\"check\":true,\"instance\":\"TOKEN\"'}'</code> prüft eine laufende Debian- oder Ubuntu-VM sofort. PUT <code>'{'\"enabled\":true,\"instance\":\"TOKEN\"'}'</code> oder <code>'{'\"enabled\":false'}'</code> aktiviert oder deaktiviert ihre geplanten Prüfungen."
+      },
+      {
         "endpoint": "/api/lxc/<vmid>/files",
         "method": "GET",
         "use": "Nur für angemeldete Administratoren. Listet die unterstützten Dateien eines laufenden lokalen LXC auf und gibt <code>instance</code> zurück. Mit <code>?key=KEY&instance=TOKEN</code> öffnen Sie die Vorschau einer aufgelisteten Datei. Aktualisieren Sie die Liste nach einem Neustart."

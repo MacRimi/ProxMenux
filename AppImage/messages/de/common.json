@@ -1709,7 +1709,7 @@
       "unsupported": "Nur Debian und Ubuntu werden unterstützt.",
       "unavailable": "Prüfung nicht verfügbar. Prüfe, ob die VM lokal läuft und Befehle über den QEMU-Gastagenten zulässt.",
       "lists": "Älteste Paketliste veröffentlicht {age}",
-      "stale": "Die Paketlisten sind mindestens 24 Stunden alt. Neuere Updates könnten fehlen.",
+      "stale": "Die Paketlisten sind mindestens 72 Stunden alt. Neuere Updates könnten fehlen.",
       "expired": "Die Paketlisten sind abgelaufen. Neuere Updates könnten fehlen.",
       "unknown": "Die Aktualität der Paketlisten konnte nicht bestätigt werden."
     },

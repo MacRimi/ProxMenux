@@ -62,7 +62,7 @@
   },
   "drillIn": {
     "heading": "Okno podrobností hosťovského systému",
-    "intro": "Detail sa otvorí s názvom hosťovského systému, VMID, typom, stavom a dobou prevádzky. Karty sa prispôsobujú jeho typu: <strong>Stav</strong>, <strong>Aplikácia</strong> a <strong>Aktualizácie</strong> pre správu aplikácií LXC, <strong>Pripojenia</strong> pri LXC s bodmi pripojenia, <strong>Záznamy</strong> pri kontajneroch nainštalovaných cez OCI manager Apps a ďalej <strong>Zálohy</strong> a <strong>Firewall</strong>. Pevný panel akcií sprístupňuje ovládanie prevádzky a terminál LXC na každej karte.",
+    "intro": "Detail sa otvorí s názvom hosťovského systému, VMID, typom, stavom a dobou prevádzky. Karty sa prispôsobujú jeho typu: <strong>Stav</strong>, <strong>Aplikácia</strong> a <strong>Aktualizácie</strong> pre správu aplikácií LXC, <strong>Pripojenia</strong> pri LXC s bodmi pripojenia, <strong>Záznamy</strong> pri kontajneroch nainštalovaných cez OCI manager Apps a ďalej <strong>Zálohy</strong> a <strong>Firewall</strong>. Pevný panel akcií sprístupňuje ovládanie prevádzky a terminál LXC na každej karte. Prihláseným správcom sa karta <strong>Aktualizácie</strong> zobrazuje aj pri VM.",
     "statusTitle": "Karta 1 — Stav",
     "snapshotAge": "Na karte Stav vidíte dátum vytvorenia a vek každej snímky virtuálneho počítača alebo kontajnera LXC. V časti Nastavenia → Hranice kontroly stavu → Snímky virtuálnych počítačov a kontajnerov LXC nastavte maximálny vek v dňoch. Monitor kontroluje snímky každých 15 minút a na každú snímku, ktorá prekročí limit, upozorní len raz. Jedno upozornenie môže zahŕňať až 12 snímok. Predvolená hodnota 0 vypne upozornenia bez odstránenia snímok.",
     "statusIntro": "Predvolená karta na overenie stavu systému. Tri bloky:",
@@ -83,8 +83,8 @@
     "appLinkLead": "Pozrite si",
     "appLinkLabel": "vyhradená stránka aplikácie",
     "appLinkTail": "pre zisťovanie v pamäti, registráciu s pomocou katalógu, webové odkazy Dockeru a detektory verzie.",
-    "updatesTitle": "Karta 3 — Aktualizácie (iba LXC)",
-    "updatesIntro": "Oddeľuje <strong>balíky OS</strong>, aplikácie, <strong>Docker Engine</strong> a Docker obrazy. Každý cieľ sa spúšťa samostatne alebo sa presne vyberie pre hromadnú či plánovanú akciu.",
+    "updatesTitle": "Karta 3 — Aktualizácie",
+    "updatesIntro": "Oddeľuje <strong>balíky OS</strong>, aplikácie, <strong>Docker Engine</strong> a Docker obrazy. Každý cieľ sa spúšťa samostatne alebo sa presne vyberie pre hromadnú či plánovanú akciu. Pri VM so systémom Debian alebo Ubuntu uvádza čakajúce balíky načítané cez hosťovského agenta QEMU.",
     "updatesLinkLead": "Pozrite si",
     "updatesLinkLabel": "podrobná stránka Aktualizácie",
     "updatesLinkTail": "pre integrované a vlastné aktualizátory, opätovné vytvorenie Docker kontajnerov, hromadný výber, bezpečnostné možnosti a plánovanie.",
@@ -196,6 +196,11 @@
         "section": "Denník VM",
         "endpoint": "/api/qemu/<vmid>/journal",
         "source": "Prihlásení správcovia môžu vybrať <code>journalctl</code> na spustenej lokálnej VM s Linuxom (<code>l26</code>). Otvorením karty sa denník ešte nečíta. Hosťovský agent QEMU musí povoľovať <code>guest-exec</code>. Náhľad len na čítanie zobrazuje najviac 200 záznamov (64 KiB) s filtrami podľa služby a úrovne. Obnovovanie každých päť sekúnd sa zastaví pri pozastavení, skrytí alebo zatvorení náhľadu či pri chybe čítania. Záznamy môžu obsahovať citlivé údaje. Pred zdieľaním súbor skontrolujte. Časovo blízke úlohy PVE (VM/LXC) · Najviac 16 nedávno dokončených lokálnych úloh s rovnakým VMID. Znak # označuje najbližší viditeľný riadok denníka počas úlohy alebo do 5 minút pred ňou či po nej. Časová zhoda nedokazuje príčinu. Hodiny sa môžu líšiť a VMID sa môžu používať opakovane."
+      },
+      {
+        "section": "Aktualizácie balíkov VM",
+        "endpoint": "/api/qemu/<vmid>/updates",
+        "source": "Len pre prihlásených správcov. Otvorením karty sa načíta uložený výsledok bez volania hosťovského agenta. Tlačidlo Skontrolovať aktualizácie spustí <code>apt list --upgradable</code> v spustenej VM so systémom Debian alebo Ubuntu cez hosťovského agenta QEMU, ktorý musí povoľovať <code>guest-exec</code>."
       },
       {
         "section": "Záznam konzoly OCI (karta Logy)",

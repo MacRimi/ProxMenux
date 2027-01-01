@@ -5,7 +5,7 @@
   },
   "header": {
     "title": "Aggiornamenti LXC: OS, applicazioni e Docker",
-    "description": "Verificare ogni obiettivo di aggiornamento in un unico luogo, eseguirlo in modo indipendente, o combinare obiettivi selezionati in un'azione di massa controllata."
+    "description": "Verificare ogni obiettivo di aggiornamento in un unico luogo, eseguirlo in modo indipendente, o combinare obiettivi selezionati in un'azione di massa controllata. Descrive anche gli aggiornamenti dei pacchetti delle VM Debian e Ubuntu."
   },
   "intro": {
     "p1": "La scheda <strong>Aggiornamenti</strong> separa il rilevamento delle versioni dalla loro installazione. Registrazione e tracciamento opzionale sono nella <link>scheda App</link>; i metodi eseguibili si gestiscono qui.",
@@ -170,6 +170,17 @@
       "<strong>Controlla ora</strong>, accanto al titolo dell’elenco, avvia il controllo automatico entro un minuto e aggiorna ogni indice dei pacchetti, qualunque sia la sua età. Invia le stesse notifiche del controllo automatico, che non ripete gli aggiornamenti già segnalati. Dopo un controllo, il pulsante torna disponibile 5 minuti dopo.",
       "Passando il mouse sul pulsante si vede quando è terminato l’ultimo controllo e quando è previsto il prossimo controllo automatico."
     ]
+  },
+  "vm": {
+    "heading": "Aggiornamenti dei pacchetti delle VM Debian e Ubuntu",
+    "lead": "Per gli amministratori autenticati, anche le VM hanno una scheda <strong>Aggiornamenti</strong>. La scheda elenca i pacchetti in sospeso di Debian e Ubuntu tramite l’agente guest QEMU. ProxMenux non avvia mai la VM, non ne aggiorna gli elenchi dei pacchetti e non vi installa nulla.",
+    "items": [
+      "<strong>Controlla ora</strong> legge i pacchetti una sola volta. La VM deve essere in esecuzione su questo nodo e il suo agente deve consentire <code>guest-exec</code>. La stessa VM può essere controllata di nuovo dopo 60 secondi.",
+      "<strong>Controlli pianificati per questa VM</strong> è disattivato per impostazione predefinita e si imposta per ogni VM. Salva il risultato, include la VM nei conteggi e nel filtro <strong>Aggiornamenti</strong> dell’elenco e ripete il controllo con l’intervallo e l’ora di inizio dei controlli LXC. La disattivazione elimina il risultato salvato.",
+      "Un risultato salvato viene conservato per un massimo di 48 ore, anche dopo uno snapshot o una modifica delle note della VM. L’arresto della VM, o il suo riavvio da Proxmox o ProxMenux, lo cancella fino al controllo successivo. Un riavvio dall’interno del sistema guest lo conserva fino al controllo successivo.",
+      "<strong>Aggiornamenti dei pacchetti disponibili per le VM</strong>, nel gruppo <strong>VM / CT</strong> di ogni canale di notifica, è disattivato per impostazione predefinita. Ogni nodo invia un solo messaggio con le VM che hanno aggiornamenti nuovi o modificati, senza i nomi dei pacchetti. Solo i controlli pianificati lo inviano."
+    ],
+    "callout": "Il controllo legge gli elenchi già presenti nella VM, perciò la scheda indica quando è stato pubblicato il meno recente. Un avviso compare quando gli elenchi sono stati pubblicati almeno 72 ore fa, sono scaduti o non hanno una data verificabile. Se in quegli elenchi non ci sono pacchetti in sospeso, la scheda non indica il sistema come aggiornato. Le versioni che non pubblicano più aggiornamenti, come Debian 11, mostrano sempre l’avviso."
   },
   "troubleshooting": {
     "heading": "Situazioni comuni",

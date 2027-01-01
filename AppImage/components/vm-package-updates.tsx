@@ -41,16 +41,18 @@ type Props = {
 type OneTimeCheck = { instance: string; check: Observation }
 type Action = "enable" | "disable" | "check"
 
-const DAY_SECONDS = 24 * 60 * 60
+// The same limits the server applies to a saved result.
+const RESULT_SECONDS = 48 * 60 * 60
+const PUBLICATION_SECONDS = 72 * 60 * 60
 
 // The server rechecks saved results on GET. A one-time result lives only in this
 // tab, so the browser has to retire it even if the user leaves the tab open.
 function oneTimeLifetimeSeconds(check: Observation): number {
-  if (check.package_lists_status !== "fresh") return DAY_SECONDS
+  if (check.package_lists_status !== "fresh") return RESULT_SECONDS
 
-  // A fresh result expires at the earlier of the 24-hour limit and APT's
+  // A fresh result also ends when its lists turn old or reach APT's
   // Valid-Until. Use the server's check time to avoid client clock skew.
-  const remaining = DAY_SECONDS - (check.package_lists_age_seconds ?? 0)
+  const remaining = Math.min(RESULT_SECONDS, PUBLICATION_SECONDS - (check.package_lists_age_seconds ?? 0))
   const deadline = check.package_lists_valid_until
   if (deadline == null) return remaining
 

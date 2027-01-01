@@ -937,10 +937,10 @@ async function verifyVmPackageUpdates() {
   await open("demo-running-vm")
   await waitFor(firewallText("A one-time check"))
   assert.deepEqual(vmWrites, [])
-  vmResult = { os: "ubuntu", checked_at: new Date().toISOString(), package_lists_age_seconds: 90000,
+  vmResult = { os: "ubuntu", checked_at: new Date().toISOString(), package_lists_age_seconds: 270000,
     package_lists_status: "stale", available: null, count: null, security_count: null, packages: [] }
   await click(check)
-  await waitFor(firewallText("at least 24 hours old"))
+  await waitFor(firewallText("at least 72 hours old"))
   assert.ok(!await evaluate(firewallText("OS up to date")))
   assert.equal(vmState.enabled, false)
   for (const [statusCode, hint] of [[422, "Only Debian"], [409, "Check unavailable"], [429, "60 seconds"]]) {
@@ -951,13 +951,13 @@ async function verifyVmPackageUpdates() {
     assert.ok(!await evaluate(firewallText("private fixture error")))
   }
   vmFailure = 0
-  vmResult = { ...vmResult, package_lists_status: "fresh", package_lists_age_seconds: 86399,
+  vmResult = { ...vmResult, package_lists_status: "fresh", package_lists_age_seconds: 259199,
     available: false, count: 0, security_count: 0 }
   await click(check)
   await waitFor(firewallText("OS up to date"))
   await waitFor(firewallText("A one-time check"))
   assert.ok(!await evaluate(firewallText("OS up to date")))
-  // APT's Valid-Until can expire before the 24-hour age limit.
+  // APT's Valid-Until can expire before the 72-hour age limit.
   const now = Math.floor(Date.now() / 1000)
   vmResult = { ...vmResult, checked_at: new Date(now * 1000).toISOString(),
     package_lists_age_seconds: 1200, package_lists_valid_until: now + 1 }

@@ -5,7 +5,7 @@
   },
   "header": {
     "title": "Atualizações LXC: sistema, aplicações e Docker",
-    "description": "Reveja cada alvo de atualização em um só lugar, execute-o de forma independente ou combine alvos selecionados em uma ação em massa controlada."
+    "description": "Reveja cada alvo de atualização em um só lugar, execute-o de forma independente ou combine alvos selecionados em uma ação em massa controlada. Também abrange as atualizações de pacotes de VMs Debian e Ubuntu."
   },
   "intro": {
     "p1": "A aba <strong>Atualizações</strong> separa a detecção de versões da instalação. O registro e o acompanhamento opcional ficam na <link>aba App</link>; os métodos executáveis gerenciam-se aqui.",
@@ -170,6 +170,17 @@
       "<strong>Verificar agora</strong>, ao lado do título da lista, inicia a verificação automática em até um minuto e renova todos os índices de pacotes, seja qual for a idade. Envia as mesmas notificações que a verificação automática, que não repete atualizações já informadas. Depois de uma verificação, o botão volta a ficar disponível 5 minutos depois.",
       "Ao passar o mouse sobre o botão, aparece quando a última verificação terminou e quando a próxima verificação automática está prevista."
     ]
+  },
+  "vm": {
+    "heading": "Atualizações de pacotes de VMs Debian e Ubuntu",
+    "lead": "Para administradores com sessão iniciada, as VMs também têm uma aba <strong>Atualizações</strong>. Ela lista os pacotes pendentes do Debian e do Ubuntu por meio do agente convidado QEMU. O ProxMenux nunca inicia a VM, não renova suas listas de pacotes nem instala nada nela.",
+    "items": [
+      "<strong>Verificar agora</strong> lê os pacotes uma única vez. A VM deve estar em execução neste nó e seu agente deve permitir <code>guest-exec</code>. A mesma VM pode ser verificada novamente após 60 segundos.",
+      "<strong>Verificações agendadas para esta VM</strong> vem desativada por padrão e é configurada em cada VM. Salva o resultado, inclui a VM nos contadores e no filtro <strong>Atualizações</strong> da lista e repete a verificação com o intervalo e o horário de início das verificações de LXC. Ao desativá-la, o resultado salvo é eliminado.",
+      "O resultado salvo é mantido por até 48 horas, mesmo após um snapshot ou uma alteração nas notas da VM. Parar a VM, ou reiniciá-la pelo Proxmox ou pelo ProxMenux, apaga esse resultado até a próxima verificação. Uma reinicialização feita dentro do sistema convidado o mantém até a próxima verificação.",
+      "<strong>Atualizações de pacotes disponíveis para VMs</strong>, no grupo <strong>VM / CT</strong> de cada canal de notificação, vem desativada por padrão. Cada nó envia uma única mensagem com as VMs que têm atualizações novas ou alteradas, sem os nomes dos pacotes. Somente as verificações agendadas a enviam."
+    ],
+    "callout": "A verificação lê as listas que a VM já tem; por isso, a aba indica quando a mais antiga foi publicada. Um aviso aparece quando as listas foram publicadas há 72 horas ou mais, expiraram ou não têm uma data verificável. Se não houver pacotes pendentes nessas listas, a aba não informa que o sistema está atualizado. As versões que já não publicam atualizações, como o Debian 11, sempre mostram o aviso."
   },
   "troubleshooting": {
     "heading": "Situações comuns",

@@ -385,6 +385,11 @@
         "use": "Signed-in administrators only. Get the instance token from the host, then use <code>?key=journal&instance=TOKEN</code> with that token to read the Linux VM journal via QEMU Guest Agent."
       },
       {
+        "endpoint": "/api/qemu/<vmid>/updates",
+        "method": "GET / POST / PUT",
+        "use": "Signed-in administrators only. GET returns <code>instance</code>, whether scheduled checks are enabled and the saved result, without calling the guest agent. POST <code>'{'\"check\":true,\"instance\":\"TOKEN\"'}'</code> checks a running Debian or Ubuntu VM now. PUT <code>'{'\"enabled\":true,\"instance\":\"TOKEN\"'}'</code> or <code>'{'\"enabled\":false'}'</code> turns its scheduled checks on or off."
+      },
+      {
         "endpoint": "/api/lxc/<vmid>/files",
         "method": "GET",
         "use": "Signed-in administrators only. Lists supported files on a running local LXC and returns <code>instance</code>. Use <code>?key=KEY&instance=TOKEN</code> to preview a listed file. Refresh the list after a restart."

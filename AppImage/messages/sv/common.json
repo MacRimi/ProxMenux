@@ -1709,7 +1709,7 @@
       "unsupported": "Endast Debian och Ubuntu stöds.",
       "unavailable": "Kontroll ej tillgänglig. Kontrollera att maskinen körs lokalt och tillåter kommandon från QEMU-gästagenten.",
       "lists": "Äldsta paketlistan publicerades {age}",
-      "stale": "Listorna är minst 24 timmar gamla. Nyare uppdateringar kan saknas.",
+      "stale": "Listorna är minst 72 timmar gamla. Nyare uppdateringar kan saknas.",
       "expired": "Listorna har gått ut. Nyare uppdateringar kan saknas.",
       "unknown": "Det gick inte att verifiera hur aktuella listorna är."
     },

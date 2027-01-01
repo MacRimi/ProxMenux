@@ -1709,7 +1709,7 @@
       "unsupported": "Seuls Debian et Ubuntu sont pris en charge.",
       "unavailable": "Vérification indisponible. Vérifiez que la VM est locale, active et accepte les commandes de l’agent invité QEMU.",
       "lists": "Liste la plus ancienne publiée {age}",
-      "stale": "Les listes ont au moins 24 heures. Des mises à jour récentes peuvent manquer.",
+      "stale": "Les listes ont au moins 72 heures. Des mises à jour récentes peuvent manquer.",
       "expired": "Les listes ont expiré. Des mises à jour récentes peuvent manquer.",
       "unknown": "Impossible de vérifier la fraîcheur des listes."
     },

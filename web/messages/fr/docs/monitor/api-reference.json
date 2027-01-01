@@ -385,6 +385,11 @@
         "use": "Réservé aux administrateurs connectés. Récupérez le jeton d’instance auprès de l’hôte, puis utilisez-le dans <code>?key=journal&instance=TOKEN</code> pour lire le journal de la VM Linux via l’agent invité QEMU."
       },
       {
+        "endpoint": "/api/qemu/<vmid>/updates",
+        "method": "GET / POST / PUT",
+        "use": "Réservé aux administrateurs connectés. GET renvoie <code>instance</code>, l’état d’activation des vérifications planifiées et le résultat enregistré, sans appeler l’agent invité. POST <code>'{'\"check\":true,\"instance\":\"TOKEN\"'}'</code> vérifie immédiatement une VM Debian ou Ubuntu en cours d’exécution. PUT <code>'{'\"enabled\":true,\"instance\":\"TOKEN\"'}'</code> ou <code>'{'\"enabled\":false'}'</code> active ou désactive ses vérifications planifiées."
+      },
+      {
         "endpoint": "/api/lxc/<vmid>/files",
         "method": "GET",
         "use": "Réservé aux administrateurs connectés. Renvoie la liste des fichiers pris en charge dans un LXC local en cours d’exécution ainsi que la valeur de <code>instance</code>. Utilisez <code>?key=KEY&instance=TOKEN</code> pour afficher un aperçu d’un fichier de la liste. Actualisez la liste après un redémarrage."

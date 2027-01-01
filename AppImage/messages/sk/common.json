@@ -1998,7 +1998,7 @@
       "unsupported": "Podporované sú len Debian a Ubuntu.",
       "unavailable": "Kontrola nie je dostupná. Overte, či VM beží na tomto uzle a povoľuje príkazy QEMU Guest Agent.",
       "lists": "Najstarší zoznam bol zverejnený {age}",
-      "stale": "Zoznamy sú staré aspoň 24 hodín. Novšie aktualizácie môžu chýbať.",
+      "stale": "Zoznamy sú staré aspoň 72 hodín. Novšie aktualizácie môžu chýbať.",
       "expired": "Platnosť zoznamov vypršala. Novšie aktualizácie môžu chýbať.",
       "unknown": "Aktuálnosť zoznamov sa nepodarilo overiť."
     },

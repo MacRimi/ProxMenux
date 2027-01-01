@@ -62,7 +62,7 @@
   },
   "drillIn": {
     "heading": "Gastdetaildialog",
-    "intro": "Der Detaildialog zeigt Gastname, VMID, Typ, Zustand und Laufzeit. Seine Navigation passt sich dem Gast an: <strong>Status</strong>, <strong>App</strong> und <strong>Updates</strong> für die LXC-Anwendungsverwaltung, <strong>Mounts</strong> bei vorhandenen LXC-Mountpoints, <strong>Logs</strong> für durch OCI manager Apps installierte Container sowie <strong>Backups</strong> und <strong>Firewall</strong>. Die feste Aktionsleiste hält die Start- und Stoppfunktionen sowie das LXC-Terminal in jeder Registerkarte bereit.",
+    "intro": "Der Detaildialog zeigt Gastname, VMID, Typ, Zustand und Laufzeit. Seine Navigation passt sich dem Gast an: <strong>Status</strong>, <strong>App</strong> und <strong>Updates</strong> für die LXC-Anwendungsverwaltung, <strong>Mounts</strong> bei vorhandenen LXC-Mountpoints, <strong>Logs</strong> für durch OCI manager Apps installierte Container sowie <strong>Backups</strong> und <strong>Firewall</strong>. Die feste Aktionsleiste hält die Start- und Stoppfunktionen sowie das LXC-Terminal in jeder Registerkarte bereit. Angemeldeten Administratoren steht <strong>Updates</strong> auch bei VMs zur Verfügung.",
     "statusTitle": "Tab. 1 — Status",
     "snapshotAge": "Unter Status sehen Sie für jeden Snapshot einer VM oder eines LXC-Containers den Erstellungszeitpunkt und das Alter. Legen Sie unter Einstellungen → Schwellenwerte für den Health-Monitor → Snapshots von VMs und LXC-Containern das Höchstalter in Tagen fest. Der Monitor prüft alle 15 Minuten und meldet jeden zu alten Snapshot einmal. Eine Meldung umfasst bis zu 12 Snapshots. Der Standardwert 0 schaltet die Meldungen aus, ohne Snapshots zu löschen.",
     "statusIntro": "Der Standardreiter zum Prüfen des Gastzustands. Drei Bereiche:",
@@ -83,8 +83,8 @@
     "appLinkLead": "Siehe die",
     "appLinkLabel": "dedizierte App-Seite",
     "appLinkTail": "für zwischengespeicherte Erkennung, kataloggestützte Registrierung, Docker-Weblinks und Versionsdetektoren.",
-    "updatesTitle": "Tab 3 — Updates (nur LXC)",
-    "updatesIntro": "<strong>Betriebssystempakete</strong>, Apps, <strong>Docker Engine</strong> und Docker-Images bleiben getrennte Ziele. Jedes lässt sich einzeln starten oder in einer genau festgelegten Sammelaktion bzw. einem Zeitplan auswählen.",
+    "updatesTitle": "Tab 3 — Updates",
+    "updatesIntro": "<strong>Betriebssystempakete</strong>, Apps, <strong>Docker Engine</strong> und Docker-Images bleiben getrennte Ziele. Jedes lässt sich einzeln starten oder in einer genau festgelegten Sammelaktion bzw. einem Zeitplan auswählen. Bei einer Debian- oder Ubuntu-VM listet der Tab die ausstehenden Pakete auf, die über den QEMU-Gastagenten ausgelesen werden.",
     "updatesLinkLead": "Siehe die",
     "updatesLinkLabel": "dedizierte Updates Seite",
     "updatesLinkTail": "für integrierte und eigene Updater, Neuerstellung von Docker-Containern, Sammelauswahl, Sicherheitsoptionen und Zeitplanung.",
@@ -196,6 +196,11 @@
         "section": "VM-Journal",
         "endpoint": "/api/qemu/<vmid>/journal",
         "source": "Angemeldete Administratoren können auf einer laufenden lokalen Linux-VM (<code>l26</code>) <code>journalctl</code> auswählen. Beim Öffnen des Tabs werden noch keine Protokolle gelesen. Der QEMU-Gastagent muss <code>guest-exec</code> erlauben. Die schreibgeschützte Vorschau zeigt bis zu 200 Einträge (64 KiB) mit Filtern für Dienst und Priorität. Die Aktualisierung alle fünf Sekunden endet beim Pausieren, Ausblenden oder Schließen sowie bei einem Lesefehler. Protokolle können vertrauliche Daten enthalten. Prüfen Sie Downloads vor der Weitergabe. Zeitlich nahe PVE-Aufgaben (VM/LXC) · Bis zu 16 kürzlich abgeschlossene lokale Aufgaben mit derselben VMID. # markiert die nächste sichtbare Journalzeile während der Aufgabe oder bis zu 5 Minuten davor oder danach. Zeitliche Nähe belegt keine Ursache. Uhren können abweichen und VMIDs erneut vergeben werden."
+      },
+      {
+        "section": "Paketupdates von VMs",
+        "endpoint": "/api/qemu/<vmid>/updates",
+        "source": "Nur für angemeldete Administratoren. Beim Öffnen des Tabs wird das gespeicherte Ergebnis gelesen, ohne den Gastagenten aufzurufen. Jetzt prüfen führt <code>apt list --upgradable</code> in einer laufenden Debian- oder Ubuntu-VM über den QEMU-Gastagenten aus, der <code>guest-exec</code> zulassen muss."
       },
       {
         "section": "OCI-Konsolenprotokoll (Registerkarte Logs)",

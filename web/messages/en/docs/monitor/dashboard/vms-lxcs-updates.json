@@ -5,7 +5,7 @@
   },
   "header": {
     "title": "LXC updates: OS, apps and Docker",
-    "description": "Review every update target in one place, run it independently, or combine selected targets in a controlled bulk action."
+    "description": "Review every update target in one place, run it independently, or combine selected targets in a controlled bulk action. It also covers the package updates of Debian and Ubuntu VMs."
   },
   "intro": {
     "p1": "The <strong>Updates</strong> tab separates version detection from the action that installs an update. Registration and optional version tracking live on the <link>App tab</link>; executable update methods live here.",
@@ -170,6 +170,17 @@
       "<strong>Check now</strong>, next to the list title, starts the automatic check within a minute and refreshes every package index whatever its age. It sends the same notifications as the automatic check, which does not repeat updates already reported. After a check, the button is available again 5 minutes later.",
       "Hovering over the button shows when the last check finished and when the next automatic check is due."
     ]
+  },
+  "vm": {
+    "heading": "Package updates of Debian and Ubuntu VMs",
+    "lead": "For signed-in administrators, a VM also has an <strong>Updates</strong> tab. It lists the pending packages of Debian and Ubuntu through the QEMU guest agent. ProxMenux never starts the VM, refreshes its package lists or installs anything in it.",
+    "items": [
+      "<strong>Check updates</strong> reads the packages once. The VM must be running on this node and its agent must allow <code>guest-exec</code>. The same VM can be checked again after 60 seconds.",
+      "<strong>Scheduled VM update checks</strong> is off by default and is set for each VM. It saves the result, includes the VM in the counts and the <strong>Updates</strong> filter of the list, and repeats the check with the interval and start time of the LXC checks. Turning it off deletes the saved result.",
+      "A saved result is kept for up to 48 hours, also after a snapshot or a change in the notes of the VM. Stopping the VM, or restarting it from Proxmox or ProxMenux, clears it until the next check. A restart from inside the guest keeps it until the next check.",
+      "<strong>VM package updates available</strong>, in the <strong>VM / CT</strong> group of each notification channel, is off by default. Each node sends one message with the VMs that have new or changed updates, without the names of the packages. Only scheduled checks send it."
+    ],
+    "callout": "The check reads the lists the VM already has, so the tab says when the oldest one was published. A notice appears when the lists were published 72 hours ago or more, have expired or have no verifiable date. With no pending packages in those lists, the tab does not report the system as up to date. Releases that no longer publish updates, such as Debian 11, always show the notice."
   },
   "troubleshooting": {
     "heading": "Common situations",

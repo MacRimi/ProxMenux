@@ -1,7 +1,9 @@
 """Read Debian and Ubuntu package updates through the QEMU Guest Agent.
 
 A VM identity keeps enrollment valid across restarts. An instance identifies
-one running QEMU process and its configuration. An enrollment generation
+one running QEMU process and its configuration, and guards a live read. A
+session is that process alone: a saved result stays valid when a snapshot or
+the notes change the configuration. An enrollment generation
 changes on each opt-in, so a late reply cannot undo a user's opt-out.
 """
 from __future__ import annotations
@@ -28,6 +30,9 @@ from native_app_discovery import ProbeError, bounded_run
 _CHECK_INTERVAL_SECONDS = 60
 # Longer than the widest check interval, as container checks allow.
 _OBSERVATION_TTL_SECONDS = managed_installs.LXC_UPDATE_STALE_AFTER_SECONDS
+# Age of the publication, not of the guest's last refresh. Debian can go almost
+# two days without publishing security, and a guest refreshes its lists daily.
+_PUBLICATION_STALE_SECONDS = 72 * 60 * 60
 
 # Read only configured APT targets. Unchanged Packages files can be years
 # older than the release that still advertises them. Never source guest files.
@@ -106,7 +111,7 @@ def _freshness(age: int | None, deadline: int | None, now: int) -> str:
         return "unknown"
     if deadline is not None and deadline <= now:
         return "expired"
-    if age >= managed_installs._LXC_CACHE_STALE_THRESHOLD_SEC:
+    if age >= _PUBLICATION_STALE_SECONDS:
         return "stale"
     return "fresh"
 
@@ -168,6 +173,13 @@ def _instance(vmid: int) -> str:
         return vm_journal._instance(vmid)
     except (OSError, ValueError, IndexError):
         raise Unavailable from None
+
+
+def _session(vmid: int) -> str | None:
+    try:
+        return hashlib.sha256(f"{_identity(vmid)}:{vm_journal._process(vmid)}".encode()).hexdigest()
+    except (OSError, ValueError, IndexError, Unavailable):
+        return None
 
 
 class Unsupported(Unavailable):
@@ -251,9 +263,9 @@ def _selection(vmid: int, entries: dict | None = None) -> dict | None:
     return None
 
 
-def _aged(row: dict | None, instance: str | None) -> dict | None:
+def _aged(row: dict | None, session: str | None) -> dict | None:
     """Recheck the cached result at read time without modifying the registry."""
-    if not row or not instance or row.get("instance") != instance:
+    if not row or not session or row.get("session") != session:
         return None
     if type(row.get("observed")) is not int or not isinstance(row.get("update_check"), dict):
         return None
@@ -288,7 +300,7 @@ def status(vmid: int, *, entries: dict | None = None) -> dict:
         instance = None
     row = _selection(vmid, entries)
     return {"vmid": vmid, "instance": instance, "enabled": bool(row),
-            "update_check": _aged(row, instance)}
+            "update_check": _aged(row, _session(vmid) if row and instance else None)}
 
 
 def summaries() -> dict[str, dict | None]:
@@ -356,7 +368,7 @@ def forget(vmid: int) -> threading.Thread:
     return thread
 
 
-def _store_observation(vmid: int, generation: str, instance: str,
+def _store_observation(vmid: int, generation: str, session: str | None,
                        result: dict | None, *, scheduled: bool) -> None:
     """Save a completed check or clear the previous result after a failed read."""
     # The write may wait for the registry lock. Age from the actual read.
@@ -370,7 +382,7 @@ def _store_observation(vmid: int, generation: str, instance: str,
             return current
         return dict(
             current,
-            instance=instance,
+            session=session,
             observed=observed,
             scheduled=scheduled,
             update_check=check,
@@ -409,6 +421,7 @@ def refresh(vmid: int, instance: str, *, selected: str | None = None) -> dict:
     if selected is not None and (not row or row["generation"] != selected):
         raise Unavailable
 
+    session = _session(vmid) if row else None
     with _reserve(vmid):
         result = None
         try:
@@ -416,7 +429,7 @@ def refresh(vmid: int, instance: str, *, selected: str | None = None) -> dict:
             return result
         finally:
             if row:
-                _store_observation(vmid, row["generation"], instance, result, scheduled=selected is not None)
+                _store_observation(vmid, row["generation"], session, result, scheduled=selected is not None)
 
 
 def _refresh_one(entry: tuple[str, dict]) -> str | None:
