@@ -832,17 +832,15 @@ function formatUpdatedAt(language: string, iso?: string) {
   return Number.isNaN(date.getTime()) ? "" : date.toLocaleString(language, { dateStyle: "medium", timeStyle: "short" })
 }
 
-function formatUpdatedShort(iso?: string) {
+// "today, 20:21" on the current day, or the day and month.
+function formatUpdatedShort(language: string, iso?: string) {
   if (!iso) return ""
   const date = new Date(iso)
   if (Number.isNaN(date.getTime())) return ""
-  // Use the browser/OS locale, not the Monitor UI language: an English
-  // interface in Spain keeps the Spanish day/month/year order.
-  const locale = typeof navigator !== "undefined" ? navigator.language : undefined
-  return date.toLocaleString(locale, {
-    year: "2-digit", month: "2-digit", day: "2-digit",
-    hour: "2-digit", minute: "2-digit", hourCycle: "h23",
-  })
+  const day = date.toDateString() === new Date().toDateString()
+    ? new Intl.RelativeTimeFormat(language, { numeric: "auto" }).format(0, "day")
+    : date.toLocaleDateString(language, { day: "numeric", month: "short" })
+  return `${day}, ${date.toLocaleTimeString(language, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}`
 }
 
 // Where an item comes from, beside its name: the logo of Community Scripts,
@@ -1729,7 +1727,7 @@ function Tile({ icon, label, hint, onClick, disabled, className = "", size = "md
       <CategoryTile category={icon} size={size} />
       <span className="grid min-w-0">
         <b className="font-semibold max-sm:line-clamp-2 max-sm:break-words sm:truncate">{label}</b>
-        {hint && <span className="flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">{hint}</span>}
+        {hint && <span className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-sm text-muted-foreground">{hint}</span>}
       </span>
     </button>
   )
@@ -2262,19 +2260,21 @@ export function CatalogTab() {
     : view?.type === "later" ? queue?.entries.length ?? 0
     : sectionView ? sectionView.own.length + sectionView.external.length : listed.length
   const updatedLabel = formatUpdatedAt(language, updatedAt)
-  const updatedShort = formatUpdatedShort(updatedAt)
-  const updatedPillText = updatedShort ? t("catalog.updatedAt", { date: updatedShort }) : t("catalog.neverUpdated")
-  const updatedPillClass = `inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${
-    refreshFailed ? "border-red-500/30 bg-red-500/10 text-red-500"
-      : updatedShort ? "border-green-500/30 bg-green-500/10 text-green-500"
-      : "border-border text-muted-foreground"
-  }`
   const refreshTooltip = refreshing ? t("catalog.refreshing")
     : refreshFailed ? (updatedLabel
       ? `${t("catalog.lastUpdated", { date: updatedLabel })} · ${t("catalog.refreshFailedShort")}`
       : t("catalog.refreshFailedShort"))
     : updatedLabel ? t("catalog.lastUpdated", { date: updatedLabel })
     : t("catalog.neverUpdated")
+  const updatedShort = formatUpdatedShort(language, updatedAt)
+  const updatedMark = (
+    <span title={refreshTooltip} className={`inline-flex items-center gap-1.5 whitespace-nowrap text-sm tabular-nums ${refreshFailed ? "text-red-500" : "text-muted-foreground"}`}>
+      <span aria-hidden="true" className={`h-2 w-2 flex-shrink-0 rounded-full ${
+        refreshFailed ? "bg-red-500" : updatedShort ? "bg-green-500" : "bg-muted-foreground"}`} />
+      {updatedShort || t("catalog.neverUpdated")}
+      {refreshFailed && <span className="sr-only">{t("catalog.refreshFailedShort")}</span>}
+    </span>
+  )
 
   // PBS only lists scripts. Closing the OCI terminal enables a fresh check,
   // including when installation failed or was cancelled.
@@ -2404,8 +2404,8 @@ export function CatalogTab() {
               {newDays > 0 && (
                 <Tile className="h-full" icon="__new" label={t("catalog.newApps", { days: newDays })}
                   hint={<>
-                    <span>{newApps.length ? t("catalog.itemsCount", { count: newApps.length }) : t("catalog.noNewApps")}</span>
-                    <span className={updatedPillClass} title={refreshTooltip}>{updatedPillText}</span>
+                    {newApps.length > 0 && <span>{t("catalog.itemsCount", { count: newApps.length })}</span>}
+                    {updatedMark}
                   </>}
                   onClick={() => setView({ type: "new" })} />
               )}
@@ -2468,9 +2468,7 @@ export function CatalogTab() {
             <CategoryTile category={viewIcon} size="sm" />
             <h2 className="m-0 text-lg font-semibold">{viewTitle}</h2>
             <span className="text-sm text-muted-foreground tabular-nums">{t("catalog.itemsCount", { count: viewCount })}</span>
-            {view.type === "new" && (
-              <span className={updatedPillClass} title={refreshTooltip}>{updatedPillText}</span>
-            )}
+            {view.type === "new" && updatedMark}
             {view.type === "collection" && queue && (
               <QueueCollection key={view.id} items={listed} queue={queue} onAdded={() => setView({ type: "later" })} />
             )}
