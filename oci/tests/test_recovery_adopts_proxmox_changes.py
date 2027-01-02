@@ -65,7 +65,7 @@ class RecoveryFollowsTheContainer(unittest.TestCase):
 
     def test_a_data_volume_removed_after_the_restore_still_stops_it_and_says_which(self):
         removed = b"".join(line for line in MOVED.splitlines(keepends=True) if not line.startswith(b"mp0"))
-        with self.assertRaisesRegex(ValueError, "recovery is not confirmed: .*mp0"):
+        with self.assertRaisesRegex(ValueError, "(?s)recovery is not confirmed: .*mp0"):
             restored(state(), removed)
 
     def test_a_member_of_a_stack_is_left_to_its_stack(self):

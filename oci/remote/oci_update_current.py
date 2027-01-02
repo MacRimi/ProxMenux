@@ -507,7 +507,13 @@ def update(vmid, acknowledge_external_data=False, proposal=None, keep_backup=Non
             # changed under it.
             record, config = adopt_proxmox_changes(record, config, vmid)
         desired = transaction.candidate_contract(record, operation, proposal)
-        changes = transaction.external_changes(record, config)
+        try:
+            changes = transaction.external_changes(record, config)
+        except transaction.UnsupportedSettings:
+            if operation != 'recreate':
+                raise
+            # Modify takes them, or says why it cannot, when it opens.
+            raise ValueError(translate('The instance changed while it was being edited; open Modify again')) from None
         route, resource_changes = in_place_changes(record, desired, config, operation)
         # CPU/RAM edits retain the installed image and all unrelated native
         # settings. They do not implicitly update the application or depend

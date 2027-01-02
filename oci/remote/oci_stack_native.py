@@ -308,6 +308,8 @@ class NativeAdapter:
                 if instances.identity(config) != record['installation_id']:
                     raise ValueError(translate('The identity of a member was replaced'))
                 if compare and not state.get('replacement_intent') and not self.as_recorded(vmid, record, config, state):
+                    if not state.get('stop_intent'):
+                        member_tx.refuse_locked(vmid)
                     changed = instances.changed_settings(record, config, ignore_tags=True)
                     raise ValueError('%s (CT %s: %s)' % (translate('A member configuration changed during the preparation'),
                                                         vmid, ', '.join(changed) or 'description'))

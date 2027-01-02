@@ -21,6 +21,7 @@ from allocate_private_network import private_networks
 import oci_image_cache as image_cache
 import oci_work_backup as work_backup
 import oci_instances as instances
+import oci_mount_lock
 import oci_operation_notice
 import oci_compose_jobs as compose_jobs
 import oci_stack_public_routes as public_routes
@@ -848,7 +849,7 @@ def _blocked(member, config):
     if settings.get('protection') == '1':
         return (f"{translate('The container is protected in Proxmox; turn off its protection in Options to remove the application:')} "
                 f"CT {member}")
-    if settings.get('lock'):
+    if settings.get('lock') and not oci_mount_lock.clear_stale(member, instances.command):
         return (f"{translate('The container is locked in Proxmox; wait for that task to finish, or unlock it if no task is running, to remove the application:')} "
                 f"CT {member} (lock: {settings['lock']})")
     return None

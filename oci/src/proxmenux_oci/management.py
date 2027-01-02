@@ -27,6 +27,8 @@ class CancelledOperation:
 
 
 CANCELLED = CancelledOperation()
+# One directory per running container.
+LXC_CGROUPS = Path('/sys/fs/cgroup/lxc')
 
 
 def public_row(record, decision):
@@ -316,7 +318,8 @@ def _run_lifecycle(command, title):
     return returncode == 0
 
 
-def carry_records(project, mount_stopped=True, vmids=None, verify=False, shown=False, heading=None, message=None):
+def carry_records(project, mount_stopped=True, vmids=None, verify=False, shown=False, heading=None, message=None,
+                  note=None):
     """Leave inside each container the copy of its record that a restore on
     another host needs. It is refreshed after every operation. Returns what
     was found for each container. Every installed application is looked at,
@@ -327,6 +330,8 @@ def carry_records(project, mount_stopped=True, vmids=None, verify=False, shown=F
         if heading:
             console.show_logo()
             console.msg_title(heading)
+        if note:
+            console.msg_note(note)
         console.msg_info(message or translate('Updating the copy of the record...'))
     try:
         import oci_carried_record
@@ -937,6 +942,11 @@ def manage_instance(project, ui, row, action=None, lifecycle_args=(), heading=No
     `lifecycle_args` are passed to the program that performs it. A `heading`
     shows the check of the container on screen, as one of several updates."""
     shown = {'shown': True, 'heading': heading, 'message': translate('Checking the container...')} if heading else {}
+    if not getattr(ui, 'unattended', False) and not (LXC_CGROUPS / str(row['vmid'])).is_dir():
+        # Its disks are mounted to be read.
+        shown = {'shown': True, 'heading': heading or translate('OCI management'),
+                 'message': translate('Checking the container...'),
+                 'note': translate('After an unclean shutdown, each of its disks can take about a minute.')}
     # A container that came back from another node or from an older backup
     # carries the record that describes it; the one of this host is not used.
     checked = carry_records(project, vmids=[row['vmid']], verify=True, **shown).get(row['vmid'])
@@ -1029,7 +1039,7 @@ def manage_instance(project, ui, row, action=None, lifecycle_args=(), heading=No
             current_config = _selected_configuration(row['vmid'])
             adoption = reconcile.propose(record, current_config)
         except (OSError, ValueError, RuntimeError) as error:
-            ui.message(str(error), translate('Review external OCI changes'))
+            ui.message(str(error), translate('OCI management'))
             return False
         if adoption:
             summary = '\n'.join(adoption['details'])

@@ -96,7 +96,8 @@ def rebuild(root, vmid, same_gpu=False):
         if not plan['required']:
             return False
         raise ValueError(translate('Stop the container before the NVIDIA refresh'))
-    instances.command('pct', 'mount', str(vmid))
+    if not oci_mount_lock.mount(vmid, instances.command):
+        raise ValueError(f"{translate('Could not mount the container filesystem:')} CT {vmid}")
     try:
         candidate = prepare(Path(f'/var/lib/lxc/{vmid}/rootfs'), plan)
     finally:
@@ -139,11 +140,12 @@ def refresh(root, vmid, apply=False):
             return
         if instances.command('pct', 'status', str(vmid)).strip() != b'status: stopped':
             raise ValueError(translate('Stop the container before the NVIDIA refresh'))
-        instances.write(journal, {'phase': 'preparing', 'record': record,
-                                  'inventory': plan['inventory']})
         msg_info(translate('Refreshing the NVIDIA runtime...'))
-        instances.command('pct', 'mount', str(vmid))
+        if not oci_mount_lock.mount(vmid, instances.command):
+            raise ValueError(f"{translate('Could not mount the container filesystem:')} CT {vmid}")
         try:
+            instances.write(journal, {'phase': 'preparing', 'record': record,
+                                      'inventory': plan['inventory']})
             candidate = prepare(Path(f'/var/lib/lxc/{vmid}/rootfs'), plan)
         finally:
             oci_mount_lock.release(vmid, instances.command)

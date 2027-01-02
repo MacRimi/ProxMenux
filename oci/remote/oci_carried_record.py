@@ -66,7 +66,7 @@ TASK_TOLERANCE = 2
 
 
 def _run(*args):
-    return subprocess.run(args, capture_output=True, text=True, timeout=120, check=False)
+    return subprocess.run(args, capture_output=True, text=True, timeout=oci_mount_lock.timeout(args, 120), check=False)
 
 
 def running_pid(vmid):
@@ -92,7 +92,7 @@ def container_root(vmid, mount_stopped=True):
     if pid:
         yield Path(f'/proc/{pid}/root')
         return
-    if not mount_stopped or _host_directory_missing(vmid) or _run('pct', 'mount', str(int(vmid))).returncode != 0:
+    if not mount_stopped or _host_directory_missing(vmid) or not oci_mount_lock.mount(vmid, _run):
         yield None
         return
     try:
@@ -490,6 +490,7 @@ def carry(root, vmid, mount_stopped=True, verify=False, adopted=False):
     if record.get('status') != 'installed' or record.get('pending_transaction') \
             or record.get('pending_stack_transaction'):
         return 'skipped'
+    oci_mount_lock.clear_stale(vmid, _run)
     config = configuration(root, vmid, verify)
     if config is None or instances.identity(config.encode()) != record['installation_id']:
         return 'skipped'
@@ -592,7 +593,7 @@ def carry_backup(root, vmid, original_record, validated_config_text):
 
     checked_stopped()
     config = checked_configuration()
-    if _host_directory_missing(vmid) or _run('pct', 'mount', str(int(vmid))).returncode:
+    if _host_directory_missing(vmid) or not oci_mount_lock.mount(vmid, _run):
         raise ValueError(failure)
     try:
         checked_stopped()

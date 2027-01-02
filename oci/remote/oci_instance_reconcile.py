@@ -146,7 +146,10 @@ def adopt_nvidia(deployment, before, now):
     inventory = nvidia.host_inventory(any(map(nvidia.CARD.fullmatch, new)))['devices']
     unknown = sorted(key for path, key in new.items() if path not in (inventory or old))
     if unknown:
-        raise ValueError(f"{translate('These manual changes cannot be adopted safely:')} {', '.join(unknown)}")
+        raise ValueError(translate('This host does not have these NVIDIA devices, added to the container in Proxmox: '
+                                   '{devices}. Remove them from the container and try again; nothing was changed.')
+                         .format(devices=', '.join(f'{key} ({path})' for path, key in sorted(new.items())
+                                                   if key in unknown)))
     cards = {path for path in inventory if nvidia.CARD.fullmatch(path)}
     left = cards & new.keys()
     device = next(item for item in deployment['devices'] if item.get('kind') == 'nvidia-runtime')
@@ -381,7 +384,9 @@ def pending_changes(vmid):
 def refuse_pending(vmid):
     """Proxmox applies what waits for a restart when the container starts
     again: taken before, the new container would get what the running one
-    does not have yet. Nothing is stopped or changed."""
+    does not have yet. Nothing is stopped or changed. A locked container is
+    refused here too."""
+    transaction.refuse_locked(vmid)
     pending = pending_changes(vmid)
     if pending:
         raise ValueError(translate('These settings were changed in Proxmox and wait for the container to restart: '
@@ -405,9 +410,9 @@ def propose(record, config, member=False):
     before, current = transaction.settings(record['observed']['config'].encode()), transaction.settings(config)
     changed = sorted(key for key in before.keys() | current.keys() if before.get(key) != current.get(key))
     # Notes do not describe a mount, device or runtime setting. The OCI marker
-    # was checked above, so a presentation-only change needs no adoption.
-    if 'description' in changed:
-        changed.remove('description')
+    # was checked above, so a presentation-only change needs no adoption. Nor
+    # is a lock a setting: one on the container was refused above.
+    changed = [key for key in changed if key not in ('description', 'lock')]
     # The NVIDIA nodes of an application with that runtime are one device.
     nvidia_before, nvidia_now = nvidia_lines(before), nvidia_lines(current)
     nvidia_changed = nvidia_before != nvidia_now and accelerators.nvidia.enabled(record['deployment'])
@@ -443,7 +448,7 @@ def propose(record, config, member=False):
                    and key not in transaction.ADOPTABLE and not transaction.kept_as_is(key)]
     transaction.refuse_container_idmap(unsupported)
     if unsupported:
-        raise ValueError(f"{translate('These manual changes cannot be adopted safely:')} {', '.join(unsupported)}")
+        transaction.refuse_unsupported(record.get('vmid'), unsupported, before, current)
     if not member and not (new_keys or storage or detached or unused or custom_changed or environment is not None
                            or nvidia_changed or {'net0', 'hostname', 'entrypoint'} & set(changed)):
         return None

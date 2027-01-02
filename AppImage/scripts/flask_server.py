@@ -16834,7 +16834,10 @@ def api_lxc_oci_update_protection(vmid):
         result = subprocess.run(
             [sys.executable, script, 'set', str(vmid), 'on' if data['blocked'] else 'off',
              '--installation-id', data['installation_id'], '--expected', 'on' if data['expected_blocked'] else 'off'],
-            capture_output=True, text=True, timeout=60,
+            # A stopped container is mounted to be read, which can take about a
+            # minute per disk after an unclean shutdown; killed meanwhile, it
+            # would stay mounted and locked.
+            capture_output=True, text=True, timeout=1860,
             env={k: v for k, v in os.environ.items() if k not in ('PYTHONPATH', 'LD_LIBRARY_PATH')})
         if result.returncode == 3:
             return jsonify({'error': 'busy'}), 409

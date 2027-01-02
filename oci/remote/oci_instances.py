@@ -152,13 +152,17 @@ def watchdog_start(vmids, now=None):
 def await_watchdog_start(vmids, timeout=None):
     """Called under the registry lock, before an operation reads or changes
     `vmids`: no new start of the watchdog begins while it is held, and one
-    already running is waited for. StartRunning when it does not end in time."""
+    already running is waited for. StartRunning when it does not end in time.
+    A lock left by an interrupted `pct mount` is removed."""
     deadline = time.monotonic() + (OPERATION_WAIT if timeout is None else timeout)
     while (vmid := watchdog_start(vmids)) is not None:
         if time.monotonic() >= deadline:
             raise StartRunning(translate('The watchdog is starting CT {vmid} again. Wait for it to finish and try again.')
                                .format(vmid=vmid))
         time.sleep(1)
+    import oci_mount_lock
+    for vmid in vmids:
+        oci_mount_lock.clear_stale(vmid, command)
 
 
 def busy_reason(error, default):

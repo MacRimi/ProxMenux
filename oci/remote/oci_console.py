@@ -86,7 +86,7 @@ LOGROTATE_POLICY = """/var/log/proxmenux/oci/*.console.log {
 
 
 def _run(*args: str) -> subprocess.CompletedProcess:
-    return subprocess.run(args, capture_output=True, text=True, timeout=60)
+    return subprocess.run(args, capture_output=True, text=True, timeout=oci_mount_lock.timeout(args, 60))
 
 
 def _running_pid(vmid: int) -> str | None:
@@ -107,8 +107,7 @@ def _rootfs(vmid: int):
     if pid:
         yield Path(f'/proc/{pid}/root')
         return
-    mounted = _run('pct', 'mount', str(vmid))
-    if mounted.returncode != 0:
+    if not oci_mount_lock.mount(vmid, _run):
         yield None
         return
     try:

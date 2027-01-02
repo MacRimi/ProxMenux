@@ -1442,6 +1442,42 @@ def follows_image(record, command):
                                             record.get('observed', {}).get('archive_path'))
 
 
+def refuse_locked(vmid):
+    """A lock is no setting: another operation holds the container, or its
+    disks are mounted on the host. Nothing is stopped or changed."""
+    lock = oci_mount_lock.lock_of(vmid) if vmid is not None else None
+    if not lock or oci_mount_lock.clear_stale(vmid, instances.command):
+        return
+    if lock == 'mounted' and not lock_holder_alive(vmid):
+        raise ValueError(translate('The disks of CT {vmid} are mounted on the host, and Proxmox keeps the container '
+                                   'locked meanwhile. When nothing uses them, unmount them with this command on the '
+                                   'host and try again: pct unmount {vmid}. Nothing was changed.').format(vmid=vmid))
+    raise ValueError(translate('CT {vmid} is locked in Proxmox by another task ({lock}). Wait for it to finish and try '
+                               'again. If no task is running, unlock it with this command on the host: '
+                               'pct unlock {vmid}. Nothing was changed.').format(vmid=vmid, lock=lock))
+
+
+def _shown_value(key, value):
+    if value is None:
+        return translate('(not set)')
+    if 'environment' in key or key == 'env':
+        return '***'
+    return value if len(value) <= 100 else value[:97] + '...'
+
+
+class UnsupportedSettings(ValueError):
+    """Settings changed in Proxmox that the new container cannot keep."""
+
+
+def refuse_unsupported(vmid, keys, before, current):
+    """Says which settings the application cannot keep, and what each one was."""
+    lines = [f'  {key}: {_shown_value(key, before.get(key))} → {_shown_value(key, current.get(key))}' for key in keys]
+    raise UnsupportedSettings('\n'.join([
+        translate('These settings of CT {vmid} were changed in Proxmox and the application cannot keep them '
+                  '(before → now):').format(vmid=vmid), *lines,
+        translate('Put them back as they were in Proxmox and try again. Nothing was changed.')]))
+
+
 def external_changes(record, config, adopt=True):
     """Settings changed in Proxmox since the last operation, as deployment
     values. Any change the new container cannot keep is refused."""
@@ -1459,6 +1495,10 @@ def external_changes(record, config, adopt=True):
             and instances.identity(record['observed']['config'].encode()) == record['installation_id']
             and instances.identity(config) == record['installation_id']):
         changed.remove('description')
+    if 'lock' in changed:
+        if 'lock' in now:
+            refuse_locked(record.get('vmid'))
+        changed.remove('lock')
     cores_key = 'cpulimit' if 'cpulimit' in before and 'cores' not in before else 'cores'
     values = {}
     # The network line stays as the user left it: a stack carries it over as
@@ -1489,8 +1529,7 @@ def external_changes(record, config, adopt=True):
                and not (key in LXC_OVERRIDES and key not in now)]
     refuse_container_idmap(refused)
     if refused:
-        raise ValueError(f"{translate('The container was changed outside ProxMenux and an update would discard those changes:')} "
-                         f"{', '.join(refused)}")
+        refuse_unsupported(record.get('vmid'), refused, before, now)
     return values
 
 
@@ -2688,7 +2727,8 @@ def owned(vmid, marker):
 
 # The Proxmox locks each step can leave on a guest when it is killed.
 STEP_LOCKS = {
-    'backing-up': {'backup'},
+    # The copy of the record is written in the mounted container before.
+    'backing-up': {'backup', 'mounted'},
     'removing-snapshots': {'snapshot-delete'},
     'parking-data': {'disk'},
     'data-parked': {'mounted'},

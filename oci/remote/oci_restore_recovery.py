@@ -330,6 +330,7 @@ def examine(entry):
     """Read the copy a container carries and check it against its configuration."""
     vmid = entry['vmid']
     result = dict(entry, copy=None, config=None, problem=None, unrecoverable=False, trusted=False, refused=None)
+    carried.oci_mount_lock.clear_stale(vmid, run)
     done = run('pct', 'config', str(vmid))
     if done.returncode != 0 or instances.identity(done.stdout.encode()) != entry['installation_id']:
         result['problem'] = translate('its configuration could not be read')

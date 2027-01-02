@@ -194,7 +194,7 @@ class TakenOut(unittest.TestCase):
                 reconcile.propose(self.saved, self.base + text.encode())
 
     def test_a_node_the_host_does_not_have_is_refused(self):
-        with self.assertRaisesRegex(ValueError, 'cannot be adopted safely: dev5'):
+        with self.assertRaisesRegex(ValueError, r'does not have these NVIDIA devices.*: dev5 \(/dev/nvidia7\)'):
             reconcile.propose(self.saved, self.base + (lines(0, 1) + 'dev5: /dev/nvidia7\n').encode())
 
     def test_a_host_without_another_card_gives_the_one_it_has(self):

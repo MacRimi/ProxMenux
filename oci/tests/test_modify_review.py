@@ -168,7 +168,7 @@ class DetachedPreflightTests(unittest.TestCase):
 
     def test_unrecorded_detached_disks_are_not_adopted_silently(self):
         saved,config=installation()
-        with self.assertRaisesRegex(ValueError,'disks do not match|discard those changes'):
+        with self.assertRaisesRegex(ValueError,'disks do not match|application cannot keep them'):
             transaction.preflight(saved,copy.deepcopy(saved),config+b'unused0: local-zfs:subvol-115-disk-1\n')
 
     def test_invalid_duplicate_or_mounted_unused_disks_are_rejected(self):
