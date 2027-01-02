@@ -369,7 +369,7 @@ VALKEY_INSTANCE=$(oci_native_instance "$VALKEY_ID")
 
 DB_PASSWORD=$(openssl rand -hex 24)
 if [[ $MEDIA_MODE == host-bind ]]; then
-  install -d -m 0750 -o 100000 -g 100000 "$MEDIA_ROOT"
+  oci_application_directory "$MEDIA_ROOT" 100000 100000 0750
   SERVER_MEDIA_MOUNT="${MEDIA_ROOT},mp=/data,backup=0"
 else
   SERVER_MEDIA_MOUNT="${MEDIA_STORAGE}:${MEDIA_SIZE},mp=/data,backup=1"

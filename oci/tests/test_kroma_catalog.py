@@ -76,6 +76,14 @@ class KromaCatalogTests(unittest.TestCase):
         self.assertEqual(set(volumes), {'/data', '/media'})
         self.assertTrue(volumes['/data']['required'])
 
+    def test_asks_where_to_keep_each_volume(self):
+        """The torrents are kept in /data, so it is as large as /media."""
+        for volume in self.template['container_contract']['volumes']:
+            self.assertEqual(volume['installation_choice'], ['managed-volume', 'host-bind'])
+            self.assertEqual(volume['managed_volume']['default_size_gb'], 32)
+        self.assertEqual({v['container_path']: v['default'] for v in self.template['container_contract']['volumes']},
+                         {'/data': 'managed-volume', '/media': 'host-bind'})
+
 
 if __name__ == '__main__':
     unittest.main()

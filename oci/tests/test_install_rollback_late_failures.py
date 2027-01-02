@@ -216,8 +216,8 @@ echo "COUNTS=${{#CREATED_HOST_DIRECTORIES[@]}}${{#ACL_SNAPSHOTS[@]}}${{#ZFS_ACL_
         self.assertLess(grant.index("snapshot_access_rules"), grant.index("zfs set acltype=posixacl"))
         self.assertLess(grant.index("note_zfs_acl_setting"), grant.index("zfs set acltype=posixacl"))
         self.assertLess(grant.index("snapshot_access_rules"), grant.index("setfacl -R"))
-        created = INSTALLER.index('install -d -m 0775 -o "$MOUNT_BIND_UID"')
-        self.assertIn('note_created_directories "$SOURCE"', INSTALLER[created - 120:created])
+        created = INSTALLER.index('oci_create_directory "$SOURCE" "$MOUNT_BIND_UID"')
+        self.assertIn('note_created_directories "$SOURCE"', INSTALLER[created - 220:created])
 
 
 @unittest.skipUnless(shutil.which("bash"), "needs bash")

@@ -348,7 +348,9 @@ DATABASE_INSTANCE=$(oci_native_instance "$DATABASE_ID")
 DB_PASSWORD=$(openssl rand -hex 24)
 ADMIN_PASSWORD=$(openssl rand -hex 16)
 if [[ $APPLICATION_MODE == host-bind ]]; then
-  install -d -m 0750 -o 100000 -g 100000 "$APPLICATION_ROOT"
+  # Its first start gives every file to the web server.
+  oci_create_directory "$APPLICATION_ROOT" 100000 100000 0750 \
+    || die "$(translate "This application needs a directory whose files can change owner, and this network share does not allow it. Choose a container volume or a folder on a disk of the host:") $APPLICATION_ROOT"
   APPLICATION_MOUNT="${APPLICATION_ROOT},mp=/var/www/html,backup=0"
 else
   APPLICATION_MOUNT="${APPLICATION_STORAGE}:${APPLICATION_SIZE},mp=/var/www/html,backup=1"

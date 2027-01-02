@@ -194,6 +194,35 @@ oci_create_container() {
   return "$status"
 }
 
+# Creates a host directory and gives it to the application. A share of a NAS
+# can keep an owner of its own: the directory stays as the share made it, and
+# 3 is returned. Arguments: PATH UID GID MODE.
+oci_create_directory() {
+  local path=$1 owner=$2:$3 mode=$4
+  mkdir -p -- "$path" 2>>"${OCI_LOG:-/dev/null}" \
+    || die "$(translate "Could not create the host directory:") $path"
+  if chown -- "$owner" "$path" 2>>"${OCI_LOG:-/dev/null}" \
+    && [[ $(stat -L -c %u:%g -- "$path") == "$owner" ]]; then
+    chmod -- "$mode" "$path" || die "$(translate "Could not create the host directory:") $path"
+    return 0
+  fi
+  oci_log "The share keeps its own owner: $path ($(stat -L -c '%u:%g %a' -- "$path"))"
+  return 3
+}
+
+# The same, with a warning when the application cannot write to it as a
+# directory of the share.
+oci_application_directory() {
+  local warning
+  oci_create_directory "$@" && return 0
+  if warning=$(python3 "${SCRIPT_DIR}/oci_host_mounts.py" unwritable "$1" "" "$2" "$3" \
+    2>>"${OCI_LOG:-/dev/null}"); then
+    oci_log "$warning"
+    msg_warn "$warning"
+  fi
+  return 0
+}
+
 # The extra paths the user added to the application container of a
 # multi-container application, from `.extra_mounts` of the deployment.
 # Argument: VMID. A path on the host is created for the root of the container.
@@ -212,7 +241,11 @@ oci_apply_extra_mounts() {
     elif [[ $type == host-bind ]]; then
       [[ $source == /* && $source != *","* ]] || die "$(translate "Invalid host path:") $source"
       if [[ ! -e $source ]]; then
-        install -d -m 0775 -o 100000 -g 100000 "$source"
+        if [[ $read_only == true ]]; then
+          oci_create_directory "$source" 100000 100000 0775 || true
+        else
+          oci_application_directory "$source" 100000 100000 0775
+        fi
         oci_log "Shared directory created: $source (uid=100000 gid=100000)"
       fi
       [[ -d $source ]] || die "$(translate "The host bind source is not a regular file or directory:") $source"

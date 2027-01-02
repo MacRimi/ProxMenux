@@ -241,7 +241,7 @@ class FailureUndoneTests(unittest.TestCase):
                              add_mounts=[volume(path='/data'),
                                          {'type': 'host-bind', 'container_path': '/media', 'source': str(source),
                                           'read_only': False}])
-            with patch.object(stack_modify.os, 'chown'):
+            with patch.object(stack_modify.host_mounts, 'give', return_value=True):
                 warn, error = self.modify(pct, wanted, self.failing(130, 129))
             # The directory this run created is gone with it.
             self.assertFalse((Path(folder) / 'new').exists())

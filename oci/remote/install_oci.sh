@@ -3013,10 +3013,12 @@ while IFS=$'\t' read -r TYPE TARGET SOURCE SIZE BACKUP READ_ONLY CREATE_IF_MISSI
       REFUSAL=$(python3 "${SCRIPT_DIR}/oci_host_mounts.py" refuse-unmounted "$SOURCE" 2>&1) \
         || die "${REFUSAL:-$(translate "Could not check the host directory:") $SOURCE}"
       note_created_directories "$SOURCE"
-      install -d -m 0775 -o "$MOUNT_BIND_UID" -g "$MOUNT_BIND_GID" "$SOURCE"
-      CREATED_HOST_SOURCES+=("$SOURCE")
-      SOURCE_CREATED=1
-      oci_log "Shared directory created: $SOURCE (uid=$MOUNT_BIND_UID gid=$MOUNT_BIND_GID)"
+      # One that keeps the owner of its share is treated as an existing one.
+      if oci_create_directory "$SOURCE" "$MOUNT_BIND_UID" "$MOUNT_BIND_GID" 0775; then
+        CREATED_HOST_SOURCES+=("$SOURCE")
+        SOURCE_CREATED=1
+        oci_log "Shared directory created: $SOURCE (uid=$MOUNT_BIND_UID gid=$MOUNT_BIND_GID)"
+      fi
       MOUNT_NOTES+=("$(translate "Shared directory created:") $SOURCE")
     fi
     [[ -e $SOURCE ]] || die "$(translate "The host bind source does not exist:") $SOURCE"

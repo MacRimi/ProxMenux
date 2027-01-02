@@ -714,8 +714,8 @@ def attach_mounts(service, temporary):
                         raise RuntimeError(translate('Invalid shared path'))
                     owner = (*shared_owner, owner[2])
                 source.mkdir(parents=True)
-                os.chown(source,*owner[:2])
-                source.chmod(owner[2])
+                if not oci_host_mounts.give(source, *owner) and not mount.get('read_only'):
+                    warn_unwritable(service, mount, imported_owner)
             elif source.is_dir() and not mount.get('read_only'):
                 warn_unwritable(service, mount, imported_owner)
             if not source.is_dir():

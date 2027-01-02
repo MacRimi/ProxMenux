@@ -360,7 +360,7 @@ if [[ $TRANSFER_MODE == host-bind ]]; then
     if [[ -e $path ]]; then
       [[ -d $path ]] || die "$(translate "The shared path exists but is not a directory:") $path"
     else
-      install -d -m 0770 -o 101000 -g 101000 "$path"
+      oci_application_directory "$path" 101000 101000 0770
     fi
   done
   CONSUME_MOUNT="${TRANSFER_ROOT}/consume,mp=/usr/src/paperless/consume,backup=0"

@@ -19,6 +19,7 @@
       "The assigned GPU is used when a screen cannot play the original file. Video encoder, in Server > Transcoding, lists the encoders KROMA can use. On ARM hosts only the Raspberry Pi 4 has one, up to 1080p; on the others these conversions run on the CPU.",
       "Stable is the last finished release. Canary changes several times a day and already supports AMD GPUs. An installation on Canary cannot go back to Stable until Stable reaches the same version, because its database is newer.",
       "Read access to /media is enough to play. Modules that save downloads there also need write access.",
+      "Torrents are downloaded and shared from /data, besides the copy saved in /media: give it room for them. Keep /data in a container volume or in a folder on a disk of the host: it also holds the KROMA database. A network share (NFS or SMB) is fine for /media, but in /data it can stop modules such as downloads from working.",
       "Official KROMA screenshots: https://github.com/kromatv/kroma. The films shown are by Blender Studio, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Original images, unchanged."
     ]
   }

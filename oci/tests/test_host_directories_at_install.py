@@ -110,7 +110,7 @@ class HostFactsTests(unittest.TestCase):
 
     def test_the_installer_checks_before_it_creates_a_host_directory(self):
         source = INSTALLER.read_text()
-        create = source.index('install -d -m 0775 -o "$MOUNT_BIND_UID" -g "$MOUNT_BIND_GID" "$SOURCE"')
+        create = source.index('oci_create_directory "$SOURCE" "$MOUNT_BIND_UID" "$MOUNT_BIND_GID" 0775')
         check = source.index('oci_host_mounts.py" refuse-unmounted "$SOURCE"')
         self.assertLess(create - check, 300)
         self.assertGreater(create, check)
@@ -601,7 +601,7 @@ printf 'failed=%s prepared=%s\n' "$failed" "$volumes_prepared"
 
     def test_the_mount_loop_records_the_directories_it_creates(self):
         source = INSTALLER.read_text()
-        create = source.index('install -d -m 0775 -o "$MOUNT_BIND_UID" -g "$MOUNT_BIND_GID" "$SOURCE"')
+        create = source.index('oci_create_directory "$SOURCE" "$MOUNT_BIND_UID" "$MOUNT_BIND_GID" 0775')
         self.assertIn('CREATED_HOST_SOURCES+=("$SOURCE")', source[create:create + 200])
         self.assertLess(source.index("CREATED_HOST_SOURCES=()"), create)
 

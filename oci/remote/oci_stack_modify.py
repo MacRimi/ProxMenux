@@ -287,9 +287,10 @@ def host_directory(path, owner=(100000, 100000), target='', writable=True):
     application cannot write to it."""
     source = Path(path)
     if not source.exists():
-        source.mkdir(parents=True, mode=0o775)
-        os.chown(source, *owner)
-    elif writable and host_mounts.unwritable(str(source), *owner, target):
+        source.mkdir(parents=True)
+        if host_mounts.give(source, *owner, 0o775):
+            return source
+    if writable and host_mounts.unwritable(str(source), *owner, target):
         msg_warn(host_mounts.unwritable_warning(str(source), *owner))
     return source
 

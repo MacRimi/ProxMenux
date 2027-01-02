@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import contextlib
+import errno
 import os
 from pathlib import Path, PurePosixPath
 import re
@@ -397,6 +398,22 @@ def can_write(path, uid, gid):
                 and 'w' in fields[2][:3] and 'x' in fields[2][:3]):
             return True
     return False
+
+
+def give(source, uid, gid, mode):
+    """Give a directory just created to the application. False when the share
+    it is on keeps an owner of its own; it stays as the share made it."""
+    try:
+        os.chown(source, uid, gid)
+    except OSError as error:
+        if error.errno not in (errno.EPERM, errno.EACCES, errno.EINVAL, errno.EOPNOTSUPP):
+            raise
+        return False
+    status = os.stat(source)
+    if (status.st_uid, status.st_gid) != (uid, gid):
+        return False
+    os.chmod(source, mode)
+    return True
 
 
 def unwritable(source, uid, gid, target=''):

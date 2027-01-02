@@ -357,7 +357,7 @@ DB_PASSWORD=$(openssl rand -hex 24)
 SECRET_KEY=$(openssl rand -hex 48)
 ADMIN_PASSWORD=$(openssl rand -hex 16)
 if [[ $MEDIA_MODE == host-bind ]]; then
-  install -d -m 0775 -o 100000 -g 100000 "$MEDIA_ROOT"
+  oci_application_directory "$MEDIA_ROOT" 100000 100000 0775
   MEDIA_MOUNT="${MEDIA_ROOT},mp=/opt/recipes/mediafiles,backup=0"
 else
   MEDIA_MOUNT="${MEDIA_STORAGE}:${MEDIA_SIZE},mp=/opt/recipes/mediafiles,backup=1"

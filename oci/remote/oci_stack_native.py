@@ -1038,7 +1038,7 @@ class NativeAdapter:
             vmid, base, None, address=lambda: (container_curl(vmid, member_tx.run), host))
         if how == 'answered':
             member_tx.log(f'{self.describe(vmid)} answering before the operation: {url}')
-            msg_ok(f"{translate('The application answers; it is checked the same way when it starts again:')} {url}")
+            msg_ok(f"{translate('The application answers:')} {url}")
             adapted = copy.deepcopy(check)
             if learned['scheme'] != base['scheme']:
                 parts = urllib.parse.urlsplit(check['url'])

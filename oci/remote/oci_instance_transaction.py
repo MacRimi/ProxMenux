@@ -2625,7 +2625,7 @@ def learn_before_stop(vmid, template, config):
     learned, url, how = learn_healthcheck(vmid, base, config)
     if how == 'answered':
         log(f'application answering before the operation: {url}')
-        msg_ok(f"{translate('The application answers; it is checked the same way when it starts again:')} {url}")
+        msg_ok(f"{translate('The application answers:')} {url}")
     elif how == 'kept':
         msg_warn(translate('The application has not answered yet; when it starts again, it is checked with its own check'))
     else:

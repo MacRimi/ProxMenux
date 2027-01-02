@@ -223,6 +223,9 @@
     ],
     "strata": [
       "/data"
+    ],
+    "kroma": [
+      "/data"
     ]
   },
   "sizes": {
