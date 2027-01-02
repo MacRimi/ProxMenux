@@ -83,6 +83,8 @@ def render_fixture(language='en', overlays=None, missing=(), translations=None):
                  '<safe formatting>', 'exec'), scope)
     extracted('notification_templates.py', '_catalog_value', namespace=scope)
     extracted('notification_templates.py', 'runtime_message', namespace=scope)
+    scope['localize_oom_text'] = lambda text, message: text
+    extracted('notification_templates.py', '_localized_oom_text', namespace=scope)
     extracted('notification_templates.py', '_format_health_degraded', namespace=scope)
     extracted('notification_templates.py', '_format_ups_event', namespace=scope)
     render = extracted('notification_templates.py', 'render_template', namespace=scope)
@@ -160,6 +162,8 @@ def polled_event(entry):
     collector._alert_event_type = types.MethodType(
         extracted('notification_events.py', '_alert_event_type', 'PollingCollector',
                   {'SUPPLY_VOLTAGE_ERROR_KEY': 'power_supply_voltage'}), collector)
+    collector._oom_analysis = extracted('notification_events.py', '_oom_analysis', 'PollingCollector',
+                                              {'json': json, 'Any': typing.Any, 'Dict': dict, 'Optional': typing.Optional})
     old = sys.modules.get('health_persistence')
     sys.modules['health_persistence'] = types.SimpleNamespace(health_persistence=Persistence())
     try:

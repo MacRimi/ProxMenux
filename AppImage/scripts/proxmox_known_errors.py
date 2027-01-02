@@ -20,17 +20,55 @@ import subprocess
 from typing import Optional, Dict, Any, List
 
 
+PVE_CONFIG = '/etc/pve'
+
+
+def _oom_guest(path: str) -> Dict[str, str]:
+    """The VM or CT a memory cgroup belongs to, with its name."""
+    match = re.search(r'/(?:(lxc)/(\d+)|qemu\.slice/(\d+)\.scope)(?=/|$)', path or '')
+    if not match:
+        return {'guest_type': '', 'guest_id': '', 'guest': ''}
+    guest_type, folder = ('CT', 'lxc') if match.group(1) else ('VM', 'qemu-server')
+    guest_id = match.group(2) or match.group(3)
+    name = ''
+    try:
+        with open(f'{PVE_CONFIG}/{folder}/{guest_id}.conf', encoding='utf-8', errors='replace') as conf:
+            for line in conf:
+                if line.startswith('['):
+                    break
+                if line.startswith(('hostname:', 'name:')):
+                    name = line.split(':', 1)[1].strip()
+                    break
+    except OSError:
+        pass
+    return {'guest_type': guest_type, 'guest_id': guest_id,
+            'guest': f'{guest_type} {guest_id}' + (f' ({name})' if name else '')}
+
+
+# Above this a limit means "no limit".
+_OOM_NO_LIMIT_KIB = 1 << 50
+OOM_KILLED_RE = re.compile(r'Out of memory(?: \([^)\n]*\))?:\s+Killed process', re.IGNORECASE)
+OOM_START_RE = re.compile(r'invoked oom-killer|oom-kill:constraint=', re.IGNORECASE)
+OOM_REPORT_RE = re.compile(r'invoked oom-killer', re.IGNORECASE)
+# The report ends without killing anything.
+OOM_NO_KILL_RE = re.compile(
+    r'OOM victim .* is already exiting|Out of memory and no killable processes', re.IGNORECASE)
+# The kernel then kills every other process of the same cgroup.
+OOM_GROUP_RE = re.compile(r'going to be killed due to memory\.oom\.group', re.IGNORECASE)
+
+
 def analyze_oom_event(text: str) -> Optional[Dict[str, Any]]:
     """Extract the scope and victim from a complete Linux OOM block.
 
     The process on the ``invoked oom-killer`` line is only the allocation
     trigger.  The authoritative scope is carried by ``constraint`` and
     ``oom_memcg``; the actual victim is carried by ``Killed process``.
+    ``task_memcg`` only tells where the victim was running.  ``guest_limit``
+    says whether the limit is the one of the guest or one set inside it.
     """
-    if not text or not re.search(
-        r'invoked oom-killer|oom-kill:|memory cgroup out of memory|out of memory: killed process',
-        text,
-        re.IGNORECASE,
+    killed = OOM_KILLED_RE.search(text or '')
+    if not killed and not re.search(
+        r'invoked oom-killer|oom-kill:|memory cgroup out of memory', text or '', re.IGNORECASE
     ):
         return None
 
@@ -39,9 +77,14 @@ def analyze_oom_event(text: str) -> Optional[Dict[str, Any]]:
         'constraint': '',
         'cgroup_path': '',
         'ctid': '',
+        'guest_type': '',
+        'guest_id': '',
+        'guest': '',
+        'guest_limit': '',
         'invoker': '',
         'victim_process': '',
         'victim_pid': '',
+        'victim_rss_kib': None,
         'memory_usage_kib': None,
         'memory_limit_kib': None,
         'swap_usage_kib': None,
@@ -57,26 +100,37 @@ def analyze_oom_event(text: str) -> Optional[Dict[str, Any]]:
         cgroup = re.search(r'Memory cgroup stats for\s+([^:\s]+)', text, re.IGNORECASE)
     if cgroup:
         result['cgroup_path'] = cgroup.group(1)
+    task = re.search(r'task_memcg=([^,\s]+)', text, re.IGNORECASE)
+    running_in = _oom_guest(task.group(1) if task else '')
 
-    ctid = re.search(r'/lxc/(\d+)\b', result['cgroup_path'] or text, re.IGNORECASE)
-    if ctid:
-        result['ctid'] = ctid.group(1)
-        result['scope'] = 'lxc'
-    elif result['constraint'] == 'CONSTRAINT_MEMCG' or re.search(
+    if cgroup or result['constraint'] == 'CONSTRAINT_MEMCG' or re.search(
         r'memory cgroup out of memory', text, re.IGNORECASE
     ):
         result['scope'] = 'memory_cgroup'
-    elif result['constraint']:
-        result['scope'] = 'host'
+        result.update(_oom_guest(result['cgroup_path']))
+        if result['guest']:
+            own = re.search(r'/(?:lxc/\d+(?:/ns)?|qemu\.slice/\d+\.scope)/?$', result['cgroup_path'])
+            result['guest_limit'] = 'own' if own else 'inner'
+            if result['guest_type'] == 'CT':
+                result['scope'], result['ctid'] = 'lxc', result['guest_id']
+        else:
+            result.update(running_in)
+    elif result['constraint'] or killed:
+        # A cpuset or a memory policy leaves the rest of the host memory free.
+        result['scope'] = 'host' if result['constraint'] in ('', 'CONSTRAINT_NONE') else 'restricted'
+        result.update(running_in)
 
-    invoker = re.search(r'\b([A-Za-z0-9_.+/-]+)\s+invoked oom-killer', text, re.IGNORECASE)
+    invoker = re.search(r'([^\n]+?)\s+invoked oom-killer', text, re.IGNORECASE)
     if invoker:
-        result['invoker'] = invoker.group(1)
+        result['invoker'] = re.sub(r'^.*\bkernel:\s+', '', invoker.group(1)).strip()
 
-    victim = re.search(r'Killed process\s+(\d+)\s+\(([^)]+)\)', text, re.IGNORECASE)
+    victim = re.search(r'Killed process\s+(\d+)\s+\((.+?)\)(?=[\s,]|$)([^\n]*)', text, re.IGNORECASE)
     if victim:
         result['victim_pid'] = victim.group(1)
         result['victim_process'] = victim.group(2)
+        resident = re.findall(r'(?:anon|file|shmem)-rss:(\d+)kB', victim.group(3))
+        if resident:
+            result['victim_rss_kib'] = sum(map(int, resident))
 
     memory = re.search(
         r'memory:\s+usage\s+(\d+)kB,\s+limit\s+(\d+)kB', text, re.IGNORECASE
@@ -95,7 +149,42 @@ def analyze_oom_event(text: str) -> Optional[Dict[str, Any]]:
     return result
 
 
-_OOM_TOKENS = ('invoked oom-killer', 'oom-kill:', 'out of memory: killed process')
+def analyze_oom_events(text: str) -> List[Dict[str, Any]]:
+    """One analysis for each process the kernel killed in this log."""
+    events: List[Dict[str, Any]] = []
+    block: List[str] = []
+    unfinished = ''
+    group = False
+    for line in (text or '').splitlines():
+        if OOM_START_RE.search(line):
+            group = False
+            if OOM_REPORT_RE.search(line):
+                unfinished, block = '\n'.join(block), []
+        elif OOM_GROUP_RE.search(line):
+            group = True
+        block.append(line)
+        if OOM_KILLED_RE.search(line):
+            analysis = None if group else analyze_oom_event('\n'.join(block))
+            if analysis:
+                events.append(analysis)
+            block = []
+        elif OOM_NO_KILL_RE.search(line):
+            unfinished, block = '\n'.join(block), []
+    if not events:
+        analysis = analyze_oom_event('\n'.join(block)) or analyze_oom_event(unfinished)
+        if analysis:
+            events.append(analysis)
+    return events
+
+
+def oom_event_id(analysis: Dict[str, Any]) -> str:
+    """The same kill has the same identity in the Health Monitor and in its alert."""
+    where = analysis.get('guest_id') or analysis.get('cgroup_path') or 'unknown'
+    return f"oom_event_{analysis.get('scope')}_{where}_{analysis.get('victim_process') or 'unknown'}"
+
+
+def _has_oom(text: str) -> bool:
+    return bool(OOM_START_RE.search(text or '') or OOM_KILLED_RE.search(text or ''))
 
 
 def oom_evidence(filtered_log, run=subprocess.run):
@@ -104,56 +193,106 @@ def oom_evidence(filtered_log, run=subprocess.run):
     so a warning-filtered log leaves them out and the container is lost; when
     the filtered log shows an OOM, the kernel log of the same window is read
     at every priority."""
-    if not any(token in (filtered_log or '').lower() for token in _OOM_TOKENS):
+    if not _has_oom(filtered_log):
         return filtered_log
     try:
         result = run(['journalctl', '-k', '-b', '0', '--since', '5 minutes ago', '--no-pager'],
                      capture_output=True, text=True, timeout=20)
     except (OSError, subprocess.SubprocessError):
         return filtered_log
-    if result.returncode != 0 or not result.stdout.strip():
+    if result.returncode != 0 or not _has_oom(result.stdout):
         return filtered_log
     return result.stdout
 
 
+# The wording of an OOM diagnosis. Translations live under
+# runtime.notifications.outOfMemory in the message catalogs.
+OOM_TEXT = {
+    'guest': '{guest} ran out of memory: the kernel killed "{process}"',
+    'guestLimit': 'A memory limit inside {guest} was reached: the kernel killed "{process}"',
+    'host': 'The host ran out of memory: the kernel killed "{process}"',
+    'hostGuest': 'The host ran out of memory: the kernel killed "{process}" in {guest}',
+    'hostVm': 'The host ran out of memory: the kernel killed {guest}',
+    'unit': '{unit} reached its memory limit: the kernel killed "{process}"',
+    'group': 'A memory limit was reached: the kernel killed "{process}"',
+    'unknown': 'Memory ran out while "{process}" was requesting it',
+    'memory': 'Memory: {used} of {limit}',
+    'swap': 'Swap: {used} of {limit}',
+    'process': 'Memory used by "{process}" (PID {pid}): {used}',
+}
+_OOM_FIELDS = {'guest': '(?:CT|VM) .+', 'used': r'[\d.]+ [MG]iB', 'limit': r'[\d.]+ [MG]iB', 'pid': r'\d+'}
+
+
+def _oom_line_pattern(template: str):
+    parts = re.split(r'\{(\w+)\}', template)
+    return re.compile(''.join(
+        f'(?P<{part}>{_OOM_FIELDS.get(part, ".+")})' if index % 2 else re.escape(part)
+        for index, part in enumerate(parts)))
+
+
+_OOM_PATTERNS = {key: _oom_line_pattern(template) for key, template in OOM_TEXT.items()}
+
+
+def localize_oom_text(text: str, message) -> str:
+    """Translate the lines format_oom_diagnosis wrote. ``message(key, **values)``
+    returns the text of a key, or '' to keep the line as it is."""
+    lines = []
+    for line in str(text).split('\n'):
+        for key, pattern in _OOM_PATTERNS.items():
+            match = pattern.fullmatch(line)
+            if match:
+                line = message(key, **match.groupdict()) or line
+                break
+        lines.append(line)
+    return '\n'.join(lines)
+
+
+def _oom_size(kib: int) -> str:
+    return f'{kib / 1048576:.1f} GiB' if kib >= 1048576 else f'{kib / 1024:.0f} MiB'
+
+
+def _oom_unit(analysis: Dict[str, Any]) -> str:
+    """The systemd unit whose memory limit was reached, when it is no guest."""
+    return '' if analysis.get('guest_limit') else (analysis.get('cgroup_path') or '').rstrip('/').rsplit('/', 1)[-1]
+
+
+def oom_victim(analysis: Dict[str, Any]) -> str:
+    """What the kernel killed, for a title: a VM, or a process and where it ran."""
+    guest = analysis.get('guest')
+    process = analysis.get('victim_process') or guest or analysis.get('invoker') or 'unknown'
+    if guest and (process == guest or analysis.get('guest_type') == 'VM' and process == 'kvm'):
+        return guest
+    place = guest or _oom_unit(analysis)
+    return f'{process} — {place}' if place else process
+
+
 def format_oom_diagnosis(analysis: Optional[Dict[str, Any]]) -> str:
-    """Return a concise evidence-based diagnosis for an OOM analysis."""
+    """Say what ran out of memory, what was killed and how much it used."""
     if not analysis:
         return ''
 
-    lines: List[str] = []
-    scope = analysis.get('scope')
-    ctid = analysis.get('ctid')
-    if scope == 'lxc' and ctid:
-        lines.append(f'OOM scope: LXC {ctid} memory cgroup (not a host-wide OOM)')
-    elif scope == 'memory_cgroup':
-        path = analysis.get('cgroup_path') or 'unknown cgroup'
-        lines.append(f'OOM scope: memory cgroup {path} (not a host-wide OOM)')
-    elif scope == 'host':
-        lines.append('OOM scope: host/kernel memory scope')
+    process, guest = analysis.get('victim_process'), analysis.get('guest')
+    unit, victim = _oom_unit(analysis), process
+    if not process:
+        key, process = 'unknown', analysis.get('invoker') or 'unknown'
+    elif analysis.get('scope') == 'host':
+        key = 'host' if not guest else 'hostVm' if oom_victim(analysis) == guest else 'hostGuest'
+    elif analysis.get('guest_limit'):
+        key = 'guestLimit' if analysis['guest_limit'] == 'inner' else 'guest'
     else:
-        lines.append('OOM scope: not established from the available log lines')
+        key = 'unit' if unit else 'group'
+        victim = oom_victim(analysis) if guest else process
+    lines = [OOM_TEXT[key].format(guest=guest, process=victim or process, unit=unit)]
 
-    usage = analysis.get('memory_usage_kib')
-    limit = analysis.get('memory_limit_kib')
-    if usage is not None and limit is not None:
-        lines.append(f'Cgroup memory: {usage / 1024:.1f} MiB used of {limit / 1024:.1f} MiB')
-
-    swap_usage = analysis.get('swap_usage_kib')
-    swap_limit = analysis.get('swap_limit_kib')
-    if swap_usage is not None and swap_limit is not None:
-        lines.append(f'Cgroup swap: {swap_usage / 1024:.1f} MiB used of {swap_limit / 1024:.1f} MiB')
-
-    victim = analysis.get('victim_process')
-    victim_pid = analysis.get('victim_pid')
-    if victim:
-        lines.append(f'Killed process: {victim}' + (f' (PID {victim_pid})' if victim_pid else ''))
-
-    invoker = analysis.get('invoker')
-    if invoker and invoker != victim:
-        lines.append(f'Allocation trigger: {invoker} (not necessarily the largest consumer)')
-
+    for key in ('memory', 'swap'):
+        used, limit = analysis.get(f'{key}_usage_kib'), analysis.get(f'{key}_limit_kib')
+        if used is not None and limit and limit < _OOM_NO_LIMIT_KIB:
+            lines.append(OOM_TEXT[key].format(used=_oom_size(used), limit=_oom_size(limit)))
+    if analysis.get('victim_rss_kib'):
+        lines.append(OOM_TEXT['process'].format(
+            process=process, pid=analysis.get('victim_pid'), used=_oom_size(analysis['victim_rss_kib'])))
     return '\n'.join(lines)
+
 
 # Known error patterns with causes and solutions
 PROXMOX_KNOWN_ERRORS: List[Dict[str, Any]] = [

@@ -93,7 +93,7 @@
       {
         "category": "Log di sistema",
         "checks": "Errori persistenti, punte di errore, cascata di errore, messaggi critici del kernel",
-        "events": "Errori identici ripetuti; improvvisa scoppio di avvisi (modello cascata); <code>BUG:</code> / <code>OOPS:</code> / <code>oom-killer</code> in dmesg."
+        "events": "Errori identici ripetuti; improvvisa scoppio di avvisi (modello cascata); <code>BUG:</code> / <code>OOPS:</code> / <code>oom-killer</code> in dmesg. Quando la memoria si esaurisce, vengono indicati la VM, l’LXC o il servizio e il processo terminato."
       },
       {
         "category": "Aggiornamenti di sistema",

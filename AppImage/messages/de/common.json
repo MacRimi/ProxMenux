@@ -6963,7 +6963,8 @@
       "supplyVoltageNormal": "Versorgungsspannung normal",
       "supplyUndervoltage": "Unterspannung der Stromversorgung erkannt ({sources})",
       "supplyOvervoltage": "Überspannung der Stromversorgung erkannt ({sources})",
-      "supplyUndervoltageLog": "Unterspannung im Kernel-Protokoll erkannt ({time})"
+      "supplyUndervoltageLog": "Unterspannung im Kernel-Protokoll erkannt ({time})",
+      "criticalErrors": "{count} kritische Fehler:"
     },
     "time": {
       "justNow": "soeben",
@@ -9436,8 +9437,8 @@
           "label": "Dienst fehlgeschlagen"
         },
         "oom_kill": {
-          "title": "{hostname}: OOM Kill – {process}",
-          "body": "Der Prozess „{process}“ wurde vom Out-of-Memory-Manager abgebrochen.\n{reason}",
+          "title": "{hostname}: Kein Speicher mehr – {process}",
+          "body": "{reason}",
           "label": "Tötung aufgrund von Speichermangel"
         },
         "service_fail_batch": {
@@ -9736,7 +9737,8 @@
           "warning": "Warnung"
         },
         "reasons": {
-          "cpuSustained": "Die CPU liegt {duration}s lang über {threshold} %."
+          "cpuSustained": "Die CPU liegt {duration}s lang über {threshold} %.",
+          "criticalErrors": "{count} kritische Fehler:"
         },
         "singleTitle": "{hostname}: {severity} Gesundheitszustand – {category}",
         "multipleTitle": "{hostname}: {count} Gesundheitsprüfungen beeinträchtigt",
@@ -9890,6 +9892,19 @@
         "quotaAffected": "Sicherungen {ids}: ein Speicherkontingent verhinderte den Abschluss.",
         "quotaCheck": "Prüfe das Kontingent des Sicherungsspeichers {storage}, bevor du es erneut versuchst.",
         "causeMissing": "Sicherungen {ids}: die Zusammenfassung nennt keine Ursache; prüfe die vollständigen Aufgabenprotokolle."
+      },
+      "outOfMemory": {
+        "guest": "{guest} hatte keinen Speicher mehr: Der Kernel hat „{process}“ beendet",
+        "guestLimit": "Ein Speicherlimit innerhalb von {guest} wurde erreicht: Der Kernel hat „{process}“ beendet",
+        "host": "Der Host hatte keinen Speicher mehr: Der Kernel hat „{process}“ beendet",
+        "hostGuest": "Der Host hatte keinen Speicher mehr: Der Kernel hat „{process}“ in {guest} beendet",
+        "hostVm": "Der Host hatte keinen Speicher mehr: Der Kernel hat {guest} beendet",
+        "unit": "{unit} hat das Speicherlimit erreicht: Der Kernel hat „{process}“ beendet",
+        "group": "Ein Speicherlimit wurde erreicht: Der Kernel hat „{process}“ beendet",
+        "unknown": "Der Speicher war erschöpft, als „{process}“ ihn anforderte",
+        "memory": "Speicher: {used} von {limit}",
+        "swap": "Swap: {used} von {limit}",
+        "process": "Von „{process}“ (PID {pid}) belegter Speicher: {used}"
       }
     },
     "consoleTui": {

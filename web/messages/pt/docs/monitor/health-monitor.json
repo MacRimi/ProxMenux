@@ -93,7 +93,7 @@
       {
         "category": "Registros do sistema",
         "checks": "Erros persistentes, picos de erro, cascatas de erros, mensagens críticas do kernel",
-        "events": "Erros idênticos repetidos; explosão súbita de avisos (padrão cascata); <code>BUG:</code> / <code>OOPS:</code> / <code>oom-killer</code> em dmesg."
+        "events": "Erros idênticos repetidos; explosão súbita de avisos (padrão cascata); <code>BUG:</code> / <code>OOPS:</code> / <code>oom-killer</code> em dmesg. Quando a memória se esgota, são indicados a VM, o LXC ou o serviço e o processo encerrado."
       },
       {
         "category": "Atualizações do sistema",

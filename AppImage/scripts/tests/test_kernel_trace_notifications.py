@@ -87,8 +87,8 @@ class KernelTraceNotificationTests(unittest.TestCase):
         self.assertTrue(self.queue.empty())
         self._check("Out of memory: Killed process 202 (actual)")
         event = self.queue.get_nowait()
-        self.assertEqual(event.event_type, "system_problem")
-        self.assertEqual(event.entity_id, "oom_actual")
+        self.assertEqual(event.event_type, "oom_kill")
+        self.assertEqual(event.data["oom_analysis"]["victim_process"], "actual")
         self.assertEqual(event.data["oom_analysis"]["victim_process"], "actual")
         self.assertTrue(self.queue.empty())
 

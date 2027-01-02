@@ -6963,7 +6963,8 @@
       "supplyVoltageNormal": "Tensione di alimentazione normale",
       "supplyUndervoltage": "Rilevata sottotensione di alimentazione ({sources})",
       "supplyOvervoltage": "Rilevata sovratensione di alimentazione ({sources})",
-      "supplyUndervoltageLog": "Sottotensione rilevata nel registro del kernel ({time})"
+      "supplyUndervoltageLog": "Sottotensione rilevata nel registro del kernel ({time})",
+      "criticalErrors": "{count} errori critici:"
     },
     "time": {
       "justNow": "proprio adesso",
@@ -9436,8 +9437,8 @@
           "label": "Servizio in errore"
         },
         "oom_kill": {
-          "title": "{hostname}: OOM Kill — {process}",
-          "body": "Il processo \"{process}\" è stato terminato dal gestore di memoria esaurita.\n{reason}",
+          "title": "{hostname}: Memoria esaurita — {process}",
+          "body": "{reason}",
           "label": "Memoria esaurita"
         },
         "service_fail_batch": {
@@ -9736,7 +9737,8 @@
           "warning": "Avviso"
         },
         "reasons": {
-          "cpuSustained": "Utilizzo della CPU oltre {threshold}% per {duration} s."
+          "cpuSustained": "Utilizzo della CPU oltre {threshold}% per {duration} s.",
+          "criticalErrors": "{count} errori critici:"
         },
         "singleTitle": "{hostname}: stato di salute ({severity}) – {category}",
         "multipleTitle": "{hostname}: {count} controlli di integrità peggiorati",
@@ -9890,6 +9892,19 @@
         "quotaAffected": "Backup {ids}: una quota di archiviazione ne ha impedito il completamento.",
         "quotaCheck": "Controlla la quota dello storage di backup {storage} prima di riprovare.",
         "causeMissing": "Backup {ids}: il riepilogo non indica la causa; controlla i log completi di queste attività."
+      },
+      "outOfMemory": {
+        "guest": "{guest} ha esaurito la memoria: il kernel ha terminato \"{process}\"",
+        "guestLimit": "È stato raggiunto un limite di memoria all’interno di {guest}: il kernel ha terminato \"{process}\"",
+        "host": "L’host ha esaurito la memoria: il kernel ha terminato \"{process}\"",
+        "hostGuest": "L’host ha esaurito la memoria: il kernel ha terminato \"{process}\" in {guest}",
+        "hostVm": "L’host ha esaurito la memoria: il kernel ha terminato {guest}",
+        "unit": "{unit} ha raggiunto il limite di memoria: il kernel ha terminato \"{process}\"",
+        "group": "È stato raggiunto un limite di memoria: il kernel ha terminato \"{process}\"",
+        "unknown": "La memoria si è esaurita mentre \"{process}\" la richiedeva",
+        "memory": "Memoria: {used} di {limit}",
+        "swap": "Swap: {used} di {limit}",
+        "process": "Memoria usata da \"{process}\" (PID {pid}): {used}"
       }
     },
     "consoleTui": {

@@ -93,7 +93,7 @@
       {
         "category": "Logs del sistema",
         "checks": "Errores persistentes, picos de errores, cascadas de errores, mensajes críticos del kernel",
-        "events": "Errores idénticos repetidos; ráfaga súbita de warnings (patrón cascada); <code>BUG:</code> / <code>OOPS:</code> / <code>oom-killer</code> en dmesg."
+        "events": "Errores idénticos repetidos; ráfaga súbita de warnings (patrón cascada); <code>BUG:</code> / <code>OOPS:</code> / <code>oom-killer</code> en dmesg. Cuando se agota la memoria, se indica la VM, el LXC o el servicio y el proceso terminado."
       },
       {
         "category": "Actualizaciones del sistema",

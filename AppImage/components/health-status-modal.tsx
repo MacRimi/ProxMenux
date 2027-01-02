@@ -521,7 +521,41 @@ export function HealthStatusModal({ open, onOpenChange, getApiUrl }: HealthStatu
     if (match) return t("healthStatus.details.securityCheckUnavailable", { error: match[1] })
     match = value.match(/^Certificate expires in (\d+) days$/)
     if (match) return t("healthStatus.details.certificateExpiresDays", { days: match[1] })
-    return value
+    if (value.startsWith("Logs: ")) {
+      return `${t("healthStatus.categories.logs")}: ${translateHealthText(value.slice(6))}`
+    }
+    // The lines format_oom_diagnosis writes in proxmox_known_errors.py, under
+    // a count when there are several errors. Any other line stays as it is.
+    const oomLines: [string, RegExp, ...string[]][] = [
+      ["guest", /^((?:CT|VM) .+) ran out of memory: the kernel killed "(.+)"$/, "guest", "process"],
+      ["guestLimit", /^A memory limit inside ((?:CT|VM) .+) was reached: the kernel killed "(.+)"$/, "guest", "process"],
+      ["host", /^The host ran out of memory: the kernel killed "(.+)"$/, "process"],
+      ["hostGuest", /^The host ran out of memory: the kernel killed "(.+)" in ((?:CT|VM) .+)$/, "process", "guest"],
+      ["hostVm", /^The host ran out of memory: the kernel killed ((?:CT|VM) .+)$/, "guest"],
+      ["unit", /^(.+) reached its memory limit: the kernel killed "(.+)"$/, "unit", "process"],
+      ["group", /^A memory limit was reached: the kernel killed "(.+)"$/, "process"],
+      ["unknown", /^Memory ran out while "(.+)" was requesting it$/, "process"],
+      ["memory", /^Memory: ([\d.]+ [MG]iB) of ([\d.]+ [MG]iB)$/, "used", "limit"],
+      ["swap", /^Swap: ([\d.]+ [MG]iB) of ([\d.]+ [MG]iB)$/, "used", "limit"],
+      ["process", /^Memory used by "(.+)" \(PID (\d+)\): ([\d.]+ [MG]iB)$/, "process", "pid", "used"],
+    ]
+    const translateLine = (line: string): string => {
+      // The summary joins the categories with "; ".
+      if (line.includes("; ")) {
+        const parts = line.split("; ").map(translateLine)
+        if (parts.join("; ") !== line) return parts.join("; ")
+      }
+      if (line.startsWith("Logs: ")) return `${t("healthStatus.categories.logs")}: ${translateLine(line.slice(6))}`
+      const errors = line.match(/^(\d+) critical errors:$/)
+      if (errors) return t("healthStatus.details.criticalErrors", { count: errors[1] })
+      for (const [key, pattern, ...names] of oomLines) {
+        const found = line.match(pattern)
+        if (found) return t(`runtime.notifications.outOfMemory.${key}`,
+          Object.fromEntries(names.map((name, index) => [name, found[index + 1]])))
+      }
+      return line
+    }
+    return value.split("\n").map(translateLine).join("\n")
   }
 
   const formatDuration = (hours: number) => {

@@ -93,7 +93,7 @@
       {
         "category": "System Logs",
         "checks": "Persistent errors, error spikes, error cascades, critical kernel messages",
-        "events": "Repeated identical errors; sudden burst of warnings (cascade pattern); <code>BUG:</code> / <code>OOPS:</code> / <code>oom-killer</code> in dmesg."
+        "events": "Repeated identical errors; sudden burst of warnings (cascade pattern); <code>BUG:</code> / <code>OOPS:</code> / <code>oom-killer</code> in dmesg. An out-of-memory kill names the VM, LXC or service and the process that was killed."
       },
       {
         "category": "System Updates",

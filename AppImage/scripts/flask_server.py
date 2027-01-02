@@ -1609,6 +1609,10 @@ def _health_collector_loop():
                     # Storage warning on the next cycle must still be detected.
                     _prev_statuses[cat_key] = 'OK'
                     continue
+                if cat_data.get('alert_reason') == '':
+                    # Everything in it has its own event; a later error of the
+                    # same category must still be sent.
+                    continue
                 cur_status = cat_data.get('status', 'OK')
                 prev_status = _prev_statuses.get(cat_key, 'OK')
                 cur_rank = _SEV_RANK.get(cur_status, 0)
@@ -1619,7 +1623,8 @@ def _health_collector_loop():
                     continue
 
                 if cur_rank > prev_rank and cur_rank >= 2:  # WARNING or CRITICAL
-                    reason = cat_data.get('reason', f'{cat_key} status changed to {cur_status}')
+                    reason = (cat_data.get('alert_reason')
+                              or cat_data.get('reason', f'{cat_key} status changed to {cur_status}'))
                     cat_name = _CAT_NAMES.get(cat_key, cat_key)
 
                     linked_event = health_linked_event(cat_key, reason)

@@ -26,7 +26,8 @@ from typing import Optional, Dict, Any, Tuple, Callable
 from pathlib import Path
 
 import native_app_discovery as native
-from proxmox_known_errors import analyze_oom_event, format_oom_diagnosis
+from proxmox_known_errors import (OOM_GROUP_RE, OOM_KILLED_RE, OOM_NO_KILL_RE, OOM_REPORT_RE, OOM_START_RE,
+                                  analyze_oom_event, format_oom_diagnosis, oom_event_id, oom_victim)
 from hardware_monitor import SUPPLY_VOLTAGE_ERROR_KEY
 
 
@@ -556,6 +557,7 @@ class JournalWatcher:
         # can distinguish a host OOM from a memory-cgroup/LXC limit.
         self._oom_lines = []
         self._oom_started_at = 0.0
+        self._oom_group_at = 0.0
 
         # Keep the small amount of journal history that precedes a kernel
         # diagnostic. `Call Trace:` is only a structural marker inside that
@@ -1030,42 +1032,44 @@ class JournalWatcher:
             self._oom_lines = []
             self._oom_started_at = 0.0
 
-        starts_oom_block = bool(re.search(
-            r'invoked oom-killer|oom-kill:constraint=', msg, re.IGNORECASE
-        ))
-        ends_oom_block = bool(re.search(
-            r'(?:Memory cgroup )?Out of memory:\s+Killed process', msg, re.IGNORECASE
-        ))
-
-        if starts_oom_block and not self._oom_lines:
-            self._oom_lines = [msg]
-            self._oom_started_at = now
+        if OOM_GROUP_RE.search(msg):
+            self._oom_group_at = now
             return
 
-        if self._oom_lines:
+        if OOM_START_RE.search(msg) and (not self._oom_lines or OOM_REPORT_RE.search(msg)):
+            self._oom_lines = [msg]
+            self._oom_started_at = now
+            self._oom_group_at = 0.0
+            return
+
+        if OOM_NO_KILL_RE.search(msg):
+            self._oom_lines = []
+            self._oom_started_at = 0.0
+            return
+
+        killed = bool(OOM_KILLED_RE.search(msg))
+        if killed and not self._oom_lines and now - self._oom_group_at <= 5:
+            return  # another process of the cgroup already reported
+        if self._oom_lines or killed:
+            if re.match(r'\[\s*\d+\]', msg):
+                return  # a row of the process table
             self._oom_lines.append(msg)
             if len(self._oom_lines) > 500:
                 self._oom_lines = self._oom_lines[-500:]
 
-            if ends_oom_block:
-                analysis = analyze_oom_event('\n'.join(self._oom_lines))
-                reason = format_oom_diagnosis(analysis)
-                if not reason:
-                    reason = f'Out of memory killer activated\n{msg[:300]}'
-
-                ctid = analysis.get('ctid') if analysis else ''
-                victim = analysis.get('victim_process') if analysis else ''
-                entity_id = f'lxc_{ctid}' if ctid else f'oom_{victim or "unknown"}'
+            if killed:
+                analysis = analyze_oom_event('\n'.join(self._oom_lines)) or {}
                 self._emit(
-                    'system_problem',
+                    'oom_kill',
                     'CRITICAL',
                     {
-                        'reason': reason,
+                        'process': oom_victim(analysis),
+                        'reason': format_oom_diagnosis(analysis) or msg[:300],
                         'hostname': self._hostname,
-                        'oom_analysis': analysis or {},
+                        'oom_analysis': analysis,
                     },
                     entity='node',
-                    entity_id=entity_id,
+                    entity_id=oom_event_id(analysis),
                 )
                 self._oom_lines = []
                 self._oom_started_at = 0.0
@@ -1179,12 +1183,7 @@ class JournalWatcher:
                     enriched = '\n'.join(parts)
                 
                 elif 'Out of memory' in pattern:
-                    m = re.search(r'Killed process\s+(\d+)\s+\(([^)]+)\)', msg)
-                    if m:
-                        enriched = f"{reason}\nKilled: {m.group(2)} (PID {m.group(1)})"
-                        entity_id = f'oom_{m.group(2)}'  # Dedup by killed process
-                    else:
-                        enriched = f"{reason}\n{msg[:300]}"
+                    enriched = f"{reason}\n{msg[:300]}"
                 
                 elif re.search(r'EXT4-fs error|BTRFS error|XFS.*error|ZFS.*error', msg, re.IGNORECASE):
                     # Filesystem errors: extract device, function and human-readable explanation
@@ -3340,6 +3339,26 @@ class PollingCollector:
                         notice("battery_low", "CRITICAL", pack)
         self._battery_power = external
 
+    @staticmethod
+    def _oom_analysis(error_key: str, details: Any) -> Optional[Dict]:
+        """The out-of-memory kill a critical log error describes."""
+        if not error_key.startswith('log_critical_'):
+            return None
+        if isinstance(details, str):
+            try:
+                details = json.loads(details)
+            except (json.JSONDecodeError, TypeError):
+                return None
+        return (details.get('oom_analysis') or None) if isinstance(details, dict) else None
+
+    @staticmethod
+    def _seen_within(stamp: Any, now: float, seconds: int) -> bool:
+        from datetime import datetime
+        try:
+            return now - datetime.fromisoformat(stamp).timestamp() <= seconds
+        except (TypeError, ValueError):
+            return False
+
     def _alert_event_type(self, category: str, error_key: str) -> str:
         """The event an active health error is reported as. Storage errors
         use the specific template their key prefix names."""
@@ -3407,6 +3426,11 @@ class PollingCollector:
             # Skip dismissed/acknowledged errors -- the user already handled these
             if error.get('acknowledged') == 1:
                 continue
+
+            # Its errors are recorded, and sent, one by one.
+            if error_key == 'log_critical_errors':
+                continue
+            oom = self._oom_analysis(error_key, error.get('details'))
             
             # Startup grace period: ignore transient errors from categories that
             # typically need time to stabilize after boot (storage, VMs, network).
@@ -3430,8 +3454,11 @@ class PollingCollector:
             # On first poll, seed _last_notified for all existing errors so we
             # don't re-notify old persistent errors that were already sent before
             # a service restart.  Only genuinely NEW errors (appearing after the
-            # first poll) will trigger immediate notifications.
-            if not self._first_poll_done and not is_snapshot:
+            # first poll) will trigger immediate notifications. An out-of-memory
+            # kill may be what restarted the service: a recent one is sent, and
+            # the cooldown drops it when it already was.
+            if not self._first_poll_done and not is_snapshot and not (
+                    oom and self._seen_within(error.get('first_seen'), now, 900)):
                 if error_key not in self._last_notified:
                     self._last_notified[error_key] = now
                 continue
@@ -3527,6 +3554,11 @@ class PollingCollector:
                     elif dev:
                         eid = f'disk_{dev}'  # No serial: use device name
             
+            if oom:
+                # Same event and identity as the journal watcher, so the
+                # cooldown leaves one alert for each kill.
+                event_type, eid = 'oom_kill', oom_event_id(oom)
+
             # Updates are always informational notifications except
             # system_age which can be WARNING (365+ days) or CRITICAL (548+ days).
             emit_severity = severity
@@ -3554,6 +3586,9 @@ class PollingCollector:
                 except (json.JSONDecodeError, TypeError):
                     pass
             
+            if oom:
+                data['process'] = oom_victim(oom)
+
             if is_snapshot:
                 # Only expose public snapshot metadata, not arbitrary fields
                 # from health history or a stale threshold from a previous scan.
@@ -3591,6 +3626,12 @@ class PollingCollector:
             # Removing a snapshot, migrating the guest or disabling the rule
             # should not cause a second "recovered" message.
             if key.startswith('guest_snapshot_'):
+                self._last_notified.pop(key, None)
+                self._notified_severity.pop(key, None)
+                continue
+
+            # The summary sends no alert, and a killed process does not recover.
+            if key == 'log_critical_errors' or self._oom_analysis(key, old_meta.get('details')):
                 self._last_notified.pop(key, None)
                 self._notified_severity.pop(key, None)
                 continue

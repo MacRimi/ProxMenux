@@ -444,6 +444,9 @@ def enrich_context_for_ai(
         items = payload.get('categories')
         if isinstance(items, list) and items:
             findings = '\n'.join(str(item.get('reason') or '') for item in items if isinstance(item, dict))
+    elif event_type == 'oom_kill':
+        # The body is already in the language of the reader.
+        findings = f"Out of memory\n{data.get('reason') or body}"
     known_error_ctx = get_error_context(f"{findings}\n{journal_context}", category=category, detail_level=detail_level)
     if known_error_ctx:
         context_parts.append(known_error_ctx)

@@ -6963,7 +6963,8 @@
       "supplyVoltageNormal": "Tensão de alimentação normal",
       "supplyUndervoltage": "Subtensão da fonte de alimentação detectada ({sources})",
       "supplyOvervoltage": "Sobretensão da fonte de alimentação detectada ({sources})",
-      "supplyUndervoltageLog": "Subtensão detectada no log do kernel ({time})"
+      "supplyUndervoltageLog": "Subtensão detectada no log do kernel ({time})",
+      "criticalErrors": "{count} erros críticos:"
     },
     "time": {
       "justNow": "agora mesmo",
@@ -9436,8 +9437,8 @@
           "label": "Serviço falhou"
         },
         "oom_kill": {
-          "title": "{hostname}: OOM Kill — {process}",
-          "body": "O processo \"{process}\" foi eliminado pelo gerenciador de falta de memória.\n{reason}",
+          "title": "{hostname}: Sem memória — {process}",
+          "body": "{reason}",
           "label": "Morte por falta de memória"
         },
         "service_fail_batch": {
@@ -9736,7 +9737,8 @@
           "warning": "Aviso"
         },
         "reasons": {
-          "cpuSustained": "CPU está acima de {threshold}% para {duration}s."
+          "cpuSustained": "CPU está acima de {threshold}% para {duration}s.",
+          "criticalErrors": "{count} erros críticos:"
         },
         "singleTitle": "{hostname}: estado de saúde de {severity} – {category}",
         "multipleTitle": "{hostname}: {count} verificações de integridade degradadas",
@@ -9890,6 +9892,19 @@
         "quotaAffected": "Backups {ids}: uma cota de armazenamento impediu a conclusão.",
         "quotaCheck": "Verifica a cota do armazenamento de backup {storage} antes de tentar novamente.",
         "causeMissing": "Backups {ids}: o resumo não indica a causa; consulta os logs completos dessas tarefas."
+      },
+      "outOfMemory": {
+        "guest": "{guest} ficou sem memória: o kernel encerrou \"{process}\"",
+        "guestLimit": "Um limite de memória dentro de {guest} foi atingido: o kernel encerrou \"{process}\"",
+        "host": "O host ficou sem memória: o kernel encerrou \"{process}\"",
+        "hostGuest": "O host ficou sem memória: o kernel encerrou \"{process}\" em {guest}",
+        "hostVm": "O host ficou sem memória: o kernel encerrou {guest}",
+        "unit": "{unit} atingiu o limite de memória: o kernel encerrou \"{process}\"",
+        "group": "Um limite de memória foi atingido: o kernel encerrou \"{process}\"",
+        "unknown": "A memória esgotou-se quando \"{process}\" a solicitava",
+        "memory": "Memória: {used} de {limit}",
+        "swap": "Swap: {used} de {limit}",
+        "process": "Memória usada por \"{process}\" (PID {pid}): {used}"
       }
     },
     "consoleTui": {

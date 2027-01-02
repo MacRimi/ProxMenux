@@ -331,5 +331,20 @@ for(const locale of ['sk','en']){
     }
   }
 }
+// Out-of-memory lines, alone and inside the summary of several lines.
+const oom = { guest: 'CT 108 (web)', process: 'a "b" in VM', unit: 'job.service', used: '1.5 GiB', limit: '128 MiB', pid: '7' };
+for (const [locale, messages] of Object.entries(catalogs)) {
+  const texts = messages.runtime.notifications.outOfMemory, english = catalogs.en.runtime.notifications.outOfMemory;
+  assert.deepEqual(Object.keys(texts), Object.keys(english), locale);
+  for (const key of Object.keys(english))
+    assert.equal(render(format(english[key], oom), locale), format(texts[key], oom), `${locale} ${key}`);
+  const lines = key => [english, texts].map(source => format(source[key], oom));
+  const [guest, localGuest] = lines('guest'), [memory, localMemory] = lines('memory');
+  const count = format(messages.healthStatus.details.criticalErrors, { count: 2 });
+  assert.equal(render(`Logs: 2 critical errors:\n${guest}\n${memory}\nKernel panic`, locale),
+    `${messages.healthStatus.categories.logs}: ${count}\n${localGuest}\n${localMemory}\nKernel panic`);
+  assert.equal(render(`Vms: CT 101: startup error; Logs: ${guest}\n${memory}; Security: 2 certs expired`, locale),
+    `Vms: CT 101: startup error; ${messages.healthStatus.categories.logs}: ${localGuest}\n${localMemory}; Security: 2 certs expired`);
+}
 if (failures) throw new Error(`${failures} health-text assertions failed`);
 console.log(`PASS: actual health mapper/provider; ${new Set(cases.map(row => row[1])).size} new keys, ${cases.length} message variants, ${Object.keys(catalogs).length} shipped locales and unconditional missing-key fallback`);

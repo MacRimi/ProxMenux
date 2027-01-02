@@ -7176,7 +7176,8 @@
       "supplyVoltageNormal": "Напряжение питания в норме",
       "supplyUndervoltage": "Обнаружено пониженное напряжение источника питания ({sources})",
       "supplyOvervoltage": "Обнаружено перенапряжение источника питания ({sources})",
-      "supplyUndervoltageLog": "В журнале ядра обнаружено пониженное напряжение ({time})"
+      "supplyUndervoltageLog": "В журнале ядра обнаружено пониженное напряжение ({time})",
+      "criticalErrors": "Критических ошибок: {count}"
     },
     "time": {
       "justNow": "только что",
@@ -9590,7 +9591,7 @@
         },
         "oom_kill": {
           "title": "{hostname}: Принудительное завершение из-за нехватки памяти — {process}",
-          "body": "Процесс «{process}» был принудительно завершён механизмом обработки нехватки памяти (OOM).\n{reason}",
+          "body": "{reason}",
           "label": "Принудительное завершение из-за нехватки памяти"
         },
         "service_fail_batch": {
@@ -9892,7 +9893,8 @@
         "multipleTitle": "{hostname}: проверки работоспособности выявили ухудшение — {count}",
         "multipleLine": "• {severity}: {category}\n  {reason}",
         "reasons": {
-          "cpuSustained": "Загрузка CPU превышает {threshold}% в течение {duration} с."
+          "cpuSustained": "Загрузка CPU превышает {threshold}% в течение {duration} с.",
+          "criticalErrors": "Критических ошибок: {count}"
         }
       },
       "digest": {
@@ -10043,6 +10045,19 @@
         "quotaAffected": "Резервные копии {ids}: не удалось завершить создание из-за квоты хранилища.",
         "quotaCheck": "Перед повторной попыткой проверьте квоту хранилища резервных копий {storage}.",
         "causeMissing": "Резервные копии {ids}: в сводке не указана причина; проверьте полные журналы соответствующих задач."
+      },
+      "outOfMemory": {
+        "guest": "{guest}: закончилась память, ядро завершило «{process}»",
+        "guestLimit": "Достигнут лимит памяти внутри {guest}: ядро завершило «{process}»",
+        "host": "На хосте закончилась память: ядро завершило «{process}»",
+        "hostGuest": "На хосте закончилась память: ядро завершило «{process}» в {guest}",
+        "hostVm": "На хосте закончилась память: ядро завершило {guest}",
+        "unit": "{unit}: достигнут лимит памяти, ядро завершило «{process}»",
+        "group": "Достигнут лимит памяти: ядро завершило «{process}»",
+        "unknown": "Память закончилась, когда её запрашивал «{process}»",
+        "memory": "Память: {used} из {limit}",
+        "swap": "Swap: {used} из {limit}",
+        "process": "Память, занятая «{process}» (PID {pid}): {used}"
       }
     },
     "consoleTui": {

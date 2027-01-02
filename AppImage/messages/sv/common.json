@@ -6963,7 +6963,8 @@
       "supplyVoltageNormal": "Matningsspänning normal",
       "supplyUndervoltage": "Strömförsörjningsunderspänning upptäckt ({sources})",
       "supplyOvervoltage": "Överspänning i nätaggregatet upptäckt ({sources})",
-      "supplyUndervoltageLog": "Underspänning upptäckt i kärnloggen ({time})"
+      "supplyUndervoltageLog": "Underspänning upptäckt i kärnloggen ({time})",
+      "criticalErrors": "{count} kritiska fel:"
     },
     "time": {
       "justNow": "just nu",
@@ -9436,8 +9437,8 @@
           "label": "Tjänsten misslyckades"
         },
         "oom_kill": {
-          "title": "{hostname}: OOM Kill — {process}",
-          "body": "Processen \"{process}\" dödades av Out-of-Memory-hanteraren.\n{reason}",
+          "title": "{hostname}: Slut på minne — {process}",
+          "body": "{reason}",
           "label": "Minneslöst döda"
         },
         "service_fail_batch": {
@@ -9736,7 +9737,8 @@
           "warning": "Varning"
         },
         "reasons": {
-          "cpuSustained": "CPU är över {threshold}% i {duration}s."
+          "cpuSustained": "CPU är över {threshold}% i {duration}s.",
+          "criticalErrors": "{count} kritiska fel:"
         },
         "singleTitle": "{hostname}: {severity} hälsostatus – {category}",
         "multipleTitle": "{hostname}: {count} hälsokontroller försämrade",
@@ -9890,6 +9892,19 @@
         "quotaAffected": "Säkerhetskopior {ids}: en lagringskvot hindrade dem från att slutföras.",
         "quotaCheck": "Kontrollera kvoten för säkerhetskopieringslagringen {storage} innan du försöker igen.",
         "causeMissing": "Säkerhetskopior {ids}: sammanfattningen anger inte orsaken; kontrollera de fullständiga loggarna för dessa uppgifter."
+      },
+      "outOfMemory": {
+        "guest": "{guest} fick slut på minne: kärnan avslutade ”{process}”",
+        "guestLimit": "En minnesgräns inom {guest} nåddes: kärnan avslutade ”{process}”",
+        "host": "Värden fick slut på minne: kärnan avslutade ”{process}”",
+        "hostGuest": "Värden fick slut på minne: kärnan avslutade ”{process}” i {guest}",
+        "hostVm": "Värden fick slut på minne: kärnan avslutade {guest}",
+        "unit": "{unit} nådde sin minnesgräns: kärnan avslutade ”{process}”",
+        "group": "En minnesgräns nåddes: kärnan avslutade ”{process}”",
+        "unknown": "Minnet tog slut när ”{process}” begärde det",
+        "memory": "Minne: {used} av {limit}",
+        "swap": "Swap: {used} av {limit}",
+        "process": "Minne som används av ”{process}” (PID {pid}): {used}"
       }
     },
     "consoleTui": {

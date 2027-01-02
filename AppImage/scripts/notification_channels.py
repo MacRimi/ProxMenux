@@ -1590,6 +1590,9 @@ class EmailChannel(NotificationChannel):
 
         # Determine group for section header
         event_type = data.get('_event_type', '')
+        if event_type in {'oom_kill', 'health_degraded'}:
+            # The body is the same reason in the language of the reader.
+            data = {**data, 'reason': body}
         if event_type == 'backup_complete':
             outcome = data.get('backup_outcome')
             if outcome == 'confirmed':

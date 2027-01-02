@@ -7486,7 +7486,8 @@
       "rootfsUsed": "rootfs usage: {percent}% ({size})",
       "runningCtsSafe": "{count} running CTs have safe rootfs usage",
       "pveStorageSafe": "{count} PVE block storage targets have safe usage",
-      "remoteMountsHealthy": "{count} remote mounts are healthy"
+      "remoteMountsHealthy": "{count} remote mounts are healthy",
+      "criticalErrors": "{count} critical errors:"
     },
     "time": {
       "justNow": "just now",
@@ -10140,8 +10141,8 @@
           "label": "Service failed"
         },
         "oom_kill": {
-          "title": "{hostname}: OOM Kill — {process}",
-          "body": "Process \"{process}\" was killed by the Out-of-Memory manager.\n{reason}",
+          "title": "{hostname}: Out of memory — {process}",
+          "body": "{reason}",
           "label": "Out of memory kill"
         },
         "service_fail_batch": {
@@ -10443,7 +10444,8 @@
         "multipleTitle": "{hostname}: {count} health checks degraded",
         "multipleLine": "• {severity}: {category}\n  {reason}",
         "reasons": {
-          "cpuSustained": "CPU is above {threshold}% for {duration}s."
+          "cpuSustained": "CPU is above {threshold}% for {duration}s.",
+          "criticalErrors": "{count} critical errors:"
         }
       },
       "digest": {
@@ -10594,6 +10596,19 @@
         "quotaAffected": "Backups {ids}: a storage quota prevented completion.",
         "quotaCheck": "Check the quota of backup storage {storage} before retrying.",
         "causeMissing": "Backups {ids}: the summary does not identify the cause; check the full logs of those tasks."
+      },
+      "outOfMemory": {
+        "guest": "{guest} ran out of memory: the kernel killed \"{process}\"",
+        "guestLimit": "A memory limit inside {guest} was reached: the kernel killed \"{process}\"",
+        "host": "The host ran out of memory: the kernel killed \"{process}\"",
+        "hostGuest": "The host ran out of memory: the kernel killed \"{process}\" in {guest}",
+        "hostVm": "The host ran out of memory: the kernel killed {guest}",
+        "unit": "{unit} reached its memory limit: the kernel killed \"{process}\"",
+        "group": "A memory limit was reached: the kernel killed \"{process}\"",
+        "unknown": "Memory ran out while \"{process}\" was requesting it",
+        "memory": "Memory: {used} of {limit}",
+        "swap": "Swap: {used} of {limit}",
+        "process": "Memory used by \"{process}\" (PID {pid}): {used}"
       }
     }
   },

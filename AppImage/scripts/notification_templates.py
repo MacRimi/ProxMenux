@@ -22,6 +22,8 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Dict, Any, Optional, List, Tuple
 
+from proxmox_known_errors import localize_oom_text
+
 
 _SCRIPT_ROOT = Path(__file__).resolve().parents[1]
 _BUNDLED_CATALOG_DIR = _SCRIPT_ROOT / 'share' / 'proxmenux' / 'messages'
@@ -744,6 +746,22 @@ _CPU_SUSTAINED_REASON = re.compile(
 )
 
 
+def _localized_oom_text(text: Any, language: str) -> Any:
+    """Put an out-of-memory diagnosis in the reader's language."""
+    if language == 'en' or not isinstance(text, str):
+        return text
+    return localize_oom_text(
+        text, lambda key, **values: runtime_message(f'outOfMemory.{key}', language, **values))
+
+
+def _format_oom_kill(data: Dict[str, Any], language: str = 'en') -> Tuple[str, str]:
+    return (
+        runtime_message('templates.oom_kill.title', language, process=data.get('process', ''),
+                        hostname=data.get('hostname') or _get_hostname()),
+        _localized_oom_text(data.get('reason') or '', language),
+    )
+
+
 def _format_health_degraded(data: Dict[str, Any],
                             language: str = 'en') -> Tuple[str, str]:
     """Render Monitor-generated health degradations in the chosen locale."""
@@ -778,7 +796,12 @@ def _format_health_degraded(data: Dict[str, Any],
                     'healthDegraded.reasons.cpuSustained', language,
                     threshold=match.group('threshold'), duration=match.group('duration'),
                 ) or reason
-        return reason
+        reason = re.sub(
+            r'(?m)^(\d+) critical errors:$',
+            lambda found: runtime_message('healthDegraded.reasons.criticalErrors', language,
+                                          count=found.group(1)) or found.group(0),
+            reason)
+        return _localized_oom_text(reason, language)
 
     hostname = str(data.get('hostname') or _get_hostname())
     if len(categories) == 1:
@@ -1550,11 +1573,12 @@ TEMPLATES = {
         'default_enabled': True,
     },
     'oom_kill': {
-        'title': '{hostname}: OOM Kill — {process}',
-        'body': 'Process "{process}" was killed by the Out-of-Memory manager.\n{reason}',
+        'title': '{hostname}: Out of memory — {process}',
+        'body': '{reason}',
         'label': 'Out of memory kill',
         'group': 'services',
         'default_enabled': True,
+        'formatter': '_format_oom_kill',
     },
     
     # ── Hidden internal templates (not shown in UI) ──

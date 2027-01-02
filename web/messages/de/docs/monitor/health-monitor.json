@@ -93,7 +93,7 @@
       {
         "category": "Systemprotokolle",
         "checks": "Persistente Fehler, Fehlerspitzen, Fehlerkaskaden, kritische Kernelmeldungen",
-        "events": "Wiederholte identische Fehler; plötzliches Warnsignal (Kaskadenmuster); <code>BUG:</code> / <code>OOPS:</code> / <code>oom-killer</code> in dmesg."
+        "events": "Wiederholte identische Fehler; plötzliches Warnsignal (Kaskadenmuster); <code>BUG:</code> / <code>OOPS:</code> / <code>oom-killer</code> in dmesg. Bei Speichermangel werden die VM, der LXC oder der Dienst und der beendete Prozess genannt."
       },
       {
         "category": "Systemaktualisierungen",

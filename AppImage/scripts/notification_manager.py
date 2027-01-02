@@ -567,7 +567,6 @@ AGGREGATION_RULES = {
     'service_fail_batch': {'window': 90, 'min_count': 2, 'burst_type': 'burst_service_fail'},
     'system_problem':  {'window': 90,  'min_count': 2,  'burst_type': 'burst_system'},
     'kernel_warning':  {'window': 90,  'min_count': 2,  'burst_type': 'burst_system'},
-    'oom_kill':        {'window': 60,  'min_count': 2,  'burst_type': 'burst_generic'},
     'firewall_issue':  {'window': 60,  'min_count': 2,  'burst_type': 'burst_generic'},
 }
 
@@ -595,12 +594,14 @@ _UPS_EVENTS = frozenset({'ups_onbatt', 'ups_online', 'ups_lowbatt',
                          'ups_commbad', 'ups_replbatt', 'ups_fsd',
                          'battery_discharging', 'battery_restored', 'battery_low'})
 # Each UPS event has its own budget: a connection that comes and goes must
-# not use up the one of the battery and shutdown notices.
+# not use up the one of the battery and shutdown notices. So has an
+# out-of-memory kill, which names its own process and guest.
 GROUP_RATE_LIMITS.update({
-    name: {'max_per_minute': 10, 'max_per_hour': 30} for name in _UPS_EVENTS
+    name: {'max_per_minute': 10, 'max_per_hour': 30} for name in _UPS_EVENTS | {'oom_kill'}
 })
 _AGGREGATION_EXEMPT_EVENTS = frozenset({
     'error_resolved',
+    'oom_kill',
     # Registered-app updates are grouped deliberately by their producer during
     # automatic/startup sweeps, preserving each app, CT and version pair.
     # Manual checks still emit one complete per-app event. Sending either form
@@ -1483,7 +1484,8 @@ class NotificationManager:
             group = template.get('group', 'other')
             # A UPS event must not consume the budget of another one, nor the
             # services budget needed for the node shutdown notice.
-            rate_group = event.event_type if event.event_type in _UPS_EVENTS else group
+            own_budget = event.event_type in _UPS_EVENTS or event.event_type == 'oom_kill'
+            rate_group = event.event_type if own_budget else group
             if not unthrottled and not self._group_limiter.allow(rate_group):
                 return
 

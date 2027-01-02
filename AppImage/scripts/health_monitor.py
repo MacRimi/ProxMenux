@@ -20,7 +20,8 @@ import re
 
 from health_persistence import health_persistence, disk_base_name
 import disk_identity
-from proxmox_known_errors import analyze_oom_event, find_matching_error, format_oom_diagnosis, oom_evidence
+from proxmox_known_errors import (analyze_oom_events, find_matching_error, format_oom_diagnosis,
+                                  oom_event_id, oom_evidence)
 
 from smartctl_resolver import (
     is_usb_disk as resolver_is_usb_disk,
@@ -76,6 +77,14 @@ def _perf_log(section: str, elapsed_ms: float):
 # subject line in email clients. First 8 names + a tail count keeps
 # the message actionable without listing every offender.
 _NAME_LIST_LIMIT = 8
+
+def _critical_log_reason(reasons: list) -> str:
+    """The full reason of a single error, or the first line of each one (three
+    at most)."""
+    if len(reasons) < 2:
+        return ''.join(reasons)
+    return f'{len(reasons)} critical errors:\n' + '\n'.join(text.split('\n', 1)[0] for text in reasons[:3])
+
 
 def _fmt_name_list(items, limit: int = _NAME_LIST_LIMIT, sep: str = ", ") -> str:
     """Join up to `limit` items into a comma-separated list; when the
@@ -4093,6 +4102,10 @@ class HealthMonitor:
         benign_re, _, _ = self._get_compiled_patterns()
         return bool(benign_re.search(line.lower()))
     
+    _OOM_LINE_RE = re.compile(
+        r'invoked oom-killer|oom[-_]kill|oom_reaper|out of memory(?: \([^)]*\))?: killed process'
+        r'|out of memory: OOM victim|out of memory and no killable|by the OOM killer', re.IGNORECASE)
+
     def _enrich_critical_log_reason(self, line: str) -> str:
         """
         Transform a raw kernel/system log line into a human-readable reason
@@ -4144,21 +4157,9 @@ class HealthMonitor:
             return reason
         
         # Out of memory
-        if any(token in line_lower for token in (
-            'out of memory', 'oom_kill', 'oom-kill', 'invoked oom-killer', 'oom_reaper'
-        )):
-            victim = re.search(r'Killed process\s+\d+\s+\(([^)]+)\)', line, re.IGNORECASE)
-            if victim:
-                return f'Memory pressure - kernel killed process "{victim.group(1)}"'
-
-            invoker = re.search(r'(?:kernel:\s*)?([^\s:]+)\s+invoked oom-killer', line, re.IGNORECASE)
-            if invoker:
-                return (
-                    f'Memory pressure triggered the OOM killer while "{invoker.group(1)}" '
-                    'requested memory; this process is not necessarily the main consumer'
-                )
-
-            return 'Memory pressure triggered the OOM killer; inspect the complete kernel OOM block'
+        oom_events = analyze_oom_events(line)
+        if oom_events:
+            return format_oom_diagnosis(oom_events[0])
         
         # Kernel panic
         if 'kernel panic' in line_lower:
@@ -4295,15 +4296,22 @@ class HealthMonitor:
             if result_recent.returncode == 0:
                 recent_lines = result_recent.stdout.strip().split('\n')
                 previous_lines = result_previous.stdout.strip().split('\n') if result_previous.returncode == 0 else []
-                recent_oom_analysis = analyze_oom_event(oom_evidence(result_recent.stdout))
-                recent_oom_reason = format_oom_diagnosis(recent_oom_analysis)
-                processed_oom_patterns = set()
+                # One critical error for each process the kernel killed.
+                recent_oom = {oom_event_id(analysis): analysis
+                              for analysis in analyze_oom_events(oom_evidence(result_recent.stdout))}
                 
                 recent_patterns = defaultdict(int)
                 previous_patterns = defaultdict(int)
                 # Patterns present in this check; each counts one check once.
                 seen_this_check = set()
-                critical_errors_found = {} # To store unique critical error lines for persistence
+                critical_errors_found = {}  # pattern -> reason shown to the user
+                for pattern, analysis in recent_oom.items():
+                    reason = critical_errors_found[pattern] = format_oom_diagnosis(analysis)
+                    error_key = f'log_critical_{hashlib.md5(pattern.encode()).hexdigest()[:8]}'
+                    if not health_persistence.is_error_active(error_key, category='logs'):
+                        health_persistence.record_error(
+                            error_key=error_key, category='logs', severity='CRITICAL', reason=reason,
+                            details={'pattern': pattern, 'oom_analysis': analysis, 'dismissable': True})
                 known_errors_found = {}  # pattern -> (line, known error, severity)
                 
                 supply_log_line = None
@@ -4330,23 +4338,12 @@ class HealthMonitor:
                     if severity is None: # Skip informational or classified benign lines
                         continue
                     
+                    # Every line of an OOM already reported above.
+                    if recent_oom and self._OOM_LINE_RE.search(line):
+                        continue
+
                     # Normalize to a pattern for grouping
-                    is_oom_line = any(token in line.lower() for token in (
-                        'out of memory', 'oom_kill', 'oom-kill',
-                        'invoked oom-killer', 'oom_reaper'
-                    ))
-                    if is_oom_line and recent_oom_analysis:
-                        scope = recent_oom_analysis.get('scope') or 'unknown'
-                        scope_id = recent_oom_analysis.get('ctid') \
-                            or recent_oom_analysis.get('cgroup_path') \
-                            or 'unknown'
-                        victim = recent_oom_analysis.get('victim_process') or 'unknown'
-                        pattern = f'oom_event_{scope}_{scope_id}_{victim}'
-                        if pattern in processed_oom_patterns:
-                            continue
-                        processed_oom_patterns.add(pattern)
-                    else:
-                        pattern = self._normalize_log_pattern(line)
+                    pattern = self._normalize_log_pattern(line)
                     
                     if known:
                         known_errors_found.setdefault(pattern, (line, known, severity))
@@ -4385,14 +4382,8 @@ class HealthMonitor:
                                 # smart_health == 'FAILED' -> keep CRITICAL
                         
                         if pattern not in critical_errors_found:
-                            # Only count as "critical" if severity wasn't downgraded
-                            if severity == 'CRITICAL':
-                                critical_errors_found[pattern] = line
                             # Build a human-readable reason from the raw log line
-                            if is_oom_line and recent_oom_reason:
-                                enriched_reason = recent_oom_reason
-                            else:
-                                enriched_reason = self._enrich_critical_log_reason(line)
+                            enriched_reason = self._enrich_critical_log_reason(line)
                             
                             # Append SMART context to the reason if we checked it
                             if smart_status_for_log == 'PASSED':
@@ -4402,6 +4393,10 @@ class HealthMonitor:
                             elif smart_status_for_log == 'DEVICE_ABSENT':
                                 enriched_reason += '\nDevice not currently detected -- may be a disconnected USB or temporary device'
                             
+                            # Only count as "critical" if severity wasn't downgraded
+                            if severity == 'CRITICAL':
+                                critical_errors_found[pattern] = enriched_reason
+
                             # Record persistent error if it's not already active
                             if not health_persistence.is_error_active(error_key, category='logs'):
                                 health_persistence.record_error(
@@ -4413,7 +4408,6 @@ class HealthMonitor:
                                         'pattern': pattern,
                                         'raw_line': line[:200],
                                         'smart_status': smart_status_for_log,
-                                        'oom_analysis': recent_oom_analysis if is_oom_line else None,
                                         'dismissable': True,
                                     }
                                 )
@@ -4632,13 +4626,7 @@ class HealthMonitor:
                 
                 if unique_critical_count > 0:
                     status = 'CRITICAL'
-                    # Use enriched reason from the first critical error for the summary
-                    representative_line = next(iter(critical_errors_found.values()))
-                    enriched = self._enrich_critical_log_reason(representative_line)
-                    if unique_critical_count == 1:
-                        reason = enriched
-                    else:
-                        reason = f'{unique_critical_count} critical error(s):\n{enriched}'
+                    reason = _critical_log_reason(list(critical_errors_found.values()))
                 elif cascade_count > 0:
                     status = 'WARNING'
                     samples = _get_samples(cascading_errors, 3)
@@ -4669,11 +4657,7 @@ class HealthMonitor:
                     'log_persistent_errors': {'active': persistent_count > 0, 'severity': 'WARNING',
                         'reason': f'{persistent_count} recurring pattern(s) over 15+ min:\n' + '\n'.join(f'  - {s}' for s in persist_samples) if persistent_count else ''},
                     'log_critical_errors': {'active': unique_critical_count > 0, 'severity': 'CRITICAL',
-                        'reason': (
-                            self._enrich_critical_log_reason(next(iter(critical_errors_found.values())))
-                            if unique_critical_count == 1
-                            else f'{unique_critical_count} critical errors:\n' + self._enrich_critical_log_reason(next(iter(critical_errors_found.values())))
-                        ) if unique_critical_count > 0 else '',
+                        'reason': reason if unique_critical_count > 0 else '',
                         'dismissable': True},
                     'log_known_errors': {'active': known_count > 0, 'severity': known_severity,
                         'reason': known_reason},
@@ -4779,6 +4763,10 @@ class HealthMonitor:
                 log_result = {'status': status, 'checks': log_checks}
                 if reason:
                     log_result['reason'] = reason
+                if recent_oom and set(active_issues) == {'log_critical_errors'}:
+                    # Each out-of-memory kill is sent as its own event.
+                    log_result['alert_reason'] = _critical_log_reason(
+                        [text for pattern, text in critical_errors_found.items() if pattern not in recent_oom])
                 
                 self.cached_results[cache_key] = log_result
                 self.last_check_times[cache_key] = current_time

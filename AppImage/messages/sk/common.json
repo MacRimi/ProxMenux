@@ -7174,7 +7174,8 @@
       "supplyVoltageNormal": "Napájacie napätie normálne",
       "supplyUndervoltage": "Zistilo sa podpätie napájacieho zdroja ({sources})",
       "supplyOvervoltage": "Bolo zistené prepätie napájacieho zdroja ({sources})",
-      "supplyUndervoltageLog": "V protokole jadra bolo zistené podpätie ({time})"
+      "supplyUndervoltageLog": "V protokole jadra bolo zistené podpätie ({time})",
+      "criticalErrors": "Počet kritických chýb: {count}"
     },
     "time": {
       "justNow": "práve teraz",
@@ -9588,7 +9589,7 @@
         },
         "oom_kill": {
           "title": "{hostname}: Ukončenie pri nedostatku pamäte — {process}",
-          "body": "Proces „{process}“ bol ukončený správcom pri nedostatku pamäte.\n{reason}",
+          "body": "{reason}",
           "label": "Proces bol ukončený pre nedostatok pamäte"
         },
         "service_fail_batch": {
@@ -9890,7 +9891,8 @@
         "multipleTitle": "{hostname}: Zhoršené kontroly stavu: {count}",
         "multipleLine": "• {severity}: {category}\n  {reason}",
         "reasons": {
-          "cpuSustained": "CPU je nad {threshold} % už {duration} s."
+          "cpuSustained": "CPU je nad {threshold} % už {duration} s.",
+          "criticalErrors": "Počet kritických chýb: {count}"
         }
       },
       "digest": {
@@ -10041,6 +10043,19 @@
         "quotaAffected": "Zálohy {ids}: kvóta úložiska zabránila ich dokončeniu.",
         "quotaCheck": "Pred opakovaním skontrolujte kvótu zálohovacieho úložiska {storage}.",
         "causeMissing": "Zálohy {ids}: súhrn neuvádza príčinu; skontrolujte úplné záznamy týchto úloh."
+      },
+      "outOfMemory": {
+        "guest": "{guest}: došla pamäť, jadro ukončilo „{process}“",
+        "guestLimit": "V {guest} bol dosiahnutý limit pamäte: jadro ukončilo „{process}“",
+        "host": "Hostiteľovi došla pamäť: jadro ukončilo „{process}“",
+        "hostGuest": "Hostiteľovi došla pamäť: jadro ukončilo „{process}“ v {guest}",
+        "hostVm": "Hostiteľovi došla pamäť: jadro ukončilo {guest}",
+        "unit": "{unit}: dosiahnutý limit pamäte, jadro ukončilo „{process}“",
+        "group": "Bol dosiahnutý limit pamäte: jadro ukončilo „{process}“",
+        "unknown": "Pamäť došla, keď o ňu žiadal „{process}“",
+        "memory": "Pamäť: {used} z {limit}",
+        "swap": "Swap: {used} z {limit}",
+        "process": "Pamäť používaná procesom „{process}“ (PID {pid}): {used}"
       }
     },
     "consoleTui": {

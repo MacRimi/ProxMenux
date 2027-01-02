@@ -6963,7 +6963,8 @@
       "supplyVoltageNormal": "Tension d'alimentation normale",
       "supplyUndervoltage": "Sous-tension d'alimentation détectée ({sources})",
       "supplyOvervoltage": "Surtension d'alimentation détectée ({sources})",
-      "supplyUndervoltageLog": "Sous-tension détectée dans le journal du noyau ({time})"
+      "supplyUndervoltageLog": "Sous-tension détectée dans le journal du noyau ({time})",
+      "criticalErrors": "{count} erreurs critiques :"
     },
     "time": {
       "justNow": "à l'instant",
@@ -9436,8 +9437,8 @@
           "label": "Échec de service"
         },
         "oom_kill": {
-          "title": "{hostname} : processus tué par l'OOM killer — {process}",
-          "body": "Le processus \"{process}\" a été tué par l'OOM killer (mémoire insuffisante).\n{reason}",
+          "title": "{hostname} : mémoire insuffisante — {process}",
+          "body": "{reason}",
           "label": "Processus tué par manque de mémoire (OOM)"
         },
         "service_fail_batch": {
@@ -9736,7 +9737,8 @@
           "warning": "Avertissement"
         },
         "reasons": {
-          "cpuSustained": "Le CPU dépasse {threshold} % depuis {duration} s."
+          "cpuSustained": "Le CPU dépasse {threshold} % depuis {duration} s.",
+          "criticalErrors": "{count} erreurs critiques :"
         },
         "singleTitle": "{hostname} : état de santé {severity} – {category}",
         "multipleTitle": "{hostname} : {count} contrôles de santé dégradés",
@@ -9890,6 +9892,19 @@
         "quotaAffected": "Sauvegardes {ids} : un quota de stockage a empêché leur achèvement.",
         "quotaCheck": "Vérifiez le quota du stockage de sauvegarde {storage} avant de réessayer.",
         "causeMissing": "Sauvegardes {ids} : le résumé ne précise pas la cause ; consultez les journaux complets de ces tâches."
+      },
+      "outOfMemory": {
+        "guest": "{guest} a manqué de mémoire : le noyau a arrêté « {process} »",
+        "guestLimit": "Une limite de mémoire à l’intérieur de {guest} a été atteinte : le noyau a arrêté « {process} »",
+        "host": "L’hôte a manqué de mémoire : le noyau a arrêté « {process} »",
+        "hostGuest": "L’hôte a manqué de mémoire : le noyau a arrêté « {process} » dans {guest}",
+        "hostVm": "L’hôte a manqué de mémoire : le noyau a arrêté {guest}",
+        "unit": "{unit} a atteint sa limite de mémoire : le noyau a arrêté « {process} »",
+        "group": "Une limite de mémoire a été atteinte : le noyau a arrêté « {process} »",
+        "unknown": "La mémoire s’est épuisée lorsque « {process} » en demandait",
+        "memory": "Mémoire : {used} sur {limit}",
+        "swap": "Swap : {used} sur {limit}",
+        "process": "Mémoire utilisée par « {process} » (PID {pid}) : {used}"
       }
     },
     "consoleTui": {

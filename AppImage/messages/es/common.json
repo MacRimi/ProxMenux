@@ -7117,7 +7117,8 @@
       "certificateExpired": "Certificado caducado",
       "certificateExpiresDays": "Caducidad del certificado (días): {days}",
       "certificateInconclusive": "Comprobación del certificado no concluyente",
-      "noPendingUpdates": "No hay actualizaciones pendientes"
+      "noPendingUpdates": "No hay actualizaciones pendientes",
+      "criticalErrors": "{count} errores críticos:"
     },
     "time": {
       "justNow": "En este momento",
@@ -9831,8 +9832,8 @@
           "label": "Servicio fallido"
         },
         "oom_kill": {
-          "title": "{hostname}: OOM Kill — {process}",
-          "body": "El gestor de falta de memoria (OOM) ha terminado el proceso \"{process}\".\n{reason}",
+          "title": "{hostname}: Sin memoria — {process}",
+          "body": "{reason}",
           "label": "Proceso terminado por falta de memoria (OOM)"
         },
         "service_fail_batch": {
@@ -10131,7 +10132,8 @@
           "warning": "Advertencia"
         },
         "reasons": {
-          "cpuSustained": "La CPU está por encima del {threshold}% durante {duration} s."
+          "cpuSustained": "La CPU está por encima del {threshold}% durante {duration} s.",
+          "criticalErrors": "{count} errores críticos:"
         },
         "singleTitle": "{hostname}: estado de salud: {severity} – {category}",
         "multipleTitle": "{hostname}: {count} comprobaciones de salud degradadas",
@@ -10285,6 +10287,19 @@
         "quotaAffected": "Copias {ids}: una cuota de almacenamiento impidió completarlas.",
         "quotaCheck": "Revisa la cuota del almacenamiento de backup {storage} antes de repetir las copias.",
         "causeMissing": "Copias {ids}: el resumen no indica la causa; revisa el log completo de esas tareas."
+      },
+      "outOfMemory": {
+        "guest": "{guest} se quedó sin memoria: el kernel terminó «{process}»",
+        "guestLimit": "Se alcanzó un límite de memoria dentro de {guest}: el kernel terminó «{process}»",
+        "host": "El host se quedó sin memoria: el kernel terminó «{process}»",
+        "hostGuest": "El host se quedó sin memoria: el kernel terminó «{process}» en {guest}",
+        "hostVm": "El host se quedó sin memoria: el kernel terminó {guest}",
+        "unit": "{unit} alcanzó su límite de memoria: el kernel terminó «{process}»",
+        "group": "Se alcanzó un límite de memoria: el kernel terminó «{process}»",
+        "unknown": "La memoria se agotó cuando «{process}» la solicitaba",
+        "memory": "Memoria: {used} de {limit}",
+        "swap": "Swap: {used} de {limit}",
+        "process": "Memoria usada por «{process}» (PID {pid}): {used}"
       }
     }
   },
