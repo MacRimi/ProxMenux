@@ -6903,7 +6903,7 @@
     ],
     "config_path": "",
     "repository": "https://github.com/get-convex/convex-backend",
-    "version": "precompiled-2026-12-21-26984c6",
+    "version": "precompiled-2026-12-30-498db5e",
     "last_update_commit": "https://github.com/community-scripts/ProxmoxVE/pull/19496",
     "script_updated": "2026-12-20 00:00:00.000Z",
     "os": "debian",
@@ -7908,7 +7908,7 @@
     ],
     "config_path": "",
     "repository": "https://github.com/databasus/databasus",
-    "version": "v3.87.0",
+    "version": "v3.88.0",
     "last_update_commit": "https://github.com/community-scripts/ProxmoxVE/pull/19565",
     "script_updated": "2026-12-22 00:00:00.000Z",
     "default_credentials": {
@@ -12005,7 +12005,7 @@
     ],
     "config_path": "",
     "repository": "https://github.com/ShaneIsrael/fireshare",
-    "version": "v2.0.4",
+    "version": "v2.1.0",
     "last_update_commit": "https://github.com/community-scripts/ProxmoxVE/pull/19642",
     "script_updated": "2026-12-26 00:00:00.000Z",
     "os": "debian",
@@ -13135,7 +13135,7 @@
     ],
     "config_path": "",
     "repository": "https://github.com/freescout-help-desk/freescout",
-    "version": "1.8.257",
+    "version": "1.8.258",
     "last_update_commit": "https://github.com/community-scripts/ProxmoxVE/pull/19496",
     "script_updated": "2026-12-20 00:00:00.000Z",
     "default_credentials": {
@@ -14933,7 +14933,7 @@
     ],
     "config_path": "",
     "repository": "https://github.com/aldinokemal/go-whatsapp-web-multidevice",
-    "version": "v10.11.1",
+    "version": "v10.12.0",
     "last_update_commit": "https://github.com/community-scripts/ProxmoxVE/pull/19496",
     "script_updated": "2026-12-20 00:00:00.000Z",
     "default_credentials": {
@@ -16852,7 +16852,7 @@
     ],
     "config_path": "",
     "repository": "https://github.com/horilla/horilla-hr",
-    "version": "2.6.4",
+    "version": "2.7.1",
     "last_update_commit": "https://github.com/community-scripts/DevScripts/pull/2815",
     "script_updated": "2026-12-02 00:00:00.000Z",
     "os": "debian",
@@ -17837,7 +17837,7 @@
     ],
     "config_path": "",
     "repository": "https://github.com/ioBroker/ioBroker",
-    "version": "2026-12-23",
+    "version": "v7.3.0",
     "last_update_commit": "https://github.com/community-scripts/ProxmoxVE/pull/19542",
     "script_updated": "2026-12-21 00:00:00.000Z",
     "os": "debian",
@@ -21982,7 +21982,7 @@
     ],
     "config_path": "",
     "repository": "https://github.com/axllent/mailpit",
-    "version": "v1.35.1",
+    "version": "v1.35.2",
     "last_update_commit": "https://github.com/community-scripts/ProxmoxVE/pull/19496",
     "script_updated": "2026-12-20 00:00:00.000Z",
     "os": "debian",
@@ -27128,9 +27128,7 @@
     "category_names": [
       "Operating Systems & Appliances"
     ],
-    "notes": [
-      "Installed version is OpenMediaVault 7"
-    ],
+    "notes": [],
     "warnings": [
       "Running OVM in a LXC container may require a complicated disk setup, consider using a VM instead. More info: `https://github.com/community-scripts/ProxmoxVE/discussions/175`"
     ],
@@ -30052,15 +30050,15 @@
     "updateable": true,
     "privileged": false,
     "has_arm": false,
-    "is_dev": true,
+    "is_dev": false,
     "execute_in": [
       "lxc"
     ],
     "config_path": "",
     "repository": "https://github.com/penpot/penpot",
     "version": "2.19.6",
-    "last_update_commit": "9397f29753ec432f5b3e117d17afb6053f78d336",
-    "script_updated": "2026-12-22 00:00:00.000Z",
+    "last_update_commit": "https://github.com/community-scripts/ProxmoxVE/pull/19750",
+    "script_updated": "2027-01-02 00:00:00.000Z",
     "os": "debian",
     "resources": {
       "cpu": 4,
@@ -34731,15 +34729,15 @@
     "updateable": true,
     "privileged": false,
     "has_arm": false,
-    "is_dev": true,
+    "is_dev": false,
     "execute_in": [
       "lxc"
     ],
     "config_path": "",
     "repository": "https://github.com/Novik/ruTorrent",
     "version": "v5.3.30",
-    "last_update_commit": "c1f8ff51d232fad6c2f2136a7ab45c53864df740",
-    "script_updated": "2026-12-22 00:00:00.000Z",
+    "last_update_commit": "https://github.com/community-scripts/ProxmoxVE/pull/19751",
+    "script_updated": "2027-01-02 00:00:00.000Z",
     "default_credentials": {
       "username": "admin",
       "password": ""
@@ -36036,7 +36034,7 @@
     ],
     "config_path": "",
     "repository": "https://github.com/pgsty/silo",
-    "version": "RELEASE.2026-12-26T00-00-00Z",
+    "version": "RELEASE.2027-01-01T00-00-00Z",
     "last_update_commit": "https://github.com/community-scripts/ProxmoxVE/pull/19496",
     "script_updated": "2026-12-20 00:00:00.000Z",
     "default_credentials": {
@@ -36800,7 +36798,7 @@
     ],
     "config_path": "",
     "repository": "https://github.com/Nezreka/SoulSync",
-    "version": "3.8.0",
+    "version": "3.8.1",
     "last_update_commit": "https://github.com/community-scripts/ProxmoxVE/pull/19496",
     "script_updated": "2026-12-20 00:00:00.000Z",
     "os": "debian",
@@ -37892,7 +37890,7 @@
     ],
     "config_path": "",
     "repository": "https://github.com/fredrikburmester/streamystats",
-    "version": "v2.24.0",
+    "version": "v2.24.1",
     "last_update_commit": "https://github.com/community-scripts/ProxmoxVE/pull/18171",
     "script_updated": "2026-10-26 00:00:00.000Z",
     "os": "debian",
@@ -38086,7 +38084,7 @@
     ],
     "config_path": "",
     "repository": "https://github.com/giuseppe99barchetta/SuggestArr",
-    "version": "v3.10.0",
+    "version": "v3.10.1",
     "last_update_commit": "https://github.com/community-scripts/ProxmoxVE/pull/19496",
     "script_updated": "2026-12-20 00:00:00.000Z",
     "os": "debian",
@@ -40107,7 +40105,7 @@
     ],
     "config_path": "",
     "repository": "https://github.com/trailbaseio/trailbase",
-    "version": "v0.38.1",
+    "version": "v0.39.1",
     "last_update_commit": "https://github.com/community-scripts/ProxmoxVE/pull/19496",
     "script_updated": "2026-12-20 00:00:00.000Z",
     "default_credentials": {
@@ -42765,7 +42763,7 @@
     ],
     "config_path": "",
     "repository": "https://github.com/open-wanderer/wanderer",
-    "version": "v0.21.2",
+    "version": "v0.22.0",
     "last_update_commit": "https://github.com/community-scripts/ProxmoxVE/pull/18981",
     "script_updated": "2026-11-23 00:00:00.000Z",
     "os": "debian",
